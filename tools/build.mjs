@@ -63,10 +63,21 @@ try {
     await writeFile(file, modules ? versionModule(relative, modules.toString('utf8'), jsSources, moduleRevision) : await readSource(relative));
   }
   const landing = join(root, 'landing');
+  const landingAssets = new Map(await Promise.all(['landing.css', 'landing.js'].map(async name => [name, await readSource(name, landing)])));
   for (const relative of landingFiles) {
     const file = join(stage, 'landing', relative);
     await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, await readSource(relative, landing));
+    const bytes = landingAssets.get(relative) ?? await readSource(relative, landing);
+    if (relative !== 'index.html') {
+      await writeFile(file, bytes);
+    } else {
+      let page = bytes.toString('utf8');
+      for (const [name, asset] of landingAssets) {
+        const revision = createHash('sha256').update(asset).digest('hex').slice(0, 12);
+        page = page.replace(`="./${name}"`, `="./${name}?v=${revision}"`);
+      }
+      await writeFile(file, page);
+    }
   }
   const css = await Promise.all(styles.map(name => readSource(name)));
   checkStyleReferences(new Map(styles.map((name, i) => [name, css[i].toString('utf8')])));

@@ -106,11 +106,14 @@ test('satin glass uses filter support rather than requiring a transparency prefe
 
 test('landing uses packaged media and links to the unchanged app entry', async () => {
   const html = await read('landing/index.html');
-  assert.match(html, /<script type="module" src="\.\/landing.js"><\/script>/);
+  for (const name of ['landing.css', 'landing.js']) {
+    const hash = createHash('sha256').update(await read('landing/' + name)).digest('hex').slice(0, 12);
+    assert.ok(html.includes(`="./${name}?v=${hash}"`));
+  }
   assert.doesNotMatch(html, /media\/(returns|outbound)\.webp/);
   assert.match(html, /default-src 'none'/);
   assert.doesNotMatch(html, /<form\b|\s(?:src|href)=["'](?:https?:)?\/\//i);
-  assert.equal([...html.matchAll(/href="\.\.\/"/g)].length, 2);
+  assert.equal([...html.matchAll(/href="\.\.\/"/g)].length, 1);
   const images = [...html.matchAll(/<img[^>]+src="\.\/(media\/[^"]+)"/g)].map(([, path]) => 'landing/' + path).sort();
   assert.deepEqual(images, files.filter(name => name.startsWith('landing/media/')));
   for (const name of images) {

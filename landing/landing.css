@@ -30,15 +30,12 @@ h1, h2, h3, p, figure { margin: 0; }
   white-space: nowrap;
 }
 .skip-link:focus { display: block; padding: .75rem; }
-.masthead, .footer, .index, figcaption { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-.masthead { min-height: 4.35rem; border-bottom: 1px solid var(--line); }
-.masthead nav { display: flex; align-items: center; gap: clamp(.75rem, 2vw, 2rem); font-size: .875rem; }
-.wordmark { font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 860; letter-spacing: -.065em; text-decoration: none; transform: scaleY(.76); }
+.footer, .index, figcaption { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .action { display: inline-flex; gap: .75rem; align-items: center; width: fit-content; padding: .7rem .9rem; border: 1px solid currentColor; text-decoration: none; font-weight: 680; }
 .action:hover { text-decoration: underline; }
 .intro { padding-block: clamp(2.375rem, 7vw, 6.5rem) clamp(2.5rem, 6vw, 5.75rem); }
 .index, .case-id, figcaption span:first-child { font: 600 .75rem/1.4 ui-monospace, monospace; letter-spacing: .06em; color: var(--muted); }
-.intro h1 { margin-block: .65rem 1.15rem; font-weight: 800; font-size: clamp(2.6rem, 8vw, 8rem); line-height: .91; letter-spacing: -.082em; }
+.intro h2 { margin-block: .65rem 1.15rem; font-weight: 800; font-size: clamp(2.6rem, 8vw, 8rem); line-height: .91; letter-spacing: -.082em; }
 .intro-copy, .section-copy { font-size: clamp(1rem, 2vw, 1.3rem); color: var(--muted); max-width: 36rem; line-height: 1.45; }
 .records { background: #fff; color: #111; }
 .records-track { position: relative; }

@@ -8,8 +8,10 @@ test('UX-38 the landing scrolls through twenty source portraits and opens Beam',
   await expect(page.locator('#workSidebarToggle')).toBeAttached();
   await expect(page.locator('[data-records]')).toHaveCount(0);
   await page.goto('landing/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Same record.');
-  await page.getByRole('link', { name: 'Field cases' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Without Beam');
+  const stage = page.locator('.record-stage');
+  await expect(stage).toBeInViewport({ ratio: .99 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   const deck = page.locator('.record-deck');
   const current = deck.locator('[data-slot="current"]');
   await expect(deck.locator('li')).toHaveCount(20);
@@ -36,6 +38,7 @@ test('UX-38 the landing scrolls through twenty source portraits and opens Beam',
 test('UX-38 mobile untrapped scrolling exits after the final record', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('landing/');
+  await expect(page.locator('.record-stage')).toBeInViewport({ ratio: .99 });
   const sizes = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   expect(sizes[0]).toBe(sizes[1]);
   await page.keyboard.press('Tab');

@@ -49,7 +49,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | UX-35 | Outbound defaults to Single order; linked assignments appear together in DAS without merging inspection scopes. |
 | UX-36 | Outbound defaults to showing eligible mapped picking locations without changing Returns settings. |
 | UX-37 | Returns links exactly one consistent original order automatically only when the customer name, phone and full shipping address match on both sides. Other matches require review, and an explicitly unlinked order stays unlinked with the currently loaded data. |
-| UX-38 | The separate landing page moves through fictional field records with native scrolling and opens the existing workspace without loading, importing, or recording inspection data. |
+| UX-38 | The separate landing page opens directly on a viewport-height stage and moves through fictional field records with native scrolling and opens the existing workspace without loading, importing, or recording inspection data. |
 
 ## Print and performance
 
