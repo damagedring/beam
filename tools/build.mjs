@@ -20,10 +20,14 @@ const files = Object.freeze([
   'assets/geist-variable.woff2', 'assets/OFL-Geist.txt',
   'assets/source-code-pro.woff2', 'assets/OFL-SourceCodePro.txt',
 ]);
+const landingFiles = Object.freeze([
+  'index.html', 'landing.css', 'landing.js',
+  ...Array.from({ length: 10 }, (_, index) => `media/cast-${String(index + 1).padStart(2, '0')}.webp`),
+]);
 const styles = ['styles/layers.css', 'styles/tokens/status.css', 'styles/tokens/typography.css', 'styles/tokens/controls.css', 'styles/glass.css', 'styles/workspace.css', 'features/returns/console.css', 'styles/receipt-paper.css', 'features/returns/quantities.css', 'features/returns/original-order.css', 'components/print/inspection-report.css', 'components/product-labels/view.css', 'features/cartons/workspace.css', 'styles/touch-reels.css', 'styles/inspection-rail.css', 'features/returns/receipts.css', 'components/product-identity/view.css', 'features/cartons/outbound-receipts.css'];
 
-async function readSource(relative) {
-  const file = join(source, relative);
+async function readSource(relative, base = source) {
+  const file = join(base, relative);
   for (let path = file; path !== root; path = dirname(path)) {
     if ((await lstat(path)).isSymbolicLink()) throw Error(`Symbolic links are not build inputs: ${relative}`);
   }
@@ -58,7 +62,13 @@ try {
     const modules = jsSources.get(relative);
     await writeFile(file, modules ? versionModule(relative, modules.toString('utf8'), jsSources, moduleRevision) : await readSource(relative));
   }
-  const css = await Promise.all(styles.map(readSource));
+  const landing = join(root, 'landing');
+  for (const relative of landingFiles) {
+    const file = join(stage, 'landing', relative);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, await readSource(relative, landing));
+  }
+  const css = await Promise.all(styles.map(name => readSource(name)));
   checkStyleReferences(new Map(styles.map((name, i) => [name, css[i].toString('utf8')])));
   const stylesheet = Buffer.concat(css.flatMap((data) => [data, Buffer.from('\n')]));
   const revision = createHash('sha256').update(stylesheet).digest('hex').slice(0, 12);
@@ -95,7 +105,7 @@ try {
   await copyBeamLicense(stage);
   await rm(destination, { recursive: true, force: true });
   await rename(stage, destination);
-  console.log(`Built ${files.length + 3} allowlisted files in dist/.`);
+  console.log(`Built ${files.length + landingFiles.length + 3} allowlisted files in dist/.`);
 } finally {
   await rm(stage, { recursive: true, force: true });
 }

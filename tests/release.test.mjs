@@ -14,7 +14,12 @@ const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js',
   'domain/carton-verification.js','domain/code128.js','domain/expected-inventory-status.js','domain/original-order-lookup.js','domain/product-identity.js','domain/product-labels.js',
   'domain/reconcile.js','domain/return-report.js','domain/scan-history.js','domain/scanner-input.js','domain/search-keys.js','features/cartons/model.js','features/cartons/outbound-cartons.js','features/cartons/outbound-receipts.js','features/cartons/reference.js','features/cartons/workspace.js','features/examples/cry-later-assets.js','features/returns/quantities.js','features/returns/recovery.js','features/returns/scan-commands.js','import/mapping/profiles.js','import/workbook.js','index.html',
   'platform/indexed-recovery.js','platform/inspection-completion-record.js','platform/inspection-completions.js','platform/inspection-input.js','platform/print.js','platform/reference-fingerprint.js','platform/scan-audio.js',
-  'ui/notice-strip.js','ui/translations.js','vendor/xml-parser.js'];
+  'ui/notice-strip.js','ui/translations.js','vendor/xml-parser.js',
+  'landing/index.html','landing/landing.css','landing/landing.js',
+  'landing/media/cast-01.webp','landing/media/cast-02.webp','landing/media/cast-03.webp',
+  'landing/media/cast-04.webp','landing/media/cast-05.webp','landing/media/cast-06.webp',
+  'landing/media/cast-07.webp','landing/media/cast-08.webp','landing/media/cast-09.webp',
+  'landing/media/cast-10.webp'].sort();
 const read=(name)=>readFile(new URL(name,dist),'utf8');
 
 test('static distribution allowlist, syntax and all relative module targets', async () => {
@@ -99,4 +104,21 @@ test('satin glass uses filter support rather than requiring a transparency prefe
   assert.doesNotMatch(layer,/prefers-reduced-transparency\s*:\s*no-preference/);
   assert.match(layer,/@supports \(backdrop-filter:blur\(2px\)\) or \(-webkit-backdrop-filter:blur\(2px\)\)/);
   assert.match(layer,/@media \(prefers-reduced-transparency:reduce\)[\s\S]+background:revert-layer!important;[\s\S]+backdrop-filter:none!important/);
+});
+
+
+test('landing uses packaged media and links to the unchanged app entry', async () => {
+  const html = await read('landing/index.html');
+  assert.match(html, /<script type="module" src="\.\/landing.js"><\/script>/);
+  assert.doesNotMatch(html, /media\/(returns|outbound)\.webp/);
+  assert.match(html, /default-src 'none'/);
+  assert.doesNotMatch(html, /<form\b|\s(?:src|href)=["'](?:https?:)?\/\//i);
+  assert.equal([...html.matchAll(/href="\.\.\/"/g)].length, 2);
+  const images = [...html.matchAll(/<img[^>]+src="\.\/(media\/[^"]+)"/g)].map(([, path]) => 'landing/' + path).sort();
+  assert.deepEqual(images, files.filter(name => name.startsWith('landing/media/')));
+  for (const name of images) {
+    const bytes = await readFile(new URL(name, dist));
+    assert.equal(bytes.subarray(0, 4).toString(), 'RIFF');
+    assert.equal(bytes.subarray(8, 12).toString(), 'WEBP');
+  }
 });

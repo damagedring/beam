@@ -1,0 +1,48 @@
+import { expect, test } from '@playwright/test';
+
+test('UX-38 the landing scrolls through ten source portraits and opens Beam', async ({ page }) => {
+  const failures = [];
+  page.on('requestfailed', request => failures.push(request.url()));
+  await page.goto('./');
+  await expect(page).toHaveURL(/\/beam\/$/);
+  await expect(page.locator('#workSidebarToggle')).toBeAttached();
+  await expect(page.locator('[data-records]')).toHaveCount(0);
+  await page.goto('landing/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Same record.');
+  await page.getByRole('link', { name: 'Field cases' }).click();
+  const deck = page.locator('.record-deck');
+  const current = deck.locator('[data-slot="current"]');
+  await expect(deck.locator('li')).toHaveCount(10);
+  await expect(page.locator('.fire-cell')).toHaveCount(11);
+  await expect(page.locator('.type-wall')).toHaveCount(0);
+  await expect(current).toHaveId('record-01');
+  await expect(current).toContainText('STILL SHIPPED THE WRONG ITEM.');
+  await page.mouse.wheel(0, 610);
+  await expect(current).toHaveId('record-02');
+  const next = page.getByRole('button', { name: 'Next record' });
+  await expect(next.locator('svg')).toHaveCount(1);
+  await next.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(current).toHaveId('record-03');
+  await expect(current).toContainText('Workbook found');
+  await page.getByRole('button', { name: 'Previous record' }).click();
+  await expect(current).toHaveId('record-02');
+  await expect.poll(() => current.locator('.portrait img').first().evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  await page.getByRole('link', { name: 'Open Beam' }).last().click();
+  await expect(page).toHaveURL(/\/beam\/$/);
+  expect(failures).toEqual([]);
+});
+
+test('UX-38 mobile untrapped scrolling exits after the final record', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('landing/');
+  const sizes = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+  expect(sizes[0]).toBe(sizes[1]);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+  await page.locator('.record-markers i').last().evaluate(node => node.scrollIntoView());
+  await expect(page.locator('[data-slot="current"]')).toHaveId('record-10');
+  await expect(page.getByRole('button', { name: 'Next record' })).toBeDisabled();
+  await page.locator('.close').evaluate(node => node.scrollIntoView());
+  await expect(page.getByRole('heading', { name: 'Start with the carton in front of you.' })).toBeInViewport();
+});

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Beam is a local-first workspace for warehouse inspection. Compare expected and scanned items and keep the evidence with the work.">
+<meta name="theme-color" content="#111111">
+<title>Beam | Warehouse inspection</title>
+<link rel="stylesheet" href="./landing.css">
+<script type="module" src="./landing.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="masthead shell">
+  <a class="wordmark" href="#main" aria-label="Beam landing home">Beam</a>
+  <nav aria-label="Landing">
+    <a href="#incidents">Field cases</a>
+    <a class="action" href="../">Open Beam <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main id="main">
+  <section class="intro shell" aria-labelledby="headline">
+    <p class="index"><span>BEAM / WAREHOUSE INSPECTION</span><span>FIELD NOTES 01–10</span></p>
+    <h1 id="headline">Ten workers.<br>Same record.</h1>
+    <p class="intro-copy">If you don’t know which window to check, you’re stuck. Even if you know where to look, the wrong item can still go out.</p>
+  </section>
+  <section class="records" id="incidents" aria-labelledby="records-title">
+    <h2 class="sr-only" id="records-title">Without Beam: ten fictional outbound records</h2>
+    <div class="records-track" data-records>
+      <div class="record-stage">
+        <div class="stage-inner shell">
+          <div class="fire-title" role="img" aria-label="Without Beam"><span class="fire-tiles" aria-hidden="true"><span class="fire-word"><span class="fire-cell"><span class="fire-letter">W</span><span class="fire-ghost">W</span></span><span class="fire-cell"><span class="fire-letter">i</span><span class="fire-ghost">i</span></span><span class="fire-cell"><span class="fire-letter">t</span><span class="fire-ghost">t</span></span><span class="fire-cell"><span class="fire-letter">h</span><span class="fire-ghost">h</span></span><span class="fire-cell"><span class="fire-letter">o</span><span class="fire-ghost">o</span></span><span class="fire-cell"><span class="fire-letter">u</span><span class="fire-ghost">u</span></span><span class="fire-cell"><span class="fire-letter">t</span><span class="fire-ghost">t</span></span></span><span class="fire-word"><span class="fire-cell"><span class="fire-letter">B</span><span class="fire-ghost">B</span></span><span class="fire-cell"><span class="fire-letter">e</span><span class="fire-ghost">e</span></span><span class="fire-cell"><span class="fire-letter">a</span><span class="fire-ghost">a</span></span><span class="fire-cell"><span class="fire-letter">m</span><span class="fire-ghost">m</span></span></span></span><svg class="fire-filter" aria-hidden="true" width="0" height="0"><defs>
+              <filter id="paperScorch" x="-85%" y="-85%" width="270%" height="270%">
+                <feTurbulence type="fractalNoise" baseFrequency=".023 .048" numOctaves="3" seed="7" result="grain">
+                  <animate attributeName="baseFrequency" dur="4.2s" values=".023 .048;.033 .067;.018 .043;.023 .048" repeatCount="indefinite"/>
+                </feTurbulence>
+                <feDisplacementMap in="SourceGraphic" in2="grain" scale="9" xChannelSelector="R" yChannelSelector="G">
+                  <animate attributeName="scale" dur="2.6s" values="6;12;21;5;6" repeatCount="indefinite"/>
+                </feDisplacementMap>
+              </filter>
+            </defs></svg></div>
+          <div class="record-controls" hidden>
+            <button type="button" data-step="-1" aria-label="Previous record"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 6l-6 6 6 6"/></svg></button>
+            <output aria-live="polite" aria-atomic="true">01 / 10</output>
+            <button type="button" data-step="1" aria-label="Next record"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 6l6 6-6 6"/></svg></button>
+          </div>
+          <div class="cube-window" aria-hidden="true"><canvas class="cube-viewport"></canvas></div>
+          <ol class="record-deck" aria-label="Fictional field records">
+          <li class="record" id="record-01">
+            <div class="portrait"><img src="./media/cast-01.webp" width="303" height="508" alt="" fetchpriority=high></div>
+            <div class="record-body"><span class="case-id">FIELD RECORD 01 / 10</span><p class="record-line">CHECKED TOO MANY WINDOWS.<br>STILL SHIPPED THE WRONG ITEM.</p><p class="record-note"><b>Scan Log / Store Map</b><span>23 IDs. 24 cartons. No store names.</span></p></div>
+          </li>
+          <li class="record" id="record-02">
+            <div class="portrait"><img src="./media/cast-02.webp" width="303" height="508" alt="" decoding="async"></div>
+            <div class="record-body"><span class="case-id">FIELD RECORD 02 / 10</span><p class="record-line">CHECKED TOO MANY WINDOWS.<br>STILL SHIPPED THE WRONG ITEM.</p><p class="record-note"><b>Pick Log / Carton labels</b><span>Logged in Carton A. Found in Carton B.</span></p></div>
+          </li>
+          <li class="record" id="record-03">
+            <div class="portrait"><img src="./media/cast-03.webp" width="303" height="508" alt="" decoding="async"></div>
+            <div class="record-body"><span class="case-id">FIELD RECORD 03 / 10</span><p class="record-line">CHECKED TOO MANY WINDOWS.<br>STILL SHIPPED THE WRONG ITEM.</p><p class="record-note"><b>Excel / CCTV</b><span>Workbook found. Item scan time unknown.</span></p></div>
+          </li>
+          <li class="record" id="record-04">
+            <div class="portrait"><img src="./media/cast-04.webp" width="303" height="508" alt="" decoding="async"></div>
+            <div class="record-body"><span class="case-id">FIELD RECORD 04 / 10</span><p class="record-line">CHECKED TOO MANY WINDOWS.<br>STILL SHIPPED THE WRONG ITEM.</p><p class="record-note"><b>Stock.xlsx / WMS</b><span>Two SKUs. Three receipt dates. Two stock totals to check.</span></p></div>
+          </li>
+          <li class="record" id="record-05">
+            <div class="portrait"><img src="./media/cast-05.webp" width="303" height="508" alt="" decoding="async"></div>
+            <div class="record-body"><span class="case-id">FIELD RECORD 05 / 10</span><p class="record-line">CHECKED TOO MANY WINDOWS.<br>STILL SHIPPED THE WRONG ITEM.</p><p class="record-note"><b>WMS / Carrier labels</b><span>The contents matched. The two labels were swapped.</span></p></div>
+          </li>
+          <li class="record" id="record-06">
+            <div class="portrait"><img src="./media/cast-06.webp" width="303" height="508" alt="" decoding="async"></div>
+            <div class="record-body"><span class="case-id">FIELD RECORD 06 / 10</span><p class="record-line">CHECKED TOO MANY WINDOWS.<br>STILL SHIPPED THE WRONG ITEM.</p><p class="record-note"><b>PDA / Case pack spec</b><span>One scan on screen. Twelve units in the carton.</span></p></div>
+          </li>
+          <li class="record" id="record-07">
+            <div class="portrait"><img src="./media/cast-07.webp" width="303" height="508" alt="" decoding="async"></div>
+            <div class="record-body"><span class="case-id">FIELD RECORD 07 / 10</span><p class="record-line">CHECKED TOO MANY WINDOWS.<br>STILL SHIPPED THE WRONG ITEM.</p><p class="record-note"><b>Outlook / Printed pick list</b><span>The cancellation arrived after the carton was packed.</span></p></div>
+          </li>
+          <li class="record" id="record-08">
+            <div class="portrait"><img src="./media/cast-08.webp" width="303" height="508" alt="" decoding="async"></div>
+            <div class="record-body"><span class="case-id">FIELD RECORD 08 / 10</span><p class="record-line">CHECKED TOO MANY WINDOWS.<br>STILL SHIPPED THE WRONG ITEM.</p><p class="record-note"><b>DAS / Morning export</b><span>The order file predates the sort assignment.</span></p></div>
+          </li>
+          <li class="record" id="record-09">
+            <div class="portrait"><img src="./media/cast-09.webp" width="303" height="508" alt="" decoding="async"></div>
+            <div class="record-body"><span class="case-id">FIELD RECORD 09 / 10</span><p class="record-line">CHECKED TOO MANY WINDOWS.<br>STILL SHIPPED THE WRONG ITEM.</p><p class="record-note"><b>Dispatch / Loading log</b><span>The order says shipped. The third carton is still on hold.</span></p></div>
+          </li>
+          <li class="record" id="record-10">
+            <div class="portrait"><img src="./media/cast-10.webp" width="303" height="508" alt="" decoding="async"></div>
+            <div class="record-body"><span class="case-id">FIELD RECORD 10 / 10</span><p class="record-line">CHECKED TOO MANY WINDOWS.<br>STILL SHIPPED THE WRONG ITEM.</p><p class="record-note"><b>Teams / Order history</b><span>The order ID is in chat. The carton is in another system.</span></p></div>
+          </li>
+          </ol>
+          <p class="stage-note">FICTIONAL PORTRAITS &amp; RECORDS</p>
+        </div>
+      </div>
+      <div class="record-markers" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </section>
+  <section class="close shell" aria-labelledby="open-title">
+    <p class="index"><span>BEAM / OPEN THE WORKSPACE</span></p>
+    <h2 id="open-title">Start with the carton in front of you.</h2>
+    <p class="section-copy">Search orders and cartons, compare expected and scanned quantities, and keep inspection records in the workspace. Reference files are processed locally in the default workflow.</p>
+    <a class="action" href="../">Open Beam <span aria-hidden="true">↗</span></a>
+  </section>
+</main>
+<footer class="shell footer"><span>Beam</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>
