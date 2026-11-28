@@ -1,7 +1,9 @@
 const track = document.querySelector('[data-records]');
 const stage = track.querySelector('.record-stage');
-const markers = [...track.querySelectorAll('.record-markers i')];
+const markerList = track.querySelector('.record-markers');
 const cards = [...track.querySelectorAll('.record')];
+const markers = cards.map(() => document.createElement('i'));
+markerList.append(...markers);
 const controls = track.querySelector('.record-controls');
 const previous = controls.querySelector('[data-step="-1"]');
 const next = controls.querySelector('[data-step="1"]');
@@ -11,6 +13,9 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 function createPortraitCube(canvas, images) {
   const gl = canvas.getContext('webgl', { antialias: false, alpha: false });
   if (!gl) return;
+  const columns = 4;
+  const rows = Math.ceil(images.length / columns);
+  const unit = Math.min(320, Math.floor(gl.getParameter(gl.MAX_TEXTURE_SIZE) / Math.max(columns, rows)));
   const compile = (kind, source) => {
     const shader = gl.createShader(kind);
     gl.shaderSource(shader, source);
@@ -45,7 +50,7 @@ function createPortraitCube(canvas, images) {
         if (i == side) {
           vec2 uv = vec2(dot(hit,faceRight[i]),-dot(hit,faceUp[i])) + 0.5;
           float index = imageIndex[i];
-          vec2 texel = (vec2(mod(index, 4.0), floor(index/4.0))*320.0 + clamp(uv,0.0,1.0)*318.0 + 1.0) / vec2(1280.0,960.0);
+          vec2 texel = (vec2(mod(index, ${columns}.0), floor(index/${columns}.0))*${unit}.0 + clamp(uv,0.0,1.0)*${unit-2}.0 + 1.0) / vec2(${unit*columns}.0,${unit*rows}.0);
           vec3 photo = texture2D(atlas, texel).rgb;
           float edge = min(min(uv.x,1.0-uv.x), min(uv.y,1.0-uv.y));
           float lit = mix(0.47, 1.0, pow((side == 1 || side == 4 ? abs(normalize(ray).x) : side == 2 || side == 5 ? abs(normalize(ray).y) : abs(normalize(ray).z)), 0.85));
@@ -62,14 +67,14 @@ function createPortraitCube(canvas, images) {
   const point = gl.getAttribLocation(program,'point');
   gl.enableVertexAttribArray(point);
   gl.vertexAttribPointer(point,2,gl.FLOAT,false,0,0);
-  const unit = 320;
   const sheet = document.createElement('canvas');
-  sheet.width = unit * 4;
-  sheet.height = unit * 3;
+  sheet.width = unit * columns;
+  sheet.height = unit * rows;
   const pixels = sheet.getContext('2d');
   images.forEach((img, i) => {
     const size = Math.min(img.naturalWidth, img.naturalHeight);
-    pixels.drawImage(img, (img.naturalWidth-size)/2, (img.naturalHeight-size)*.20, size, size, unit*(i%4), unit*Math.floor(i/4), unit, unit);
+    const top = (img.naturalHeight-size) * (i < 10 ? .20 : .07);
+    pixels.drawImage(img, (img.naturalWidth-size)/2, top, size, size, unit*(i%columns), unit*Math.floor(i/columns), unit, unit);
   });
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
@@ -97,7 +102,11 @@ function createPortraitCube(canvas, images) {
     axes.push(axis);
     poses.push(previous.map(p => turn(p,axis,Math.PI/2).map(Math.round)));
   }
-  const faceImages = step => sides.map((_, side) => side + (step >= side + 3 && side + 6 < images.length ? 6 : 0));
+  const faceImages = step => sides.map((_, side) => {
+    let image = side;
+    while (image + sides.length < images.length && step >= image + sides.length / 2) image += sides.length;
+    return image;
+  });
   let target = 0, position = 0, frameId = 0, lastTime = 0;
   function draw(t) {
     const stageIndex = Math.min(Math.floor(t),poses.length-1);
@@ -187,8 +196,8 @@ function move(delta) {
   const index = Math.max(0, Math.min(cards.length - 1, active + delta));
   markers[index].scrollIntoView({ block: 'start', behavior: motion.matches ? 'instant' : 'smooth' });
 }
-if (cards.length > 1 && cards.length === markers.length) {
-  track.querySelector('.record-markers').hidden = false;
+if (cards.length > 1) {
+  markerList.hidden = false;
   controls.hidden = false;
   track.dataset.ready = '';
   previous.addEventListener('click', () => move(-1));

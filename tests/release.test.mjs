@@ -16,10 +16,7 @@ const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js',
   'platform/indexed-recovery.js','platform/inspection-completion-record.js','platform/inspection-completions.js','platform/inspection-input.js','platform/print.js','platform/reference-fingerprint.js','platform/scan-audio.js',
   'ui/notice-strip.js','ui/translations.js','vendor/xml-parser.js',
   'landing/index.html','landing/landing.css','landing/landing.js',
-  'landing/media/cast-01.webp','landing/media/cast-02.webp','landing/media/cast-03.webp',
-  'landing/media/cast-04.webp','landing/media/cast-05.webp','landing/media/cast-06.webp',
-  'landing/media/cast-07.webp','landing/media/cast-08.webp','landing/media/cast-09.webp',
-  'landing/media/cast-10.webp'].sort();
+  ...Array.from({ length: 20 }, (_, index) => `landing/media/cast-${String(index + 1).padStart(2, '0')}.webp`)].sort();
 const read=(name)=>readFile(new URL(name,dist),'utf8');
 
 test('static distribution allowlist, syntax and all relative module targets', async () => {

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('UX-38 the landing scrolls through ten source portraits and opens Beam', async ({ page }) => {
+test('UX-38 the landing scrolls through twenty source portraits and opens Beam', async ({ page }) => {
   const failures = [];
   page.on('requestfailed', request => failures.push(request.url()));
   await page.goto('./');
@@ -12,7 +12,7 @@ test('UX-38 the landing scrolls through ten source portraits and opens Beam', as
   await page.getByRole('link', { name: 'Field cases' }).click();
   const deck = page.locator('.record-deck');
   const current = deck.locator('[data-slot="current"]');
-  await expect(deck.locator('li')).toHaveCount(10);
+  await expect(deck.locator('li')).toHaveCount(20);
   await expect(page.locator('.fire-cell')).toHaveCount(11);
   await expect(page.locator('.type-wall')).toHaveCount(0);
   await expect(current).toHaveId('record-01');
@@ -41,8 +41,9 @@ test('UX-38 mobile untrapped scrolling exits after the final record', async ({ p
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   await page.locator('.record-markers i').last().evaluate(node => node.scrollIntoView());
-  await expect(page.locator('[data-slot="current"]')).toHaveId('record-10');
+  await expect(page.locator('[data-slot="current"]')).toHaveId('record-20');
   await expect(page.getByRole('button', { name: 'Next record' })).toBeDisabled();
+  await expect(page.locator('.record-controls output')).toHaveText('20 / 20');
   await page.locator('.close').evaluate(node => node.scrollIntoView());
   await expect(page.getByRole('heading', { name: 'Start with the carton in front of you.' })).toBeInViewport();
 });
