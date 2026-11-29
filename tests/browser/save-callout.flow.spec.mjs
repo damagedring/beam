@@ -28,7 +28,7 @@ async function measureCallout(page) {
       const box = document.querySelector(selector).getBoundingClientRect();
       return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, height: box.height };
     };
-    const controls = ['#workSidebarToggle', '#beamBack', '#theme', '#fileMenuButton', '#availabilityToggle']
+    const controls = ['#workSidebarToggle', '#beamBack', '#theme', '#fileMenuButton', '#availabilityToggle', '#receiptBarcode', '#activeOrderInfo', '#returnOriginalInspect']
       .map(rect).filter(box => box.height);
     const bubble = rect('#beamSaveHint');
     const hit = document.elementFromPoint((bubble.left + bubble.right) / 2, (bubble.top + bubble.bottom) / 2);

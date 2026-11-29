@@ -12,15 +12,15 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  const work=createCartonWork(),combinedStatus=new Map();
  const markers=attachProgressMarkers(document,isEnglish,progressIcon,{track:'cartonProgressTrack',markers:'cartonProgressMarkers',note:'cartonProgressNote'});
  function writeCoverage(ids,p,options){
-  const [quantity,percent,meter,details]=ids.map($),value=coverageReadout(p,isEnglish(),{...options,splitExcess:true});
+  const [quantity,percent,meter,details]=ids.map($),value=coverageReadout(p,isEnglish(),{...options,inlineExcess:true});
   quantity.textContent=value.quantity;percent.textContent=value.percent;
   meter.max=100;meter.value=value.fill;meter.dataset.phase=p.phase;
   details.textContent=value.details;
-  if(value.excessText){
-   const badge=document.createElement('span');badge.className='carton-excess-badge';badge.textContent=value.excessText;
-   details.prepend(badge);
+  if(value.quantityBadge){
+   const {before,text,after}=value.quantityBadge,badge=document.createElement('span');
+   badge.className='carton-excess-badge';badge.textContent=text;quantity.replaceChildren(before,badge,after);
   }
-  meter.setAttribute('aria-valuetext',[value.quantity,value.percent,value.excessText,value.details].filter(Boolean).join(' · '));
+  meter.setAttribute('aria-valuetext',[value.quantity,value.percent,value.details].filter(Boolean).join(' · '));
  }
  function drawOutboundProgress(boxCoverage,rows){
   const {covered,excess,unverified}=work.outboundOrderProgress(group,savedFor(view(),group));
