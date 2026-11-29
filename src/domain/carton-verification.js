@@ -199,9 +199,12 @@ export function matchCartonScan(group,box,input,actual=0,unit='each',caseUnitsOv
  const value=codeKey(input),expected=box===null?group.totals:group.boxes.get(box);
  if(!value||!expected)return {status:'empty'};
  const index=scopeIndex(expected),{barcodes,skus,cases}=index;
- const r=unit==='case'?usableCase(box,value,index):(barcodes.has(value)?barcodes.get(value):skus.get(value));
- if(unit==='case'&&!r||unit==='each'&&cases.has(value)&&!barcodes.has(value)&&!skus.has(value))return {status:'wrong-unit'};
  if(caseUnitsOverride!==undefined&&(unit!=='case'||!Number.isSafeInteger(caseUnitsOverride)||caseUnitsOverride<1))return {status:'case-size'};
+ const product=barcodes.has(value)?barcodes.get(value):skus.get(value);
+ // An operator-entered pack size permits a unique product label, not an outer-carton ID.
+ const manual=box!==null&&value!==box&&caseUnitsOverride!==undefined&&!cases.has(value);
+ const r=unit==='case'?(usableCase(box,value,index)??(manual?product:undefined)):product;
+ if(unit==='case'&&r!==null&&(!r||barcodes.get(r.barcode)===null)||unit==='each'&&cases.has(value)&&!barcodes.has(value)&&!skus.has(value))return {status:'wrong-unit'};
  if(r===null)return {status:'conflict'};
  if(!r)return {status:'unexpected',key:null,value};
  const qty=unit==='case'?(caseUnitsOverride??r.verification?.unitsPerCase):1;

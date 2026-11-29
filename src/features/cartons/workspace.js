@@ -5,7 +5,7 @@ import { createCartonWork, projectCartonCompletion } from './model.js';
 import { createOutboundReceipts } from './outbound-receipts.js';
 import { productIdentityMarkup } from '../../components/product-identity/view.js';
 import { scannedProductLabel } from '../../domain/product-identity.js';
-import { catalogCasePacks, cartonAdapter, cartonQuantityAliases, cartonSearch, codeKey, createCartonIndex, fields, aliases, cartonCaseOptions, cartonCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope, splitCaseEditorScan } from '../../domain/carton-verification.js';
+import { catalogCasePacks, cartonAdapter, cartonQuantityAliases, cartonSearch, codeKey, createCartonIndex, fields, aliases, matchCartonScan, cartonCaseOptions, cartonCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope, splitCaseEditorScan } from '../../domain/carton-verification.js';
 
 export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
@@ -152,7 +152,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  }
  let combinedReference=null;
  const receiptPicker=createOutboundReceipts($('outboundReceiptHost'),{l,onChoose:select,onDispatch:printDispatch,isComplete:(g,key)=>isSaved('outbound',g,key)});
- let mode=null,group=null,box=null,loading=false,page=0,stage='search',outboundLocationOn=true,outboundKind='single',scanUnit='each',caseOverrideCode='',appliedCaseUnits='';
+ let mode=null,group=null,box=null,loading=false,page=0,stage='search',outboundLocationOn=true,outboundKind='single',scanUnit='each',caseOverrideKey='',appliedCaseUnits='';
  const locationMode=()=>!root.hidden&&mode==='outbound'?outboundLocationOn:null;
  const view=()=>work.reference(mode);
  const searchIndex=()=>mode==='outbound'?outboundSearchScope(view()?.index,outboundKind):view()?.index;
@@ -448,9 +448,10 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    progress.dataset.phase=last.count===last.expected?'complete':last.count>last.expected?'excess':'progress';
    $('cartonLastQuantity').textContent=label.quantity;
    $('cartonLastPercent').textContent=Math.floor(last.count/last.expected*100)+'%';
-   $('cartonLastDetail').textContent=label.detail;
+   const detail=last.unit==='case'?'FULL +'+last.qty.toLocaleString()+' EA · '+label.detail:label.detail;
+   $('cartonLastDetail').textContent=detail;
    bar.value=Math.min(100,last.count/last.expected*100);
-   bar.setAttribute('aria-valuetext',label.quantity+' · '+label.detail);
+   bar.setAttribute('aria-valuetext',label.quantity+' · '+detail);
   }
   const method=savedMethod(),allowed=scopeAllowed(),saving=!!statusSave&&matchesSelection(statusSave);
   const issue=loadedStatus&&matchesSelection(loadedStatus.selection)?loadedStatus.issue:null;
@@ -495,7 +496,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    tr.dataset.state=state;body.append(tr);
   }
  }
- function resetCaseOverride(){caseOverrideCode='';appliedCaseUnits='';$('cartonCaseUnits').value='';}
+ function resetCaseOverride(){caseOverrideKey='';appliedCaseUnits='';$('cartonCaseUnits').value='';}
  function renderScanMode(outbound){
   const options=outbound?cartonCaseOptions(group,box):{sizes:[],hints:[],editable:false}, {sizes,hints,editable,needsSize}=options;
   const field=$('cartonCaseUnits'),custom=cartonCaseUnitCount(field.value),invalid=!!field.value&&!custom,scanner=$('cartonScan');
@@ -518,15 +519,21 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    custom?l('수정값 · 1박스 = '+custom+' EA','Override · 1 case = '+custom+' EA'):
    !sizes.length?l('박스당 수량을 입력하세요.','Enter units per case.'):
    sizes.length===1&&!needsSize?l('1박스 = '+sizes[0]+' EA','1 case = '+sizes[0]+' EA'):l('입수는 바코드마다 달라요.','Units vary by case barcode.');
-  scanner.placeholder=scanUnit==='case'?l('FULL 박스 겉면 바코드','Full-case barcode'):l('바코드 또는 SKU','Barcode or SKU');
+  scanner.placeholder=scanUnit==='case'?(custom?l('박스·상품 바코드 / SKU','Case or item barcode / SKU'):l('FULL 박스 겉면 바코드','Full-case barcode')):l('바코드 또는 SKU','Barcode or SKU');
   scanner.setAttribute('aria-label',scanner.placeholder);
  }
  function add(value){
   if(!inspectionActive()||$('cartonScan').disabled)return;
   const field=$('cartonCaseUnits'),code=codeKey(value);
-  const useCustom=scanUnit==='case'&&field.value!==''&&(!caseOverrideCode||field.value!==appliedCaseUnits||caseOverrideCode===code);
-  const custom=useCustom?cartonCaseUnitCount(field.value):undefined;
-  const result=work.scan(mode,group,box,value,undefined,scanUnit,custom);
+  if(!code)return;
+  if(mode==='outbound'&&scanUnit==='each'&&field.value&&field.value!==appliedCaseUnits){
+   warn(l('입수 적용을 누르면 FULL로 기록돼요. 이 스캔은 기록하지 않았어요.','Apply the case quantity to scan as Full case. This scan was not recorded.'));
+   return;
+  }
+  const entered=scanUnit==='case'&&field.value!==''?cartonCaseUnitCount(field.value):undefined;
+  const item=entered?matchCartonScan(group,box,code,0,'case',entered):null;
+  const useCustom=entered!==undefined&&(!caseOverrideKey||field.value!==appliedCaseUnits||caseOverrideKey===item?.key);
+  const result=work.scan(mode,group,box,value,undefined,scanUnit,useCustom?entered:undefined);
   if(result==='case-size'){
    $('cartonScan').value='';
    warn(l('이 바코드의 박스당 수량을 확인해 입력하세요. 수량은 그대로예요.','Enter the checked units for this case barcode. Counts are unchanged.'));
@@ -534,15 +541,15 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   }
   if(result==='wrong-unit'){
    $('cartonScan').value='';
-   warn(scanUnit==='case'?l('이 검수 박스에 연결된 FULL 박스 바코드가 아니에요. 수량은 그대로예요.','This full-case barcode is not linked to the current carton. Counts are unchanged.'):
+   warn(scanUnit==='case'?l('이 박스의 FULL 바코드를 스캔하거나, 입수를 확인한 뒤 박스 안 상품 바코드 또는 SKU를 스캔해 주세요. 수량은 그대로예요.','Scan a linked case barcode, or enter checked units and scan an item in this carton. Counts are unchanged.'):
     l('제품 박스 바코드예요. FULL 박스 모드로 바꿔 주세요.','This is a case barcode. Switch to Full case mode.'));
    return;
   }
   if(result==='conflict'){audio('conflict');warn(l('여러 품목과 일치합니다. 상품 바코드를 확인하세요.','Code matches multiple products. Check the product barcode.'));return;}
   if(!result)return;
   if(scanUnit==='case'){
-   if(useCustom){caseOverrideCode=code;appliedCaseUnits=field.value;}
-   else if(caseOverrideCode&&caseOverrideCode!==code)resetCaseOverride();
+   if(useCustom){caseOverrideKey=item.key;appliedCaseUnits=field.value;}
+   else if(caseOverrideKey&&caseOverrideKey!==item?.key)resetCaseOverride();
   }
   audio(result==='unexpected'?'unknown':result);
   $('cartonScan').value='';render();
@@ -594,7 +601,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    warn(l('박스당 수량을 적용한 뒤 스캔해 주세요. 검수 수량은 그대로예요.','Apply the units per case, then scan. Counts are unchanged.'));
    return;
   }
-  if(field.value!==appliedCaseUnits)caseOverrideCode='';
+  if(field.value!==appliedCaseUnits)caseOverrideKey='';
   appliedCaseUnits=field.value;clearScanner();warn('');renderScanMode(true);
   if(scanUnit==='each'&&!$('cartonScanCase').disabled)$('cartonScanCase').click();
   focusStage('cartonScan');

@@ -257,10 +257,10 @@ test('an override only adjusts case quantities and is preserved per event on rep
  assert.equal(scan('CASE-A','case',0),'case-size');
  assert.equal(scan('CASE-A','case',1.5),'case-size');
  assert.equal(scan('CASE-A','each'),'wrong-unit');
- assert.equal(scan('PIECE-A','case',4),'wrong-unit');
+ assert.equal(scan('PIECE-A','case'),'wrong-unit');
  assert.equal(scan('BOX','case',4),'wrong-unit');
- assert.equal(scan('CASE-A','case',4),'accepted');
- assert.equal(scan('CASE-A','case',6),'accepted');
+ assert.equal(scan('PIECE-A','case',4),'accepted');
+ assert.equal(scan('A','case',6),'accepted');
  assert.equal(scan('CASE-B','case'),'accepted');
  assert.deepEqual(work.scopeProgress('outbound',group,'BOX'),{covered:14,excess:0,unverified:0});
  const saved=work.completionSnapshot('outbound',group,'BOX');

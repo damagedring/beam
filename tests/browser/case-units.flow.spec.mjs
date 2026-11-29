@@ -39,4 +39,23 @@ test('Outbound quantity editor routes the next case scan and allows default reco
  await page.keyboard.type('CLCASE00110');
  await page.keyboard.press('Enter');
  await expect(page.locator('#cartonHistory .sheet-qty b')).toHaveText('10');
+ await page.locator('#cartonUndo').click();
+ await page.locator('#cartonScanEach').click();
+ await units.fill('4');
+ await enterScan(scan,'CLB00101');
+ await expect(page.locator('#cartonHistory .sheet-qty b')).toHaveCount(0);
+ await expect(page.locator('#cartonFeedback')).toContainText('입수 적용');
+ await page.locator('#cartonCaseUnitsApply').click();
+ await enterScan(scan,'CLB00101');
+ await expect(page.locator('#cartonHistory .sheet-qty b')).toHaveText('4');
+ await expect(page.locator('#cartonLast')).toHaveText(/Longline Button Coat/);
+ await expect(page.locator('#cartonLastDetail')).toContainText('FULL +4 EA');
+ await expect(page.locator('#cartonCount')).toContainText('정상 4 / 전체 예정 10');
+ await expect(page.locator('#cartonRows tr').first().locator('.sheet-qty')).toHaveText(['10','4','-6']);
+ await enterScan(scan,'CL-RO-01-01');
+ await expect(page.locator('#cartonHistory .sheet-qty b')).toHaveText(['4','4']);
+ await expect(page.locator('#cartonLastDetail')).toContainText('FULL +4 EA');
+ await enterScan(scan,'TRY-02');
+ await expect(page.locator('#cartonHistory .sheet-qty b')).toHaveText(['4','4']);
+
 });
