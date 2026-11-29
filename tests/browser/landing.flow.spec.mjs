@@ -111,3 +111,20 @@ test('the cube settles on the numbered model after an in-between scroll without 
     expect(await page.evaluate(() => scrollY)).toBe(y);
   }
 });
+
+test('grounded case copy stays readable across all 35 records on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('landing/');
+  await expect(page.locator('[data-cube]')).toBeAttached();
+  const current = page.locator('.record[data-slot="current"]');
+  const markers = page.locator('.record-markers i');
+  await expect(current).toContainText('TRY-02');
+  for (let i=0; i<35; i++) {
+    await markers.nth(i).evaluate(node => node.scrollIntoView({ behavior: 'instant' }));
+    await expect(current).toHaveId('record-'+String(i+1).padStart(2,'0'));
+    await expect(current.locator('.record-note')).toBeInViewport({ ratio: .98 });
+    if (i===12) await expect(current).toContainText('one pouch');
+    if (i===32) await expect(current).toContainText('CTN 21');
+  }
+  await expect(current).toContainText('when each item was scanned');
+});
