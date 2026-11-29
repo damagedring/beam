@@ -30,3 +30,35 @@ test('return and carton scopes retain brands, without changing the inspection to
  const group=createCartonIndex(lines).groups.get('O');
  assert.deepEqual([matchCartonScan(group,'Carton','B').brand,group.qty],['Rick Owens',2]);
 });
+
+test('outbound uses only unique catalog piece barcodes and preserves case labels, quantities and supplied codes',()=>{
+ const productCatalog=[
+  {sku:'S1',barcode:'000123'},{sku:'S1',barcode:'000123'},
+  {sku:'S2',barcode:'AMB1'},{sku:'S2',barcode:'AMB2'},
+  {sku:'S3',barcode:'SHARED'},{sku:'S4',barcode:'SHARED'},
+  {sku:'S6',barcode:'CROSS-CARTON'},
+ ];
+ const adapter=cartonAdapter('outbound');
+ const columns={receipt:0,id:1,sku:2,barcode:3,name:4,qty:5,verificationUnit:6,unitsPerCase:7,caseBarcode:8};
+ const lines=adapter.table('cartonLines',[[],
+  ['ORD','C1','S1','','Top','2','each'],
+  ['ORD','C1','S1','000123','Top','1','each'],
+  ['ORD','C2','S1','','Top','10','case','10','CASE-S1'],
+  ['ORD','C3','S1','OVERRIDE','Top','10','case','10',''],
+  ['ORD','C4','S2','','Trousers','2','each'],
+  ['ORD','C5','S3','','Gloves','2','each'],
+  ['ORD','C6','S6','','Coat','2','each'],
+ ],{columns});
+ // Parse a second batch separately, as the streaming importer does.
+ const conflicting=adapter.table('cartonLines',[[],['ORD','C7','S7','CROSS-CARTON','Cap','2','each']],{columns});
+ assert.deepEqual(lines.map(r=>r.barcode),['','000123','','OVERRIDE','','','']);
+ const group=createCartonIndex([...lines,...conflicting],{productCatalog}).groups.get('ORD');
+ assert.equal(matchCartonScan(group,'C1','000123').expected,3);
+ assert.equal(matchCartonScan(group,'C2','000123',0,'case').status,'wrong-unit');
+ assert.equal(matchCartonScan(group,'C2','CASE-S1',0,'case').qty,10);
+ assert.equal(matchCartonScan(group,'C3','OVERRIDE',0,'case').status,'wrong-unit');
+ assert.equal(matchCartonScan(group,'C4','AMB1').status,'unexpected');
+ assert.equal(matchCartonScan(group,'C5','SHARED').status,'unexpected');
+ assert.equal(matchCartonScan(group,'C6','CROSS-CARTON').status,'unexpected');
+ assert.equal(matchCartonScan(group,'C7','CROSS-CARTON').status,'accepted');
+});

@@ -58,7 +58,7 @@ export function matchCartonHeaders(mode, rows, saved) {
 
 // Reuse the bounded XLSX reader and never guess between two possible sheets or headers.
 export async function prepareCartonReferences(file, mappings, readWorkbook, env) {
- const results = {},packs=catalogCasePacks(env?.productCatalog);
+ const results = {},productCatalog=env?.productCatalog,packs=catalogCasePacks(productCatalog);
  for (const mode of cartonModes) {
   let chosen, reason = 'invalid';
   const cancel = status => { reason = status; throw Error('Carton link requires review.'); };
@@ -80,11 +80,11 @@ export async function prepareCartonReferences(file, mappings, readWorkbook, env)
      return mapping;
     },
    }, env);
-   const index = createCartonIndex(cartonLines);
+   const index = createCartonIndex(cartonLines,{productCatalog:mode==='outbound'?productCatalog:undefined});
    results[mode] = index.groups.size ? { status: 'ready', index } : { status: 'empty' };
   } catch { results[mode] = { status: reason }; }
  }
- return { file, results, packs };
+ return { file, results, packs, productCatalog };
 }
 
 

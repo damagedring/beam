@@ -1,0 +1,93 @@
+import { expect } from '@playwright/test';
+import { chooseOutboundCarton, enterScan, openCartons, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
+import { zip } from '../fixtures/scan-workload.mjs';
+
+const barcode = '0012345678901';
+
+function references() {
+  const sheets = [
+    {
+      kind: 'raw', name: 'Return Orders',
+      columns: { receipt: 'Return Order ID', sku: 'SKU', barcode: 'Scan Code', name: 'Product Name', qty: 'Expected Units', seller: 'Store', returnTracking: 'Return Tracking' },
+      rows: [['RET-DEMO', 'SKU-A', '', 'Field jacket', '3', 'Fictional Store', '1111-2222-3333']],
+    },
+    {
+      kind: 'sku', name: 'Product Catalog',
+      columns: { sku: 'SKU', barcode: 'Scan Code', name: 'Product Name' },
+      rows: [['SKU-A', barcode, 'Field jacket']],
+    },
+    {
+      name: 'Picking Results',
+      columns: { receipt: 'Order ID', id: 'Carton Label ID', sku: 'SKU', barcode: 'Product Barcode', name: 'Product Name', qty: 'Picked Units', verificationUnit: 'Verification Unit', unitsPerCase: 'Units per Case', caseBarcode: 'Case Barcode' },
+      rows: [
+        ['OUT-DEMO', 'DEMO-A', 'SKU-A', '', 'Field jacket', '3', 'each', '', ''],
+        ['OUT-DEMO', 'DEMO-B', 'SKU-A', '', 'Field jacket', '10', 'case', '10', 'CASE-DEMO-10'],
+      ],
+    },
+  ];
+  const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const file = {};
+  const specs = sheets.map(({ kind, name, columns, rows }, i) => {
+    const headers = Object.values(columns), id = i + 1;
+    if (kind) file[kind] = {version: 1, kind, sheetName: name, headerNames: columns, signature: [...headers].sort(), ...(kind === 'raw' ? {returnChannelReviewed: true} : {})};
+    const values = [headers, ...rows];
+    return { id, name, xml: `<worksheet xmlns="${main}"><sheetData>${values.map((row, n) => `<row r="${n + 1}">${row.map((value, c) => `<c r="${String.fromCharCode(65 + c)}${n + 1}" t="inlineStr"><is><t>${value}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>` };
+  });
+  const workbook = zip({
+    'xl/workbook.xml': `<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>${specs.map(s => `<sheet name="${s.name}" sheetId="${s.id}" r:id="rId${s.id}"/>`).join('')}</sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${specs.map(s => `<Relationship Id="rId${s.id}" Type="${rel}/worksheet" Target="worksheets/sheet${s.id}.xml"/>`).join('')}</Relationships>`,
+    ...Object.fromEntries(specs.map(s => [`xl/worksheets/sheet${s.id}.xml`, s.xml])),
+  });
+  return [
+    {name: 'catalog-fixture.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({version: 1, active: 'fixture', profiles: {fixture: {name: 'Catalog fixture', file, paste: {}}}}))},
+    {name: 'catalog-fixture.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: workbook},
+  ];
+}
+
+async function printRemaining(page, trigger) {
+  await page.locator(trigger).click();
+  await page.locator('#productLabelPrint').click();
+  await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
+  const report = page.locator('#printReport');
+  await expect(report.locator('.product-label-barcode')).toHaveText([barcode, barcode]);
+  await expect(report.locator('.product-label-code svg')).toHaveCount(2);
+  await page.evaluate(() => { window.printRequested = false; window.dispatchEvent(new Event('afterprint')); });
+  const close = page.locator('#productLabelDialog button').filter({ hasText: '닫기' });
+  if (await close.isVisible()) await close.click();
+}
+
+test('normal reference import resolves a missing piece barcode for Returns and Outbound scan and label print', async ({beam: page}) => {
+  const [profile, workbook] = references();
+  await page.getByRole('button', {name: 'Settings'}).click();
+  await page.locator('#dataLauncher').click();
+  const reference = page.getByRole('dialog', {name: '기준 데이터'});
+  const upload = async file => {
+    const chooser = page.waitForEvent('filechooser');
+    await reference.getByRole('button', {name: 'RAW 또는 프로필 불러오기'}).click();
+    await (await chooser).setFiles(file);
+  };
+  page.once('dialog', dialog => dialog.accept());
+  await upload(profile);
+  await expect(reference.getByRole('button',{name:'Catalog fixture'})).toHaveAttribute('aria-current','true');
+  await upload(workbook);
+  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 1행');
+  await openReturnsFixtureOrder(page);
+  await page.evaluate(() => { window.print = () => { window.printRequested = true; }; });
+  await enterScan(page.locator('#barcode'), barcode);
+  await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*3/);
+  await printRemaining(page, '#productLabelTrigger');
+  await page.locator('#beamHomeBack').click();
+  await openCartons(page, 'Outbound');
+  await chooseOutboundCarton(page, 'OUT-DEMO', 'DEMO-A');
+  await enterScan(page.locator('#cartonScan'), barcode);
+  await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 3');
+  await printRemaining(page, '#cartonLabelTrigger');
+  await page.locator('#cartonBack').click();
+  await page.locator('.outbound-carton[title="DEMO-B"]').click();
+  await page.locator('#cartonScanCase').click();
+  await enterScan(page.locator('#cartonScan'), barcode);
+  await expect(page.locator('#cartonCount')).toContainText('정상 0 / 전체 예정 10');
+  await enterScan(page.locator('#cartonScan'), 'CASE-DEMO-10');
+  await expect(page.locator('#cartonCount')).toContainText('정상 10 / 전체 예정 10');
+});

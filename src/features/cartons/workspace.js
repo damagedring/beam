@@ -5,9 +5,9 @@ import { createCartonWork, projectCartonCompletion } from './model.js';
 import { createOutboundReceipts } from './outbound-receipts.js';
 import { productIdentityMarkup } from '../../components/product-identity/view.js';
 import { scannedProductLabel } from '../../domain/product-identity.js';
-import { cartonAdapter, cartonQuantityAliases, cartonSearch, codeKey, createCartonIndex, fields, aliases, cartonCaseSizes, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
+import { catalogCasePacks, cartonAdapter, cartonQuantityAliases, cartonSearch, codeKey, createCartonIndex, fields, aliases, cartonCaseSizes, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
 
-export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId}){
+export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
  const work=createCartonWork(),combinedStatus=new Map();
  const markers=attachProgressMarkers(document,isEnglish,progressIcon,{track:'cartonProgressTrack',markers:'cartonProgressMarkers',note:'cartonProgressNote'});
@@ -215,11 +215,13 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   das:l('DAS 주문 식별자 (선택)','DAS order ID (optional)'),
   qty:mode==='inventory'?l('예정 수량','Expected quantity'):l('피킹 수량','Picked quantity'),name:l('제품명','Product name'),brand:l('브랜드 (선택)','Brand (optional)'),sku:'SKU',barcode:l('상품 바코드','Product barcode')
  });
- async function load(file,packs){
+ async function load(file,references){
   if(loading||!file)return;
   if(work.hasJobs(mode)&&!window.confirm(l('이 업무의 기존 검수 기록이 바뀝니다. 새 자료를 연결할까요?','Loading a new reference replaces this mode’s inspection history. Continue?')))return;
   loading=true;const target=mode,previous=view(),version=selectionVersion,prefs=cartonProfile(workspaceId),rememberedMapping=prefs.mappings[target];let separator='',savedMapping=null;localize();
   try{
+   const productCatalog=references?references.productCatalog:getProductCatalog();
+   const packs=references?.packs??catalogCasePacks(productCatalog);
    const adapter=cartonAdapter(target);
    const {cartonLines}=await readWorkbook(file,'cartonLines',p=>{
     if(p.phase==='sheet'&&version===selectionVersion)$('cartonSource').textContent=l('읽는 중 · ','Reading · ')+p.rowsProcessed.toLocaleString();
@@ -276,7 +278,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
      };
     })
    },{Engine:engine,language:isEnglish()?'en':'ko'});
-   const index=createCartonIndex(cartonLines);
+   const index=createCartonIndex(cartonLines,{productCatalog:target==='outbound'?productCatalog:undefined});
    if(!index.groups.size)throw Error(l('검수할 예정 수량이 없습니다.','There are no positive expected quantities.'));
    if(version!==selectionVersion||target!==mode||previous!==view()||root.hidden)return;
    invalidateSelection();connect(target,file,index);combinedStatus.set(target,'ready');if(mode===target){group=null;box=null;stage='search';$('cartonQuery').value='';render();}
@@ -543,7 +545,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  $('cartonScanForm').onsubmit=e=>{e.preventDefault();add($('cartonScan').value);};
  $('cartonFileButton').onclick=()=>$('cartonFile').click();
  $('cartonMapButton').onclick=()=>{
-  if(combinedReference)load(combinedReference.file,combinedReference.packs);
+  if(combinedReference)load(combinedReference.file,combinedReference);
  };
  $('cartonFile').onchange=e=>{const file=e.currentTarget.files[0];e.currentTarget.value='';load(file);};
  $('cartonUndo').onclick=()=>{if(group&&!$('cartonUndo').disabled&&work.undo(mode,group,box)){warn('');render();}};
@@ -603,8 +605,8 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    scan:add,
   },
   connectionContext:()=>['outbound','inventory'].map(kind=>work.reference(kind)),
-  applyCombined({file,results,packs},previous){
-   combinedReference={file,packs};
+  applyCombined({file,results,packs,productCatalog},previous){
+   combinedReference={file,packs,productCatalog};
    const retained=[];
    for(const [kind,result] of Object.entries(results)){
     if(previous&&work.reference(kind)!==previous[kind==='outbound'?0:1]){retained.push(kind);continue;}

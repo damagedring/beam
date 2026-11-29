@@ -54,7 +54,8 @@ test('candidate lookup distinguishes another ASN, unknown, aliases and ambiguous
  assert.deepEqual([...candidateReceipts(data,event(1,'000004'))],['C']);
  assert.equal(entryOutcome(data,'C',[],event(1,'000004')),'accepted');
  const alias={...data,raw:[...data.raw,row('D','000004','S4',1)]};
- assert.deepEqual([...candidateReceipts(alias,event(1,'000004'))],['D']);
+ // Both ASNs explicitly or unambiguously expect the product; do not auto-pick D.
+ assert.deepEqual([...candidateReceipts(alias,event(1,'000004'))],['C','D']);
  const collision={...data,raw:[...data.raw,row('A','777777','000001',1)]};
  assert.equal(entryOutcome(collision,'A',[],event(1)),'conflict');
 });
@@ -168,4 +169,25 @@ test('overage markers retain the exact scan position and at-scan quantity across
  const groups=groupOverageMarkers(dense,94,320);
  assert.ok(groups.length<10);assert.equal(groups.flatMap(g=>g.events).length,85);
  assert.ok(groups.every(g=>g.x>=0&&g.x<=320));
+});
+
+test('missing ASN barcodes resolve from a unique catalog pair without editing source data',()=>{
+ const sku=[{sku:'S1',barcode:'000001'},{sku:'S1',barcode:'000001'}];
+ const raw=[row('A','','S1',2),row('A','000001','S1',1),row('A','000008','S2',1)];
+ const refs={sku,raw,loc:[]};
+ const rows=reconcile(refs,'A',[event(1)]);
+ assert.deepEqual(rows.map(r=>[r.barcode,r.expected,r.actual]),[['000001',3,1],['000008',1,0]]);
+ assert.equal(raw[0].barcode,'');
+ const masterOnly=[row('A','','S1',2)];
+ for(const catalog of [
+  [...sku,{sku:'S1',barcode:'000009'}],
+  [...sku,{sku:'S2',barcode:'000001'}],
+ ]){
+  const data={raw:masterOnly,sku:catalog,loc:[]};
+  assert.equal(reconcile(data,'A',[])[0].barcode,'');
+  assert.doesNotMatch(entryOutcome(data,'A',[],event(1)),/^accepted$/);
+ }
+ const colliding={sku,raw:[...masterOnly,row('B','000001','S2',2)],loc:[]};
+ assert.equal(reconcile(colliding,'A',[])[0].barcode,'');
+ assert.deepEqual([...candidateReceipts(colliding,event(1))],['B']);
 });

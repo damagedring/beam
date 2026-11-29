@@ -1,9 +1,10 @@
-import { mergeProductBrands } from './product-identity.js';
+import { catalogProductBarcodes, mergeProductBrands } from './product-identity.js';
 const key=r=>r.barcode?'B:'+r.barcode:r.sku?'S:'+r.sku:'U:'+r.unresolvedId;
 const units=s=>s.qty??1;
 const eventCode=s=>s.kind==='sku'?s.sku:s.barcode;
 const directMatch=(r,s)=>s.kind==='sku'?r.sku===s.sku:s.kind==='code'?(r.barcode===s.barcode||r.sku===s.barcode):r.barcode===s.barcode;
-const matches=(r,s,data=null)=>{if(directMatch(r,s))return true;if(!data||r.barcode||!r.sku||s.kind==='sku')return false;const ix=getIndex(data);if(directCandidates(ix.rawByBarcode,ix.rawBySku,s).length)return false;const info=masterInfo(data,s);return info.found&&!info.conflict&&!!info.sku&&r.sku===info.sku;};
+const withCatalogBarcode=(row,barcodes)=>!row.barcode&&barcodes.has(row.sku)?{...row,barcode:barcodes.get(row.sku)}:row;
+const matches=(r,s,data=null)=>directMatch(data?withCatalogBarcode(r,getIndex(data).catalogBarcodes):r,s);
 // Index only immutable reference data. New arrays/lengths rebuild automatically;
 // deliberate same-length in-place reference edits must call Engine.invalidate(data).
 const dataIndexes=new WeakMap();
@@ -19,8 +20,9 @@ function directCandidates(barcodes,skus,event){
 function getIndex(data){
  let ix=dataIndexes.get(data);const raw=data.raw||[],sku=data.sku||[],loc=data.loc||[];
  if(ix&&ix.raw===raw&&ix.sku===sku&&ix.loc===loc&&ix.rawLength===raw.length&&ix.skuLength===sku.length&&ix.locLength===loc.length)return ix;
- ix={raw,sku,loc,rawLength:raw.length,skuLength:sku.length,locLength:loc.length,rawByReceipt:new Map(),rawByBarcode:new Map(),rawBySku:new Map(),skuByBarcode:new Map(),skuBySku:new Map(),locByBarcode:new Map(),locBySku:new Map(),hasReturnChannel:raw.some(r=>Object.hasOwn(r,'returnChannel')),returnChannels:new Map(),locations:new Map(),templates:new Map(),masterCache:new Map(),receiptStoreKey:new Map(),storeReceipts:new Map(),stores:new Map(),locationTypePresent:false};
- for(const r of raw){const singleton=[r];addIndex(ix.rawByReceipt,r.receipt,r,singleton);addIndex(ix.rawByBarcode,r.barcode,r,singleton);addIndex(ix.rawBySku,r.sku,r,singleton);}
+ const catalogBarcodes=catalogProductBarcodes(sku,raw);
+ ix={raw,sku,loc,catalogBarcodes,rawLength:raw.length,skuLength:sku.length,locLength:loc.length,rawByReceipt:new Map(),rawByBarcode:new Map(),rawBySku:new Map(),skuByBarcode:new Map(),skuBySku:new Map(),locByBarcode:new Map(),locBySku:new Map(),hasReturnChannel:raw.some(r=>Object.hasOwn(r,'returnChannel')),returnChannels:new Map(),locations:new Map(),templates:new Map(),masterCache:new Map(),receiptStoreKey:new Map(),storeReceipts:new Map(),stores:new Map(),locationTypePresent:false};
+ for(const input of raw){const r=withCatalogBarcode(input,catalogBarcodes),singleton=[r];addIndex(ix.rawByReceipt,r.receipt,r,singleton);addIndex(ix.rawByBarcode,r.barcode,r,singleton);addIndex(ix.rawBySku,r.sku,r,singleton);}
  for(const r of sku){const singleton=[r];addIndex(ix.skuByBarcode,r.barcode,r,singleton);addIndex(ix.skuBySku,r.sku,r,singleton);}
  for(const r of loc){const singleton=[r];addIndex(ix.locByBarcode,r.barcode,r,singleton);addIndex(ix.locBySku,r.sku,r,singleton);if(String(r.locationType||'').trim())ix.locationTypePresent=true;const lk=r.barcode?'B:'+r.barcode:r.sku?'S:'+r.sku:'';if(!lk||!r.loc)continue;for(const id of new Set([lk,r.sku?'S:'+r.sku:''].filter(Boolean))){if(!ix.locations.has(id))ix.locations.set(id,new Set());ix.locations.get(id).add(r.loc);}}
  for(const [receipt,rows]of ix.rawByReceipt){if(ix.hasReturnChannel){let channel='';for(const r of rows){const v=r.returnChannel;if(!v)continue;if(!['b2b','b2c'].includes(v)||(channel&&channel!==v)){channel='';break;}channel=v;}if(channel)ix.returnChannels.set(receipt,channel);}const keys=new Set(rows.map(r=>JSON.stringify([r.seller||r.company||'',r.company||'',r.address||''])));const storeKey=keys.size===1&&rows.some(r=>r.seller||r.company)?[...keys][0]:'';ix.receiptStoreKey.set(receipt,storeKey);if(storeKey){addIndex(ix.storeReceipts,storeKey,receipt);if(!ix.stores.has(storeKey)){const [name,company,address]=JSON.parse(storeKey);ix.stores.set(storeKey,{name,company,address});}}}
@@ -43,29 +45,20 @@ function receiptTemplate(ix,receipt){
  if(ix.templates.has(receipt))return ix.templates.get(receipt);
  const found=new Map(),raw=ix.rawByReceipt.get(receipt)||[];
  for(const [i,r]of raw.entries()){const k=key({...r,unresolvedId:r.unresolvedId||'row-'+i});if(!found.has(k)){const {expectedInventoryStatus:declared,...product}=r;found.set(k,{...product,key:k,expected:0,actual:0,conflict:!r.barcode&&!r.sku,unresolved:!r.barcode&&!r.sku});}const a=found.get(k);a.expected+=r.qty;if(!Number.isSafeInteger(a.expected))throw Error('합산 예정 수량이 너무 큽니다.');if(a.sku&&r.sku&&a.sku!==r.sku)a.conflict=true;if(a.name&&r.name&&a.name!==r.name)a.conflict=true;if(r.brand)a.brand=mergeProductBrands([a.brand,r.brand]);}
- const byBarcode=new Map(),bySku=new Map(),skuOnly=new Map();for(const r of found.values()){addIndex(byBarcode,r.barcode,r);addIndex(bySku,r.sku,r);if(!r.barcode&&r.sku)addIndex(skuOnly,r.sku,r);}
- const template={rows:[...found.values()],byBarcode,bySku,skuOnly};
+ const byBarcode=new Map(),bySku=new Map();for(const r of found.values()){addIndex(byBarcode,r.barcode,r);addIndex(bySku,r.sku,r);}
+ const template={rows:[...found.values()],byBarcode,bySku};
  // Keep reference-sized templates only for used receipts, bounded for very fragmented imports.
  if(ix.templates.size>=2048)ix.templates.delete(ix.templates.keys().next().value);
  ix.templates.set(receipt,template);return template;
-}
-function lookupEntry(ix, template, data, event) {
- const direct=directCandidates(template.byBarcode,template.bySku,event);
- if(direct.length)return direct;
- if(event.kind==='sku'||directCandidates(ix.rawByBarcode,ix.rawBySku,event).length)return direct;
- const info=masterInfo(data,event);
- return info.found&&!info.conflict&&info.sku?(template.skuOnly.get(info.sku)||[]):direct;
 }
 
 function candidateReceipts(data,event,{allowMasterSku=false}={}){
  const ix=getIndex(data);
  const direct=directCandidates(ix.rawByBarcode,ix.rawBySku,event);
  const ids=new Set(direct.map(row=>row.receipt));
- if(event.kind!=='sku'&&(!direct.length||allowMasterSku)){
+ if(event.kind!=='sku'&&allowMasterSku){
   const info=masterInfo(data,event);
-  if(info.sku&&!info.conflict)for(const row of ix.rawBySku.get(info.sku)||[]){
-   if(allowMasterSku||!row.barcode)ids.add(row.receipt);
-  }
+  if(info.sku&&!info.conflict)for(const row of ix.rawBySku.get(info.sku)||[])ids.add(row.receipt);
  }
  return ids;
 }
@@ -97,7 +90,7 @@ function scanAggregate(data,receipt,scans,ix=getIndex(data),template=receiptTemp
  if(agg?.length===events.length)return agg;
  if(!agg)agg={length:0,total:0,rows:null,byBatch:new Map(),counts:new Map(),outside:new Map(),covered:0,expected:template.rows.reduce((sum,row)=>sum+row.expected,0),overages:[]};
  for(;agg.length<events.length;agg.length++){
-  const event=events[agg.length],qty=units(event),possible=lookupEntry(ix,template,data,event);
+  const event=events[agg.length],qty=units(event),possible=directCandidates(template.byBarcode,template.bySku,event);
   const product=possible.length===1?possible[0]:null;
   const id=product?.key??((event.kind==='sku'?'M:':'X:')+eventCode(event));
   if(!product&&!agg.outside.has(id)){
@@ -120,7 +113,7 @@ function scanAggregate(data,receipt,scans,ix=getIndex(data),template=receiptTemp
 }
 
 function inspectEntry(data,receipt,scans,event){
- const ix=getIndex(data),template=receiptTemplate(ix,receipt),possible=lookupEntry(ix,template,data,event);
+ const ix=getIndex(data),template=receiptTemplate(ix,receipt),possible=directCandidates(template.byBarcode,template.bySku,event);
  if(possible.length!==1)return {row:null,actual:0,ambiguous:possible.length>1};
  const row=possible[0],actual=scanAggregate(data,receipt,scans,ix,template).counts.get(row.key)||0;
  return {row,actual,ambiguous:false};
@@ -151,7 +144,7 @@ function excessEntrySet(data,scans,batch,includeReceipt){
   const order=events.filter(e=>e.batch===batch).sort((a,b)=>(b.sequence||0)-(a.sequence||0)||Date.parse(b.at)-Date.parse(a.at));
   for(const event of order){
    if(!budget.size)break;
-   const possible=lookupEntry(ix,template,data,event);
+   const possible=directCandidates(template.byBarcode,template.bySku,event);
    if(possible.length!==1||!budget.has(possible[0].key))continue;
    const key=possible[0].key,remaining=budget.get(key)-units(event);
    if(remaining>=0&&event.id)result.add(event.id);
@@ -198,7 +191,7 @@ function asnProgress(data,receipt,scans,pending=[],currentBatch=''){
 function inspectionPrintScans(data,receipt,scans){
  const ix=getIndex(data),template=receiptTemplate(ix,receipt);
  return (readScanIndex(scans).byReceipt.get(receipt)||[]).map(event=>{
-  const rows=lookupEntry(ix,template,data,event);
+  const rows=directCandidates(template.byBarcode,template.bySku,event);
   return {key:rows.length===1?rows[0].key:null,qty:units(event),at:event.at};
  });
 }

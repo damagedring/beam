@@ -20,7 +20,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | ID | Observable behavior |
 | --- | --- |
 | UX-09 | The first excess scan stays on the selected order even if another order has room. Earlier scans keep their accepted verdicts; a nonblocking notice asks workers to separate all counted units of the SKU. |
-| UX-10 | Unknown input has its own verdict and leaves expected-quantity coverage unchanged. |
+| UX-10 | Unknown input has its own verdict and leaves expected-quantity coverage unchanged. A Returns or Outbound row with a blank piece barcode uses a unique SKU-to-barcode mapping from the connected product catalog; explicit codes are kept and case barcodes are not inferred. |
 | UX-11 | Progress reflects the active scope, and extra units of one SKU leave another SKU’s shortage unchanged. |
 | UX-12 | Reassignment offers only eligible orders, and reassignment and undo update totals while preserving the identity and order of surviving entries. |
 | UX-13 | Switching order tabs changes the selected view and preserves the scan records belonging to each order. |

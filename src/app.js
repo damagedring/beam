@@ -1784,7 +1784,7 @@ const cartonWorkspace=attachCartonWorkspace({completions:createInspectionComplet
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
  showHome:()=>beamShowHome(),notice:showImportNotice,
  renderActivity:entries=>activityMarkup(entries,true),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,
- locationFor:outboundLocation, syncLocation:syncAvailabilitySetting,progressIcon:()=>beamIcon('warning')});
+ locationFor:outboundLocation,getProductCatalog:()=>state.data.sku, syncLocation:syncAvailabilitySetting,progressIcon:()=>beamIcon('warning')});
 inspectionInput.bindCartons(cartonWorkspace.input);
 const navigation = createNavigation(document, cartonWorkspace);
 $('productLabelTrigger').onclick=e=>productLabels.open(e.currentTarget);
@@ -2754,7 +2754,7 @@ async function runCombinedWorkbook(file,{retry=false}={}){
   let referenceSummary='';
   await applyMappedResult(parsed,file.name,parsed.headerOnlyKinds||[],message=>{referenceSummary=message;});
   tx.commit({file,activeRaw:state.data.raw===parsed.raw?parsed.raw:null});
-  const cartonContext=cartonWorkspace.connectionContext(),cartons=await prepareCartonReferences(file,MappingUI.cartonProfile().mappings,readSpreadsheet,{Engine,language,productCatalog:parsed.sku});
+  const cartonContext=cartonWorkspace.connectionContext(),cartons=await prepareCartonReferences(file,MappingUI.cartonProfile().mappings,readSpreadsheet,{Engine,language,productCatalog:state.data.sku});
   const retained=cartonWorkspace.applyCombined(cartons,cartonContext),n=parsed.raw?.length||0;
   if(retained.includes('outbound')&&cartons.results.outbound?.status==='ready'){MappingUI.offerWorkbookRetry();MappingUI.refresh();}
   const connected=n?l('RAW 연결 완료 · 반품 예정 '+n.toLocaleString()+'행','RAW connected · '+n.toLocaleString()+' return rows'):l('선택한 연결 저장 완료 · 기존 반품 예정 자료 유지','Selected mappings saved · existing return data retained');

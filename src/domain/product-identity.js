@@ -35,3 +35,16 @@ export function scannedProductLabel(name,brand){
  }
  return {name:original,brand:label};
 }
+
+// A fallback needs one exact catalog barcode per SKU and one SKU per barcode.
+export function catalogProductBarcodes(catalog=[], explicit=[]){
+ const bySku=new Map(),owners=new Map();
+ const record=(map,key,value)=>map.set(key,map.has(key)&&map.get(key)!==value?null:value);
+ for(const {sku,barcode} of catalog){
+  if(!sku||!barcode)continue;
+  record(bySku,sku,barcode);record(owners,barcode,sku);
+ }
+ for(const {sku,barcode} of explicit)if(sku&&owners.has(barcode))record(owners,barcode,sku);
+ for(const [sku,barcode] of bySku)if(!barcode||owners.get(barcode)!==sku)bySku.delete(sku);
+ return bySku;
+}
