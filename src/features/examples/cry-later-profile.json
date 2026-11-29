@@ -106,7 +106,8 @@
             "sku": "SKU",
             "barcode": "Scan Code",
             "name": "Product Name",
-            "unitsPerCase": "Units per Case"
+            "unitsPerCase": "Units per Case",
+            "intakeItemType": "Item Type"
           },
           "signature": [
             "Brand",
@@ -114,6 +115,7 @@
             "Code Source",
             "Code Type",
             "Color",
+            "Item Type",
             "Product",
             "Product Name",
             "Product Source",

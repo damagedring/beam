@@ -113,9 +113,39 @@ test('Cry Later downloads preserve the supplied files and reconnect in the norma
   await chooseReference(page, reference, files[0]);
   await expect(reference.locator('#profileShelf .profile-storage-note')).toHaveText('프로필 적용 완료 · 저장된 Excel 시트 4개');
   await chooseReference(page, reference, files[1]);
-  await expect(page.locator('#beamRawAnnounce')).toHaveText(/^RAW 연결 완료 · 반품 예정 571행(?:$| · )/);
+  await expect(page.locator('#beamRawAnnounce')).toHaveText(/^RAW 연결 완료 · 반품 예정 573행(?:$| · )/);
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await scanCryLaterOrder(page, { tracking: '0003-0001-7001', code: 'CLB00602', progress: /1\s*\/\s*6/ });
+});
+
+test('reference-imported Cry Later logs B2C units from SKU Item Type and skips packaging', async ({ beam: page }) => {
+  const reference=await openReference(page);
+  page.once('dialog',dialog=>dialog.accept());
+  await chooseReference(page,reference,new URL('../../src/features/examples/cry-later-profile.json',import.meta.url).pathname);
+  await expect(reference.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
+  await chooseReference(page,reference,new URL('../../src/features/examples/cry-later-demo.xlsx',import.meta.url).pathname);
+  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 573행');
+  await page.getByRole('button',{name:'B2C',exact:true}).click();
+  await page.locator('#returnIntakeMode').click();
+  const scan=page.locator('#returnIntakeScan'),target=page.locator('#returnIntakeTarget'),notice=page.locator('#returnIntakeNotice');
+  await enterScan(scan,'9003-0099-7199');
+  await expect(target).toContainText('상품 바코드 스캔');
+  await enterScan(scan,'CLB00801');
+  await enterScan(scan,'CLPKG0001');
+  await expect(target).toContainText('상품 바코드 스캔');
+  await enterScan(scan,'CLB00801');
+  await expect(notice).toContainText('입고 기록 완료');
+  await expect(target).toContainText('반송장번호 스캔');
+  await expect(scan).toBeFocused();
+  const history=page.locator('#returnIntakeHistory');
+  await history.locator(':scope > summary').click();
+  await expect(history).toContainText(/9003-?0099-?7199/);
+  const stored=history.locator('details').first();
+  await stored.locator('summary').click();
+  await expect(stored.locator('li')).toHaveCount(2);
+  await expect(stored.locator('li').first()).toContainText('CLB00801');
+  await expect(history).not.toContainText('CLPKG0001');
+  await expect(stored.locator('li time').first()).toHaveAttribute('datetime',/T\d{2}:\d{2}:\d{2}/);
 });
 
 test('reference-imported Cry Later links the right repeat-customer order by phone and items', async ({ beam: page }) => {
@@ -124,7 +154,7 @@ test('reference-imported Cry Later links the right repeat-customer order by phon
   await chooseReference(page, reference, new URL('../../src/features/examples/cry-later-profile.json', import.meta.url).pathname);
   await expect(reference.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
   await chooseReference(page, reference, new URL('../../src/features/examples/cry-later-demo.xlsx', import.meta.url).pathname);
-  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 571행');
+  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 573행');
   await page.getByRole('button', { name: 'B2C', exact: true }).click();
   const query=page.locator('#beamQuery');
   await query.fill('9003-0070-7070');
@@ -179,7 +209,7 @@ test('explicit Settings reconnect accepts new case mapping after the last Outbou
   await loadProfile(reference, { ...profile, name: 'earlier-mapping.json', buffer: Buffer.from(JSON.stringify(earlier)) });
   await chooseReference(page, reference, raw);
   const status = page.locator('#beamRawAnnounce');
-  await expect(status).toHaveText(/^RAW 연결 완료 · 반품 예정 571행(?:$| · )/);
+  await expect(status).toHaveText(/^RAW 연결 완료 · 반품 예정 573행(?:$| · )/);
   await expect(status).not.toContainText('출고 이전 기준 유지');
   await openOrderCarton('TRY-01');
   const scan = page.locator('#cartonScan');
@@ -207,7 +237,7 @@ test('explicit Settings reconnect accepts new case mapping after the last Outbou
   await openReference(page);
   await expect(retry).toBeVisible();
   await retry.click();
-  await expect(status).toHaveText(/^RAW 연결 완료 · 반품 예정 571행(?:$| · )/);
+  await expect(status).toHaveText(/^RAW 연결 완료 · 반품 예정 573행(?:$| · )/);
   await expect(status).not.toContainText('출고 이전 기준 유지');
 
   await openOrderCarton('TRY-02');
