@@ -52,6 +52,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | UX-40 | Outbound shows the source case size beside its scan modes and accepts an operator override for a mapped case barcode. It changes only subsequent scans of that barcode in the current carton. Undo and saved work use each recorded scan quantity. |
 | UX-38 | The separate landing page opens directly on a viewport-height stage and moves through fictional field records with native scrolling and opens the existing workspace without loading, importing, or recording inspection data. |
 | UX-39 | The Returns report preview and copied text separate consecutive entries with one line break, without blank spacer lines. |
+| UX-41 | B2C Returns defaults to ASN lookup and also offers local Intake log. A unique return waybill opens an intake; only expected product barcodes count, at one EA per scan. Map the optional Intake item type column on Return ASN and/or SKU Master with PRODUCT / PACKAGING or 상품 / 포장재. Explicit ASN types take priority; blanks use the unambiguous SKU master. Unknown classifications require review; packaging never counts. Reaching expected product units saves the intake and prompts for the next waybill. Scan history is searchable by waybill or ASN and shows device timestamps to the second. Records are local for 30 days and do not update WMS or an existing inspection. |
 
 ## Print and performance
 

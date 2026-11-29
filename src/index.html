@@ -294,7 +294,31 @@
  <footer class="mapping-actions"><button id="cartonImportCancel" type="button" data-ko="취소" data-en="Cancel">취소</button><button id="cartonImportApply" class="primary" type="button" data-ko="연결" data-en="Connect">연결</button></footer>
 </dialog>
 <section id="beamSearch" aria-labelledby="beamSearchTitle" tabindex="-1" hidden inert>
- <h1 id="beamSearchTitle" class="beam-sr">반품 주문 검색</h1>
+ <h1 id="beamSearchTitle" class="beam-sr" data-ko="반품 주문 검색" data-en="Return order search">반품 주문 검색</h1>
+ <div id="returnIntakeModes" class="beam-modes" role="group" aria-label="B2C Returns" hidden>
+  <button id="returnLookupMode" type="button" aria-controls="returnAsnLookup" aria-pressed="true" data-ko="ASN 조회" data-en="ASN lookup">ASN 조회</button>
+  <button id="returnIntakeMode" type="button" aria-controls="returnIntake" aria-pressed="false" data-ko="입고내역 기록" data-en="Intake log">입고내역 기록</button>
+ </div>
+ <section id="returnIntake" tabindex="-1" aria-labelledby="returnIntakeTarget" hidden inert>
+  <form id="returnIntakeForm">
+   <label id="returnIntakeTarget" for="returnIntakeScan">반송장번호 스캔</label>
+   <div>
+    <input id="returnIntakeScan" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go" maxlength="4096" aria-describedby="returnIntakeProgress returnIntakeNotice">
+    <button type="submit" data-ko="기록" data-en="Record">기록</button>
+   </div>
+  </form>
+  <p id="returnIntakeProgress" hidden></p>
+  <p id="returnIntakeNotice" role="status" aria-live="polite"></p>
+  <button id="returnIntakeCancel" type="button" data-ko="이 반송장 나가기" data-en="Leave this waybill" hidden>이 반송장 나가기</button>
+  <details id="returnIntakeHistory">
+   <summary data-ko="입고 기록 보기" data-en="View intake records">입고 기록 보기</summary>
+   <label class="beam-sr" for="returnIntakeFilter" data-ko="반송장 또는 ASN 검색" data-en="Search waybill or ASN">반송장 또는 ASN 검색</label>
+   <input id="returnIntakeFilter" type="search" autocomplete="off" spellcheck="false" placeholder="반송장 / ASN">
+   <small id="returnIntakeReference"></small>
+   <div id="returnIntakeLog"></div>
+  </details>
+ </section>
+ <div id="returnAsnLookup">
  <div class="beam-find-fold" id="beamFindFold">
 <div class="beam-find-clip">
 <div class="beam-find">
@@ -364,6 +388,7 @@
  </div>
 <p id="beamRailLabel" hidden>
 </p>
+ </div>
 </section>
 <div id="sheetWorkspace" class="order-sheet-workspace" hidden inert>
 <div id="workTopbar">

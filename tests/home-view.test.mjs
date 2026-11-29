@@ -22,7 +22,7 @@ test('home ↔ returns toggles inert regions and does not write inspection or re
  const navigation=createNavigation(document,{hide(){},open(mode){mark.mode=mode;}});
  const cut=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
  runInNewContext(cut('function beamView(', 'function beamKnownJobs(')+'\n'+cut('function beamShowHome(', 'function beamInspectionEscape(')+'\nbeamShowHome(false);',{
-  navigation,$,document,window:{scrollTo(){}},beamRender(){mark.rendered=true;},beamDrawJobs(){},beamNewSearch(){},matchMedia:()=>({matches:true}),focusBeamInput:id=>$(id).focus()
+  navigation,$,document,returnIntake:{current:()=>false},window:{scrollTo(){}},beamRender(){mark.rendered=true;},beamDrawJobs(){},beamNewSearch(){},matchMedia:()=>({matches:true}),focusBeamInput:id=>$(id).focus()
  });
  assert.equal(document.body.dataset.beamView,'home');assert.equal($('beamSearch').inert,true);assert.equal($('sheetWorkspace').inert,true);
  assert.equal($('beamHomeSlotReturns').dataset.center,'true');

@@ -6,6 +6,7 @@ import { MappingCore, returnChannelExact, returnChannelKey, returnChannelValues 
 import { createPrintSession } from './platform/print.js';
 import { createNavigation } from './app/navigation.js';
 import { attachMobileQuantities } from './features/returns/quantities.js';
+import { attachReturnIntake } from './features/returns/intake.js';
 import { attachProgressMarkers, coverageReadout } from './components/inspection-progress/view.js';
 import { createReturnsScanCommands } from './features/returns/scan-commands.js';
 import { mergeProductBrands, optionalBrandColumn, scannedProductLabel } from "./domain/product-identity.js";
@@ -30,7 +31,6 @@ import { trackingExactKey, trackingKey, trackingNumericCore, looksLikeTracking, 
 import { translations } from "./ui/translations.js";
 import { createInspectionCompletionStore } from './platform/inspection-completions.js';
 import { defaultInspectionWorkspace } from './platform/inspection-completion-record.js';
-'use strict';
 // Three repeats of the complete word share a single cylindrical surface.
 {
  const drum=document.getElementById('beamHomeBack').querySelector('.beam-home-drum');
@@ -151,7 +151,7 @@ function excelDateValue(value,date1904){
 }
 function headerKey(v){return v==null?'':String(v);}
 function headerIndex(kind,rows,mapping){return Number.isInteger(mapping?.headerRow)?mapping.headerRow:-1;}
-function table(kind,rows,mapping){if(kind==='phoneOrders')return PhoneOrderCore.table('orders',rows,mapping);const index=mapping?.headerRow;if(!Array.isArray(rows)||!Number.isInteger(index)||index<0||index>=rows.length)throw Error('제목 행과 열 연결을 먼저 선택하세요.');const columns=MappingCore.validateColumns(kind,rows[index],mapping.columns),records=[],customerNames=Object.create(null),phoneRecords=[],importSummary={missingIdentifier:0,missingLocation:0,skuOnly:0};const brandColumn=kind==='raw'||kind==='sku'?optionalBrandColumn(rows[index],columns):undefined;const channelMapped=kind==='raw'&&Object.hasOwn(columns,'returnChannel'),channelValues=channelMapped?(returnChannelValues(mapping.returnChannelValues)||{b2b:'B2B',b2c:'B2C'}):null,channelLookup=channelValues?new Map(['b2b','b2c'].flatMap(mode=>[].concat(channelValues[mode]).map(code=>[code,mode]))):null;for(let i=index+1;i<rows.length;i++){const r=rows[i];if(!r.some(v=>text(v)))continue;const get=k=>['receipt','external','barcode','sku','returnTracking','originalTracking'].includes(k)?identifierValue(r[columns[k]]):text(r[columns[k]]),barcode=get('barcode'),sku=get('sku'),brand=brandColumn===undefined?'':text(r[brandColumn]);if(kind==='raw'){const receipt=get('receipt');let qty;try{qty=quantityValue(r[columns.qty]);}catch(error){throw Error((i+1)+'행: '+error.message);}if(!receipt)throw Error(`${i+1}행: 주문 식별자가 비어 있습니다.`);try{const lookup=PhoneOrderCore.contactRecord(receipt,{customerName:get('customerName'),phone:r[columns.customerPhone],address:r[columns.customerAddress],originalTracking:get('originalTracking')});if(lookup)phoneRecords.push(lookup);}catch(error){throw Error((i+1)+'행: '+error.message);}const customer=get('customerName');if(customer){if(customer.length>4096)throw Error(`${i+1}행: 고객명은 4096자 이하여야 합니다.`);(customerNames[receipt]??=new Set()).add(customer);}const expectedInventoryStatus=normalizeExpectedInventoryStatus(get('expectedInventoryStatus'));records.push({receipt,barcode,sku,name:get('name'),...(expectedInventoryStatus?{expectedInventoryStatus}:{}),...(brand?{brand}:{}),qty,seller:get('seller')||get('company'),company:get('company'),address:get('address'),external:get('external'),returnTracking:get('returnTracking'),memo:get('memo'),...(get('date')?{date:rawReturnDay(get('date'))}:{}),...(channelMapped?{returnChannel:(v=>v?(channelLookup.get(v)||'unknown'):'')((channelValues.exact?returnChannelExact:returnChannelKey)(get('returnChannel')))}:{}),...(!barcode&&!sku?{unresolvedId:'row-'+(i+1)}:{})});}else if(kind==='sku'){if(!barcode&&!sku)throw Error(`${i+1}행: 상품 식별 정보가 비어 있습니다.`);records.push({barcode,sku,name:get('name'),...(brand?{brand}:{}),...(get('unitsPerCase')?{unitsPerCase:get('unitsPerCase')}:{})});}else{const loc=get('loc');if(!barcode&&!sku){importSummary.missingIdentifier++;continue;}if(!loc){importSummary.missingLocation++;continue;}if(!barcode)importSummary.skuOnly++;records.push({barcode,sku,loc,locationType:get('locationType'),zone:get('zone'),putawayZone:get('putawayZone'),warehouse:get('warehouse')});}}if(kind==='raw'){if(!Number.isSafeInteger(records.reduce((n,r)=>n+r.qty,0)))throw Error('총 예정 수량이 너무 큽니다.');const totals=new Map();for(const r of records){const k=JSON.stringify([r.receipt,key(r)]);totals.set(k,(totals.get(k)||0)+r.qty);if(!Number.isSafeInteger(totals.get(k)))throw Error('합산 예정 수량이 너무 큽니다.');}}if(kind==='raw')Object.defineProperty(records,'customerNames',{value:Object.fromEntries(Object.entries(customerNames).map(([id,names])=>[id,[...names]])),enumerable:false,configurable:true});if(kind==='raw')Object.defineProperty(records,'phoneRecords',{value:phoneRecords,enumerable:false,configurable:true});if(kind==='loc')Object.defineProperty(records,'importSummary',{value:importSummary,enumerable:false});return records;}
+function table(kind,rows,mapping){if(kind==='phoneOrders')return PhoneOrderCore.table('orders',rows,mapping);const index=mapping?.headerRow;if(!Array.isArray(rows)||!Number.isInteger(index)||index<0||index>=rows.length)throw Error('제목 행과 열 연결을 먼저 선택하세요.');const columns=MappingCore.validateColumns(kind,rows[index],mapping.columns),records=[],customerNames=Object.create(null),phoneRecords=[],importSummary={missingIdentifier:0,missingLocation:0,skuOnly:0};const brandColumn=kind==='raw'||kind==='sku'?optionalBrandColumn(rows[index],columns):undefined;const channelMapped=kind==='raw'&&Object.hasOwn(columns,'returnChannel'),channelValues=channelMapped?(returnChannelValues(mapping.returnChannelValues)||{b2b:'B2B',b2c:'B2C'}):null,channelLookup=channelValues?new Map(['b2b','b2c'].flatMap(mode=>[].concat(channelValues[mode]).map(code=>[code,mode]))):null;for(let i=index+1;i<rows.length;i++){const r=rows[i];if(!r.some(v=>text(v)))continue;const get=k=>['receipt','external','barcode','sku','returnTracking','originalTracking'].includes(k)?identifierValue(r[columns[k]]):text(r[columns[k]]),barcode=get('barcode'),sku=get('sku'),brand=brandColumn===undefined?'':text(r[brandColumn]);if(kind==='raw'){const receipt=get('receipt');let qty;try{qty=quantityValue(r[columns.qty]);}catch(error){throw Error((i+1)+'행: '+error.message);}if(!receipt)throw Error(`${i+1}행: 주문 식별자가 비어 있습니다.`);try{const lookup=PhoneOrderCore.contactRecord(receipt,{customerName:get('customerName'),phone:r[columns.customerPhone],address:r[columns.customerAddress],originalTracking:get('originalTracking')});if(lookup)phoneRecords.push(lookup);}catch(error){throw Error((i+1)+'행: '+error.message);}const customer=get('customerName');if(customer){if(customer.length>4096)throw Error(`${i+1}행: 고객명은 4096자 이하여야 합니다.`);(customerNames[receipt]??=new Set()).add(customer);}const expectedInventoryStatus=normalizeExpectedInventoryStatus(get('expectedInventoryStatus'));records.push({receipt,barcode,sku,name:get('name'),...(get('intakeItemType')?{intakeItemType:get('intakeItemType')}:{}),...(expectedInventoryStatus?{expectedInventoryStatus}:{}),...(brand?{brand}:{}),qty,seller:get('seller')||get('company'),company:get('company'),address:get('address'),external:get('external'),returnTracking:get('returnTracking'),memo:get('memo'),...(get('date')?{date:rawReturnDay(get('date'))}:{}),...(channelMapped?{returnChannel:(v=>v?(channelLookup.get(v)||'unknown'):'')((channelValues.exact?returnChannelExact:returnChannelKey)(get('returnChannel')))}:{}),...(!barcode&&!sku?{unresolvedId:'row-'+(i+1)}:{})});}else if(kind==='sku'){if(!barcode&&!sku)throw Error(`${i+1}행: 상품 식별 정보가 비어 있습니다.`);records.push({barcode,sku,name:get('name'),...(get('intakeItemType')?{intakeItemType:get('intakeItemType')}:{}),...(brand?{brand}:{}),...(get('unitsPerCase')?{unitsPerCase:get('unitsPerCase')}:{})});}else{const loc=get('loc');if(!barcode&&!sku){importSummary.missingIdentifier++;continue;}if(!loc){importSummary.missingLocation++;continue;}if(!barcode)importSummary.skuOnly++;records.push({barcode,sku,loc,locationType:get('locationType'),zone:get('zone'),putawayZone:get('putawayZone'),warehouse:get('warehouse')});}}if(kind==='raw'){if(!Number.isSafeInteger(records.reduce((n,r)=>n+r.qty,0)))throw Error('총 예정 수량이 너무 큽니다.');const totals=new Map();for(const r of records){const k=JSON.stringify([r.receipt,key(r)]);totals.set(k,(totals.get(k)||0)+r.qty);if(!Number.isSafeInteger(totals.get(k)))throw Error('합산 예정 수량이 너무 큽니다.');}}if(kind==='raw')Object.defineProperty(records,'customerNames',{value:Object.fromEntries(Object.entries(customerNames).map(([id,names])=>[id,[...names]])),enumerable:false,configurable:true});if(kind==='raw')Object.defineProperty(records,'phoneRecords',{value:phoneRecords,enumerable:false,configurable:true});if(kind==='loc')Object.defineProperty(records,'importSummary',{value:importSummary,enumerable:false});return records;}
 
 // Advisory only: rank expected codes by how evenly they divide active ASNs.
 // Absence is not recorded or treated as evidence; this never modifies inspection data.
@@ -2793,8 +2793,6 @@ PhoneOrderUI.init({getContext:()=>({data:state.data.raw,raw:state.data.raw,catal
 
 
 /* Return-tracking lookup: local-only, header-mapped, no numeric coercion. */
-
-
 function drawOverviewTracking(rows){
  const values=new Map();for(const row of rows){const value=String(row.returnTracking??'').trim();if(!value)continue;const key=trackingKey(value)||value;const known=values.get(key);if(!known||(!known.includes('-')&&value.includes('-')))values.set(key,value);}
  $('overviewTracking').hidden=!state.receipt||!values.size;
@@ -2817,11 +2815,11 @@ function trackingIndex(){
  }
  return trackingIndexCache={core,exact,normalized,wrapped};
 }
-function trackingMatches(query,allow){
+function trackingMatches(query,allow,all=false){
  if(!String(query??'').trim())return [];
  const ix=trackingIndex(),key=trackingKey(query);
  const scoped=matches=>[...(matches||[])].filter(allow);
- const exact=scoped(ix.exact.get(trackingExactKey(query)));if(exact.length)return exact;
+ const exact=scoped(ix.exact.get(trackingExactKey(query)));if(all){const digits=trackingNumericCore(query);return [...new Set([...exact,...scoped(ix.normalized.get(key)),...(digits?[...scoped(ix.normalized.get(digits)),...scoped(ix.wrapped.get(digits))]:[])])];}if(exact.length)return exact;
  const normalized=scoped(ix.normalized.get(key));if(normalized.length)return normalized;
  const digits=trackingNumericCore(query);
  return digits?[...new Set([...scoped(ix.normalized.get(digits)),...scoped(ix.wrapped.get(digits))])]:[];
@@ -2840,6 +2838,7 @@ syncSearchMode();
 /* Separate search state: nothing viewed or typed here is an inspection event. */
 const beam={mode:isB2C()?'b2c':'b2b',query:'',sku:'',picked:'',candidate:'',phase:'search',party:'',nodes:new Map(),motion:null,index:null,lookup:null,composing:false,skuComposing:false};
 const beamL=(ko,en)=>language==='en'?en:ko;
+const returnIntake=attachReturnIntake({document,isEnglish:()=>language==='en',scope:()=>({raw:state.data.raw,catalog:state.data.sku,profile:MappingUI.cartonProfile().id}),findWaybills:value=>trackingMatches(value,()=>true,true),lookupRows:rawRows,focus:focusBeamInput,refreshLookup:()=>beamRender(),allowed:id=>uiIndex().modeSets.b2c.has(id),isVisible:()=>!$('beamSearch').hidden});
 const beamCode=x=>String(x??'').normalize('NFKC').trim().toUpperCase();
 function beamIndex(){
  const ix=uiIndex();
@@ -3130,7 +3129,7 @@ function beamRender(animate=false){
  if(navigation.isInspection())return;
  const q=$('beamQuery'),qLabel=beam.mode==='b2c'?beamL('고객명 / 반송장번호 / 외부 주문 ID','Customer / return tracking / external order ID'):beamL('매장명 / 반송장번호 / 외부 주문 ID','Store / return tracking / external order ID');
  q.placeholder=qLabel;$('beamQueryLabel').textContent=qLabel;
- for(const b of document.querySelectorAll('[data-beam-mode]'))b.setAttribute('aria-pressed',String(beam.mode===b.dataset.beamMode));
+ for(const b of document.querySelectorAll('[data-beam-mode]'))b.setAttribute('aria-pressed',String(beam.mode===b.dataset.beamMode));if(returnIntake.update(beam.mode==='b2c'))return;
  const lookup=beamQueryMatches(),{base}=lookup;
  const narrowing=!!lookup.q&&base.length>1;
  $('beamNarrow').hidden=!narrowing;
@@ -3271,7 +3270,7 @@ for(const [field,isSku] of [[$('beamQuery'),false],[$('beamSku'),true]]){
 document.querySelector('.beam-modes').onclick=e=>{
  const m=e.target.closest('[data-beam-mode]')?.dataset.beamMode;
  if(!m||m===beam.mode)return;
- beam.mode=m;beam.sku='';$('beamSku').value='';beamResetSelection();beamRender(true);focusBeamInput('beamQuery');
+ beam.mode=m;beam.sku='';$('beamSku').value='';beamResetSelection();beamRender(true);focusBeamInput(returnIntake.current()?'returnIntakeScan':'beamQuery',returnIntake.current()?'returnIntake':'beamSearch');
 };
 function beamPick(id,animate=true){
  if(!id||!beam.groups?.byId.has(id)||dataImportBusy)return;
@@ -3395,7 +3394,7 @@ $('beamPrev').onclick=()=>beamStep(-1);
 $('beamNext').onclick=()=>beamStep(1);
 $('beamEditSearch').onclick=()=>beamBackStep(true);
 $('beamSearch').addEventListener('keydown',e=>{
- if((beam.phase==='search'&&!e.target.closest?.('.beam-receipt'))||e.defaultPrevented||e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+ if(returnIntake.current()||e.target.closest?.('#returnIntakeModes')===$('returnIntakeModes')||(beam.phase==='search'&&!e.target.closest?.('.beam-receipt'))||e.defaultPrevented||e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
  if(e.key==='Escape'){e.preventDefault();if(beam.openFolderPreview){beam.openFolderPreview='';beamRender();beamFocusCard();return;}beamBackStep();return;}
  const folder=beam.phase!=='asn'&&(e.target.closest?.('[data-folder=true]')||beam.nodes.get(beam.browseAnchor));
  if(folder&&['ArrowDown','ArrowUp','PageDown','PageUp'].includes(e.key)){
@@ -3418,7 +3417,7 @@ function beamView(search,animate=false){
   const live=search?s:w;void live.offsetWidth;live.classList.add(search?'beam-returning':'beam-entering');
  }
  window.scrollTo(0,0);
- if(search)focusBeamInput('beamQuery','beamSearch');
+ if(search)focusBeamInput(returnIntake.current()?'returnIntakeScan':'beamQuery',returnIntake.current()?'returnIntake':'beamSearch');
 }
 function beamKnownJobs(){return [...(state.workSheets||[]),state].sort((a,b)=>a.workNumber-b.workNumber);}
 function beamKnownAsns(work){

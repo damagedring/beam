@@ -1,0 +1,142 @@
+import { expect } from '@playwright/test';
+import { enterScan, test } from './beam-fixture.mjs';
+import { zip } from '../fixtures/scan-workload.mjs';
+
+
+function workbook() {
+  const roles = [
+    { kind: 'raw', name: 'Returns',
+      headers: { receipt: 'ASN', returnTracking: 'Waybill', returnChannel: 'Channel', sku: 'SKU', barcode: 'Barcode', name: 'Product', qty: 'Quantity', intakeItemType: 'Type' },
+      rows: [
+        ['RET-101', '00-1234', 'B2C', 'PRODUCT-A', '', 'Field jacket', '2', ''],
+        ['RET-101', '00-1234', 'B2C', 'BOX-A', 'PKG002', 'Mailer', '1', 'PACKAGING'],
+        ['RET-102', '001235', 'B2C', 'PRODUCT-B', '0000003', 'Field cap', '1', ''],
+        ['RET-103', '001236', 'B2C', 'PRODUCT-A', '0000001', 'Field jacket', '1', 'WRAP'],
+        ['RET-104', '001237', 'B2C', 'PRODUCT-A', '0000001', 'Field jacket', '1', ''],
+        ['RET-105', '00-1237', 'B2B', 'PRODUCT-A', '0000001', 'Field jacket', '1', ''],
+        ['RET-106', '001238', 'B2B', 'PRODUCT-A', '0000001', 'Field jacket', '1', ''],
+      ],
+    },
+    { kind: 'sku', name: 'SKU Master',
+      headers: { sku: 'Code', barcode: 'Scan Code', name: 'Product', intakeItemType: 'Item Type' },
+      rows: [['PRODUCT-A', '0000001', 'Field jacket', 'PRODUCT'], ['BOX-A', 'PKG002', 'Mailer', 'PRODUCT'], ['PRODUCT-B', '0000003', 'Field cap', '상품']],
+    },
+  ];
+  const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const mappings = {}, sheets = roles.map(({ kind, name, headers, rows }, index) => {
+    const id = index + 1, labels = Object.values(headers);
+    mappings[kind] = { version: 1, kind, sheetName: name, headerNames: headers, signature: [...labels].sort(),
+      ...(kind === 'raw' ? {returnChannelReviewed: true, returnChannelValues: {b2b: ['B2B'], b2c: ['B2C'], exact: true}} : {}) };
+    const contents = [labels, ...rows].map((row, n) => `<row r="${n+1}">${row.map((v, c) => `<c r="${String.fromCharCode(65+c)}${n+1}" t="inlineStr"><is><t>${v}</t></is></c>`).join('')}</row>`).join('');
+    return { id, name, xml: `<worksheet xmlns="${ns}"><sheetData>${contents}</sheetData></worksheet>` };
+  });
+  const data = zip({
+    'xl/workbook.xml': `<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets>${sheets.map(s => `<sheet name="${s.name}" sheetId="${s.id}" r:id="rId${s.id}"/>`).join('')}</sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map(s => `<Relationship Id="rId${s.id}" Type="${rel}/worksheet" Target="worksheets/sheet${s.id}.xml"/>`).join('')}</Relationships>`,
+    ...Object.fromEntries(sheets.map(s => [`xl/worksheets/sheet${s.id}.xml`, s.xml])),
+  });
+  return [
+    { name: 'B2C-intake.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, active: 'intake-test', profiles: { 'intake-test': { name: 'Intake fixture', file: mappings, paste: {} } } })) },
+    { name: 'B2C-intake.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: data },
+  ];
+}
+
+async function attachReference(page, profile, data) {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.locator('#dataLauncher').click();
+  const dialog = page.getByRole('dialog', { name: '기준 데이터' });
+  const upload = async file => {
+    const chooser = page.waitForEvent('filechooser');
+    await dialog.getByRole('button', { name: 'RAW 또는 프로필 불러오기' }).click();
+    await (await chooser).setFiles(file);
+  };
+  if (profile) {
+    page.once('dialog', prompt => prompt.accept());
+    await upload(profile);
+    await expect(dialog.getByRole('button', { name: 'Intake fixture' })).toHaveAttribute('aria-current', 'true');
+  }
+  await upload(data);
+  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 7행');
+}
+
+async function openIntake(page) {
+  await page.getByRole('button', { name: 'B2C', exact: true }).click();
+  await expect(page.locator('#returnLookupMode')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#beamQuery')).toBeVisible();
+  await page.locator('#returnIntakeMode').click();
+  await expect(page.locator('#returnIntakeScan')).toBeVisible();
+  await expect(page.locator('#beamQuery')).toBeHidden();
+}
+
+test('normal B2C import records only expected product scans, resumes after reload, and advances to the next parcel', async ({ beam: page }) => {
+  const [profile, data] = workbook();
+  await attachReference(page, profile, data);
+  await expect(page.locator('#returnIntakeMode')).toBeHidden();
+  await openIntake(page);
+  const field = page.locator('#returnIntakeScan'), state = page.locator('#returnIntakeNotice'), target = page.locator('#returnIntakeTarget');
+  for (const [tracking, text] of [
+    ['NOT-REGISTERED','해당 반송장번호가 없어요'], ['001237','여러 ASN이 연결되었거나'], ['001238','B2C 반품으로 확인되지 않는'], ['001236','상품·포장재 구분'],
+  ]) {
+    await enterScan(field, tracking);
+    await expect(state).toContainText(text);
+    await expect(target).toHaveText('반송장번호 스캔');
+  }
+  await enterScan(field, '001234');
+  await expect(target).toHaveText('상품 바코드 스캔');
+  await expect(page.locator('#returnIntakeProgress')).toContainText('0 / 2 EA');
+  await enterScan(field, 'PKG002');
+  await expect(state).toContainText('포장재는 건너뛰었어요');
+  await enterScan(field, '0000003');
+  await expect(state).toContainText('예정된 상품 바코드가 아니에요');
+  await page.clock.setFixedTime(new Date('2026-04-20T02:30:13Z'));
+  await enterScan(field, '0000001');
+  await expect(page.locator('#returnIntakeProgress')).toContainText('1 / 2 EA');
+  await page.reload();
+  await attachReference(page, null, data);
+  await openIntake(page);
+  await enterScan(field, '00-1234');
+  await expect(page.locator('#returnIntakeProgress')).toContainText('1 / 2 EA');
+  await page.clock.setFixedTime(new Date('2026-04-20T02:30:24Z'));
+  await enterScan(field, '0000001');
+  await expect(target).toHaveText('반송장번호 스캔');
+  await expect(state).toContainText('입고 기록 완료');
+  await expect(field).toBeFocused();
+  await enterScan(field, '001234');
+  await expect(state).toContainText('이미 입고 기록을 완료');
+  await enterScan(field, '001235');
+  await expect(target).toHaveText('상품 바코드 스캔');
+  await enterScan(field, '0000003');
+  await expect(state).toContainText('입고 기록 완료');
+
+  await page.locator('#returnIntakeHistory > summary').click();
+  const history = page.locator('#returnIntakeLog');
+  await expect(history.locator('details')).toHaveCount(2);
+  await page.locator('#returnIntakeFilter').fill('RET-101');
+  await expect(history.locator('details')).toHaveCount(1);
+  await history.locator('summary').click();
+  const scans = history.locator('li');
+  await expect(scans).toHaveCount(2);
+  await expect(scans.locator('time')).toHaveText([/11:30:24/, /11:30:13/]);
+  await expect(scans.locator('time').last()).toHaveAttribute('datetime', '2026-04-20T02:30:13.000Z');
+  await expect(history).not.toContainText('PKG002');
+  await expect(history).not.toContainText('0000003');
+});
+
+test.describe('touch viewport', () => {
+  test.use({viewport:{width:390,height:844}, isMobile:true, hasTouch:true});
+  test('at 390px the intake controls fit and ASN lookup stays a separate route', async ({ beam: page }, info) => {
+    await attachReference(page, ...workbook());
+    await openIntake(page);
+    const field=page.locator('#returnIntakeScan');
+    await field.tap();
+    await enterScan(field,'001234');
+    await expect(page.locator('#returnIntakeProgress')).toBeVisible();
+    const targets=await page.locator('#returnIntakeForm :is(input,button)').evaluateAll(elements => elements.map(el=>{const b=el.getBoundingClientRect();return [b.x,b.right,b.height];}));
+    expect(targets.every(([left,right,height])=>left>=0&&right<=390&&height>=44)).toBe(true);
+    await page.screenshot({path:info.outputPath('b2c-intake-phone.png')});
+    await page.locator('#returnLookupMode').tap();
+    await expect(page.locator('#beamQuery')).toBeVisible();
+    await expect(field).toBeHidden();
+  });
+});
