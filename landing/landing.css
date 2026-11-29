@@ -182,6 +182,10 @@ h1, h2, h3, p, figure { margin: 0; }
   .fire-word:nth-child(2) { width: 58%; }
   .fire-cell { aspect-ratio: .85; }
 }
+@media (max-width: 38rem) and (max-height: 38rem) {
+  /* Leave room for the full record without shrinking the placard text. */
+  [data-cube] .stage-inner { --cube-edge: min(100%, 21rem, 39svh, max(7.5rem, calc(100svh - 28rem))); }
+}
 @media (max-height: 470px) and (min-width: 39rem) {
   [data-cube] .stage-inner { --cube-edge: min(100%, 62svh); grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
   [data-cube] .record-controls, [data-cube] .stage-note { grid-column: 1 / -1; }
@@ -213,6 +217,10 @@ h1, h2, h3, p, figure { margin: 0; }
   [data-cube] .record-body { gap: .36rem; padding: .52rem .66rem .65rem; }
   [data-cube] .record-line { font-size: clamp(1rem, 4.45vw, 1.2rem); line-height: 1.16; }
   [data-cube] .record-note { font-size: .875rem; line-height: 1.28; }
+}
+@media (max-width: 38rem) and (max-height: 38rem) {
+  /* Leave room for the full record without shrinking the placard text. */
+  [data-cube] .stage-inner { --cube-edge: min(100%, 21rem, 39svh, max(7.5rem, calc(100svh - 28rem))); }
 }
 @media (max-height: 470px) and (min-width: 39rem) {
   [data-cube] .cube-window { margin-top: 0; }

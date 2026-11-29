@@ -32,7 +32,7 @@ test('UX-38 the landing scrolls through 35 source portraits and opens Beam', asy
   await next.focus();
   await page.keyboard.press('ArrowRight');
   await expect(current).toHaveId('record-03');
-  await expect(current).toContainText('Workbook found');
+  await expect(current).toContainText('no scan time');
   await page.getByRole('button', { name: 'Previous record' }).click();
   await expect(current).toHaveId('record-02');
   await expect.poll(() => current.locator('.portrait img').first().evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -118,14 +118,21 @@ test('grounded case copy stays readable across all 35 records on a narrow phone'
   await expect(page.locator('[data-cube]')).toBeAttached();
   const current = page.locator('.record[data-slot="current"]');
   const markers = page.locator('.record-markers i');
-  await expect(current).toContainText('Its order and destination were in another file');
+  await expect(current).toContainText('destination stores');
   expect(await page.locator('.record-note').allTextContents()).not.toEqual(expect.arrayContaining([expect.stringMatching(/\b(?:TRY-\d|CL-SHIP|CTN 21|Cry Later)/)]));
   for (let i=0; i<35; i++) {
     await markers.nth(i).evaluate(node => node.scrollIntoView({ behavior: 'instant' }));
     await expect(current).toHaveId('record-'+String(i+1).padStart(2,'0'));
-    await expect(current.locator('.record-note')).toBeInViewport({ ratio: .98 });
-    if (i===12) await expect(current).toContainText('one pouch');
-    if (i===32) await expect(current).toContainText('The same carton ID appeared in two locations');
+    await expect(current.locator('.record-note')).toBeInViewport({ ratio: 1 });
+    if (i===9) await expect(current).toContainText("sent the wrong customer's order number");
+    if (i===12) await expect(current).toContainText('multiple return orders');
+    if (i===19) await expect(current).toContainText('The new cases held eight');
+    if (i===20) await expect(current).toContainText('open every carton or scan everything again');
+    if (i===32) {
+      await expect(current).toContainText('The label fell off');
+      await expect(current).toContainText("logistics provider's rep");
+      await expect(current).toContainText('my desk');
+    }
   }
-  await expect(current).toContainText('when each item was scanned');
+  await expect(current).toContainText('the shortage as an overage');
 });
