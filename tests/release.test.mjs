@@ -12,7 +12,7 @@ const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js',
   'assets/geist-variable.woff2','assets/pretendard-variable.woff2','assets/source-code-pro.woff2',
   'components/folder-reel/view.js','components/inspection-progress/view.js','components/print/barcode.js','components/print/inspection-report.js','components/print/print-identity.js','components/product-identity/view.js','components/product-labels/view.js',
   'domain/carton-verification.js','domain/code128.js','domain/expected-inventory-status.js','domain/original-order-lookup.js','domain/product-identity.js','domain/product-labels.js',
-  'domain/reconcile.js','domain/return-report.js','domain/scan-history.js','domain/scanner-input.js','domain/search-keys.js','features/cartons/model.js','features/cartons/outbound-cartons.js','features/cartons/outbound-receipts.js','features/cartons/reference.js','features/cartons/workspace.js','features/cartons/overscan-effects.js','features/examples/cry-later-assets.js','features/returns/intake-model.js','features/returns/intake-store.js','features/returns/intake.js','features/returns/quantities.js','features/returns/recovery.js','features/returns/scan-commands.js','import/mapping/profiles.js','import/workbook.js','index.html',
+  'domain/reconcile.js','domain/return-report.js','domain/scan-history.js','domain/scanner-input.js','domain/search-keys.js','features/cartons/model.js','features/cartons/outbound-cartons.js','features/cartons/outbound-receipts.js','features/cartons/reference.js','features/cartons/workspace.js','features/cartons/overscan-effects.js','features/cartons/overscan-art.js','features/examples/cry-later-assets.js','features/returns/intake-model.js','features/returns/intake-store.js','features/returns/intake.js','features/returns/quantities.js','features/returns/recovery.js','features/returns/scan-commands.js','import/mapping/profiles.js','import/workbook.js','index.html',
   'platform/indexed-recovery.js','platform/inspection-completion-record.js','platform/inspection-completions.js','platform/inspection-input.js','platform/print.js','platform/reference-fingerprint.js','platform/scan-audio.js',
   'ui/notice-strip.js','ui/translations.js','vendor/xml-parser.js',
   'landing/index.html','landing/landing.css','landing/landing.js',
@@ -128,4 +128,15 @@ test('the app entry links to the separately packaged About Beam landing', async 
  assert.match(home,/<footer class="beam-about-footer"><a href="\.\/landing\/"[^>]*>About Beam/);
  assert.doesNotMatch(home,/<meta[^>]+http-equiv="refresh"/i);
  assert.match(landing,/href="\.\.\/"/);
+});
+
+test('overscan media stays local, compact, and the flame loop is actually animated', async () => {
+  const art=await import(new URL('features/cartons/overscan-art.js',dist));
+  for(const name of ['loop','still','mark']){
+    assert.match(art[name],/^data:image\/webp;base64,/);
+    const bytes=Buffer.from(art[name].split(',')[1],'base64');
+    assert.equal(bytes.subarray(8,12).toString(),'WEBP');
+    assert.ok(bytes.length<230_000);
+    assert.equal(bytes.includes(Buffer.from('ANIM')),name==='loop');
+  }
 });

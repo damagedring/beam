@@ -33,7 +33,7 @@ test('UX-11 Outbound highlights excess in the existing quantity line', async ({ 
   await expect(fire).toHaveCSS('pointer-events','none');
   const inputBottom=(await scan.boundingBox());
   const flameBottom=(await fire.boundingBox());
-  expect(flameBottom.y+flameBottom.height).toBeCloseTo(inputBottom.y+inputBottom.height+5,0);
+  expect(flameBottom.y+flameBottom.height).toBeCloseTo(inputBottom.y+inputBottom.height+2,0);
   expect(await readGeometry()).toEqual(geometry);
   if(process.env.BEAM_OVERSCAN_SCREENSHOT)await page.screenshot({path:process.env.BEAM_OVERSCAN_SCREENSHOT});
   await expect(page.locator('#cartonCount')).toHaveText('정상 10 + 초과 10 / 전체 예정 10 EA');
@@ -57,10 +57,13 @@ test('UX-11 Outbound highlights excess in the existing quantity line', async ({ 
   await page.clock.install();
   await page.clock.fastForward(30_000);
   await expect(alert).toHaveText('초과 스캔 · '+sku+' +10 EA');
+  const staticSrc=await fire.getAttribute('src');
   await page.emulateMedia({reducedMotion:'no-preference'});
-  const initialFlame=await fire.evaluate(node=>node.toDataURL());
-  await expect.poll(()=>fire.evaluate(node=>node.toDataURL())).not.toBe(initialFlame);
+  await expect(fire).not.toHaveAttribute('src',staticSrc);
+  await expect(fire).toHaveAttribute('src', /^data:image\/webp;base64,/);
+  await expect.poll(()=>fire.evaluate(node=>node.complete&&node.naturalWidth>0)).toBe(true);
   await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(fire).toHaveAttribute('src',staticSrc);
   await enterScan(scan, 'CLCASE00110');
   await expect(alert).toHaveText('초과 스캔 · '+sku+' +20 EA');
   await expect(marks).toHaveAttribute('data-visible-marks','20');
