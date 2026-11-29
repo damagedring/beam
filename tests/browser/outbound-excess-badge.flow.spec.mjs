@@ -29,6 +29,9 @@ test('UX-11 Outbound highlights excess in the existing quantity line', async ({ 
   const alert = page.locator('#beamNoticeStrip[data-scope=inspection][data-tone=error]');
   await expect(alert).toBeVisible();
   await expect(alert.locator('.beam-notice-face').first()).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(alert.locator('.beam-notice-face').first()).toHaveCSS('background-color', 'rgb(255, 57, 57)');
+  await expect(badge).toHaveCSS('background-color', 'rgb(255, 57, 57)');
+  await expect(badge).toHaveCSS('color', 'rgb(255, 255, 255)');
 
   await page.locator('#cartonUndo').click();
   await expect(badge).toHaveCount(0);

@@ -3643,7 +3643,7 @@ for(const [id,kind] of [['print','comparison'],['evidence','history']]){
  };
 }
 $('beamSaveHint').onclick=async()=>{
- const b=$('beamSaveHint');b.disabled=true;try{await $('save').onclick();}finally{b.disabled=false;beamSaveState();if(b.hidden){(!navigation.isInspection()?$('beamQuery'):$('barcode')).focus({preventScroll:true});}}
+ const b=$('beamSaveHint');b.disabled=true;try{await $('save').onclick();}finally{b.disabled=false;beamSaveState();if(b.hidden){($('sheetWorkspace').hidden?$('workSidebarToggle'):$('barcode')).focus({preventScroll:true});}}
 };
 function beamSaveState(){
  const b=$('beamSaveHint'), label=beamL('변경사항 저장','Save changes');b.setAttribute('aria-label',label);b.title=label;

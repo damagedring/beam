@@ -1853,9 +1853,8 @@ body>header{padding-inline:9px!important;gap:4px!important}
   html[data-theme="dark"] #beamSearch[data-has-receipts="true"] .beam-stage::after{background:#24242440;box-shadow:inset 0 1px #fff2}
   .beam-empty{background:var(--beam-glass)!important;color:var(--beam-type);backdrop-filter:blur(18px);border-radius:24px;box-shadow:inset 0 1px var(--beam-glass-edge);padding:28px 22px!important;max-width:100%}
   #beamSearchStatus,#beamRailLabel{color:var(--beam-type)}
-  body>header .beam-identity .beam-save-wrap{display:contents}
   .beam-wordmark-anchor{display:contents}
-  .beam-save-wrap>#saved{position:absolute!important;clip-path:inset(50%);inset:auto;width:1px;height:1px;overflow:hidden;margin:0;padding:0!important}
+  body>header #saved{position:absolute!important;clip-path:inset(50%);inset:auto;width:1px;height:1px;overflow:hidden;margin:0;padding:0!important}
   #beamSaveHint[hidden],#beamSidebar[hidden]{display:none!important}
   body{--beam-rail-width:232px}
   body[data-beam-rail-open="true"]{display:grid!important;grid-template-columns:var(--beam-rail-width) minmax(0,1fr);align-content:start}
@@ -2347,8 +2346,7 @@ body>header{padding-inline:9px!important;gap:4px!important}
  html[data-theme] body #sheetWorkspace #orderWorkspace #activeOrderSheet :is(#activeOrderInfo,#receiptToggle,#receiptBarcode,#asnShare),
  html[data-theme] body #sheetWorkspace #orderWorkspace #activeOrderSheet #confirmInspection:disabled,
  html[data-theme] body #beamSearch #beamStart:disabled,
- html[data-theme] body>header .beam-identity>#beamBack,
- html[data-theme] body>header #beamSaveHint{
+ html[data-theme] body>header .beam-identity>#beamBack{
   background:var(--button-finish,var(--action-glass))!important;
   color:var(--button-ink,var(--beam-type))!important;
   border-color:var(--action-edge)!important;
@@ -2423,11 +2421,11 @@ body>header{padding-inline:9px!important;gap:4px!important}
  #beamSidebar #beamJobs{align-content:start;overflow:auto;min-height:0;flex:1;gap:12px;padding:2px 1px 8px}
  #beamSidebar #beamJobs>p{color:var(--work-muted);padding:12px 8px;line-height:1.5}
  #beamSidebar #beamJobs .beam-job{border:none;gap:3px;padding:0}
- html[data-theme] body #beamSidebar :is(#beamSidebarClose,#beamNewWork,#beamJobs .beam-job button){
+ html[data-theme] body #beamSidebar :is(#beamSidebarClose,#beamNewWork,#beamSaveHint,#beamJobs .beam-job button){
   background:transparent!important;color:var(--work-ink)!important;border:0!important;
   border-radius:8px!important;box-shadow:none!important;backdrop-filter:none;
  }
- html[data-theme] body #beamSidebar :is(#beamSidebarClose,#beamNewWork,#beamJobs .beam-job button):hover{
+ html[data-theme] body #beamSidebar :is(#beamSidebarClose,#beamNewWork,#beamSaveHint,#beamJobs .beam-job button):hover{
   background:var(--work-hover)!important
  }
  #beamSidebar #beamJobs .beam-job button{
@@ -2448,6 +2446,7 @@ body>header{padding-inline:9px!important;gap:4px!important}
 
  #beamSidebar .beam-drawer-foot{flex:none;border-top:1px solid var(--work-divider);padding-top:7px}
  #beamSidebar #beamNewWork{display:flex;align-items:center;justify-content:space-between;margin:0;min-height:38px;padding:6px 10px!important;font-weight:620}
+ #beamSidebar #beamSaveHint:not([hidden]){display:flex;align-items:center;justify-content:space-between;flex:none;gap:8px;min-height:44px;margin:0;padding:6px 10px;font-weight:700}
  #beamSidebar #beamNewWork>span+span{font-size:19px;font-weight:400;line-height:1}
  @media(max-width:760px){html[data-theme] body>#beamSidebar{gap:5px;min-height:0;max-height:min(42svh,310px);padding:8px 10px}}
  @media(forced-colors:active){#beamSidebar #beamJobs .beam-job button[aria-current=true]::after{background:Highlight;forced-color-adjust:none}}
@@ -2666,24 +2665,14 @@ body>header{padding-inline:9px!important;gap:4px!important}
 @media print{#beamHome,#beamHomeBack{display:none!important}}
 
 
-/* Float the dirty save callout below the header without changing its geometry. */
+/* Keep the return navigation compact in the workspace header. */
 @media screen{
  html[data-theme] body>header .beam-identity{flex-wrap:wrap;column-gap:clamp(7px,1vw,13px);row-gap:5px}
  html[data-theme] body>header .beam-identity>button#beamBack:not([hidden]){display:inline-flex;align-items:center;justify-content:center;flex:none;gap:7px;inline-size:auto;block-size:auto;min-inline-size:0;min-block-size:38px;margin:0;padding:6px 14px!important;border-radius:999px!important;font:650 .75rem/1.3 var(--font-ui)!important;white-space:nowrap}
- html[data-theme] body>header .beam-identity :is(#beamSaveHint,#beamBack) svg{flex:0 0 16px;width:16px;height:16px;margin:0}
+ html[data-theme] body>header .beam-identity #beamBack svg{flex:0 0 16px;width:16px;height:16px;margin:0}
  html[data-theme] body>header .beam-identity #beamBack span{display:inline;font:inherit}
- html[data-theme] body>header{--save-target:34px}
- html[data-theme] body>header .beam-identity #beamSaveHint:not([hidden]){
-  position:absolute;inset-block-start:calc(100% + 6px);inset-inline-end:clamp(12px,2vw,28px);z-index:2;isolation:isolate;
-  display:inline-flex;align-items:center;justify-content:center;gap:5px;min-inline-size:44px;min-block-size:var(--save-target);
-  margin:0;padding:0 10px!important;border-radius:12px!important;font:700 .75rem/1.2 var(--font-ui)!important;white-space:nowrap;
- }
- html[data-theme] body[data-beam-view=inspection]>header .beam-identity #beamSaveHint:not([hidden]){inset-inline:clamp(12px,2vw,28px) auto}
- html[data-theme] body>header #beamSaveHint::before{content:"";position:absolute;inset:-4px auto auto calc(50% - 4px);width:8px;height:8px;transform:rotate(45deg);border-radius:1px;background:inherit;z-index:-1;pointer-events:none}
- html[data-theme] body>header #beamSaveHint:focus-visible{outline:2px solid var(--beam-focus)!important;outline-offset:2px}
  @media(max-width:560px){html[data-theme] body>header .beam-identity>button#beamBack:not([hidden]){gap:5px;padding-inline:9px!important;font-size:.6875rem!important}}
  @media(pointer:coarse){
-  html[data-theme] body>header{--save-target:44px}
   html[data-theme] body>header .beam-identity>button#beamBack:not([hidden]){min-block-size:44px}
  }
 }
@@ -2786,7 +2775,7 @@ body>header{padding-inline:9px!important;gap:4px!important}
   grid-template-columns:auto auto minmax(0,1fr)!important;
   grid-template-rows:auto auto!important;column-gap:5px;row-gap:2px!important;
  }
- html[data-theme] body[data-beam-view=inspection]>header :is(.beam-identity,.beam-save-wrap){display:contents}
+ html[data-theme] body[data-beam-view=inspection]>header .beam-identity{display:contents}
  html[data-theme] body[data-beam-view=inspection]>header .beam-header-nav{grid-area:1/1}
  html[data-theme] body[data-beam-view=inspection]>header #workSidebarToggle{min-inline-size:44px;min-block-size:44px}
  html[data-theme] body[data-beam-view=inspection]>header>.toolbar{grid-area:1/3!important;justify-self:end;min-inline-size:0}
@@ -2812,7 +2801,7 @@ body>header{padding-inline:9px!important;gap:4px!important}
   html[data-theme] .beam-notice-strip[data-scope=inspection]{
    --notice-surface:var(--inspection-notice-caution);--notice-ink:var(--inspection-notice-ink);
   }
-  html[data-theme] .beam-notice-strip[data-scope=inspection][data-tone=error]{--notice-surface:color-mix(in srgb,var(--inspection-notice-danger) 82%,black);--notice-ink:white}
+  html[data-theme] .beam-notice-strip[data-scope=inspection][data-tone=error]{--notice-surface:var(--inspection-notice-danger);--notice-ink:white}
  }
 
  .beam-notice-prism{position:relative;transform-style:preserve-3d;transform:translateZ(calc(var(--notice-depth) * -1))}
