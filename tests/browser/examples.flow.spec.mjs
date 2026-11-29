@@ -118,6 +118,28 @@ test('Cry Later downloads preserve the supplied files and reconnect in the norma
   await scanCryLaterOrder(page, { tracking: '0003-0001-7001', code: 'CLB00602', progress: /1\s*\/\s*6/ });
 });
 
+test('reference-imported Cry Later links the right repeat-customer order by phone and items', async ({ beam: page }) => {
+  const reference = await openReference(page);
+  page.once('dialog', dialog => dialog.accept());
+  await chooseReference(page, reference, new URL('../../src/features/examples/cry-later-profile.json', import.meta.url).pathname);
+  await expect(reference.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
+  await chooseReference(page, reference, new URL('../../src/features/examples/cry-later-demo.xlsx', import.meta.url).pathname);
+  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 571행');
+  await page.getByRole('button', { name: 'B2C', exact: true }).click();
+  const query=page.locator('#beamQuery');
+  await query.fill('9003-0070-7070');
+  await query.press('Enter');
+  await page.getByRole('button', { name: '파일 열기', exact: true }).click();
+  const original=page.locator('#returnOriginalSearch');
+  await expect(original).toHaveText('원주문 CL-OC-0070');
+  await original.click();
+  await expect(page.locator('#returnOriginalLinked')).toContainText('전화번호·상품 일치로 자동 연결');
+  await expect(page.locator('#returnOriginalDialog')).not.toContainText('555-0101');
+  await page.locator('#returnOriginalClose').click();
+  await page.getByRole('button', { name: '선택한 주문 검수 시작' }).click();
+  await expect(page.locator('#returnOriginalInspect')).toHaveText('원주문 CL-OC-0070');
+});
+
 test('explicit Settings reconnect accepts new case mapping after the last Outbound scan is undone', async ({ beam: page }) => {
   const order = 'CL-OB-DEMO-TRY';
   const raw = {

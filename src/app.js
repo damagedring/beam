@@ -180,7 +180,7 @@ const PhoneOrderUI=(()=>{
   if(gen!==generation||!same(capture,context()))throw Error('작업이나 기준 자료가 바뀌었습니다. 다시 불러오세요.');
   if(bound&&!same(bound,capture))clear();clearLinks();bound=capture;cache[kind]=prepared;refreshLaunchers();api.result.replaceChildren();api.status.textContent='반품 전화 '+(cache.returns?.count||0)+'행 · 원주문 '+(cache.orders?.count||0)+'행 · 현재 세션 전용';return prepared.count;
  }
- const links=new Map(),automaticLinks=new Set(),evaluated=new Set();
+ const links=new Map(),automaticLinks=new Map(),evaluated=new Set();
  let target=null,lookupLauncher=null,searchVersion=0;
  const l=(ko,en)=>api.isEnglish()?en:ko;
  const launchers=['returnOriginalInspect','returnOriginalSearch','returnOriginalBarcode','returnOriginalFolder'];
@@ -195,8 +195,8 @@ const PhoneOrderUI=(()=>{
   if(receipt&&cache.returns&&cache.orders&&same(bound,context())&&!evaluated.has(receipt)){
    evaluated.add(receipt);
    if(!links.has(receipt)){
-    const order=PhoneOrderCore.automaticMatch(cache.returns,cache.orders,receipt);
-    if(order){links.set(receipt,order);automaticLinks.add(receipt);paintLaunchers();}
+    const order=PhoneOrderCore.automaticMatch(cache.returns,cache.orders,receipt,api.getRows(receipt));
+    if(order){links.set(receipt,order.id);automaticLinks.set(receipt,order.reason);paintLaunchers();}
    }
   }
   labelButton(document.getElementById(id),receipt);
@@ -225,8 +225,8 @@ const PhoneOrderUI=(()=>{
   const typed=api.tracking.value,manual={originalTracking:typed,phone:api.phone.value,address:api.address.value};
   const linked=links.get(selection.id);
   api.unlink.hidden=!linked;
-  const auto=automaticLinks.has(selection.id);
-  api.linked.textContent=linked?l('연결된 원주문: ','Linked original order: ')+linked+(auto?l(' · 고객명·전화번호·배송 주소 일치로 자동 연결',' · Linked automatically: customer name, phone and shipping address match'):''):'';
+  const auto=({identity:l('고객명·전화번호·배송 주소','customer name, phone and shipping address'),phone:l('전화번호','phone'),tracking:l('원운송장','original tracking'),phoneItems:l('전화번호·상품','phone and items')})[automaticLinks.get(selection.id)];
+  api.linked.textContent=linked?l('연결된 원주문: ','Linked original order: ')+linked+(auto?l(' · '+auto+' 일치로 자동 연결',' · Linked automatically: '+auto+' match'):''):'';
   api.result.replaceChildren(el('p',l('찾는 중…','Searching…')));
   let answer;
   try{answer=await PhoneOrderCore.find(cache.returns,cache.orders,selection.id,api.getRows(selection.id),manual);}

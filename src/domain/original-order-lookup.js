@@ -65,7 +65,6 @@ export function createOriginalOrderLookup(identifierValue){
   return parsed.key||dest||trackingKeys(tracking).length?{id,customerNameKey:name,phoneKey:parsed.key||'',address:dest,originalTracking:tracking}:name?{id,customerNameKey:name}:null;
  }
  const nameRole='customerName';
- const tripleRoles=[nameRole,'phone','address'];
  const encoder=new TextEncoder();
  async function hash(role,value){
   const bytes=await crypto.subtle.digest('SHA-256',encoder.encode('beam-original-order-v1\0'+role+'\0'+value));
@@ -139,37 +138,76 @@ export function createOriginalOrderLookup(identifierValue){
   candidates.sort((a,b)=>Number(b.evidence.includes('tracking'))-Number(a.evidence.includes('tracking'))||Number(a.contradictsTracking)-Number(b.contradictsTracking)||b.evidence.length-a.evidence.length||b.matched-a.matched||a.id.localeCompare(b.id));
   return {status:candidates.length?'found':'no-match',candidates};
  }
- function consistentIdentity(rows){
-  const values=new Map();
-  for(const row of rows)for(const [role,key] of row.keys){
-   if(!tripleRoles.includes(role))continue;
-   if(values.has(role)&&values.get(role)!==key)return null;
-   values.set(role,key);
+ function identity(rows){
+  const clues=new Map();
+  for(const row of rows){
+   let exactTracking=true;
+   for(const [role,key] of row.keys){
+    if(role==='tracking'&&!exactTracking)continue;
+    if(role==='tracking')exactTracking=false;
+    if(!clues.has(role))clues.set(role,new Set());
+    clues.get(role).add(key);
+   }
   }
-  if(values.size!==tripleRoles.length)return null;
-  // All three values must coexist on a source row; never combine fragments.
-  return rows.some(row=>tripleRoles.every(role=>row.keys.some(([r,key])=>r===role&&key===values.get(role))))?values:null;
+  return clues;
  }
- function automaticMatch(returns,orders,receipt){
-  if(!orders?.byKey.size)return null;
-  const returnRows=returns?.byId.get(receipt)||[],identity=consistentIdentity(returnRows);
-  if(!identity)return null;
-  const clues=new Set(returnRows.flatMap(row=>row.keys.filter(([role])=>role!==nameRole).map(([,key])=>key)));
-  let id=null;
-  // The same candidate set as an unedited lookup, with early exit on ambiguity.
-  for(const clue of clues)for(const row of orders.byKey.get(clue)||[]){
-   if(id!==null&&id!==row.id)return null;
-   id=row.id;
+ function itemIndex(rows){
+  const skus=new Set(),barcodes=new Map();
+  for(const {sku,barcode} of rows){
+   if(sku)skus.add(sku);
+   if(barcode)barcodes.set(barcode,(barcodes.get(barcode)||false)||!sku);
   }
-  if(id===null)return null;
-  const orderRows=orders.byId.get(id)||[],orderIdentity=consistentIdentity(orderRows);
-  if(!orderIdentity||!tripleRoles.every(role=>orderIdentity.get(role)===identity.get(role)))return null;
-  const dates=new Set(orderRows.map(row=>row.date).filter(Boolean));
-  if(dates.size>1)return null;
-  const tracking=row=>row.keys.filter(([role])=>role==='tracking').map(([,key])=>key);
-  const orderTracking=new Set(orderRows.flatMap(tracking));
-  if(orderTracking.size&&returnRows.some(row=>{const keys=tracking(row);return keys.length&&!keys.some(key=>orderTracking.has(key));}))return null;
-  return id;
+  return {known:skus.size>0||barcodes.size>0,matches:({sku,barcode})=>
+   (!!sku&&skus.has(sku))||(!!barcode&&(sku?barcodes.get(barcode)===true:barcodes.has(barcode)))};
+ }
+ function automaticMatch(returns,orders,receipt,products=[]){
+  if(!orders?.byKey.size)return null;
+  const returnRows=returns?.byId.get(receipt)||[],clues=identity(returnRows);
+  if([...clues.values()].some(keys=>keys.size>1))return null;
+  const first=role=>clues.get(role)?.values().next().value;
+  const phone=first('phone'),tracking=first('tracking');
+  const shippingRows=orders.byKey.get(tracking)||[];
+  const sameWaybill=new Set(shippingRows.filter(row=>row.keys.find(([role])=>role==='tracking')?.[1]===tracking).map(row=>row.id));
+  const phoneOrders=new Set((orders.byKey.get(phone)||[]).map(row=>row.id));
+  const items=products.filter(row=>row.sku||row.barcode);
+  function check(id,{allowTrackingAlias=false,index}={}){
+   const rows=orders.byId.get(id)||[],candidate=identity(rows);
+   if([...candidate.values()].some(keys=>keys.size>1)||new Set(rows.map(row=>row.date).filter(Boolean)).size>1)return null;
+   for(const role of [nameRole,'phone','address','tracking']){
+    const value=first(role),keys=candidate.get(role);
+    if(value&&keys?.size&&!keys.has(value)){
+     if(role!=='tracking'||!allowTrackingAlias||!returnRows.some(row=>row.keys.some(([r,k])=>r==='tracking'&&(orders.byKey.get(k)||[]).some(order=>order.id===id))))return null;
+    }
+   }
+   const hasCompleteContact=records=>records.some(row=>[nameRole,'phone','address'].every(role=>first(role)&&row.keys.some(([r,key])=>r===role&&key===first(role))));
+   return {id,index:index??itemIndex(rows),triple:hasCompleteContact(returnRows)&&hasCompleteContact(rows)};
+  }
+  if(sameWaybill.size>1)return null;
+  if(sameWaybill.size===1){
+   const id=sameWaybill.values().next().value;
+   const match=check(id);
+   return match?{id,reason:match.triple?'identity':'tracking'}:null;
+  }
+  if(phoneOrders.size===1){
+   const id=phoneOrders.values().next().value;
+   const match=check(id,{allowTrackingAlias:true});
+   if(!match||items.length&&match.index.known&&!items.some(match.index.matches))return null;
+   return {id,reason:match.triple?'identity':'phone'};
+  }
+  // A repeat customer's phone number identifies the customer, not the order.
+  // Use a unique complete product match only if every competing order has item data.
+  if(phoneOrders.size>1&&items.length){
+   let idMatched=null;
+   for(const id of phoneOrders){
+    const index=itemIndex(orders.byId.get(id)||[]);
+    if(!index.known)return null;
+    if(!items.every(index.matches)||!check(id,{index}))continue;
+    if(idMatched!==null)return null;
+    idMatched=id;
+   }
+   if(idMatched!==null)return {id:idMatched,reason:'phoneItems'};
+  }
+  return null;
  }
  return {fields,normalizePhone,excelPhone,validate,table,build,find,contactRecord,automaticMatch};
 }

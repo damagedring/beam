@@ -71,6 +71,7 @@
           "sheetName": "B2C Original Outbound",
           "headerNames": {
             "id": "Original Order ID",
+            "customerName": "Customer Name",
             "phone": "Customer Phone",
             "sku": "SKU",
             "barcode": "Scan Code",
