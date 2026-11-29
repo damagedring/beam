@@ -24,7 +24,8 @@ test('the printed order number encodes the exact internal ID, not the external I
  assert.match(markup,/>Matched<.*가상 상품/);
  assert.ok(markup.indexOf('Code 128 · 00001234')<markup.indexOf('Inspection results"',markup.indexOf('<table')));
  assert.equal(paper,'portrait');
- assert.equal(mm,112);
+ assert.equal(mm,44);
+ assert.ok(mm/modules>=.30);
 });
 test('return and outbound produce the same label structure with only workflow-specific title and data',()=>{
  const returns=render('RET-01',{rows:[item]});
@@ -67,4 +68,16 @@ test('shipment summary is a separate order-wide document with distinct identifie
  assert.equal(renderOutboundDispatch({orderId:'00077'}).markup.match(/Not provided/g).length,2);
  const hidden=renderOutboundDispatch({orderId:'00077',externalId:'EXT-77',stores:['Test'],fields:['externalId']}).markup;
  assert.match(hidden,/EXT-77/);assert.doesNotMatch(hidden,/00077|Code 128|Total Cartons|Destination|Carton Labels/);
+});
+
+test('short and over do not cancel each other in the printed Diff summary',()=>{
+ const rows=[{...item,name:'A',key:'a',expected:3,actual:2,status:'short'},{...item,name:'B',key:'b',expected:3,actual:4,status:'excess'}];
+ const {markup}=render('RET-012',{rows,scans:['a','b','a','b','b','b'].map(key=>({key,qty:1,at:'2026-11-27T08:39:08Z'}))});
+ assert.match(markup,/Matched \/ Expected<\/b><strong>5 \/ 6/);
+ assert.equal([...markup.matchAll(/>\?<\/text>/g)].length,2);
+ assert.match(markup,/Scan 6 · \d{2}:39:08/);
+ assert.match(markup,/<dd>6 \/ 6<\/dd>/);
+ assert.equal([...markup.matchAll(/data-mark="warning"/g)].length,2);
+ assert.match(markup,/<td class="pr-number">0<\/td><\/tr><tr><td colspan="6" class="pr-diff-summary"/);
+ assert.match(markup,/data-mark="short".*Units Short<\/dt><dd>01<\/dd>.*data-mark="over".*Units Over<\/dt><dd>01<\/dd>/);
 });

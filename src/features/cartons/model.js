@@ -188,6 +188,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     finish: (mode, group, box) => job(mode, group)?.done.add(box),
     scopeProgress: (mode, group, box) => scope(mode, group, box)?.progress ?? emptyProgress(),
     outboundPieceEvidence: (group, box) => pieceVerificationEvidence(group, box, scope('outbound', group, box)?.events || []),
+    printScans: (mode, group, box) => (scope(mode, group, box)?.events || []).map(({key,qty,at})=>({key,qty,at})),
     outboundOverages: (group, box) => scope('outbound', group, box)?.overages || noMarkers,
     latest: (mode, group, box) => scope(mode, group, box)?.events.at(-1),
     recent: (mode, group, box) => {

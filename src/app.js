@@ -21,7 +21,7 @@ import { createReferenceFingerprint } from "./platform/reference-fingerprint.js"
 import { createInspectionInput } from "./platform/inspection-input.js";
 import { createScanAudio } from "./platform/scan-audio.js";
 import { normalizeExpectedInventoryStatus, summarizeExpectedInventoryStatus } from "./domain/expected-inventory-status.js";
-import { key, units, eventCode, matches, getIndex, invalidate, masterInfo, reconcile, asnProgress, storeMatches, inspectEntry, entryOutcome, candidateReceipts, readScanIndex, excessEntrySet, inspectionOverages } from "./domain/reconcile.js";
+import { key, units, eventCode, matches, getIndex, invalidate, masterInfo, reconcile, asnProgress, storeMatches, inspectEntry, entryOutcome, candidateReceipts, readScanIndex, excessEntrySet, inspectionOverages, inspectionPrintScans } from "./domain/reconcile.js";
 import { readWorkbook as readSpreadsheet } from "./import/workbook.js";
 import { encodeReceiptCode128 } from "./domain/code128.js";
 import { dispatchFields, validateDispatchProfile } from './domain/carton-verification.js';
@@ -1730,10 +1730,10 @@ function inspectionPrintContext(){
 }
 function inspectionReport(){
  const rows=sortProductRows(currentOrderComparison()).map(r=>({
-  status:r.status,held:!!r.heldDisplay,
+  key:r.key,status:r.status,held:!!r.heldDisplay,
   barcode:r.barcode,sku:r.sku,name:r.name,brand:r.conflict?null:r.brand,expected:r.expected,actual:r.actual,
  }));
- return renderInspectionReport({...inspectionPrintContext(),inspectionAt:inspectionCompletion()?.at??latestSheetEvent()?.at,rows});
+ return renderInspectionReport({...inspectionPrintContext(),scans:inspectionPrintScans(state.data,state.receipt,state.scans),inspectionAt:inspectionCompletion()?.at??latestSheetEvent()?.at,rows});
 }
 function scanHistoryReport(){
  const header=renderInspectionHeader({...inspectionPrintContext(),inspectionAt:inspectionCompletion()?.at??latestSheetEvent()?.at,history:true});

@@ -29,6 +29,7 @@ test('UX-31 Returns comparison, history and native print retain both identifiers
       await expect(report.locator('.pr-checked dd')).toHaveText('1 / 5');
       await expect(report.locator('tfoot td').nth(3)).toHaveText('5');
       await expect(report.locator('tfoot td').nth(4)).toHaveText('1');
+    await expect(report.locator('.pr-diff-summary')).toHaveCount(1);
       await page.pdf({ path: info.outputPath('returns.pdf'), preferCSSPageSize: true, printBackground: true });
     } else {
       await expect(report.locator('.pr-checked')).toHaveCount(0);
@@ -73,8 +74,8 @@ test('Outbound prints the selected carton on paper even in dark mode', async ({ 
   await expect(report).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(report.locator('.pr-wordmark')).toHaveCSS('font-family', /Geist/);
   const bounds = await barcode.boundingBox();
-  expect(bounds.width).toBeCloseTo(112 * 96 / 25.4, 0);
-  expect(bounds.height).toBeCloseTo(26 * 96 / 25.4, 0);
+  expect(bounds.width).toBeCloseTo(44 * 96 / 25.4, 0);
+  expect(bounds.height).toBeCloseTo(19 * 96 / 25.4, 0);
   await page.pdf({ path: info.outputPath('outbound.pdf'), preferCSSPageSize: true, printBackground: true });
 });
 
@@ -112,6 +113,7 @@ for (const { rows, paper } of [{ rows: 23, paper: 'portrait' }, { rows: 114, pap
     await expect(report.locator('.pr-checked dd')).toHaveText('1 / ' + 2 * rows);
     await expect(report.locator('tfoot td').nth(3)).toHaveText(String(2 * rows));
     await expect(report.locator('tfoot td').nth(4)).toHaveText('1');
+    await expect(report.locator('.pr-diff-summary')).toHaveCount(1);
     await page.emulateMedia({ media: 'print' });
     await expect(report.locator('thead')).toHaveCSS('display', 'table-header-group');
     await expect(report.locator('.pr-identity-band')).toHaveCSS('display', 'grid');

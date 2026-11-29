@@ -1,4 +1,4 @@
-import { printWordmark } from './print-identity.js';
+import { printStatusIcon, printWordmark } from './print-identity.js';
 import { productIdentityMarkup } from '../product-identity/view.js';
 import { encodeReceiptCode128 } from '../../domain/code128.js';
 import { scannedProductLabel } from '../../domain/product-identity.js';
@@ -16,20 +16,21 @@ const englishStatus=new Map([
  ['matched','Matched'],['short','Short'],['excess','Excess'],['unexpected','Unexpected'],['conflict','Data conflict'],['unidentified','Missing identifier'],
 ]);
 
-function orderBarcode(orderId,label='Order No.'){
+function orderBarcode(orderId,label='Order No.',allowCompact=false){
  if(typeof orderId!=='string'||!/^[\x20-\x7e]{1,80}$/.test(orderId)||!orderId.trim()){
-  return {paper:'portrait',markup:'<section class="pr-pda pr-pda-missing"><b>'+label+'</b><strong class="pr-pda-value">'+escape(show(orderId))+'</strong><small>'+'Barcode unavailable'+'</small></section>'};
+  return {paper:'portrait',compact:allowCompact,markup:'<section class="pr-pda pr-pda-missing"><b>'+label+'</b><strong class="pr-pda-value">'+escape(show(orderId))+'</strong><small>'+'Barcode unavailable'+'</small></section>'};
  }
  const {runs,modules}=encodeReceiptCode128(orderId);
  // Preserve quiet space and switch paper orientation for longer IDs.
  const landscape=modules*.30>168,paper=landscape?'landscape':'portrait';
- const width=Math.max(112,modules*(landscape?.26:.30)).toFixed(2);
+ const compact=allowCompact&&!landscape&&modules*.30<=48;
+ const width=Math.max(compact?44:112,modules*(landscape?.26:.30)).toFixed(2);
  let x=10,bars='';
  for(const [i,n] of runs.entries()){
   if(i%2===0)bars+='<rect x="'+x+'" y="0" width="'+n+'" height="26"/>';
   x+=n;
  }
- return {paper,markup:'<section class="pr-pda" data-pda-paper="'+paper+'"><b>'+label+'</b>'+
+ return {paper,compact,markup:'<section class="pr-pda" data-pda-paper="'+paper+'"><b>'+label+'</b>'+
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+modules+' 26" width="'+width+'mm" height="26mm" preserveAspectRatio="none" role="img" aria-label="'+escape('Code 128 · '+orderId)+'"><rect width="100%" height="100%" fill="#fff"/><g fill="#000">'+bars+'</g></svg>'+
   '<strong class="pr-pda-value">'+escape(orderId)+'</strong></section>'};
 }
@@ -61,33 +62,69 @@ export function renderInspectionHeader({mode,orderId,externalId='',party='',part
  work='',history=false,quantities=null,inspectionAt=null,split=false}){
  if(!['return','outbound','inventory'].includes(mode))throw TypeError('Unsupported inspection workflow');
  const title=({return:'Return',outbound:'Outbound',inventory:'Inventory'}[mode])+(history?' Inspection Scan History':' Inspection Report');
- const barcode=orderBarcode(orderId,mode==='inventory'?'Location':'Internal Order No.');
+ const barcode=orderBarcode(orderId,mode==='inventory'?'Location':'Internal Order No.',split);
  const identity=reportIdentity({title,party,partyLabel,work,quantities});
  const metadata=externalMarkup(externalId)+calendarMarkup(dayOf(inspectionAt));
  const markup='<div class="pr-label pr-receipt">'+identity+(split?'':metadata+barcode.markup)+'</div>';
- return {markup,metadata,barcode:barcode.markup,paper:barcode.paper,title};
+ return {markup,metadata:metadata+(split&&barcode.compact?barcode.markup:''),wideBarcode:split&&!barcode.compact?barcode.markup:'',paper:barcode.paper,title};
 }
 
-export function renderInspectionReport({rows=[],...context}){
+const verificationRow=row=>!row.held&&!['conflict','정보 충돌','unidentified','식별자 없음'].includes(row.status);
+const eventClock=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+function printProgress(rows,scans,expected){
+ if(!expected)return '';
+ const planned=new Map(rows.filter(row=>row.key&&row.expected>0&&verificationRow(row)).map(row=>[row.key,row]));
+ const matched=rows.reduce((sum,row)=>sum+(verificationRow(row)?Math.min(row.expected,row.actual):0),0);
+ const counts=new Map(),markers=[],excess=[];
+ let covered=0;
+ scans.forEach((scan,index)=>{
+  const row=planned.get(scan.key);
+  if(!row)return;
+  const before=counts.get(scan.key)||0,after=before+scan.qty;
+  counts.set(scan.key,after);
+  covered+=Math.min(row.expected,after)-Math.min(row.expected,before);
+  const x=Math.max(6,Math.min(194,covered/expected*200));
+  if(row.actual<row.expected)markers.push('<text x="'+x.toFixed(2)+'" y="8">?</text>');
+  if(after>row.expected){
+   markers.push('<path d="M'+(x-3).toFixed(2)+' 8l3-6 3 6z"/>');
+   const date=dayOf(scan.at);
+   if(date)excess.push('Scan '+(index+1)+' · '+eventClock.format(date));
+  }
+ });
+ const timeline='<svg viewBox="0 0 200 16" aria-hidden="true"><path d="M0 12h200" fill="none" stroke="currentColor" stroke-width=".5"/><path d="M0 12h'+(matched/expected*200).toFixed(2)+'" fill="none" stroke="currentColor" stroke-width="2"/>'+markers.join('')+'</svg>';
+ const times=excess.slice(0,3).map(time=>'<div>'+escape(time)+'</div>').join('')+(excess.length>3?'<div>+'+(excess.length-3)+' excess scans</div>':'');
+ const notes=(markers.some(mark=>mark.startsWith('<text'))?'<div>? Short item scan</div>':'')+times;
+ return '<section class="pr-progress"><b>Matched / Expected</b><strong>'+matched+' / '+expected+'</strong>'+timeline+notes+'</section>';
+}
+export function renderInspectionReport({rows=[],scans=[],...context}){
  const columns=['Status','Barcode / SKU','Product','Expected','Checked','Difference'];
  const widths=[14,23,31,10,10,12];
  const cells=(tag,values,product=null)=>values.map((v,i)=>'<'+tag+(tag==='th'?' scope="col"':'')+
-  (i>=columns.length-3?' class="pr-number"':'')+'>'+(i===2&&product?productIdentityMarkup(product.name,displayBrand(product)):escape(v))+'</'+tag+'>').join('');
- let expected=0,actual=0;
+  (i>=columns.length-3?' class="pr-number"':'')+'>'+(i===2&&product?productIdentityMarkup(product.name,displayBrand(product)):(i===0&&product&&(product.actual!==product.expected||v!=='Matched')?printStatusIcon('warning'):'')+escape(v))+'</'+tag+'>').join('');
+ let expected=0,actual=0,short=0,over=0,unexpected=0;
  const sorted=rows.map(row=>({row,name:scannedProductLabel(row.name,displayBrand(row)).name}));
  sorted.sort((a,b)=>reportProductOrder.compare(a.name,b.name));
  const body=sorted.map(({row:r})=>{
   expected+=r.expected;actual+=r.actual;
+  const delta=r.actual-r.expected;
+  if(verificationRow(r)){
+   if(delta<0)short-=delta;
+   else if(delta>0&&r.expected>0)over+=delta;
+   else if(delta>0)unexpected+=delta;
+  }
   return '<tr>'+cells('td',[(englishStatus.get(r.status)||'Review')+(r.held?' · Held':''),[r.barcode,r.sku].filter(Boolean).join(' / '),r.name,
    r.expected,r.actual,signed(r.actual-r.expected)],r)+'</tr>';
  }).join('');
  const header=renderInspectionHeader({...context,split:true,quantities:{expected,actual}});
  const totals=['Total','','',expected,actual,signed(actual-expected)];
- const markup='<article class="pr-inspection pr-result">'+header.markup+header.barcode+'<div class="pr-report-grid"><aside class="pr-report-meta">'+header.metadata+'</aside><section class="pr-section"><h2>Items</h2><table aria-label="Inspection results">'+
+ const tile=(kind,label,value)=>'<div><dt>'+printStatusIcon(kind)+' '+label+'</dt><dd>'+String(value).padStart(2,'0')+'</dd></div>';
+ const summary='<tr><td colspan="6" class="pr-diff-summary"><dl>'+tile('short','Units Short',short)+tile('over','Units Over',over)+
+  (unexpected?tile('warning','Unexpected',unexpected):'')+'</dl></td></tr>';
+ const markup='<article class="pr-inspection pr-result">'+header.markup+header.wideBarcode+'<div class="pr-report-grid"><div class="pr-report-meta">'+header.metadata+printProgress(rows,scans,expected)+'</div><section class="pr-section"><h2>Items</h2><table aria-label="Inspection results">'+
   '<colgroup>'+widths.map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup>'+
   '<thead><tr>'+cells('th',columns)+'</tr></thead><tbody>'+
   (body||'<tr><td colspan="'+columns.length+'" class="pr-empty">'+'No inspection items'+'</td></tr>')+
-  '</tbody><tfoot><tr>'+cells('td',totals)+'</tr></tfoot></table></section></div></article>';
+  '</tbody><tfoot><tr>'+cells('td',totals)+'</tr>'+summary+'</tfoot></table></section></div></article>';
  return {...header,markup};
 }
 

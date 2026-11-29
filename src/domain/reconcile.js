@@ -194,6 +194,14 @@ function asnProgress(data,receipt,scans,pending=[],currentBatch=''){
  const {expected,covered,excess,complete,percent,phase}=inspectionCoverage(rows,{known,unassigned});
  return {expected,actual:agg.total,batch,unassigned,complete,covered,percent,excess,phase};
 }
+// Resolve retained scans against the same receipt template as reconciliation.
+function inspectionPrintScans(data,receipt,scans){
+ const ix=getIndex(data),template=receiptTemplate(ix,receipt);
+ return (readScanIndex(scans).byReceipt.get(receipt)||[]).map(event=>{
+  const rows=lookupEntry(ix,template,data,event);
+  return {key:rows.length===1?rows[0].key:null,qty:units(event),at:event.at};
+ });
+}
 function inspectionOverages(data,receipt,scans){
  const agg=scanAggregate(data,receipt,scans);
  return {expected:agg.expected,events:agg.overages};
@@ -201,4 +209,4 @@ function inspectionOverages(data,receipt,scans){
 function storeMatches(r,query){const normalize=x=>String(x||'').toLowerCase().replace(/\s+/g,'');const hay=normalize([r.seller,r.company,r.address].filter(Boolean).join(' '));return String(query||'').trim().split(/\s+/).filter(Boolean).every(token=>hay.includes(normalize(token)));}
 
 
-export { key, units, eventCode, matches, getIndex, invalidate, masterInfo, reconcile, asnProgress, storeMatches, inspectEntry, entryOutcome, candidateReceipts, readScanIndex, excessEntrySet, inspectionOverages };
+export { key, units, eventCode, matches, getIndex, invalidate, masterInfo, reconcile, asnProgress, storeMatches, inspectEntry, entryOutcome, candidateReceipts, readScanIndex, excessEntrySet, inspectionOverages, inspectionPrintScans };
