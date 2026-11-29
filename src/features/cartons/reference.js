@@ -80,7 +80,7 @@ export async function prepareCartonReferences(file, mappings, readWorkbook, env)
      return mapping;
     },
    }, env);
-   const index = createCartonIndex(cartonLines,{productCatalog:mode==='outbound'?productCatalog:undefined});
+   const index = createCartonIndex(cartonLines,{productCatalog,inferBarcode:mode==='outbound'});
    results[mode] = index.groups.size ? { status: 'ready', index } : { status: 'empty' };
   } catch { results[mode] = { status: reason }; }
  }

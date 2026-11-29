@@ -48,3 +48,16 @@ export function catalogProductBarcodes(catalog=[], explicit=[]){
  for(const [sku,barcode] of bySku)if(!barcode||owners.get(barcode)!==sku)bySku.delete(sku);
  return bySku;
 }
+
+// Use a catalog brand only when an unambiguous SKU/barcode pair supports it.
+export function catalogBrandResolver(catalog, rows, barcodes=catalogProductBarcodes(catalog,rows)){
+ const brands=new Map();
+ for(const {sku,barcode,brand} of catalog){
+  if(barcode&&barcodes.get(sku)===barcode)brands.set(sku,mergeProductBrands([brands.get(sku),brand]));
+ }
+ return row=>{
+  if(row.brand===null||String(row.brand??'').trim())return row;
+  const confirmedCode=barcodes.get(row.sku),brand=brands.get(row.sku);
+  return brand&&(!row.barcode||row.barcode===confirmedCode)?{...row,brand}:row;
+ };
+}

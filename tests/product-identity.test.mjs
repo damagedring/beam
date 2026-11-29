@@ -62,3 +62,26 @@ test('outbound uses only unique catalog piece barcodes and preserves case labels
  assert.equal(matchCartonScan(group,'C6','CROSS-CARTON').status,'unexpected');
  assert.equal(matchCartonScan(group,'C7','CROSS-CARTON').status,'accepted');
 });
+
+test('separate catalog brands fill blank scan rows only for an exact unambiguous product',()=>{
+ const productCatalog=[
+  {sku:'A',barcode:'B',name:'Top',brand:'Catalog Brand'},
+  {sku:'C',barcode:'D',name:'Hat',brand:'One'},
+  {sku:'C',barcode:'D',name:'Hat',brand:'Two'},
+ ];
+ const boxes=[
+  {sku:'A',barcode:'B',name:'Top',box:'C1'},
+  {sku:'A',barcode:'B',name:'Top',box:'C2',brand:'Export Brand'},
+  {sku:'A',barcode:'OTHER',name:'Top',box:'C3'},
+  {sku:'C',barcode:'D',name:'Hat',box:'C4'},
+  {sku:'A',barcode:'',name:'Top',box:'C5'},
+ ];
+ const group=createCartonIndex(boxes.map(r=>({...r,group:'O',qty:2})),{productCatalog,inferBarcode:false}).groups.get('O');
+ assert.equal(matchCartonScan(group,'C1','B').brand,'Catalog Brand');
+ assert.equal(matchCartonScan(group,'C2','B').brand,'Export Brand');
+ assert.equal(matchCartonScan(group,'C3','OTHER').brand,undefined);
+ assert.equal(matchCartonScan(group,'C4','D').brand,undefined);
+ assert.equal(matchCartonScan(group,'C5','B').status,'unexpected');
+ const [row]=reconcile({sku:productCatalog,raw:[{sku:'A',barcode:'B',name:'Top',receipt:'O',qty:2}]},'O',[]);
+ assert.deepEqual(scannedProductLabel(row.name,row.brand),{name:'Top',brand:'Catalog Brand'});
+});

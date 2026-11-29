@@ -1,4 +1,4 @@
-import { catalogProductBarcodes, mergeProductBrands } from './product-identity.js';
+import { catalogBrandResolver, catalogProductBarcodes, mergeProductBrands } from './product-identity.js';
 const key=r=>r.barcode?'B:'+r.barcode:r.sku?'S:'+r.sku:'U:'+r.unresolvedId;
 const units=s=>s.qty??1;
 const eventCode=s=>s.kind==='sku'?s.sku:s.barcode;
@@ -20,9 +20,9 @@ function directCandidates(barcodes,skus,event){
 function getIndex(data){
  let ix=dataIndexes.get(data);const raw=data.raw||[],sku=data.sku||[],loc=data.loc||[];
  if(ix&&ix.raw===raw&&ix.sku===sku&&ix.loc===loc&&ix.rawLength===raw.length&&ix.skuLength===sku.length&&ix.locLength===loc.length)return ix;
- const catalogBarcodes=catalogProductBarcodes(sku,raw);
+ const catalogBarcodes=catalogProductBarcodes(sku,raw),withBrand=catalogBrandResolver(sku,raw,catalogBarcodes);
  ix={raw,sku,loc,catalogBarcodes,rawLength:raw.length,skuLength:sku.length,locLength:loc.length,rawByReceipt:new Map(),rawByBarcode:new Map(),rawBySku:new Map(),skuByBarcode:new Map(),skuBySku:new Map(),locByBarcode:new Map(),locBySku:new Map(),hasReturnChannel:raw.some(r=>Object.hasOwn(r,'returnChannel')),returnChannels:new Map(),locations:new Map(),templates:new Map(),masterCache:new Map(),receiptStoreKey:new Map(),storeReceipts:new Map(),stores:new Map(),locationTypePresent:false};
- for(const input of raw){const r=withCatalogBarcode(input,catalogBarcodes),singleton=[r];addIndex(ix.rawByReceipt,r.receipt,r,singleton);addIndex(ix.rawByBarcode,r.barcode,r,singleton);addIndex(ix.rawBySku,r.sku,r,singleton);}
+ for(const input of raw){const r=withBrand(withCatalogBarcode(input,catalogBarcodes)),singleton=[r];addIndex(ix.rawByReceipt,r.receipt,r,singleton);addIndex(ix.rawByBarcode,r.barcode,r,singleton);addIndex(ix.rawBySku,r.sku,r,singleton);}
  for(const r of sku){const singleton=[r];addIndex(ix.skuByBarcode,r.barcode,r,singleton);addIndex(ix.skuBySku,r.sku,r,singleton);}
  for(const r of loc){const singleton=[r];addIndex(ix.locByBarcode,r.barcode,r,singleton);addIndex(ix.locBySku,r.sku,r,singleton);if(String(r.locationType||'').trim())ix.locationTypePresent=true;const lk=r.barcode?'B:'+r.barcode:r.sku?'S:'+r.sku:'';if(!lk||!r.loc)continue;for(const id of new Set([lk,r.sku?'S:'+r.sku:''].filter(Boolean))){if(!ix.locations.has(id))ix.locations.set(id,new Set());ix.locations.get(id).add(r.loc);}}
  for(const [receipt,rows]of ix.rawByReceipt){if(ix.hasReturnChannel){let channel='';for(const r of rows){const v=r.returnChannel;if(!v)continue;if(!['b2b','b2c'].includes(v)||(channel&&channel!==v)){channel='';break;}channel=v;}if(channel)ix.returnChannels.set(receipt,channel);}const keys=new Set(rows.map(r=>JSON.stringify([r.seller||r.company||'',r.company||'',r.address||''])));const storeKey=keys.size===1&&rows.some(r=>r.seller||r.company)?[...keys][0]:'';ix.receiptStoreKey.set(receipt,storeKey);if(storeKey){addIndex(ix.storeReceipts,storeKey,receipt);if(!ix.stores.has(storeKey)){const [name,company,address]=JSON.parse(storeKey);ix.stores.set(storeKey,{name,company,address});}}}

@@ -1,5 +1,5 @@
 import { quantityOutcome } from './reconcile.js';
-import { catalogProductBarcodes, mergeProductBrands } from './product-identity.js';
+import { catalogBrandResolver, catalogProductBarcodes, mergeProductBrands } from './product-identity.js';
 const LIMIT=200000;
 export const fields=['receipt','id','external','store','country','barcode','sku','name','brand','qty','das','verificationUnit','unitsPerCase','caseBarcode'];
 export const aliases={
@@ -86,14 +86,14 @@ export function cartonAdapter(mode,separator='',packs=new Map()){
  return {validateColumns,table};
 }
 
-export function createCartonIndex(lines,{productCatalog}={}){
+export function createCartonIndex(lines,{productCatalog=[],inferBarcode=true}={}){
  if(lines.length>LIMIT)throw Error('Use at most 200,000 inspection rows.');
  const groups=new Map(), boxes=new Map();
  // Inspect explicit SKU/barcode pairs across the entire picking export before filling blanks.
- const barcodes=productCatalog?.length?catalogProductBarcodes(productCatalog,lines):null;
+ const barcodes=catalogProductBarcodes(productCatalog,lines),withBrand=catalogBrandResolver(productCatalog,lines,barcodes);
  for(const input of lines){
-  const inferred=!input.barcode&&barcodes?.get(input.sku);
-  const line=inferred?{...input,barcode:inferred}:input;
+  const inferred=inferBarcode&&!input.barcode&&barcodes.get(input.sku);
+  const line=withBrand(inferred?{...input,barcode:inferred}:input);
   let group=groups.get(line.group);
   if(!group){group={id:line.group,external:line.external,boxes:new Map(),totals:new Map(),stores:new Set(),countries:new Set(),qty:0};groups.set(line.group,group);}
   if(line.external&&group.external&&line.external!==group.external)throw Error('Conflicting External order IDs: '+line.group);

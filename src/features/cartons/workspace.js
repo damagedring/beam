@@ -290,7 +290,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
      };
     })
    },{Engine:engine,language:isEnglish()?'en':'ko'});
-   const index=createCartonIndex(cartonLines,{productCatalog:target==='outbound'?productCatalog:undefined});
+   const index=createCartonIndex(cartonLines,{productCatalog,inferBarcode:target==='outbound'});
    if(!index.groups.size)throw Error(l('검수할 예정 수량이 없습니다.','There are no positive expected quantities.'));
    if(version!==selectionVersion||target!==mode||previous!==view()||root.hidden)return;
    invalidateSelection();connect(target,file,index);combinedStatus.set(target,'ready');if(mode===target){group=null;box=null;stage='search';$('cartonQuery').value='';render();}
