@@ -91,11 +91,33 @@ h1, h2, h3, p, figure { margin: 0; }
   box-shadow: inset 0 0 0 3px #131313, inset 0 0 0 4px #6c6c65, 0 .45rem 1rem #0002;
 }
 [data-cube] .record:not([data-slot="current"]), [data-cube] .portrait { display: none; }
-[data-cube] .record-body { display: grid; grid-template-columns: 1fr; gap: .32rem; min-height: 0; padding: .66rem .8rem .64rem; }
-[data-cube] .case-id { color: #cbc9bd; text-align: center; border-bottom: 1px solid #716f66; padding-bottom: .28rem; letter-spacing: .145em; font-size: clamp(.52rem, 2.4vw, .68rem); }
-[data-cube] .record-line { text-align: center; font: 800 clamp(.65rem, 2.8vw, 1.08rem)/1.13 ui-monospace, Menlo, monospace; letter-spacing: -.04em; }
-[data-cube] .record-note { display: flex; flex-wrap: wrap; justify-content: center; gap: .12em .7em; color: #d3d0c6; font: 500 clamp(.52rem, 2.1vw, .68rem)/1.28 ui-monospace, Menlo, monospace; text-align: center; }
-[data-cube] .record-note b { color: #f5f3eb; }
+[data-cube] .record-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: .38rem; min-height: 0; padding: .52rem .66rem .62rem; }
+.case-id {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .3rem;
+  font-size: .62rem; letter-spacing: .1em; color: #efece2; text-align: center;
+}
+.case-id strong {
+  min-width: 2.7em; padding-inline: .25em;
+  background: repeating-linear-gradient(#25251f 0 1px, #131313 1px 5px);
+  color: #fff; font: 850 clamp(1.95rem, 5vw, 3.35rem)/.98 Geist, sans-serif;
+  font-variant-numeric: tabular-nums; letter-spacing: -.035em;
+}
+.case-id span:first-child { text-align: end; }
+.case-id span:last-child { text-align: start; }
+.record-charge { border: 1px solid #ddd8ca; text-align: center; }
+.charge-label {
+  display: block; padding: .16rem .35rem; color: #f8f6ee;
+  font: 700 .61rem/1.15 ui-monospace, Menlo, monospace; letter-spacing: .17em;
+}
+[data-cube] .record-line {
+  padding: .36rem .38rem .4rem; background: #f4f2ea; color: #111;
+  font: 820 clamp(1rem, 2.8vw, 1.16rem)/1.12 Geist, sans-serif; letter-spacing: -.015em;
+}
+[data-cube] .record-note {
+  display: grid; gap: .04em; color: #e1dfd6;
+  font: 500 .82rem/1.28 ui-monospace, Menlo, monospace; text-align: center;
+}
+[data-cube] .record-note b { color: #fff; }
 .close { padding-block: clamp(3rem, 9vw, 8rem); }
 .close h2 { font-size: clamp(2.45rem, 6.5vw, 6rem); font-weight: 790; letter-spacing: -.072em; line-height: .95; margin-block: 1rem; }
 .close, .footer { border-top: 1px solid var(--line); }
@@ -177,7 +199,7 @@ h1, h2, h3, p, figure { margin: 0; }
     gap: clamp(.38rem, 1.2svh, .7rem); padding-block: .65rem max(.6rem, env(safe-area-inset-bottom));
   }
   [data-cube] .stage-inner {
-    --cube-edge: min(100%, 21rem, 41svh, max(8rem, calc(100svh - 22rem)));
+    --cube-edge: min(100%, 21rem, 39svh, max(8rem, calc(100svh - 26rem)));
     grid-template-rows: auto auto auto auto auto;
   }
   [data-cube] .fire-title {
@@ -188,10 +210,9 @@ h1, h2, h3, p, figure { margin: 0; }
   [data-cube] .record-deck { grid-row: 4; }
   [data-cube] .stage-note { grid-row: 5; }
   [data-cube] .record { width: min(100%, 28rem); }
-  [data-cube] .record-body { min-height: 0; gap: .42rem; padding: .66rem .76rem .72rem; }
-  [data-cube] .case-id { font-size: .68rem; }
-  [data-cube] .record-line { font-size: clamp(1rem, 4.7vw, 1.25rem); line-height: 1.18; }
-  [data-cube] .record-note { font-size: .875rem; line-height: 1.35; }
+  [data-cube] .record-body { gap: .36rem; padding: .52rem .66rem .65rem; }
+  [data-cube] .record-line { font-size: clamp(1rem, 4.45vw, 1.2rem); line-height: 1.16; }
+  [data-cube] .record-note { font-size: .875rem; line-height: 1.28; }
 }
 @media (max-height: 470px) and (min-width: 39rem) {
   [data-cube] .cube-window { margin-top: 0; }
