@@ -365,6 +365,31 @@ test('Closing Help during Cry Later loading cancels the pending example', async 
   await expect(page.locator('#demoStatus')).toBeHidden();
 });
 
+test('Returns Location switch gates picking locations in the detail and comparison views', async ({beam:page})=>{
+  const help=await openHelp(page);
+  await help.getByRole('button',{name:demoButtonName}).click();
+  await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+  await help.getByRole('button',{name:'닫기',exact:true}).click();
+  await scanCryLaterOrder(page,{tracking:'0003-0001-7001',code:'CLB00602',progress:/1\s*\/\s*6/});
+  const toggle=page.locator('#availabilityToggle'),legacy=page.locator('#location');
+  const comparison=page.locator('#rows'),putaway=page.locator('#overviewPutaway');
+  const expectOff=async()=>{
+    await expect(toggle).toHaveAttribute('aria-checked','false');
+    await expect(legacy).toBeEmpty();
+    await expect(comparison).not.toContainText('피킹 위치');
+    await expect(putaway).toBeHidden();
+  };
+  await expect(comparison.locator('tr').first()).toBeAttached();
+  await expectOff();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked','true');
+  await expect(legacy).toContainText('피킹 위치');
+  await expect(comparison).toContainText('피킹 위치');
+  await expect(putaway.locator('.picking-loc').first()).toBeVisible();
+  await toggle.click();
+  await expectOff();
+});
+
 test('UX-35/36 DAS groups assigned orders, restores its carton focus, and keeps eligibility by workflow', async ({beam:page})=>{
   const help=await openHelp(page);
   await help.getByRole('button',{name:demoButtonName}).click();
