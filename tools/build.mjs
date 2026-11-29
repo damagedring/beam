@@ -11,10 +11,9 @@ const { version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'
 if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid Beam release version');
 const source = join(root, 'src');
 const destination = join(root, 'dist');
-const artModule = 'features/cartons/overscan-art.js';
 const exampleModule = 'features/examples/cry-later-assets.js';
 const files = Object.freeze([
-  'index.html', 'app.js', exampleModule, 'app/navigation.js', 'import/workbook.js', 'import/mapping/profiles.js', 'domain/code128.js', 'domain/product-identity.js', 'domain/product-labels.js', 'components/product-labels/view.js', 'features/cartons/workspace.js','features/cartons/overscan-effects.js', artModule, 'features/cartons/model.js', 'features/cartons/outbound-receipts.js', 'domain/carton-verification.js', 'domain/expected-inventory-status.js', 'domain/original-order-lookup.js', 'features/cartons/outbound-cartons.js', 'features/cartons/reference.js', 'ui/notice-strip.js','components/folder-reel/view.js',
+  'index.html', 'app.js', exampleModule, 'app/navigation.js', 'import/workbook.js', 'import/mapping/profiles.js', 'domain/code128.js', 'domain/product-identity.js', 'domain/product-labels.js', 'components/product-labels/view.js', 'features/cartons/workspace.js', 'features/cartons/model.js', 'features/cartons/outbound-receipts.js', 'domain/carton-verification.js', 'domain/expected-inventory-status.js', 'domain/original-order-lookup.js', 'features/cartons/outbound-cartons.js', 'features/cartons/reference.js', 'ui/notice-strip.js','components/folder-reel/view.js',
   'components/product-identity/view.js', 'components/print/barcode.js', 'components/print/inspection-report.js','components/print/print-identity.js',
   'features/returns/quantities.js', 'features/returns/intake.js', 'features/returns/intake-model.js', 'features/returns/intake-store.js', 'components/inspection-progress/view.js', 'features/returns/recovery.js', 'features/returns/scan-commands.js', 'platform/indexed-recovery.js', 'platform/inspection-completion-record.js', 'platform/inspection-completions.js', 'platform/inspection-input.js', 'platform/print.js', 'platform/scan-audio.js', 'platform/reference-fingerprint.js', 'domain/search-keys.js', 'domain/reconcile.js', 'domain/return-report.js', 'domain/scan-history.js', 'domain/scanner-input.js', 'ui/translations.js', 'vendor/xml-parser.js',
   'assets/pretendard-variable.woff2', 'assets/OFL-Pretendard.txt',
@@ -45,13 +44,8 @@ const exampleBytes = Buffer.from(
   'export const workbookBase64 = ' + JSON.stringify(exampleWorkbook.toString('base64')) + ';\n' +
   'export const profileText = ' + JSON.stringify(exampleProfile.toString('utf8')) + ';\n',
 );
-const overscanArt=Buffer.from((await Promise.all(Object.entries({loop:'flame-loop',still:'flame-still',mark:'torn-mark'}).map(async ([name, asset])=>{
-  const bytes=await readSource('assets/overscan/'+asset+'.webp');
-  return 'export const '+name+' = '+JSON.stringify('data:image/webp;base64,'+bytes.toString('base64'))+';\n';
-}))).join(''));
-
 const jsSources=new Map(await Promise.all(files.filter(name=>name.endsWith('.js')).map(async name=>[
-  name, name===exampleModule ? exampleBytes : name===artModule ? overscanArt : await readSource(name),
+  name, name===exampleModule ? exampleBytes : await readSource(name),
 ])));
 const moduleDigest=createHash('sha256');
 for(const [name,bytes] of jsSources){

@@ -52,7 +52,6 @@
 <symbol id="beam-glyph-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="2" d="m4.75 12.35 4.6 4.6 9.9-10"/></g></symbol>
 <symbol id="beam-glyph-prompt" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6.75 5.25 5.25L8 17.25"/></g></symbol>
 </defs></svg>
-<canvas id="outboundMarks" class="outbound-overscan-paint" aria-hidden="true" hidden></canvas><img id="outboundFire" class="outbound-overscan-paint" alt="" aria-hidden="true" decoding="async" hidden>
 <div id="beamNoticeSlot">
 <section id="beamRecoveryPanel" class="beam-notice-strip beam-recovery-prism" hidden aria-label="브라우저 작업 복구">
  <div class="beam-notice-prism">
@@ -103,7 +102,7 @@
 <div class="toolbar">
 <div class="availability-setting header-availability">
 <button id="availabilityToggle" type="button" role="switch" aria-checked="false" aria-describedby="availabilityNote">
-<span lang="en" class="overscan-copy overscan-next" data-copy="Location">Location</span>
+<span lang="en">Location</span>
 <svg class="beam-ui-icon loc-eye" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use class="loc-eye-open" href="#beam-glyph-eye-open"/><use class="loc-eye-closed" href="#beam-glyph-eye-closed"/></svg>
 <b id="availabilityState" hidden>OFF</b>
 </button>
@@ -254,11 +253,11 @@
   <form id="cartonScanForm" class="carton-action-row">
    <div id="cartonScanModes" class="carton-scan-modes" role="group" aria-label="스캔 단위" data-ko-label="스캔 단위" data-en-label="Scan unit" hidden>
     <button type="button" id="cartonScanEach" aria-pressed="true" data-ko="낱개" data-en="Each">낱개</button>
-    <button type="button" id="cartonScanCase" aria-pressed="false" aria-describedby="cartonScanUnitNote"><span class="overscan-copy overscan-next overscan-blue" data-copy="FULL" data-ko="FULL" data-en="Full">FULL</span><span data-ko=" 박스" data-en=" case"> 박스</span></button>
+    <button type="button" id="cartonScanCase" aria-pressed="false" aria-describedby="cartonScanUnitNote" data-ko="FULL 박스" data-en="Full case">FULL 박스</button>
     <label id="cartonCaseUnitsControl" hidden><span data-ko="박스당 수량" data-en="Units per case">박스당 수량</span><input id="cartonCaseUnits" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="16" aria-describedby="cartonScanUnitNote"></label>
     <output id="cartonScanUnitNote" aria-live="polite"></output>
    </div>
-   <label class="carton-scan-label" for="cartonScan"><span data-ko="바코드 / " data-en="Barcode / ">바코드 / </span><span class="overscan-copy overscan-last" data-copy="SKU">SKU</span></label>
+   <label class="carton-scan-label" for="cartonScan" data-ko="바코드 / SKU" data-en="Barcode / SKU">바코드 / SKU</label>
    <input id="cartonScan" aria-label="Barcode / SKU" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="done" spellcheck="false">
    <button id="cartonAdd" type="submit" data-ko="스캔" data-en="Scan">스캔</button>
    <button id="cartonUndo" type="button" data-ko="되돌리기" data-en="Undo">되돌리기</button>
