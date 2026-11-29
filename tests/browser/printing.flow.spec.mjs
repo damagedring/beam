@@ -56,7 +56,7 @@ test('Outbound prints the selected carton on paper even in dark mode', async ({ 
 
   const report = page.locator('#printReport');
   await expect(report.locator('h1')).toHaveText('Outbound Inspection Report');
-  await expect(report.locator('.pr-identity-band .pr-label-party')).not.toBeEmpty();
+  await expect(report.locator('.pr-label-party')).not.toBeEmpty();
   await expect(report.locator('.pr-label-work')).toHaveText('Carton: BOX-1');
   await expect(report.locator('.pr-external-value')).toHaveText('EXT-1');
   await expect(report.locator('.pr-checked dd')).toHaveText('1 / 3');
@@ -104,7 +104,8 @@ for (const { rows, paper } of [{ rows: 23, paper: 'portrait' }, { rows: 114, pap
 
     const report = page.locator('#printReport');
     await expect(report).toHaveAttribute('data-paper', paper);
-    await expect(report.locator('.pr-identity-band dd')).toHaveText([seller, external]);
+    await expect(report.locator('.pr-label-party')).toHaveText(seller);
+    await expect(report.locator('.pr-external-value')).toHaveText(external);
     await expect(report.locator('tbody tr')).toHaveCount(rows);
     await expect(report.locator('tbody tr').first()).toContainText('Sample item 1 ·');
     await expect(report.locator('tbody tr').last()).toContainText('Sample item ' + rows + ' ·');
@@ -114,7 +115,7 @@ for (const { rows, paper } of [{ rows: 23, paper: 'portrait' }, { rows: 114, pap
     await page.emulateMedia({ media: 'print' });
     await expect(report.locator('thead')).toHaveCSS('display', 'table-header-group');
     await expect(report.locator('.pr-identity-band')).toHaveCSS('display', 'grid');
-    await expect(report.locator('.pr-identity-band dd').first()).toHaveCSS('overflow-wrap', 'anywhere');
+    await expect(report.locator('.pr-label-party')).toHaveCSS('overflow-wrap', 'anywhere');
     const pdf = await page.pdf({
       path: info.outputPath(portrait ? 'returns-a4.pdf' : 'returns-long.pdf'), preferCSSPageSize: true, scale: 1, printBackground: true,
     });

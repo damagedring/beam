@@ -9,43 +9,42 @@
  #printReport[data-paper="landscape"] {page:beam-pda-wide}
  #printReport :where(h1,h2,p,dl,dd){margin:0}
  #printReport .pr-label{break-inside:avoid;break-after:avoid}
- #printReport .pr-brand{display:flex;justify-content:space-between;align-items:baseline;gap:8pt;padding:5pt 0;border-block:.45pt solid #666;color:#111;font-size:8pt;line-height:1.35}
- #printReport .pr-brand b{letter-spacing:.16em;font-weight:850}
- #printReport .pr-label h1{max-width:24ch;margin:10pt 0;font-size:36pt;line-height:.99;letter-spacing:-.045em;font-weight:850}
- #printReport .pr-masthead{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:14pt;align-items:start;border-top:.55pt solid #111;padding:8pt 0 5pt}
- #printReport .pr-wordmark{color:#111;font:820 44pt/.77 var(--font-display);letter-spacing:var(--beam-editorial-tracking);transform:scale(1.13,var(--beam-display-compression));transform-origin:left center}
- #printReport .pr-receipt h1{max-width:none;margin:2pt 0 0;font-size:15pt;line-height:1.12;font-weight:730;letter-spacing:-.02em;overflow-wrap:anywhere}
- #printReport .pr-identity-band dt,#printReport .pr-reference dt,#printReport .pr-receipt .pr-pda b{font:720 7.75pt/1.25 var(--font-print);letter-spacing:.055em;text-transform:uppercase}
- #printReport .pr-identity-band{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:14pt;border-block:.45pt solid #666;padding:5pt 0}
- #printReport .pr-identity-band dd{color:#111;margin-top:2pt;font-size:13pt;font-weight:730;line-height:1.2;overflow-wrap:anywhere}
- #printReport .pr-reference{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:4pt 8pt;border-inline-start:.35pt solid #999;padding-inline-start:10pt;font-size:9.5pt;line-height:1.2}
- #printReport .pr-reference dd{margin-top:1pt;font-weight:650;overflow-wrap:anywhere}
- #printReport .pr-checked{grid-column:span 2;display:flex;align-items:baseline;justify-content:space-between;gap:8pt;border-top:.35pt solid #999;padding-top:2pt;font-size:15pt;line-height:1.05;letter-spacing:-.02em}
- #printReport .pr-receipt .pr-pda{margin-top:0;border-block-start:0;padding-block:5pt 6pt}
- #printReport .pr-pda{margin-top:10pt;padding:6pt 0 8pt;border-block:.45pt solid #666;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
- #printReport .pr-pda b,#printReport .pr-pda small,#printReport .pr-pda-value{display:block}
- #printReport .pr-pda b{font-size:8pt;font-weight:750}
+ #printReport .pr-receipt,#printReport .pr-result,#printReport .pr-dispatch{font-family:var(--font-display)}
+ #printReport .pr-masthead{display:flex;align-items:center;justify-content:space-between;gap:14pt}
+ #printReport .pr-title{text-align:right} #printReport .pr-title h1{font:700 13pt/1.14 var(--font-display)}
+ #printReport .pr-wordmark{color:inherit;display:flex;align-items:center;gap:6pt;font-size:32pt;line-height:1;font-weight:700;white-space:nowrap}
+ #printReport .pr-wordmark svg{width:25pt;height:25pt} #printReport .pr-wordmark span{letter-spacing:var(--beam-editorial-tracking);transform:scaleY(var(--beam-display-compression));transform-origin:left center}
+ #printReport .pr-party{margin-top:4pt;min-width:0}
+ #printReport .pr-party span,#printReport .pr-identity-band dt,#printReport .pr-calendar b{display:block;font-size:7.5pt;font-weight:600;text-transform:uppercase} #printReport .pr-label-party{display:block;--party-size:35pt;font-size:var(--party-size);line-height:1.08;font-weight:700;white-space:nowrap;max-width:100%;overflow-wrap:anywhere}
+ #printReport .pr-party-long{white-space:normal} #printReport .pr-reference,#printReport .pr-label-work{font-size:8pt}
+ #printReport .pr-identity-band{display:grid} #printReport .pr-identity-band dd{margin-top:1pt;font-weight:700;font-size:12pt;overflow-wrap:anywhere}
+ #printReport .pr-checked{display:flex;align-items:baseline;gap:5pt;font-size:8pt} #printReport .pr-checked dd{font-weight:700}
+ #printReport .pr-report-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:12pt;align-items:start;margin-top:8pt}
+ #printReport .pr-report-meta{min-width:0}
+ #printReport .pr-calendar{margin-top:8pt} #printReport .pr-calendar strong{font-weight:700}
+ #printReport .pr-calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:7pt;line-height:1.52} #printReport .pr-calendar-selected{position:relative;font-weight:700}
+ #printReport .pr-calendar-selected svg{position:absolute;inset:50% auto auto 50%;width:15pt;height:11pt;transform:translate(-50%,-50%)}
+ #printReport .pr-result .pr-section{margin-top:0;min-width:0}
+ #printReport .pr-result th,#printReport .pr-result td{padding:3pt 1.6pt;font-size:7pt}
+ #printReport .pr-pda{margin-top:10pt;padding:3pt 0 4pt;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #printReport .pr-pda b,#printReport .pr-pda small,#printReport .pr-pda-value{display:block} #printReport .pr-pda b{font-size:8pt;font-weight:700}
  #printReport .pr-pda svg{display:block;height:26mm;margin:4pt 0 3pt;shape-rendering:crispEdges;overflow:visible}
- #printReport .pr-pda-value{font-size:11pt;letter-spacing:.07em;white-space:pre-wrap;overflow-wrap:anywhere}
- #printReport .pr-pda small{font-size:8pt;color:#444}
- #printReport .pr-section{margin-top:11pt}
- #printReport h2{font-size:11pt;font-weight:780;margin-bottom:4pt;break-after:avoid}
+ #printReport .pr-pda-value{font-size:11pt;letter-spacing:.07em;white-space:pre-wrap;overflow-wrap:anywhere} #printReport .pr-pda small{font-size:8pt;color:#444}
+ #printReport .pr-section{margin-top:11pt} #printReport h2{font-size:11pt;font-weight:700;margin-bottom:4pt;break-after:avoid}
  #printReport table{display:table!important;width:100%;table-layout:fixed;border-collapse:collapse;font-size:8pt;margin:0}
  #printReport thead{display:table-header-group;break-inside:avoid}
  #printReport tfoot{display:table-row-group}
  #printReport tr{break-inside:avoid}
  #printReport th,#printReport td{padding:4pt;vertical-align:top;position:static;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:left;border:0!important;background:none!important;color:#111!important}
- #printReport th{font-weight:800;border-bottom:.55pt solid #555!important}
+ #printReport th{font-weight:700;border-bottom:.55pt solid #555!important}
  #printReport tbody tr:not(:last-child) td{border-bottom:.35pt solid #c3c3c3!important}
- #printReport tfoot td{font-weight:800;border-top:.75pt solid #333!important}
+ #printReport tfoot td{font-weight:700;border-top:.75pt solid #333!important}
  #printReport .pr-number{text-align:right}
  #printReport th.pr-number{white-space:nowrap}
  #printReport .pr-empty{text-align:center;padding:9pt;color:#555!important}
  #printReport .product-brand-inline{box-shadow:none!important;background:none!important;border:0!important;color:#444!important;font-size:7pt;padding:0!important;margin-right:3pt}
  #printReport .pr-dispatch-fields{display:grid;grid-template-columns:1fr 1fr;gap:3mm 6mm}
- #printReport .pr-dispatch-fields>div{border-bottom:.45pt solid #aaa;padding-bottom:2mm;break-inside:avoid;overflow-wrap:anywhere}
- #printReport .pr-dispatch-fields dt{font-weight:700}
- #printReport .pr-dispatch-fields dd{margin-top:1mm;font-size:12pt}
- #printReport .pr-dispatch-cartons{columns:2;column-gap:8mm;padding-inline-start:6mm}
- #printReport .pr-dispatch-cartons li{break-inside:avoid;overflow-wrap:anywhere;margin-bottom:1mm}
+ #printReport .pr-dispatch-fields>div{break-inside:avoid;overflow-wrap:anywhere}
+ #printReport .pr-dispatch-fields dt{font-weight:700} #printReport .pr-dispatch-fields dd{margin-top:1mm;font-size:12pt}
+ #printReport .pr-dispatch-cartons{columns:2;column-gap:8mm;padding-inline-start:6mm} #printReport .pr-dispatch-cartons li{break-inside:avoid;overflow-wrap:anywhere;margin-bottom:1mm}
 }

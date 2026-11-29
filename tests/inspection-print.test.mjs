@@ -31,7 +31,7 @@ test('return and outbound produce the same label structure with only workflow-sp
  const outbound=render('OUT-01',{mode:'outbound',rows:[item]});
  assert.match(outbound.markup,/<h1>Outbound Inspection Report<\/h1>/);
  assert.doesNotMatch(outbound.markup,/반품|ASN|입고|<th scope="col">위치<\/th>/);
- const omitBars=html=>html.replace(/<svg.*?<\/svg>/,'<svg/>');
+ const omitBars=html=>html.replace(/<svg[^>]*aria-label="Code 128[^>]*>.*?<\/svg>/,'<svg/>');
  assert.equal(omitBars(outbound.markup).replaceAll('OUT-01','RET-01').replace('Outbound Inspection Report','Return Inspection Report').replace('Destination Store','Store'),omitBars(returns.markup));
  const english=render('OUT-01',{mode:'outbound',rows:[{...item,location:'A-10',actual:2}]});
  assert.match(english.markup,/<h1>Outbound Inspection Report<\/h1>.*<b>Internal Order No\.<\/b>.*>-1<\/td>/);
@@ -52,7 +52,7 @@ test('long supported IDs use landscape; unsupported values have no misleading ba
  for(const value of ['','한글 ID','A'.repeat(81)]){
   const fallback=render(value).markup;
   assert.match(fallback,/Barcode unavailable/);
-  assert.doesNotMatch(fallback,/<svg/);
+  assert.doesNotMatch(fallback,/aria-label="Code 128/);
  }
 });
 test('shipment summary is a separate order-wide document with distinct identifiers and escaped destinations',()=>{

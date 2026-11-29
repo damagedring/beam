@@ -1,3 +1,4 @@
+import { printWordmark } from './print-identity.js';
 import { productIdentityMarkup } from '../product-identity/view.js';
 import { encodeReceiptCode128 } from '../../domain/code128.js';
 import { scannedProductLabel } from '../../domain/product-identity.js';
@@ -33,24 +34,38 @@ function orderBarcode(orderId,label='Order No.'){
   '<strong class="pr-pda-value">'+escape(orderId)+'</strong></section>'};
 }
 
-// The label is shared by comparison and history so the selected order never
-// gets replaced by an external reference or lost when printing scan history.
+const dayOf=value=>{
+ if(value==null||value==='')return null;
+ const date=new Date(value);
+ return Number.isFinite(date.getTime())?date:null;
+};
+const monthName=new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric'});
+function calendarMarkup(date){
+ if(!date)return '';
+ const y=date.getFullYear(),m=date.getMonth(),offset=(new Date(y,m,1).getDay()+6)%7;
+ const days=new Date(y,m+1,0).getDate();
+ return '<section class="pr-calendar" aria-label="Inspection date: '+escape(printDate.format(date))+'"><b>Inspection date</b><strong>'+escape(monthName.format(date))+'</strong><div class="pr-calendar-grid" aria-hidden="true">'+
+  ['M','T','W','T','F','S','S',...Array(offset).fill(''),...Array.from({length:days},(_,i)=>i+1)].map(day=>day===date.getDate()?
+   '<span class="pr-calendar-selected">'+day+'<svg viewBox="0 0 24 19"><path d="M2 12C-1 5 6 2 12 2S23 5 22 10 17 18 10 17 1 15 2 10" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg></span>':'<span>'+day+'</span>').join('')+
+  '</div></section>';
+}
+function reportIdentity({title,party=null,partyLabel='Store',work='',quantities=null}){
+ const titleText=String(show(party)),length=[...titleText].reduce((width,c)=>width+(/[^\x00-\x7F]/.test(c)?1.75:1),0);
+ const caption='<div class="pr-masthead">'+printWordmark+'<div class="pr-title"><h1>'+escape(title)+'</h1><div class="pr-reference">Printed '+escape(printDate.format(new Date()))+'</div></div></div>';
+ return caption+(party===null?'':'<div class="pr-party"><span>'+escape(partyLabel)+'</span><strong class="pr-label-party'+(length>82?' pr-party-long':'')+'" style="--party-size:'+Math.min(35,Math.max(9,720/Math.max(1,length))).toFixed(2)+'pt">'+escape(titleText)+'</strong></div>')+
+  (work?'<p class="pr-label-work">'+escape(work)+'</p>':'')+
+  (quantities?'<dl class="pr-checked"><dt>Checked / Expected</dt><dd>'+escape(quantities.actual)+' / '+escape(quantities.expected)+'</dd></dl>':'');
+}
+const externalMarkup=value=>'<dl class="pr-identity-band"><div><dt>External Order No.</dt><dd class="pr-external-value">'+escape(show(value))+'</dd></div></dl>';
 export function renderInspectionHeader({mode,orderId,externalId='',party='',partyLabel=mode==='outbound'?'Destination Store':'Store',
- work='',history=false,quantities=null}){
- if(!['return','outbound'].includes(mode))throw TypeError('Unsupported inspection workflow');
- const title=(mode==='return'?'Return':'Outbound')+(history?' Inspection Scan History':' Inspection Report');
- const barcode=orderBarcode(orderId,'Internal Order No.');
- // Avoid the screen toolbar's header layout and keep the barcode in a full-width band.
- const markup='<div class="pr-label pr-receipt"><div class="pr-masthead">'+
-  '<div><p class="pr-wordmark" lang="en">Beam</p><h1>'+escape(title)+'</h1></div>'+
-  '<dl class="pr-reference"><div><dt>Printed</dt><dd>'+escape(printDate.format(new Date()))+'</dd></div>'+
-  (work?'<div><dt>Scope</dt><dd class="pr-label-work">'+escape(work)+'</dd></div>':'')+
-  (quantities?'<div class="pr-checked"><dt>Checked / Expected</dt><dd>'+escape(quantities.actual)+' / '+escape(quantities.expected)+'</dd></div>':'')+
-  '</dl></div><dl class="pr-identity-band">'+
-  '<div><dt>'+escape(partyLabel)+'</dt><dd class="pr-label-party">'+escape(show(party))+'</dd></div>'+
-  '<div><dt>External Order No.</dt><dd class="pr-external-value">'+escape(show(externalId))+'</dd></div>'+
-  '</dl>'+barcode.markup+'</div>';
- return {markup,paper:barcode.paper,title};
+ work='',history=false,quantities=null,inspectionAt=null,split=false}){
+ if(!['return','outbound','inventory'].includes(mode))throw TypeError('Unsupported inspection workflow');
+ const title=({return:'Return',outbound:'Outbound',inventory:'Inventory'}[mode])+(history?' Inspection Scan History':' Inspection Report');
+ const barcode=orderBarcode(orderId,mode==='inventory'?'Location':'Internal Order No.');
+ const identity=reportIdentity({title,party,partyLabel,work,quantities});
+ const metadata=externalMarkup(externalId)+calendarMarkup(dayOf(inspectionAt));
+ const markup='<div class="pr-label pr-receipt">'+identity+(split?'':metadata+barcode.markup)+'</div>';
+ return {markup,metadata,barcode:barcode.markup,paper:barcode.paper,title};
 }
 
 export function renderInspectionReport({rows=[],...context}){
@@ -66,13 +81,13 @@ export function renderInspectionReport({rows=[],...context}){
   return '<tr>'+cells('td',[(englishStatus.get(r.status)||'Review')+(r.held?' · Held':''),[r.barcode,r.sku].filter(Boolean).join(' / '),r.name,
    r.expected,r.actual,signed(r.actual-r.expected)],r)+'</tr>';
  }).join('');
- const header=renderInspectionHeader({...context,quantities:{expected,actual}});
+ const header=renderInspectionHeader({...context,split:true,quantities:{expected,actual}});
  const totals=['Total','','',expected,actual,signed(actual-expected)];
- const markup='<article class="pr-inspection">'+header.markup+'<section class="pr-section"><table aria-label="Inspection results">'+
+ const markup='<article class="pr-inspection pr-result">'+header.markup+header.barcode+'<div class="pr-report-grid"><aside class="pr-report-meta">'+header.metadata+'</aside><section class="pr-section"><h2>Items</h2><table aria-label="Inspection results">'+
   '<colgroup>'+widths.map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup>'+
   '<thead><tr>'+cells('th',columns)+'</tr></thead><tbody>'+
   (body||'<tr><td colspan="'+columns.length+'" class="pr-empty">'+'No inspection items'+'</td></tr>')+
-  '</tbody><tfoot><tr>'+cells('td',totals)+'</tr></tfoot></table></section></article>';
+  '</tbody><tfoot><tr>'+cells('td',totals)+'</tr></tfoot></table></section></div></article>';
  return {...header,markup};
 }
 
@@ -85,8 +100,7 @@ export function renderOutboundDispatch({orderId,externalId='',stores=[],countrie
  const destination=values=>values.length?values.map(escape).join(' · '):'Not provided';
  const values=[['externalId','External Order No.',escape(show(externalId))],['totalCartons','Total Cartons',cartons.length],
   ['store','Destination Store',destination(stores)],['country','Destination Country',destination(countries)]].filter(([key])=>enabled(key));
- const markup='<article class="pr-inspection pr-dispatch"><div class="pr-label"><div class="pr-label-head">'+
-  '<p class="pr-brand"><b>BEAM</b></p><h1>'+title+'</h1></div>'+barcode.markup+'</div>'+
+ const markup='<article class="pr-inspection pr-dispatch"><div class="pr-label pr-receipt">'+reportIdentity({title,party:enabled('store')?stores.join(' · '):null,partyLabel:'Destination Store'})+barcode.markup+'</div>'+
   (values.length?'<section class="pr-section"><dl class="pr-dispatch-fields">'+values.map(([,name,value])=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('')+'</dl></section>':'')+
   (enabled('cartonLabels')?'<section class="pr-section"><h2>Carton Labels</h2><ol class="pr-dispatch-cartons">'+cartons.map(id=>'<li>'+escape(id)+'</li>').join('')+'</ol></section>':'')+'</article>';
  return {title,paper:barcode.paper,markup};

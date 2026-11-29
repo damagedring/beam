@@ -146,7 +146,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  const searchIndex=()=>mode==='outbound'?outboundSearchScope(view()?.index,outboundKind):view()?.index;
  const rowList=()=>group?work.rows(mode,group,box):[];
  const inspectionActive=()=>!root.hidden&&!!group&&(mode==='inventory'||(stage==='inspection'&&box!==null));
- const inspectionContext=()=>({mode:'outbound',orderId:group.id,externalId:group.external,work:'Carton: '+box,party:[...group.stores].join(' / '),partyLabel:'Destination Store',rows:rowList().map(r=>({...r,status:r.conflict?'conflict':r.unregistered?'unexpected':r.actual>r.expected?'excess':r.actual===r.expected?'matched':'short'}))});
+ const inspectionContext=()=>({mode:'outbound',orderId:group.id,externalId:group.external,work:'Carton: '+box,party:[...group.stores].join(' / '),partyLabel:'Destination Store',inspectionAt:work.latest(mode,group,box)?.at,rows:rowList().map(r=>({...r,status:r.conflict?'conflict':r.unregistered?'unexpected':r.actual>r.expected?'excess':r.actual===r.expected?'matched':'short'}))});
  const dispatchContext=(g=group)=>({...outboundDispatch(g),fields:dispatchProfile().fields});
  function printDispatch(order){
   const source=view(),version=selectionVersion;

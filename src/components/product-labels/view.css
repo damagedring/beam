@@ -9,7 +9,7 @@
 #productLabelStatus{font-size:.9rem;margin:12px 0;min-height:1.2em;overflow-wrap:anywhere}
 #productLabelPreview{max-height:min(46vh,260px);overflow:auto;padding:8px 1px}
 .product-label-sample{width:max-content;max-width:100%}
-.product-label-probe{position:fixed;left:-200vw;top:0;visibility:hidden}
+.product-label-probe{position:fixed;left:-200vw;top:0;visibility:hidden} .product-label-probe .product-label{font-family:var(--font-display)} .product-label-probe .product-label :is(.product-label-name,.product-label-barcode,.product-label-ref b){font-weight:700}
 .product-label-paper-row{display:grid;grid-template-columns:minmax(90px,2fr) repeat(2,minmax(58px,1fr)) auto;gap:6px;align-items:end;margin-block:10px}
 .product-label-paper-row label{min-width:0;font-size:.83rem}
 .product-label-paper-row input{width:100%;box-sizing:border-box}
@@ -27,7 +27,7 @@
  #printReport[data-paper="product-label"]{page:beam-product-label;margin:0!important}
  .product-label-page{display:grid;grid-template-columns:repeat(var(--label-cols),var(--label-w));align-content:start;box-sizing:border-box;width:var(--paper-w);padding:var(--paper-inset);break-after:page;break-inside:avoid}
  .product-label-page:last-child{break-after:auto}
- .product-label-page .product-label{break-inside:avoid}
+ .product-label-page .product-label{font-family:var(--font-display)} .product-label-page .product-label :is(.product-label-name,.product-label-barcode,.product-label-ref b){font-weight:700} .product-label-page .product-label{break-inside:avoid}
  .product-label-page[style*="--paper-inset:0mm"] .product-label{border-color:transparent}
 }
 

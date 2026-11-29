@@ -1733,10 +1733,10 @@ function inspectionReport(){
   status:r.status,held:!!r.heldDisplay,
   barcode:r.barcode,sku:r.sku,name:r.name,brand:r.conflict?null:r.brand,expected:r.expected,actual:r.actual,
  }));
- return renderInspectionReport({...inspectionPrintContext(),rows});
+ return renderInspectionReport({...inspectionPrintContext(),inspectionAt:inspectionCompletion()?.at??latestSheetEvent()?.at,rows});
 }
 function scanHistoryReport(){
- const header=renderInspectionHeader({...inspectionPrintContext(),history:true});
+ const header=renderInspectionHeader({...inspectionPrintContext(),inspectionAt:inspectionCompletion()?.at??latestSheetEvent()?.at,history:true});
  const active=sheetEvents(true,'all'),audit=activeWorkAudit();
  const inferred=active.some(e=>!e.scanOutcome)?legacyScanOutcomes(active):null;
  const statuses={accepted:'Accepted',excess:'Excess',unknown:'Not on this order',conflict:'Product data conflict',held:'Held'};
