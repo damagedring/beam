@@ -22,6 +22,14 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   }
   meter.setAttribute('aria-valuetext',[value.quantity,value.percent,value.details].filter(Boolean).join(' · '));
  }
+ function showOutboundOverage(rows=[]){
+  const face=$('outboundOverageNotice').firstElementChild;
+  const items=rows.filter(r=>!r.unregistered&&!r.conflict&&r.actual>r.expected)
+   .map(r=>(r.sku||r.barcode||r.key)+' +'+(r.actual-r.expected).toLocaleString()+' EA');
+  const text=items.length?l('초과 스캔','Overscan')+' · '+items.join(' · '):'';
+  if(face.textContent!==text)face.textContent=text;
+  face.hidden=!text;
+ }
  function drawOutboundProgress(boxCoverage,rows){
   const {covered,excess,unverified}=work.outboundOrderProgress(group,savedFor(view(),group));
   const expected=group.qty,remaining=Math.max(0,expected-covered),actual=covered+excess;
@@ -363,6 +371,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   $('cartonOrder').hidden=!group;
   $('cartonOrderMeta').hidden=!outbound;
   scopes.replaceChildren();panel.hidden=!ready;
+  if(!ready||!outbound)showOutboundOverage();
   if(!group)return;
   $('cartonGroupTitle').textContent=group.external||group.id;
   const details=$('cartonOrderDetails');
@@ -404,7 +413,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    p.complete?l(isSaved(mode,group,box)?'검수 완료':locked()?'현재 탭 기록':'수량 일치 · 완료 대기',isSaved(mode,group,box)?'Complete':locked()?'Scans in this tab':'Ready to confirm'):'',
   ].filter(Boolean).join(' · ');
   $('cartonCoverageLabel').textContent=box===null?l('Location 전체 진행','Location progress'):l('박스 전체 진행','Carton progress');
-  if(outbound)drawOutboundProgress(p,rows);
+  if(outbound){drawOutboundProgress(p,rows);showOutboundOverage(p.excess?rows:undefined);}
   else{
    $('cartonCount').textContent=coveredText;
    $('cartonCoverageDetails').textContent=report;
@@ -536,7 +545,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   }
   audio(result==='unexpected'?'unknown':result);
   $('cartonScan').value='';render();
-  warn(result==='unexpected'?l('이 범위에 예정되지 않은 상품이에요.','Not expected in this scope.'):result==='excess'?l('예정 수량 초과','Over expected quantity'):'');
+  warn(result==='unexpected'?l('이 범위에 예정되지 않은 상품이에요.','Not expected in this scope.'):result==='excess'&&mode!=='outbound'?l('예정 수량 초과','Over expected quantity'):'');
  }
  $('cartonSearchForm').onsubmit=e=>{
   e.preventDefault();
@@ -658,7 +667,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    if(mode==='outbound'&&matchMedia('(any-pointer: fine)').matches)focusStage('cartonQuery');
    else root.focus({preventScroll:true});
   },
-  hide(){invalidateSelection();markers.dismiss();root.hidden=true;root.inert=true;syncLocation();},
+  hide(){invalidateSelection();markers.dismiss();showOutboundOverage();root.hidden=true;root.inert=true;syncLocation();},
   async startNewRun(){
    const source=view(),kind=mode,version=selectionVersion;
    const current=()=>version===selectionVersion&&source===view()&&kind===mode&&!root.hidden;
