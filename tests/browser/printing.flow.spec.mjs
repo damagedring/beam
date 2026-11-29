@@ -169,3 +169,33 @@ test('UX-32 failed browser print restores the title and permits retry', async ({
   await page.locator('#cartonDispatch').click();
   await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
 });
+
+test('balanced exceptions keep both signed pictograms and authentic scan markers in the A4 report', async ({ beam: page }, info) => {
+  const receipt = 'RET-BALANCED';
+  const raw = ['00001', '00002'].map((barcode, i) => ({
+    receipt, seller: 'Cry Later Hannam', external: 'EXT-BALANCED', barcode, sku: 'SKU-' + i, name: 'Sample ' + i, qty: 3,
+  }));
+  await page.locator('#backup').setInputFiles({
+    name: 'synthetic-balanced-report.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ version: 1, receipt, data: { raw, sku: [], loc: [] }, scans: [] })),
+  });
+  const scanner = page.locator('#barcode');
+  await expect(scanner).toBeEnabled();
+  for (const barcode of ['00001', '00002', '00001', '00002', '00002', '00002']) await enterScan(scanner, barcode);
+  await interceptPrint(page);
+  await page.locator('#asnShare').click();
+  await page.locator('#print').click();
+  await page.emulateMedia({ media: 'print' });
+  const report = page.locator('#printReport');
+  await expect(report.locator('.pr-checked dd')).toHaveText('6 / 6');
+  await expect(report.locator('.pr-progress strong')).toHaveText('5 / 6');
+  await expect(report.locator('.pr-progress svg text')).toHaveCount(2);
+  await expect(report.locator('.pr-progress')).toContainText(/Scan 6 · \d\d:\d\d:\d\d/);
+  await expect(report.locator('tbody [data-mark="warning"]')).toHaveCount(2);
+  await expect(report.locator('tfoot .pr-number').last()).toHaveText('0');
+  await expect(report.locator('.pr-diff-summary dd')).toHaveText(['01', '01']);
+  await expect(report.locator('.pr-diff-summary [data-mark="short"]')).toBeVisible();
+  await expect(report.locator('.pr-diff-summary [data-mark="over"]')).toBeVisible();
+  const pdf = await page.pdf({ path: info.outputPath('returns-balanced.pdf'), preferCSSPageSize: true });
+  expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(1);
+});

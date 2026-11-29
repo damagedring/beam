@@ -66,7 +66,7 @@ export function renderInspectionHeader({mode,orderId,externalId='',party='',part
  const identity=reportIdentity({title,party,partyLabel,work,quantities});
  const metadata=externalMarkup(externalId)+calendarMarkup(dayOf(inspectionAt));
  const markup='<div class="pr-label pr-receipt">'+identity+(split?'':metadata+barcode.markup)+'</div>';
- return {markup,metadata:metadata+(split&&barcode.compact?barcode.markup:''),wideBarcode:split&&!barcode.compact?barcode.markup:'',paper:barcode.paper,title};
+ return {markup,metadata,compactBarcode:split&&barcode.compact?barcode.markup:'',wideBarcode:split&&!barcode.compact?barcode.markup:'',paper:barcode.paper,title};
 }
 
 const verificationRow=row=>!row.held&&!['conflict','정보 충돌','unidentified','식별자 없음'].includes(row.status);
@@ -120,7 +120,7 @@ export function renderInspectionReport({rows=[],scans=[],...context}){
  const tile=(kind,label,value)=>'<div><dt>'+printStatusIcon(kind)+' '+label+'</dt><dd>'+String(value).padStart(2,'0')+'</dd></div>';
  const summary='<tr><td colspan="6" class="pr-diff-summary"><dl>'+tile('short','Units Short',short)+tile('over','Units Over',over)+
   (unexpected?tile('warning','Unexpected',unexpected):'')+'</dl></td></tr>';
- const markup='<article class="pr-inspection pr-result">'+header.markup+header.wideBarcode+'<div class="pr-report-grid"><div class="pr-report-meta">'+header.metadata+printProgress(rows,scans,expected)+'</div><section class="pr-section"><h2>Items</h2><table aria-label="Inspection results">'+
+ const markup='<article class="pr-inspection pr-result">'+header.markup+header.wideBarcode+'<div class="pr-report-grid"><div class="pr-report-meta">'+header.metadata+printProgress(rows,scans,expected)+header.compactBarcode+'</div><section class="pr-section"><h2>Items</h2><table aria-label="Inspection results">'+
   '<colgroup>'+widths.map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup>'+
   '<thead><tr>'+cells('th',columns)+'</tr></thead><tbody>'+
   (body||'<tr><td colspan="'+columns.length+'" class="pr-empty">'+'No inspection items'+'</td></tr>')+

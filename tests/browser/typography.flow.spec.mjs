@@ -27,6 +27,6 @@ test('locally bundled fonts render work selection, inspection and print labels',
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('#printReport table tbody tr').first()).toBeVisible();
-  await checkFont('#printReport .pr-label-party', 'Pretendard Variable');
+  await checkFont('#printReport .pr-label-party', 'Geist', 'Pretendard Variable');
   await session.detach();
 });
