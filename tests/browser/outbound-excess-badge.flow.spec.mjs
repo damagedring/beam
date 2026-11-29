@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { chooseOutboundCarton, enterScan, openCartons, test } from './beam-fixture.mjs';
 
 test('UX-11 Outbound highlights excess in the existing quantity line', async ({ beam: page }) => {
-  await page.setViewportSize({ width: 1152, height: 860 });
+  await page.setViewportSize({ width: 390, height: 860 });
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('#helpLauncher').click();
   const help = page.getByRole('dialog', { name: '도움말 · 예제' });
@@ -15,10 +15,27 @@ test('UX-11 Outbound highlights excess in the existing quantity line', async ({ 
 
   await page.locator('#cartonScanCase').click();
   const scan = page.locator('#cartonScan'), badge = page.locator('#cartonCount .carton-excess-badge');
+  const marks=page.locator('#outboundMarks'), fire=page.locator('#outboundFire');
+  const readGeometry = () => page.evaluate(() => ['#cartonScan','#cartonScanCase','#availabilityToggle','#beamHomeBack','#cartonAdd'].map(selector=>{
+    const r=document.querySelector(selector).getBoundingClientRect();return [r.x,r.width,r.height];
+  }));
+  const geometry=await readGeometry();
   await enterScan(scan, 'CLCASE00110');
   await expect(badge).toHaveCount(0);
+  await expect(marks).toBeHidden();
+  await expect(fire).toBeHidden();
   await enterScan(scan, 'CLCASE00110');
   await expect(badge).toHaveText('초과 10');
+  await expect(marks).toHaveAttribute('data-visible-marks','10');
+  await expect(marks).toHaveAttribute('aria-hidden','true');
+  await expect(marks).toHaveCSS('pointer-events','none');
+  await expect(fire).toBeVisible();
+  await expect(fire).toHaveCSS('pointer-events','none');
+  const inputBottom=(await scan.boundingBox());
+  const flameBottom=(await fire.boundingBox());
+  expect(flameBottom.y+flameBottom.height).toBeCloseTo(inputBottom.y+inputBottom.height+5,0);
+  expect(await readGeometry()).toEqual(geometry);
+  if(process.env.BEAM_OVERSCAN_SCREENSHOT)await page.screenshot({path:process.env.BEAM_OVERSCAN_SCREENSHOT});
   await expect(page.locator('#cartonCount')).toHaveText('정상 10 + 초과 10 / 전체 예정 10 EA');
   await expect(page.locator('#cartonCoverageDetails')).not.toContainText(/초과/);
   await expect(badge).toHaveCSS('border-radius', '0px');
@@ -40,8 +57,13 @@ test('UX-11 Outbound highlights excess in the existing quantity line', async ({ 
   await page.clock.install();
   await page.clock.fastForward(30_000);
   await expect(alert).toHaveText('초과 스캔 · '+sku+' +10 EA');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const initialFlame=await fire.evaluate(node=>node.toDataURL());
+  await expect.poll(()=>fire.evaluate(node=>node.toDataURL())).not.toBe(initialFlame);
+  await page.emulateMedia({reducedMotion:'reduce'});
   await enterScan(scan, 'CLCASE00110');
   await expect(alert).toHaveText('초과 스캔 · '+sku+' +20 EA');
+  await expect(marks).toHaveAttribute('data-visible-marks','20');
   await page.locator('#cartonBack').click();
   await expect(alert).toBeHidden();
   await chooseOutboundCarton(page, 'CL-OB-DEMO-TRY', 'TRY-02');
@@ -50,6 +72,9 @@ test('UX-11 Outbound highlights excess in the existing quantity line', async ({ 
   await expect(alert).toHaveText('초과 스캔 · '+sku+' +10 EA');
   await page.locator('#cartonUndo').click();
   await expect(alert).toBeHidden();
+  await expect(marks).toBeHidden();
+  await expect(fire).toBeHidden();
+  await expect(page.locator('body')).not.toHaveAttribute('data-overscan-level', /./);
   await expect(badge).toHaveCount(0);
   await expect(page.locator('#cartonMeter')).not.toHaveAttribute('aria-valuetext', /초과/);
 });

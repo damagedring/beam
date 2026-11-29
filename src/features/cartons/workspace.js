@@ -1,3 +1,4 @@
+import { createOverscanEffects } from './overscan-effects.js';
 import { completionRetentionMs, completionSummary, maxCompletionEvents, savedInventoryMethod } from '../../platform/inspection-completion-record.js';
 import { attachProgressMarkers, coverageReadout } from '../../components/inspection-progress/view.js';
 import { inspectionCoverage } from '../../domain/reconcile.js';
@@ -9,7 +10,7 @@ import { catalogCasePacks, cartonAdapter, cartonQuantityAliases, cartonSearch, c
 
 export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
- const work=createCartonWork(),combinedStatus=new Map();
+ const work=createCartonWork(),combinedStatus=new Map(),overscanEffect=createOverscanEffects(document,root);
  const markers=attachProgressMarkers(document,isEnglish,progressIcon,{track:'cartonProgressTrack',markers:'cartonProgressMarkers',note:'cartonProgressNote'});
  function writeCoverage(ids,p,options){
   const [quantity,percent,meter,details]=ids.map($),value=coverageReadout(p,isEnglish(),{...options,inlineExcess:true});
@@ -371,7 +372,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   $('cartonOrder').hidden=!group;
   $('cartonOrderMeta').hidden=!outbound;
   scopes.replaceChildren();panel.hidden=!ready;
-  if(!ready||!outbound)showOutboundOverage();
+  if(!ready||!outbound){showOutboundOverage();overscanEffect('',0);}
   if(!group)return;
   $('cartonGroupTitle').textContent=group.external||group.id;
   const details=$('cartonOrderDetails');
@@ -413,7 +414,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    p.complete?l(isSaved(mode,group,box)?'검수 완료':locked()?'현재 탭 기록':'수량 일치 · 완료 대기',isSaved(mode,group,box)?'Complete':locked()?'Scans in this tab':'Ready to confirm'):'',
   ].filter(Boolean).join(' · ');
   $('cartonCoverageLabel').textContent=box===null?l('Location 전체 진행','Location progress'):l('박스 전체 진행','Carton progress');
-  if(outbound){drawOutboundProgress(p,rows);showOutboundOverage(p.excess?rows:undefined);}
+  if(outbound){drawOutboundProgress(p,rows);showOutboundOverage(p.excess?rows:undefined);overscanEffect(JSON.stringify([workspaceId,group.id,box]),p.excess);}
   else{
    $('cartonCount').textContent=coveredText;
    $('cartonCoverageDetails').textContent=report;
@@ -667,7 +668,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    if(mode==='outbound'&&matchMedia('(any-pointer: fine)').matches)focusStage('cartonQuery');
    else root.focus({preventScroll:true});
   },
-  hide(){invalidateSelection();markers.dismiss();showOutboundOverage();root.hidden=true;root.inert=true;syncLocation();},
+  hide(){invalidateSelection();markers.dismiss();showOutboundOverage();overscanEffect('',0);root.hidden=true;root.inert=true;syncLocation();},
   async startNewRun(){
    const source=view(),kind=mode,version=selectionVersion;
    const current=()=>version===selectionVersion&&source===view()&&kind===mode&&!root.hidden;
