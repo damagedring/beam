@@ -56,3 +56,32 @@ test('UX-38 mobile untrapped scrolling exits after the final record', async ({ p
   await page.locator('.close').evaluate(node => node.scrollIntoView());
   await expect(page.getByRole('heading', { name: 'Start with the carton in front of you.' })).toBeInViewport();
 });
+
+
+test.describe('touch-screen placards', () => {
+test.use({ isMobile: true, hasTouch: true });
+test('phone placards fit above the fold with readable charge and case context', async ({ page }, info) => {
+  for (const [width,height] of [[390, 690], [320, 568]]) {
+    await page.setViewportSize({width,height});
+    await page.goto('landing/');
+    await expect(page.locator('[data-cube]')).toBeAttached();
+    await page.locator('.record-markers i').nth(12).evaluate(node => node.scrollIntoView());
+    const card=page.locator('#record-13[data-slot="current"]');
+    await expect(card).toBeInViewport({ratio:.99});
+    await expect(card.locator('.record-line')).toBeInViewport({ratio:1});
+    await expect(card.locator('.record-note')).toBeInViewport({ratio:1});
+    expect(parseFloat(await card.locator('.record-line').evaluate(el=>getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+    expect(parseFloat(await card.locator('.record-note').evaluate(el=>getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14);
+    const controls=await page.locator('.record-controls').boundingBox();
+    const title=await page.locator('.fire-title').boundingBox();
+    const cube=await page.locator('.cube-window').boundingBox();
+    const placard=await card.boundingBox();
+    expect(controls.y).toBeLessThan(24);
+    expect(title.y).toBeGreaterThanOrEqual(controls.y+controls.height);
+    expect(cube.y).toBeGreaterThanOrEqual(title.y+title.height);
+    expect(placard.y).toBeGreaterThanOrEqual(cube.y+cube.height);
+    expect(placard.y+placard.height).toBeLessThanOrEqual(height);
+    if (width === 390) await page.screenshot({ path: info.outputPath('phone-field-record.png') });
+  }
+});
+});
