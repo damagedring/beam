@@ -126,6 +126,7 @@ test('grounded case copy stays readable across all 35 records on a narrow phone'
     await expect(current.locator('.record-note')).toBeInViewport({ ratio: 1 });
     if (i===9) await expect(current).toContainText("sent the wrong customer's order number");
     if (i===12) await expect(current).toContainText('multiple return orders');
+    if (i===18) await expect(current).toContainText('went pallet to pallet looking for labeled cartons');
     if (i===19) await expect(current).toContainText('The new cases held eight');
     if (i===20) await expect(current).toContainText('open every carton or scan everything again');
     if (i===32) {
