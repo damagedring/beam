@@ -85,3 +85,29 @@ test('phone placards fit above the fold with readable charge and case context', 
   }
 });
 });
+
+
+test('the cube settles on the numbered model after an in-between scroll without moving the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 690 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('landing/');
+  await expect(page.locator('[data-cube]')).toBeAttached();
+  const canvas = page.locator('.cube-viewport'), markers = page.locator('.record-markers i');
+  const screenshot = () => canvas.screenshot({ timeout: 3000 });
+  for (const [index, fraction] of [[23, -0.39], [22, 0.37]]) {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await markers.nth(index).evaluate(node => node.scrollIntoView({ behavior: 'instant' }));
+    await expect(page.locator('.record-controls output')).toHaveText((index + 1) + ' / 35');
+    const crisp = await screenshot();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // Approach the marker from the adjacent position, then stop partway through its turn.
+    await markers.nth(index + Math.sign(fraction)).evaluate(node => node.scrollIntoView({ behavior: 'instant' }));
+    const y = await markers.nth(index).evaluate((node, amount) => Math.round(
+      scrollY + node.getBoundingClientRect().top + node.offsetHeight * amount
+    ), fraction);
+    await page.evaluate(top => scrollTo({ top, behavior: 'instant' }), y);
+    await expect(page.locator('.record-controls output')).toHaveText((index + 1) + ' / 35');
+    await expect.poll(async () => (await screenshot()).equals(crisp)).toBe(true);
+    expect(await page.evaluate(() => scrollY)).toBe(y);
+  }
+});

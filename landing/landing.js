@@ -161,7 +161,7 @@ if (cubeCanvas && images.length >= 6) {
   });
 }
 let active = -1;
-let pending = false;
+let pending = false, settled = true, touchActive = false, idleTimer;
 
 function select(index) {
   if (index === active) return;
@@ -184,13 +184,32 @@ function readScroll() {
   select(Math.round(progress));
   const stop = Math.floor(progress);
   const turn = Math.max(0, Math.min(1, (progress-stop-.18)/.64));
-  renderCube?.(motion.matches ? active : stop+turn, motion.matches);
+  renderCube?.(settled || motion.matches ? active : stop+turn, motion.matches);
 }
 function requestRead() {
   if (!pending) {
     pending = true;
     requestAnimationFrame(readScroll);
   }
+}
+// Settle the artwork, not the scroll position: momentum and leaving the stage stay native.
+function settle() {
+  if (touchActive) return;
+  clearTimeout(idleTimer);
+  settled = true;
+  requestRead();
+}
+function onScroll() {
+  settled = false;
+  clearTimeout(idleTimer);
+  if (!touchActive) idleTimer = setTimeout(settle, 160);
+  requestRead();
+}
+function finishTouch(event) {
+  if (!touchActive || event.touches.length) return;
+  touchActive = false;
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(settle, 160);
 }
 function move(delta) {
   const index = Math.max(0, Math.min(cards.length - 1, active + delta));
@@ -209,7 +228,11 @@ if (cards.length > 1) {
     event.preventDefault();
     move(delta);
   });
-  addEventListener('scroll', requestRead, { passive: true });
+  stage.addEventListener('touchstart', () => { touchActive = true; clearTimeout(idleTimer); }, { passive: true });
+  addEventListener('touchend', finishTouch, { passive: true });
+  addEventListener('touchcancel', finishTouch, { passive: true });
+  document.addEventListener('scrollend', settle);
+  addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', requestRead);
   motion.addEventListener('change', requestRead);
   readScroll();
