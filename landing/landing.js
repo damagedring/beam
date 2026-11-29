@@ -73,7 +73,7 @@ function createPortraitCube(canvas, images) {
   const pixels = sheet.getContext('2d');
   images.forEach((img, i) => {
     const size = Math.min(img.naturalWidth, img.naturalHeight);
-    const top = (img.naturalHeight-size) * (i < 10 ? .20 : .07);
+    const top = (img.naturalHeight-size) * .18;
     pixels.drawImage(img, (img.naturalWidth-size)/2, top, size, size, unit*(i%columns), unit*Math.floor(i/columns), unit, unit);
   });
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
