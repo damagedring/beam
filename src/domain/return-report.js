@@ -53,5 +53,5 @@ export function formatReturnReport({rows=[],pending=[],order={},profile,english=
   const total=pending.reduce((sum,r)=>sum+r.actual,0);
   lines.push(bullet(rows.length?t('미배정 '+total+'EA는 전체 입고 수량에 미포함', 'Unassigned quantity ('+total+' EA) excluded from order totals'):t('미배정 수량 '+total+'EA','Unassigned quantity: '+total+' EA')));
  }
- return lines.join('\n\n');
+ return lines.join('\n');
 }

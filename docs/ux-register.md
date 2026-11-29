@@ -51,6 +51,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | UX-37 | Returns links a unique exact original waybill without conflicting evidence, or one order with matching phone and customer name that covers each returned item and quantity. Two qualifying baskets or an unresolved competing order stay reviewable. Linked partial returns show returned EA out of shipped EA on the receipt and inspection. An explicit unlink stays in effect with the loaded data. |
 | UX-40 | Outbound shows the source case size beside its scan modes and accepts an operator override for a mapped case barcode. It changes only subsequent scans of that barcode in the current carton. Undo and saved work use each recorded scan quantity. |
 | UX-38 | The separate landing page opens directly on a viewport-height stage and moves through fictional field records with native scrolling and opens the existing workspace without loading, importing, or recording inspection data. |
+| UX-39 | The Returns report preview and copied text separate consecutive entries with one line break, without blank spacer lines. |
 
 ## Print and performance
 

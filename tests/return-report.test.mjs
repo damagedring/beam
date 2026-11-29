@@ -14,7 +14,7 @@ test('copy starts with one line per difference and defaults to the product name 
   '∙ Overspan Runner / Black / EU 41 [ 1 EA ] 과입고 (전산 수량보다 +1)',
   '∙ Overspan Runner / Black / EU 42 [ 1 EA ] 미입고 (전산 수량보다 -1)',
   '∙ 전체 입고 수량 4EA, 기재된 내역 이외 나머지 SKU는 전산과 실물 일치',
- ].join('\n\n'));
+ ].join('\n'));
 });
 
 test('profile fields opt into order IDs, SKU and brand independently',()=>{
