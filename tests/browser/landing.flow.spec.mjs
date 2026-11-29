@@ -118,13 +118,14 @@ test('grounded case copy stays readable across all 35 records on a narrow phone'
   await expect(page.locator('[data-cube]')).toBeAttached();
   const current = page.locator('.record[data-slot="current"]');
   const markers = page.locator('.record-markers i');
-  await expect(current).toContainText('TRY-02');
+  await expect(current).toContainText('Its order and destination were in another file');
+  expect(await page.locator('.record-note').allTextContents()).not.toEqual(expect.arrayContaining([expect.stringMatching(/\b(?:TRY-\d|CL-SHIP|CTN 21|Cry Later)/)]));
   for (let i=0; i<35; i++) {
     await markers.nth(i).evaluate(node => node.scrollIntoView({ behavior: 'instant' }));
     await expect(current).toHaveId('record-'+String(i+1).padStart(2,'0'));
     await expect(current.locator('.record-note')).toBeInViewport({ ratio: .98 });
     if (i===12) await expect(current).toContainText('one pouch');
-    if (i===32) await expect(current).toContainText('CTN 21');
+    if (i===32) await expect(current).toContainText('The same carton ID appeared in two locations');
   }
   await expect(current).toContainText('when each item was scanned');
 });
