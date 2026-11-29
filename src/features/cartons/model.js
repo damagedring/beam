@@ -30,9 +30,9 @@ function tally(projection, event, delta) {
   else map.set(key, count);
 }
 
-function recordScan(current, active, mode, group, box, value, at, unit, identify) {
-  const match = matchCartonScan(group, box, value, 0, unit);
-  if (match.status === 'conflict' || match.status === 'wrong-unit') return match.status;
+function recordScan(current, active, mode, group, box, value, at, unit, identify, caseUnitsOverride) {
+  const match = matchCartonScan(group, box, value, 0, unit, caseUnitsOverride);
+  if (match.status === 'conflict' || match.status === 'wrong-unit' || match.status === 'case-size') return match.status;
   if (match.status === 'empty') return null;
   const qty = match.qty || 1, prior = match.key === null ? active.unknownCount : active.counts.get(match.key) || 0;
   const count = prior + qty, totals = match.key === null ? current.totals.unknown : current.totals.counts;
@@ -42,6 +42,7 @@ function recordScan(current, active, mode, group, box, value, at, unit, identify
   const event = {
     id: identify(), box, key: match.key, value: match.value, result, at, name: match.name, brand: match.brand, sku: match.sku,
     barcode: match.barcode, count, expected: match.expected, coverageEligible: match.coverageEligible, qty, unit,
+    ...(caseUnitsOverride === undefined ? {} : {caseUnitsOverride}),
     covered: match.coverageEligible ? Math.min(qty, Math.max(0, match.expected - prior)) : 0,
   };
   active.events.push(event);
@@ -72,8 +73,8 @@ function replayCompletion(mode, group, box, events) {
     const id = event.id ?? 'legacy:' + replay.events.length;
     if (ids.has(id)) return null;
     ids.add(id);
-    const result = recordScan(replay, active, mode, group, box, event.value, event.at, event.unit || 'each', () => id);
-    if (!result || result === 'conflict' || result === 'wrong-unit') return null;
+    const result = recordScan(replay, active, mode, group, box, event.value, event.at, event.unit || 'each', () => id, event.caseUnitsOverride);
+    if (!result || result === 'conflict' || result === 'wrong-unit' || result === 'case-size') return null;
   }
   replay.scopes.set(box, active);
   replay.done.add(box);
@@ -102,13 +103,13 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   function locked(mode, group, box) {
     return completed(mode, group, box) || !!job(mode, group)?.reviewed.has(box);
   }
-  function scan(mode, group, box, input, time = now(), unit = 'each') {
+  function scan(mode, group, box, input, time = now(), unit = 'each', caseUnitsOverride) {
     const value = codeKey(input);
     if (!value || value.length > 200 || !canScan(mode, group, box) || locked(mode, group, box)) return null;
     const jobs = sources.get(mode).jobs, current = job(mode, group) || emptyJob(box);
     const active = current.scopes.get(box) || emptyScope();
-    const result = recordScan(current, active, mode, group, box, value, time, mode === 'outbound' ? unit : 'each', newEventId);
-    if (result && result !== 'conflict' && result !== 'wrong-unit') {
+    const result = recordScan(current, active, mode, group, box, value, time, mode === 'outbound' ? unit : 'each', newEventId, mode === 'outbound' ? caseUnitsOverride : undefined);
+    if (result && result !== 'conflict' && result !== 'wrong-unit' && result !== 'case-size') {
       if (current.events.length === 1) current.method = methodFor(box);
       current.scopes.set(box, active);
       jobs.set(group.id, current);
@@ -137,7 +138,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return true;
   }
   function completionSnapshot(mode, group, box) {
-    return scope(mode, group, box)?.events.map(({ id, value, at, unit }) => ({ id, value, at, unit })) || [];
+    return scope(mode, group, box)?.events.map(({ id, value, at, unit, caseUnitsOverride }) => ({ id, value, at, unit, ...(caseUnitsOverride === undefined ? {} : {caseUnitsOverride}) })) || [];
   }
   function restoreCompletion(mode, group, box, events) {
     if (scope(mode, group, box)?.events.length || !canScan(mode, group, box)) return false;

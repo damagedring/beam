@@ -30,16 +30,20 @@ export function cartonLocation(value,box,separator){
  if(!location||!carton)throw Error('Invalid Location / carton separator.');
  return [location,carton];
 }
-function packSize(value){
+export function cartonCaseUnitCount(value){
  const text=codeKey(value),units=Number(text);
- return /^[0-9]+$/.test(text)&&Number.isSafeInteger(units)&&units>1?units:null;
+ return /^[0-9]+$/.test(text)&&Number.isSafeInteger(units)&&units>0?units:null;
+}
+function packSize(value){
+ const units=cartonCaseUnitCount(value);
+ return units>1?units:null;
 }
 export function catalogCasePacks(rows=[]){
  const result=new Map();
  for(const row of rows){
   const sku=codeKey(row.sku),value=codeKey(row.unitsPerCase);
   if(!sku||!value)continue;
-  const size=packSize(value);result.set(sku,!result.has(sku)||result.get(sku)===size?size:null);
+  const size=cartonCaseUnitCount(value);result.set(sku,!result.has(sku)||result.get(sku)===size?size:null);
  }
  return result;
 }
@@ -72,10 +76,11 @@ export function cartonAdapter(mode,separator='',packs=new Map()){
    const declared=inventory?'':cartonHeaderKey(read(r,'verificationUnit'));
    const pickedPack=read(r,'unitsPerCase'),master=packs.get(sku);
    const unitsPerCase=pickedPack?packSize(pickedPack):master;
-   const verifiedPack=unitsPerCase&&(!packs.has(sku)||master===unitsPerCase);
+   const verifiedPack=unitsPerCase>1&&(!packs.has(sku)||master===unitsPerCase);
    const caseCode=read(r,'caseBarcode'),caseBarcode=caseCode.length<=200?caseCode:'';
    const verification=declared==='each'?{unit:'each'}:declared==='case'&&verifiedPack&&qty%unitsPerCase===0?{unit:'case',unitsPerCase,...(caseBarcode?{caseBarcode}:{})}:undefined;
-   return {group,box,external,sku,barcode,name,qty,...(verification?{verification}:{}),...(das?{das}:{}),...(brand?{brand}:{}),...(store?{store}:{}),...(country?{country}:{})};
+   const caseInput=declared==='case'&&caseBarcode?{code:caseBarcode,hint:cartonCaseUnitCount(pickedPack)||master||null}:null;
+   return {group,box,external,sku,barcode,name,qty,...(caseInput?{caseInput}:{}),...(verification?{verification}:{}),...(das?{das}:{}),...(brand?{brand}:{}),...(store?{store}:{}),...(country?{country}:{})};
   }).filter(r=>r&&r.qty>0);
  }
  return {validateColumns,table};
@@ -127,8 +132,11 @@ function add(items,row){
  const key=itemKey(row),old=items.get(key);
  if(old){if(old.name!==row.name)throw Error('Conflicting product names: '+(row.sku||row.barcode));old.expected+=row.qty;if(row.brand)old.brand=mergeProductBrands([old.brand,row.brand]);
   if(old.verification?.unit!==row.verification?.unit||old.verification?.unitsPerCase!==row.verification?.unitsPerCase||old.verification?.caseBarcode!==row.verification?.caseBarcode)delete old.verification;
+  const oldCase=old.caseInput,newCase=row.caseInput;
+  if(oldCase?.code!==newCase?.code)delete old.caseInput;
+  else if(oldCase&&oldCase.hint!==newCase.hint)old.caseInput={code:oldCase.code,hint:null};
  }
- else items.set(key,{key,name:row.name,sku:row.sku,barcode:row.barcode,...(row.brand?{brand:row.brand}:{}),expected:row.qty,actual:0,...(row.verification?{verification:row.verification}:{})});
+ else items.set(key,{key,name:row.name,sku:row.sku,barcode:row.barcode,...(row.brand?{brand:row.brand}:{}),expected:row.qty,actual:0,...(row.verification?{verification:row.verification}:{}),...(row.caseInput?{caseInput:row.caseInput}:{})});
 }
 const scopeIndexes = new WeakMap();
 function scopeIndex(expected) {
@@ -141,7 +149,7 @@ function scopeIndex(expected) {
  for (const row of expected.values()) {
   index(barcodes, row.barcode, row);
   index(skus, row.sku, row);
-  index(cases,row.verification?.caseBarcode,row);
+  index(cases,row.caseInput?.code||row.verification?.caseBarcode,row);
  }
  const result = { barcodes, skus, cases };
  scopeIndexes.set(expected, result);
@@ -159,22 +167,30 @@ function usableCase(box,code,index){
  const row=index.cases.get(code);
  return row&&code!==box&&!index.barcodes.has(code)&&!index.skus.has(code)&&index.barcodes.get(row.barcode)!==null?row:null;
 }
-export function cartonCaseSizes(group,box){
+export function cartonCaseOptions(group,box){
  const rows=group.boxes.get(box);
- if(!rows||!box)return [];
- const index=scopeIndex(rows);
- return [...new Set([...index.cases.keys()].map(code=>usableCase(box,code,index)?.verification.unitsPerCase).filter(Boolean))].sort((a,b)=>a-b);
+ if(!rows||!box)return {sizes:[],hints:[],needsSize:false,editable:false};
+ const index=scopeIndex(rows),sizes=new Set(),hints=new Set();let needsSize=false;
+ for(const code of index.cases.keys()){
+  const row=usableCase(box,code,index);
+  if(!row)continue;
+  if(row.verification?.unit==='case')sizes.add(row.verification.unitsPerCase);
+  else {needsSize=true;if(row.caseInput?.hint)hints.add(row.caseInput.hint);}
+ }
+ return {sizes:[...sizes].sort((a,b)=>a-b),hints:[...hints].sort((a,b)=>a-b),needsSize,editable:needsSize||sizes.size>0};
 }
-export function matchCartonScan(group,box,input,actual=0,unit='each'){
+export const cartonCaseSizes=(group,box)=>cartonCaseOptions(group,box).sizes;
+export function matchCartonScan(group,box,input,actual=0,unit='each',caseUnitsOverride){
  const value=codeKey(input),expected=box===null?group.totals:group.boxes.get(box);
  if(!value||!expected)return {status:'empty'};
  const index=scopeIndex(expected),{barcodes,skus,cases}=index;
  const r=unit==='case'?usableCase(box,value,index):(barcodes.has(value)?barcodes.get(value):skus.get(value));
  if(unit==='case'&&!r||unit==='each'&&cases.has(value)&&!barcodes.has(value)&&!skus.has(value))return {status:'wrong-unit'};
-
+ if(caseUnitsOverride!==undefined&&(unit!=='case'||!Number.isSafeInteger(caseUnitsOverride)||caseUnitsOverride<1))return {status:'case-size'};
  if(r===null)return {status:'conflict'};
  if(!r)return {status:'unexpected',key:null,value};
- const qty=unit==='case'?r.verification.unitsPerCase:1;
+ const qty=unit==='case'?(caseUnitsOverride??r.verification?.unitsPerCase):1;
+ if(!qty)return {status:'case-size'};
  return {status:quantityOutcome(actual,r.expected,qty),...(unit==='case'?{qty}:{}),key:r.key,value,name:r.name,sku:r.sku,barcode:r.barcode,...(r.brand?{brand:r.brand}:{}),expected:r.expected,coverageEligible:barcodes.get(r.barcode)!==null};
 }
 export function cartonSearch(index,query){

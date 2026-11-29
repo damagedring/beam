@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {A4_LABEL_PAPER, planProductLabels, labelPageLayout, fitsBarcode, labelsInRange, validateLabelPapers} from '../dist/domain/product-labels.js';
 import { productBarcodeSvg } from '../dist/components/print/barcode.js';
-import {cartonAdapter, catalogCasePacks, cartonCaseSizes, cartonLocation, createCartonIndex, cartonSearch, matchCartonScan, outboundCandidates, outboundFolders, wrapOutboundIndex, outboundDispatch, validateDispatchProfile} from '../dist/domain/carton-verification.js';
+import {cartonAdapter, catalogCasePacks, cartonCaseOptions, cartonCaseSizes, cartonLocation, createCartonIndex, cartonSearch, matchCartonScan, outboundCandidates, outboundFolders, wrapOutboundIndex, outboundDispatch, validateDispatchProfile} from '../dist/domain/carton-verification.js';
 import {createCartonWork} from '../dist/features/cartons/model.js';
 
 const first={group:'ORDER',box:'BOX 01',external:'EXT-001',sku:'SKU-01',barcode:'0012345678901',name:'Test product',qty:3};
@@ -242,6 +242,35 @@ test('a full-case scan uses verified SKU pack size, keeps pieces separate, undoe
  assert.equal(next.rows('outbound',group,'A')[0].actual,10);
 });
 
+
+test('an override only adjusts case quantities and is preserved per event on replay',()=>{
+ const headers=['Order ID','Carton ID','SKU','Barcode','Product Name','Qty','Verification Unit','Units per Case','Case Barcode'];
+ const adapter=cartonAdapter('outbound','',catalogCasePacks([{sku:'A',unitsPerCase:10}]));
+ const columns=Object.fromEntries(['receipt','id','sku','barcode','name','qty','verificationUnit','unitsPerCase','caseBarcode'].map((name,i)=>[name,i]));
+ const rows=adapter.table('',[headers,['ORDER','BOX','A','PIECE-A','A',10,'CASE','1','CASE-A'],
+  ['ORDER','BOX','B','PIECE-B','B',4,'CASE','4','CASE-B'],['ORDER','BOX','C','PIECE-C','C',2,'CASE','2','BOX']],{columns});
+ const index=createCartonIndex(rows),group=index.groups.get('ORDER'),work=createCartonWork();
+ const scan=(code,unit,override)=>work.scan('outbound',group,'BOX',code,4200,unit,override);
+ work.connect('outbound','demo',index);
+ assert.deepEqual(cartonCaseOptions(group,'BOX'),{sizes:[4],hints:[1],needsSize:true,editable:true});
+ assert.equal(scan('CASE-A','case'),'case-size');
+ assert.equal(scan('CASE-A','case',0),'case-size');
+ assert.equal(scan('CASE-A','case',1.5),'case-size');
+ assert.equal(scan('CASE-A','each'),'wrong-unit');
+ assert.equal(scan('PIECE-A','case',4),'wrong-unit');
+ assert.equal(scan('BOX','case',4),'wrong-unit');
+ assert.equal(scan('CASE-A','case',4),'accepted');
+ assert.equal(scan('CASE-A','case',6),'accepted');
+ assert.equal(scan('CASE-B','case'),'accepted');
+ assert.deepEqual(work.scopeProgress('outbound',group,'BOX'),{covered:14,excess:0,unverified:0});
+ const saved=work.completionSnapshot('outbound',group,'BOX');
+ assert.deepEqual(saved.map(x=>x.caseUnitsOverride),[4,6,undefined]);
+ work.undo('outbound',group,'BOX');work.undo('outbound',group,'BOX');
+ assert.equal(work.rows('outbound',group,'BOX')[0].actual,4);
+ const fresh=createCartonWork();fresh.connect('outbound','demo',index);
+ assert.equal(fresh.restoreCompletion('outbound',group,'BOX',saved),true);
+ assert.deepEqual(fresh.rows('outbound',group,'BOX').map(x=>x.actual),[10,4,0]);
+});
 
 test('completion replay rejects an overflowing later case without importing its earlier scan', () => {
  const qty=Number.MAX_SAFE_INTEGER-1;

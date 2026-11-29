@@ -337,7 +337,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
     picking:[
       ['Order ID','Carton Label ID','Product Barcode','SKU','Product Name','Picked Units','Destination Store','Verification Unit','Units per Case','Case Barcode'],
       ['CASE-ORDER','CASE-CARTON','0001234567890','SKU-A','Fictional article','10','Gamma Annex','CASE','','CASE-10'],
-      ['CASE-ORDER','CONFLICT-CARTON','0001234567890','SKU-A','Fictional article','10','Gamma Annex','CASE','5','CASE-5'],
+      ['CASE-ORDER','CONFLICT-CARTON','0001234567890','SKU-A','Fictional article','10','Gamma Annex','CASE','1','CASE-5'],
     ],
     catalog:[
       ['Product Barcode','SKU','Product Name','Units per Case'],
@@ -369,10 +369,41 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await page.locator('#cartonImportApply').click();
 
   await chooseOutboundCarton(page,'CASE-ORDER','CONFLICT-CARTON');
-  await expect(page.locator('#cartonScan')).toBeEnabled();
-  await expect(page.locator('#cartonScanCase')).toBeDisabled();
+  await page.setViewportSize({width:390,height:844});
+  const scan=page.locator('#cartonScan'),full=page.locator('#cartonScanCase'),units=page.getByLabel('박스당 수량',{exact:true});
+  const count=page.locator('#cartonCount');
+  await expect(scan).toBeEnabled();
+  await expect(full).toBeDisabled();
+  await expect(units).toHaveAttribute('placeholder','1');
+  const fieldBounds=await units.boundingBox();
+  expect(fieldBounds.x).toBeGreaterThanOrEqual(0);
+  expect(fieldBounds.x+fieldBounds.width).toBeLessThanOrEqual(390);
+  await units.fill('0');
+  await expect(units).toHaveAttribute('aria-invalid','true');
+  await expect(full).toBeDisabled();
+  await units.fill('4');
+  await expect(full).toBeEnabled();
+  await units.press('Enter');
+  await expect(full).toHaveAttribute('aria-pressed','true');
+  await expect(scan).toBeFocused();
+  await enterScan(scan,'0001234567890');
+  await expect(count).toContainText('정상 0 / 전체 예정 10');
+  await enterScan(scan,'CASE-5');
+  await expect(count).toContainText('정상 4 / 전체 예정 10');
+  await units.fill('6');
+  await expect(count).toContainText('정상 4 / 전체 예정 10');
+  await enterScan(scan,'CASE-5');
+  await expect(count).toContainText('정상 10 / 전체 예정 10');
+  await page.locator('#cartonUndo').click();
+  await expect(count).toContainText('정상 4 / 전체 예정 10');
+  await enterScan(scan,'CASE-5');
+  await page.locator('#cartonFinish').click();
+  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
+  await page.setViewportSize({width:1440,height:900});
   await page.locator('#cartonBack').click();
   await page.locator('.outbound-carton').filter({hasText:'CASE-CARTON'}).click();
+  await expect(units).toHaveValue('');
+  await expect(units).toHaveAttribute('placeholder','10');
   await page.locator('#cartonScanCase').click();
   await enterScan(page.locator('#cartonScan'),'CASE-10');
   await expect(page.locator('#cartonCount')).toContainText('정상 10 / 전체 예정 10');
@@ -396,6 +427,12 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await chooseOutboundCarton(page,'CASE-ORDER','CASE-CARTON');
   await expect(page.locator('#cartonCount')).toContainText('정상 10 / 전체 예정 10');
   await expect(page.locator('#cartonScan')).toBeDisabled();
+  await page.locator('#cartonBack').click();
+  await page.locator('.outbound-carton[title="CONFLICT-CARTON"]').click();
+  await expect(count).toContainText('정상 10 / 전체 예정 10');
+  await expect(scan).toBeDisabled();
+  await expect(units).toBeDisabled();
+  await expect(page.locator('#cartonHistory [data-result]')).toHaveCount(2);
   const readDatabases = () => page.evaluate(async () => {
     const { createIndexedRecoveryStore } = await import(new URL('platform/indexed-recovery.js',document.baseURI));
     const recovery = createIndexedRecoveryStore();

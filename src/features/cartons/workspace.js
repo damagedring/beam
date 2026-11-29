@@ -5,7 +5,7 @@ import { createCartonWork, projectCartonCompletion } from './model.js';
 import { createOutboundReceipts } from './outbound-receipts.js';
 import { productIdentityMarkup } from '../../components/product-identity/view.js';
 import { scannedProductLabel } from '../../domain/product-identity.js';
-import { catalogCasePacks, cartonAdapter, cartonQuantityAliases, cartonSearch, codeKey, createCartonIndex, fields, aliases, cartonCaseSizes, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
+import { catalogCasePacks, cartonAdapter, cartonQuantityAliases, cartonSearch, codeKey, createCartonIndex, fields, aliases, cartonCaseOptions, cartonCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
 
 export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
@@ -140,7 +140,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  }
  let combinedReference=null;
  const receiptPicker=createOutboundReceipts($('outboundReceiptHost'),{l,onChoose:select,onDispatch:printDispatch,isComplete:(g,key)=>isSaved('outbound',g,key)});
- let mode=null,group=null,box=null,loading=false,page=0,stage='search',outboundLocationOn=true,outboundKind='single',scanUnit='each';
+ let mode=null,group=null,box=null,loading=false,page=0,stage='search',outboundLocationOn=true,outboundKind='single',scanUnit='each',caseOverrideCode='';
  const locationMode=()=>!root.hidden&&mode==='outbound'?outboundLocationOn:null;
  const view=()=>work.reference(mode);
  const searchIndex=()=>mode==='outbound'?outboundSearchScope(view()?.index,outboundKind):view()?.index;
@@ -291,7 +291,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   $(id)?.focus({preventScroll:true});
  }
  function showStage(next){
-  stage=next;page=0;scanUnit='each';warn('');clearScanner();$('cartonScan').value='';render();window.scrollTo(0,0);
+  stage=next;page=0;scanUnit='each';resetCaseOverride();warn('');clearScanner();$('cartonScan').value='';render();window.scrollTo(0,0);
   if(next==='search'){focusStage(matchMedia('(pointer:fine)').matches?'cartonQuery':'cartonTitle');return;}
   focusStage(matchMedia('(pointer:fine)').matches&&!$('cartonScan').disabled?'cartonScan':'cartonGroupTitle');
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -445,21 +445,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   for(const id of ['cartonScan','cartonAdd'])$(id).disabled=!allowed||locked()||verifying||saving;
   $('cartonUndo').disabled=!allowed||locked()||!last||verifying||saving;
   $('cartonFinish').disabled=!allowed||locked()||!last||verifying||saving||issue==='stale';
-  const sizes=outbound?cartonCaseSizes(group,box):[];
-  if(!sizes.length)scanUnit='each';
-  $('cartonScanModes').hidden=!outbound;
-  $('cartonScanEach').disabled=$('cartonScan').disabled;
-  $('cartonScanCase').disabled=$('cartonScan').disabled||!sizes.length;
-  $('cartonScanEach').setAttribute('aria-pressed',String(scanUnit==='each'));
-  $('cartonScanCase').setAttribute('aria-pressed',String(scanUnit==='case'));
-  const unavailable=combinedStatus.get(mode)==='preserved'?
-   l('기존 검수 기록을 유지해 이전 출고 기준을 사용 중이에요.','The previous Outbound reference is still in use to preserve inspection records.'):
-   l('FULL 박스 정보 없음','No verified full case');
-  $('cartonScanUnitNote').textContent=!sizes.length?unavailable:
-   scanUnit==='each'?l('1회 = 1 EA','1 scan = 1 EA'):
-   sizes.length===1?l('1박스 = '+sizes[0]+' EA','1 case = '+sizes[0]+' EA'):l('입수: '+sizes.join(' / ')+' EA','Case sizes: '+sizes.join(' / ')+' EA');
-  if(scanUnit==='case')$('cartonScan').placeholder=l('FULL 박스 겉면 바코드','Full-case barcode');
-  $('cartonScan').setAttribute('aria-label',$('cartonScan').placeholder);
+  renderScanMode(outbound);
 
   $('cartonLabelTrigger').hidden=mode==='inventory';$('cartonReport').hidden=mode==='inventory';
   if(method==='conflict')warn(l('저장된 실사 방식이 충돌합니다. 이 Location의 기록은 읽기 전용입니다.','Saved counting methods conflict. This Location is read-only.'));
@@ -496,9 +482,42 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    tr.dataset.state=state;body.append(tr);
   }
  }
+ function resetCaseOverride(){caseOverrideCode='';$('cartonCaseUnits').value='';}
+ function renderScanMode(outbound){
+  const options=outbound?cartonCaseOptions(group,box):{sizes:[],hints:[],editable:false}, {sizes,hints,editable,needsSize}=options;
+  const field=$('cartonCaseUnits'),custom=cartonCaseUnitCount(field.value),invalid=!!field.value&&!custom,scanner=$('cartonScan');
+  const available=sizes.length>0||!!custom;
+  $('cartonScanModes').hidden=!outbound;
+  $('cartonCaseUnitsControl').hidden=!editable;field.disabled=scanner.disabled||!editable;
+  field.setAttribute('aria-invalid',String(invalid));
+  field.placeholder=sizes.length===1&&!needsSize?String(sizes[0]):!sizes.length&&hints.length===1?String(hints[0]):
+   sizes.length>1||hints.length>1?l('품목별','Varies'):l('입력','Enter');
+  $('cartonScanEach').disabled=scanner.disabled;
+  $('cartonScanCase').disabled=scanner.disabled||(!available&&scanUnit!=='case');
+  $('cartonScanEach').setAttribute('aria-pressed',String(scanUnit==='each'));
+  $('cartonScanCase').setAttribute('aria-pressed',String(scanUnit==='case'));
+  const unavailable=combinedStatus.get(mode)==='preserved'?
+   l('기존 검수 기록을 유지해 이전 출고 기준을 사용 중이에요.','The previous Outbound reference is still in use to preserve inspection records.'):
+   l('FULL 박스 정보 없음','No verified full case');
+  $('cartonScanUnitNote').textContent=!editable?unavailable:invalid?l('박스당 수량은 1 이상 정수로 입력하세요.','Enter a whole number of at least 1.'):
+   scanUnit==='each'?(available?l('낱개: 1회 = 1 EA','Each: 1 scan = 1 EA'):l('확인한 박스당 수량을 입력하면 FULL 스캔 가능','Enter the checked quantity to enable Full case')):
+   custom?l('수정값 · 1박스 = '+custom+' EA','Override · 1 case = '+custom+' EA'):
+   !sizes.length?l('박스당 수량을 입력하세요.','Enter units per case.'):
+   sizes.length===1&&!needsSize?l('1박스 = '+sizes[0]+' EA','1 case = '+sizes[0]+' EA'):l('입수는 바코드마다 달라요.','Units vary by case barcode.');
+  scanner.placeholder=scanUnit==='case'?l('FULL 박스 겉면 바코드','Full-case barcode'):l('바코드 또는 SKU','Barcode or SKU');
+  scanner.setAttribute('aria-label',scanner.placeholder);
+ }
  function add(value){
   if(!inspectionActive()||$('cartonScan').disabled)return;
-  const result=work.scan(mode,group,box,value,undefined,scanUnit);
+  const field=$('cartonCaseUnits'),code=codeKey(value);
+  const useCustom=scanUnit==='case'&&field.value!==''&&(!caseOverrideCode||caseOverrideCode===code);
+  const custom=useCustom?cartonCaseUnitCount(field.value):undefined;
+  const result=work.scan(mode,group,box,value,undefined,scanUnit,custom);
+  if(result==='case-size'){
+   $('cartonScan').value='';
+   warn(l('이 바코드의 박스당 수량을 확인해 입력하세요. 수량은 그대로예요.','Enter the checked units for this case barcode. Counts are unchanged.'));
+   return;
+  }
   if(result==='wrong-unit'){
    $('cartonScan').value='';
    warn(scanUnit==='case'?l('이 검수 박스에 연결된 FULL 박스 바코드가 아니에요. 수량은 그대로예요.','This full-case barcode is not linked to the current carton. Counts are unchanged.'):
@@ -507,6 +526,10 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   }
   if(result==='conflict'){audio('conflict');warn(l('여러 품목과 일치합니다. 상품 바코드를 확인하세요.','Code matches multiple products. Check the product barcode.'));return;}
   if(!result)return;
+  if(scanUnit==='case'){
+   if(useCustom)caseOverrideCode=code;
+   else if(caseOverrideCode&&caseOverrideCode!==code)resetCaseOverride();
+  }
   audio(result==='unexpected'?'unknown':result);
   $('cartonScan').value='';render();
   warn(result==='unexpected'?l('이 범위에 예정되지 않은 상품이에요.','Not expected in this scope.'):result==='excess'?l('예정 수량 초과','Over expected quantity'):'');
@@ -542,7 +565,14 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    if(matchMedia('(pointer:fine)').matches)focusStage('cartonScan');
   };
  }
- $('cartonScanForm').onsubmit=e=>{e.preventDefault();add($('cartonScan').value);};
+ $('cartonCaseUnits').oninput=()=>{caseOverrideCode='';clearScanner();renderScanMode(mode==='outbound');};
+ $('cartonCaseUnits').onkeydown=e=>{
+  if(e.key!=='Enter'||e.isComposing)return;
+  e.preventDefault();
+  if(cartonCaseUnitCount(e.currentTarget.value)&&scanUnit==='each'&&!$('cartonScanCase').disabled)$('cartonScanCase').click();
+  focusStage('cartonScan');
+ };
+ $('cartonScanForm').onsubmit=e=>{e.preventDefault();if(document.activeElement!==$('cartonCaseUnits'))add($('cartonScan').value);};
  $('cartonFileButton').onclick=()=>$('cartonFile').click();
  $('cartonMapButton').onclick=()=>{
   if(combinedReference)load(combinedReference.file,combinedReference);

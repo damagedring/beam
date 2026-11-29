@@ -4,7 +4,7 @@
 /** @typedef {{workspaceId: string, workflow: InspectionWorkflow, referenceId: string, workbookId: string}} InspectionReference */
 /** @typedef {InspectionReference & {runId: string, generation: string, legacy: boolean}} InspectionRun */
 /** @typedef {InspectionRun & {groupId: string, box: string | null}} InspectionScope */
-/** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case'}} InspectionEvent */
+/** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case', caseUnitsOverride?: number}} InspectionEvent */
 /** @typedef {{covered: number, excess: number, unverified: number}} InspectionProgress */
 /** @typedef {{id: string, revision: string, completedAt: string, outcome: 'matched' | 'difference', events: InspectionEvent[]}} InspectionCompletion */
 /** @typedef {InspectionCompletion & {schemaVersion: 2, key: string, status: 'complete'}} CompletionRecord */
@@ -62,7 +62,9 @@ export function decodeInspectionCompletion(raw, workflow, legacyPrefix) {
     const id = legacy ? legacyPrefix + ':' + events.length : entry.id;
     if (!nonempty(id) || ids.has(id)) return { status: 'unsupported' };
     ids.add(id);
-    events.push({ id, value: entry.value, at: entry.at, unit });
+    const units=entry.caseUnitsOverride;
+    if (units !== undefined && (legacy || unit !== 'case' || typeof units !== 'number' || !Number.isSafeInteger(units) || units < 1)) return { status: 'unsupported' };
+    events.push({ id, value: entry.value, at: entry.at, unit, ...(units === undefined ? {} : {caseUnitsOverride:units}) });
   }
   return {
     status: 'ready',
