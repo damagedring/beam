@@ -9,6 +9,8 @@ const previous = controls.querySelector('[data-step="-1"]');
 const next = controls.querySelector('[data-step="1"]');
 const counter = controls.querySelector('output');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const SCROLL_IDLE_MS = 88;
+const LANDING_MS = 120;
 // One closed room, viewed from inside. Pixels stay attached to its six square faces.
 function createPortraitCube(canvas, images) {
   const gl = canvas.getContext('webgl', { antialias: false, alpha: false });
@@ -107,41 +109,64 @@ function createPortraitCube(canvas, images) {
     while (image + sides.length < images.length && step >= image + sides.length / 2) image += sides.length;
     return image;
   });
-  let target = 0, position = 0, frameId = 0, lastTime = 0;
+  const faces = poses.map((_, step) => {
+    const set = faceImages(step);
+    return {
+      indices: new Float32Array(set),
+      right: new Float32Array(set.flatMap(i => poses[i][0])),
+      up: new Float32Array(set.flatMap(i => poses[i][1])),
+    };
+  });
+  let position = 0, target = 0, frameId = 0, lastDrawn = -1, lastStage = -1;
   function draw(t) {
-    const stageIndex = Math.min(Math.floor(t),poses.length-1);
-    const fraction = t-stageIndex;
-    const pose = fraction ? poses[stageIndex].map(p => turn(p,axes[stageIndex],fraction*Math.PI/2)) : poses[stageIndex];
-    // A photo changes only on the wall directly behind the camera at a quarter-turn stop.
-    const faceSet = faceImages(stageIndex);
-    const size = Math.min(1000,Math.round(canvas.clientWidth*Math.min(2,devicePixelRatio)));
-    if (!size) return;
-    if (canvas.width !== size || canvas.height !== size) { canvas.width=size; canvas.height=size; }
-    gl.viewport(0,0,size,size);
-    gl.uniformMatrix3fv(view,false,pose.flat());
-    gl.uniform3fv(right,faceSet.flatMap(i => poses[i][0]));
-    gl.uniform3fv(up,faceSet.flatMap(i => poses[i][1]));
-    gl.uniform1fv(index,faceSet);
-    gl.drawArrays(gl.TRIANGLES,0,3);
-  }
-  function tick(now) {
-    frameId = 0;
-    const elapsed = Math.min(34, now - lastTime);
-    lastTime = now;
-    const difference = target-position;
-    position = Math.abs(difference)<.004 ? target : position + difference*(1-Math.exp(-elapsed/96));
-    draw(position);
-    if (position !== target) frameId = requestAnimationFrame(tick);
-  }
-  new ResizeObserver(() => draw(position)).observe(canvas);
-  return (next, immediate) => {
-    target = next;
-    if (immediate) {
-      cancelAnimationFrame(frameId); frameId = 0;
-      position = target; draw(position);
-    } else if (!frameId && position !== target) {
-      lastTime = performance.now(); frameId = requestAnimationFrame(tick);
+    if (t === lastDrawn) return;
+    const stageIndex = Math.min(Math.floor(t), poses.length - 1);
+    const fraction = t - stageIndex;
+    const pose = fraction ? poses[stageIndex].map(p => turn(p, axes[stageIndex], fraction * Math.PI / 2)) : poses[stageIndex];
+    if (stageIndex !== lastStage) {
+      // The atlas assignment changes only at a quarter-turn stop.
+      const face = faces[stageIndex];
+      gl.uniform3fv(right, face.right);
+      gl.uniform3fv(up, face.up);
+      gl.uniform1fv(index, face.indices);
+      lastStage = stageIndex;
     }
+    gl.uniformMatrix3fv(view, false, pose.flat());
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    lastDrawn = t;
+  }
+  function resize() {
+    const size = Math.min(1000, Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio)));
+    if (!size) return;
+    if (canvas.width !== size || canvas.height !== size) {
+      canvas.width = size;
+      canvas.height = size;
+    }
+    gl.viewport(0, 0, size, size);
+    lastDrawn = -1;
+    draw(position);
+  }
+  new ResizeObserver(resize).observe(canvas);
+  resize();
+  return (next, animateSettle) => {
+    if (animateSettle && next === target && frameId) return;
+    cancelAnimationFrame(frameId);
+    frameId = 0;
+    target = next;
+    if (!animateSettle || Math.abs(position - target) < .004) {
+      position = target;
+      draw(position);
+      return;
+    }
+    const from = position;
+    const start = performance.now();
+    function tick(now) {
+      const elapsed = Math.max(0, Math.min(1, (now - start) / LANDING_MS));
+      position = elapsed === 1 ? next : next + (from - next) * (1 - elapsed) ** 3;
+      draw(position);
+      frameId = elapsed < 1 ? requestAnimationFrame(tick) : 0;
+    }
+    frameId = requestAnimationFrame(tick);
   };
 }
 
@@ -153,7 +178,7 @@ if (cubeCanvas && images.length >= 6) {
     renderCube = createPortraitCube(cubeCanvas, images);
     if (!renderCube) return;
     track.dataset.cube = '';
-    renderCube(Math.max(0, active), true);
+    readScroll();
   }).catch(() => { /* The static portraits remain available without WebGL. */ });
   cubeCanvas.addEventListener('webglcontextlost', () => {
     renderCube = undefined;
@@ -162,16 +187,23 @@ if (cubeCanvas && images.length >= 6) {
 }
 let active = -1;
 let pending = false, settled = true, touchActive = false, idleTimer;
+let navigationIndex = null, navigationFrame = 0;
 
+function markCard(index, current) {
+  const card = cards[index];
+  card.dataset.slot = current ? 'current' : 'away';
+  card.toggleAttribute('inert', !current);
+  if (current) card.removeAttribute('aria-hidden');
+  else card.setAttribute('aria-hidden', 'true');
+}
 function select(index) {
   if (index === active) return;
+  if (active === -1) cards.forEach((_, i) => markCard(i, i === index));
+  else {
+    markCard(active, false);
+    markCard(index, true);
+  }
   active = index;
-  cards.forEach((card, i) => {
-    card.dataset.slot = i === index ? 'current' : 'away';
-    card.toggleAttribute('inert', i !== index);
-    if (i !== index) card.setAttribute('aria-hidden', 'true');
-    else card.removeAttribute('aria-hidden');
-  });
   previous.disabled = index === 0;
   next.disabled = index === cards.length - 1;
   counter.value = String(index + 1).padStart(2, '0') + ' / ' + cards.length;
@@ -181,10 +213,12 @@ function readScroll() {
   const { top } = track.getBoundingClientRect();
   const step = markers[0].offsetHeight || 1;
   const progress = Math.max(0, Math.min(cards.length - 1, -top / step));
+  if (navigationIndex !== null && Math.abs(progress - navigationIndex) < .004) navigationIndex = null;
   select(Math.round(progress));
   const stop = Math.floor(progress);
   const turn = Math.max(0, Math.min(1, (progress-stop-.18)/.64));
-  renderCube?.(settled || motion.matches ? active : stop+turn, motion.matches);
+  const resting = settled || motion.matches;
+  renderCube?.(resting ? active : stop + turn, settled && !motion.matches);
 }
 function requestRead() {
   if (!pending) {
@@ -194,26 +228,33 @@ function requestRead() {
 }
 // Settle the artwork, not the scroll position: momentum and leaving the stage stay native.
 function settle() {
-  if (touchActive) return;
+  if (touchActive || settled || navigationFrame) return;
   clearTimeout(idleTimer);
   settled = true;
+  navigationIndex = null;
   requestRead();
 }
 function onScroll() {
   settled = false;
   clearTimeout(idleTimer);
-  if (!touchActive) idleTimer = setTimeout(settle, 160);
+  if (!touchActive) idleTimer = setTimeout(settle, SCROLL_IDLE_MS);
   requestRead();
 }
 function finishTouch(event) {
   if (!touchActive || event.touches.length) return;
   touchActive = false;
   clearTimeout(idleTimer);
-  idleTimer = setTimeout(settle, 160);
+  idleTimer = setTimeout(settle, SCROLL_IDLE_MS);
 }
 function move(delta) {
-  const index = Math.max(0, Math.min(cards.length - 1, active + delta));
-  markers[index].scrollIntoView({ block: 'start', behavior: motion.matches ? 'instant' : 'smooth' });
+  navigationIndex = Math.max(0, Math.min(cards.length - 1, (navigationIndex ?? active) + delta));
+  if (navigationFrame) return;
+  navigationFrame = requestAnimationFrame(() => {
+    navigationFrame = 0;
+    if (navigationIndex !== null) markers[navigationIndex].scrollIntoView({
+      block: 'start', behavior: motion.matches ? 'instant' : 'smooth',
+    });
+  });
 }
 if (cards.length > 1) {
   markerList.hidden = false;
@@ -221,14 +262,24 @@ if (cards.length > 1) {
   track.dataset.ready = '';
   previous.addEventListener('click', () => move(-1));
   next.addEventListener('click', () => move(1));
-  stage.addEventListener('keydown', (event) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+  addEventListener('keydown', (event) => {
     const delta = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
-    if (!delta || active + delta < 0 || active + delta >= cards.length) return;
+    if (!delta || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('input, textarea, select, a, button, [contenteditable]') && !controls.contains(target)) return;
+    const { top, bottom, height } = stage.getBoundingClientRect();
+    if (top > 1 || bottom < Math.min(height, innerHeight) * .75) return;
+    const destination = (navigationIndex ?? active) + delta;
+    if (destination < 0 || destination >= cards.length) return;
     event.preventDefault();
     move(delta);
   });
-  stage.addEventListener('touchstart', () => { touchActive = true; clearTimeout(idleTimer); }, { passive: true });
+  stage.addEventListener('touchstart', () => {
+    touchActive = true;
+    navigationIndex = null;
+    clearTimeout(idleTimer);
+  }, { passive: true });
+  addEventListener('wheel', () => { navigationIndex = null; }, { passive: true });
   addEventListener('touchend', finishTouch, { passive: true });
   addEventListener('touchcancel', finishTouch, { passive: true });
   document.addEventListener('scrollend', settle);
