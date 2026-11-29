@@ -11,6 +11,8 @@ const counter = controls.querySelector('output');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const SCROLL_IDLE_MS = 88;
 const LANDING_MS = 120;
+const FACE_SWITCH = .59;
+const REST_DRIFT = .075;
 // One closed room, viewed from inside. Pixels stay attached to its six square faces.
 function createPortraitCube(canvas, images) {
   const gl = canvas.getContext('webgl', { antialias: false, alpha: false });
@@ -186,7 +188,8 @@ if (cubeCanvas && images.length >= 6) {
   });
 }
 let active = -1;
-let pending = false, settled = true, touchActive = false, idleTimer;
+let pending = false, settled = true, idleTimer;
+let restProgress = null;
 let navigationIndex = null, navigationFrame = 0;
 
 function markCard(index, current) {
@@ -213,12 +216,28 @@ function readScroll() {
   const { top } = track.getBoundingClientRect();
   const step = markers[0].offsetHeight || 1;
   const progress = Math.max(0, Math.min(cards.length - 1, -top / step));
-  if (navigationIndex !== null && Math.abs(progress - navigationIndex) < .004) navigationIndex = null;
-  select(Math.round(progress));
+  const navigating = navigationIndex !== null;
+  if (navigating && Math.abs(progress - navigationIndex) < .01) {
+    navigationIndex = null;
+    settled = true;
+  }
+  // Small reversals around halfway must not alternate the selected face.
+  const oldFace = active;
+  const offset = progress - oldFace;
+  const index = oldFace < 0 || navigating ? Math.round(progress)
+    : offset > FACE_SWITCH ? Math.floor(progress + 1 - FACE_SWITCH)
+    : offset < -FACE_SWITCH ? Math.ceil(progress - 1 + FACE_SWITCH)
+    : oldFace;
+  select(index);
+  const nearRest = !navigating && restProgress !== null && index === oldFace
+    && (Math.abs(progress - restProgress) < REST_DRIFT
+      || Math.abs(offset) >= 1 - FACE_SWITCH && Math.abs(offset) <= FACE_SWITCH);
+  if (!nearRest) restProgress = null;
+  if (settled) restProgress ??= progress;
   const stop = Math.floor(progress);
   const turn = Math.max(0, Math.min(1, (progress-stop-.18)/.64));
-  const resting = settled || motion.matches;
-  renderCube?.(resting ? active : stop + turn, settled && !motion.matches);
+  const resting = settled || nearRest || motion.matches;
+  renderCube?.(resting ? active : stop + turn, resting && !motion.matches);
 }
 function requestRead() {
   if (!pending) {
@@ -228,7 +247,7 @@ function requestRead() {
 }
 // Settle the artwork, not the scroll position: momentum and leaving the stage stay native.
 function settle() {
-  if (touchActive || settled || navigationFrame) return;
+  if (settled || navigationFrame) return;
   clearTimeout(idleTimer);
   settled = true;
   navigationIndex = null;
@@ -237,23 +256,19 @@ function settle() {
 function onScroll() {
   settled = false;
   clearTimeout(idleTimer);
-  if (!touchActive) idleTimer = setTimeout(settle, SCROLL_IDLE_MS);
-  requestRead();
-}
-function finishTouch(event) {
-  if (!touchActive || event.touches.length) return;
-  touchActive = false;
-  clearTimeout(idleTimer);
   idleTimer = setTimeout(settle, SCROLL_IDLE_MS);
+  requestRead();
 }
 function move(delta) {
   navigationIndex = Math.max(0, Math.min(cards.length - 1, (navigationIndex ?? active) + delta));
   if (navigationFrame) return;
   navigationFrame = requestAnimationFrame(() => {
     navigationFrame = 0;
-    if (navigationIndex !== null) markers[navigationIndex].scrollIntoView({
-      block: 'start', behavior: motion.matches ? 'instant' : 'smooth',
-    });
+    if (navigationIndex === null) return;
+    // Move the document once; only the cube animates keyboard/button navigation.
+    const top = scrollY + markers[navigationIndex].getBoundingClientRect().top;
+    scrollTo({ top, behavior: 'instant' });
+    requestRead();
   });
 }
 if (cards.length > 1) {
@@ -274,14 +289,8 @@ if (cards.length > 1) {
     event.preventDefault();
     move(delta);
   });
-  stage.addEventListener('touchstart', () => {
-    touchActive = true;
-    navigationIndex = null;
-    clearTimeout(idleTimer);
-  }, { passive: true });
+  stage.addEventListener('touchstart', () => { navigationIndex = null; }, { passive: true });
   addEventListener('wheel', () => { navigationIndex = null; }, { passive: true });
-  addEventListener('touchend', finishTouch, { passive: true });
-  addEventListener('touchcancel', finishTouch, { passive: true });
   document.addEventListener('scrollend', settle);
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', requestRead);

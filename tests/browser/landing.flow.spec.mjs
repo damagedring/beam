@@ -90,19 +90,28 @@ test('phone placards fit above the fold with readable charge and case context', 
 test('the cube settles on the numbered model after an in-between scroll without moving the page', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 690 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    const proto = WebGLRenderingContext.prototype;
+    const matrix = proto.uniformMatrix3fv, faces = proto.uniform1fv;
+    proto.uniformMatrix3fv = function (location, transpose, values) {
+      window.cubeView = Array.from(values);
+      return matrix.call(this, location, transpose, values);
+    };
+    proto.uniform1fv = function (location, values) {
+      window.cubeFaces = Array.from(values);
+      return faces.call(this, location, values);
+    };
+  });
   await page.goto('landing/');
   await expect(page.locator('[data-cube]')).toBeAttached();
-  const canvas = page.locator('.cube-viewport'), markers = page.locator('.record-markers i');
-  const screenshot = async () => {
-    const clip = await canvas.boundingBox();
-    expect(clip).not.toBeNull();
-    return page.screenshot({ clip, timeout: 5000 });
-  };
+  const markers = page.locator('.record-markers i');
+  const frame = () => page.evaluate(() => ({ view: window.cubeView, faces: window.cubeFaces }));
   for (const [index, fraction] of [[23, -0.39], [22, 0.37]]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await markers.nth(index).evaluate(node => node.scrollIntoView({ behavior: 'instant' }));
     await expect(page.locator('.record-controls output')).toHaveText((index + 1) + ' / 35');
-    const crisp = await screenshot();
+    const crisp = await frame();
+    expect(crisp.faces).toContain(index);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     // Approach the marker from the adjacent position, then stop partway through its turn.
     await markers.nth(index + Math.sign(fraction)).evaluate(node => node.scrollIntoView({ behavior: 'instant' }));
@@ -111,7 +120,7 @@ test('the cube settles on the numbered model after an in-between scroll without 
     ), fraction);
     await page.evaluate(top => scrollTo({ top, behavior: 'instant' }), y);
     await expect(page.locator('.record-controls output')).toHaveText((index + 1) + ' / 35');
-    await expect.poll(async () => (await screenshot()).equals(crisp)).toBe(true);
+    await expect.poll(frame).toEqual(crisp);
     expect(await page.evaluate(() => scrollY)).toBe(y);
   }
 });
@@ -147,13 +156,14 @@ test('desktop arrows work before focusing a control, and release at the deck bou
   await expect(current).toHaveId('record-35');
 });
 
-test('the cube follows a held scroll, lands on the exact pose, and stops redrawing', async ({ page }) => {
+test('the cube lands without a touch release or native scrollend, then stops redrawing', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 690 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.addInitScript(() => {
     const proto = WebGLRenderingContext.prototype;
     const matrix = proto.uniformMatrix3fv;
     window.cubeDraws = [];
+    document.addEventListener('scrollend', event => event.stopImmediatePropagation(), true);
     proto.uniformMatrix3fv = function (location, transpose, values) {
       window.cubeDraws.push({ at: performance.now(), values: Array.from(values) });
       return matrix.call(this, location, transpose, values);
@@ -164,29 +174,57 @@ test('the cube follows a held scroll, lands on the exact pose, and stops redrawi
   await expect(page.locator('[data-cube]')).toBeAttached();
   await expect.poll(() => page.evaluate(() => window.cubeDraws.at(-1)?.values)).toEqual([1,0,0,0,1,0,0,0,1]);
   await stage.dispatchEvent('touchstart');
-  await page.locator('.record-markers i').first().evaluate(node =>
-    scrollTo({ top: Math.round(scrollY + node.getBoundingClientRect().top + node.offsetHeight * .66), behavior: 'instant' })
-  );
+  const y = await page.locator('.record-markers i').first().evaluate(node => {
+    window.releasedAt = performance.now();
+    const top = Math.round(scrollY + node.getBoundingClientRect().top + node.offsetHeight * .66);
+    scrollTo({ top, behavior: 'instant' });
+    return top;
+  });
   await expect(page.locator('.record-controls output')).toHaveText('02 / 35');
   const resting = [0,0,-1,0,1,0,1,0,0];
-  const between = await page.evaluate(() => window.cubeDraws.at(-1).values);
-  expect(between.some(value => Math.abs(value) > 0.01 && Math.abs(value) < .99)).toBe(true);
-  await page.evaluate(() => document.dispatchEvent(new Event('scrollend')));
-  expect(await page.evaluate(() => window.cubeDraws.at(-1).values)).toEqual(between);
-  const y = await page.evaluate(() => scrollY);
-  await page.evaluate(() => {
-    window.releasedAt = performance.now();
-    const end = new Event('touchend');
-    Object.defineProperty(end, 'touches', { value: [] });
-    dispatchEvent(end);
-    document.dispatchEvent(new Event('scrollend'));
-  });
   await expect.poll(() => page.evaluate(() => window.cubeDraws.at(-1).values)).toEqual(resting);
   const landed = await page.evaluate(() => ({ draws: window.cubeDraws.length, elapsed: window.cubeDraws.at(-1).at - window.releasedAt }));
   expect(landed.elapsed).toBeLessThan(450);
   await page.evaluate(async () => { for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame); });
   expect(await page.evaluate(() => window.cubeDraws.length)).toBe(landed.draws);
   expect(await page.evaluate(() => scrollY)).toBe(y);
+});
+
+test('phone-sized mouse wheel stops show one face through small reversals', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 690 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    const proto = WebGLRenderingContext.prototype;
+    const matrix = proto.uniformMatrix3fv;
+    window.cubeFrameCount = 0;
+    proto.uniformMatrix3fv = function (location, transpose, values) {
+      window.cubeFrameCount++;
+      window.cubePose = Array.from(values);
+      return matrix.call(this, location, transpose, values);
+    };
+  });
+  await page.goto('landing/');
+  await expect(page.locator('[data-cube]')).toBeAttached();
+  const cube = await page.locator('.cube-viewport').boundingBox();
+  await page.mouse.move(cube.x + cube.width / 2, cube.y + cube.height / 2);
+  const step = await page.locator('.record-markers i').first().evaluate(node => node.offsetHeight);
+  const start = await page.evaluate(() => scrollY);
+  const first = [1,0,0,0,1,0,0,0,1], second = [0,0,-1,0,1,0,1,0,0];
+  const current = page.locator('.record[data-slot="current"]');
+  for (const [fraction, index, stay] of [[.52, 1, true], [.46, 1, true], [.55, 1, true], [.67, 2], [.48, 2, true], [.54, 2, true], [.35, 1]]) {
+    const target = Math.round(start + step * fraction);
+    const before = await page.evaluate(() => window.cubeFrameCount);
+    await page.mouse.wheel(0, target - await page.evaluate(() => scrollY));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(target);
+    const pose = index === 1 ? first : second;
+    await expect.poll(() => page.evaluate(() => window.cubePose)).toEqual(pose);
+    await expect(current).toHaveId('record-0' + index);
+    if (stay) {
+      await page.evaluate(async () => { for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame); });
+      expect(await page.evaluate(() => window.cubeFrameCount)).toBe(before);
+    }
+    expect(await page.evaluate(() => scrollY)).toBe(target);
+  }
 });
 
 test('grounded case copy stays readable across all 35 records on a narrow phone', async ({ page }) => {
