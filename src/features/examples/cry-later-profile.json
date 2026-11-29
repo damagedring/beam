@@ -76,7 +76,8 @@
             "sku": "SKU",
             "barcode": "Scan Code",
             "date": "Order Date",
-            "name": "Product Name"
+            "name": "Product Name",
+            "qty": "Shipped Units"
           },
           "signature": [
             "Channel",

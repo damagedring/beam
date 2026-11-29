@@ -174,21 +174,21 @@ const PhoneOrderUI=(()=>{
  const same=(a,b)=>a&&b&&a.data===b.data&&a.batch===b.batch;
  const context=()=>api.getContext();
  function clear(){clearLinks();cache={returns:null,orders:null};bound=null;generation++;lastContext='';if(api){api.result.replaceChildren();api.paste.value='';api.error.textContent='';api.status.textContent='조회 자료는 작업파일에 저장되지 않습니다. 다시 열면 재불러오세요.';}}
- function sync(){if(!api)return;const c=context();if(bound&&!same(bound,c)){if(bound.data===c.data){bound=c;generation++;lastContext='';}else clear();}const key=String(c.batch)+'\0'+String(c.b2c)+'\0'+c.receipt+'\0'+(c.store||'');if(key!==lastContext){lastContext=key;if(!api.lookup.open)api.result.replaceChildren();}launchAt('returnOriginalInspect',c.receipt);}
+ function sync(){if(!api)return;const c=context();if(bound&&!same(bound,c)){if(bound.data===c.data){bound=c;generation++;lastContext='';}else clear();}if(bound&&bound.catalog!==c.catalog){clearLinks();bound=c;generation++;lastContext='';}const key=String(c.batch)+'\0'+String(c.b2c)+'\0'+c.receipt+'\0'+(c.store||'');if(key!==lastContext){lastContext=key;if(!api.lookup.open)api.result.replaceChildren();}launchAt('returnOriginalInspect',c.receipt);}
  async function install(kind,records,capture=context()){
   const gen=generation,prepared=await PhoneOrderCore.build(kind,records,kind==='returns'?new Set(capture.raw.map(r=>r.receipt)):null);
   if(gen!==generation||!same(capture,context()))throw Error('작업이나 기준 자료가 바뀌었습니다. 다시 불러오세요.');
   if(bound&&!same(bound,capture))clear();clearLinks();bound=capture;cache[kind]=prepared;refreshLaunchers();api.result.replaceChildren();api.status.textContent='반품 전화 '+(cache.returns?.count||0)+'행 · 원주문 '+(cache.orders?.count||0)+'행 · 현재 세션 전용';return prepared.count;
  }
- const links=new Map(),automaticLinks=new Map(),evaluated=new Set();
+ const links=new Map(),evaluated=new Set();
  let target=null,lookupLauncher=null,searchVersion=0;
- const l=(ko,en)=>api.isEnglish()?en:ko;
+ const l=(ko,en)=>api.isEnglish()?en:ko,link=(receipt,id,reason)=>links.set(receipt,{id,reason,coverage:PhoneOrderCore.itemCoverage(cache.orders?.byId.get(id)||[],api.getRows(receipt))});
  const launchers=['returnOriginalInspect','returnOriginalSearch','returnOriginalBarcode','returnOriginalFolder'];
  function labelButton(node,id){
   if(!node)return;
   node.dataset.returnReceipt=id||'';node.hidden=!id;
-  const linked=id&&links.get(id);
-  node.textContent=linked?l('원주문 ','Original order ')+linked:l('원주문 찾기','Find original order');
+  const linked=id&&links.get(id),partial=linked&&PhoneOrderCore.partialReturnLabel(linked.coverage,api.isEnglish());
+  node.textContent=linked?l('원주문 ','Original order ')+linked.id+(partial?' · '+partial:''):l('원주문 찾기','Find original order');
  }
  function launchAt(id,receipt){
   if(!api)return;
@@ -196,7 +196,7 @@ const PhoneOrderUI=(()=>{
    evaluated.add(receipt);
    if(!links.has(receipt)){
     const order=PhoneOrderCore.automaticMatch(cache.returns,cache.orders,receipt,api.getRows(receipt));
-    if(order){links.set(receipt,order.id);automaticLinks.set(receipt,order.reason);paintLaunchers();}
+    if(order){link(receipt,order.id,order.reason);paintLaunchers();}
    }
   }
   labelButton(document.getElementById(id),receipt);
@@ -210,7 +210,7 @@ const PhoneOrderUI=(()=>{
    labelButton(node,node?.dataset.returnReceipt);
   }
  }
- function clearLinks(){links.clear();automaticLinks.clear();evaluated.clear();target=null;searchVersion++;if(api){api.lookup.close();paintLaunchers();}}
+ function clearLinks(){links.clear();evaluated.clear();target=null;searchVersion++;if(api){api.lookup.close();paintLaunchers();}}
  function openLookup(button){
   sync();const id=button.dataset.returnReceipt;if(!id||!api.getRows(id).length)return;
   lookupLauncher=button;target={...context(),id};
@@ -225,8 +225,8 @@ const PhoneOrderUI=(()=>{
   const typed=api.tracking.value,manual={originalTracking:typed,phone:api.phone.value,address:api.address.value};
   const linked=links.get(selection.id);
   api.unlink.hidden=!linked;
-  const auto=({identity:l('고객명·전화번호·배송 주소','customer name, phone and shipping address'),phone:l('전화번호','phone'),tracking:l('원운송장','original tracking'),phoneItems:l('전화번호·상품','phone and items')})[automaticLinks.get(selection.id)];
-  api.linked.textContent=linked?l('연결된 원주문: ','Linked original order: ')+linked+(auto?l(' · '+auto+' 일치로 자동 연결',' · Linked automatically: '+auto+' match'):''):'';
+  const auto=({tracking:l('원운송장','original tracking'),phoneItems:l('전화번호·고객명·상품 수량','phone, customer name and item quantities')})[linked?.reason],partial=PhoneOrderCore.partialReturnLabel(linked?.coverage,api.isEnglish());
+  api.linked.textContent=linked?l('연결된 원주문: ','Linked original order: ')+linked.id+(partial?' · '+partial:'')+(auto?l(' · '+auto+' 일치로 자동 연결',' · Linked automatically: '+auto+' match'):''):'';
   api.result.replaceChildren(el('p',l('찾는 중…','Searching…')));
   let answer;
   try{answer=await PhoneOrderCore.find(cache.returns,cache.orders,selection.id,api.getRows(selection.id),manual);}
@@ -255,7 +255,7 @@ const PhoneOrderUI=(()=>{
     li.append(head,el('p',['tracking','phone','address','customerName'].filter(key=>item.evidence.includes(key)).map(key=>evidence[key]).join(' · ')+(item.total?l(' · 상품 ',' · Items ')+item.matched+' / '+item.total:'')+(item.date?' · '+item.date:'')));
     if(item.items.length)li.append(el('p',item.items.join(' · '),{class:'small'}));
     if(item.conflict||item.contradictsTracking)li.append(el('p',l('일부 정보가 달라요. 원본을 확인해 주세요.','Some details differ. Check the original record.'),{class:'notice'}));
-    pick.onclick=()=>{if(!current())return;links.set(selection.id,item.id);automaticLinks.delete(selection.id);paintLaunchers();api.lookup.close();};
+    pick.onclick=()=>{if(!current())return;link(selection.id,item.id);paintLaunchers();api.lookup.close();};
     list.append(li);
    }
    offset+=30;more.hidden=offset>=answer.candidates.length;
@@ -281,7 +281,7 @@ const PhoneOrderUI=(()=>{
   for(const id of launchers)document.getElementById(id).onclick=e=>openLookup(e.currentTarget);
   document.getElementById('returnOriginalForm').onsubmit=query;
   document.getElementById('returnOriginalClose').onclick=()=>lookup.close();
-  api.unlink.onclick=()=>{if(target&&same(target,context())){links.delete(target.id);automaticLinks.delete(target.id);evaluated.add(target.id);paintLaunchers();lookup.close();}};
+  api.unlink.onclick=()=>{if(target&&same(target,context())){links.delete(target.id);evaluated.add(target.id);paintLaunchers();lookup.close();}};
   lookup.addEventListener('close',()=>{
    target=null;searchVersion++;api.form.reset();result.replaceChildren();api.linked.textContent='';
    if(lookupLauncher?.isConnected&&!lookupLauncher.hidden)lookupLauncher.focus({preventScroll:true});lookupLauncher=null;
@@ -2788,7 +2788,7 @@ $('file').onchange=async e=>{
  catch(error){tx?.abort();dataImportError(error.message);}finally{e.target.value='';mappingBusyUI(false);}
 };
 MappingUI.init((message,tone,announce=false)=>showImportNotice(message,tone,announce));
-PhoneOrderUI.init({getContext:()=>({data:state.data.raw,raw:state.data.raw,batch:state.currentBatch,b2c:isB2C(),receipt:state.receipt,store:JSON.stringify([state.store||'',state.storeSelection||null])}),getRows:rawRows,isEnglish:()=>language==='en',parseDelimited:Engine.parseDelimited,readWorkbook});
+PhoneOrderUI.init({getContext:()=>({data:state.data.raw,raw:state.data.raw,catalog:state.data.sku,batch:state.currentBatch,b2c:isB2C(),receipt:state.receipt,store:JSON.stringify([state.store||'',state.storeSelection||null])}),getRows:rawRows,isEnglish:()=>language==='en',parseDelimited:Engine.parseDelimited,readWorkbook});
 {const button=$('phoneLookupLauncher'),dialog=$('phoneLookupSettings'),open=button.onclick;button.onclick=()=>{closeFileMenu(true);open();};dialog.addEventListener('close',()=>$('fileMenuButton').focus());}
 
 

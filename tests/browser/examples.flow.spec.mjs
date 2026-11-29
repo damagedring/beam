@@ -133,7 +133,7 @@ test('reference-imported Cry Later links the right repeat-customer order by phon
   const original=page.locator('#returnOriginalSearch');
   await expect(original).toHaveText('원주문 CL-OC-0070');
   await original.click();
-  await expect(page.locator('#returnOriginalLinked')).toContainText('전화번호·상품 일치로 자동 연결');
+  await expect(page.locator('#returnOriginalLinked')).toContainText('전화번호·고객명·상품 수량 일치로 자동 연결');
   await expect(page.locator('#returnOriginalDialog')).not.toContainText('555-0101');
   await page.locator('#returnOriginalClose').click();
   await page.getByRole('button', { name: '선택한 주문 검수 시작' }).click();
@@ -375,7 +375,16 @@ for(const automatic of [false,true])test(automatic?'single original order links 
    ['OUT-F2','001299999990','77 Fiction Road Unit 12','01023456789','Fictional Customer','0001234567890','SKU-A','Field jacket'],
    ['OUT-F3','400000012340','88 Fiction Road Unit 5','','Other Customer','0001234567890','SKU-A','Field jacket']]},
  };
- if(automatic)entries.phoneOrders.rows.splice(1,1);
+ if(automatic){
+  // Two different returned products, each counted once, from an original order of four units.
+  entries.raw.rows.push([...entries.raw.rows[0].slice(0,7),'0001234567891','SKU-B','Field top','1','Fictional Store']);
+  entries.phoneOrders.mapping.qty='Shipped Units';
+  entries.phoneOrders.rows.splice(1,1);
+  entries.phoneOrders.rows.forEach(row=>row.push('1'));
+  for(const [code,sku,name] of [['0001234567891','SKU-B','Field top'],['0001234567892','SKU-C','Field coat'],['0001234567893','SKU-D','Field boots']]){
+   entries.phoneOrders.rows.push([...entries.phoneOrders.rows[0].slice(0,5),code,sku,name,'1']);
+  }
+ }
  const file={};
  const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',related='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
  const specs=Object.entries(entries).map(([kind,v],i)=>{
@@ -394,19 +403,26 @@ for(const automatic of [false,true])test(automatic?'single original order links 
  await chooseReference(page,reference,{name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,active:'fixture',profiles:{fixture:{name:'Fixture',file,paste:{}}}}))});
  await expect(reference.getByRole('button',{name:'Fixture'})).toHaveAttribute('aria-current','true');
  await chooseReference(page,reference,{name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:workbook});
- await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 1행');
+ await expect(page.locator('#beamRawAnnounce')).toContainText(automatic?'반품 예정 2행':'반품 예정 1행');
  const search=page.locator('#beamQuery');
  await search.fill('7777-1234-5678');await search.press('Enter');await page.keyboard.press('Enter');
  const action=page.locator('#returnOriginalSearch');
  const dialog=page.locator('#returnOriginalDialog'),results=dialog.locator('#phoneOrderResults');
  if(automatic){
-  await expect(action).toHaveText('원주문 OUT-F1');
+  const partial='원주문 OUT-F1 · 4 EA 중 2 EA 부분반품';
+  await expect(action).toHaveText(partial);
   await action.click();
-  await expect(dialog.locator('#returnOriginalLinked')).toContainText('고객명·전화번호·배송 주소 일치로 자동 연결');
+  await expect(dialog.locator('#returnOriginalLinked')).toContainText('전화번호·고객명·상품 수량 일치로 자동 연결');
   await expect(dialog).not.toContainText('Fictional Customer');
-  await dialog.getByRole('button',{name:'연결 해제',exact:true}).click();
-  await expect(action).toHaveText('원주문 찾기');
+  await page.locator('#returnOriginalClose').click();
   await page.locator('#beamStart').click();
+  await expect(page.locator('#returnOriginalInspect')).toHaveText(partial);
+  await page.locator('#receiptBarcode').click();
+  await expect(page.locator('#returnOriginalBarcode')).toHaveText(partial);
+  await page.locator('#returnOriginalBarcode').click();
+  await dialog.getByRole('button',{name:'연결 해제',exact:true}).click();
+  await expect(page.locator('#returnOriginalBarcode')).toHaveText('원주문 찾기');
+  await page.locator('#receiptBarcodeClose').click();
   await expect(page.locator('#returnOriginalInspect')).toHaveText('원주문 찾기');
   await page.locator('#returnOriginalInspect').click();
   await expect(results.locator('li')).toHaveCount(1);

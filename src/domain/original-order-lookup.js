@@ -1,7 +1,7 @@
 import { trackingExactKey, trackingNumericCore } from './search-keys.js';
 
 export function createOriginalOrderLookup(identifierValue){
- const fields={returns:[['id','반품 오더 식별자',true],['customerName','반품 고객명'],['phone','반품 고객 전화번호'],['address','반품 배송 주소'],['originalTracking','원운송장번호']],orders:[['id','원주문 식별자',true],['customerName','원주문 고객명'],['phone','원주문 고객 전화번호'],['address','원주문 배송 주소'],['originalTracking','출고 운송장번호'],['sku','상품 코드'],['barcode','상품 바코드'],['date','주문일'],['name','상품명']]};
+ const fields={returns:[['id','반품 오더 식별자',true],['customerName','반품 고객명'],['phone','반품 고객 전화번호'],['address','반품 배송 주소'],['originalTracking','원운송장번호']],orders:[['id','원주문 식별자',true],['customerName','원주문 고객명'],['phone','원주문 고객 전화번호'],['address','원주문 배송 주소'],['originalTracking','출고 운송장번호'],['sku','상품 코드'],['barcode','상품 바코드'],['date','주문일'],['name','상품명'],['qty','원주문 출고 수량']]};
  const clean=v=>typeof v==='string'?v.trim():v==null?'':String(v).trim();
  const phoneError='전화번호를 확인하세요. 7~15자리 전체 번호를 입력하거나 원본 Excel 파일을 연결하세요.';
  // On XLSX input use the exact stored value, not its rounded on-screen display.
@@ -33,6 +33,13 @@ export function createOriginalOrderLookup(identifierValue){
   for(const[k,label,required]of defs)if(required&&!Object.hasOwn(out,k))throw Error(label+' 열을 연결하세요.');if(!['phone','address','originalTracking'].some(k=>Object.hasOwn(out,k)))throw Error('전화번호, 배송 주소, 운송장번호 중 하나를 연결하세요.');
   return out;
  }
+ function quantity(value){
+  if(typeof value==='number')return Number.isSafeInteger(value)&&value>=0?value:null;
+  const text=clean(value).normalize('NFKC');
+  if(!/^\+?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.0+)?$/.test(text))return null;
+  const units=Number(text.replace(/,/g,''));
+  return Number.isSafeInteger(units)?units:null;
+ }
  function table(kind,rows,mapping){
   const n=mapping?.headerRow;if(!Number.isInteger(n)||n<0||n>=rows.length)throw Error('열 제목 행을 선택하세요.');const cols=validate(kind,rows[n],mapping.columns),out=[];
   for(let i=n+1;i<rows.length;i++){const row=rows[i];if(!row.some(v=>clean(v)))continue;const id=clean(row[cols.id]);if(!id||id.length>4096||/^[+]?\d+(?:\.\d*)?[eE][+-]?\d*$/.test(id))throw Error((i+1)+'행: 주문 식별자를 확인하세요.');
@@ -41,7 +48,7 @@ export function createOriginalOrderLookup(identifierValue){
    catch(error){throw Error((i+1)+'행: '+error.message);}
    if(!obj&&kind==='returns')continue;
    obj??={id};
-   for(const k of ['sku','barcode','date','name']){const v=Object.hasOwn(cols,k)?clean(row[cols[k]]):'';if(['sku','barcode'].includes(k)&&/^[+]?\d+(?:\.\d*)?[eE][+-]?\d*$/.test(v))throw Error((i+1)+'행: 상품 식별자 지수 표기는 사용할 수 없습니다.');if(v.length>4096)throw Error((i+1)+'행: 조회 정보가 너무 깁니다.');obj[k]=v;}out.push(obj);
+   for(const k of ['sku','barcode','date','name']){const v=Object.hasOwn(cols,k)?clean(row[cols[k]]):'';if(['sku','barcode'].includes(k)&&/^[+]?\d+(?:\.\d*)?[eE][+-]?\d*$/.test(v))throw Error((i+1)+'행: 상품 식별자 지수 표기는 사용할 수 없습니다.');if(v.length>4096)throw Error((i+1)+'행: 조회 정보가 너무 깁니다.');obj[k]=v;}if(kind==='orders')obj.qty=quantity(row[cols.qty]);out.push(obj);
   }return out;
  }
  function customerNameKey(value){
@@ -83,7 +90,7 @@ export function createOriginalOrderLookup(identifierValue){
     if(!tokens.has(key))tokens.set(key,await hash(role,value));
     keys.push([role,tokens.get(key)]);
    }
-   const safe={id:r.id,keys,sku:r.sku||'',barcode:r.barcode||'',date:r.date||'',name:r.name||''};
+   const safe={id:r.id,keys,sku:r.sku||'',barcode:r.barcode||'',date:r.date||'',name:r.name||'',qty:quantity(r.qty)};
    add(byId,r.id,safe);
    // A name verifies a candidate; it cannot generate candidates on its own.
    for(const [role,key]of keys)if(role!==nameRole)add(byKey,key,safe);
@@ -151,14 +158,36 @@ export function createOriginalOrderLookup(identifierValue){
   }
   return clues;
  }
- function itemIndex(rows){
-  const skus=new Set(),barcodes=new Map();
-  for(const {sku,barcode} of rows){
-   if(sku)skus.add(sku);
-   if(barcode)barcodes.set(barcode,(barcodes.get(barcode)||false)||!sku);
+ // Allocate each return unit against one original line identity. A barcode-only
+ // row resolves to a SKU only when that barcode identifies one SKU in both sets.
+ function itemCoverage(original,products){
+  if(!original.length||!products.length)return {status:'unknown'};
+  const owners=new Map();
+  for(const rows of [original,products])for(const {sku,barcode} of rows){
+   if(sku&&barcode)owners.set(barcode,owners.has(barcode)&&owners.get(barcode)!==sku?null:sku);
   }
-  return {known:skus.size>0||barcodes.size>0,matches:({sku,barcode})=>
-   (!!sku&&skus.has(sku))||(!!barcode&&(sku?barcodes.get(barcode)===true:barcodes.has(barcode)))};
+  function totals(rows){
+   const items=new Map();let total=0;
+   for(const {sku,barcode,qty} of rows){
+    const units=quantity(qty);
+    if(units===null)return null;
+    if(units===0)continue;
+    const owner=!sku&&barcode?owners.get(barcode):undefined;
+    const key=sku?'S:'+sku:owner?'S:'+owner:barcode&&owner!==null?'B:'+barcode:null;
+    if(!key||!Number.isSafeInteger(total+=units))return null;
+    items.set(key,(items.get(key)||0)+units);
+   }
+   return {items,total};
+  }
+  const shipped=totals(original),returned=totals(products);
+  if(!shipped||!returned||!returned.total)return {status:'unknown'};
+  for(const [key,units] of returned.items)if((shipped.items.get(key)||0)<units)return {status:'mismatch'};
+  return {status:'match',ordered:shipped.total,returned:returned.total};
+ }
+ function partialReturnLabel(summary,english){
+  if(summary?.status!=='match'||summary.returned>=summary.ordered)return '';
+  return english?'Partial return: '+summary.returned.toLocaleString('en')+' of '+summary.ordered.toLocaleString('en')+' EA':
+   summary.ordered.toLocaleString('ko')+' EA 중 '+summary.returned.toLocaleString('ko')+' EA 부분반품';
  }
  function automaticMatch(returns,orders,receipt,products=[]){
   if(!orders?.byKey.size)return null;
@@ -169,45 +198,36 @@ export function createOriginalOrderLookup(identifierValue){
   const shippingRows=orders.byKey.get(tracking)||[];
   const sameWaybill=new Set(shippingRows.filter(row=>row.keys.find(([role])=>role==='tracking')?.[1]===tracking).map(row=>row.id));
   const phoneOrders=new Set((orders.byKey.get(phone)||[]).map(row=>row.id));
-  const items=products.filter(row=>row.sku||row.barcode);
-  function check(id,{allowTrackingAlias=false,index}={}){
+  function check(id,{allowTrackingAlias=false}={}){
    const rows=orders.byId.get(id)||[],candidate=identity(rows);
-   if([...candidate.values()].some(keys=>keys.size>1)||new Set(rows.map(row=>row.date).filter(Boolean)).size>1)return null;
+   if([...candidate.values()].some(keys=>keys.size>1)||new Set(rows.map(row=>row.date).filter(Boolean)).size>1)return undefined;
    for(const role of [nameRole,'phone','address','tracking']){
     const value=first(role),keys=candidate.get(role);
     if(value&&keys?.size&&!keys.has(value)){
-     if(role!=='tracking'||!allowTrackingAlias||!returnRows.some(row=>row.keys.some(([r,k])=>r==='tracking'&&(orders.byKey.get(k)||[]).some(order=>order.id===id))))return null;
+     if(role!=='tracking'||!allowTrackingAlias||!returnRows.some(row=>row.keys.some(([r,k])=>r==='tracking'&&(orders.byKey.get(k)||[]).some(order=>order.id===id))))return false;
     }
    }
-   const hasCompleteContact=records=>records.some(row=>[nameRole,'phone','address'].every(role=>first(role)&&row.keys.some(([r,key])=>r===role&&key===first(role))));
-   return {id,index:index??itemIndex(rows),triple:hasCompleteContact(returnRows)&&hasCompleteContact(rows)};
+   const sameName=!!first(nameRole)&&candidate.get(nameRole)?.has(first(nameRole));
+   return {id,sameName,coverage:itemCoverage(rows,products)};
   }
   if(sameWaybill.size>1)return null;
   if(sameWaybill.size===1){
-   const id=sameWaybill.values().next().value;
-   const match=check(id);
-   return match?{id,reason:match.triple?'identity':'tracking'}:null;
+   const id=sameWaybill.values().next().value,match=check(id);
+   return match&&match.coverage.status!=='mismatch'?{id,reason:'tracking'}:null;
   }
-  if(phoneOrders.size===1){
-   const id=phoneOrders.values().next().value;
+  if(!first(nameRole))return null;
+  // A phone identifies a customer, not a shipment. Two qualifying baskets,
+  // including exact versus subset, require review. Missing evidence can hide a tie.
+  let idMatched=null;
+  for(const id of phoneOrders){
    const match=check(id,{allowTrackingAlias:true});
-   if(!match||items.length&&match.index.known&&!items.some(match.index.matches))return null;
-   return {id,reason:match.triple?'identity':'phone'};
+   if(match===undefined)return null;
+   if(match===false||match.coverage.status==='mismatch')continue;
+   if(!match.sameName||match.coverage.status==='unknown'||idMatched!==null)return null;
+   idMatched=id;
   }
-  // A repeat customer's phone number identifies the customer, not the order.
-  // Use a unique complete product match only if every competing order has item data.
-  if(phoneOrders.size>1&&items.length){
-   let idMatched=null;
-   for(const id of phoneOrders){
-    const index=itemIndex(orders.byId.get(id)||[]);
-    if(!index.known)return null;
-    if(!items.every(index.matches)||!check(id,{index}))continue;
-    if(idMatched!==null)return null;
-    idMatched=id;
-   }
-   if(idMatched!==null)return {id:idMatched,reason:'phoneItems'};
-  }
+  if(idMatched!==null)return {id:idMatched,reason:'phoneItems'};
   return null;
  }
- return {fields,normalizePhone,excelPhone,validate,table,build,find,contactRecord,automaticMatch};
+ return {fields,normalizePhone,excelPhone,validate,table,build,find,contactRecord,automaticMatch,itemCoverage,partialReturnLabel};
 }

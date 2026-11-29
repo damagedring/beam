@@ -48,7 +48,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | UX-30 | Home opens the enabled workflows, and visiting Settings or Help leaves inspection work intact. |
 | UX-35 | Outbound defaults to Single order; linked assignments appear together in DAS without merging inspection scopes. |
 | UX-36 | Outbound defaults to showing eligible mapped picking locations without changing Returns settings. |
-| UX-37 | Returns links an original order without a click when its original waybill matches uniquely, or when a phone match is unique and the available details do not contradict it. For a shared number, only a unique complete product match with item data for every candidate links automatically. Other candidates stay reviewable; an explicit unlink stays in effect with the loaded data. |
+| UX-37 | Returns links a unique exact original waybill without conflicting evidence, or one order with matching phone and customer name that covers each returned item and quantity. Two qualifying baskets or an unresolved competing order stay reviewable. Linked partial returns show returned EA out of shipped EA on the receipt and inspection. An explicit unlink stays in effect with the loaded data. |
 | UX-38 | The separate landing page opens directly on a viewport-height stage and moves through fictional field records with native scrolling and opens the existing workspace without loading, importing, or recording inspection data. |
 
 ## Print and performance
