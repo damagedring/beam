@@ -285,3 +285,15 @@ test('completion replay rejects an overflowing later case without importing its 
  assert.equal(work.restoreCompletion('outbound',group,'CARTON',scans.slice(0,1)),true);
  assert.equal(work.rows('outbound',group,'CARTON')[0].actual,qty);
 });
+
+test('case editor does not guess between numeric labels and quantities or overlapping labels',async()=>{
+ const {createCartonIndex,splitCaseEditorScan}=await import('../src/domain/carton-verification.js');
+ const group=createCartonIndex(['0001234567890','CASE123','99CASE123'].map((code,i)=>({
+  group:'O',box:'B',sku:'S'+i,barcode:'P'+i,name:'Item '+i,qty:2,caseInput:{code,hint:2},
+ }))).groups.get('O');
+ assert.deepEqual(splitCaseEditorScan(group,'B','40001234567890'),{rescan:true});
+ assert.deepEqual(splitCaseEditorScan(group,'B','499CASE123'),{rescan:true});
+ assert.deepEqual(splitCaseEditorScan(group,'B','4CASE123'),{code:'CASE123',quantity:'4'});
+ assert.equal(splitCaseEditorScan(group,'B','10'),null);
+ assert.equal(splitCaseEditorScan(group,'B','4UNKNOWN'),null);
+});

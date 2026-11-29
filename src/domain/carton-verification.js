@@ -167,6 +167,21 @@ function usableCase(box,code,index){
  const row=index.cases.get(code);
  return row&&code!==box&&!index.barcodes.has(code)&&!index.skus.has(code)&&index.barcodes.get(row.barcode)!==null?row:null;
 }
+// A known nonnumeric case label appended to a quantity is a scan, not a quantity edit.
+export function splitCaseEditorScan(group,box,entry){
+ const rows=group?.boxes.get(box);
+ if(!rows||!entry)return null;
+ const index=scopeIndex(rows);
+ let split=null;
+ for(const code of index.cases.keys()){
+  if(!entry.endsWith(code)||!usableCase(box,code,index))continue;
+  const quantity=entry.slice(0,-code.length);
+  if(quantity&&!cartonCaseUnitCount(quantity))continue;
+  if(split)return {rescan:true};
+  split=/^[0-9]+$/u.test(code)?{rescan:true}:{code,quantity};
+ }
+ return split;
+}
 export function cartonCaseOptions(group,box){
  const rows=group.boxes.get(box);
  if(!rows||!box)return {sizes:[],hints:[],needsSize:false,editable:false};
