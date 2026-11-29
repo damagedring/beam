@@ -12,11 +12,15 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  const work=createCartonWork(),combinedStatus=new Map();
  const markers=attachProgressMarkers(document,isEnglish,progressIcon,{track:'cartonProgressTrack',markers:'cartonProgressMarkers',note:'cartonProgressNote'});
  function writeCoverage(ids,p,options){
-  const [quantity,percent,meter,details]=ids.map($),value=coverageReadout(p,isEnglish(),options);
+  const [quantity,percent,meter,details]=ids.map($),value=coverageReadout(p,isEnglish(),{...options,splitExcess:true});
   quantity.textContent=value.quantity;percent.textContent=value.percent;
   meter.max=100;meter.value=value.fill;meter.dataset.phase=p.phase;
   details.textContent=value.details;
-  meter.setAttribute('aria-valuetext',[value.quantity,value.percent,value.details].filter(Boolean).join(' · '));
+  if(value.excessText){
+   const badge=document.createElement('span');badge.className='carton-excess-badge';badge.textContent=value.excessText;
+   details.prepend(badge);
+  }
+  meter.setAttribute('aria-valuetext',[value.quantity,value.percent,value.excessText,value.details].filter(Boolean).join(' · '));
  }
  function drawOutboundProgress(boxCoverage,rows){
   const {covered,excess,unverified}=work.outboundOrderProgress(group,savedFor(view(),group));

@@ -87,18 +87,19 @@ export function attachProgressMarkers(doc,isEnglish,icon,{track,markers:markerId
 
 
 // Fill tracks expected units covered even when the displayed count exceeds the plan.
-export function coverageReadout(p,english,{unverified=0,locked=false,waiting}={}){
+export function coverageReadout(p,english,{unverified=0,locked=false,waiting,splitExcess=false}={}){
  const l=(ko,en)=>english?en:ko;
  const counts=[l('정상 ','Matched ')+p.covered.toLocaleString()];
  if(p.excess)counts.push(l('초과 ','Excess ')+p.excess.toLocaleString());
  if(unverified)counts.push(l('확인 필요 ','Needs review ')+unverified.toLocaleString());
  const quantity=p.percent===null?'—':counts.join(' + ')+' / '+l('전체 예정 ','Expected ')+p.expected.toLocaleString()+' EA';
+ const excessText=p.excess?p.excess.toLocaleString()+l('개 초과',' excess'):'';
  const details=[
   p.remaining?p.remaining.toLocaleString()+l('개 남음',' remaining'):'',
-  p.excess?p.excess.toLocaleString()+l('개 초과',' excess'):'',
+  splitExcess?'':excessText,
   p.phase==='warning'?l('확인 필요','Review needed'):'',
   p.complete&&waiting!==false?(locked?l('검수 완료','Complete'):l('수량 일치 · 완료 대기','Ready to confirm')):'',
  ].filter(Boolean).join(' · ');
  const percent=p.percent===null?'—':p.percent+'%';
- return {quantity,percent,details,fill:p.expected?Math.min(100,p.covered/p.expected*100):0};
+ return {quantity,percent,details,excessText,fill:p.expected?Math.min(100,p.covered/p.expected*100):0};
 }
