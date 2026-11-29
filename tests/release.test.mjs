@@ -122,3 +122,10 @@ test('landing uses packaged media and links to the unchanged app entry', async (
     assert.equal(bytes.subarray(8, 12).toString(), 'WEBP');
   }
 });
+
+test('the app entry links to the separately packaged About Beam landing', async () => {
+ const home=await read('index.html'),landing=await read('landing/index.html');
+ assert.match(home,/<footer class="beam-about-footer"><a href="\.\/landing\/"[^>]*>About Beam/);
+ assert.doesNotMatch(home,/<meta[^>]+http-equiv="refresh"/i);
+ assert.match(landing,/href="\.\.\/"/);
+});

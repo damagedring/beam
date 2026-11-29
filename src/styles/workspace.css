@@ -2661,7 +2661,7 @@ body>header{padding-inline:9px!important;gap:4px!important}
   html[data-theme] body #beamHome .beam-home-word:not([hidden]){font-size:clamp(36px,10vw,67px)!important}
  }
  @media(prefers-reduced-motion:reduce){#beamHome .beam-home-choices>li{transition:none}}
-
+ #beamHome .beam-about-footer{display:flex;justify-content:center;align-items:center;background:transparent;padding:0;height:auto;color:var(--beam-muted);font:500 12px/1.2 var(--font-display);letter-spacing:.01em} #beamHome .beam-about-footer a{color:inherit;display:inline-flex;align-items:center;gap:.35em;min-height:44px;padding-inline:10px;text-decoration:underline;text-underline-offset:.24em} #beamHome .beam-about-footer a:hover{color:var(--beam-type)}
 }
 @media print{#beamHome,#beamHomeBack{display:none!important}}
 

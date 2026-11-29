@@ -84,3 +84,12 @@ test('UX-20 Inventory disallows a second counting method until its first scan is
   await expect(scan).toBeEnabled();
   await expect(page.locator('#cartonCount')).toContainText('0 / 3');
 });
+
+test('the home footer opens About Beam and the landing returns to the separate app', async ({ beam: page }) => {
+  await expect(page.locator('#beamHome')).toBeVisible();
+  await page.getByRole('link', { name: 'About Beam' }).click();
+  await expect(page).toHaveURL(/\/beam\/landing\/$/);
+  await page.getByRole('link', { name: 'Open Beam' }).click();
+  await expect(page).toHaveURL(/\/beam\/$/);
+  await expect(page.locator('#beamHome')).toBeVisible();
+});
