@@ -288,18 +288,23 @@ test('completion replay rejects an overflowing later case without importing its 
  assert.equal(work.rows('outbound',group,'CARTON')[0].actual,qty);
 });
 
-test('case editor recovers a recognized burst but does not guess numeric or overlapping labels',async()=>{
- const {createCartonIndex,splitCaseEditorScan}=await import('../src/domain/carton-verification.js');
- const group=createCartonIndex(['0001234567890','CASE123','99CASE123'].map((code,i)=>({
-  group:'O',box:'B',sku:'S'+i,barcode:'P'+i,name:'Item '+i,qty:2,caseInput:{code,hint:2},
- }))).groups.get('O');
- assert.deepEqual(splitCaseEditorScan(group,'B','40001234567890'),{rescan:true});
- assert.deepEqual(splitCaseEditorScan(group,'B','40001234567890','0001234567890'),{code:'0001234567890',quantity:'4'});
- assert.deepEqual(splitCaseEditorScan(group,'B','0001234567890','0001234567890'),{rescan:true});
- assert.deepEqual(splitCaseEditorScan(group,'B','499CASE123'),{rescan:true});
- assert.deepEqual(splitCaseEditorScan(group,'B','4CASE123'),{code:'CASE123',quantity:'4'});
- assert.equal(splitCaseEditorScan(group,'B','10'),null);
- assert.deepEqual(splitCaseEditorScan(group,'B','4P1'),{code:'P1',quantity:'4'});
- assert.deepEqual(splitCaseEditorScan(group,'B','4S1'),{code:'S1',quantity:'4'});
- assert.equal(splitCaseEditorScan(group,'B','4UNKNOWN'),null);
+test('correcting one FULL entry recalculates counts, excess, and replay without changing other events',()=>{
+ const index=createCartonIndex(['B','OTHER'].map(box=>({group:'ORDER',box,sku:'SKU',barcode:'ITEM',name:'Example',qty:12,verification:{unit:'case',unitsPerCase:6,caseBarcode:'CASE'}})));
+ const group=index.groups.get('ORDER'),work=createCartonWork();
+ work.connect('outbound','demo',index);
+ for(const [box,at] of [['B',10],['OTHER',20],['B',30]])assert.equal(work.scan('outbound',group,box,'ITEM',at,'case'),'accepted');
+ const before=work.completionSnapshot('outbound',group,'B');
+ assert.equal(work.reviseCaseUnits(group,'B',before[0].id,8),true);
+ assert.deepEqual(work.scopeProgress('outbound',group,'B'),{covered:12,excess:2,unverified:0});
+ assert.deepEqual(work.outboundOrderProgress(group),{covered:18,excess:2,unverified:0});
+ assert.deepEqual(work.completionSnapshot('outbound',group,'B'),[{...before[0],caseUnitsOverride:8},before[1]]);
+ assert.equal(work.outboundOverages(group,'B')[0].at,30);
+ const fresh=createCartonWork();fresh.connect('outbound','demo',index);
+ assert.equal(fresh.restoreCompletion('outbound',group,'B',work.completionSnapshot('outbound',group,'B')),true);
+ assert.equal(fresh.rows('outbound',group,'B')[0].actual,14);
+ assert.equal(fresh.reviseCaseUnits(group,'B',before[0].id,4),false);
+ assert.equal(work.reviseCaseUnits(group,'B',before[0].id,4),true);
+ assert.deepEqual(work.outboundOrderProgress(group),{covered:16,excess:0,unverified:0});
+ assert.equal(work.undo('outbound',group,'B'),true);
+ assert.equal(work.rows('outbound',group,'B')[0].actual,4);
 });

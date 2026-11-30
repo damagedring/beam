@@ -137,6 +137,26 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     if (!current.events.length && !current.done.size && !current.reviewed.size) sources.get(mode).jobs.delete(group.id);
     return true;
   }
+  function reviseCaseUnits(group, box, id, quantity) {
+    const mode = 'outbound', current = job(mode, group), active = scope(mode, group, box);
+    const target = active?.events.find(event => event.id === id);
+    if (!target || target.unit !== 'case' || locked(mode, group, box) || !Number.isSafeInteger(quantity) || quantity < 1) return false;
+    if (target.qty === quantity) return true;
+    const total = totalProgress(current.progress) - target.qty + quantity;
+    const skuTotal = (current.totals.counts.get(target.key) || 0) - target.qty + quantity;
+    if (!Number.isSafeInteger(total) || !Number.isSafeInteger(skuTotal)) return false;
+    const snapshot = completionSnapshot(mode, group, box).map(event => event.id === id ? { ...event, caseUnitsOverride: quantity } : event);
+    const replay = replayCompletion(mode, group, box, snapshot);
+    if (!replay) return false;
+    addProgress(current.progress, active.progress, -1);
+    addProgress(current.progress, replay.progress);
+    for (const event of active.events) tally(current.totals, event, -1);
+    for (const event of replay.events) tally(current.totals, event, 1);
+    const replacement = new Map(replay.events.map(event => [event.id, event]));
+    current.events = current.events.map(event => event.box === box ? replacement.get(event.id) : event);
+    current.scopes.set(box, replay.scopes.get(box));
+    return true;
+  }
   function completionSnapshot(mode, group, box) {
     return scope(mode, group, box)?.events.map(({ id, value, at, unit, caseUnitsOverride }) => ({ id, value, at, unit, ...(caseUnitsOverride === undefined ? {} : {caseUnitsOverride}) })) || [];
   }
@@ -182,7 +202,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return progress;
   }
   return {
-    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, completionSnapshot, restoreCompletion, clearSavedCompletions, outboundOrderProgress,
+    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, completionSnapshot, restoreCompletion, clearSavedCompletions, outboundOrderProgress,
     reference: mode => sources.get(mode)?.reference,
     hasJobs: mode => !!sources.get(mode)?.jobs.size,
     hasScans: () => [...sources.values()].some(source => [...source.jobs.values()].some(work => work.events.some(event => !work.done.has(event.box) && !work.reviewed.has(event.box)))),

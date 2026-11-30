@@ -167,23 +167,6 @@ function usableCase(box,code,index){
  const row=index.cases.get(code);
  return row&&code!==box&&!index.barcodes.has(code)&&!index.skus.has(code)&&index.barcodes.get(row.barcode)!==null?row:null;
 }
-// Recover only an unambiguous barcode or SKU appended to a checked quantity.
-export function splitCaseEditorScan(group,box,entry,burst){
- const rows=group?.boxes.get(box);
- if(!rows||!entry)return null;
- const index=scopeIndex(rows);
- let split=null;
- for(const code of new Set([...index.cases.keys(),...index.barcodes.keys(),...index.skus.keys(),box].filter(Boolean))){
-  if(!entry.endsWith(code))continue;
-  const quantity=entry.slice(0,-code.length);
-  if(quantity&&!cartonCaseUnitCount(quantity))continue;
-  if(split)return {rescan:true};
-  const match=matchCartonScan(group,box,code,0,'case',cartonCaseUnitCount(quantity)??undefined);
-  const recoverable=!/^[0-9]+$/u.test(code)||burst===code;
-  split=match.key&&recoverable?{code,quantity}:{rescan:true};
- }
- return split;
-}
 function verifiedProductCase(row,box,index){
  if(row?.verification?.unit!=='case'||index.barcodes.get(row.barcode)===null)return false;
  const label=row.caseInput?.code||row.verification.caseBarcode;

@@ -295,7 +295,8 @@ test('Cry Later Help guides piece, full-case, and unmapped carton scans', async 
   await expect(count).toContainText('정상 0 / 전체 예정 10');
   await fullCase.click();
   await enterScan(field, 'CLB00101');
-  await expect(count).toContainText('정상 0 / 전체 예정 10');
+  await expect(count).toContainText('정상 10 / 전체 예정 10');
+  await page.locator('#cartonUndo').click();
   await enterScan(field, 'CLCASE00110');
   await expect(count).toContainText('정상 10 / 전체 예정 10');
   await expect(orderTotal).toContainText('정상 12 / 전체 예정 17');
