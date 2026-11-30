@@ -361,3 +361,29 @@ test('a planned piece line uses its catalog pack in FULL without changing the re
  const ambiguous=createCartonIndex(lines,{productCatalog:[...catalog,{sku:'SOFT-BLK-M',unitsPerCase:8}]});
  assert.deepEqual(cartonCaseSizes(ambiguous.groups.get('ORDER'),'BOX'),[]);
 });
+
+test('outbound drafts reproject their original quantity and product without guessing across refreshed RAW',()=>{
+ const source=(qty,barcode,sku='STYLE-BLK-M')=>createCartonIndex([
+  {group:'ORDER',box:'LABEL',sku,barcode,name:'Coat',qty,verification:{unit:'case',unitsPerCase:qty}},
+ ]);
+ const work=createCartonWork(()=>100,()=> 'event'),before=source(6,'OLD');
+ const first=before.groups.get('ORDER');
+ work.connect('outbound','before',before);
+ assert.equal(work.scan('outbound',first,'LABEL','OLD',100,'case'),'accepted');
+ const draft=work.draftSnapshot(first,'LABEL');
+ const newer=source(12,'NEW'),target=newer.groups.get('ORDER');
+ work.connect('outbound','after',newer,true);
+ assert.equal(work.restoreDraft(target,'LABEL',draft),true);
+ assert.deepEqual(work.scopeProgress('outbound',target,'LABEL'),{covered:6,excess:0,unverified:0});
+ assert.equal(work.latest('outbound',target,'LABEL').at,100);
+ assert.equal(work.latest('outbound',target,'LABEL').value,'OLD');
+ assert.equal(work.locked('outbound',target,'LABEL'),false);
+ assert.equal(work.reviseCaseUnits(target,'LABEL','event',4),true);
+ assert.equal(work.scopeProgress('outbound',target,'LABEL').covered,4);
+ const replacement=source(12,'OLD','OTHER-SKU'),other=replacement.groups.get('ORDER');
+ work.connect('outbound','replacement',replacement,true);
+ assert.equal(work.restoreDraft(other,'LABEL',work.draftSnapshot(target,'LABEL')),true);
+ assert.deepEqual(work.scopeProgress('outbound',other,'LABEL'),{covered:0,excess:0,unverified:4});
+ assert.equal(work.innerBoxCounts(other,'LABEL').full,1);
+ assert.equal(work.rows('outbound',other,'LABEL')[0].actual,0);
+});

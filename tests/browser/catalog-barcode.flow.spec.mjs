@@ -133,6 +133,8 @@ test('order demand labels incomplete picking across cartons, not carton inspecti
   await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
   await expect(orderDetails).toContainText('피킹 미완료 자료');
   await expect(page.locator('#cartonCount')).toContainText('정상 0 / 전체 예정 40');
+  await enterScan(page.locator('#cartonScan'),barcode);
+  await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 40');
 
   await page.getByRole('button',{name:'Settings'}).click();
   await page.locator('#dataLauncher').click();
@@ -140,7 +142,11 @@ test('order demand labels incomplete picking across cartons, not carton inspecti
   await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 1행');
   await page.locator('#beamHomeBack').click();
   await openCartons(page,'Outbound');
-  await chooseOutboundCarton(page,'OUT-DEMO','DEMO-B');
+  await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
+  await expect(orderDetails).not.toContainText('피킹 미완료 자료');
+  await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 40');
+  await page.locator('#cartonBack').click();
+  await page.locator('.outbound-carton[title="DEMO-B"]').click();
   await expect(orderDetails).not.toContainText('피킹 미완료 자료');
   await expect(page.locator('#cartonCount')).toContainText('정상 0 / 전체 예정 60');
 
@@ -152,4 +158,58 @@ test('order demand labels incomplete picking across cartons, not carton inspecti
   await openCartons(page,'Outbound');
   await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
   await expect(orderDetails).toContainText('피킹 미완료 자료');
+});
+
+
+test('an unfinished carton reopens without RAW and uses updated quantities on reconnect',async({beam:page})=>{
+  const [profile]=references();
+  const source=qty=>{
+    const sheets=referenceSheets();
+    sheets[2].rows[0][5]=String(qty);
+    return references(sheets)[1];
+  };
+  const openReference=async()=>{
+    await page.getByRole('button',{name:'Settings'}).click();
+    await page.locator('#dataLauncher').click();
+    return page.getByRole('dialog',{name:'기준 데이터'});
+  };
+  const upload=async(ref,file)=>{
+    const chooser=page.waitForEvent('filechooser');
+    await ref.getByRole('button',{name:'RAW 또는 프로필 불러오기'}).click();
+    await (await chooser).setFiles(file);
+  };
+  let ref=await openReference();
+  page.once('dialog',d=>d.accept());
+  await upload(ref,profile);
+  await expect(ref.getByRole('button',{name:'Catalog fixture'})).toHaveAttribute('aria-current','true');
+  await upload(ref,source(3));
+  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 1행');
+  await page.locator('#beamHomeBack').click();
+  await openCartons(page,'Outbound');
+  await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
+  const count=page.locator('#cartonCount');
+  await enterScan(page.locator('#cartonScan'),barcode);
+  await expect(count).toContainText('정상 1 / 전체 예정 3');
+  await expect.poll(()=>page.evaluate(async()=>{
+    const {createIndexedRecoveryStore}=await import(new URL('platform/indexed-recovery.js',document.baseURI));
+    return createIndexedRecoveryStore(undefined,'beam-outbound-drafts').hasDraft();
+  })).toBe(true);
+  await page.reload();
+  await openCartons(page,'Outbound');
+  await page.locator('#outboundDrafts summary').click();
+  await page.getByRole('button',{name:'DEMO-A',exact:true}).click();
+  await expect(count).toContainText('정상 1 / 전체 예정 3');
+  await expect(page.locator('#cartonScan')).toBeEnabled();
+  await page.locator('#beamHomeBack').click();
+  ref=await openReference();
+  await upload(ref,source(5));
+  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 1행');
+  await page.locator('#beamHomeBack').click();
+  await openCartons(page,'Outbound');
+  await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
+  await expect(count).toContainText('정상 1 / 전체 예정 5');
+  await expect(page.locator('#cartonHistory [data-result]')).toHaveCount(1);
+  await page.locator('#cartonBack').click();
+  await page.locator('.outbound-carton[title="DEMO-B"]').click();
+  await expect(count).toContainText('정상 0 / 전체 예정 10');
 });

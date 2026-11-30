@@ -146,6 +146,12 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  }
  async function checkCompletion(s){
   try{
+   if(s.mode==='outbound'){
+    await loadDrafts();
+    if(statusCheck!==s||!matchesSelection(s))return;
+    const draft=drafts.get(s.group.id,s.box);
+    if(draft&&!work.latest(s.mode,s.group,s.box)&&work.restoreDraft(s.group,s.box,draft))checkpoint(s.group,s.box);
+   }
    const result=await readSelection(s);
    if(!result||statusCheck!==s||!matchesSelection(s))return;
    const {scope,record,summaries,issue}=result;

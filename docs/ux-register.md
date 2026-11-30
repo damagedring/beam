@@ -27,7 +27,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | UX-14 | Accepted, excess and unknown scans have their respective sounds, and scans still record when audio is unavailable. |
 | UX-15 | Returns offers recovery only for matching reference and customer lookup data, and a newer draft takes precedence over a stale tab’s write. |
 | UX-16 | Returns restores valid drafts and compatible saved work and keeps the active session usable if browser storage fails. |
-| UX-17 | Outbound and Inventory keep separate work when switching workflows within a tab, and completed carton inspections can be reopened after reconnecting the exact same workbook and interpretation for the active local run. |
+| UX-17 | Outbound and Inventory keep separate work when switching workflows within a tab, and completed carton inspections can be reopened after reconnecting the exact same workbook and interpretation for the active local run. An unfinished outbound carton resumes from the browser’s saved picking data without reimporting the workbook. When a refreshed export has the same unambiguous order and carton, its new planned quantities appear while recorded scan counts, identifiers, timestamps and grouping remain. |
 
 ## Workflow and presentation
 
