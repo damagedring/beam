@@ -100,6 +100,12 @@ export function createBrowserRecovery(api){
   if(timer===null)timer=setTimeout(()=>void flush(),delay);
  }
  async function recover(){
+  const shown=display.draft;
+  if(scoped&&!acting&&shown&&(inflight||current&&!still(current.context))){
+   if(inflight)await inflight;
+   if(current&&!still(current.context))await flush();
+   if(display.draft?.revision!==shown.revision)return false;
+  }
   const active=current,draft=active?.draft,started=version;
   if(inflight||acting||!validity(draft)||!still(active.context))return false;
   acting=true;
