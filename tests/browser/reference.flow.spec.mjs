@@ -338,6 +338,8 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
       ['Order ID','Carton Label ID','Product Barcode','SKU','Product Name','Picked Units','Destination Store','Verification Unit','Units per Case','Case Barcode'],
       ['CASE-ORDER','CASE-CARTON','0001234567890','SKU-A','Fictional article','10','Gamma Annex','CASE','','CASE-10'],
       ['CASE-ORDER','CONFLICT-CARTON','0001234567890','SKU-A','Fictional article','10','Gamma Annex','CASE','1','CASE-5'],
+      ['CASE-ORDER','MIXED-CARTON','0001234567890','SKU-A','Fictional article','4','Gamma Annex','CASE','1','CASE-4-A'],
+      ['CASE-ORDER','MIXED-CARTON','SKU-B-CODE','SKU-B','Second article','4','Gamma Annex','EACH','',''],
     ],
     catalog:[
       ['Product Barcode','SKU','Product Name','Units per Case'],
@@ -387,6 +389,8 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await expect(full).toHaveAttribute('aria-pressed','true');
   await expect(scan).toBeFocused();
   await enterScan(scan,'0001234567890');
+  await expect(count).toContainText('정상 4 / 전체 예정 10');
+  await page.locator('#cartonUndo').click();
   await expect(count).toContainText('정상 0 / 전체 예정 10');
   await enterScan(scan,'CASE-5');
   await expect(count).toContainText('정상 4 / 전체 예정 10');
@@ -396,7 +400,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await expect(count).toContainText('정상 10 / 전체 예정 10');
   await page.locator('#cartonUndo').click();
   await expect(count).toContainText('정상 4 / 전체 예정 10');
-  await enterScan(scan,'CASE-5');
+  await enterScan(scan,'0001234567890');
   await page.locator('#cartonFinish').click();
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
   await page.setViewportSize({width:1440,height:900});
@@ -461,6 +465,20 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await expect(settingsButton).toBeFocused();
   await expect(page.locator('#cartonCount')).toContainText('정상 10 / 전체 예정 10');
   expect(await readDatabases()).toEqual({ expired: null, saved: false, recovery: 'fixture' });
+  await page.locator('#cartonBack').click();
+  await page.locator('.outbound-carton[title="MIXED-CARTON"]').click();
+  await units.fill('4');
+  await units.press('Enter');
+  await enterScan(scan,'0001234567890');
+  await expect(count).toContainText('정상 4 / 전체 예정 8');
+  // A different item must not silently inherit the first item's override.
+  await enterScan(scan,'SKU-B-CODE');
+  await expect(count).toContainText('정상 4 / 전체 예정 8');
+  await page.locator('#cartonCaseUnitsApply').click();
+  await enterScan(scan,'SKU-B-CODE');
+  await expect(count).toContainText('정상 8 / 전체 예정 8');
+  await expect(page.locator('#cartonLastDetail')).toContainText('FULL +4 EA');
+
 });
 
 function invalidPickingWorkbook({pickingName="Picking Results",picking,catalog}={}) {

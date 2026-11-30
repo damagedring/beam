@@ -601,7 +601,8 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    warn(l('박스당 수량을 적용한 뒤 스캔해 주세요. 검수 수량은 그대로예요.','Apply the units per case, then scan. Counts are unchanged.'));
    return;
   }
-  if(field.value!==appliedCaseUnits)caseOverrideKey='';
+  // Apply starts a new pick, even when the next SKU has the same case quantity.
+  caseOverrideKey='';
   appliedCaseUnits=field.value;clearScanner();warn('');renderScanMode(true);
   if(scanUnit==='each'&&!$('cartonScanCase').disabled)$('cartonScanCase').click();
   focusStage('cartonScan');
