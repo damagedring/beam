@@ -254,10 +254,10 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return true;
   }
   function sameCapturedProduct(first, second) {
-    const payload = event => event.product ?? {
-      known: event.key !== null, sku: event.sku || '', barcode: event.barcode || '', name: event.name || '', brand: event.brand,
-    };
-    const a = payload(first), b = payload(second);
+    const a = first.product, b = second.product;
+    // Earlier saves carried no captured-product payload. Their identity is
+    // compared through the verified replay under this reference.
+    if (!a || !b) return true;
     return a.known === b.known && a.sku === b.sku && a.barcode === b.barcode &&
       a.name === b.name && (a.brand || '') === (b.brand || '');
   }

@@ -195,3 +195,15 @@ test('legacy and versioned draft rows accept the explicit ambiguous brand value'
   assert.equal(decodeOutboundDraft(entry, 'workspace', entry.key)?.rows[0].brand, null);
   assert.equal(decodeOutboundDraft(legacy, 'workspace', entry.key)?.rows[0].brand, null);
 });
+
+test('a display-only brand refresh can still reconcile a legacy completion without product metadata', () => {
+  const first = build({brand:'Old brand'}), refreshed = build({brand:'New brand'});
+  const work = createCartonWork(() => captured.at, () => captured.id);
+  work.connect('outbound', 'fixture', first);
+  work.scan('outbound', groupFor(first), box, captured.value, captured.at, 'case', 2);
+  const saved = work.completionSnapshot('outbound', groupFor(first), box);
+  const draft = work.draftSnapshot(groupFor(first), box);
+  work.connect('outbound', 'fixture', refreshed);
+  assert(work.restoreDraft(groupFor(refreshed), box, draft));
+  assert(work.matchesCompletion('outbound', groupFor(refreshed), box, saved));
+});
