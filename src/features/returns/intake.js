@@ -1,17 +1,20 @@
 import { intakeWaybill, makeIntakeCatalog, makeIntakePlan } from './intake-model.js';
-import { createIntakeStore } from './intake-store.js';
 
-export function attachReturnIntake({ document, isEnglish, scope, findWaybills, lookupRows, focus, refreshLookup, allowed, isVisible }) {
+export function attachReturnIntake({ store, document, isEnglish, scope, findWaybills, lookupRows, focus, refreshLookup, allowed, isVisible }) {
   const $ = id => document.getElementById(id);
   const modes = $('returnIntakeModes'), lookup = $('returnLookupMode'), toggle = $('returnIntakeMode');
   const search = $('returnAsnLookup'), panel = $('returnIntake'), form = $('returnIntakeForm'), field = $('returnIntakeScan');
   const title = $('returnIntakeTarget'), notice = $('returnIntakeNotice'), progress = $('returnIntakeProgress'), cancel = $('returnIntakeCancel');
   const history = $('returnIntakeHistory'), filter = $('returnIntakeFilter'), log = $('returnIntakeLog');
   const referenceTip = $('returnIntakeReference');
-  const store = createIntakeStore(), l = (ko, en) => isEnglish() ? en : ko;
+  const l = (ko, en) => isEnglish() ? en : ko;
   let enabled = false, b2c = false, active = null, busy = false, composing = false;
   let lastContext = null, loadedCatalog = null, catalog = null, records = [], loadVersion = 0, status = '';
   const current = () => enabled && b2c && isVisible();
+  const matchesContext = context => {
+    const latest = scope();
+    return lastContext === context && latest.raw === context.raw && latest.catalog === context.catalog && latest.profile === context.profile;
+  };
   const node = (tag, text) => { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; return el; };
 
   function formatTime({ at, timezone }) {
@@ -64,7 +67,7 @@ export function attachReturnIntake({ document, isEnglish, scope, findWaybills, l
     if (!next) return false;
     const nextContext = scope();
     if (lastContext && (lastContext.raw !== nextContext.raw || lastContext.catalog !== nextContext.catalog || lastContext.profile !== nextContext.profile)) {
-      active = null; field.value = ''; status = 'changed'; records = []; renderHistory();
+      active = null; field.value = ''; status = 'changed'; records = []; loadVersion++; renderHistory();
     }
     if (!lastContext || lastContext.raw !== nextContext.raw || lastContext.catalog !== nextContext.catalog || lastContext.profile !== nextContext.profile) lastContext = nextContext;
     render();
@@ -97,14 +100,15 @@ export function attachReturnIntake({ document, isEnglish, scope, findWaybills, l
       const plan = makeIntakePlan(id, intakeWaybill(source), rows, catalog);
       if (plan.status !== 'ready') return plan.status;
       const previous = await store.read(modeContext.profile, plan);
-      if (lastContext !== modeContext) return;
+      if (!matchesContext(modeContext)) return;
       if (previous && previous.signature !== plan.signature) return 'revised';
       if (previous?.recorded === plan.expected) return 'duplicate';
       active = { ...plan, label: source, recorded: previous?.recorded || 0 };
       return '';
     }
-    const result = await store.append(modeContext.profile, active, value);
-    if (lastContext !== modeContext) return;
+    const target = active;
+    const result = await store.append(modeContext.profile, target, value);
+    if (!matchesContext(modeContext) || active !== target) return;
     if (result.status === 'complete') { active = null; return 'duplicate'; }
     if (result.status === 'changed') { active = null; return 'revised'; }
     if (result.status !== 'recorded') return result.status;
@@ -127,7 +131,7 @@ export function attachReturnIntake({ document, isEnglish, scope, findWaybills, l
     try {
       const response = await scan(value, capture);
       if (response !== undefined) status = status === 'busy' ? response === 'done' ? 'doneBusy' : status : response;
-    } catch { status = 'storage'; }
+    } catch { if (matchesContext(capture)) status = 'storage'; }
     finally {
       busy = false;
       if (current()) {
@@ -155,10 +159,10 @@ export function attachReturnIntake({ document, isEnglish, scope, findWaybills, l
       detail.append(label);
       detail.addEventListener('toggle', async () => {
         if (!detail.open || detail.childNodes.length > 1 || !lastContext) return;
-        const activeProfile = lastContext.profile, list = node('ol'); detail.append(list);
+        const context = lastContext, activeProfile = context.profile, list = node('ol'); detail.append(list);
         try {
           const events = await store.events(activeProfile, record);
-          if (!detail.isConnected) return;
+          if (!detail.isConnected || !current() || !matchesContext(context)) return;
           let visible = 0;
           const more = node('button', l('이전 스캔 더 보기', 'Show older scans')); more.type = 'button';
           const add = () => {
@@ -168,7 +172,9 @@ export function attachReturnIntake({ document, isEnglish, scope, findWaybills, l
             visible += 100; more.hidden = visible >= events.length;
           };
           more.onclick = add; detail.append(more); add();
-        } catch { list.replaceChildren(node('li', l('이력을 열지 못했어요.', 'Could not open the scan history.'))); }
+        } catch {
+          if (detail.isConnected && current() && matchesContext(context)) list.replaceChildren(node('li', l('이력을 열지 못했어요.', 'Could not open the scan history.')));
+        }
       });
       log.append(detail);
     }
@@ -177,13 +183,13 @@ export function attachReturnIntake({ document, isEnglish, scope, findWaybills, l
 
   async function refreshHistory() {
     if (!current() || !history.open || !lastContext) return;
-    const version = ++loadVersion, profile = lastContext.profile;
+    const version = ++loadVersion, context = lastContext, profile = context.profile;
     try {
       const rows = await store.list(profile);
-      if (version !== loadVersion || profile !== lastContext?.profile) return;
+      if (version !== loadVersion || !current() || !matchesContext(context)) return;
       records = rows; renderHistory();
     } catch {
-      if (version === loadVersion) log.replaceChildren(node('p', l('이 기기의 입고 기록을 열지 못했어요.', 'Could not open intake records on this device.')));
+      if (version === loadVersion && current() && matchesContext(context)) log.replaceChildren(node('p', l('이 기기의 입고 기록을 열지 못했어요.', 'Could not open intake records on this device.')));
     }
   }
 

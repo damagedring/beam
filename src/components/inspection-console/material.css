@@ -1,0 +1,29 @@
+/* Inspection glass: neutral outer material, recessed scanner, dark scan ledger.
+   The sampled phosphor colors carry information, never the window chrome. */
+@media screen and (forced-colors:none){
+ html[data-theme] .inspection-console{
+
+  --scan-well:#151515;--scan-well-active:#1c1c1c;--scan-text:#f5f5f5;--scan-hint:#bcbcbc;
+  --recent-surface:#f4f4f4;--recent-sticky:#eaeaea;
+  --term-bg:#f4f4f4;--term-ink:#272727;--term-dim:#505050;--term-head:#00000005;
+
+  --console-blend:linear-gradient(148deg,#fafafae8,#eeeeeee8);
+  --console-cast:#1717171a;--console-inset:#fff9;
+ }
+ html[data-theme=dark] .inspection-console{
+  --recent-surface:#222222;--recent-sticky:#2a2a2a;
+  --term-bg:#252525;--term-head:#ffffff09;--term-ink:#efefef;--term-dim:#bdbdbd;
+  --term-rule:#ffffff19;--term-edge:#ffffff2d;--term-select:#ffffff14;--term-side:#ffffff12;
+  --console-sticky-head:#2b2b2b;--console-go:#dedede;--console-go-ink:#171717;
+  --console-blend:linear-gradient(148deg,#353535e8,#242424eb);
+  --console-inset:#fff2;--console-cast:#0006;
+ }
+
+ /* Workbench chrome is neutral in both workflows; hue belongs to the result states. */
+ html[data-theme] .inspection-console .inspection-workbench{
+  --tui-edge:var(--term-edge);--tui-rule:var(--term-rule);--tui-head:var(--recent-sticky);
+  --tui-surface:var(--recent-surface);--tui-dim:var(--term-dim);--tui-code:var(--term-ink);
+  --tui-focus:var(--term-ink);--tui-selected:color-mix(in srgb,var(--term-ink) 7%,var(--recent-surface));
+  --sheet-line:var(--term-rule);color:var(--term-ink);
+ }
+}

@@ -1,0 +1,113 @@
+/* AFTERIMAGE: sampled identity, milk-glass controls, and distinct operational states. */
+@media screen and (forced-colors:none){
+ html[data-theme]{
+  --brand-blue:#666;--brand-readable:#666;
+  --beam-action:var(--brand-blue);--beam-action-ink:#fff;
+  --beam-selection:var(--brand-blue);--beam-selection-ink:#fff;
+  --beam-signature:#e9efff;--beam-focus:var(--brand-readable);--signature-ink:var(--brand-readable);
+  --beam-key-haze:#66684;--beam-key-soft:#66632;
+  --action-glass:linear-gradient(153deg,#ffffffbd,#ffffff38);
+  --action-glass-on:linear-gradient(153deg,#ffffffec,#ffffff75);
+  --action-edge:#ffffffa6;--action-sheen:#ffffffbe;--action-depth:#372e4216;
+
+
+
+
+
+
+
+
+  --term-focus:var(--brand-readable);
+ }
+ html[data-theme=dark]{
+  --brand-readable:#a1baff;--beam-signature:#283550;
+  --beam-key-haze:#7fa6ff8a;--beam-key-soft:#7fa6ff3b;
+  --action-glass:linear-gradient(153deg,#ffffff16,#ffffff04);
+  --action-glass-on:linear-gradient(153deg,#ffffff26,#ffffff0e);
+  --action-edge:#ffffff22;--action-sheen:#ffffff1c;--action-depth:#0004;
+ }
+ /* The brand mark stays the source blue in both themes. */
+ html[data-theme] body>header .beam-header-nav>button#workSidebarToggle{
+  display:inline-grid;place-items:center;color:var(--brand-blue)!important;
+  background:transparent!important;border:0!important;box-shadow:none;
+  border-radius:999px!important;
+ }
+ #workSidebarToggle svg{width:25px;height:26px;overflow:visible;flex:none}
+ html[data-theme] #workSidebarToggle svg>path{fill:currentColor}
+ @media(max-width:420px){#workSidebarToggle svg{width:21px;height:23px}}
+ /* Neutral frosted controls. Metric buttons are interactive readouts, not actions. */
+ html[data-theme] body button:not(:is(.beam-receipt,.metric,#workSidebarToggle,#beamHomeBack,.order-switch-tab,.inspection-sheet-tab,.receipt-option,.store-option,.beam-job-btn,[data-beam-mode])):not([hidden]){
+  --button-finish:var(--action-glass);--button-ink:var(--beam-type);
+  background:var(--button-finish)!important;color:var(--button-ink)!important;
+  border-color:var(--action-edge)!important;
+  box-shadow:inset 0 1px 0 var(--action-sheen),0 1px 4px var(--action-depth);
+  backdrop-filter:blur(12px);
+ }
+ html[data-theme] body button:not(:is(.beam-receipt,.metric,#workSidebarToggle,#beamHomeBack,.order-switch-tab,.inspection-sheet-tab,.receipt-option,.store-option,.beam-job-btn,[data-beam-mode])):not([hidden]):hover:not(:disabled){
+  --button-finish:var(--action-glass-on);
+ }
+ html[data-theme] body button:is(.primary,#beamStart,#beamConnect,#confirmInspection,#confirmDifferenceAccept,#copyConfirmation,#asnShareDialog #print):not(:disabled),
+ html[data-theme] body>header .beam-modes button[aria-pressed=true],
+ html[data-theme] body button:is(#searchB2B,#searchB2C)[aria-pressed=true],
+ html[data-theme] body button#availabilityToggle[aria-checked=true],
+ html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .scan #scanform #scanbutton:not(:disabled){
+  --button-finish:var(--brand-blue);
+  --button-ink:#fff;
+  background:var(--brand-blue)!important;color:#fff!important;
+  border-color:transparent!important;backdrop-filter:none;
+  box-shadow:inset 0 1px 0 #ffffff33;
+ }
+ html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .scan #scanform :is(#undo,#scanbutton:disabled),
+ html[data-theme] body #sheetWorkspace #beamTerminal .inspection-workbench :is(#activityMinimize,#activityExpand),
+ html[data-theme] body #sheetWorkspace #beamTerminal .output-tools #reset:not(:disabled),
+ html[data-theme] body #sheetWorkspace #orderWorkspace #activeOrderSheet :is(#activeOrderInfo,#receiptToggle,#receiptBarcode,#asnShare),
+ html[data-theme] body #sheetWorkspace #orderWorkspace #activeOrderSheet #confirmInspection:disabled,
+ html[data-theme] body #beamSearch #beamStart:disabled,
+ html[data-theme] body>header .beam-identity>#beamBack{
+  background:var(--button-finish,var(--action-glass))!important;
+  color:var(--button-ink,var(--beam-type))!important;
+  border-color:var(--action-edge)!important;
+ }
+ html[data-theme] body>header :is(.beam-modes,.header-availability){
+  background:transparent;border-color:transparent;
+ }
+ html[data-theme=light] #beamSearch :is(#beamQuery,#beamSku){
+  background:#ffffff91!important;backdrop-filter:blur(16px);
+  box-shadow:inset 0 1px #fff9,0 2px 12px #4a495313;
+ }
+ html[data-theme] #orderWorkspace .asn-tab-mark[data-outcome=difference]{background:var(--lemon-fill);color:var(--lemon-ink)}
+ html[data-theme] body :is(progress,[role=progressbar]){accent-color:var(--info-ink)}
+ html[data-theme] body #beamRawProgress::-webkit-progress-value{background:var(--info-ink)}
+ @media(prefers-reduced-transparency:reduce){
+  html[data-theme=light]{--action-glass:#f6f5f3;--action-glass-on:#fff}
+  html[data-theme=dark]{--action-glass:#282828;--action-glass-on:#353535}
+  html[data-theme] body button{backdrop-filter:none!important}
+  html[data-theme=light] #beamSearch :is(#beamQuery,#beamSku){background:#f9f8f6!important;backdrop-filter:none}
+ }
+}
+#workSidebarToggle svg{shape-rendering:geometricPrecision}
+@media screen and (forced-colors:none){
+ html[data-theme] body>header .beam-modes button[data-beam-mode][aria-pressed=false]{
+  background:var(--action-glass)!important;color:var(--beam-type)!important;
+  box-shadow:inset 0 1px 0 var(--action-sheen);backdrop-filter:blur(12px);
+ }
+ html[data-theme] body>header .beam-modes button[data-beam-mode][aria-pressed=true]:not([hidden]),
+ html[data-theme] body button#availabilityToggle[aria-checked=true]:not([hidden]){
+  background:var(--brand-blue)!important;color:#fff!important;border-color:transparent!important;
+ }
+ html[data-theme] body #beamRawProgress{accent-color:var(--info-ink)}
+ html[data-theme] body #beamRawProgress::-webkit-progress-value{background:var(--info-ink)}
+ html[data-theme] body #beamRawProgress::-moz-progress-bar{background:var(--info-ink)}
+}
+
+/* v1.54: no wallpaper or moving light, only the launch canvas. */
+@media screen and (forced-colors:none){
+ html[data-theme=light]{--beam-home-canvas:#fff}
+ html[data-theme=dark]{--beam-home-canvas:#000}
+ html[data-theme] body[data-beam-view=search]{background:var(--beam-home-canvas)!important}
+ html[data-theme] body[data-beam-view=search]>header,
+ html[data-theme] body[data-beam-view=search]>#beamSearch{background:none!important}
+ html[data-theme] body[data-beam-view=search]::before,
+ html[data-theme] body[data-beam-view=search] #beamSearch::before,
+ html[data-theme] body[data-beam-view=search] #beamSearch .beam-stage::after{display:none!important}
+}

@@ -1,0 +1,55 @@
+export function createReturnsNavigation({ $, document, navigation, beam, beamL, beamResetSelection, beamView, getState, isImportBusy,
+ rawRows, uiIndex, returnProgressMarkers, closeFileMenu, endQuestPeek, closeOrderInfo,
+ closeDiscrepancyPreview, closeReceiptList, closeStoreList, workHasEntries, switchWorkTab,
+ switchOrderTab, setSearchMode, assignReceipt, notice, focusBeamInput }) {
+function beamKnownJobs(){return [...(getState().workSheets||[]),getState()].sort((a,b)=>a.workNumber-b.workNumber);}
+function beamKnownAsns(work){
+ return [...new Set([work.receipt,...(work.orderTabs||[]),...(work.scans||[]).map(e=>e.receipt),...(work.confirmations||[]).map(e=>e.receipt)].filter(id=>id&&rawRows(id).length&&uiIndex().modeSets[work.searchMode==='b2c'?'b2c':'b2b'].has(id)))];
+}
+function beamNewSearch(reset=false){
+ beamResetSelection();
+ if(reset){beam.query='';beam.sku='';$('beamQuery').value='';$('beamSku').value='';}
+ beamView(true,true);
+}
+
+function beamInspectionEscape(e){
+ if(e.key!=='Escape'||!navigation.isInspection()||isImportBusy()||e.defaultPrevented||e.repeat||
+    e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||
+    document.querySelector('dialog[open]')||e.target?.tagName==='SELECT')return;
+ e.preventDefault();e.stopPropagation();
+ // Consume the nearest open layer before leaving the work screen.
+ if(returnProgressMarkers.dismiss())return;
+ if(!$('fileMenuPanel').hidden){closeFileMenu(true);return;}
+ if(!$('questPeek').hidden){endQuestPeek();return;}
+ if(!$('orderInfoPopover').hidden){closeOrderInfo(true);return;}
+ if(!$('discrepancyPopover').classList.contains('hidden')){closeDiscrepancyPreview(true);return;}
+ if(!$('receiptList').classList.contains('hidden')){closeReceiptList();return;}
+ if(!$('storeList').classList.contains('hidden')){closeStoreList();return;}
+ beamNewSearch();
+}
+
+function beamEnter(){
+ const id=beam.candidate,mode=beam.mode,rows=rawRows(id);
+ if($('beamStart').disabled||isImportBusy()||!rows.length||!uiIndex().modeSets[mode].has(id))return;
+ const matching=beamKnownJobs().filter(w=>(w.searchMode||'b2b')===mode&&beamKnownAsns(w).includes(id));
+ const job=matching.find(w=>w===getState())||matching.at(-1);
+ const blank=!workHasEntries()&&!getState().receipt&&!getState().receiptLocked&&!(getState().orderTabs||[]).length;
+ if(!job&&!blank&&(getState().workSheets||[]).length>=49){$('beamSearchStatus').textContent=beamL('작업 50개 한도에 도달했어요. 기존 작업을 열어 주세요.','The 50-work limit was reached. Open an existing work.');return;}
+ beamView(false,true);
+ if(job){
+  if(job!==getState()&&!switchWorkTab(job.currentBatch)){beamView(true);return;}
+  if(getState().receipt!==id&&!switchOrderTab(id)){notice(beamL('검수 대상 고정을 먼저 해제해 주세요.','Unlock the current order first.'),'warning');return;}
+ }else{
+  if(!blank&&!switchWorkTab('',true)){beamView(true);return;}
+  if(!setSearchMode(mode)){beamView(true);return;}
+  if(mode==='b2b'){
+   const r=rows[0],name=r.seller||r.company||'';
+   getState().store=name;getState().storeSelection={name,company:r.company||'',address:r.address||''};
+  }
+  if(!assignReceipt(id)){beamView(true);return;}
+ }
+ focusBeamInput('barcode','overviewStatus');
+}
+
+return {beamKnownJobs,beamKnownAsns,beamNewSearch,beamInspectionEscape,enterInspection:beamEnter};
+}

@@ -1,0 +1,25 @@
+<dialog id="allocationDialog" aria-labelledby="allocationTitle">
+<div class="dialog-heading">
+<h2 id="allocationTitle">입력 ASN 배정</h2>
+<button id="allocationClose" type="button" aria-label="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<p id="allocationProduct">
+</p>
+<p id="allocationGuidance"></p>
+<div id="allocationCandidates">
+</div>
+<p id="allocationError" role="alert">
+</p>
+<button id="allocationKeep" type="button" hidden>현재 ASN에 그대로 두기</button>
+<button id="allocationReport" type="button" hidden>현재 ASN 차이 보고</button>
+</dialog>
+<dialog id="newWorkDialog" aria-labelledby="newWorkTitle">
+<div class="dialog-heading">
+<h2 id="newWorkTitle">새 작업 시작</h2>
+<button id="newWorkClose" type="button" aria-label="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<p>현재 시트의 입력은 그대로 두고, 새 작업 시트를 비어 있는 상태로 엽니다.</p>
+<p>파일에 보관하려면 먼저 작업파일을 저장하세요.</p>
+<button id="saveBeforeNewWork" type="button">작업파일 저장</button>
+<button id="startNewWork" class="primary" type="button">새 작업 시트 열기</button>
+</dialog>

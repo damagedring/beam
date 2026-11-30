@@ -1,0 +1,125 @@
+/* beam · semantic vocabulary from the editable Figma foundations. */
+@media screen and (forced-colors:none){
+ :root,html[data-theme="light"]{
+  --beam-canvas:#FFFFFF;--beam-paper:#FFFFFF;--beam-stock:#F3F3F1;--beam-type:#181918;--beam-muted:#595851;--beam-rule:#D9D7D1;
+  --beam-action:#191918;--beam-action-ink:#FFFFFF;--beam-signature:#D7FEFF;--beam-focus:#5B858C;
+  --beam-terminal-fill:#F8FCFC;--beam-terminal-head:#F0F7F8;--beam-terminal-rule:#D9E4E7;
+  --beam-radius-paper:17px;--beam-radius-pill:999px;--beam-control-height:44px;--beam-receipt-width:206px;--beam-receipt-paper-height:310px;
+  --beam-reel-ms:440ms;--beam-view-ms:470ms;--beam-space-3:12px;--beam-space-4:16px;--beam-space-6:24px;
+ }
+ html[data-theme="dark"]{
+  --beam-canvas:#161D20;--beam-paper:#1F292D;--beam-stock:#2F3A3E;--beam-type:#F6F7F6;--beam-muted:#BCC8C9;--beam-rule:#485A61;
+  --beam-action:#D7FEFF;--beam-action-ink:#192D31;--beam-focus:#D7FEFF;
+  --beam-terminal-fill:#0F1A1C;--beam-terminal-head:#142427;--beam-terminal-rule:#293F44;
+ }
+ html[data-theme] #beamSearch{background:var(--beam-canvas)}
+ html[data-theme] body:has(>#beamSearch:not([hidden])),
+ html[data-theme] body:has(>#beamSearch:not([hidden]))>header{--beam-sheet:var(--beam-canvas)}
+ html[data-theme] body>header{min-height:62px}
+ #beamStartArea{margin-top:18px}
+ #beamStart{min-height:var(--beam-control-height);color:var(--beam-action-ink)!important;background:var(--beam-action)!important;font-size:13px;font-weight:700}
+ #beamSearch{padding-top:0}
+ #beamSearch .beam-find{display:grid;width:min(100%,350px);grid-template-columns:minmax(0,1fr);gap:var(--beam-space-3)}
+ #beamSearch .beam-modes{grid-column:1/-1;gap:4px;margin:0}
+ #beamSearch .beam-modes button{min-width:56px;min-height:28px;border:1px solid transparent!important}
+ #beamSearch .beam-modes button[aria-pressed="true"]{background:var(--beam-signature)!important;color:#245C63!important;border-color:transparent!important}
+ #beamSearch :is(#beamQuery,#beamSku){
+  height:var(--beam-control-height);border-radius:var(--beam-radius-pill)!important;
+  background:var(--beam-paper)!important;border-color:var(--beam-rule)!important;font-size:13px;
+ }
+
+ #beamSearch .beam-input svg{top:12px;left:13px}
+ #beamSearch .beam-narrow{display:block}
+ #beamNarrow[hidden]{display:none!important}
+ #beamNarrow>label{position:absolute;width:1px;height:1px;margin:-1px;clip-path:inset(50%);overflow:hidden}
+ #beamSearchStatus{margin-top:12px;min-height:22px}
+ .beam-stage .beam-receipt[data-center="true"]{width:var(--beam-receipt-width);height:389px;top:54%;gap:10px}
+ .beam-center-meta{min-height:68px;padding:9px 11px}
+ .beam-center-paper{
+  height:var(--beam-receipt-paper-height);border-color:var(--beam-rule);color:var(--beam-type);
+  border-radius:var(--beam-radius-paper);background:var(--beam-paper);box-shadow:0 7px 25px #1111100e;
+  padding:14px 11px 12px;
+ }
+ .beam-center-paper .beam-headline{margin-top:6px;margin-bottom:14px}
+ .beam-stage .beam-receipt:not([data-center="true"]){width:clamp(103px,9.1vw,126px);height:202px;background:var(--beam-stock)!important;border-color:var(--beam-rule)!important;color:var(--beam-type)!important}
+ .beam-stage .beam-receipt:not([data-center="true"])[data-form="1"]{height:215px}
+ .beam-stage .beam-receipt:not([data-center="true"])[data-form="3"]{height:224px}
+ .beam-stage :is(.beam-stamp,.beam-track){color:var(--beam-muted)}
+ .beam-stage .beam-receipt{transition-duration:var(--beam-reel-ms),.23s,.24s,.24s}
+ #sheetWorkspace.beam-entering{animation-duration:var(--beam-view-ms)}
+ #beamSearch .beam-stage,#beamSearch[data-has-receipts="true"]:has(.beam-empty:not([hidden])) .beam-stage{--beam-step:clamp(104px,11.4vw,206px);height:455px;min-height:455px}
+ #beamSearch[data-has-receipts="false"]:has(.beam-empty:not([hidden])) .beam-stage{height:0;min-height:0}
+ #beamSearch .beam-empty{background:var(--beam-canvas)}
+ html[data-theme] body:has(>#sheetWorkspace:not([hidden])),
+ html[data-theme] body:has(>#sheetWorkspace:not([hidden]))>header{background:var(--beam-canvas)!important}
+ #sheetWorkspace,#inspectionOrderSurface>.layout{background:var(--beam-canvas)!important;border:0!important}
+ #sheetWorkspace{width:100%;max-width:1490px;margin:10px auto 24px}
+ #sheetWorkspace #orderInspectionPanel,#sheetWorkspace #orderWorkspace{padding-inline:clamp(16px,2.1vw,32px)}
+ #sheetWorkspace #orderWorkspace :is(#activeOrderSheet,.order-sheet){
+  border-radius:var(--beam-radius-pill)!important;border:1px solid var(--beam-rule)!important;
+  background:var(--beam-terminal-head)!important;
+ }
+ #sheetWorkspace #orderWorkspace #activeOrderSheet .receipt-entry{background:transparent!important}
+ #sheetWorkspace #orderWorkspace #activeOrderSheet.is-order-active{border-color:var(--beam-focus)!important}
+ #sheetWorkspace #orderWorkspace .order-sheet{overflow:hidden}
+ #beamSidebar,#dataDialog,#confirmDifferenceDialog,#asnShareDialog{background:var(--beam-paper);color:var(--beam-type)}
+ #dataDialog,#confirmDifferenceDialog,#asnShareDialog{border-radius:var(--beam-radius-paper)}
+ @media(min-width:761px){
+  #beamSearch:has(#beamNarrow:not([hidden])) .beam-find{width:min(100%,536px);grid-template-columns:minmax(0,350px) minmax(0,174px)}
+ }
+ @media(max-width:650px){
+  #beamSearch{padding-inline:20px}
+  #beamSearch .beam-find{width:100%}
+  #beamSearch .beam-narrow input{width:min(174px,100%)}
+  #beamSearch .beam-stage,#beamSearch[data-has-receipts="true"]:has(.beam-empty:not([hidden])) .beam-stage{--beam-step:clamp(110px,36vw,151px);height:441px;min-height:441px}
+  .beam-stage .beam-receipt[data-center="true"]{top:54%;width:min(var(--beam-receipt-width),60vw)}
+ }
+ @media(prefers-reduced-motion:reduce){#sheetWorkspace.beam-entering,.beam-stage .beam-receipt{animation-duration:0ms!important;transition-duration:0ms!important}}
+}
+/* Dark mode: neutral value steps; explicit alerts retain semantic color. */
+@media screen and (forced-colors:none){
+ html[data-theme="dark"]{
+  --beam-canvas:#101010;--beam-sheet:#101010;--beam-paper:#1C1C1C;--beam-stock:#262626;
+  --beam-type:#F2F2F2;--beam-muted:#B7B7B7;--beam-rule:#262626;--beam-focus:#E0E0E0;
+  --beam-action:#EBEBEB;--beam-action-ink:#151515;--beam-interactive-fill:#303030;--beam-interactive-ink:#F2F2F2;
+  --beam-terminal-fill:#181818;--beam-terminal-head:#242424;--beam-terminal-rule:#292929;
+  --paper:var(--beam-canvas);--surface-canvas:var(--beam-canvas);--surface-panel:var(--beam-paper);
+  --surface-raised:#242424;--surface-input:#262626;--ink:var(--beam-type);--muted:var(--beam-muted);--line:var(--beam-rule);
+  --signature-ink:#E5E5E5;--signature-edge:var(--beam-focus);
+
+ }
+ html[data-theme="dark"] #beamSearch .beam-modes button[aria-pressed="true"]{
+  background:var(--beam-interactive-fill)!important;color:var(--beam-interactive-ink)!important;border-color:transparent!important;
+ }
+ html[data-theme="dark"] #beamStart:not(:disabled){
+  background:var(--beam-action)!important;color:var(--beam-action-ink)!important;
+ }
+ html[data-theme="dark"] button.primary,
+ html[data-theme="dark"] #orderWorkspace #confirmInspection:not(:disabled){
+  background:var(--beam-action)!important;color:var(--beam-action-ink)!important;border-color:transparent!important;
+ }
+ html[data-theme="dark"] #orderWorkspace .asn-tab-mark:not([data-outcome="difference"]){background:var(--complete-bg);color:var(--complete-ink)}
+ html[data-theme="dark"] #beamSearch :is(#beamQuery,#beamSku){
+  background:#222222!important;border-color:transparent!important;color:var(--beam-type);
+ }
+ html[data-theme="dark"] #beamSearch .beam-receipt:not([data-center="true"]){
+  background:#262626!important;border-color:transparent!important;box-shadow:none!important;
+ }
+ html[data-theme="dark"] .beam-center-paper{
+  border-color:transparent;background:var(--beam-paper);box-shadow:none;color:var(--beam-type);
+ }
+ html[data-theme="dark"] #sheetWorkspace #orderWorkspace :is(#activeOrderSheet,.order-sheet,#activeOrderSheet.is-order-active){
+  border-color:transparent!important;box-shadow:none!important;
+ }
+ html[data-theme="dark"] #sheetWorkspace #orderWorkspace #activeOrderSheet.is-order-active{background:#303030!important}
+ html[data-theme="dark"] #beamSearch[data-rail="true"] .beam-stage::before{opacity:.72}
+ html[data-theme="dark"] :is(#beamSidebar,#dataDialog,#confirmDifferenceDialog,#asnShareDialog,#receiptBarcodeDialog,#activityDialog,#helpDialog){
+  background:var(--beam-paper);color:var(--beam-type);border-color:transparent;
+ }
+
+}
+@media screen and (forced-colors:none){
+ html[data-theme="dark"] #orderWorkspace #confirmInspection:disabled{
+  background:#262626!important;color:#A2A2A2!important;opacity:1;border-color:transparent!important;
+ }
+}

@@ -1,0 +1,97 @@
+<section id="beamSearch" aria-labelledby="beamSearchTitle" tabindex="-1" hidden inert>
+ <h1 id="beamSearchTitle" class="beam-sr" data-ko="반품 주문 검색" data-en="Return order search">반품 주문 검색</h1>
+ <div id="returnIntakeModes" class="beam-modes" role="group" aria-label="B2C Returns" hidden>
+  <button id="returnLookupMode" type="button" aria-controls="returnAsnLookup" aria-pressed="true" data-ko="ASN 조회" data-en="ASN lookup">ASN 조회</button>
+  <button id="returnIntakeMode" type="button" aria-controls="returnIntake" aria-pressed="false" data-ko="입고내역 기록" data-en="Intake log">입고내역 기록</button>
+ </div>
+ <section id="returnIntake" tabindex="-1" aria-labelledby="returnIntakeTarget" hidden inert>
+  <form id="returnIntakeForm">
+   <label id="returnIntakeTarget" for="returnIntakeScan">반송장번호 스캔</label>
+   <div>
+    <input id="returnIntakeScan" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go" maxlength="4096" aria-describedby="returnIntakeProgress returnIntakeNotice">
+    <button type="submit" data-ko="기록" data-en="Record">기록</button>
+   </div>
+  </form>
+  <p id="returnIntakeProgress" hidden></p>
+  <p id="returnIntakeNotice" role="status" aria-live="polite"></p>
+  <button id="returnIntakeCancel" type="button" data-ko="이 반송장 나가기" data-en="Leave this waybill" hidden>이 반송장 나가기</button>
+  <details id="returnIntakeHistory">
+   <summary data-ko="입고 기록 보기" data-en="View intake records">입고 기록 보기</summary>
+   <label class="beam-sr" for="returnIntakeFilter" data-ko="반송장 또는 ASN 검색" data-en="Search waybill or ASN">반송장 또는 ASN 검색</label>
+   <input id="returnIntakeFilter" type="search" autocomplete="off" spellcheck="false" placeholder="반송장 / ASN">
+   <small id="returnIntakeReference"></small>
+   <div id="returnIntakeLog"></div>
+  </details>
+ </section>
+ <div id="returnAsnLookup">
+ <div class="beam-find-fold" id="beamFindFold">
+<div class="beam-find-clip">
+<div class="beam-find">
+
+  <div class="beam-input">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-search"/></svg>
+<label class="beam-sr" id="beamQueryLabel" for="beamQuery">매장명 / 반송장번호 / 외부 주문 ID</label>
+<input id="beamQuery" type="search" spellcheck="false" autocomplete="off" enterkeyhint="search" placeholder="매장명 / 반송장번호 / 외부 주문 ID" aria-describedby="beamSearchStatus">
+</div>
+  <div class="beam-narrow" id="beamNarrow" hidden>
+<label for="beamSku" data-ko="SKU 또는 반송장번호로 좁히기" data-en="Narrow by SKU or return tracking">SKU 또는 반송장번호로 좁히기</label>
+<input id="beamSku" type="search" autocomplete="off" autocapitalize="off" enterkeyhint="search" spellcheck="false" placeholder="SKU / 반송장번호" aria-describedby="beamSearchStatus">
+</div>
+ </div>
+</div>
+</div>
+ <div id="beamRawAnnounce" class="beam-sr" role="status" aria-live="polite">
+</div>
+ <div id="beamRawStatus" class="beam-raw-status" hidden>
+<p id="beamRawMessage" class="beam-notice-source" aria-hidden="true">
+</p>
+<progress id="beamRawProgress" aria-label="통합 RAW 불러오기" max="100">
+</progress>
+<small id="beamRawCount" aria-hidden="true">
+</small>
+</div>
+ <div class="beam-selection-line">
+<button type="button" id="beamEditSearch" hidden>
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-search"/></svg>
+<span>
+</span>
+</button>
+<p id="beamSearchStatus" role="status" aria-live="polite">
+</p>
+</div>
+ <div class="beam-stage" id="beamStage" role="group" aria-label="반품 주문 후보">
+<button type="button" id="beamFolderReceiptOpen" hidden aria-label="영수증 펼쳐보기" aria-haspopup="dialog" aria-controls="beamFolderReceiptDialog">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-expand"/></svg>
+</button>
+</div>
+ <div class="beam-empty" id="beamEmpty" hidden>
+<strong id="beamEmptyTitle">
+</strong>
+<p id="beamEmptyText">
+</p>
+<button id="beamConnect" type="button" data-ko="기준 자료 불러오기" data-en="Load reference data">기준 자료 불러오기</button>
+</div>
+ <div class="beam-start-area" id="beamStartArea" hidden>
+  <button id="beamStart" type="button">
+<span>검수 시작</span>
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-diagonal"/></svg>
+</button>
+  <button id="returnOriginalSearch" class="return-original-link" type="button" aria-haspopup="dialog" aria-controls="returnOriginalDialog" hidden>원주문 찾기</button>
+  <div id="beamFolderActions" hidden>
+  <div class="beam-folder-pager">
+  <button type="button" id="beamFolderPeekPrev" aria-label="폴더 안 이전 영수증" data-ko-label="폴더 안 이전 영수증" data-en-label="Previous receipt in folder"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-arrow-left"/></svg></button>
+  <span id="beamFolderPage" role="status" aria-atomic="true"></span>
+  <button type="button" id="beamFolderPeekNext" aria-label="폴더 안 다음 영수증" data-ko-label="폴더 안 다음 영수증" data-en-label="Next receipt in folder"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-arrow-right"/></svg></button>
+  </div>
+  </div>
+  <div id="beamBrowse" hidden>
+<button id="beamPrev" type="button" aria-label="이전 ASN"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-arrow-left"/></svg></button>
+<span id="beamPage">
+</span>
+<button id="beamNext" type="button" aria-label="다음 ASN"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-arrow-right"/></svg></button>
+</div>
+ </div>
+<p id="beamRailLabel" hidden>
+</p>
+ </div>
+</section>

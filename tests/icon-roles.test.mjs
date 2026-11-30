@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
-import {runInNewContext} from 'node:vm';
+import {activityCellState} from '../src/features/returns/activity-view.js';
 
 const read=(name)=>readFile(new URL('../dist/'+name,import.meta.url),'utf8');
 test('the functional icon family is local, complete and keeps control semantics',async()=>{
- const [html,js]=await Promise.all(['index.html','app.js'].map(read));
+ const [html,js,activity,completion]=await Promise.all(['index.html','app.js','features/returns/activity-view.js','features/returns/completion.js'].map(read));
  const definitions=[...html.matchAll(/<symbol id="beam-glyph-([\w-]+)" viewBox="0 0 24 24">/g)].map(m=>m[1]);
  assert.ok(definitions.length>=24);
  assert.equal(new Set(definitions).size,definitions.length);
@@ -13,7 +13,7 @@ test('the functional icon family is local, complete and keeps control semantics'
  const directRoles=[...html.matchAll(/<use\b[^>]*href="#beam-glyph-([\w-]+)"\/>/g)].map(m=>m[1]);
  assert.ok(directRoles.length>=35);
  for(const role of directRoles)assert.ok(roles.has(role),role);
- for(const role of [...js.matchAll(/beamIcon\('([\w-]+)'\)/g)].map(m=>m[1]))assert.ok(roles.has(role),role);
+ for(const role of [...(js+activity+completion).matchAll(/beamIcon\('([\w-]+)'\)/g)].map(m=>m[1]))assert.ok(roles.has(role),role);
  const button=(id)=>html.match(new RegExp('<button\\b[^>]*id="'+id+'"[^>]*>[\\s\\S]*?<\\/button>'))?.[0]??'';
  for(const id of ['workSidebarToggle','beamBack','theme','fileMenuButton','beamPrev','beamNext','receiptBarcode','receiptToggle','activeOrderInfo','asnShare','asnPrevious','asnNext','undo','activityMinimize','activityExpand','dataClose','addRaw']){
   assert.match(button(id),/aria-label="[^"]+"/,id);
@@ -23,16 +23,15 @@ test('the functional icon family is local, complete and keeps control semantics'
  assert.match(button('availabilityToggle'),/<span lang="en">Location<\/span>/);
  assert.match(button('availabilityToggle'),/beam-glyph-eye-open.*beam-glyph-eye-closed/);
  assert.match(button('theme'),/beam-glyph-moon.*beam-glyph-sun/);
- assert.match(js,/class="status-symbol.*beamIcon\('warning'\)/);
+ assert.match(activity,/class="status-symbol.*beamIcon\('warning'\)/);
  assert.match(js,/beamIcon\(collapsed\?'add':'minus'\)/);
- assert.match(js,/role="img" aria-label="'\+label[^\n]+beamIcon\('check'\)/);
+ assert.match(completion,/role="img" aria-label="'\+label[^\n]+beamIcon\('check'\)/);
 });
 
 
 test('one accepted scan gets a check without claiming that expected quantities match',async()=>{
- const src=await read('app.js');
- const logic=src.slice(src.indexOf('function activityCellState('),src.indexOf('function syncAvailabilitySetting('));
- const state=runInNewContext(logic+'\nactivityCellState',{language:'en',tr:x=>x});
+ const src=await readFile(new URL('../src/features/returns/activity-view.js',import.meta.url),'utf8');
+ const state=(event,ledger)=>activityCellState(event,ledger,'en',x=>x);
  assert.equal(state({scanOutcome:'accepted',status:'부족',expected:6,actual:1},true).kind,'accepted');
  assert.equal(state({scanOutcome:'accepted',status:'부족',expected:6,actual:1},true).symbol,'✓');
  assert.equal(state({status:'부족',expected:6,actual:1}).kind,'progress');

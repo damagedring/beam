@@ -1,0 +1,28 @@
+/* A separate native button floats over the centered paper, never inside a folder button. */
+@media screen{
+ html[data-theme] body #beamStage #beamFolderReceiptOpen:not([hidden]){
+  position:absolute;z-index:15;top:var(--receipt-action-y,70%);left:var(--receipt-action-x,50%);
+  transform:translate(-50%,-50%);display:grid;place-items:center;
+  inline-size:44px;block-size:44px;min-inline-size:44px;min-block-size:44px;margin:0;padding:0!important;
+  background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;
+  color:#252525!important;opacity:0;pointer-events:none;transition:opacity .16s ease-out;
+ }
+ #beamStage #beamFolderReceiptOpen .beam-ui-icon{
+  box-sizing:content-box;width:13px;height:13px;padding:5px;border-radius:7px;
+  background:#fffffff0;box-shadow:0 1px 6px #0002;
+ }
+ html[data-theme] body #beamStage:has(.beam-receipt[data-center=true][data-folder=true]:focus-visible) #beamFolderReceiptOpen:not([hidden]),
+ html[data-theme] body #beamStage #beamFolderReceiptOpen:not([hidden]):focus-visible{
+  opacity:1;pointer-events:auto;
+ }
+ @media (hover:hover) and (pointer:fine){
+  html[data-theme] body #beamStage:has(.beam-receipt[data-center=true][data-folder=true]:hover) #beamFolderReceiptOpen:not([hidden]),
+  html[data-theme] body #beamStage #beamFolderReceiptOpen:not([hidden]):hover{opacity:1;pointer-events:auto}
+ }
+ @media (hover:none), (pointer:coarse){
+  html[data-theme] body #beamStage #beamFolderReceiptOpen:not([hidden]){opacity:1;pointer-events:auto}
+ }
+ html[data-theme] body #beamStage[data-dragging=true] #beamFolderReceiptOpen:not([hidden]){opacity:0;pointer-events:none}
+ @media (prefers-reduced-motion:reduce){html[data-theme] body #beamStage #beamFolderReceiptOpen:not([hidden]){transition:none}}
+ @media (forced-colors:active){#beamStage #beamFolderReceiptOpen .beam-ui-icon{color:ButtonText;background:ButtonFace;border:1px solid ButtonText}}
+}

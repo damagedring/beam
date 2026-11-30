@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
+import {consoleStyles, readStyleGroup, workspaceStyles} from '../tools/source-assets.mjs';
 import {coverageReadout} from '../src/components/inspection-progress/view.js';
+import {attachReturnsAllocation} from '../src/features/returns/allocation.js';
 
-const css=await readFile(new URL('../src/styles/workspace.css',import.meta.url),'utf8');
-const consoleCss=await readFile(new URL('../src/features/returns/console.css',import.meta.url),'utf8');
+const sourceBytes=path=>readFile(new URL('../src/'+path,import.meta.url));
+const css=(await readStyleGroup(sourceBytes,workspaceStyles)).toString('utf8');
+const consoleCss=(await readStyleGroup(sourceBytes,consoleStyles)).toString('utf8');
 const palette=await readFile(new URL('../src/styles/tokens/status.css',import.meta.url),'utf8');
 const styles=consoleCss.slice(consoleCss.indexOf('/* Inspection glass: neutral outer material'));
 const readToken=(name,source=styles)=>source.match(new RegExp('--'+name+':(#[0-9a-f]{6})(?:;|\\s)'))?.[1];
@@ -47,9 +50,7 @@ test('screen information colors are sourced from the shared palette, including t
 });
 
 test('last scan shows a visible quantity, with shortage, equality or surplus spelled out',async()=>{
- const src=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
- const fn=src.slice(src.indexOf('function lastScannedCountLabel('),src.indexOf('function drawLastScanned('));
- const label=runInNewContext(fn+'\nlastScannedCountLabel');
+ const { lastScannedCountLabel:label }=await import('../src/features/returns/last-scan.js');
  assert.equal(label(1,6,false).quantity,'1 / 6 EA');
  assert.equal(label(1,6,false).detail,'5개 남음');
  assert.equal(label(6,6,false).detail,'수량 일치');
@@ -77,7 +78,7 @@ test('folder captions wrap long store names without trimming them',()=>{
 
 
 test('order identity, order actions and both inspection tables are inside the same sheet surface',async()=>{
- const html=await readFile(new URL('../src/index.html',import.meta.url),'utf8');
+ const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const sheet=html.slice(html.indexOf('<section id="inspectionOrderSurface"'),html.indexOf('<div id="orderSummarySource"'));
  for(const id of ['orderWorkspace','currentAsnActions','beamWorkName','overviewTracking','scanActivitySection','results']){
   assert.match(sheet,new RegExp('id="'+id+'"'));
@@ -88,9 +89,7 @@ test('order identity, order actions and both inspection tables are inside the sa
  assert.match(rail,/\.inspection-sheet\{[\s\S]*?background:var\(--sheet-paper\)/);
 });
 
-test('switching inspection orders never regenerates a second action header',async()=>{
- const src=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
- const workspace=src.slice(src.indexOf('function drawOrderWorkspace()'),src.indexOf('function hasOtherAsnCandidate('));
+test('switching inspection orders never regenerates a second action header',()=>{
  const orders=new Map([['i-1',[{seller:'Test store'}]],['i-2',[{seller:'Test store'}]]]);
  const nodes=new Map();
  const $=id=>{
@@ -98,10 +97,12 @@ test('switching inspection orders never regenerates a second action header',asyn
   return nodes.get(id);
  };
  const state={data:{},orderTabs:['i-1','i-2'],currentBatch:'b',scans:[{batch:'b',receipt:'i-1'}],pending:[],receipt:'i-1'};
- const ctx={$,state,language:'en',lastBarcode:'',selectedWorkStoreKey:()=>'s',Engine:{getIndex:()=>({rawByReceipt:orders})},
-  workReceiptGate:()=>id=>orders.has(id),workAllowsReceipt:id=>orders.has(id),isB2C:()=>false,asnStoreKey:()=>'s',
-  uiIndex:()=>({orderSearch:new Map()}),receiptDisplay:id=>'Ext-'+id,completionMark:()=>'',esc:String,changed(){},focusBeamInput:id=>$(id).focus()};
- const api=runInNewContext(workspace+'\nfunction draw(){drawOrderWorkspace()}\n({drawOrderWorkspace,switchOrderTab})',ctx);
+ let api;
+ api=attachReturnsAllocation({$,document:{},getState:()=>state,getLanguage:()=> 'en',setLastBarcode(){},
+  Engine:{getIndex:()=>({rawByReceipt:orders,receiptStoreKey:new Map([['i-1','s'],['i-2','s']])})},
+  workReceiptGate:()=>id=>orders.has(id),workAllowsReceipt:id=>orders.has(id),isB2C:()=>false,
+  uiIndex:()=>({orderSearch:new Map()}),receiptDisplay:id=>'Ext-'+id,completionMark:()=>'',esc:String,
+  changed(){},draw:()=>api.drawOrderWorkspace(),focusBeamInput:id=>$(id).focus()});
  const originalScan=state.scans[0];
  for(const [id,other] of [['i-1','i-2'],['i-2','i-1'],['i-1','i-2']]){
   assert.equal(api.switchOrderTab(id),true);
@@ -116,7 +117,7 @@ test('switching inspection orders never regenerates a second action header',asyn
 });
 
 test('long receipts keep a native scroll track inside the paper and retain their own header and footer',async()=>{
- const html=await readFile(new URL('../src/index.html',import.meta.url),'utf8');
+ const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const receipt=html.slice(html.indexOf('<dialog id="beamFolderReceiptDialog"'),html.indexOf('<dialog id="asnShareDialog"'));
  assert.match(receipt,/beam-long-receipt-head[\s\S]*<div id="beamFolderReceiptScroll" tabindex="0">[\s\S]*<\/table>[\s\S]*<\/div>\s*<div class="beam-long-receipt-foot">[\s\S]*id="beamFolderReceiptNav"/);
  assert.match(css,/#beamFolderReceiptDialog\[open\]\{[^}]*grid-template-rows:auto minmax\(0,1fr\) auto/);
@@ -162,7 +163,7 @@ test('overall progress cannot trade extra units of one SKU for missing units of 
 });
 
 test('order progress is a single full-width sibling immediately beneath the order sheet controls',async()=>{
- const html=await readFile(new URL('../src/index.html',import.meta.url),'utf8');
+ const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const rail=await readFile(new URL('../src/styles/inspection-rail.css',import.meta.url),'utf8');
  assert.match(html,/id="orderWorkspaceHint">\s*<\/span>\s*<\/div>\s*<\/section>\s*<section id="orderCoverage"/);
  assert.match(html,/id="orderCoverage"[\s\S]*?id="asnProgressBar"[\s\S]*?id="beamTerminal"[\s\S]*?id="lastScannedBar"/);
@@ -171,7 +172,7 @@ test('order progress is a single full-width sibling immediately beneath the orde
 });
 
 test('Returns anchors the candidate callout to excess and keeps the blue progress fill independent of status',async()=>{
- const [html,rail,workspace]=await Promise.all(['index.html','styles/inspection-rail.css','styles/workspace.css'].map(path=>readFile(new URL('../src/'+path,import.meta.url),'utf8')));
+ const [html,rail,workspace]=await Promise.all([readFile(new URL('../dist/index.html',import.meta.url),'utf8'),readFile(new URL('../src/styles/inspection-rail.css',import.meta.url),'utf8'),Promise.resolve(css)]);
  assert.doesNotMatch(html,/id="(?:otherAsnDetails|allocationNotice)"/);
  assert.match(html,/id="returnExceptionStack">\s*<p id="returnMixHint"[\s\S]*?id="excessDetails"/);
  assert.match(rail,/\.beam-coverage \.beam-coverage-meter\{color:color-mix\(in srgb,var\(--status-info\) 78%,var\(--info-ink\)\)/);
@@ -181,7 +182,7 @@ test('Returns anchors the candidate callout to excess and keeps the blue progres
 });
 
 test('Return sheet rail keeps order tools while the ASN list sits next to the party name',async()=>{
- const html=await readFile(new URL('../src/index.html',import.meta.url),'utf8');
+ const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const rail=html.slice(html.indexOf('id="returnSheetRail"'),html.indexOf('id="activeOrderSheet"'));
  assert.match(rail,/id="orderTabs"[\s\S]+id="returnSheetTools"[\s\S]+id="activeOrderInfo"[\s\S]+id="receiptBarcode"/);
  assert.doesNotMatch(rail,/id="(?:receipt|receiptToggle)"/);
@@ -192,7 +193,7 @@ test('Return sheet rail keeps order tools while the ASN list sits next to the pa
 test('the Returns action says finish inspection in both outcomes and requires review for discrepancies',async()=>{
  const src=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
  const dialog=src.slice(src.indexOf('function openDifferenceConfirm('),src.indexOf('function fingerprintReadinessMessage('));
- const button=src.slice(src.indexOf('function updateConfirmButton('),src.indexOf('var allocationEventId='));
+ const button=src.slice(src.indexOf('function updateConfirmButton('),src.indexOf('var discrepancyMode='));
  const nodes=new Map(),calls=[],state={currentBatch:'one',receipt:'return-1'};
  const $=id=>{
   if(!nodes.has(id))nodes.set(id,{dataset:{},close(){calls.push('closed')},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}});

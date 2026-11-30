@@ -4,6 +4,8 @@ const {summarizeExpectedInventoryStatus}=require('../dist/domain/expected-invent
 const {mergeProductBrands}=require('../dist/domain/product-identity.js');
 const {productIdentityMarkup}=require('../dist/components/product-identity/view.js');
 const {folderShellMarkup,placeFolderOnRibbon}=require('../dist/components/folder-reel/view.js');
+const {attachReturnsSearch}=require('../src/features/returns/search.js');
+const {createReturnsNavigation}=require('../src/features/returns/navigation-controller.js');
 const searchKeys=fs.readFileSync(__dirname+'/../dist/domain/search-keys.js','utf8').replace(/^export /gm,'');
 function slice(a,b){let at=js.indexOf(a),end=js.indexOf(b,at+1);assert.ok(at>=0&&end>at,[a,b]);return js.slice(at,end);}
 const active={element:null};
@@ -36,9 +38,20 @@ let inspecting=false;
 const navigation={isInspection:()=>inspecting};
 El.prototype.firstElementChild={animate(frames,options){turns.push({frames,options});return {cancel(){}};}};
 const c=vm.createContext({$,navigation,attachReturnIntake:()=>({current:()=>false,update:()=>false}),returnProgressMarkers:{dismiss:()=>false},folderShellMarkup,placeFolderOnRibbon,productIdentityMarkup,mergeProductBrands,summarizeExpectedInventoryStatus,document:{addEventListener(){},querySelector:()=>modes,querySelectorAll:()=>[],createElement:()=>new El()},window:{matchMedia:()=>({matches:reduced})},uiIndex:()=>ix,isB2C:()=>false,asnStoreKey:id=>({A1:'a',A2:'a',B1:'b'})[id]||'',rawRows:id=>orderRows.get(id)||[],receiptDisplay:id=>'Ext-'+id,receiptBarcodeValue:id=>id,encodeReceiptCode128:()=>({runs:[2,1,2],modules:25}),esc:x=>String(x??'').replace(/[&<>"']/g,'X'),customerLookupKey:v=>v.trim().toLowerCase(),trackingMatches:(q,filter)=>[...orderRows.keys()].filter(id=>filter(id)&&q.replaceAll('-','')===orderRows.get(id)[0].returnTracking?.replaceAll('-','')),looksLikeTracking:q=>/^[0-9-]{10,}$/.test(q),Engine:{masterInfo:()=>({})},state:{data:{raw:[...orderRows.values()].flat()}},language:'ko',dataImportBusy:false,entered,performance,printL:(a)=>a});
-vm.runInContext(searchKeys+'\n'+slice('function beamPhoneUI()', 'function audit(')+'\n'+slice('const beam={mode:', 'function beamView(')+`\nfunction beamEnter(){entered.push(beam.candidate);} \$('beamStart').onclick=beamAdvance; globalThis.R={beam,beamRender,beamFolderItems,beamOpenFolderReceipt,beamTicketFace};`,c);
+vm.runInContext(searchKeys+'\n'+slice('function beamPhoneUI()', 'function audit('),c);
 c.PhoneOrderUI={launchAt(){}};
-const beam=c.R.beam;
+const beam={mode:'b2b',query:'',sku:'',picked:'',candidate:'',phase:'search',party:'',nodes:new Map(),motion:null,index:null,lookup:null,composing:false,skuComposing:false};
+const search=attachReturnsSearch({$,document:c.document,window:c.window,performance,beam,beamL:(ko,en)=>c.language==='en'?en:ko,
+ getState:()=>c.state,getLanguage:()=>c.language,isImportBusy:()=>c.dataImportBusy,asnStoreKey:c.asnStoreKey,
+ beamEnter:()=>entered.push(beam.candidate),beamInitialKey:c.beamInitialKey,beamPhoneUI:c.beamPhoneUI,
+ customerLookupKey:c.customerLookupKey,encodeReceiptCode128:c.encodeReceiptCode128,Engine:c.Engine,esc:c.esc,
+ focusBeamInput:c.focusBeamInput,folderShellMarkup,looksLikeTracking:c.looksLikeTracking,mergeProductBrands,
+ navigation,openUtilityDialog:(...args)=>c.openUtilityDialog(...args),PhoneOrderUI:c.PhoneOrderUI,
+ placeFolderOnRibbon,productIdentityMarkup,rawRows:c.rawRows,receiptBarcodeValue:c.receiptBarcodeValue,
+ receiptDisplay:c.receiptDisplay,returnIntake:{current:()=>false,update:()=>false},summarizeExpectedInventoryStatus,
+ trackingMatches:c.trackingMatches,uiIndex:c.uiIndex});
+c.R={beam,...search};
+$('beamStart').onclick=search.beamAdvance;
 function ev(key,target,more={}){return {key,target,preventDefault(){this.defaultPrevented=true},stopPropagation(){},...more};}
 const key=(name,more={})=>$('beamSearch').events.keydown(ev(name,active.element,more));
 const type=(which,v)=>{$(which).value=v;$(which).focus();$(which).oninput();};
@@ -223,15 +236,22 @@ for(const id of ['fileMenuPanel','questPeek','orderInfoPopover'])$(id).hidden=tr
 const layerStates={discrepancyPopover:false,receiptList:true,storeList:true};
 for(const id of Object.keys(layerStates))$(id).classList={contains:()=>layerStates[id]};
 c.closeDiscrepancyPreview=()=>{layerStates.discrepancyPopover=true;closed.push('discrepancy');};
-vm.runInContext(slice('function beamNewSearch(', "document.addEventListener('keydown',beamInspectionEscape")+ "\nglobalThis.escInspection=beamInspectionEscape;",c);
+const {beamInspectionEscape:escInspection}=createReturnsNavigation({$,document:c.document,navigation,beam,
+ beamResetSelection:search.beamResetSelection,beamView:(...args)=>c.beamView(...args),getState:()=>c.state,
+ isImportBusy:()=>c.dataImportBusy,rawRows:c.rawRows,uiIndex:c.uiIndex,returnProgressMarkers:c.returnProgressMarkers,
+ closeFileMenu(){},endQuestPeek(){},closeOrderInfo(){},closeDiscrepancyPreview:(...args)=>c.closeDiscrepancyPreview(...args),
+ closeReceiptList(){},closeStoreList(){}});
 inspecting=true;
-c.escInspection(ev('Escape',$('barcode')));assert.deepEqual(closed,['discrepancy']);assert.equal(returned.length,0);
-c.document.querySelector=()=>({open:true});c.escInspection(ev('Escape',$('barcode')));assert.equal(returned.length,0);
-c.document.querySelector=()=>null;c.escInspection(ev('Escape',$('barcode'),{isComposing:true}));assert.equal(returned.length,0);
-c.escInspection(ev('Escape',$('barcode')));assert.deepEqual(returned,[{search:true,animate:true}]);assert.equal(beam.query,'성수');
-inspecting=false;c.escInspection(ev('Escape',$('beamQuery')));assert.equal(returned.length,1);
-const importNotices=[];c.noticeStrips={show(text,options){importNotices.push([text,options.key,options.tone]);}};
-vm.runInContext(slice('let beamRawProgressAt=', 'async function runCombinedWorkbook(')+`\nglobalThis.status=beamRawStatus;`,c);
+escInspection(ev('Escape',$('barcode')));assert.deepEqual(closed,['discrepancy']);assert.equal(returned.length,0);
+c.document.querySelector=()=>({open:true});escInspection(ev('Escape',$('barcode')));assert.equal(returned.length,0);
+c.document.querySelector=()=>null;escInspection(ev('Escape',$('barcode'),{isComposing:true}));assert.equal(returned.length,0);
+escInspection(ev('Escape',$('barcode')));assert.deepEqual(returned,[{search:true,animate:true}]);assert.equal(beam.query,'성수');
+inspecting=false;escInspection(ev('Escape',$('beamQuery')));assert.equal(returned.length,1);
+const {createCombinedImportProgress}=require('../src/app/reference-import.js');
+const importNotices=[];
+c.status=createCombinedImportProgress({
+ $,isEnglish:()=>false,noticeStrips:{show(text,options){importNotices.push([text,options.key,options.tone]);}},
+}).status;
 c.status('read','Loading');assert.equal($('beamRawStatus').hidden,false);assert.equal($('beamRawProgress').hidden,false);
 c.status('review','Review',false);assert.equal($('beamRawStatus').hidden,true);assert.equal($('beamRawProgress').hidden,true);
 c.status('done','Loaded');assert.equal($('beamRawStatus').hidden,true);assert.equal($('beamRawProgress').hidden,true);assert.equal($('beamRawAnnounce').textContent,'Loaded');

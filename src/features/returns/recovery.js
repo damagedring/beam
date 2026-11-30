@@ -1,3 +1,5 @@
+import { defaultInspectionWorkspace } from '../../platform/inspection-completion-record.js';
+
 const checkpointFields=['scans','pending','archivedScans','archivedPending','confirmations','confirmationCommitments'];
 
 export function hasRecoveryRecords(work){
@@ -21,8 +23,11 @@ export function offerRecoveryDraft(draft){
 
 /* Fingerprint-scoped Returns checkpoints, with storage and view effects supplied by the app. */
 export function createBrowserRecovery(api){
- const shouldOffer=api.shouldOffer||(()=>true);
  const scoped=api.scoped;
+ const shouldOffer=draft=>{
+  if(scoped&&!scoped.accepts(draft?.key))return false;
+  return (api.shouldOffer||(()=>true))(draft);
+ };
  let current=null,timer=null,inflight=null,rerun=false,version=0,savedVersion=-1,display={kind:'hidden'},stopped=false,acting=false;
  const same=(a,b)=>a?.reference===b?.reference&&a?.names===b?.names;
  const still=(context)=>same(context,api.context());
@@ -32,7 +37,7 @@ export function createBrowserRecovery(api){
   if(current&&same(current.context,context))return current;
   const previous=current;
   let key=scoped?.key,draft=key?await api.store.read(key):null;
-  if(!draft&&(!scoped||scoped.hasReference())){
+  if(!draft&&(!scoped||scoped.acceptsLegacy&&scoped.hasReference())){
    const reference=await api.reference();
    if(!still(context))return null;
    const legacy='v1:'+reference.root+':'+reference.customerRoot;
@@ -232,20 +237,30 @@ function withScopedRows(data,rows,work,byReceipt){
  return backup.length?{...data,raw:[...data.raw,...backup]}:data;
 }
 
-export function createReturnsRecoveryScope({state,prepareSave,validateEnvelope,validateSession,index,finish}){
- const key='v2:returns';
+export const localReturnsRecoveryKey = 'v2:returns';
+
+export function createReturnsRecoveryScope({
+ workspaceId=defaultInspectionWorkspace,state,prepareSave,validateEnvelope,validateSession,index,finish,
+}){
+ const acceptsLegacy=workspaceId===defaultInspectionWorkspace;
+ const key=acceptsLegacy?localReturnsRecoveryKey:JSON.stringify(['returns-recovery',workspaceId]);
  return {
   key,
+  acceptsLegacy,
+  accepts:storedKey=>storedKey===key||acceptsLegacy&&typeof storedKey==='string'&&storedKey.startsWith('v1:'),
   hasReference:()=>!!state().data.raw.length,
   async prepare(){
    const source=state(),prepared=await prepareSave({compact:true}),envelope=JSON.parse(prepared.text);
    prepared.assertCurrent();
-   const rows=minimizedRows(source.data.raw,envelope.work,index?.(source.data)),text=JSON.stringify({format:'beam-return-recovery',version:1,envelope,rows});
+   const rows=minimizedRows(source.data.raw,envelope.work,index?.(source.data));
+   const text=JSON.stringify({format:'beam-return-recovery',version:2,workspaceId,source:'asn-baseline',envelope,rows});
    if(text.length>50e6)throw Error('Return recovery exceeds local limit');
    return {text,assertCurrent:prepared.assertCurrent};
   },
   prepareRestore(snapshot){
-   if(snapshot?.format!=='beam-return-recovery'||snapshot.version!==1)throw Error('Unsupported local recovery');
+   const legacy=acceptsLegacy&&snapshot?.version===1;
+   const currentVersion=snapshot?.version===2&&snapshot.workspaceId===workspaceId&&snapshot.source==='asn-baseline';
+   if(snapshot?.format!=='beam-return-recovery'||(!legacy&&!currentVersion))throw Error('Unsupported local recovery');
    const {envelope,rows}=snapshot;
    validateEnvelope(envelope);
    validateScopedRows(rows,envelope.work);

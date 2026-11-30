@@ -1,0 +1,25 @@
+/* The strip slides out of its sleeve. The type stays crisp over frosted paper. */
+@media screen{
+ #beamSearch .beam-stage[data-long-peek=true]{height:var(--beam-peek-height);overflow:visible}
+ #beamSearch .beam-stage[data-long-peek=true] .beam-receipt:is([data-center=true],[data-center=false]){top:var(--beam-peek-anchor)}
+ #beamSearch .beam-file-window{pointer-events:none}
+ #beamSearch .beam-receipt[data-long-peek=true] .beam-file-window{
+  inset:-22px 8% auto;overflow:visible;
+ }
+ #beamSearch .beam-receipt[data-long-peek=true] .beam-file-paper{transform:translateY(0)}
+ #beamSearch .beam-receipt[data-long-peek=true] .beam-file-glass{z-index:2}
+ #beamSearch .beam-receipt[data-long-peek=true] .beam-file-caption{
+  position:relative;isolation:isolate;z-index:3;
+ }
+ #beamSearch .beam-receipt[data-long-peek=true] .beam-file-caption::before{
+  content:"";position:absolute;inset:-7px -13px;z-index:-1;pointer-events:none;
+  border-radius:40px;background:#ffffffb5;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  mask-image:radial-gradient(ellipse at center,#000 52%,#000c 72%,transparent 100%);
+ }
+ html[data-theme=dark] #beamSearch .beam-receipt[data-long-peek=true] .beam-file-caption::before{background:#161616d9}
+ @media(prefers-reduced-transparency:reduce){
+  #beamSearch .beam-receipt[data-long-peek=true] .beam-file-caption::before{
+   background:var(--beam-canvas);-webkit-backdrop-filter:none;backdrop-filter:none;mask-image:none
+  }
+ }
+}

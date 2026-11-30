@@ -1,4 +1,11 @@
 const fs=require('node:fs'),vm=require('node:vm'),test=require('node:test'),assert=require('node:assert/strict');
+const {createMappingUI}=require('../src/import/mapping/ui.js');
+const {MappingCore,returnChannelExact,returnChannelKey,returnChannelValues}=require('../src/import/mapping/profiles.js');
+const {returnReportFields,validateReturnReportProfile}=require('../src/domain/return-report.js');
+const {dispatchFields,validateDispatchProfile}=require('../src/domain/carton-verification.js');
+const {validateCartonMappings}=require('../src/features/cartons/reference.js');
+const {validateLabelPapers}=require('../src/domain/product-labels.js');
+const {defaultInspectionWorkspace}=require('../src/platform/inspection-completion-record.js');
 
 class Element {
  constructor(){this.children=[];this.events=new Map();this.attributes=new Map();this.dataset={};this.value='';this.classList={add(){}};}
@@ -18,29 +25,39 @@ class Element {
  focus(){this.doc.activeElement=this;}
 }
 
-function boot(profiles,active){
- const html=fs.readFileSync(__dirname+'/../dist/index.html','utf8'),js=fs.readFileSync(__dirname+'/../dist/app.js','utf8');
+function boot(profiles,active,{storageBlocked=false}={}){
+ const html=fs.readFileSync(__dirname+'/../dist/index.html','utf8');
  assert.match(html,/<section id="profileShelf"[^>]*><button id="openWorkbook"[^>]*>.*beam-glyph-open-file.*>불러오기<\/span><\/button><\/section>/);
  assert.match(html,/id="workbookFile" type="file" accept="\.xlsx,\.xlsm,\.json,application\/json"/);
  const elements=new Map(),document={activeElement:null,createElement(tag){const e=new Element();e.doc=document;e.tag=tag;return e;},createElementNS(){return this.createElement();},getElementById(id){if(!elements.has(id))elements.set(id,this.createElement());return elements.get(id);}};
  document.body=document.createElement('body');
  let state=JSON.stringify({version:1,profiles,active});
  const retries=[];
- const c=vm.createContext({document,language:'ko',localStorage:{getItem:()=>state,setItem:(_,value)=>{state=value;}},performance:{now:()=>0},
-   Uint8Array,TextDecoder,returnChannelInputLimit:256,returnChannelFormText:(_,fallback)=>fallback,uiConfirm:()=>true,runCombinedWorkbook:(file,options)=>retries.push({file,options}),
+ const api=createMappingUI({document,storage:()=>{
+  if(storageBlocked)throw new Error('storage unavailable');
+  return {getItem:()=>state,setItem:(_,value)=>{state=value;}};
+ },performance:{now:()=>0},
+  isEnglish:()=>false,isImportBusy:()=>false,MappingCore,returnChannelExact,returnChannelKey,returnChannelValues,
+  returnChannelInputLimit:256,returnChannelFormText:(_,fallback)=>fallback,
+  returnChannelFormValues:(b2b,b2c)=>returnChannelValues({b2b,b2c}),defaultInspectionWorkspace,
+  cartonProfiles:{},validateCartonMappings,returnReportFields,validateReturnReportProfile,dispatchFields,
+  validateDispatchProfile,validateLabelPapers,locationTypeKey:value=>String(value??'').normalize('NFKC').trim().toUpperCase(),
+  Engine:{},uiConfirm:()=>true,runCombinedWorkbook:(file,options)=>retries.push({file,options}),
  });
- const source=js.slice(js.indexOf('const MappingUI=(()=>{'),js.indexOf('Object.assign(translations,',js.indexOf('const MappingUI=(()=>{')));
- assert.ok(source.includes('function chooseProfile'));
- const {MappingCore,returnChannelExact,returnChannelKey,returnChannelValues}=require('../dist/import/mapping/profiles.js');
- Object.assign(c,{MappingCore,returnChannelExact,returnChannelKey,returnChannelValues});
- Object.assign(c,require('../dist/domain/return-report.js'));
- vm.runInContext(source+'\nMappingUI.init(); globalThis.api=MappingUI;',c);
+ api.init();
+ const c={api};
  return {document,c,retries,read:()=>JSON.parse(state),shelf:elements.get('profileShelf'),details:elements.get('dataProfileDetails')};
 }
 
 const profile=(name,sheetName)=>({name,file:sheetName?{sku:{version:1,kind:'sku',sheetName,signature:['SKU'],headerNames:{sku:'SKU'}}}:{},paste:{}});
 const byClass=(root,name)=>root.find(el=>el.className===name);
 const current=shelf=>shelf.querySelector('[aria-current="true"]');
+
+test('profile interface remains usable when browser storage access throws',()=>{
+ const {shelf,c}=boot({},'default',{storageBlocked:true});
+ assert.ok(current(shelf));
+ assert.equal(c.api.isBusy(),false);
+});
 
 test('profile documents switch the next workbook mapping and keep expanded profile details in sync',async()=>{
  const {shelf,details,read,c,document}=boot({a:profile('Alpha','A SKU'),b:profile('가상 프로필 Beta','B SKU'),c:profile('Third')},'a');
@@ -189,12 +206,12 @@ test('a source already mapped in another profile selects it without making a dup
 });
 
 
-test('the shared import handler dispatches only JSON and supported workbook extensions',()=>{
- const js=fs.readFileSync(__dirname+'/../dist/app.js','utf8');
- const at=js.indexOf('function importReferenceFile('),end=js.indexOf("$('workbookFile').onchange",at),actions=[];
- const handle=vm.runInNewContext(js.slice(at,end)+'\nimportReferenceFile',{
-  language:'en',dataImportBusy:false,MappingUI:{importProfile:file=>actions.push(['profile',file.name])},
-  runCombinedWorkbook:file=>actions.push(['workbook',file.name]),notice:()=>actions.push(['invalid']),
+test('the shared import handler dispatches only JSON and supported workbook extensions',async()=>{
+ const {createReferenceFileRouter}=await import('../src/app/reference-import.js');
+ const actions=[];
+ const handle=createReferenceFileRouter({
+  isEnglish:()=>true,isBusy:()=>false,importProfile:file=>actions.push(['profile',file.name]),
+  importWorkbook:file=>actions.push(['workbook',file.name]),notice:()=>actions.push(['invalid']),
  });
  for(const name of ['setup.JSON','daily.XLSX','data.xlsm','old.xls','text.txt'])handle({name});
  assert.deepEqual(actions,[['profile','setup.JSON'],['workbook','daily.XLSX'],['workbook','data.xlsm'],['invalid'],['invalid']]);

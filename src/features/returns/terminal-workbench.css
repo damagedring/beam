@@ -1,0 +1,282 @@
+@media screen{
+ #beamTerminal .beam-term-bar>span{font-size:10px;letter-spacing:.015em}
+ html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus{--asn-nav-size:40px;margin:0;min-height:0;padding:12px 8px;gap:6px;background:none!important}
+ #beamTerminal #overviewStatus .overview-content{grid-template-columns:minmax(160px,.86fr) minmax(0,1.14fr);grid-template-rows:auto auto auto;column-gap:12px;row-gap:8px;align-items:start}
+ #beamTerminal #overviewStatus .receipt-title{display:none}
+ html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .scan{grid-column:1;grid-row:1;width:100%;min-width:0;max-width:none;margin:0;padding:0!important;background:transparent!important;border-radius:0}
+ html[data-theme] #sheetWorkspace #beamTerminal .scan>label,
+ #beamTerminal :is(.last-scanned-label,.putaway-label){margin:0 0 5px;padding:0;color:var(--term-dim);font:650 11px/1.3 var(--font-terminal)}
+ html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .scan #scanform{grid-template-columns:minmax(0,1fr) 44px 37px;gap:3px}
+ html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .scan #barcode{
+  background:var(--term-field)!important;color:var(--term-ink);border:1px solid var(--term-edge)!important;border-radius:0!important;
+  padding-inline:27px 7px!important;font:560 13px/1.2 var(--font-terminal);min-height:38px;height:38px;caret-color:var(--term-focus)
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .scan #barcode::placeholder{color:var(--term-dim);font:500 11px/1.2 var(--font-ui)}
+ #beamTerminal #scanform::before{content:'>';position:absolute;z-index:2;left:9px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--term-focus);font:740 14px/1 var(--font-terminal)}
+ #beamTerminal #scanform .beam-scan-glyph{display:none}
+ html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus #scanform :is(#scanbutton,#undo){width:100%;min-width:0;min-height:38px;height:38px;border-radius:0!important;border:1px solid var(--term-edge)!important;background:var(--term-head)!important;color:var(--term-ink)!important;font:670 11px/1.15 var(--font-terminal)}
+ #beamTerminal #scanform :is(#scanbutton,#undo):not(:disabled):hover{filter:brightness(.91)}
+ #beamTerminal #scanform #undo svg{width:16px;height:16px}
+ html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus #scanReadout{grid-column:2;grid-row:1;gap:6px;min-width:0;border-left:1px solid var(--term-rule);padding-left:12px;min-height:55px;box-sizing:border-box}
+ #beamTerminal #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(115px,30%)}
+ #beamTerminal #lastScanned{padding:5px 7px;border-radius:0!important;min-height:0}
+ #beamTerminal #lastScannedName{font-size:clamp(17px,2vw,25px);line-height:var(--inspection-display-leading);letter-spacing:var(--inspection-display-tracking)}
+ #beamTerminal #lastScannedProgress{font:700 14px/1.25 var(--font-terminal);white-space:nowrap}
+ #beamTerminal #lastScanned .last-scanned-codes{font:500 11px/1.4 var(--font-terminal);color:var(--term-dim)}
+ #beamTerminal #overviewStatus #scanReadout #overviewPutaway{padding:4px 0 4px 8px}
+ #beamTerminal #lastScannedPicking .picking-zone-group{background:var(--term-side);border:1px solid var(--term-rule);border-radius:0;padding:4px 6px}
+ #beamTerminal #lastScannedPicking .picking-zone-group strong{font:720 16px/1.15 var(--font-terminal)}
+ #beamTerminal #lastScannedPicking .picking-loc{font-size:10px;color:var(--term-dim)}
+ #beamTerminal #overviewStatus .asn-progress-row{display:contents}
+ #beamTerminal #overviewStatus #asnPosition{grid-column:2;grid-row:2;font:600 11px/1.4 var(--font-terminal);color:var(--term-dim)}
+ #beamTerminal #overviewStatus .asn-coverage{grid-column:1;grid-row:2;margin:2px 0;display:flex;align-items:center;gap:8px;min-width:0}
+ #beamTerminal #overviewStatus .asn-coverage progress{max-width:12rem;min-width:35px;height:4px;border-radius:0}
+ #beamTerminal #asnCoverage{font:600 11px/1.3 var(--font-terminal);white-space:nowrap}
+ #beamTerminal #overviewStatus #overviewExtra{grid-column:1/-1;grid-row:auto}
+ #beamTerminal #overviewStatus .count-exceptions{gap:3px!important}
+ #beamTerminal #overviewStatus .count-exceptions .metric{min-width:0;padding:3px 7px;min-height:28px;border-radius:0!important;box-shadow:none;border:1px solid var(--term-rule)!important;font-size:11px}
+ #beamTerminal #overviewStatus .count-exceptions .metric .metric-quantity b{font:720 13px/1.2 var(--font-terminal)}
+ #beamTerminal .inspection-workbench{--tui-dim:var(--term-dim);--tui-head:var(--term-head);--tui-edge:var(--term-edge);--tui-rule:var(--term-rule);--tui-surface:var(--term-bg);--tui-focus:var(--term-focus)}
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench{grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);margin:0;padding:0;gap:1px;background:var(--term-edge);color:var(--term-ink);align-items:stretch;border-block:1px solid var(--term-edge);border-radius:0}
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(#scanActivitySection,#results){border:0!important;border-radius:0!important;background:var(--term-bg)!important;color:inherit;margin:0;min-width:0;padding:0}
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(#scanActivitySection .scan-activity-head,#results>summary){
+  color:var(--term-ink)!important;background:var(--term-head)!important;border-bottom:1px solid var(--term-edge)!important;
+  margin:0!important;padding:0 9px!important;max-width:none;min-height:31px!important;box-sizing:border-box;line-height:1.2;font:650 12px/1.3 var(--font-terminal)
+ }
+ #beamTerminal .inspection-workbench :is(#scanActivityTitle,#results>summary)::before{color:var(--term-dim);font-size:10px}
+ #beamTerminal .inspection-workbench :is(.tablebar,#scanActivityViewport,.tablewrap){border-radius:0;background:var(--term-bg)!important}
+ #beamTerminal .inspection-workbench :is(#scanActivityViewport,#results .tablewrap){min-height:126px;max-height:420px}
+ #beamTerminal .inspection-workbench :is(#activityMinimize,#activityExpand,#filter){border-radius:0!important;min-height:26px;background:var(--term-head)!important;color:var(--term-ink)!important}
+ #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet){font:500 11px/1.35 var(--font-terminal);color:var(--term-ink)}
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet) th{
+  padding:5px 6px!important;border-bottom:1px solid var(--term-edge)!important;background:var(--term-head)!important;color:var(--term-dim)!important;font:650 11px/1.2 var(--font-terminal)
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet) tbody tr>td:not(.sheet-status):not(.status-cell){
+  background:var(--term-bg)!important;color:var(--term-ink);border-bottom:1px solid var(--term-rule)!important;padding:5px 6px!important
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet) tbody tr:hover>td:not(.sheet-status):not(.status-cell){background:var(--term-select)!important}
+ #beamTerminal .inspection-workbench :is(.sheet-code,.sheet-time,.sheet-qty,.num,.status-cell,.sheet-status){font-family:var(--font-terminal);font-variant-numeric:tabular-nums}
+ #beamTerminal .inspection-workbench :is(.sheet-product,#rows td:nth-child(3)){font-family:var(--font-ui);overflow-wrap:anywhere}
+ #beamTerminal .inspection-workbench :is(#scanActivityTitle,.tablebar,.empty,.data-pager){color:var(--term-dim)}
+ #beamTerminal .output-tools{margin:0;padding:5px 9px;min-height:30px;background:var(--term-head);border:0;border-radius:0}
+ #beamTerminal .output-tools #reset{border-radius:0!important;min-height:28px;font:630 11px/1.2 var(--font-terminal)}
+ @media(max-width:1060px){
+  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench{grid-template-columns:1fr}
+ }
+ @media(max-width:760px){
+  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus{--asn-nav-size:30px;padding:7px 4px;gap:4px}
+  #beamTerminal #overviewStatus>.overview-arrow{width:30px;min-width:30px;height:36px;min-height:36px}
+  #beamTerminal #overviewStatus>.overview-arrow svg{width:20px;height:20px}
+  #beamTerminal #overviewStatus .overview-content{grid-template-columns:minmax(0,1fr) auto}
+  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .scan{grid-column:1/-1}
+  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus #scanReadout{grid-column:1/-1;grid-row:2;padding:6px 0 0;border-left:0;border-top:1px solid var(--term-rule)}
+  #beamTerminal #overviewStatus #asnPosition,#beamTerminal #overviewStatus .asn-coverage{grid-row:3}
+  #beamTerminal #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:1fr}
+  #beamTerminal #overviewStatus #scanReadout #overviewPutaway{padding:5px 0 0}
+  #beamTerminal .beam-term-bar{padding-inline:8px}
+ }
+}
+@media screen{
+ html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .scan #scanform :is(#scanbutton,#undo),
+ html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .count-exceptions .metric,
+ html[data-theme] body #sheetWorkspace #beamTerminal .inspection-workbench :is(#activityMinimize,#activityExpand,#filter),
+ html[data-theme] body #sheetWorkspace #beamTerminal .output-tools #reset{
+  border-radius:0!important;box-shadow:none;
+ }
+ html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .scan #scanform :is(#scanbutton,#undo){min-height:38px;height:38px}
+ html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .count-exceptions .metric{
+  padding:4px 8px!important;min-height:29px!important;align-items:center!important;gap:6px!important
+ }
+
+ #beamTerminal .inspection-workbench :is(.compact-activity,#results table){font-size:12px}
+ #beamTerminal #results .tablebar,#beamTerminal #recentActivityBar{min-height:35px;box-sizing:border-box}
+ #beamTerminal .beam-term-bar kbd{border:1px solid var(--term-edge);color:var(--term-ink);padding:1px 4px;font:inherit}
+ #beamTerminal .tablewrap,#beamTerminal #scanActivityViewport{scrollbar-color:var(--term-edge) var(--term-bg)}
+}
+@layer beam-control-geometry{
+ @media screen{
+  #beamTerminal :is(#scanbutton,#undo,#activityMinimize,#activityExpand,#reset,.count-exceptions button){border-radius:5px!important}
+  #beamTerminal #undo{--beam-icon-size:37px}
+ }
+}
+@media screen{
+ html[data-theme] #sheetWorkspace #beamTerminal :is(#scanActivityTitle,#results>summary)::before{
+  background:none!important;color:var(--term-dim)!important;opacity:1
+ }
+ #beamTerminal #results .tablebar,#beamTerminal #recentActivityBar{height:auto;min-height:38px;padding-block:4px}
+ #beamTerminal .output-tools #reset:not(:disabled){color:var(--term-ink);background:var(--term-side);border:1px solid var(--term-edge)}
+}
+@media screen and (forced-colors:none){
+ html[data-theme] body #lastScannedBar[data-phase=progress]::-webkit-progress-value{background:var(--lemon-edge)!important}
+ html[data-theme] body #lastScannedBar[data-phase=progress]::-moz-progress-bar{background:var(--lemon-edge)!important}
+ html[data-theme] body #lastScannedBar[data-phase=complete]::-webkit-progress-value{background:var(--complete-ink)!important}
+ html[data-theme] body #lastScannedBar[data-phase=complete]::-moz-progress-bar{background:var(--complete-ink)!important}
+}
+@media screen and (forced-colors:none){
+ html[data-theme] #sheetWorkspace #beamTerminal .compact-activity .sheet-status[data-cell-state=progress]{
+  color:var(--warning-ink)!important;background:var(--warning-bg)!important;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal .compact-activity .sheet-status[data-cell-state=excess]{
+  color:var(--excess-ink)!important;background:var(--excess-bg)!important;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal .compact-activity .sheet-status:is([data-cell-state=progress],[data-cell-state=excess])>.status-symbol{
+  background:transparent!important;color:inherit!important;
+ }
+}
+/* Matte inspection glass: one optical surface, with data rows etched into it. */
+@media screen and (forced-colors:none){
+ html[data-theme] #sheetWorkspace #beamTerminal{
+  --term-bg:#eeefeb;
+  --term-field:#ffffff53;
+  --term-head:#f8faf47a;
+  --console-sticky-head:#eaf0e8;
+  --term-ink:#222d29;
+  --term-dim:#4a5750;
+  --term-rule:#34463c18;
+  --term-edge:#34463c31;
+  --term-select:#667f7130;
+  --term-side:#ffffff38;
+  --term-focus:#346758;
+  --console-go:#303030;
+  --console-go-ink:#fff;
+  --console-blend:linear-gradient(148deg,#f5f4f0eb 0%,#e4e8e6cf 58%,#ece9e3df 100%);
+  --console-cast:#2c3e321c;
+  --console-inset:#ffffff9c;
+  background:var(--console-blend);border:0;border-radius:12px;
+  box-shadow:inset 0 1px 0 var(--console-inset),0 9px 27px var(--console-cast);
+ }
+ html[data-theme=dark] #sheetWorkspace #beamTerminal{
+  --term-bg:#262726;
+  --term-field:#0f181a46;
+  --term-head:#d5ddca0c;
+  --console-sticky-head:#353f37;
+  --term-ink:#edf2e9;
+  --term-dim:#bbc9bd;
+  --term-rule:#e1e9de18;
+  --term-edge:#e1e9de32;
+  --term-select:#819b8844;
+  --term-side:#e5ead917;
+  --term-focus:#b7dac6;
+  --console-go:#dedede;
+  --console-go-ink:#171717;
+  --console-blend:linear-gradient(148deg,#353736e8 0%,#262827ee 60%,#302e2bed 100%);
+  --console-cast:#0006;
+  --console-inset:#effbe525;
+ }
+ @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+  html[data-theme] #sheetWorkspace #beamTerminal{
+   -webkit-backdrop-filter:blur(20px) saturate(.72);
+   backdrop-filter:blur(20px) saturate(.72);
+  }
+ }
+ #beamTerminal .beam-term-bar{
+  border-radius:12px 12px 0 0;
+  border-bottom-color:var(--term-rule);
+ }
+ #beamTerminal .beam-term-bar kbd{
+  border:0;border-radius:3px;background:var(--term-side);
+ }
+ html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .scan #barcode{
+  background:var(--term-field)!important;border:0!important;border-radius:5px!important;
+ }
+
+ html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .scan #scanform :is(#scanbutton,#undo),
+ html[data-theme] body #sheetWorkspace #beamTerminal .inspection-workbench :is(#activityMinimize,#activityExpand,#filter),
+ html[data-theme] body #sheetWorkspace #beamTerminal .output-tools #reset{
+  border:0!important;background:var(--term-side)!important;color:var(--term-ink)!important;
+  box-shadow:none!important;
+ }
+ html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .scan #scanform #scanbutton:not(:disabled){
+  background:var(--console-go)!important;color:var(--console-go-ink)!important;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal :is(#asnPrevious,#asnNext,#overviewDetailsToggle){
+  border:0!important;border-radius:5px!important;background:var(--term-side)!important;
+  color:var(--term-ink)!important;box-shadow:none!important;
+ }
+
+ html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .count-exceptions .metric:not(:has(b:not(.quiet))){
+  border:0!important;background:var(--term-side)!important;color:var(--term-dim)!important;
+ }
+ html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .count-exceptions .metric{
+  border:0!important;box-shadow:none!important;
+ }
+ #beamTerminal #lastScannedPicking .picking-zone-group{
+  border:0;border-radius:4px;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench{
+  background:none;border:0;border-top:1px solid var(--term-rule);gap:0;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(#scanActivitySection,#results){
+  background:transparent!important;
+ }
+ @media(min-width:1061px){
+  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results{
+   border-inline-start:1px solid var(--term-rule)!important;
+  }
+ }
+ @media(max-width:1060px){
+  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results{
+   border-top:1px solid var(--term-rule)!important;
+  }
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(#scanActivitySection .scan-activity-head,#results>summary){
+  border-bottom-color:var(--term-rule)!important;
+ }
+ #beamTerminal .inspection-workbench :is(.tablebar,#scanActivityViewport,.tablewrap){
+  background:transparent!important;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet) th{
+  background:var(--console-sticky-head)!important;border-bottom-color:var(--term-rule)!important;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet) tbody tr>td:not(.sheet-status):not(.status-cell){
+  background:transparent!important;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet) tbody tr:hover>td:not(.sheet-status):not(.status-cell) {
+  background:var(--term-select)!important;
+ }
+ #beamTerminal .output-tools{border-radius:0 0 12px 12px}
+ #beamTerminal .tablewrap,#beamTerminal #scanActivityViewport{scrollbar-color:var(--term-edge) transparent}
+ @media(prefers-reduced-transparency:reduce){
+  html[data-theme] #sheetWorkspace #beamTerminal{
+   background:var(--term-bg);-webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+ }
+}
+#beamTerminal #scanform::before{content:none}
+#beamTerminal #scanform .beam-scan-prompt{
+ position:absolute;z-index:2;inset-inline-start:7px;top:50%;width:16px;height:16px;
+ transform:translateY(-50%);color:var(--term-focus);
+}
+@media screen {
+ html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus{padding-block:7px;gap:5px}
+ #beamTerminal #overviewStatus .overview-content{row-gap:5px}
+ #beamTerminal #overviewStatus #scanReadout{align-items:start}
+ #beamTerminal #overviewStatus .asn-coverage{margin-block:0}
+ #beamTerminal #lastScanned .last-scanned-item-layout{min-width:0}
+ #beamTerminal #lastScanned .last-scanned-product-line{column-gap:8px}
+ #beamTerminal #overviewPutaway:has(.picking-note:only-child){align-self:center}
+ #beamTerminal #overviewPutaway .picking-note:only-child{margin-block:0}
+ html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .scan #scanform #barcode{grid-column:1;grid-row:1}
+ #beamTerminal #scanform .beam-scan-prompt{
+  inset:auto;position:relative;grid-column:1;grid-row:1;align-self:center;justify-self:start;
+  margin-inline-start:7px;transform:none;pointer-events:none
+ }
+ @media(max-width:760px){
+  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus{padding-block:6px}
+  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus #scanReadout{padding-block-start:5px}
+  #beamTerminal #lastScanned .last-scanned-product-line{column-gap:6px}
+ }
+}
+/* Keep warning artwork as prominent as the ledger's large O, without taller rows. */
+@media screen{
+ html[data-theme] #scanActivitySection .compact-activity td.sheet-status:has(>.status-warning){
+  padding-block:0!important;text-align:center;vertical-align:middle;
+ }
+ html[data-theme] .activity-sheet td.sheet-status>.status-warning{
+  display:inline-grid!important;place-items:center;padding:0!important;margin:0!important;min-width:0!important;
+  line-height:1;vertical-align:middle;background:none!important;color:inherit!important;box-shadow:none!important
+ }
+ .activity-sheet .sheet-status>.status-warning .beam-ui-icon{
+  display:block;width:clamp(20px,2.1vw,26px);height:clamp(20px,2.1vw,26px)
+ }
+}

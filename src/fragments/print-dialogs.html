@@ -1,0 +1,51 @@
+<dialog id="beamFolderReceiptDialog" aria-labelledby="beamFolderReceiptTitle">
+<div class="beam-long-receipt-head">
+ <div><p id="beamFolderReceiptStore"></p><h2 id="beamFolderReceiptTitle"></h2></div>
+ <button type="button" id="beamFolderReceiptClose" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<div id="beamFolderReceiptScroll" tabindex="0">
+ <table><thead><tr><th scope="col" data-ko="상품" data-en="Item">상품</th><th scope="col" data-ko="수량" data-en="Qty">수량</th></tr></thead>
+ <tbody id="beamFolderReceiptRows"></tbody></table>
+ <button type="button" id="beamFolderReceiptMore" hidden></button>
+</div>
+<div class="beam-long-receipt-foot">
+ <p id="beamFolderReceiptTotal"></p>
+ <button id="returnOriginalFolder" class="return-original-link" type="button" aria-haspopup="dialog" aria-controls="returnOriginalDialog" hidden>원주문 찾기</button>
+ <div id="beamFolderReceiptNav" hidden>
+  <button type="button" id="beamFolderReceiptPrev" aria-label="이전 영수증" data-ko-label="이전 영수증" data-en-label="Previous receipt"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-arrow-left"/></svg></button>
+  <span id="beamFolderReceiptPosition" role="status" aria-atomic="true"></span>
+  <button type="button" id="beamFolderReceiptNext" aria-label="다음 영수증" data-ko-label="다음 영수증" data-en-label="Next receipt"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-arrow-right"/></svg></button>
+ </div>
+</div>
+</dialog>
+<dialog id="productLabelDialog" aria-labelledby="productLabelTitle">
+ <header class="product-label-dialog-head"><div><h2 id="productLabelTitle" data-ko="미스캔 상품 라벨" data-en="Unscanned product labels">미스캔 상품 라벨</h2><p id="productLabelCount"></p></div>
+ <button id="productLabelClose" type="button" data-ko="닫기" data-en="Close">닫기</button></header>
+ <div class="product-label-controls"><label><span data-ko="용지" data-en="Paper">용지</span><select id="productLabelPaper"></select></label>
+ <button id="productLabelRotate" type="button" aria-pressed="false"></button><span id="productLabelOrientation"></span>
+ <select id="productLabelBatch" aria-label="Print batch" hidden></select></div>
+ <p id="productLabelStatus" role="status"></p>
+ <div id="productLabelPreview" role="group" aria-label="라벨 미리보기" data-ko-label="라벨 미리보기" data-en-label="Label preview"></div>
+ <div id="productLabelNav" class="product-label-nav" hidden>
+  <button id="productLabelPrev" type="button" aria-label="이전 상품" data-ko-label="이전 상품" data-en-label="Previous product"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-chevron-left"/></svg></button>
+  <output id="productLabelPosition" aria-live="polite"></output>
+  <button id="productLabelNext" type="button" aria-label="다음 상품" data-ko-label="다음 상품" data-en-label="Next product"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-chevron-right"/></svg></button>
+ </div>
+ <footer class="product-label-dialog-foot"><button id="productLabelPrint" type="button" class="primary" data-ko="인쇄" data-en="Print">인쇄</button></footer>
+</dialog>
+<dialog id="asnShareDialog" aria-labelledby="asnShareTitle">
+<div class="dialog-heading">
+<h2 id="asnShareTitle">PDF 저장</h2>
+<button id="asnShareClose" type="button" aria-label="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<div class="beam-share-actions">
+<button id="print" type="button">
+<span data-ko="대조 결과 PDF" data-en="Comparison PDF">대조 결과 PDF</span>
+<small data-ko="현재 주문 · 전산 바코드 포함" data-en="Selected order · Barcode included">현재 주문 · 전산 바코드 포함</small>
+</button>
+<button id="evidence" type="button">
+<span data-ko="스캔 이력 PDF" data-en="Scan history PDF">스캔 이력 PDF</span>
+<small data-ko="이 작업 전체 · 선택 주문 바코드" data-en="Entire work sheet · Selected order barcode">이 작업 전체 · 선택 주문 바코드</small>
+</button>
+</div>
+</dialog>

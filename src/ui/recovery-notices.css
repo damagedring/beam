@@ -1,0 +1,53 @@
+/* Actionable notices roll into view, then stay put until resolved. */
+@media screen{
+ #beamRecoveryPanel{pointer-events:auto}
+ #beamRecoveryPanel .beam-notice-prism{
+  display:grid;animation:beamNoticeFaceTurn var(--notice-turn) cubic-bezier(.35,.02,.24,1) both;
+ }
+ #beamRecoveryPanel .beam-notice-face{grid-area:1/1;min-block-size:42px}
+ #beamRecoveryPanel .beam-notice-face::after{display:none}
+ #beamRecoveryPanel .beam-notice-next{
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr);
+  align-items:center;justify-content:stretch;gap:5px 12px;text-align:center;
+ }
+ html[data-theme] #beamRecoveryStatus{color:var(--notice-ink)!important;opacity:1;min-inline-size:0;margin:0;overflow-wrap:anywhere}
+ .beam-recovery-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 7px;align-items:center}
+ @media(min-width:960px){
+  #beamRecoveryPanel .beam-notice-next{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr)}
+  #beamRecoveryStatus{grid-column:2}
+  .beam-recovery-actions{grid-column:3;justify-content:flex-end}
+ }
+ #beamRecoveryPanel button[hidden]{display:none!important}
+ @media(max-width:600px){html[data-theme] #beamRecoveryPanel .beam-notice-face{padding-inline:12px}}
+ @media(prefers-reduced-motion:reduce){
+  #beamRecoveryPanel .beam-notice-prism{animation:none;transform:none}
+  #beamRecoveryPanel .beam-notice-face[aria-hidden=true]{display:none}
+  #beamRecoveryPanel .beam-notice-next{transform:none}
+ }
+}
+
+/* Inverted notice actions own their contrast; do not inherit frosted control ink. */
+@layer beam-notice-controls{
+ @media screen{
+  html[data-theme] #beamRecoveryPanel button:not([hidden]){
+   display:inline-grid;place-items:center;min-block-size:34px;margin:0;padding:4px 11px!important;
+   color:var(--notice-ink)!important;background:var(--notice-surface)!important;
+   border:1px solid var(--notice-ink)!important;border-radius:999px!important;
+   box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+   font:720 .8125rem/1.25 var(--font-ui);text-align:center;
+  }
+  html[data-theme] #beamRecoveryPanel :is(#beamRecoverDraft,#beamRecoveryConnect):not([hidden]){
+   color:var(--notice-surface)!important;background:var(--notice-ink)!important;
+  }
+  #beamRecoveryPanel button:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:.18em}
+  @media(pointer:coarse){html[data-theme] #beamRecoveryPanel button:not([hidden]){min-block-size:44px}}
+ }
+}
+
+
+@media screen{
+ #beamDiscardRecoveryDialog{width:min(420px,calc(100% - 32px));box-sizing:border-box}
+ #beamDiscardRecoveryDescription{margin:8px 0 0;font-size:14px;line-height:1.55}
+ .beam-recovery-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px}
+ .beam-recovery-dialog-actions button{min-height:44px;padding-inline:16px}
+}

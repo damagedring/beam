@@ -1,0 +1,131 @@
+<dialog id="helpDialog" aria-labelledby="helpDialogTitle">
+<div class="dialog-heading">
+<h2 id="helpDialogTitle">도움말 · 예제</h2>
+<button type="button" id="helpClose" aria-label="닫기" title="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<div class="panel help">
+<p class="small">① 기준 데이터 입력 → ② 매장명 일부 입력 → ③ 상품 스캔 → ④ 결과 내보내기</p>
+<p class="small">작업은 메모리 안에만 있습니다. 닫기 전 반드시 작업파일을 저장하세요. 저장한 JSON을 다시 열면 이어서 검수할 수 있습니다.</p>
+<p class="small">바코드 앞의 0이 Excel에서 사라진 경우 복구할 수 없습니다. 원본 셀을 텍스트로 유지하세요.</p>
+<p class="notice">반품 예정 수량은 주문과 상품 바코드 기준으로 합산합니다. 정보 충돌은 확인 후 처리하세요. 검수 결과는 WMS에 자동 반영되지 않습니다.</p>
+<details>
+<summary>Font licenses</summary>
+<p class="small">Geist · <a href="./assets/OFL-Geist.txt">SIL Open Font License 1.1</a></p>
+<p class="small">Source Code Pro · <a href="./assets/OFL-SourceCodePro.txt">SIL Open Font License 1.1</a></p>
+<pre id="fontlicense">Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard),
+with Reserved Font Name Pretendard.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION &amp; CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
+</details>
+<h3>Cry Later</h3>
+<p class="small" data-ko="가상 예제입니다. 파일을 직접 연결하려면 프로필 JSON을 먼저 불러온 뒤 XLSX를 불러오세요." data-en="This example uses fictional data. To connect the files yourself, import the profile JSON first, then the workbook.">가상 예제입니다. 파일을 직접 연결하려면 프로필 JSON을 먼저 불러온 뒤 XLSX를 불러오세요.</p>
+<p class="small" data-ko="B2B 반송장 0003-0001-7001 · 스캔 CLB00602. B2C 반송장 9003-0001-7001 · 스캔 CLB00801." data-en="B2B tracking 0003-0001-7001 · scan CLB00602. B2C tracking 9003-0001-7001 · scan CLB00801.">B2B 반송장 0003-0001-7001 · 스캔 CLB00602. B2C 반송장 9003-0001-7001 · 스캔 CLB00801.</p>
+<details id="cryLaterIntakeExercise">
+<summary data-ko="B2C 반품 입고 기록 연습" data-en="B2C return intake exercise">B2C 반품 입고 기록 연습</summary>
+<p class="small" data-ko="B2C 반품의 입고내역 기록에서 9003-0099-7199를 입력한 뒤 상품 CLB00801을 두 번 스캔하세요. 포장재 CLPKG0001은 건너뛰어도 다음 반송장으로 넘어가요." data-en="In B2C Return intake, enter 9003-0099-7199 and scan product CLB00801 twice. Skip packaging code CLPKG0001; Beam advances to the next waybill.">B2C 반품의 입고내역 기록에서 9003-0099-7199를 입력한 뒤 상품 CLB00801을 두 번 스캔하세요. 포장재 CLPKG0001은 건너뛰어도 다음 반송장으로 넘어가요.</p>
+</details>
+<details id="cryLaterCaseExercise">
+<summary data-ko="출고 FULL 박스 연습" data-en="Outbound full-case exercise">출고 FULL 박스 연습</summary>
+<p class="small" data-ko="예제를 불러온 뒤 출고의 단일 오더에서 CL-OB-DEMO-TRY를 검색하세요." data-en="Load the demo, then search for CL-OB-DEMO-TRY in Outbound under Single order.">예제를 불러온 뒤 출고의 단일 오더에서 CL-OB-DEMO-TRY를 검색하세요.</p>
+<ul class="small">
+<li data-ko="TRY-01 · 낱개에서 CLB00101과 CLB00201을 한 번씩 입력해 보세요. 각각 1개씩 늘고, 박스 예정은 총 5개예요." data-en="TRY-01 · In Each mode, scan CLB00101 and CLB00201 once each. Each scan adds 1 unit, and the carton expects 5 units altogether.">TRY-01 · 낱개에서 CLB00101과 CLB00201을 한 번씩 입력해 보세요. 각각 1개씩 늘고, 박스 예정은 총 5개예요.</li>
+<li data-ko="TRY-02 · FULL 박스를 선택하고 박스 바코드 CLCASE00110을 입력하세요. 한 번에 10개가 늘고, 되돌리기를 누르면 10개가 함께 빠져요." data-en="TRY-02 · Select Full case and scan case barcode CLCASE00110. One scan adds 10 units. Undo removes all 10 together.">TRY-02 · FULL 박스를 선택하고 박스 바코드 CLCASE00110을 입력하세요. 한 번에 10개가 늘고, 되돌리기를 누르면 10개가 함께 빠져요.</li>
+<li data-ko="TRY-03 · 낱개에서 CLB00101을 찍으면 1 EA, FULL에서 SKU를 찍으면 상품 기준 박스당 수량이 적용돼요." data-en="TRY-03 · CLB00101 adds 1 unit in Each. In Full case, scanning the SKU uses its catalog pack size.">TRY-03 · 낱개에서 CLB00101을 찍으면 1 EA, FULL에서 SKU를 찍으면 상품 기준 박스당 수량이 적용돼요.</li>
+</ul>
+</details>
+<button id="demo" class="full" type="button" data-ko="Cry Later 예제 체험" data-en="Try Cry Later demo">Cry Later 예제 체험</button>
+<button id="downloadDemoWorkbook" type="button" data-ko="Cry Later XLSX 다운로드" data-en="Download Cry Later XLSX">Cry Later XLSX 다운로드</button>
+<button id="downloadDemoProfile" type="button" data-ko="Cry Later 프로필 JSON 다운로드" data-en="Download Cry Later profile JSON">Cry Later 프로필 JSON 다운로드</button>
+<p id="demoStatus" class="small" role="status" hidden></p>
+</div>
+</dialog>

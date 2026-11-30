@@ -1,0 +1,11 @@
+/* Beam's original utility artwork: role stays with the control, not the glyph. */
+.beam-icon-library{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.beam-ui-icon{width:18px;height:18px;flex:none;vertical-align:middle;display:inline-block;pointer-events:none}
+#theme .beam-ui-icon{width:18px;height:18px}
+#theme[aria-pressed=true] .beam-theme-night,#theme:not([aria-pressed=true]) .beam-theme-day{display:none}
+.profile-shelf-arrow .beam-ui-icon,#beamSidebar .beam-job-asn .beam-ui-icon,.asn-tab-mark .beam-ui-icon{width:15px;height:15px}
+#beamSidebar .beam-job-asn .beam-ui-icon{margin-inline-start:auto}
+#newWorkTab .beam-ui-icon,#beamSidebar #beamNewWork .beam-ui-icon{width:16px;height:16px}
+@media print{.beam-scan-prompt,.beam-icon-library{display:none!important}}
+@media (forced-colors:active){
+}

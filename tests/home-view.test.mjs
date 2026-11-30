@@ -1,10 +1,11 @@
 import {createNavigation} from '../src/app/navigation.js';
+import {attachHome} from '../src/app/home.js';
+import {createReturnsView} from '../src/features/returns/view-navigation.js';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
-import {runInNewContext} from 'node:vm';
-const app=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
-const html=await readFile(new URL('../src/index.html',import.meta.url),'utf8');
+import {readStyleGroup, workspaceStyles} from '../tools/source-assets.mjs';
+const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
 test('home exposes exactly the intended four text labels, three modes open enabled workflows',()=>{
  const home=html.slice(html.indexOf('<main id="beamHome"'),html.indexOf('<main id="cartonWorkspace"'));
  assert.match(home,/<main id="beamHome".*?>/);
@@ -20,10 +21,13 @@ test('home ↔ returns toggles inert regions and does not write inspection or re
  const $=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,inert:false,dataset:{},offsetWidth:({beamHomeInbound:310,beamHomeOutbound:405,beamHomeInventory:392,beamHomeReturns:285})[id]||0,style:{setProperty(key,value){this[key]=value}},setAttribute(key,value){this[key]=value},classList:{remove(){},add(){}},focus(){mark.focus=id}});return nodes.get(id)};
  const document={body:{dataset:{}},getElementById:$,addEventListener(type,listener){mark[type]=listener;},querySelector(){return mark.dialog??null;}};
  const navigation=createNavigation(document,{hide(){},open(mode){mark.mode=mode;}});
- const cut=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
- runInNewContext(cut('function beamView(', 'function beamKnownJobs(')+'\n'+cut('function beamShowHome(', 'function beamInspectionEscape(')+'\nbeamShowHome(false);',{
-  navigation,$,document,returnIntake:{current:()=>false},window:{scrollTo(){}},beamRender(){mark.rendered=true;},beamDrawJobs(){},beamNewSearch(){},matchMedia:()=>({matches:true}),focusBeamInput:id=>$(id).focus()
- });
+ const window={scrollTo(){}};
+ const matchMedia=()=>({matches:true});
+ const showReturns=createReturnsView({navigation,$,returnIntake:{current:()=>false},window,
+  beamRender(){mark.rendered=true;},beamDrawJobs(){},matchMedia,focusBeamInput:id=>$(id).focus()});
+ const home=attachHome({navigation,$,document,window,performance:{now:()=>0},matchMedia,
+  ResizeObserver:undefined,onBack(){},onReturns:()=>showReturns(true)});
+ home.showHome(false);
  assert.equal(document.body.dataset.beamView,'home');assert.equal($('beamSearch').inert,true);assert.equal($('sheetWorkspace').inert,true);
  assert.equal($('beamHomeSlotReturns').dataset.center,'true');
  const x=id=>parseFloat($(id).style['--home-x']);
@@ -48,7 +52,11 @@ test('home ↔ returns toggles inert regions and does not write inspection or re
  $('beamHomeOutbound').onclick();$('beamHomeOutbound').onclick();assert.equal(mark.mode,'outbound');assert.equal(document.body.dataset.beamView,'carton');
 });
 test('home labels avoid the global glass finish and have independently padded, understated capsules',async()=>{
- const [glass,workspace,reels]=await Promise.all(['glass','workspace','touch-reels'].map(name=>readFile(new URL(`../src/styles/${name}.css`,import.meta.url),'utf8')));
+ const [glass,workspace,reels]=await Promise.all([
+  readFile(new URL('../src/styles/glass.css',import.meta.url),'utf8'),
+  readStyleGroup(path=>readFile(new URL('../src/'+path,import.meta.url)),workspaceStyles).then(bytes=>bytes.toString('utf8')),
+  readFile(new URL('../src/styles/touch-reels.css',import.meta.url),'utf8'),
+ ]);
  const glassFinishes=glass.split('button:not(.beam-receipt,#workSidebarToggle,.metric,.beam-home-word,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect),input[type=button],input[type=submit]');
  assert.equal(glassFinishes.length,3,'satin finish and reduced-transparency fallback exclude bare home labels');
  const homeFinish=workspace.match(/#beamHome \.beam-home-word:not\(\[hidden\]\)\{([^}]+)/)?.[1]??'';
@@ -60,9 +68,19 @@ test('home labels avoid the global glass finish and have independently padded, u
 });
 
 test('workspace Beam wraps a complete word around one animated drum, with a static alternative',async()=>{
- const [html,css,app]=await Promise.all([readFile(new URL('../src/index.html',import.meta.url),'utf8'),readFile(new URL('../src/styles/workspace.css',import.meta.url),'utf8'),readFile(new URL('../src/app.js',import.meta.url),'utf8')]);
+ const [html,css]=await Promise.all([readFile(new URL('../dist/index.html',import.meta.url),'utf8'),readStyleGroup(path=>readFile(new URL('../src/'+path,import.meta.url)),workspaceStyles).then(bytes=>bytes.toString('utf8'))]);
  assert.match(html,/class="beam-home-word-static">Beam<\/span>/);
- assert.match(app,/texture.textContent=word/);
+ const {mountHomeDrum}=await import('../src/app/chrome.js');
+ const element=()=>{
+  const children=[],style=new Map();
+  return {children,style:{setProperty:(key,value)=>style.set(key,value)},append:child=>children.push(child)};
+ };
+ const drum={...element(),hidden:true};
+ const back={querySelector:selector=>selector==='.beam-home-drum'?drum:{textContent:'Beam'}};
+ mountHomeDrum({getElementById:()=>back,createDocumentFragment:element,createElement:element});
+ assert.equal(drum.hidden,false);
+ assert.equal(drum.children[0].children.length,48);
+ assert.ok(drum.children[0].children.every(slice=>slice.children[0].textContent==='Beam'));
  assert.match(css,/rotateY\(var\(--drum-angle\)\) translateZ\(var\(--drum-radius\)\)/);
  assert.match(css,/beam-home-drum:not\(\[hidden\]\)\{animation:beamDrumTurn [^;]+ infinite/);
  assert.match(css,/prefers-reduced-motion:reduce\)\{\.beam-home-drum\{display:none/);

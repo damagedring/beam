@@ -1,0 +1,106 @@
+import { aliases, cartonAdapter, cartonQuantityAliases, codeKey, createCartonIndex, fields } from '../../domain/carton-verification.js';
+import { createWorkbookSource } from '../../import/workbook.js';
+import { readOutboundDemand } from './reference.js';
+
+export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine, isEnglish }) {
+ function chooseSheet(title,build,signal){
+  return new Promise((resolve,reject)=>{
+   if(signal.aborted){reject(signal.reason);return;}
+   const dialog=$('cartonImportDialog'),body=$('cartonImportFields'),err=$('cartonImportError');
+   $('cartonImportTitle').textContent=title;body.replaceChildren();err.textContent='';
+   const read=build(body);let selected;
+   // Wait for this dialog's close event before the next mapping step can reopen it.
+   const abort=()=>dialog.close();
+   signal.addEventListener('abort',abort,{once:true});
+   dialog.onclose=()=>{
+    signal.removeEventListener('abort',abort);
+    dialog.onclose=null;body.replaceChildren();
+    if(selected)resolve(selected);else reject(new DOMException('Cancelled','AbortError'));
+   };
+   $('cartonImportApply').onclick=()=>{try{selected=read();dialog.close();}catch(e){err.textContent=e.message;}};
+   $('cartonImportCancel').onclick=()=>dialog.close();
+   dialog.showModal();
+  });
+ }
+ const captions=mode=>({
+  receipt:mode==='inventory'?l('Location','Location'):l('주문 ID','Order ID'),
+  id:l('박스 라벨번호','Carton label ID'),external:l('외부 주문 ID','External order ID'),
+  store:l('도착 매장 (선택)','Destination store (optional)'),country:l('도착 국가 (선택)','Destination country (optional)'),
+  verificationUnit:l('검수 단위 (선택)','Verification unit (optional)'),unitsPerCase:l('박스 입수 (선택)','Units per case (optional)'),
+  caseBarcode:l('제품 박스 바코드 (선택)','Product case barcode (optional)'),
+  das:l('DAS 주문 식별자 (선택)','DAS order ID (optional)'),
+  qty:mode==='inventory'?l('예정 수량','Expected quantity'):l('피킹 수량','Picked quantity'),name:l('제품명','Product name'),brand:l('브랜드 (선택)','Brand (optional)'),sku:'SKU',barcode:l('상품 바코드','Product barcode')
+ });
+
+ async function read(file,{target,rememberedMapping,productCatalog,packs,includeDemand,onProgress,signal}){
+  const workbookSource=createWorkbookSource(file);
+  const dispose=()=>workbookSource.dispose();
+  signal.addEventListener('abort',dispose,{once:true});
+  let separator='',savedMapping=null;
+  try {
+   const adapter=cartonAdapter(target);
+   const {cartonLines}=await readWorkbook(file,'cartonLines',onProgress,{
+    cartonAdapter:{validateColumns:adapter.validateColumns,table:(...args)=>cartonAdapter(target,separator,packs).table(...args)},
+    selectSheets:({sheets})=>chooseSheet(target==='outbound'?l('피킹 결과 시트 연결','Connect picking results sheet'):l('검수 대상 시트 연결','Connect inspection sheet'),body=>{
+     const sel=make('select',null);
+     sel.replaceChildren(...sheets.map(x=>new Option(x.name,String(x.index))));
+     const words=target==='outbound'?/picking.*(result|export)|picked.*carton|피킹.*(결과|실적|내역)|shipment.*carton|outbound.*carton|출고.*박스/i:/inventory.*carton|location.*carton|재고.*박스/i;
+     const match=sheets.find(x=>x.name===rememberedMapping?.sheet)||sheets.find(x=>words.test(x.name));if(match)sel.value=String(match.index);
+     const label=make('label',l('시트','Sheet'));label.append(sel);body.append(label);
+     return ()=>[{kind:'cartonLines',sheetIndex:Number(sel.value)}];
+    },signal),
+    selectColumns:({rows,rowNumbers,sheetName})=>chooseSheet(sheetName,body=>{
+     const map=make('div',null,{className:'mapping-fields'}),header=make('select',null),readHeader=()=>Number(header.value);
+     const headLabel=make('label',l('제목 행','Header row'));headLabel.append(header);body.append(headLabel,map);
+     const clean=v=>codeKey(v).normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+     rows.forEach((r,i)=>header.append(new Option(l('행 ','Row ')+rowNumbers[i]+' · '+r.filter(Boolean).slice(0,3).join(' / '),String(i))));
+     const saved=rememberedMapping?.sheet===sheetName?rememberedMapping:null;
+     const remembered=saved?.headers??null;
+     const byHeader=(head,name)=>head.flatMap((c,i)=>codeKey(c)===name?[i]:[]);
+     const previous=remembered?rows.findIndex(r=>Object.values(remembered).every(name=>byHeader(r,name).length===1)):-1;
+     const detected=previous>=0?previous:rows.findIndex(r=>r.some(c=>aliases.receipt.includes(clean(c)))&&r.some(c=>cartonQuantityAliases(target,r).includes(clean(c))));if(detected>=0)header.value=String(detected);
+     const controls=new Map();
+     const sep=make('input',null,{type:'text',maxLength:6,placeholder:' /  |  #'}),sepLabel=make('label',l('Location과 박스 사이 구분자 (박스 열이 없을 때)','Separator between location and carton (without a carton column)'));sepLabel.append(sep);sep.value=saved?.separator||'';
+     function draw(){
+      map.replaceChildren();controls.clear();
+      const head=rows[readHeader()],quantityAliases=cartonQuantityAliases(target,head);
+      for(const field of fields){
+       if(target==='inventory'&&['external','store','country','das','verificationUnit','unitsPerCase','caseBarcode'].includes(field))continue;
+       const label=make('label',captions(target)[field]),select=make('select',null);
+       select.append(new Option(l('연결 안 함','Not mapped'),''));
+       head.forEach((c,i)=>{if(codeKey(c))select.append(new Option(codeKey(c),String(i)));});
+       const matches=remembered&&Object.hasOwn(remembered,field)?byHeader(head,remembered[field]):
+        previous>=0&&!['brand','das','verificationUnit','unitsPerCase','caseBarcode'].includes(field)?[]:
+        head.flatMap((c,i)=>(field==='qty'?quantityAliases:aliases[field]).includes(clean(c))?[i]:[]);
+       if(matches.length===1)select.value=String(matches[0]);
+       label.append(select);map.append(label);controls.set(field,select);
+      }
+      const sync=()=>{sepLabel.hidden=target!=='inventory'||controls.get('id').value!=='';};
+      controls.get('id').onchange=sync;sync();
+     }
+     header.onchange=draw;draw();body.append(sepLabel);
+     return ()=>{
+      const columns=Object.fromEntries([...controls].filter(([,el])=>el.value!=='').map(([k,el])=>[k,Number(el.value)]));
+      separator=target==='inventory'&&columns.id===undefined?sep.value.trim():'';
+      adapter.validateColumns('cartonLines',rows[readHeader()],columns);
+      {
+       const head=rows[readHeader()],headers=Object.fromEntries(Object.entries(columns).filter(([,i])=>byHeader(head,codeKey(head[i])).length===1).map(([key,i])=>[key,codeKey(head[i])]));
+       // Missing optional fields also stay unmapped instead of auto-mapping again.
+       savedMapping={sheet:sheetName,headers,...(separator?{separator}:{})};
+      }
+      return {headerRow:readHeader(),columns};
+     };
+    },signal)
+   },{Engine:engine,language:isEnglish()?'en':'ko',workbookSource});
+   const index=createCartonIndex(cartonLines,{productCatalog,inferBarcode:target==='outbound'});
+   const demand=target==='outbound'&&includeDemand?await readOutboundDemand(file,readWorkbook,{Engine:engine,language:isEnglish()?'en':'ko',workbookSource}):[];
+
+   signal.throwIfAborted();
+   return {index,demand,savedMapping};
+  } finally {
+   signal.removeEventListener('abort',dispose);
+   dispose();
+  }
+ }
+ return {read};
+}

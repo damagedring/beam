@@ -2,9 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
+import {attachOneDriveExport} from '../src/app/onedrive-export.js';
 const root=new URL('../',import.meta.url);
-const source=await readFile(new URL('src/app.js',root),'utf8');
-const appScript=source.slice(source.indexOf('/* Microsoft authentication is isolated.'));
 const exporter=(await readFile(new URL('onedrive-export/export.mjs',root),'utf8')).replace(/^import .*;$/gm,'');
 const nonce='0'.repeat(32),app='https://beam.example.test',isolated='https://one.example.test';
 const elems=()=>{const els=new Map();return id=>{if(!els.has(id))els.set(id,{parentElement:{},focus(){}});return els.get(id);}};
@@ -17,7 +16,10 @@ test('app gates one-use payload on pinned popup, origin, nonce and a separate re
  const $=elems(),pipe=port(),initial=[],popup={postMessage:x=>initial.push(x)},window={...bridge(),open:()=>popup};
  $('beamOneDriveExport').dataset={oneDriveOrigin:isolated};
  let prepares=0;
- runInNewContext(appScript,{URL,$,window,location:new URL(app),closeFileMenu(){},state:{data:{raw:[1]},currentBatch:'batch'},beamL:(_,en)=>en,MessageChannel:class {port1=pipe;port2=port()},crypto:{getRandomValues:a=>a},WorkDelta:{async prepareSave(){prepares++;return {text:'work-only',assertCurrent(){}}}},...timers});
+ const state={data:{raw:[1]},currentBatch:'batch'};
+ attachOneDriveExport({$,getState:()=>state,closeFileMenu(){},beamL:(_,en)=>en,
+  async prepareSave(){prepares++;return {text:'work-only',assertCurrent(){}};},
+  environment:{window,location:new URL(app),MessageChannel:class {port1=pipe;port2=port()},crypto:{getRandomValues:a=>a},...timers}});
  $('beamOneDriveExport').onclick();
  const data={type:'beam-onedrive/ready',nonce};
  window.listeners.message({source:popup,origin:'https://wrong.test',data});assert.equal(initial.length,0);

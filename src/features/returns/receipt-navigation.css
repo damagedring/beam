@@ -1,0 +1,121 @@
+/* Receipt rail: the Effy board's split paper, with one perforated PDA stub. */
+#beamSearch .beam-find-fold{display:grid;grid-template-rows:1fr;opacity:1;transform:translateY(0);transition:grid-template-rows 260ms var(--beam-section-ease),opacity 170ms ease,transform 230ms var(--beam-section-ease)}
+#beamSearch .beam-find-clip{min-height:0}
+#beamSearch:not([data-pick-phase="search"]) .beam-find-fold{grid-template-rows:0fr;opacity:0;transform:translateY(-7px);pointer-events:none}
+#beamSearch:not([data-pick-phase="search"]) .beam-find-clip{overflow:hidden}
+#beamSearch .beam-selection-line{display:flex;align-items:center;justify-content:center;gap:9px 12px;flex-wrap:wrap;min-height:28px;margin:13px auto 4px;padding:0 8px}
+#beamSearch .beam-selection-line #beamSearchStatus{margin:0;min-height:0;text-align:center;overflow-wrap:anywhere}
+#beamEditSearch{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 11px!important;border:0!important;background:var(--beam-field)!important;color:var(--beam-type);font:650 12px/1 var(--font-ui);border-radius:999px!important}
+#beamEditSearch[hidden]{display:none!important}
+#beamEditSearch svg{width:15px;height:15px}
+#beamSearch .beam-stage .beam-receipt[data-center="true"],#beamSearch .beam-stage .beam-receipt:not([data-center="true"]){
+ background:transparent!important;box-shadow:none!important;border:0!important;padding:0!important;overflow:visible;
+}
+#beamSearch .beam-stage .beam-receipt[data-center="true"]{width:clamp(204px,19vw,254px)}
+#beamSearch .beam-stage .beam-receipt:not([data-center="true"]){height:auto!important}
+#beamSearch .beam-paper-ticket,#receiptBarcodeDialog .beam-paper-ticket{
+ display:flex;flex-direction:column;gap:0;width:100%;min-width:0;min-height:0;box-sizing:border-box;
+ text-align:start;padding:0!important;background:none!important;color:var(--paper-ink)!important;
+ border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible
+}
+#beamSearch .beam-receipt[data-center=true]:not([data-folder=true]) .beam-paper-ticket{filter:none}
+#beamSearch .beam-receipt[data-center=true]:not([data-folder=true]) :is(.beam-paper-top,.beam-paper-body){box-shadow:0 3px 9px #00000020}
+
+
+#beamSearch .beam-paper-ticket .beam-center-date,#receiptBarcodeDialog .beam-paper-ticket .beam-center-date{display:block;padding:0;margin:0;text-align:end;color:var(--paper-muted);line-height:1.15}
+#beamSearch .beam-paper-ticket .beam-center-date time,#receiptBarcodeDialog .beam-paper-ticket .beam-center-date time{display:inline;color:var(--paper-ink);margin-left:3px}
+#beamSearch .beam-paper-ticket .beam-headline,#receiptBarcodeDialog .beam-paper-ticket .beam-headline{padding:2px 0 4px;margin:0;border:0;border-bottom:1px solid var(--paper-rule);color:var(--paper-muted)}
+#beamSearch .beam-paper-ticket .beam-ticket-pda,#receiptBarcodeDialog .beam-paper-ticket .beam-ticket-pda{margin:0;padding:0!important;border:0!important;border-radius:0;background:transparent!important;color:var(--paper-ink)}
+.beam-paper-ticket .beam-ticket-pda-caption b{font:760 13px/1.15 var(--font-terminal);overflow-wrap:anywhere}
+.beam-paper-ticket .beam-ticket-pda-caption>span{font:650 9px/1.25 var(--font-terminal);color:var(--paper-muted)}
+.beam-paper-ticket :is(.beam-ticket-ref,.beam-ticket-more){color:var(--paper-muted)!important}
+.beam-paper-ticket .beam-ticket-ref{margin-top:3px;line-height:1.15}
+#beamSearch .beam-side.beam-paper-ticket .beam-paper-top,#beamSearch .beam-side.beam-paper-ticket .beam-paper-body{padding:9px 9px;gap:5px}
+#beamSearch .beam-side.beam-paper-ticket .beam-paper-top{border-radius:11px 11px 3px 3px}
+#beamSearch .beam-side.beam-paper-ticket .beam-paper-body{border-radius:3px 3px 11px 11px;min-height:113px}
+#beamSearch .beam-side.beam-paper-ticket .beam-paper-tear{--cut:4px;height:8px}
+#beamSearch .beam-side.beam-paper-ticket :is(.beam-paper-ref,.beam-paper-party b:last-child){font-size:8px}
+#beamSearch .beam-side.beam-paper-ticket .beam-paper-party{font-size:10px}
+#beamSearch .beam-side.beam-paper-ticket :is(.beam-line,.beam-ticket-more,.beam-ticket-ref,.beam-center-date,.beam-center-date time){font-size:8px}
+#beamSearch .beam-side.beam-paper-ticket .beam-ticket-item span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#beamSearch .beam-raw-status progress{
+ --raw-track:color-mix(in srgb,var(--beam-type) 15%,transparent);--raw-fill:var(--beam-selection,var(--beam-type));
+ appearance:none;-webkit-appearance:none;position:relative;border:0;border-radius:999px;overflow:hidden;height:6px;background:var(--raw-track);
+ accent-color:var(--raw-fill)
+}
+#beamSearch .beam-raw-status progress::-webkit-progress-bar{border-radius:inherit;background:var(--raw-track)}
+#beamSearch .beam-raw-status progress::-webkit-progress-value{border-radius:inherit;background:var(--raw-fill)}
+#beamSearch .beam-raw-status progress::-moz-progress-bar{border-radius:inherit;background:var(--raw-fill)}
+#beamSearch .beam-raw-status progress:indeterminate{background:linear-gradient(90deg,transparent,var(--raw-fill) 20% 80%,transparent) 0 0/42% 100% no-repeat,var(--raw-track);animation:beam-raw-sweep 1.35s ease-in-out infinite alternate}
+#beamSearch .beam-raw-status progress:indeterminate::-webkit-progress-bar{background:transparent}
+#beamSearch .beam-raw-status progress:indeterminate::-moz-progress-bar{background:transparent}
+@keyframes beam-raw-sweep{to{background-position:100% 0,0 0}}
+@media(max-width:760px){
+ #beamSearch .beam-stage .beam-receipt[data-center="true"]{width:min(218px,65vw)}
+ #beamSearch .beam-find-clip{min-width:0}
+ #beamSearch .beam-selection-line{margin-top:9px}
+}
+@media(prefers-reduced-motion:reduce){
+ #beamSearch .beam-find-fold,#beamSearch .beam-paper-ticket{transition:none!important}
+ #beamSearch .beam-raw-status progress:indeterminate{animation:none!important;background-position:50% 0,0 0}
+}
+@media(forced-colors:active){
+ #beamSearch .beam-paper-top,#beamSearch .beam-paper-body{border:1px solid CanvasText}
+ #beamSearch .beam-receipt:focus-visible{outline:2px solid Highlight!important}
+ #beamSearch .beam-raw-status progress{appearance:auto}
+}
+
+
+/* v1.53: keep the primary search target stable while secondary clues appear. */
+@media screen{
+ #beamSearch .beam-find-fold{width:min(100%,450px);min-width:0;flex-shrink:0}
+ #beamSearch .beam-find-clip{width:100%;min-width:0}
+ #beamSearch .beam-find,
+ #beamSearch:has(#beamNarrow:not([hidden])) .beam-find{width:100%;min-width:0;grid-template-columns:minmax(0,1fr)}
+ #beamSearch .beam-input{min-width:0}
+ #beamSearch #beamNarrow{width:min(198px,100%);justify-self:end;min-width:0}
+ #beamSearch #beamNarrow input{width:100%;min-width:0}
+}
+
+@media screen{
+ html[data-theme]{--focus-canvas:#ecebe8;--focus-line:#c7c5c0;--focus-dim:#57554e;--term-bg:#f9f8f5;--term-field:#fffefa;--term-head:#eeede9;--term-ink:#252421;--term-dim:#55534e;--term-rule:#d3d0c8;--term-edge:#b0ada4;--term-focus:#254e93;--term-select:#e8e9eb;--term-side:#f0efeb}
+ html[data-theme=dark]{--focus-canvas:#1c1c1c;--focus-line:#414141;--focus-dim:#bcbab6;--term-bg:#171717;--term-field:#101010;--term-head:#232323;--term-ink:#efeeeb;--term-dim:#b8b6b0;--term-rule:#393939;--term-edge:#696964;--term-focus:#b7caea;--term-select:#292c30;--term-side:#202020}
+ @media(forced-colors:active){
+  html[data-theme]{--term-bg:Canvas;--term-field:Canvas;--term-head:Canvas;--term-ink:CanvasText;--term-dim:CanvasText;--term-rule:CanvasText;--term-edge:CanvasText;--term-focus:Highlight;--term-select:Canvas;--term-side:Canvas}
+ }
+}
+/* A two-axis paper reel. Only the receipt surface captures vertical touch. */
+@media screen{
+ #beamSearch .beam-stage{--ribbon-step:clamp(130px,14.1vw,201px);--ribbon-rise:22px;perspective:860px;perspective-origin:50% 42%;touch-action:pan-y}
+ #beamSearch .beam-stage .beam-receipt:is([data-center=true],[data-center=false]){
+  left:50%;top:47%;
+  transform:translate(-50%,-50%) translate3d(calc(var(--ribbon-x,0) * var(--ribbon-step)),calc(var(--ribbon-lift,0) * var(--ribbon-rise) + var(--ribbon-y,0px)),var(--ribbon-z,0px))
+   rotateX(var(--ribbon-pitch,0deg)) rotateY(var(--ribbon-yaw,0deg)) rotateZ(var(--ribbon-roll,0deg)) scale(var(--ribbon-zoom,1));
+  z-index:var(--ribbon-layer,9);
+  transition:transform 520ms cubic-bezier(.28,.08,.22,1),opacity 320ms cubic-bezier(.25,.1,.25,1);
+  backface-visibility:hidden;
+ }
+ #beamSearch .beam-stage .beam-receipt[data-center=false]{width:clamp(157px,15vw,209px);height:auto!important}
+ #beamSearch .beam-stage .beam-receipt[data-center=false] :is(.beam-paper-top,.beam-paper-body){padding:11px 12px}
+ #beamSearch .beam-stage .beam-receipt[data-center=false] .beam-paper-body{min-height:150px}
+ #beamSearch .beam-stage .beam-receipt[data-center=false] .beam-side .beam-paper-ref{font-size:10px}
+ #beamSearch .beam-stage .beam-receipt[data-center=false] .beam-side .beam-paper-party{font-size:12px}
+ #beamSearch .beam-stage .beam-receipt[data-center=false] .beam-side .beam-ticket-item{font-size:10px}
+ #beamSearch .beam-stage[data-axis=y]{--ribbon-rise:clamp(105px,18svh,156px);perspective-origin:50% 47%;overflow:clip}
+ #beamSearch .beam-stage[data-axis=y] .beam-receipt[data-center=false] .beam-paper-ticket{filter:drop-shadow(0 3px 5px #0002)}
+ #beamSearch .beam-stage[data-browsable=true]{cursor:grab;touch-action:auto}
+ #beamSearch .beam-stage[data-browsable=true] .beam-receipt{touch-action:none;user-select:none}
+ #beamSearch .beam-stage[data-dragging] .beam-receipt{cursor:grabbing!important;transition:none!important;user-select:none;pointer-events:none}
+ #beamSearch .beam-stage[data-dragging]{cursor:grabbing;user-select:none}
+ #beamSearch .beam-stage .beam-receipt[data-center=false] .beam-paper-ticket{transition:filter 180ms}
+ @media(hover:hover){
+  #beamSearch .beam-stage:not([data-dragging]) .beam-receipt[data-center=false]:hover .beam-paper-ticket{filter:brightness(1.07) drop-shadow(0 4px 8px #0003)}
+ }
+ @media(max-width:760px){
+  #beamSearch .beam-stage{--ribbon-step:clamp(94px,29vw,160px);perspective:710px}
+  #beamSearch .beam-stage .beam-receipt[data-center=false]{width:clamp(130px,43vw,160px)}
+ }
+ @media(prefers-reduced-motion:reduce){
+  #beamSearch .beam-stage .beam-receipt{transition:none!important}
+ }
+}

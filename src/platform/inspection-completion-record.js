@@ -1,19 +1,22 @@
 // @ts-check
 
 /** @typedef {'outbound' | 'inventory'} InspectionWorkflow */
-/** @typedef {{workspaceId: string, workflow: InspectionWorkflow, referenceId: string, workbookId: string}} InspectionReference */
+/** @typedef {{workspaceId: string, workflow: InspectionWorkflow, referenceId: string, workbookId: string, previousReferenceId?: string}} InspectionReference */
 /** @typedef {InspectionReference & {runId: string, generation: string, legacy: boolean}} InspectionRun */
 /** @typedef {InspectionRun & {groupId: string, box: string | null}} InspectionScope */
 /** @typedef {{sku: string, barcode: string, name: string, brand?: string, known: boolean}} CapturedProduct */
 /** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case', caseUnitsOverride?: number, innerBox?: number, product?: CapturedProduct}} InspectionEvent */
 /** @typedef {{covered: number, excess: number, unverified: number}} InspectionProgress */
-/** @typedef {{id: string, revision: string, completedAt: string, outcome: 'matched' | 'difference', events: InspectionEvent[]}} InspectionCompletion */
+/** @typedef {{key: string, revision: string}} DraftRevision */
+/** @typedef {DraftRevision & {run?: {referenceId: string, runId: string}}} ScopedDraftRevision */
+/** @typedef {{completed: Set<string>, retired: Set<string>}} OutboundDraftDisposition */
+/** @typedef {{id: string, revision: string, completedAt: string, outcome: 'matched' | 'difference', events: InspectionEvent[], drafts?: DraftRevision[]}} InspectionCompletion */
 /** @typedef {InspectionCompletion & {schemaVersion: 2, key: string, status: 'complete'}} CompletionRecord */
 /** @typedef {{schemaVersion: 2, key: string, groupId: string, box: string | null, revision: string, completedAt: string, progress: InspectionProgress}} CompletionSummary */
 /** @typedef {{key: string, box: string | null, referenceId: string, eventPrefix: string}} LegacyScope */
 /** @typedef {{status: 'missing'} | {status: 'unsupported'} | {status: 'ready', completion: InspectionCompletion}} DecodedCompletion */
-/** @typedef {{record: CompletionRecord | null, summaries: CompletionSummary[], issue: 'stale' | 'invalid' | null}} InspectionRead */
-/** @typedef {{resume(reference: InspectionReference): Promise<InspectionRun>, startNewRun(run: InspectionRun): Promise<InspectionRun | null>, legacyKeys(scope: InspectionScope): Promise<string[]>, inspect(scope: InspectionScope, legacy?: LegacyScope[], project?: (box: string | null, events: InspectionEvent[]) => InspectionProgress | null): Promise<InspectionRead>, summaries(run: InspectionRun): Promise<CompletionSummary[]>, readHistorical(scope: InspectionScope, legacy?: LegacyScope[]): Promise<CompletionRecord | null>, commit(scope: InspectionScope, completion: InspectionCompletion, progress: InspectionProgress): Promise<'saved' | 'scope-conflict' | 'method-conflict' | 'stale'>, prune(): Promise<void>, clear(): Promise<void>}} InspectionCompletionRepository */
+/** @typedef {{record: CompletionRecord | null, summaries: CompletionSummary[], issue: 'stale' | 'invalid' | 'legacy-interpretation' | null}} InspectionRead */
+/** @typedef {{resume(reference: InspectionReference): Promise<InspectionRun>, startNewRun(run: InspectionRun): Promise<InspectionRun | null>, legacyKeys(scope: InspectionScope): Promise<string[]>, inspect(scope: InspectionScope, legacy?: LegacyScope[], project?: (box: string | null, events: InspectionEvent[], previousInterpretation?: boolean) => InspectionProgress | null): Promise<InspectionRead>, summaries(run: InspectionRun): Promise<CompletionSummary[]>, readHistorical(scope: InspectionScope, legacy?: LegacyScope[]): Promise<CompletionRecord | null>, commit(scope: InspectionScope, completion: InspectionCompletion, progress: InspectionProgress): Promise<'saved' | 'scope-conflict' | 'method-conflict' | 'stale'>, outboundDraftDisposition(workspaceId: string, drafts: ScopedDraftRevision[]): Promise<OutboundDraftDisposition>, associateFinishedDrafts(scope: InspectionScope, revision: string, drafts: DraftRevision[]): Promise<boolean>, acknowledgeDraftCleanup(workspaceId: string, draft: DraftRevision): Promise<void>, prune(): Promise<void>, clear(): Promise<void>}} InspectionCompletionRepository */
 
 export const defaultInspectionWorkspace = '43fb3e9a-d22f-4d47-a697-975c28a30ff4';
 export const completionSchemaVersion = 2;
@@ -55,41 +58,62 @@ export function decodeInspectionCompletion(raw, workflow, legacyPrefix) {
       (legacy ? raw.schemaVersion !== undefined || raw.revision !== 'v1' : raw.schemaVersion !== completionSchemaVersion) ||
       !nonempty(raw.revision) || !nonempty(raw.completedAt) || !Number.isFinite(Date.parse(raw.completedAt)) ||
       (raw.outcome !== 'matched' && raw.outcome !== 'difference') ||
-      !Array.isArray(raw.events) || !raw.events.length || raw.events.length > maxCompletionEvents) return { status: 'unsupported' };
+      !Array.isArray(raw.events)) return { status: 'unsupported' };
 
   const resultId = legacy ? legacyPrefix : raw.id;
   if (!nonempty(resultId)) return { status: 'unsupported' };
 
-  /** @type {InspectionEvent[]} */
-  const events = [];
-  const ids = new Set();
-  for (const entry of raw.events) {
-    if (!object(entry) || !nonempty(entry.value) || !entry.value.trim() || entry.value.length > 200 || !eventTime(entry.at)) {
-      return { status: 'unsupported' };
-    }
-    const unit = legacy && entry.unit === undefined ? 'each' : entry.unit;
-    if ((unit !== 'case' && unit !== 'each') || (unit === 'case' && workflow !== 'outbound')) return { status: 'unsupported' };
-    const id = legacy ? legacyPrefix + ':' + events.length : entry.id;
-    if (!nonempty(id) || ids.has(id)) return { status: 'unsupported' };
-    ids.add(id);
-    const units=entry.caseUnitsOverride;
-    if (units !== undefined && (legacy || unit !== 'case' || typeof units !== 'number' || !Number.isSafeInteger(units) || units < 1)) return { status: 'unsupported' };
-    const innerBox=entry.innerBox;
-    if (innerBox !== undefined && (legacy || workflow !== 'outbound' || unit !== 'each' || !validInnerBox(innerBox))) return { status: 'unsupported' };
-    const product=entry.product;
-    if (product !== undefined && (legacy || workflow !== 'outbound' || !validCapturedProduct(product) ||
-        (unit === 'case' && units === undefined))) return { status: 'unsupported' };
-    events.push({ id, value: entry.value, at: entry.at, unit, ...(units === undefined ? {} : {caseUnitsOverride:units}), ...(innerBox === undefined ? {} : {innerBox}), ...(product === undefined ? {} : {product}) });
-  }
+  const events = decodeInspectionEvents(raw.events, workflow, legacyPrefix);
+  if (!events) return { status: 'unsupported' };
   return {
     status: 'ready',
     completion: { id: resultId, revision: legacy ? legacyPrefix : raw.revision, completedAt: raw.completedAt, outcome: raw.outcome, events },
   };
 }
 
+/**
+ * Decode the event ledger before either a draft or a completion can be replayed.
+ * @param {unknown} entries
+ * @param {InspectionWorkflow} workflow
+ * @param {string} [legacyPrefix]
+ * @returns {InspectionEvent[] | null}
+ */
+export function decodeInspectionEvents(entries, workflow, legacyPrefix) {
+  if (!Array.isArray(entries) || !entries.length || entries.length > maxCompletionEvents) return null;
+  const legacy = legacyPrefix !== undefined;
+  /** @type {InspectionEvent[]} */
+  const events = [];
+  const ids = new Set();
+  for (const entry of entries) {
+    if (!object(entry) || !nonempty(entry.value) || !entry.value.trim() || entry.value.length > 200 || !eventTime(entry.at)) {
+      return null;
+    }
+    const unit = legacy && entry.unit === undefined ? 'each' : entry.unit;
+    if ((unit !== 'case' && unit !== 'each') || (unit === 'case' && workflow !== 'outbound')) return null;
+    const id = legacy ? legacyPrefix + ':' + events.length : entry.id;
+    if (!nonempty(id) || ids.has(id)) return null;
+    ids.add(id);
+    const units=entry.caseUnitsOverride;
+    if (units !== undefined && (legacy || unit !== 'case' || !validCaseQuantity(units))) return null;
+    const innerBox=entry.innerBox;
+    if (innerBox !== undefined && (legacy || workflow !== 'outbound' || unit !== 'each' || !validInnerBox(innerBox))) return null;
+    const product=entry.product;
+    if (product !== undefined && (legacy || workflow !== 'outbound' || !validCapturedProduct(product) ||
+        (unit === 'case' && units === undefined))) return null;
+    events.push({ id, value: entry.value, at: entry.at, unit, ...(units === undefined ? {} : {caseUnitsOverride:units}), ...(innerBox === undefined ? {} : {innerBox}), ...(product === undefined ? {} : {product}) });
+  }
+  return events;
+}
+
+/** @param {unknown} value @returns {value is number} */
+export function validCaseQuantity(value) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
 /** @param {string} key @param {InspectionCompletion} completion @returns {CompletionRecord} */
 export function encodeInspectionCompletion(key, completion) {
-  return { ...completion, key, schemaVersion: completionSchemaVersion, status: 'complete' };
+  const { drafts, ...record } = completion;
+  return { ...record, key, schemaVersion: completionSchemaVersion, status: 'complete' };
 }
 
 /** @param {string} key @param {InspectionScope} scope @param {InspectionCompletion} completion @param {InspectionProgress} progress @returns {CompletionSummary} */

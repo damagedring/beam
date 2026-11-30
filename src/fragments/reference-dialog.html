@@ -1,0 +1,97 @@
+<dialog id="dataDialog" aria-labelledby="dataDialogTitle">
+<div class="dialog-heading">
+<h2 id="dataDialogTitle">기준 데이터</h2>
+<button type="button" id="dataClose" aria-label="닫기" title="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<div id="dialogNotice" role="alert">
+</div>
+<div class="panel" id="dataPanel">
+<div class="workbook-import">
+<section id="profileShelf" class="profile-shelf" aria-labelledby="profileShelfTitle"><button id="openWorkbook" type="button" aria-describedby="referenceFileTypes"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-open-file"/></svg><span data-ko="불러오기" data-en="Import">불러오기</span></button></section>
+<p id="referenceFileTypes" class="small data-privacy" data-ko="RAW 엑셀 (.xlsx, .xlsm) · 프로필 (.json) / 브라우저에서만 읽어요." data-en="RAW workbook (.xlsx, .xlsm) · Profile (.json) / Read only in this browser.">RAW 엑셀 (.xlsx, .xlsm) · 프로필 (.json) / 브라우저에서만 읽어요.</p>
+<input id="workbookFile" type="file" accept=".xlsx,.xlsm,.json,application/json" hidden>
+<label class="raw-import-mode" for="rawImportMode">
+<span id="rawImportModeLabel">예정 자료 적용</span>
+<select id="rawImportMode">
+<option value="replace">교체</option>
+<option value="append">오더 추가 · 중복 키 거절</option>
+</select>
+</label>
+</div>
+
+<label class="beam-scan-sound"><input id="scanSound" type="checkbox"> <span id="scanSoundLabel" data-ko="스캔 결과 소리" data-en="Scan sounds">스캔 결과 소리</span></label>
+<details class="data-disclosure" id="dataProfileDetails">
+<summary>
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-profile"/></svg>
+<span data-ko="연결 프로필 관리" data-en="Manage connection profiles">연결 프로필 관리</span>
+</summary>
+</details>
+<details class="data-disclosure" id="dataManualDetails">
+<summary>
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-paste"/></svg>
+<span data-ko="자료별 추가 · 붙여넣기" data-en="Add or paste individual datasets">자료별 추가 · 붙여넣기</span>
+</summary>
+<input id="kind" type="hidden" value="raw">
+<div class="data-row">
+<div>
+<strong>원주문 조회 자료</strong>
+<span id="phoneOrdersDataCount" class="data-note">
+</span>
+<span class="data-note">통합 RAW의 원주문 시트 연결 · 고객 전화번호는 반품 예정 자료에서 연결 · 현재 세션 전용</span>
+</div>
+<button id="addPhoneOrders" type="button" aria-label="원주문 조회 자료 추가" aria-controls="dataEditor" aria-expanded="false"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-add"/></svg></button>
+</div>
+<div class="data-groups">
+
+<section aria-labelledby="inboundDataTitle">
+<h3 id="inboundDataTitle">반품 예정</h3>
+<div class="data-row">
+<div>
+<strong>반품 예정 자료</strong>
+<span id="rawDataCount" class="data-note">
+</span>
+</div>
+<button id="addRaw" type="button" aria-label="반품 예정 자료 추가" aria-controls="dataEditor" aria-expanded="false"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-add"/></svg></button>
+</div>
+</section>
+<section aria-labelledby="commonDataTitle">
+<h3 id="commonDataTitle">공통</h3>
+<div class="data-row">
+<div>
+<strong>상품 자료</strong>
+<span id="skuDataCount" class="data-note">
+</span>
+</div>
+<button id="addSku" type="button" aria-label="상품 자료 추가" aria-controls="dataEditor" aria-expanded="false"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-add"/></svg></button>
+</div>
+<div class="data-row">
+<div>
+<strong>위치 자료</strong>
+<span id="locDataCount" class="data-note">
+</span>
+<span class="data-note">피킹 위치는 설정한 유형만 표시 · 재고 변경 없음</span>
+</div>
+<button id="addLoc" type="button" aria-label="위치 자료 추가" aria-controls="dataEditor" aria-expanded="false"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-add"/></svg></button>
+</div>
+</section>
+</div>
+<section id="dataEditor" class="hidden" aria-labelledby="dataEditorTitle">
+<div class="data-editor-heading">
+<h3 id="dataEditorTitle">반품 예정 자료</h3>
+<button id="dataEditorClose" type="button" aria-label="추가 영역 닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<button id="open" type="button" class="full">파일 업로드</button>
+<p id="dataFileNote" class="small">
+</p>
+<label for="paste">또는 데이터 붙여넣기</label>
+<textarea aria-describedby="dataEditorFeedback" id="paste" spellcheck="false" placeholder="열 제목 포함 · Ctrl+V">
+</textarea>
+<button id="apply" class="full primary" type="button" disabled>적용 · 결과 갱신</button>
+<p id="dataEditorFeedback" class="small" role="alert">
+</p>
+<p class="small">선택한 데이터만 교체 · 다른 기준 데이터와 검수 기록 유지</p>
+</section>
+</details>
+<div id="sources" hidden>
+</div>
+</dialog>

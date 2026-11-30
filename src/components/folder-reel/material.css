@@ -1,0 +1,71 @@
+/* Shared folder material; each workflow still owns sleeve and paper heights. */
+@media screen {
+ :is(#beamSearch,#outboundReceiptHost) .beam-file{
+  --file-back:#adaca943;--file-front:linear-gradient(155deg,#fff9,#e7e6e34a 56%,#fdfcfbf0);
+  --file-edge:#fff9;--file-paper:#fff;--file-shadow:#25221f22;
+  position:relative;display:block;isolation:isolate;width:100%;text-align:start;cursor:pointer;
+ }
+ html[data-theme=dark] :is(#beamSearch,#outboundReceiptHost) .beam-file{
+  --file-back:#b0aaa844;--file-front:linear-gradient(155deg,#aaa5a35c,#73706c50 56%,#42403fe0);
+  --file-edge:#f5f3ef4f;--file-shadow:#0007;
+ }
+ :is(#beamSearch,#outboundReceiptHost) :is(.beam-file-back,.beam-file-sheet,.beam-file-paper,.beam-file-glass,.beam-file-window){position:absolute;display:block}
+ :is(#beamSearch,#outboundReceiptHost) .beam-file-back{
+  inset:var(--file-back-top,17%) 8% 4%;border-radius:18px 18px 13px 13px;background:var(--file-back);
+  clip-path:polygon(0 0,42% 0,52% 13%,100% 13%,100% 100%,0 100%)
+ }
+ :is(#beamSearch,#outboundReceiptHost) .beam-file-sheet{
+  inset:var(--file-sheet-top,16%) 22% 13%;border-radius:8px;background:var(--file-paper);box-shadow:0 2px 7px var(--file-shadow)
+ }
+ :is(#beamSearch,#outboundReceiptHost) .beam-file-sheet-left{transform:translateX(-26%) rotate(-17deg)}
+ :is(#beamSearch,#outboundReceiptHost) .beam-file-sheet-right{transform:translateX(24%) rotate(15deg)}
+ :is(#beamSearch,#outboundReceiptHost) .beam-file-window{overflow:hidden;pointer-events:none;border-radius:12px}
+ :is(#beamSearch,#outboundReceiptHost) .beam-file-paper{inset:0 0 auto;filter:drop-shadow(0 3px 9px var(--file-shadow))}
+ :is(#beamSearch,#outboundReceiptHost) .beam-file-glass{
+  inset:var(--file-front-top,49%) 2% 0;background:var(--file-front);color:var(--beam-type);
+  border-radius:17px 17px 15px 15px;clip-path:polygon(0 0,45% 0,54% 19%,100% 19%,100% 100%,0 100%);
+  box-shadow:inset 0 1px var(--file-edge);
+  -webkit-backdrop-filter:blur(14px) saturate(.72);backdrop-filter:blur(14px) saturate(.72)
+ }
+ :is(#beamSearch,#outboundReceiptHost) :is(.beam-file-position,.beam-file-arrow){position:absolute;inset-block-end:10px}
+ :is(#beamSearch,#outboundReceiptHost) .beam-file-position{inset-inline-start:12px;font:670 11px/1 var(--font-terminal);font-variant-numeric:tabular-nums}
+ :is(#beamSearch,#outboundReceiptHost) .beam-file-arrow{inset-inline-end:12px;font-size:17px;line-height:1}
+ #beamSearch .beam-stage .beam-receipt[data-folder=true]{
+  display:grid;justify-items:center;align-content:center;gap:12px;
+  width:clamp(172px,19vw,250px);height:auto;color:var(--beam-type)!important;overflow:visible
+ }
+ #beamSearch .beam-file{height:clamp(154px,19vw,215px);--file-back-top:19%;--file-sheet-top:17%;--file-front-top:80%}
+ #beamSearch .beam-file-window{inset:0 12% 2%;border-radius:14px}
+ #beamSearch .beam-file-paper{transform:translateY(47px);transition:transform 260ms cubic-bezier(.18,.72,.28,1)}
+ #beamSearch .beam-file .beam-file-paper .beam-paper-ticket{display:flex;zoom:.65}
+ #beamSearch .beam-receipt[data-folder=true]:not([data-distance="0"],[data-distance="1"]) .beam-file-caption{visibility:hidden}
+ #beamSearch .beam-file-caption{display:grid;justify-items:center;gap:5px;width:100%;min-width:0;text-align:center}
+ #beamSearch .beam-file-caption>strong{
+  max-width:100%;min-width:0;font:760 clamp(14px,1.6vw,21px)/1.15 var(--font-text);
+  white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;letter-spacing:-.02em
+ }
+ #beamSearch .beam-receipt[data-folder=true][data-center=true] .beam-file-caption>strong{
+  font-size:clamp(24px,3.2vw,38px);font-weight:820;letter-spacing:-.035em
+ }
+ #beamSearch .beam-file-opening{
+  position:absolute;z-index:1;pointer-events:none;inset:auto -6% -4% -6%;height:62px;
+  background:linear-gradient(148deg,#ededed9c,#d3d3d36e 64%,#b0b0b092);
+  border-radius:15px;clip-path:polygon(0 0,45% 0,54% 19%,100% 19%,100% 100%,0 100%);
+  -webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);
+  animation:beam-file-settle 455ms ease-out both
+ }
+ @keyframes beam-file-settle{0%{opacity:1;transform:translateY(-8px)}60%{opacity:.82}100%{opacity:0;transform:translateY(8px);visibility:hidden}}
+ @media(prefers-reduced-transparency:reduce){#beamSearch .beam-file-opening{background:#ddd;backdrop-filter:none}}
+ #beamSearch .beam-file-caption>span{font:650 11px/1.2 var(--font-terminal);opacity:.8}
+ #beamSearch .beam-receipt[data-folder=true]:is(:hover,[data-peek=true]) .beam-file-paper {transform:translateY(2px)}
+
+ @media(max-width:760px){
+  #beamSearch .beam-stage .beam-receipt[data-folder=true]{width:min(188px,55vw)}
+  #beamSearch .beam-file-caption>strong{font-size:16px}
+ }
+ @media(prefers-reduced-motion:reduce){#beamSearch .beam-file-paper{transition:none}}
+ @media(prefers-reduced-transparency:reduce){
+  #beamSearch .beam-file-glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--beam-paper)}
+ }
+ @media(forced-colors:active){#beamSearch :is(.beam-file-glass,.beam-file-paper){color:CanvasText;background:Canvas;border:1px solid}}
+}

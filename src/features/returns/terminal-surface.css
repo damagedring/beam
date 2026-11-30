@@ -1,0 +1,4 @@
+@media screen{
+/* One terminal surface: prompt and last scan on top, two split panes below. */
+ #beamTerminal{min-width:0;background:var(--term-bg);color:var(--term-ink);border:1px solid var(--term-edge);padding:0;margin:0;border-radius:1px;box-shadow:none;font-variant-numeric:tabular-nums}
+}

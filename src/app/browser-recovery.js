@@ -1,0 +1,87 @@
+import { createBrowserRecovery, createReturnsRecoveryScope, hasRecoveryRecords, localReturnsRecoveryKey, offerRecoveryDraft } from '../features/returns/recovery.js';
+
+export function attachReturnsRecovery({
+ $,document,window,beamL,isEnglish,getState,noticeStrips,store,workspaceId,WorkDelta,validateSession,index,
+ finishBrowserRecovery,uiConfirm,makeId,openUtilityDialog,
+}){
+function hasBrowserRecoveryWork(){return hasRecoveryRecords(getState());}
+let lastRecoveryNotice='';
+function paintBrowserRecovery({kind,draft}){
+ const panel=$('beamRecoveryPanel'),message=$('beamRecoveryStatus'),restore=$('beamRecoverDraft'),keep=$('beamKeepDraft'),discard=$('beamDiscardDraft'),connect=$('beamRecoveryConnect'),saved=$('beamRecoverySaved');
+ const time=draft&&Number.isFinite(Date.parse(draft.savedAt))?new Date(draft.savedAt).toLocaleString(isEnglish()?'en':'ko'):'';
+ const notes={
+  'needs-raw':beamL('이 브라우저에 복구본이 있어요. 저장할 때 쓴 기준 자료를 연결하세요.','Recovery available. Connect the reference data used to save it.'),
+  offer:beamL('복구 가능한 작업','Recoverable work')+(time?' · '+time:''),
+  other:beamL('현재 기준 자료와 일치하는 복구본이 없어요. 다른 기준 자료의 복구본은 그대로 남아 있어요.','No recovery matches this reference data. Other recovery records are unchanged.'),
+  restored:beamL('이 브라우저의 작업을 복구했어요.','Recovered work from this browser.'),
+  discarded:beamL('이 브라우저의 복구본을 폐기했어요.','Discarded the browser recovery copy.'),
+  invalid:beamL('복구본 형식을 확인할 수 없어요.','The recovery format could not be verified.'),
+  conflict:beamL('다른 창에서 복구본이 바뀌었어요. 이 창에서는 변경하지 않았어요.','Another tab changed this recovery. This tab did not modify it.'),
+  unavailable:beamL('브라우저 자동 저장을 사용할 수 없어요. 별도로 작업파일을 저장해 주세요.','Browser autosave is unavailable. Save a separate work file.'),
+  'restore-error':beamL('이 복구본을 적용할 수 없어요. 현재 작업은 그대로예요.','This recovery could not be applied. Your current work is unchanged.'),
+  'discard-error':beamL('복구본을 폐기하지 못했어요. 다시 시도해 주세요.','The recovery copy could not be discarded. Try again.'),
+ };
+ const text=notes[kind]||'',needsRaw=kind==='needs-raw'||(kind==='discard-error'&&!getState().data.raw.length&&draft?.key!==localReturnsRecoveryKey);
+ const canRecover=!!draft&&!needsRaw&&['offer','restore-error','discard-error'].includes(kind);
+ const canDiscard=typeof draft?.revision==='string';
+ const persistent=needsRaw||canDiscard;
+ panel.hidden=!persistent;
+ if(message.textContent!==(persistent?text:''))message.textContent=persistent?text:'';
+ connect.hidden=!needsRaw;restore.hidden=!canRecover;keep.hidden=!canRecover||!hasBrowserRecoveryWork();discard.hidden=!canDiscard;
+ connect.textContent=beamL('기준 자료 연결','Connect reference data');
+ restore.textContent=beamL('작업 복구','Recover work');
+ keep.textContent=beamL('현재 작업으로 대체','Replace with current work');
+ discard.textContent=beamL('복구본 폐기','Discard recovery');
+ if(!persistent&&text&&lastRecoveryNotice!==kind)noticeStrips.show(text,{tone:kind==='discarded'||kind==='restored'?'info':'warning',announce:true});
+ lastRecoveryNotice=kind;
+ const announce=kind==='saved'?beamL('이 브라우저에 검수 기록 자동 저장됨','Inspection records autosaved in this browser.'):'';
+ if(saved.textContent!==announce)saved.textContent=announce;
+}
+if(typeof window.ResizeObserver==='function'){
+ const recoveryPanel=$('beamRecoveryPanel');
+ new window.ResizeObserver(([entry])=>{
+  if(entry.contentRect.height)recoveryPanel.style.setProperty('--notice-depth',entry.contentRect.height/2+'px');
+ }).observe(recoveryPanel);
+}
+function confirmBrowserRecoveryDiscard(){
+ const dialog=$('beamDiscardRecoveryDialog');
+ if(dialog.open||typeof dialog.showModal!=='function')return Promise.resolve(false);
+ return new Promise(resolve=>{
+  const settle=()=>resolve(dialog.returnValue==='discard');
+  dialog.returnValue='';
+  dialog.addEventListener('close',settle,{once:true});
+  try{dialog.showModal();}
+  catch{dialog.removeEventListener('close',settle);resolve(false);}
+ });
+}
+const browserRecovery=createBrowserRecovery({
+ store,
+ context:()=>{
+  const {data,customerNames}=getState();
+  return {reference:data,names:customerNames};
+ },
+ scoped:createReturnsRecoveryScope({
+  state:getState,workspaceId,prepareSave:WorkDelta.prepareSave,validateEnvelope:WorkDelta.validateEnvelope,
+  validateSession,index,finish:next=>finishBrowserRecovery(next,false),
+ }),
+ reference:WorkDelta.recoveryReference,
+ hasWork:hasBrowserRecoveryWork,shouldOffer:offerRecoveryDraft,
+ prepare:()=>WorkDelta.prepareSave({compact:true}),
+ prepareRestore:WorkDelta.prepareRestore,
+ confirmRestore:()=>!hasBrowserRecoveryWork()||uiConfirm(beamL('복구본으로 현재 검수 기록을 바꿀까요? 기준 자료는 유지됩니다.','Replace the current inspection records with this recovery? Reference data is kept.')),
+ confirmDiscard:confirmBrowserRecoveryDiscard,
+ confirmReplace:()=>uiConfirm(beamL('이 기준 자료의 이전 복구본을 현재 검수 기록으로 바꿀까요?','Replace the previous recovery for this reference data with the current inspection records?')),
+ finishRestore:plan=>finishBrowserRecovery(WorkDelta.finalizeRestore(plan)),
+ id:makeId,now:()=>new Date().toISOString(),paint:paintBrowserRecovery,
+});
+$('beamRecoverDraft').onclick=()=>browserRecovery.recover();
+$('beamKeepDraft').onclick=()=>browserRecovery.replace();
+$('beamRecoveryConnect').onclick=()=>openUtilityDialog('dataDialog','beamRecoveryConnect','openWorkbook');
+$('beamDiscardDraft').onclick=async()=>{
+ if(await browserRecovery.discard()&&$('beamRecoveryPanel').hidden)$('workSidebarToggle').focus({preventScroll:true});
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)void browserRecovery.flush();});
+window.addEventListener('pagehide',()=>{void browserRecovery.flush();});
+void browserRecovery.flush();
+ return browserRecovery;
+}

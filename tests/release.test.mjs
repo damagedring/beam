@@ -15,6 +15,13 @@ const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js',
   'domain/reconcile.js','domain/return-report.js','domain/scan-history.js','domain/scanner-input.js','domain/search-keys.js','features/cartons/drafts.js','features/cartons/model.js','features/cartons/outbound-cartons.js','features/cartons/outbound-receipts.js','features/cartons/reference.js','features/cartons/workspace.js','features/examples/cry-later-assets.js','features/returns/intake-model.js','features/returns/intake-store.js','features/returns/intake.js','features/returns/quantities.js','features/returns/recovery.js','features/returns/scan-commands.js','import/mapping/profiles.js','import/workbook.js','index.html',
   'platform/indexed-recovery.js','platform/inspection-completion-record.js','platform/inspection-completions.js','platform/inspection-input.js','platform/print.js','platform/reference-fingerprint.js','platform/scan-audio.js',
   'ui/notice-strip.js','ui/translations.js','vendor/xml-parser.js',
+  'app/browser-recovery.js','app/chrome.js','app/drive-export.js','app/example-workbook.js','app/home.js','app/onedrive-export.js','app/printing.js','app/reference-import.js','app/reference-panel.js','app/work-sidebar.js',
+  'features/cartons/completion-controller.js','features/cartons/draft-record.js','features/cartons/reference-import.js',
+  'features/returns/activity-projection.js','features/returns/activity-view.js','features/returns/allocation.js','features/returns/completion.js','features/returns/inspection-view.js','features/returns/intake-record.js','features/returns/last-scan.js','features/returns/navigation-controller.js','features/returns/original-order-ui.js',
+  'features/returns/peeks.js','features/returns/picking-location.js','features/returns/reference-suggestions.js','features/returns/search.js','features/returns/selection.js','features/returns/tracking.js',
+  'features/returns/view-navigation.js','features/returns/work-delta.js','features/returns/work-size.js','features/returns/work-session-codec.js','features/returns/work-session.js',
+  'import/cell-values.js','import/mapping/profile-shelf.js','import/mapping/ui.js','import/return-reference-rows.js',
+  'import/workbook-archive.js','import/workbook-source.js','import/workbook-xml.js','ui/localization.js',
   'landing/index.html','landing/landing.css','landing/landing.js',
   ...Array.from({ length: 35 }, (_, index) => `landing/media/cast-${String(index + 1).padStart(2, '0')}.webp`)].sort();
 const read=(name)=>readFile(new URL(name,dist),'utf8');

@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { versionModule } from './module-graph.mjs';
+import { validateModuleGraph, versionModule } from './module-graph.mjs';
 import { checkStyleReferences } from './style-metrics.mjs';
 import { copyBeamLicense } from './copy-license.mjs';
+import { assembleMarkup, consoleStyles, readStyleGroup, workspaceStyles } from './source-assets.mjs';
 
 const root = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const { version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
@@ -13,9 +14,11 @@ const source = join(root, 'src');
 const destination = join(root, 'dist');
 const exampleModule = 'features/examples/cry-later-assets.js';
 const files = Object.freeze([
-  'index.html', 'app.js', exampleModule, 'app/navigation.js', 'import/workbook.js', 'import/mapping/profiles.js', 'domain/code128.js', 'domain/product-identity.js', 'domain/product-labels.js', 'components/product-labels/view.js', 'features/cartons/workspace.js', 'features/cartons/model.js', 'features/cartons/drafts.js', 'features/cartons/outbound-receipts.js', 'domain/carton-verification.js', 'domain/expected-inventory-status.js', 'domain/original-order-lookup.js', 'features/cartons/outbound-cartons.js', 'features/cartons/reference.js', 'ui/notice-strip.js','components/folder-reel/view.js',
-  'components/product-identity/view.js', 'components/print/barcode.js', 'components/print/inspection-report.js','components/print/print-identity.js',
-  'features/returns/quantities.js', 'features/returns/intake.js', 'features/returns/intake-model.js', 'features/returns/intake-store.js', 'components/inspection-progress/view.js', 'features/returns/recovery.js', 'features/returns/scan-commands.js', 'platform/indexed-recovery.js', 'platform/inspection-completion-record.js', 'platform/inspection-completions.js', 'platform/inspection-input.js', 'platform/print.js', 'platform/scan-audio.js', 'platform/reference-fingerprint.js', 'domain/search-keys.js', 'domain/reconcile.js', 'domain/return-report.js', 'domain/scan-history.js', 'domain/scanner-input.js', 'ui/translations.js', 'vendor/xml-parser.js',
+  'index.html', 'app.js', exampleModule, 'app/navigation.js', 'app/chrome.js', 'app/work-sidebar.js', 'app/printing.js', 'app/browser-recovery.js', 'app/reference-import.js', 'app/reference-panel.js', 'app/drive-export.js', 'app/onedrive-export.js', 'features/returns/original-order-ui.js', 'import/workbook.js', 'import/cell-values.js', 'import/return-reference-rows.js', 'import/mapping/profiles.js', 'domain/code128.js', 'domain/product-identity.js', 'domain/product-labels.js', 'components/product-labels/view.js', 'features/cartons/workspace.js', 'features/cartons/model.js', 'features/cartons/drafts.js', 'features/cartons/draft-record.js', 'features/cartons/completion-controller.js', 'features/cartons/outbound-receipts.js', 'domain/carton-verification.js', 'domain/expected-inventory-status.js', 'domain/original-order-lookup.js', 'features/cartons/outbound-cartons.js', 'features/cartons/reference.js', 'features/cartons/reference-import.js', 'ui/notice-strip.js','components/folder-reel/view.js',
+  'features/returns/picking-location.js', 'features/returns/last-scan.js', 'features/returns/tracking.js', 'features/returns/activity-view.js', 'features/returns/activity-projection.js', 'features/returns/allocation.js', 'features/returns/inspection-view.js', 'features/returns/selection.js', 'features/returns/navigation-controller.js',
+  'components/product-identity/view.js', 'components/print/barcode.js', 'components/print/inspection-report.js','components/print/print-identity.js', 'features/returns/work-delta.js', 'features/returns/work-size.js', 'features/returns/work-session-codec.js', 'features/returns/reference-suggestions.js', 'features/returns/work-session.js', 'features/returns/completion.js', 'features/returns/intake-record.js',
+  'import/workbook-archive.js', 'import/workbook-source.js', 'import/workbook-xml.js', 'import/mapping/ui.js', 'import/mapping/profile-shelf.js', 'app/home.js', 'app/example-workbook.js', 'features/returns/view-navigation.js', 'features/returns/search.js',
+  'features/returns/quantities.js', 'features/returns/peeks.js', 'features/returns/intake.js', 'features/returns/intake-model.js', 'features/returns/intake-store.js', 'components/inspection-progress/view.js', 'features/returns/recovery.js', 'features/returns/scan-commands.js', 'platform/indexed-recovery.js', 'platform/inspection-completion-record.js', 'platform/inspection-completions.js', 'platform/inspection-input.js', 'platform/print.js', 'platform/scan-audio.js', 'platform/reference-fingerprint.js', 'domain/search-keys.js', 'domain/reconcile.js', 'domain/return-report.js', 'domain/scan-history.js', 'domain/scanner-input.js', 'ui/translations.js', 'ui/localization.js', 'vendor/xml-parser.js',
   'assets/pretendard-variable.woff2', 'assets/OFL-Pretendard.txt',
   'assets/geist-variable.woff2', 'assets/OFL-Geist.txt',
   'assets/source-code-pro.woff2', 'assets/OFL-SourceCodePro.txt',
@@ -47,6 +50,7 @@ const exampleBytes = Buffer.from(
 const jsSources=new Map(await Promise.all(files.filter(name=>name.endsWith('.js')).map(async name=>[
   name, name===exampleModule ? exampleBytes : await readSource(name),
 ])));
+validateModuleGraph(jsSources);
 const moduleDigest=createHash('sha256');
 for(const [name,bytes] of jsSources){
   moduleDigest.update(JSON.stringify([name,bytes.length])).update(bytes);
@@ -79,11 +83,15 @@ try {
       await writeFile(file, page);
     }
   }
-  const css = await Promise.all(styles.map(name => readSource(name)));
+  const css = await Promise.all(styles.map(name => {
+    if (name === 'styles/workspace.css') return readStyleGroup(readSource, workspaceStyles);
+    if (name === 'features/returns/console.css') return readStyleGroup(readSource, consoleStyles);
+    return readSource(name);
+  }));
   checkStyleReferences(new Map(styles.map((name, i) => [name, css[i].toString('utf8')])));
   const stylesheet = Buffer.concat(css.flatMap((data) => [data, Buffer.from('\n')]));
   const revision = createHash('sha256').update(stylesheet).digest('hex').slice(0, 12);
-  let markup = (await readSource('index.html')).toString('utf8');
+  let markup = await assembleMarkup(readSource);
   const versionMarker = '<meta name="beam-version" content="">';
   if (!markup.includes(versionMarker) || !markup.includes('<title>Beam</title>')) throw Error('Missing Beam release markup');
   markup = markup.replace(versionMarker, `<meta name="beam-version" content="${version}">`)

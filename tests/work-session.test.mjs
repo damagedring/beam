@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createWorkSession} from '../src/features/returns/work-session.js';
+
+test('switching work sheets preserves the previous records and restores each active sheet',()=>{
+ let state={data:{raw:[]},workNumber:1,currentBatch:'first',searchMode:'b2b',receipt:'ASN-1',store:'A',scans:[{id:'one',batch:'first',receipt:'ASN-1'}],pending:[],audit:[],orderTabs:['ASN-1'],workSheets:[]};
+ let id=0,blocked=false,resets=0;
+ const nodes=new Map();
+ const $=name=>{
+  if(!nodes.has(name))nodes.set(name,{value:'',children:[],focus(){}});
+  return nodes.get(name);
+ };
+ const session=createWorkSession({$,document:{},requestAnimationFrame:()=>{},getState:()=>state,setState:next=>{state=next;},
+  getLanguage:()=> 'en',isImportBusy:()=>blocked,isB2C:()=>state.searchMode==='b2c',
+  selectedWorkStoreKey:()=>state.store,modeAllowsReceipt:()=>true,asnStoreKey:()=>state.store,notice(){},
+  receiptDisplay:id=>id,rawRows:()=>[],makeId:()=>`new-${++id}`,closeStoreList(){},closeReceiptList(){},
+  resolvedStoreName:()=>'',resetWorkView(){resets++;},changed(){},draw(){}});
+ assert.equal(session.switchWorkTab('',true),true);
+ assert.equal(state.currentBatch,'new-1');
+ assert.deepEqual(state.scans,[]);
+ assert.equal(state.workSheets[0].scans[0].id,'one');
+ state.scans.push({id:'two',batch:'new-1',receipt:'ASN-2'});
+ assert.equal(session.switchWorkTab('first'),true);
+ assert.equal(state.scans[0].id,'one');
+ assert.equal(state.workSheets[0].scans[0].id,'two');
+ blocked=true;
+ assert.equal(session.switchWorkTab('new-1'),false);
+ assert.equal(state.currentBatch,'first');
+ assert.equal(resets,2);
+});
+
+test('legacy active work retains older batch entries in its archives',()=>{
+ const session=createWorkSession({makeId:()=> 'current'});
+ const work=session.normalizedActiveWork({scans:[{id:'old',batch:'earlier'},{id:'new'}],pending:[]});
+ assert.equal(work.currentBatch,'current');
+ assert.deepEqual(work.scans,[{id:'new',batch:'current'}]);
+ assert.deepEqual(work.archivedScans,[{id:'old',batch:'earlier'}]);
+});

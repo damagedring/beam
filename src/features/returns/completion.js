@@ -1,0 +1,108 @@
+export function createReturnsCompletion({getState, setState, getLanguage, getReadCache, selectedWorkStoreKey, readScanIndex,
+ rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport, MappingUI,
+ ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
+ confirmationFingerprintGuard, audit, changed, draw, focusBeamInput}) {
+function inspectionReportState(summaryOnly=false){
+ const receipt=getState().receipt,batch=getState().currentBatch,key=selectedWorkStoreKey();
+ const pending=(getState().pending||[]).filter(e=>receipt&&e.holdOrigin===receipt&&e.batch===batch&&key&&e.holdForStore===key);
+ const assigned=readScanIndex(getState().scans).byReceipt.get(receipt)||[];
+ const seen=new Set();
+ for(const list of [getState().scans,getState().pending||[]])for(const event of list){
+  if(event.id&&seen.has(event.id))return {blocked:true,mode:'blocked',message:getLanguage()==='en'?'Duplicate input IDs. Review the work file before copying a report.':'중복 입력 ID가 있습니다. 작업파일을 확인한 뒤 보고서를 복사해 주세요.'};
+  if(event.id)seen.add(event.id);
+ }
+ if(!receipt||(!assigned.length&&!pending.length))return {blocked:true,mode:'waiting',message:getLanguage()==='en'?'Select a store/order and scan a product first.':'매장 또는 오더를 선택하고 상품을 먼저 스캔해 주세요.'};
+ const rows=reconcileView(getState().data,receipt,getState().scans);
+ if(assigned.length){
+  if(!rawRows(receipt).length)return {blocked:true,mode:'blocked',message:tr('ASN 기준 데이터가 없어 확인할 수 없습니다.')};
+  if(rows.some(r=>r.status==='정보 충돌'||r.unresolved))return {blocked:true,mode:'blocked',message:getLanguage()==='en'?'Verify product identifiers before creating the report message.':'상품 식별 정보를 먼저 확인해 주세요. 보고용 메시지는 아직 만들지 않았습니다.'};
+  if(!rows.some(r=>r.expected>0))return {blocked:true,mode:'blocked',message:tr('예정 수량이 없어 확인할 수 없습니다.')};
+ }
+ const mode=pending.length||rows.some(r=>r.unregistered||r.actual!==r.expected)?'report':'matched';
+ if(summaryOnly)return {blocked:false,mode,message:''};
+ const pendingByCode=new Map();
+ for(const event of pending){
+  const id=JSON.stringify([event.kind,Engine.eventCode(event)]);
+  const previous=pendingByCode.get(id);
+  if(previous){previous.actual+=Engine.units(event);continue;}
+  const product=Engine.masterInfo(getState().data,event),known=product.found&&!product.conflict;
+  pendingByCode.set(id,{name:known?product.name:'',brand:known?product.brand:'',sku:known?product.sku:'',known,actual:Engine.units(event)});
+ }
+ const orderRows=assigned.length?rows.map(row=>{
+  if(!row.unregistered)return {...row,name:row.name==='ASN 상품명 없음'?'':row.name};
+  const product=Engine.masterInfo(getState().data,{kind:row.inputKind,barcode:row.barcode,sku:row.inputKind==='sku'?row.sku:''});
+  return {...row,outside:true,known:product.found&&!product.conflict,name:product.name||''};
+ }):[];
+ const message=formatReturnReport({
+  rows:orderRows,pending:[...pendingByCode.values()],order:{internal:receipt,external:receiptDisplay(receipt)},
+  profile:MappingUI.returnReportProfile(),english:getLanguage()==='en',
+ });
+ return {blocked:false,mode,message};
+}
+
+function referenceFingerprintState(){return ReferenceFingerprint.request();}
+function awaitReferenceFingerprint(){return ReferenceFingerprint.wait();}
+function confirmationContext(){
+ const reference=referenceFingerprintState();if(reference.status!=='ready')return null;
+ const key='v107.confirmation.context',cached=getReadCache()?.get(key);
+ if(cached&&cached.state===getState()&&cached.reference===reference&&cached.scans===getState().scans&&cached.pending===getState().pending&&cached.rawBatch===getState().currentBatch)return cached;
+ const byReceipt=new Map();for(const scan of getState().scans){if(!byReceipt.has(scan.receipt))byReceipt.set(scan.receipt,[]);byReceipt.get(scan.receipt).push(scan);}
+ const context={state:getState(),scans:getState().scans,pending:getState().pending,rawBatch:getState().currentBatch,batch:getState().currentBatch||'',reference,byReceipt,currentPending:(getState().pending||[]).filter(e=>e.batch===getState().currentBatch),signatures:new Map()};
+ if(getReadCache())getReadCache().set(key,context);return context;
+}
+function signatureInContext(receipt,context){
+ if(!context)throw Error('Reference fingerprint is not ready');
+ if(!context.signatures.has(receipt))context.signatures.set(receipt,'v2:sha256-chunks:'+JSON.stringify([context.reference.root,context.batch,receipt,context.byReceipt.get(receipt)||[],context.currentPending]));return context.signatures.get(receipt);
+}
+function confirmationSignature(receipt){return signatureInContext(receipt,confirmationContext());}
+function matchingConfirmation(c,context){
+ const signature=signatureInContext(c.receipt,context);
+ if(c.signature!==signature&&!exactLegacyConfirmation(c.signature,c.receipt,context))return '';
+ if(c.outcome){const rows=reconcileView(getState().data,c.receipt,context.byReceipt.get(c.receipt)||[]);
+  const different=rows.some(r=>r.unregistered||r.actual!==r.expected)||context.currentPending.some(e=>e.holdOrigin===c.receipt&&e.holdForStore===asnStoreKey(c.receipt));
+  if((c.outcome==='difference')!==different)return '';
+ }
+ return signature;
+}
+function invalidateConfirmations(){
+ if(!getState().confirmations?.some(c=>c.batch===(getState().currentBatch||'')))return;
+ const context=confirmationContext();if(!context)return; // Preserve existing records while pending/error; never treat them as verified.
+ getState().confirmations=getState().confirmations.flatMap(c=>{if(c.batch!==context.batch)return [c];const signature=matchingConfirmation(c,context);return signature?[c.signature===signature?c:{...c,signature}]:[];});
+}
+function inspectionCompletion(id=getState().receipt){
+ const records=(getState().confirmations||[]).filter(c=>c.receipt===id&&c.batch===(getState().currentBatch||''));
+ if(!records.length)return null;
+ const ctx=confirmationContext();if(!ctx)return null;
+ return records.find(c=>!!matchingConfirmation(c,ctx))||null;
+}
+function isInspectionConfirmed(){return !!inspectionCompletion();}
+function completionLabel(record){
+ return record?.outcome==='difference'?(getLanguage()==='en'?'Inspection complete · discrepancies recorded':'검수 완료 · 차이 기록 있음'):(getLanguage()==='en'?'Inspection complete · quantities matched':'검수 완료 · 수량 일치');
+}
+function completionMark(id){
+ const record=inspectionCompletion(id);if(!record)return '';
+ const outcome=record.outcome==='difference'?'difference':'matched',label=esc(completionLabel(record));
+ return '<span class="asn-tab-mark" data-outcome="'+outcome+'" role="img" aria-label="'+label+'" title="'+label+'">'+beamIcon('check')+'</span>';
+}
+function completionState(){
+ const result=inspectionReportState(true);
+ if(result.blocked)return result;
+ const raw=rawRows(getState().receipt),rows=reconcileView(getState().data,getState().receipt,getState().scans);
+ if(!raw.length||!rows.some(r=>r.expected>0)||rows.some(r=>r.status==='정보 충돌'||r.unresolved))return {blocked:true,mode:'blocked',message:getLanguage()==='en'?'Verify this ASN and its product identifiers first.':'ASN 기준 정보와 상품 식별 정보를 먼저 확인해 주세요.'};
+ return result;
+}
+function completeLocalInspection(outcome){
+ if(!confirmationFingerprintGuard())return false;if(isInspectionConfirmed())return true;
+ const result=completionState();
+ if(result.blocked||(outcome==='difference'?result.mode!=='report':result.mode!=='matched'))return false;
+ const record={receipt:getState().receipt,batch:getState().currentBatch||'',signature:confirmationSignature(getState().receipt),at:new Date().toISOString(),outcome};
+ setState({...getState(),confirmations:[...(getState().confirmations||[]).filter(c=>!(c.receipt===record.receipt&&c.batch===record.batch)),record]});
+ audit(outcome==='difference'?'ASN 검수 완료 · 차이 기록':'ASN 정상 검수 확인',[],getState().receipt);
+ changed();draw();focusBeamInput('barcode','receiptBarcode');return true;
+}
+function confirmMatchedInspection(){return completeLocalInspection('matched');}
+
+ return {inspectionReportState, referenceFingerprintState, awaitReferenceFingerprint, confirmationContext,
+  confirmationSignature, invalidateConfirmations, inspectionCompletion, isInspectionConfirmed, completionLabel,
+  completionMark, completionState, completeLocalInspection, confirmMatchedInspection};
+}

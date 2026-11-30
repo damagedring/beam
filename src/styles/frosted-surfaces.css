@@ -1,0 +1,99 @@
+/* beam · v1.38 frosted surfaces */
+@media screen and (forced-colors:none){
+ :root{
+  --beam-stage-image:none;
+  --beam-float-fill:rgba(251,250,246,.83);
+  --beam-float-solid:#f8f7f3;--beam-float-edge:#fff9;
+  --beam-float-shadow:0 17px 43px #22201526,0 2px 9px #29261d10;
+  --beam-rail-finish:linear-gradient(155deg,#fbfaf5df,#f4f3eac9 67%,#f6f4edb3);
+  --beam-rail-edge:#fff9;--beam-rail-divider:#27271e15;
+ }
+ html[data-theme="dark"]{
+  --beam-float-fill:rgba(34,34,34,.86);
+  --beam-float-solid:#252525;--beam-float-edge:#ffffff24;
+  --beam-float-shadow:0 17px 43px #0007,0 2px 9px #0003;
+  --beam-rail-finish:linear-gradient(148deg,#252525db,#1b1b1bd2 64%,#292929c8);
+  --beam-rail-edge:#ffffff27;--beam-rail-divider:#ffffff15;
+ }
+ /* The mask feathers the optical blur, not a filled rectangle. The receipts stay sharp. */
+ #beamSearch[data-has-receipts="true"] .beam-stage::after,
+ html[data-theme="dark"] #beamSearch[data-has-receipts="true"] .beam-stage::after{
+  inset:-5% -3% -13%;
+  background:transparent;box-shadow:none;border:0;border-radius:0;
+  backdrop-filter:blur(32px);
+  mask-image:
+   radial-gradient(ellipse 51% 50% at 46% 52%, #000 0 20%, #000d 44%, #0005 72%, transparent 99%),
+   radial-gradient(ellipse 42% 55% at 66% 66%, #000a 0 18%, #0006 52%, transparent 98%),
+   radial-gradient(ellipse 45% 44% at 24% 62%, #0009 0 23%, #0004 58%, transparent 100%);
+ }
+ #beamSidebar{
+  box-sizing:border-box;isolation:isolate;background:var(--beam-float-solid);
+  border:0;border-radius:18px;margin:8px 8px 8px 10px;padding:16px 12px;
+  min-height:calc(100svh - 78px);max-height:calc(100dvh - 16px);top:8px;overflow-x:hidden;scrollbar-width:thin;
+  box-shadow:inset 0 0 0 1px var(--beam-rail-edge),0 8px 24px #1818130f;
+ }
+ #beamSidebar::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
+  background:var(--beam-rail-finish);
+ }
+ body[data-beam-view="search"] #beamSidebar::before{
+  background:linear-gradient(155deg,#ffffff23,transparent 70%);
+ }
+ html[data-theme="dark"] body[data-beam-view="search"] #beamSidebar::before{background:linear-gradient(155deg,#ffffff0f,transparent 70%)}
+ #beamSidebar .beam-drawer-head{padding:0 0 10px;border-bottom:1px solid var(--beam-rail-divider)}
+ #beamSidebar .beam-job{border-bottom-color:var(--beam-rail-divider)}
+ #beamJobs .beam-job button:not([aria-current]):hover{background:color-mix(in srgb,var(--beam-type) 8%,transparent)}
+ #beamJobs .beam-job-asn{border-inline-start-color:var(--beam-rail-divider)!important}
+ #beamSidebarClose{background:color-mix(in srgb,var(--beam-type) 7%,transparent);border:0}
+ #orderInfoPopover,#questPeek,body>header .toolbar #fileMenuPanel{
+  background:var(--beam-float-solid)!important;color:var(--beam-type);border-radius:17px;
+  border:1px solid var(--beam-float-edge)!important;box-shadow:var(--beam-float-shadow)!important;
+ }
+ #orderInfoPopover{padding:14px}
+ #orderInfoList .quest-item{border-top-color:var(--beam-rail-divider)!important}
+ @supports (backdrop-filter:blur(12px)){
+  #beamSidebar{background:var(--beam-float-fill);backdrop-filter:blur(22px)}
+  body[data-beam-view="search"] #beamSidebar{background:rgba(251,250,246,.55)}
+  html[data-theme="dark"] body[data-beam-view="search"] #beamSidebar{background:rgba(25,25,25,.64)}
+  #orderInfoPopover,#questPeek,body>header .toolbar #fileMenuPanel{background:var(--beam-float-fill)!important;backdrop-filter:blur(22px) saturate(1.13)}
+ }
+ header .header-availability{position:relative}
+ header .header-availability:is(:hover,:focus-within) #availabilityNote{
+  inset-inline-end:0;top:calc(100% + 7px);z-index:165;width:max-content;max-width:min(248px,calc(100vw - 45px));
+  height:auto;clip-path:none;overflow:visible;margin:0;padding:10px 12px;white-space:normal;
+  background:var(--beam-float-solid);color:var(--beam-type);border:1px solid var(--beam-float-edge);border-radius:13px;
+  box-shadow:var(--beam-float-shadow);font:580 11px/1.5 var(--font-ui);pointer-events:none;
+ }
+ @supports (backdrop-filter:blur(12px)){
+  header .header-availability:is(:hover,:focus-within) #availabilityNote{background:var(--beam-float-fill);backdrop-filter:blur(22px)}
+ }
+ @media(max-width:760px){
+  body[data-beam-rail-open="true"]>#beamSidebar{margin:5px 8px 8px;min-height:0;border:0}
+  #beamSearch[data-has-receipts="true"] .beam-stage::after,
+  html[data-theme="dark"] #beamSearch[data-has-receipts="true"] .beam-stage::after{inset:-3% -32% -9%;backdrop-filter:blur(25px)}
+ }
+ @media(prefers-reduced-transparency:reduce){
+  #beamSearch .beam-stage::after{display:none!important}
+  #beamSidebar::before{display:none}
+  #beamSidebar,#orderInfoPopover,#questPeek,body>header .toolbar #fileMenuPanel,header .header-availability:is(:hover,:focus-within) #availabilityNote{
+   background:var(--beam-float-solid)!important;backdrop-filter:none!important
+  }
+ }
+}
+@media screen and (forced-colors:none){
+ body[data-beam-view="search"]{isolation:isolate;background:var(--beam-search-ground)!important}
+ body[data-beam-view="search"]::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background:var(--beam-stage-image) center 57%/cover no-repeat
+ }
+ html[data-theme="dark"] body[data-beam-view="search"]::before{filter:grayscale(1) brightness(.29) contrast(1.14)}
+ html[data-theme] body[data-beam-view="search"]:has(>#beamSearch:not([hidden]))>header,
+ html[data-theme] body[data-beam-view="search"]>#beamSearch{
+  background:transparent!important;border-color:transparent!important;box-shadow:none!important
+ }
+ #beamSearch::before{display:none}
+ body[data-beam-view="search"]>header{border:0!important}
+ :root{--beam-key-haze:#236b72a1;--beam-key-soft:#62bfc466}
+ html[data-theme="dark"]{--beam-key-haze:#c0f9fb93;--beam-key-soft:#c0f9fb4a}
+
+}

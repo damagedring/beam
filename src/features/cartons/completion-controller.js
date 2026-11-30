@@ -1,0 +1,181 @@
+import { completionRetentionMs, completionSummary, maxCompletionEvents, savedInventoryMethod } from '../../platform/inspection-completion-record.js';
+import { projectCartonCompletion } from './model.js';
+
+export function createCartonCompletionController({
+ completions, referenceIdentity, workspaceId, work, drafts, matchesSelection,
+ onSummaries, onRun, onRead, onChange, warn, l,
+}){
+ let statusCheck=null, statusSave=null, loadedStatus=null;
+ let savedBySource=new WeakMap(),runsBySource=new WeakMap(),clearGeneration=0;
+ const savedFor=(source,g)=>(savedBySource.get(source)?.get(g?.id)||[]).filter(summary=>Date.parse(summary.completedAt)>Date.now()-completionRetentionMs);
+ const isSaved=(kind,g,carton)=>savedFor(work.reference(kind),g).some(summary=>summary.box===carton);
+ function applySummaries(source, groupId, summaries, updateView=true){
+  if(!savedBySource.has(source))savedBySource.set(source,new Map());
+  savedBySource.get(source).set(groupId,summaries);
+  if(updateView)onSummaries();
+ }
+ function rememberRun(source,summaries){
+  const groups=new Map();
+  for(const summary of summaries){
+   if(!groups.has(summary.groupId))groups.set(summary.groupId,[]);
+   groups.get(summary.groupId).push(summary);
+  }
+  for(const [groupId,entries] of savedBySource.get(source)||[])groups.set(groupId,entries);
+  savedBySource.set(source,groups);
+  onSummaries();
+ }
+ function associate(kind, file, source){
+  const generation=clearGeneration;
+  const current=()=>source===work.reference(kind)&&generation===clearGeneration;
+  referenceIdentity.associate(source,file,kind);
+  // Load the lightweight persisted marks without replaying any carton events.
+  void referenceIdentity.reference(source).then(reference=>{
+   if(!current())return null;
+   return completions.resume({workspaceId,workflow:kind,...reference});
+  }).then(async run=>{
+   if(!run||!current())return;
+   const summaries=await completions.summaries(run),active=runsBySource.get(source);
+   if(current()&&(!active||active.generation===run.generation)){
+    runsBySource.set(source,run);
+    rememberRun(source,summaries);
+    onRun(kind,source,run);
+   }
+  }).catch(()=>{});
+ } async function readSelection(s){
+  const reference=await referenceIdentity.reference(s.source);
+  if(!matchesSelection(s))return null;
+  const run=await completions.resume({workspaceId,workflow:s.mode,...reference});
+  if(!matchesSelection(s))return null;
+  const previous=runsBySource.get(s.source);
+  if(previous&&previous.generation!==run.generation&&work.hasJobs(s.mode))return {scope:null,record:null,summaries:[],issue:'stale'};
+  runsBySource.set(s.source,run);
+  const scope={...run,groupId:s.group.id,box:s.box};
+  const keys=await completions.legacyKeys(scope);
+  const legacy=await referenceIdentity.legacyScopes(scope,s.group,keys);
+  if(!matchesSelection(s))return null;
+  const result=await completions.inspect(scope,legacy,(carton,events,previous)=>projectCartonCompletion(s.mode,s.group,carton,events,previous));
+  return {scope,...result};
+ }
+ async function checkCompletion(s){
+  try{
+   const result=await readSelection(s);
+   if(!result||statusCheck!==s||!matchesSelection(s))return;
+   const {scope,record,summaries,issue}=result;
+   loadedStatus={selection:s,scope,issue};
+   const method=s.mode==='inventory'?savedInventoryMethod(summaries):null;
+   if(!issue&&record&&method!=='conflict'&&!work.locked(s.mode,s.group,s.box)&&work.canScan(s.mode,s.group,s.box)){
+    const local=work.completionSnapshot(s.mode,s.group,s.box);
+    if(!local.length){
+     if(!work.restoreCompletion(s.mode,s.group,s.box,record.events))loadedStatus.issue='invalid';
+    }else if(work.matchesCompletion(s.mode,s.group,s.box,record.events)){
+     if(s.mode==='outbound'){
+      const checkpoints=drafts.finishCheckpoints(s.group,s.box);
+      const linked=await completions.associateFinishedDrafts(scope,record.revision,checkpoints);
+      if(statusCheck!==s||!matchesSelection(s))return;
+      if(!linked){loadedStatus.issue='stale';return;}
+      drafts.finishCommitted(s.group,s.box,checkpoints);
+     }
+     work.finish(s.mode,s.group,s.box);
+    }else{
+     loadedStatus.issue='completion-conflict';
+    }
+   }
+   applySummaries(s.source,s.group.id,loadedStatus.issue==='invalid'?summaries.filter(row=>row.box!==s.box):summaries);
+  }catch{
+   if(statusCheck===s&&matchesSelection(s))loadedStatus={selection:s,scope:null,issue:'unavailable'};
+  }finally{
+   if(statusCheck===s){
+    statusCheck=null;
+    if(matchesSelection(s))onRead();
+   }
+  }
+ }
+ function invalidate(){
+  statusCheck=null;
+  statusSave=null;
+  loadedStatus=null;
+ }
+ function verify(selection){
+  statusCheck=selection;
+  return checkCompletion(selection);
+ }
+ async function finish(s,hasDifference){
+  const events=work.completionSnapshot(s.mode,s.group,s.box);
+  const progress=work.scopeProgress(s.mode,s.group,s.box);
+  const completion={id:'completion:'+events.at(-1)?.id,revision:crypto.randomUUID(),completedAt:new Date().toISOString(),outcome:hasDifference?'difference':'matched',events};
+  statusSave=s;onChange();
+  try{
+   let scope=loadedStatus&&matchesSelection(loadedStatus.selection)?loadedStatus.scope:null;
+   if(!scope){
+    const result=await readSelection(s);
+    if(!result||!matchesSelection(s))return;
+    if(!result.scope||result.issue)throw Error('Cannot resolve the active inspection run');
+    scope=result.scope;
+   }
+   if(!events.length||events.length>maxCompletionEvents)throw Error('Unsupported completion size');
+   if(s.mode==='outbound'){
+    await drafts.flush();
+    if(s.clearGeneration!==clearGeneration||!matchesSelection(s))return;
+    if(!work.matchesCompletion(s.mode,s.group,s.box,events))return;
+    completion.drafts=drafts.finishCheckpoints(s.group,s.box);
+   }
+   const committed=await completions.commit(scope,completion,progress);
+   if(committed==='saved'){
+    if(s.mode==='outbound')drafts.finishCommitted(s.group,s.box,completion.drafts);
+    if(s.clearGeneration===clearGeneration&&s.source===work.reference(s.mode)&&runsBySource.get(s.source)?.generation===scope.generation){
+     if(work.matchesCompletion(s.mode,s.group,s.box,events)){
+      work.finish(s.mode,s.group,s.box);
+     }else if(matchesSelection(s)){
+      loadedStatus={selection:s,scope,issue:'completion-conflict'};
+     }
+     applySummaries(s.source,s.group.id,[
+      ...savedFor(s.source,s.group).filter(summary=>summary.box!==s.box),
+      completionSummary('',scope,completion,progress),
+     ],matchesSelection(s));
+    }
+    return;
+   }
+   if(!matchesSelection(s))return;
+   if(committed==='stale'){
+    loadedStatus=null;
+    warn(l('완료 기록이 변경됐어요. 다시 시도해 주세요.','Saved completion state changed. Try again.'));
+   }else if(committed==='scope-conflict'){
+    statusCheck=s;
+    await checkCompletion(s);
+   }else{
+    warn(l('다른 창에서 반대 실사 방식을 완료했어요. 현재 스캔은 유지됩니다.','Another tab completed the other counting method. Your scans are kept.'));
+   }
+  }catch{
+   if(matchesSelection(s))warn(l('완료 상태를 저장하지 못했어요. 검수 기록은 그대로예요.','Completion could not be saved. Your scans are unchanged.'));
+  }finally{
+   if(statusSave===s)statusSave=null;
+   if(matchesSelection(s))onChange();
+  }
+ }
+ async function clear(){
+  await completions.clear();
+  clearGeneration++;
+  savedBySource=new WeakMap();
+  runsBySource=new WeakMap();
+  invalidate();
+  work.clearSavedCompletions();
+ }
+ async function advancedRun(kind, source, current){
+  const reference=await referenceIdentity.reference(source);
+  if(!current())return false;
+  const run=await completions.resume({workspaceId,workflow:kind,...reference});
+  if(!current())return false;
+  const next=await completions.startNewRun(run);
+  if(!next||!current())return false;
+  runsBySource.set(source,next);
+  savedBySource.delete(source);
+  return true;
+ }
+ return {
+  associate, clear, advancedRun, invalidate, verify, finish, savedFor, isSaved,
+  run:source=>runsBySource.get(source), generation:()=>clearGeneration,
+  checking:()=>!!statusCheck&&matchesSelection(statusCheck),
+  saving:()=>!!statusSave&&matchesSelection(statusSave),
+  issue:()=>loadedStatus&&matchesSelection(loadedStatus.selection)?loadedStatus.issue:null,
+ };
+}

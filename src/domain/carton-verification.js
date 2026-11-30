@@ -204,7 +204,10 @@ export function matchCapturedCartonProduct(group,box,product,value,qty){
  if(!expected)return {status:'empty'};
  const {barcodes,skus}=scopeIndex(expected);
  const exact=expected.get(itemKey(product));
- const row=product.known?(exact|| (product.sku?skus.get(product.sku):barcodes.get(product.barcode))):null;
+ const candidate=product.sku?skus.get(product.sku):barcodes.get(product.barcode);
+ const compatible=candidate&&(!product.sku||candidate.sku===product.sku)&&
+  (!product.barcode||!barcodes.has(product.barcode)||barcodes.get(product.barcode)===candidate);
+ const row=product.known?(exact||(compatible?candidate:null)):null;
  if(!row)return {status:'unexpected',key:null,value,qty,...product,coverageEligible:false};
  return {status:'accepted',key:row.key,value,qty,name:row.name,sku:row.sku,barcode:row.barcode,brand:row.brand,
   expected:row.expected,coverageEligible:barcodes.get(row.barcode)!==null};

@@ -163,7 +163,7 @@ export function createCartonReferenceIdentity(hash = hexSha256) {
   const encoder = new TextEncoder();
   const hashValue = value => hash(encoder.encode(JSON.stringify(value)));
 
-  async function identify(source, file) {
+  async function identify(source, { file, workflow }) {
     let workbookHash = workbookHashes.get(file);
     if (!workbookHash) {
       workbookHash = file.arrayBuffer().then(hash);
@@ -171,25 +171,43 @@ export function createCartonReferenceIdentity(hash = hexSha256) {
       workbookHash.catch(() => workbookHashes.delete(file));
     }
     const workbookId = await workbookHash;
-    const chunks = [];
-    let rows = [];
-    // Bound temporary serialization while hashing the resolved workbook
-    // interpretation, including alias conflicts and verified case sizes.
+    const legacyChunks = [], interpretedChunks = [];
+    let legacyRows = [], interpretedRows = [];
+    async function hashChunk() {
+      if (!legacyRows.length) return;
+      legacyChunks.push(await hashValue(legacyRows));
+      if (workflow === 'outbound') interpretedChunks.push(await hashValue(interpretedRows));
+      legacyRows = [];
+      interpretedRows = [];
+    }
+    // Keep both manifests bounded. Display and order demand are outside the
+    // scanner interpretation and never change a connected reference identity.
     for (const g of source.index.groups.values()) {
-      rows.push(['group', g.id, g.external, g.das, [...g.stores], [...g.countries]]);
+      const group = ['group', g.id, g.external, g.das, [...g.stores], [...g.countries]];
+      legacyRows.push(group);
+      interpretedRows.push(['group', g.id, g.external]);
       for (const [box, items] of g.boxes) {
         for (const [key, item] of items) {
-          rows.push([box, key, item.name, item.brand, item.expected, item.verification]);
-          if (rows.length >= 256) { chunks.push(await hashValue(rows)); rows = []; }
+          const row = [box, key, item.name, item.brand, item.expected, item.verification];
+          const input = item.caseInput ? [item.caseInput.code, item.caseInput.hint] : null;
+          const pack = item.catalogPack ?? null;
+          legacyRows.push(row);
+          interpretedRows.push([box, key, item.expected, item.verification, input, pack]);
+          if (legacyRows.length >= 256) await hashChunk();
         }
       }
     }
-    if (rows.length) chunks.push(await hashValue(rows));
-    return { workbookId, referenceId: await hashValue(['carton-reference-v1', workbookId, chunks]) };
+    await hashChunk();
+    const previousReferenceId = await hashValue(['carton-reference-v1', workbookId, legacyChunks]);
+    if (workflow !== 'outbound') return { workbookId, referenceId: previousReferenceId };
+    return {
+      workbookId, previousReferenceId,
+      referenceId: await hashValue(['carton-reference-v2', workbookId, interpretedChunks]),
+    };
   }
 
   return {
-    associate: (source, file) => files.set(source, file),
+    associate: (source, file, workflow = 'outbound') => files.set(source, { file, workflow }),
     reference(source) {
       if (!files.has(source)) return Promise.reject(Error('No completion fingerprint'));
       if (!revisions.has(source)) {

@@ -1,0 +1,88 @@
+export const workFields=['workNumber','currentBatch','searchMode','receipt','store','storeSelection','receiptLocked','assignment','autoPaused','scans','pending','audit','orderTabs','archivedScans','archivedPending','confirmations','confirmationCommitments'];
+
+export function createWorkSession({
+ $, document, requestAnimationFrame, getState, setState, getLanguage, isImportBusy,
+ isB2C, selectedWorkStoreKey, modeAllowsReceipt, asnStoreKey, notice,
+ receiptDisplay, rawRows, makeId, closeStoreList, closeReceiptList,
+ resolvedStoreName, resetWorkView, changed, draw,
+}) {
+function workHasEntries(){
+ if(getState().scans.length||getState().pending?.length||getState().confirmations?.some(c=>c.batch===getState().currentBatch))return true;
+ const audit=getState().audit||[];for(let i=audit.length-1;i>=0;i--){if(audit[i].action==='새 작업 시작')break;if(audit[i].events?.length)return true;}
+ return false;
+}
+function workReceiptGate(){
+ const b2c=isB2C(),bound=workHasEntries();
+ const customer=b2c&&bound?(getState().scans.find(e=>e.receipt)?.receipt||getState().receipt||(getState().audit||[]).findLast(a=>a.events?.length&&a.receipt)?.receipt):'';
+ const key=!b2c&&(bound||getState().storeSelection||getState().store?.trim())?selectedWorkStoreKey():'';
+ return id=>modeAllowsReceipt(id)&&(b2c?(!customer||id===customer):(!key||asnStoreKey(id)===key));
+}
+function workAllowsReceipt(id){return workReceiptGate()(id);}
+function workContextWarning(){
+ notice(getLanguage()==='en'?'Use + New work to change the store, customer, or mode after scanning.':'스캔 후 매장·고객·모드를 바꾸려면 + 새 작업을 열어 주세요.','warning');
+ return false;
+}
+function workSnapshot(s){return Object.fromEntries(workFields.filter(k=>Object.hasOwn(s,k)).map(k=>[k,s[k]]));}
+function workLabel(w){
+ const base=(getLanguage()==='en'?'Work ':'작업 ')+(w.workNumber||1);
+ const target=w.searchMode==='b2c'?(w.receipt?getState().customerNames?.[w.receipt]?.[0]||receiptDisplay(w.receipt)||w.receipt:''):w.storeSelection?.name||w.store||rawRows(w.receipt)[0]?.seller||'';
+ return base+(target?' · '+target:'');
+}
+function normalizedActiveWork(w){
+ if(!w.currentBatch)w.currentBatch=makeId();
+ w.workNumber??=1;
+ const normalize=(events)=>{const current=[],older=[];for(const event of events||[]){if(event.batch&&event.batch!==w.currentBatch)older.push(event);else current.push(event.batch?event:{...event,batch:w.currentBatch});}return [current,older];};
+ for(const [key,archived] of [['scans','archivedScans'],['pending','archivedPending']]){
+  const [current,older]=normalize(w[key]);w[key]=current;if(older.length)w[archived]=[...(w[archived]||[]),...older];
+ }
+ return w;
+}
+function drawWorkTabs(){
+ getState().currentBatch??=makeId();getState().workNumber??=1;
+ const tabs=[...(getState().workSheets||[]),getState()].sort((a,b)=>a.workNumber-b.workNumber);
+ const label=getLanguage()==='en'?'Return work sheets':'반품 작업 시트';$('workDeck').setAttribute('aria-label',label);
+ $('beamNewWorkLabel').textContent=getLanguage()==='en'?'New work':'새 작업';$('newWorkTab').disabled=!!isImportBusy()||tabs.length>=50;
+ const shown=workLabel(getState()),key=JSON.stringify([getLanguage(),shown,tabs.map(w=>[w.currentBatch,workLabel(w),w===getState()])]);if($('workTabs').dataset.renderKey!==key){
+  const strip=$('workTabs'),active=document.activeElement?.dataset?.workTab;
+  strip.dataset.renderKey=key;strip.replaceChildren(...tabs.map(w=>{const b=document.createElement('button');b.type='button';b.className='work-tab';b.dataset.workTab=w.currentBatch;b.textContent=workLabel(w);b.title=b.textContent;b.setAttribute('aria-pressed',String(w===getState()));if(w===getState())b.setAttribute('aria-current','true');b.setAttribute('aria-controls','orderInspectionPanel');return b;}));if(active)[...strip.children].find(b=>b.dataset.workTab===active)?.focus({preventScroll:true});
+ }
+ const strip=$('workTabs'),current=[...strip.children].find(b=>b.dataset.workTab===getState().currentBatch);
+ const visibleKey=JSON.stringify([getState().currentBatch,shown,strip.clientWidth]);
+ if(current&&strip.dataset.visibleWork!==visibleKey){
+  strip.dataset.visibleWork=visibleKey;
+  const bounds=strip.getBoundingClientRect(),rect=current.getBoundingClientRect();
+  if(rect.left<bounds.left)strip.scrollLeft-=bounds.left-rect.left;
+  else if(rect.right>bounds.right)strip.scrollLeft+=rect.right-bounds.right;
+ }
+ $('workScopeBar').setAttribute('aria-label',shown);
+}
+function switchWorkTab(id,create=false){
+ if(isImportBusy())return false;
+ const current=workSnapshot(getState()),sheets=getState().workSheets||[];
+ if(!create&&id===current.currentBatch)return true;
+ if(create&&sheets.length>=49)return false;
+ const other=create?{currentBatch:makeId(),workNumber:1+Math.max(getState().workNumber||1,...sheets.map(s=>s.workNumber)),searchMode:getState().searchMode||'b2b',receipt:'',store:'',assignment:'',autoPaused:false,receiptLocked:false,scans:[],pending:[],audit:[],orderTabs:[],confirmations:[]}:sheets.find(w=>w.currentBatch===id);
+ if(!other)return false;
+ closeStoreList();closeReceiptList();
+ for(const field of workFields)delete getState()[field];
+ setState({...getState(),...other,workSheets:[...sheets.filter(w=>w!==other),current]});
+ $('store').value=getState().store||resolvedStoreName();$('customerQuery').value='';$('barcode').value='';resetWorkView();
+ changed();draw();notice('');
+ if(create)(isB2C()?$('customerQuery'):$('store')).focus();else [...$('workTabs').children].find(b=>b.dataset.workTab===id)?.focus({preventScroll:true});
+ return true;
+}
+function startNewWork(){
+ if(!switchWorkTab('',true))return;
+ $('newWorkDialog').close();
+ requestAnimationFrame(()=> (isB2C()?$('customerQuery'):$('store')).focus());
+ notice(getLanguage()==='en'?'New work sheet opened. The previous sheet is unchanged.':'새 작업 시트를 열었어요. 이전 시트의 기록은 그대로예요.');
+}
+function activeWorkAudit(){
+ const audit=getState().audit||[];let start=0;
+ for(let i=audit.length-1;i>=0;i--)if(audit[i].action==='새 작업 시작'){start=i+1;break;}
+ return audit.slice(start);
+}
+
+ return {workHasEntries, workReceiptGate, workAllowsReceipt, workContextWarning, workSnapshot,
+  workLabel, normalizedActiveWork, drawWorkTabs, switchWorkTab, startNewWork, activeWorkAudit};
+}

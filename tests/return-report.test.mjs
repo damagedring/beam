@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFile } from 'node:fs/promises';
-import { runInNewContext } from 'node:vm';
 import { formatReturnReport, validateReturnReportProfile } from '../src/domain/return-report.js';
 import { readScanIndex, reconcile, masterInfo, eventCode, units } from '../src/domain/reconcile.js';
+import { createReturnsCompletion } from '../src/features/returns/completion.js';
 
 const row=(size,sku,actual,expected)=>({name:'Balencianã · Overspan Runner / Black / EU '+size,brand:'Balencianã',sku,actual,expected});
 const rows=[row(41,'SKU-41',2,1),row(42,'SKU-42',1,2),row(44,'SKU-44',1,1)];
@@ -43,9 +42,7 @@ test('outside-order products and unverified codes are distinct; unassigned units
  assert.match(pendingOnly,/미배정 수량 1EA/);
 });
 
-test('real reconciliation feeds the concise report and filters pending entries to the selected order',async()=>{
- const src=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
- const fn=src.slice(src.indexOf('function inspectionReportState('),src.indexOf('function referenceFingerprintState('));
+test('real reconciliation feeds the concise report and filters pending entries to the selected order',()=>{
  const raw=rows.map(x=>({...x,barcode:x.sku,receipt:'IN-123',qty:x.expected}));
  const data={raw,sku:[{barcode:'OUTSIDE',sku:'CAT-001',name:'Catalog Tee'}],loc:[]};
  const scans=['SKU-41','SKU-41','SKU-42','SKU-44','OUTSIDE','UNKNOWN'].map((barcode,i)=>({barcode,kind:'barcode',receipt:'IN-123',id:'s'+i}));
@@ -53,11 +50,33 @@ test('real reconciliation feeds the concise report and filters pending entries t
   {kind:'barcode',barcode:'OUTSIDE',id:'p1',batch:'batch',holdOrigin:'IN-123',holdForStore:'store'},
   {kind:'barcode',barcode:'DONT-LEAK',id:'p2',batch:'batch',holdOrigin:'OTHER',holdForStore:'store'},
  ]};
- const report=runInNewContext(fn+'\ninspectionReportState',{state,selectedWorkStoreKey:()=>'store',readScanIndex,rawRows:()=>raw,reconcileView:reconcile,tr:x=>x,Engine:{eventCode,masterInfo,units},receiptDisplay:()=>order.external,formatReturnReport,MappingUI:{returnReportProfile:()=>({fields:[]})},language:'ko'});
+ const {inspectionReportState:report}=createReturnsCompletion({getState:()=>state,selectedWorkStoreKey:()=>'store',
+  readScanIndex,rawRows:()=>raw,reconcileView:reconcile,tr:x=>x,Engine:{eventCode,masterInfo,units},
+  receiptDisplay:()=>order.external,formatReturnReport,MappingUI:{returnReportProfile:()=>({fields:[]})},getLanguage:()=> 'ko'});
  assert.equal(report(true).mode,'report');
  assert.equal(report(true).message,'');
  assert.match(report().message,/Catalog Tee \[ 1 EA \] 예정 외 입고/);
  assert.match(report().message,/Catalog Tee \[ 1 EA \] 오더 미배정/);
  assert.match(report().message,/전체 입고 수량 6EA/);
  assert.doesNotMatch(report().message,/DONT-LEAK|IN-123|CAT-001|UNKNOWN/);
+});
+
+test('confirmation uses the current reference and scanned content and waits while verification is pending',()=>{
+ const state={receipt:'ASN-1',currentBatch:'batch',scans:[{id:'event-1',receipt:'ASN-1',qty:1}],pending:[],confirmations:[],data:{}};
+ let reference={status:'ready',root:'a'.repeat(64)};
+ let cache=new Map();
+ const completion=createReturnsCompletion({getState:()=>state,getReadCache:()=>cache,
+  ReferenceFingerprint:{request:()=>reference},exactLegacyConfirmation:()=>false,
+  reconcileView:()=>[{actual:1,expected:1}],asnStoreKey:()=> 'store'});
+ const signature=completion.confirmationSignature('ASN-1');
+ state.confirmations.push({receipt:'ASN-1',batch:'batch',signature,outcome:'matched'});
+ assert.ok(completion.inspectionCompletion());
+ reference={status:'pending'};
+ completion.invalidateConfirmations();
+ assert.equal(state.confirmations.length,1);
+ reference={status:'ready',root:'a'.repeat(64)};
+ state.scans=[{...state.scans[0],qty:2}];
+ cache=new Map();
+ completion.invalidateConfirmations();
+ assert.equal(state.confirmations.length,0);
 });

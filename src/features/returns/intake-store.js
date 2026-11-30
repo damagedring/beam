@@ -1,59 +1,113 @@
 import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
+import { defaultInspectionWorkspace } from '../../platform/inspection-completion-record.js';
 import { applyIntakeScan, intakeRetentionMs } from './intake-model.js';
+import { decodeIntakeRecord, intakeKey, intakeSchemaVersion } from './intake-record.js';
 
-export function createIntakeStore({ storage = createIndexedRecoveryStore(undefined, 'beam-b2c-return-intake'), now = () => new Date(), range = (a, b) => IDBKeyRange.bound(a, b) } = {}) {
-  const key = (...parts) => JSON.stringify(parts);
-  const inRange = (...parts) => {
-    const prefix = key(...parts).slice(0, -1) + ',';
+export function createIntakeStore({
+  storage = createIndexedRecoveryStore(undefined, 'beam-b2c-return-intake'),
+  workspaceId = defaultInspectionWorkspace,
+  now = () => new Date(),
+  newId = () => crypto.randomUUID(),
+  range = (a, b) => IDBKeyRange.bound(a, b),
+} = {}) {
+  if (typeof workspaceId !== 'string' || !workspaceId) throw Error('Invalid intake workspace.');
+  const key = (kind, profile, ...parts) => intakeKey(workspaceId, kind, profile, ...parts);
+  const inRange = (kind, profile, ...parts) => {
+    const prefix = key(kind, profile, ...parts).slice(0, -1) + ',';
     return range(prefix, prefix + '\uffff');
   };
   const scope = plan => [plan.waybill, plan.receipt];
   const shipmentKey = (profile, plan) => key('shipment', profile, ...scope(plan));
-  const live = record => record && Date.parse(record.at) > now().getTime() - intakeRetentionMs;
+  const live = record => Date.parse(record.at) > now().getTime() - intakeRetentionMs;
+
+  function checked(value, profile, kind, plan) {
+    const decoded = decodeIntakeRecord(value);
+    if (!decoded || decoded.owner.workspaceId !== workspaceId || decoded.owner.profileId !== profile ||
+        decoded.owner.kind !== kind || (plan && (decoded.owner.waybill !== plan.waybill || decoded.owner.receipt !== plan.receipt))) {
+      throw Error('Invalid or unsupported intake record.');
+    }
+    return decoded.record;
+  }
+
+  function inTransaction(store, action) {
+    try { action(); }
+    catch { store.transaction.abort(); }
+  }
 
   async function read(profile, plan) {
-    const record = await storage.read(shipmentKey(profile, plan));
+    const entry = await storage.read(shipmentKey(profile, plan));
+    if (!entry) return null;
+    const record = checked(entry, profile, 'shipment', plan);
     return live(record) ? record : null;
   }
+
   function append(profile, plan, code) {
-    const target = shipmentKey(profile, plan), at = now().toISOString(), timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const target = shipmentKey(profile, plan);
+    const at = now().toISOString();
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     return storage.transact('readwrite', (store, finish) => {
       const previous = store.get(target);
-      previous.onsuccess = () => {
-        const current = live(previous.result) ? previous.result : null;
+      previous.onsuccess = () => inTransaction(store, () => {
+        const decoded = previous.result ? checked(previous.result, profile, 'shipment', plan) : null;
+        const current = decoded && live(decoded) ? decoded : null;
         const result = applyIntakeScan(current, plan, code, { at, timezone });
         if (result.status === 'recorded') {
-          store.put({ key: target, ...result.record });
-          store.put({
+          const runId = current?.runId || newId();
+          const metadata = { schemaVersion: intakeSchemaVersion, workspaceId, profileId: profile, runId };
+          const record = {
+            ...result.record, ...metadata, key: target, kind: 'shipment', revision: result.record.recorded,
+          };
+          const event = {
+            ...result.event, ...metadata, kind: 'event', revision: result.record.startedAt,
+            recordRevision: result.event.sequence,
             key: key('event', profile, ...scope(plan), String(result.event.sequence).padStart(16, '0')),
-            revision: result.record.startedAt, ...result.event,
-          });
+          };
+          checked(record, profile, 'shipment', plan);
+          checked(event, profile, 'event', plan);
+          store.put(record);
+          store.put(event);
+          result.record = record;
         }
         finish(result);
-      };
+      });
     });
   }
+
   function list(profile) {
     return storage.transact('readonly', (store, finish) => {
       const request = store.openCursor(inRange('shipment', profile)), rows = [];
-      request.onsuccess = () => {
+      request.onsuccess = () => inTransaction(store, () => {
         const cursor = request.result;
         if (!cursor) { finish(rows.sort((a, b) => b.at.localeCompare(a.at))); return; }
-        if (live(cursor.value)) rows.push(cursor.value);
+        const record = checked(cursor.value, profile, 'shipment');
+        if (live(record)) rows.push(record);
         cursor.continue();
-      };
+      });
     });
   }
+
   function events(profile, shipment) {
+    const current = checked(shipment, profile, 'shipment');
     return storage.transact('readonly', (store, finish) => {
-      const request = store.openCursor(inRange('event', profile, ...scope(shipment)), 'prev'), rows = [];
-      request.onsuccess = () => {
+      const request = store.openCursor(inRange('event', profile, ...scope(current)), 'prev'), rows = [];
+      request.onsuccess = () => inTransaction(store, () => {
         const cursor = request.result;
         if (!cursor) { finish(rows); return; }
-        if (cursor.value.revision === shipment.startedAt && live(cursor.value)) rows.push(cursor.value);
+        const record = checked(cursor.value, profile, 'event', current);
+        const compatibleLegacy = record.revision === current.startedAt &&
+          (record.schemaVersion === undefined || current.runId.startsWith('legacy:'));
+        if ((record.runId === current.runId || compatibleLegacy) && live(record)) rows.push(record);
         cursor.continue();
-      };
+      });
     });
   }
-  return { read, append, list, events, prune: () => storage.prune(entry => !live(entry)) };
+
+  function prune() {
+    return storage.prune(entry => {
+      const decoded = decodeIntakeRecord(entry);
+      return !!decoded && decoded.owner.workspaceId === workspaceId && !live(decoded.record);
+    });
+  }
+
+  return { read, append, list, events, prune };
 }

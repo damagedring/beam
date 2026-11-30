@@ -1,14 +1,9 @@
 import { createBrowserRecovery, createReturnsRecoveryScope, hasRecoveryRecords, protectReturnRefresh, offerRecoveryDraft } from '../src/features/returns/recovery.js';
 import { createReferenceFingerprint } from '../src/platform/reference-fingerprint.js';
+import { createWorkDelta } from '../src/features/returns/work-delta.js';
 import assert from 'node:assert/strict';
-import {webcrypto} from 'node:crypto';
-import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import vm from 'node:vm';
 
-const app=readFileSync(new URL('../dist/app.js',import.meta.url),'utf8');
-const source=(from,to)=>app.slice(app.indexOf(from),app.indexOf(to,app.indexOf(from)+from.length));
-const delta=source('const WorkDelta=(()=>{',"\n$('save').onclick");
 const normal=(id='EX-A')=>({
  version:1,data:{raw:[{receipt:id,sku:'ITEM-A',qty:2}],sku:[],loc:[]},scans:[],pending:[],audit:[],
  currentBatch:'WORK-ONE',workNumber:1,receipt:'',sources:{raw:'private-source.xlsx'},customerNames:{[id]:['Private lookup label']},
@@ -16,14 +11,13 @@ const normal=(id='EX-A')=>({
 const entry={id:'ENTRY-1',sku:'ITEM-A',kind:'sku',at:'2026-11-24T11:00:00Z',qty:1,batch:'WORK-ONE',receipt:'EX-A'};
 function setup(store,start,discardDecision,scopeMode=false){
  let ids=0,value=start,painted,restored=0,allowRestore=true,work=false;
- const cache=new WeakMap(),c=vm.createContext({console,crypto:webcrypto,TextEncoder,clearTimeout,setTimeout,language:'en',state:start,
+ const cache=new WeakMap(),c={state:start,
   Engine:{getIndex(data){if(!cache.has(data))cache.set(data,{});return cache.get(data);},validateSession(){}},
   MappingCore:{checkedCustomerNames:names=>names||{}},workFields:[],checkedWorkJSONSize(){},
- });
- c.ReferenceFingerprint=createReferenceFingerprint({currentData:()=>c.state.data,getIndex:c.Engine.getIndex,refresh(){}});
- vm.runInContext(delta+`
-  function awaitReferenceFingerprint(){return ReferenceFingerprint.wait();}
-  globalThis.f=ReferenceFingerprint;globalThis.delta=WorkDelta;`,c);
+ };
+ c.f=createReferenceFingerprint({currentData:()=>c.state.data,getIndex:c.Engine.getIndex,refresh(){}});
+ c.delta=createWorkDelta({getState:()=>c.state,isEnglish:()=>true,workFields:c.workFields,Engine:c.Engine,
+  MappingCore:c.MappingCore,ReferenceFingerprint:c.f,awaitReferenceFingerprint:()=>c.f.wait(),checkedWorkJSONSize:c.checkedWorkJSONSize});
  const recovery=createBrowserRecovery({
   context:()=>scopeMode?{reference:value.data,names:value.customerNames}:value.data.raw.length?{reference:c.f.request(),names:value.customerNames}:null,
   scoped:scopeMode?createReturnsRecoveryScope({state:()=>value,prepareSave:c.delta.prepareSave,validateEnvelope:c.delta.validateEnvelope,validateSession:c.Engine.validateSession,finish:next=>{value=c.state=next;restored++;}}):null,

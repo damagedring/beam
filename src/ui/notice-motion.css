@@ -1,0 +1,88 @@
+/* The long edge is the hinge: adjacent printed faces move together. */
+@media screen {
+ .beam-notice-strip[hidden],#outboundOverageNotice>.beam-notice-face[hidden]{display:none!important}
+ .beam-notice-strip{
+  --notice-hold:6800ms;--notice-depth:16px;--notice-turn:560ms;--notice-exit:560ms;
+  --notice-surface:#000;--notice-ink:#fff;
+  --notice-leave:calc(var(--notice-turn) + var(--notice-hold));
+  position:relative;inline-size:100%;clip-path:inset(-18px 0);perspective:650px;
+  color:var(--notice-ink);pointer-events:none;
+ }
+ html[data-theme=dark] .beam-notice-strip{--notice-surface:#fff;--notice-ink:#000}
+ @media(forced-colors:none){
+  html[data-theme] .beam-notice-strip[data-scope=inspection]{
+   --notice-surface:var(--inspection-notice-caution);--notice-ink:var(--inspection-notice-ink);
+  }
+  html[data-theme] .beam-notice-strip[data-scope=inspection][data-tone=error]{--notice-surface:var(--inspection-notice-danger);--notice-ink:white}
+ }
+
+ .beam-notice-prism{position:relative;transform-style:preserve-3d;transform:translateZ(calc(var(--notice-depth) * -1))}
+ .beam-notice-face{
+  position:relative;min-block-size:32px;box-sizing:border-box;margin:0;padding:6px 16px;
+  display:grid;place-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere;
+  background:var(--notice-surface);color:inherit;backface-visibility:hidden;transform:translateZ(var(--notice-depth));
+  font:650 .8125rem/1.45 var(--font-ui);letter-spacing:.012em;
+ }
+ .beam-notice-face::after{
+  content:"";position:absolute;right:13px;top:50%;translate:0 -50%;
+  width:6px;height:6px;border:1px solid currentColor;border-radius:50%;
+ }
+ html[data-theme] .beam-notice-face{color:var(--notice-ink);padding-inline:29px}
+ .beam-notice-next{position:absolute;inset:0;transform:rotateX(-90deg) translateZ(var(--notice-depth))}
+ .beam-notice-next::after{background:currentColor}
+ .beam-notice-strip.is-running .beam-notice-prism{
+  animation:beamNoticeFaceTurn var(--notice-turn) cubic-bezier(.35,.02,.24,1) both,
+   beamNoticeContact var(--notice-exit) var(--notice-leave) forwards;
+ }
+ .beam-notice-strip.is-running{animation:beamNoticeVerticalShutter var(--notice-exit) var(--notice-leave) linear forwards}
+ @keyframes beamNoticeFaceTurn{
+  from{transform:translateZ(calc(var(--notice-depth) * -1)) rotateX(0deg)}
+  to{transform:translateZ(calc(var(--notice-depth) * -1)) rotateX(90deg)}
+ }
+ /* Continue the roll around the upper rail. The closing wall enters
+    from that rail before contact, so the silhouette never reopens. */
+ .beam-notice-strip.is-running::after{
+  content:"";position:absolute;inset:calc(var(--notice-depth) * -2) 0 auto;
+  block-size:calc(var(--notice-depth) * 2);transform-origin:50% 100%;
+  background:color-mix(in srgb,var(--notice-surface) 91%,var(--notice-ink));
+  opacity:0;animation:beamNoticeUpperWall var(--notice-exit) var(--notice-leave) linear forwards;
+ }
+ @keyframes beamNoticeContact{
+  from{
+   transform:translateY(calc(var(--notice-depth) * -1)) rotateX(0deg) translateY(var(--notice-depth)) translateZ(calc(var(--notice-depth) * -1)) rotateX(90deg);
+   animation-timing-function:cubic-bezier(.4,0,.2,1);
+  }
+  58%,to{transform:translateY(calc(var(--notice-depth) * -1)) rotateX(90deg) translateY(var(--notice-depth)) translateZ(calc(var(--notice-depth) * -1)) rotateX(90deg)}
+ }
+ @keyframes beamNoticeUpperWall{
+  0%,36%{transform:rotateX(90deg);opacity:0}
+  56%{transform:rotateX(102deg);opacity:1}
+  76%{transform:rotateX(111deg);opacity:1}
+  to{transform:rotateX(114deg);opacity:0}
+ }
+ @keyframes beamNoticeVerticalShutter{
+  0%,32%{clip-path:inset(0);block-size:calc(var(--notice-depth) * 2)}
+  56%{
+   clip-path:inset(0 0 81% 0);block-size:calc(var(--notice-depth) * 2);
+   animation-timing-function:cubic-bezier(.2,0,.2,1);
+  }
+  76%{
+   clip-path:inset(0 0 92% 0);block-size:var(--notice-depth);
+   animation-timing-function:cubic-bezier(.2,0,.2,1);
+  }
+  to{clip-path:inset(0 0 100% 0);block-size:0}
+ }
+ .beam-notice-source{
+  position:absolute!important;inline-size:1px!important;block-size:1px!important;
+  margin:-1px!important;padding:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;
+ }
+ @media(prefers-reduced-motion:reduce){
+  .beam-notice-strip.is-running{animation:beamNoticeHide 1ms var(--notice-hold) both}
+  .beam-notice-strip.is-running .beam-notice-prism{animation:none;transform:none}
+  .beam-notice-strip.is-running::after{content:none;animation:none}
+  .beam-notice-face{transform:none}
+  .beam-notice-next{display:none}
+ }
+ @keyframes beamNoticeHide{to{visibility:hidden}}
+}
+@media print{.beam-notice-strip{display:none!important}}

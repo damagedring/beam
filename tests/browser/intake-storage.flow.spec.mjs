@@ -1,0 +1,128 @@
+import { expect } from '@playwright/test';
+import { test } from './beam-fixture.mjs';
+
+test('legacy intake resumes without changing its original timestamps or run history', async ({ beam: page }) => {
+  const result = await page.evaluate(async () => {
+    const load = path => import(new URL(path, document.baseURI));
+    const { createIndexedRecoveryStore } = await load('platform/indexed-recovery.js');
+    const { createIntakeStore } = await load('features/returns/intake-store.js');
+    const { intakeRetentionMs } = await load('features/returns/intake-model.js');
+    const raw = createIndexedRecoveryStore(undefined, 'intake-legacy-test-' + crypto.randomUUID());
+    const initial = '2026-04-01T01:02:03.000Z';
+    let now = Date.parse('2026-04-20T01:02:03.000Z');
+    const plan = { receipt: 'ASN-1', waybill: '001234', expected: 2,
+      signature: JSON.stringify([['000123', 'SKU-A', 2]]),
+      scannable: new Map([['000123', 2]]), packageCodes: new Set() };
+    const shipmentKey = JSON.stringify(['shipment', 'profile', plan.waybill, plan.receipt]);
+    const eventKey = JSON.stringify(['event', 'profile', plan.waybill, plan.receipt, '0000000000000001']);
+    const legacy = { key: shipmentKey, signature: plan.signature, receipt: plan.receipt, waybill: plan.waybill,
+      expected: 2, recorded: 1, counts: [['000123', 1]], startedAt: initial, at: initial, timezone: 'UTC' };
+    const event = { key: eventKey, revision: initial, code: '000123', at: initial, timezone: 'UTC', sequence: 1 };
+    await raw.transact('readwrite', (store, finish) => { store.put(legacy); store.put(event); finish(); });
+    const repository = createIntakeStore({ storage: raw, now: () => new Date(now), newId: () => 'new-run' });
+    const before = await repository.read('profile', plan);
+    const oldEvents = await repository.events('profile', before);
+    const saved = await repository.append('profile', plan, '000123');
+    const after = await repository.read('profile', plan);
+    const allEvents = await repository.events('profile', after);
+    now = Date.parse(initial) + intakeRetentionMs;
+    await repository.prune();
+    const retained = await repository.read('profile', plan);
+    const retainedEvents = await repository.events('profile', retained);
+    return { before, oldEvents, saved, after, allEvents, retainedEvents, oldEvent: await raw.read(eventKey) };
+  });
+  expect(result.before.startedAt).toBe('2026-04-01T01:02:03.000Z');
+  expect(result.before.runId).toBe('legacy:2026-04-01T01:02:03.000Z');
+  expect(result.oldEvents).toHaveLength(1);
+  expect(result.saved.status).toBe('recorded');
+  expect(result.after).toMatchObject({ schemaVersion: 1, revision: 2, recorded: 2,
+    runId: result.before.runId, startedAt: result.before.startedAt });
+  expect(result.allEvents.map(event => event.sequence)).toEqual([2, 1]);
+  expect(result.allEvents[1].at).toBe(result.before.startedAt);
+  expect(result.retainedEvents.map(event => event.sequence)).toEqual([2]);
+  expect(result.oldEvent).toBeNull();
+});
+
+test('intake isolates workspaces, serializes concurrent scans, and preserves unknown formats', async ({ beam: page }) => {
+  const result = await page.evaluate(async () => {
+    const load = path => import(new URL(path, document.baseURI));
+    const { createIndexedRecoveryStore } = await load('platform/indexed-recovery.js');
+    const { createIntakeStore } = await load('features/returns/intake-store.js');
+    const { intakeRetentionMs } = await load('features/returns/intake-model.js');
+    const { intakeKey } = await load('features/returns/intake-record.js');
+    const raw = createIndexedRecoveryStore(undefined, 'intake-isolation-test-' + crypto.randomUUID());
+    const initial = Date.parse('2026-04-20T01:02:03.000Z');
+    let now = initial;
+    const plan = { receipt: 'ASN-2', waybill: '001235', expected: 2,
+      signature: JSON.stringify([['000124', 'SKU-B', 2]]),
+      scannable: new Map([['000124', 2]]), packageCodes: new Set() };
+    const makeStore = workspaceId => createIntakeStore({ storage: raw, workspaceId,
+      now: () => new Date(now), newId: () => 'run-' + workspaceId });
+    const first = makeStore('workspace-a'), second = makeStore('workspace-b');
+    const writes = await Promise.all([first.append('profile', plan, '000124'), first.append('profile', plan, '000124')]);
+    await second.append('profile', plan, '000124');
+    const firstSaved = await first.read('profile', plan), secondSaved = await second.read('profile', plan);
+    const firstEvents = await first.events('profile', firstSaved), secondEvents = await second.events('profile', secondSaved);
+    const futureKey = intakeKey('workspace-a', 'shipment', 'future-profile', plan.waybill, plan.receipt);
+    const future = { key: futureKey, schemaVersion: 99, revision: 1, at: '2000-01-01T00:00:00.000Z' };
+    await raw.write(future, null);
+    let readRejected = false, writeRejected = false;
+    try { await first.read('future-profile', plan); } catch { readRejected = true; }
+    try { await first.append('future-profile', plan, '000124'); } catch { writeRejected = true; }
+    now = initial + intakeRetentionMs;
+    await first.prune();
+    return { writes: writes.map(item => item.record?.recorded), firstSaved, secondSaved,
+      firstEvents: firstEvents.length, secondEvents: secondEvents.length, readRejected, writeRejected,
+      future: await raw.read(futureKey), firstRaw: await raw.read(firstSaved.key), secondRaw: await raw.read(secondSaved.key) };
+  });
+  expect(result.writes.sort()).toEqual([1, 2]);
+  expect(result.firstSaved.recorded).toBe(2);
+  expect(result.secondSaved.recorded).toBe(1);
+  expect(result.firstSaved.runId).not.toBe(result.secondSaved.runId);
+  expect(result.firstEvents).toBe(2);
+  expect(result.secondEvents).toBe(1);
+  expect(result.readRejected).toBe(true);
+  expect(result.writeRejected).toBe(true);
+  expect(result.future.schemaVersion).toBe(99);
+  expect(result.firstRaw).toBeNull();
+  expect(result.secondRaw.recorded).toBe(1);
+});
+
+test('an older open tab and a new tab keep one readable intake history', async ({ beam: page }) => {
+  const result = await page.evaluate(async () => {
+    const load = path => import(new URL(path, document.baseURI));
+    const { createIndexedRecoveryStore } = await load('platform/indexed-recovery.js');
+    const { createIntakeStore } = await load('features/returns/intake-store.js');
+    const { applyIntakeScan } = await load('features/returns/intake-model.js');
+    const raw = createIndexedRecoveryStore(undefined, 'intake-mixed-version-' + crypto.randomUUID());
+    const now = new Date('2026-04-20T01:02:03.000Z');
+    const plan = { receipt: 'ASN-3', waybill: '001236', expected: 3,
+      signature: JSON.stringify([['000125', 'SKU-C', 3]]),
+      scannable: new Map([['000125', 3]]), packageCodes: new Set() };
+    const repository = createIntakeStore({ storage: raw, now: () => now, newId: () => 'new-run-id' });
+    await repository.append('profile', plan, '000125');
+    const first = await repository.read('profile', plan);
+    const firstEventKey = JSON.stringify(['event', 'profile', plan.waybill, plan.receipt, '0000000000000001']);
+    const firstEvent = await raw.read(firstEventKey);
+    const oldTab = applyIntakeScan(first, plan, '000125', { at: now.toISOString(), timezone: 'UTC' });
+    const secondEventKey = JSON.stringify(['event', 'profile', plan.waybill, plan.receipt, '0000000000000002']);
+    await raw.transact('readwrite', (store, finish) => {
+      store.put({ key: first.key, ...oldTab.record });
+      store.put({ key: secondEventKey, revision: oldTab.record.startedAt, ...oldTab.event });
+      finish();
+    });
+    const resumed = await repository.read('profile', plan);
+    const before = await repository.events('profile', resumed);
+    await repository.append('profile', plan, '000125');
+    const finished = await repository.read('profile', plan);
+    const after = await repository.events('profile', finished);
+    return { first, firstEvent, resumed, before: before.map(event => event.sequence),
+      finished, after: after.map(event => event.sequence) };
+  });
+  expect(result.firstEvent.revision).toBe(result.first.startedAt);
+  expect(result.firstEvent.recordRevision).toBe(1);
+  expect(result.resumed.recorded).toBe(2);
+  expect(result.before).toEqual([2, 1]);
+  expect(result.finished.recorded).toBe(3);
+  expect(result.after).toEqual([3, 2, 1]);
+});

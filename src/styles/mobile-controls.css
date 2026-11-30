@@ -1,0 +1,35 @@
+/* Phone controls stay within one thumb-reachable composition; desktop shortcuts stay intact. */
+@media screen and (pointer:coarse){
+ html[data-theme] body>header :is(#theme,#fileMenuButton){--beam-icon-size:44px}
+ html[data-theme] body>header #workSidebarToggle{min-inline-size:44px;min-block-size:44px}
+}
+@media screen and (max-width:760px){
+ :is(#beamQuery,#beamSku,#receipt,#store,#customerQuery){font-size:16px!important}
+ #beamSearch .beam-stage[data-browsable=true],
+ #beamSearch .beam-stage[data-browsable=true] .beam-receipt{touch-action:pan-y pinch-zoom}
+ #beamSearch #beamBrowse{display:flex;align-items:center;justify-content:center;gap:14px}
+ #beamSearch #beamBrowse[hidden]{display:none}
+ #beamSearch :is(#beamPrev,#beamNext,#beamFolderReceiptOpen,#beamStart,#beamEditSearch),
+ #beamFolderReceiptDialog :is(#beamFolderReceiptClose,#beamFolderReceiptPrev,#beamFolderReceiptNext,#beamFolderReceiptMore){
+  min-block-size:44px;
+ }
+ #beamSearch :is(#beamPrev,#beamNext),#beamFolderReceiptDialog :is(#beamFolderReceiptClose,#beamFolderReceiptPrev,#beamFolderReceiptNext){--beam-icon-size:44px;min-inline-size:44px}
+ #beamSearch #beamStartArea{gap:6px;margin-block-start:10px}
+ #beamSearch #beamSearchStatus{overflow-wrap:anywhere}
+}
+@media screen and (max-width:480px){
+ html[data-theme] body[data-beam-view=inspection]>header{
+  grid-template-columns:auto auto minmax(0,1fr)!important;
+  grid-template-rows:auto auto!important;column-gap:5px;row-gap:2px!important;
+ }
+ html[data-theme] body[data-beam-view=inspection]>header .beam-identity{display:contents}
+ html[data-theme] body[data-beam-view=inspection]>header .beam-header-nav{grid-area:1/1}
+ html[data-theme] body[data-beam-view=inspection]>header #workSidebarToggle{min-inline-size:44px;min-block-size:44px}
+ html[data-theme] body[data-beam-view=inspection]>header>.toolbar{grid-area:1/3!important;justify-self:end;min-inline-size:0}
+ html[data-theme] body[data-beam-view=inspection]>header :is(#theme,#fileMenuButton){
+  --beam-icon-size:44px;
+ }
+ html[data-theme] body[data-beam-view=inspection]>header #availabilityToggle{min-block-size:44px}
+ html[data-theme] body[data-beam-view=inspection]>header #beamBack:not([hidden]){grid-area:2/1/3/-1;justify-self:start}
+ html[data-theme] body[data-beam-view=inspection]>header .beam-identity>button#beamBack:not([hidden]){min-height:44px}
+}

@@ -1,0 +1,81 @@
+export function createInspectionView({ $, getState, getLanguage, setReceiptIds, enforceActiveMode, syncSearchMode, referenceFingerprintState,
+ closeOrderInfo, syncAvailabilitySetting, endQuestPeek, closeDiscrepancyPreview, modeReceiptIds, isB2C,
+ storeReceiptCandidates, workReceiptGate, receiptDisplay, closeReceiptList, syncStoreDisplay, drawWorkTabs,
+ setMarkup, tr, setUI, receiptIdentityLabel, receiptBarcodeValue, drawOverviewTracking, rawRows,
+ drawWorkUnverified, currentOrderComparison, sortProductRows, esc, productIdentityMarkup, uiData,
+ pickingLocationLine }) {
+let resultPage=0,resultPageKey='';
+function drawWorkspaceContext(){
+ enforceActiveMode();syncSearchMode();referenceFingerprintState();
+ const hasCustomerNames=!!Object.keys(getState().customerNames||{}).length;
+ const button=$('save');
+ button.title=hasCustomerNames
+  ?(getLanguage()==='en'?'Save work file, including customer names':'작업파일 저장 · 고객명 포함')
+  :(getLanguage()==='en'?'Save work file':'작업파일 저장');
+ button.title+=(getLanguage()==='en'?' · Up to 50 MB':' · 최대 50MB');
+ button.setAttribute('aria-label',button.title);
+ closeOrderInfo();syncAvailabilitySetting();endQuestPeek();
+ if($('receiptBarcodeDialog')?.open)$('receiptBarcodeDialog').close();
+ closeDiscrepancyPreview();$('confirmationText').value='';$('copyConfirmation').disabled=true;
+ const receipts=modeReceiptIds();
+ setReceiptIds((!isB2C()&&getState().store?.trim()?storeReceiptCandidates():receipts).filter(workReceiptGate()));
+ const selected=!!getState().receipt;
+ $('receipt').value=receiptDisplay(getState().receipt);$('receipt').setAttribute('aria-invalid','false');
+ closeReceiptList();syncStoreDisplay();drawWorkTabs();
+ $('print').disabled=$('reset').disabled=!selected;
+ $('barcode').disabled=$('scanbutton').disabled=!receipts.length;
+ const sources=['반품 예정 자료','위치 자료','상품 자료'];
+ setMarkup('sources',['raw','loc','sku'].map((key,i)=>`<div class="source"><span>${tr(sources[i])}</span><span>${getState().data[key].length.toLocaleString()} ${tr('행')}</span></div>`).join(''));
+ setUI('subtitle',selected?'바코드를 입력하면 실물 수량이 1개씩 쌓입니다.':'기준 데이터를 넣고 ASN을 선택하면 검수를 시작합니다.',false,false);
+ $('externalRef').textContent=receiptIdentityLabel(getState().receipt);
+ $('selectedInternalLabel').textContent=getLanguage()==='en'?'External order ID':'외부 주문 번호';
+ const external=$('selectedExternalKey');
+ external.hidden=!selected;
+ external.textContent=selected&&!receiptDisplay(getState().receipt)?(getLanguage()==='en'?'External order number missing or ambiguous':'외부 주문 번호를 확인하세요.'): '';
+ $('receiptBarcode').disabled=!receiptBarcodeValue();
+ drawOverviewTracking(rawRows(getState().receipt));
+}
+function drawInspectionTotals(rows){
+ const totals={expected:0,actual:0,missing:0,excess:0,matched:0,matchedTypes:0,types:0};
+ for(const r of rows){
+  totals.expected+=r.expected;totals.actual+=r.actual;totals.missing+=r.missing;
+  if(r.unregistered)continue;
+  totals.excess+=r.excess;
+  if(r.expected<=0)continue;
+  totals.types++;
+  if(r.status==='일치'&&!r.unresolved){totals.matched+=r.actual;totals.matchedTypes++;}
+ }
+ for(const key of ['expected','actual','missing','excess'])$(key).textContent=totals[key].toLocaleString();
+ $('normal').textContent=totals.matched.toLocaleString();
+ $('normalTypes').textContent=tr('정상 확인')+' '+totals.matchedTypes.toLocaleString()+' SKU';
+ $('normalTypes').title=totals.matchedTypes+' / '+totals.types+' SKU';
+ $('normalUnit').textContent='EA';
+ drawWorkUnverified();
+ for(const id of ['normal','unregistered','expected','actual','missing','excess'])$(id).classList.toggle('quiet',$(id).textContent==='0');
+}
+function drawComparison(rows){
+ const filter=$('filter').value;
+ const comparison=currentOrderComparison(rows);
+ const filtered=comparison.filter(r=>filter==='all'||(filter==='ok'?r.status==='일치':r.status!=='일치'));
+ setUI('rowcount',` · ${rows.length}개 바코드 / 일치 ${rows.filter(r=>r.status==='일치').length}개`,false,false);
+ const pageKey=getState().receipt+'|'+filter;
+ if(resultPageKey!==pageKey){resultPage=0;resultPageKey=pageKey;}
+ resultPage=Math.min(resultPage,Math.max(0,Math.ceil(filtered.length/200)-1));
+ $('resultPager').hidden=filtered.length<=200;
+ $('resultPrev').disabled=resultPage===0;$('resultNext').disabled=(resultPage+1)*200>=filtered.length;
+ $('resultPageLabel').textContent=(filtered.length?(resultPage*200+1)+'–'+Math.min(filtered.length,(resultPage+1)*200):'0')+' / '+filtered.length;
+ const visible=$('results').open?sortProductRows(filtered).slice(resultPage*200,(resultPage+1)*200):[];
+ setMarkup('rows',visible.map(r=>{
+  const status=r.status==='예정 외'?(getLanguage()==='en'?'Not on this ASN':'현재 ASN에 없음'):tr(r.status);
+  const tone=r.status==='일치'?'accepted':r.status==='초과'?'excess':'warning';
+  const held=r.heldDisplay?'<small class="comparison-held">'+esc(getLanguage()==='en'?'Includes held input':'보류 입력 포함')+'</small>':'';
+  const delta=r.actual-r.expected;
+  return `<tr><td class="mono comparison-code">${esc(r.barcode)}<div class="small">${esc(r.sku)}</div></td><td class="name">${productIdentityMarkup(uiData(r.name),r.conflict?null:r.brand)}${pickingLocationLine(r)}</td>${['expected','actual'].map(k=>`<td class="num">${r[k].toLocaleString()}</td>`).join('')}<td class="num">${delta>0?'+':''}${delta.toLocaleString()}</td><td class="status-cell comparison-status" data-comparison-status="${tone}"><span>${esc(status)}</span>${held}</td></tr>`;
+ }).join(''));
+ $('empty').style.display=filtered.length?'none':'block';
+ setUI('empty',getState().receipt?'<strong>이 조건에 해당하는 항목이 없습니다.</strong>전체 필터에서 다시 확인하세요.':'<strong>검수할 ASN을 기다리고 있어요.</strong>설정에서 기준 데이터를 불러와 주세요.',true,false);
+}
+
+return {drawWorkspaceContext, drawInspectionTotals, drawComparison,
+ resetPage(){resultPage=0;}, previousPage(){resultPage=Math.max(0,resultPage-1);}, nextPage(){resultPage++;}};
+}

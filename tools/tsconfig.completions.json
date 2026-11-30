@@ -8,5 +8,5 @@
     "lib": ["ES2022", "DOM"],
     "types": []
   },
-  "files": ["../src/platform/inspection-completion-record.js", "../src/platform/inspection-completions.js"]
+  "files": ["../src/platform/inspection-completion-record.js", "../src/platform/inspection-completions.js", "../src/features/cartons/draft-record.js", "../src/features/returns/intake-record.js"]
 }

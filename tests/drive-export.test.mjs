@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import {scope,ready,handoff,payload,pinnedOrigin,validMessage,decodeWorkPacket,createDriveWorkFile,driveSession,driveLink,verifyDriveFolder} from '../drive-export/core.mjs';
+import {attachDriveExport} from '../src/app/drive-export.js';
 
 const nonce='5a'.repeat(16),app='https://beam.example.test',exporter='https://export.example.test';
 const source={tab:'original'},other={tab:'other'};
@@ -104,8 +105,31 @@ test('a shared folder must be explicitly chosen, writable, and checked by the ve
 
 
 test('settings checks scoped auth without entering the export path or enabling sync',async()=>{
- const [app,markup,exporter]=await Promise.all(['src/app.js','src/index.html','drive-export/export.mjs'].map(path=>readFile(new URL('../'+path,import.meta.url),'utf8')));
+ const [markup,exporter]=await Promise.all(['dist/index.html','drive-export/export.mjs'].map(path=>readFile(new URL('../'+path,import.meta.url),'utf8')));
  assert.match(markup,/role="switch" aria-checked="false" aria-describedby="beamDriveSyncNote" disabled/);
- assert.match(app,/if\(connectOnly\)\{[\s\S]+?beam-drive\/connect[\s\S]+?return;\s*\}\s*const prepared=await WorkDelta\.prepareSave/);
  assert.match(exporter,/if\(connectOnly\)\{finish\('beam-drive\/connected',[\s\S]+?return;\}/);
+
+ const elements=new Map();
+ const $=id=>{
+  if(!elements.has(id))elements.set(id,{dataset:{},parentElement:{},focus(){},close(){},showModal(){},addEventListener(){},removeAttribute(){}});
+  return elements.get(id);
+ };
+ $('beamDriveExport').dataset.exportOrigin='https://export.example.test';
+ const listeners={},messages=[],popup={postMessage(message){messages.push(message);}};
+ const window={open:()=>popup,addEventListener(name,fn){listeners[name]=fn;},removeEventListener(name){delete listeners[name];}};
+ const port={out:[],postMessage(message){this.out.push(message);},start(){},close(){}};
+ let prepares=0;
+ attachDriveExport({$,getState:()=>({data:{raw:[1]}}),beamL:(_,english)=>english,closeFileMenu(){},
+  async prepareSave(){prepares++;return {text:'work-only',assertCurrent(){}};},
+  environment:{window,location:new URL('https://beam.example.test'),crypto:{getRandomValues:bytes=>bytes.fill(0x5a)},
+   MessageChannel:class {port1=port;port2={};},setTimeout:()=>1,clearTimeout(){},setInterval:()=>2,clearInterval(){}}});
+ $('beamDriveExport').onclick();
+ $('beamDriveConnect').onclick();
+ const event={source:popup,origin:'https://export.example.test',data:{type:'beam-drive/ready',nonce}};
+ await listeners.message({...event,origin:'https://wrong.example.test'});
+ assert.equal(messages.length,0);
+ await listeners.message(event);
+ assert.equal(messages[0].type,'beam-drive/handoff');
+ assert.deepEqual(port.out,[{type:'beam-drive/connect',nonce}]);
+ assert.equal(prepares,0);
 });

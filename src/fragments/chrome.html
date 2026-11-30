@@ -1,0 +1,130 @@
+<div id="beamNoticeSlot">
+<section id="beamRecoveryPanel" class="beam-notice-strip beam-recovery-prism" hidden aria-label="브라우저 작업 복구">
+ <div class="beam-notice-prism">
+  <div class="beam-notice-face" aria-hidden="true"></div>
+  <div class="beam-notice-face beam-notice-next">
+   <p id="beamRecoveryStatus" role="status" aria-live="polite"></p>
+   <div class="beam-recovery-actions">
+    <button type="button" id="beamRecoveryConnect" hidden>기준 자료 연결</button>
+    <button type="button" id="beamRecoverDraft" hidden>작업 복구</button>
+    <button type="button" id="beamKeepDraft" hidden>현재 작업으로 대체</button>
+    <button type="button" id="beamDiscardDraft" hidden>복구본 폐기</button>
+   </div>
+  </div>
+ </div>
+</section>
+<div id="outboundOverageNotice" class="beam-notice-strip" data-scope="inspection" data-tone="error" role="status" aria-atomic="true"><p class="beam-notice-face" hidden></p></div>
+<div id="beamNoticeStrip" class="beam-notice-strip" hidden aria-hidden="true"><div class="beam-notice-prism"><p class="beam-notice-face"></p><p class="beam-notice-face beam-notice-next"></p></div></div>
+</div>
+<span id="beamNoticeAnnounce" class="beam-sr" role="status" aria-live="polite"></span>
+<header>
+<div class="beam-masthead-mark" aria-hidden="true"><span class="beam-masthead-word" data-word="Beam">Beam</span></div>
+<div class="beam-identity">
+<div class="beam-header-nav">
+<button type="button" id="workSidebarToggle" class="beam-mark" aria-label="작업 사이드바" title="작업 사이드바" aria-controls="beamSidebar" aria-expanded="false">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-sidebar"/></svg>
+</button>
+<div class="beam-wordmark-anchor">
+<button type="button" id="beamHomeBack" hidden aria-controls="beamHome" aria-label="Beam 홈으로 돌아가기" title="Beam 홈으로 돌아가기">
+<span class="beam-home-spin" aria-hidden="true"><span class="beam-home-word-static">Beam</span><span class="beam-home-drum" hidden></span></span>
+</button>
+<span class="sr-only saved" id="saved" role="status">저장 전</span>
+</div>
+</div>
+<button type="button" id="beamBack" hidden aria-controls="beamSearch" aria-label="반품 주문 검색으로 돌아가기">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-left"/></svg>
+<span data-ko="반품 주문 검색" data-en="Return order search">반품 주문 검색</span>
+</button>
+<div class="beam-modes" role="group" aria-label="검색 방식">
+<button type="button" data-beam-mode="b2b" aria-pressed="true">B2B</button>
+<button type="button" data-beam-mode="b2c" aria-pressed="false">B2C</button>
+</div>
+</div>
+<div class="header-identity">
+<div class="inspection-presence-line">
+</div>
+<span class="tag" hidden="">오프라인</span>
+</div>
+<div class="toolbar">
+<div class="availability-setting header-availability">
+<button id="availabilityToggle" type="button" role="switch" aria-checked="false" aria-describedby="availabilityNote">
+<span lang="en">Location</span>
+<svg class="beam-ui-icon loc-eye" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use class="loc-eye-open" href="#beam-glyph-eye-open"/><use class="loc-eye-closed" href="#beam-glyph-eye-closed"/></svg>
+<b id="availabilityState" hidden>OFF</b>
+</button>
+<p id="availabilityNote">켜짐: 설정한 피킹 위치 표시<br>위치 안내만 제공 · 실제 재고 이동 없음</p>
+</div>
+<button id="theme" type="button" aria-pressed="false" aria-label="다크 모드"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use class="beam-theme-night" href="#beam-glyph-moon"/><use class="beam-theme-day" href="#beam-glyph-sun"/></svg></button>
+<div class="file-menu" id="fileMenu">
+<button id="fileMenuButton" type="button" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="fileMenuPanel">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-settings"/></svg>
+</button>
+<div id="fileMenuPanel" class="file-menu-panel" role="group" aria-label="Settings" hidden>
+<span class="settings-section-label" data-ko="데이터" data-en="DATA">데이터</span>
+<button id="dataLauncher" type="button" aria-haspopup="dialog" aria-controls="dataDialog">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-database"/></svg>기준 데이터</button>
+<span class="settings-section-label" data-ko="작업" data-en="WORK">작업</span>
+<button id="restore">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-folder"/></svg>작업 불러오기</button>
+<button id="save" class="primary">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-download"/></svg>작업파일 저장</button>
+<button id="beamDriveExport" type="button" data-export-origin="" aria-haspopup="dialog" aria-controls="beamDriveConsent">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-upload"/></svg><span data-ko="Google Drive 설정" data-en="Google Drive settings">Google Drive 설정</span>
+</button>
+<button id="beamOneDriveExport" type="button" data-one-drive-origin="" hidden aria-label="OneDrive에 검수 기록 저장">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-upload"/></svg><span data-ko="OneDrive에 저장" data-en="Save to OneDrive">OneDrive에 저장</span>
+</button>
+<button id="newWork" type="button" aria-haspopup="dialog" aria-controls="newWorkDialog">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-add"/></svg>새 작업</button>
+<button id="clearCompletionsLauncher" type="button" aria-haspopup="dialog" aria-controls="clearCompletionsDialog">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-clock"/></svg><span data-ko="검수 완료 기록 관리" data-en="Saved inspection completions">검수 완료 기록 관리</span></button>
+<span class="settings-section-label" data-ko="환경 · 도움말" data-en="PREFERENCES · HELP">환경 · 도움말</span>
+<button id="language" class="settings-language" type="button" aria-label="현재 한국어 · 영어로 변경" title="현재 한국어 · 영어로 변경">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-language"/></svg><span id="beamLanguageLabel">KR</span></button>
+<button id="helpLauncher"  type="button" aria-label="도움말 · 예제" title="도움말 · 예제" aria-haspopup="dialog">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-help"/></svg>도움말 · 예제</button>
+</div>
+</div>
+</div>
+</header>
+<section id="beamDriveNotice" hidden aria-label="Google Drive 저장">
+ <span id="beamDriveExportStatus" role="status" aria-live="polite"></span>
+ <a id="beamDriveResult" target="_blank" rel="noopener noreferrer" hidden data-ko="저장된 파일 열기" data-en="Open saved file">저장된 파일 열기</a>
+</section>
+<section id="beamOneDriveNotice" hidden aria-label="OneDrive 저장"><span id="beamOneDriveExportStatus" role="status" aria-live="polite"></span></section>
+<dialog id="clearCompletionsDialog" aria-labelledby="clearCompletionsTitle" aria-describedby="clearCompletionsDescription">
+ <div class="dialog-heading"><h2 id="clearCompletionsTitle" data-ko="검수 완료 기록" data-en="Saved inspection completions">검수 완료 기록</h2></div>
+ <p id="clearCompletionsDescription" data-ko="출고·재고 검수 완료 기록은 이 브라우저에 30일 동안 보관돼요. 지워도 현재 창의 스캔, 반품 복구본, 프로필에는 영향이 없어요." data-en="Outbound and inventory completions are stored in this browser for 30 days. Clearing them does not affect scans in this tab, returns recovery drafts, or profiles.">출고·재고 검수 완료 기록은 이 브라우저에 30일 동안 보관돼요. 지워도 현재 창의 스캔, 반품 복구본, 프로필에는 영향이 없어요.</p>
+ <p id="clearCompletionsStatus" role="status"></p>
+ <div class="beam-recovery-dialog-actions">
+  <button type="button" id="clearCompletionsCancel" data-ko="취소" data-en="Cancel">취소</button>
+  <button type="button" id="clearCompletionsConfirm" data-ko="이 브라우저 기록 지우기" data-en="Clear this browser’s records">이 브라우저 기록 지우기</button>
+ </div>
+</dialog>
+<dialog id="beamDriveConsent" aria-labelledby="beamDriveConsentTitle">
+ <div class="dialog-heading">
+  <h2 id="beamDriveConsentTitle" data-ko="Google Drive 설정" data-en="Google Drive settings">Google Drive 설정</h2>
+  <button type="button" id="beamDriveDismiss" aria-label="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+ </div>
+ <p id="beamDriveSetupStatus" role="status"></p>
+ <div class="beam-recovery-dialog-actions">
+  <button type="button" id="beamDriveConnect" data-ko="Google 계정 연결 확인" data-en="Check Google account connection" disabled>Google 계정 연결 확인</button>
+  <button type="button" id="beamDriveProceed" data-ko="수동 저장" data-en="Save manually" disabled>수동 저장</button>
+ </div>
+ <p data-ko="연결 확인은 작업 데이터를 보내지 않아요. 수동 저장은 RAW를 제외한 검수 기록만 선택한 곳에 저장해요." data-en="The connection check sends no work data. Manual save only exports inspection records, not reference workbooks.">연결 확인은 작업 데이터를 보내지 않아요. 수동 저장은 RAW를 제외한 검수 기록만 선택한 곳에 저장해요.</p>
+ <button type="button" role="switch" aria-checked="false" aria-describedby="beamDriveSyncNote" disabled><span data-ko="자동 동기화" data-en="Automatic sync">자동 동기화</span> · OFF</button>
+ <p id="beamDriveSyncNote" data-ko="자동 동기화는 아직 사용할 수 없어요. 브라우저 자동 저장은 그대로예요." data-en="Automatic sync is not available yet. Browser autosave is unchanged.">자동 동기화는 아직 사용할 수 없어요. 브라우저 자동 저장은 그대로예요.</p>
+</dialog>
+<span id="beamRecoverySaved" class="beam-sr" role="status" aria-live="polite"></span>
+<aside hidden inert id="beamSidebar" aria-labelledby="beamJobsTitle">
+<div class="beam-drawer-head">
+<h2 id="beamJobsTitle" data-ko="작업" data-en="Work">작업</h2>
+<button type="button" id="beamSidebarClose" aria-label="사이드바 접기" title="사이드바 접기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-left"/></svg></button>
+</div>
+<button hidden type="button" id="beamSaveHint" aria-label="변경사항 저장" title="변경사항 저장">
+<span class="beam-save-full" data-ko="저장 필요" data-en="Save changes">저장 필요</span>
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-download"/></svg>
+</button>
+<nav id="beamJobs" aria-label="작업 및 ASN 시트"></nav>
+<div class="beam-drawer-foot"><button type="button" id="beamNewWork"><span data-ko="새 작업" data-en="New work">새 작업</span><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-add"/></svg></button></div>
+</aside>

@@ -1,0 +1,116 @@
+<dialog id="mobileQuantityDialog" aria-labelledby="mobileQuantityTitle">
+<header>
+<div><h2 id="mobileQuantityTitle">반품 입고 예정 수량</h2><p id="mobileQuantitySummary"></p></div>
+<button id="mobileQuantityClose" type="button" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</header>
+<ul id="mobileQuantityList" tabindex="0" aria-labelledby="mobileQuantityTitle"></ul>
+</dialog>
+<section id="orderInfoPopover" role="dialog" aria-modal="false" aria-labelledby="orderInfoTitle" tabindex="-1" hidden>
+<div class="order-info-heading">
+<strong id="orderInfoTitle">
+</strong>
+<button id="orderInfoClose" type="button" aria-label="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<p id="orderInfoCounts">
+</p>
+<p id="orderInfoComplete">
+</p>
+<h2 id="orderInfoListTitle">반품 입고 예정 수량</h2>
+<ul id="orderInfoList" tabindex="0" aria-label="오더 예정 상품 목록">
+</ul>
+</section>
+<div class="order-info-veil" aria-hidden="true"></div>
+<aside id="questPeek" class="quest-peek" hidden tabindex="0" aria-label="반품 입고 예정 수량 미리보기">
+<h2 id="questPeekTitle">
+</h2>
+<ul id="questPeekList" tabindex="0" aria-label="예정 상품 목록">
+</ul>
+</aside>
+<dialog id="receiptBarcodeDialog" aria-labelledby="receiptBarcodeTitle">
+<div class="barcode-dialog-head">
+<strong id="receiptBarcodeTitle" data-ko="반품 입고전표" data-en="Return receipt">반품 입고전표</strong>
+<button id="receiptBarcodeClose" autofocus type="button" aria-label="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<div id="receiptBarcodeTicket">
+</div>
+<button id="returnOriginalBarcode" class="return-original-link" type="button" aria-haspopup="dialog" aria-controls="returnOriginalDialog" hidden>원주문 찾기</button>
+</dialog>
+<dialog id="returnOriginalDialog" aria-labelledby="returnOriginalTitle">
+<div class="dialog-heading">
+ <h2 id="returnOriginalTitle" data-ko="원주문 찾기" data-en="Find original order">원주문 찾기</h2>
+ <button type="button" id="returnOriginalClose" data-ko-label="닫기" data-en-label="Close" aria-label="닫기" autofocus><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<form id="returnOriginalForm">
+ <label for="returnOriginalTracking" data-ko="원운송장번호" data-en="Original tracking number">원운송장번호</label>
+ <div><input id="returnOriginalTracking" type="search" maxlength="160" autocomplete="off" autocapitalize="off" spellcheck="false" data-ko-placeholder="반송장에 적힌 원운송장번호" data-en-placeholder="Original tracking printed on the return label" placeholder="반송장에 적힌 원운송장번호"><button type="submit" data-ko="검색" data-en="Search">검색</button></div>
+ <details id="returnOriginalExtra">
+ <summary data-ko="전화번호·주소로 찾기" data-en="Search by phone or address">전화번호·주소로 찾기</summary>
+ <label for="returnOriginalPhone" data-ko="전화번호" data-en="Phone number">전화번호</label>
+ <input id="returnOriginalPhone" type="tel" maxlength="80" autocomplete="off">
+ <label for="returnOriginalAddress" data-ko="배송 주소" data-en="Shipping address">배송 주소</label>
+ <input id="returnOriginalAddress" maxlength="512" autocomplete="off">
+ </details>
+</form>
+<p id="returnOriginalLinked"></p>
+<button type="button" id="returnOriginalUnlink" hidden data-ko="연결 해제" data-en="Unlink">연결 해제</button>
+<div id="phoneOrderResults" aria-live="polite"></div>
+</dialog>
+<dialog id="beamDiscardRecoveryDialog" aria-labelledby="beamDiscardRecoveryTitle" aria-describedby="beamDiscardRecoveryDescription">
+<div class="dialog-heading">
+<h2 id="beamDiscardRecoveryTitle" data-ko="복구본을 폐기할까요?" data-en="Discard this recovery copy?">복구본을 폐기할까요?</h2>
+</div>
+<p id="beamDiscardRecoveryDescription" data-ko="이 브라우저에 저장된 복구본만 삭제돼요. 현재 작업과 기준 자료는 그대로 남아요." data-en="Only this recovery copy in your browser will be deleted. Current work and reference data stay unchanged.">이 브라우저에 저장된 복구본만 삭제돼요. 현재 작업과 기준 자료는 그대로 남아요.</p>
+<form method="dialog" class="beam-recovery-dialog-actions">
+<button type="submit" value="cancel" autofocus data-ko="취소" data-en="Cancel">취소</button>
+<button type="submit" value="discard" data-ko="복구본 폐기" data-en="Discard recovery">복구본 폐기</button>
+</form>
+</dialog>
+<dialog id="confirmDifferenceDialog" aria-labelledby="confirmDifferenceTitle">
+<div class="dialog-heading">
+<h2 id="confirmDifferenceTitle">수량 또는 SKU 차이를 확인하고 검수를 완료할까요?</h2>
+</div>
+<div class="confirm-difference-actions">
+<button id="confirmDifferenceClose" type="button" autofocus>Cancel</button>
+<button id="confirmDifferenceAccept" type="button">검수 완료</button>
+</div>
+</dialog>
+<dialog id="reportDialog" aria-labelledby="reportDialogTitle">
+<div class="dialog-heading">
+<h2 id="reportDialogTitle" data-ko="보고용 메시지" data-en="Report message">보고용 메시지</h2>
+<button id="reportClose" type="button" aria-label="닫기" title="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<div id="confirmationPanel">
+<p id="reportNotice" role="status">
+</p>
+<textarea id="confirmationText" aria-labelledby="reportDialogTitle" readonly rows="8">
+</textarea>
+<div class="report-actions">
+<button id="copyConfirmation" type="button" disabled>안내문 복사</button>
+</div>
+</div>
+</dialog>
+<dialog id="activityDialog" aria-labelledby="activityDialogTitle">
+<div class="dialog-heading">
+<h2 id="activityDialogTitle">입력 기록</h2>
+<button type="button" id="activityClose" aria-label="닫기" title="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<div class="sheet-history-controls">
+<label for="historyScope">기록 범위</label>
+<select id="historyScope">
+<option value="order">선택 오더</option>
+<option value="pending">매장 미배정</option>
+<option value="all">이 작업 전체</option>
+</select>
+<button type="button" id="historyPendingUndo" hidden>매장 미배정 최근 입력 취소</button>
+</div>
+<div id="activityHistoryViewport" tabindex="0" role="region" aria-label="입력 기록">
+<div id="activityHistory" aria-live="off">
+</div>
+</div>
+<div class="data-pager" id="historyPager" hidden>
+<button id="historyPrev" type="button">이전</button>
+<span id="historyPageLabel" role="status" aria-live="polite">
+</span>
+<button id="historyNext" type="button">다음</button>
+</div>
+</dialog>

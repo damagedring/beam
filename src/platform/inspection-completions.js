@@ -7,6 +7,9 @@ export { completionRetentionMs };
 
 /** @typedef {import('./inspection-completion-record.js').InspectionCompletionRepository} InspectionCompletionRepository */
 
+/** @typedef {import('./inspection-completion-record.js').DraftRevision} DraftRevision */
+/** @typedef {import('./inspection-completion-record.js').ScopedDraftRevision} ScopedDraftRevision */
+/** @typedef {import('./inspection-completion-record.js').OutboundDraftDisposition} OutboundDraftDisposition */
 /** @typedef {import('./inspection-completion-record.js').InspectionReference} InspectionReference */
 /** @typedef {import('./inspection-completion-record.js').InspectionRun} InspectionRun */
 /** @typedef {import('./inspection-completion-record.js').InspectionScope} InspectionScope */
@@ -35,6 +38,8 @@ const ownedByRun = (type, run) => [type, run.workspaceId, run.workflow, run.refe
 const scopeKey = (type, scope) => JSON.stringify([...ownedByRun(type, scope), scope.groupId, scope.box]);
 /** @param {string} key */
 const migrationKey = key => JSON.stringify(['inspection-migrated', key]);
+/** @param {string} workspaceId @param {DraftRevision} draft */
+const draftReceiptKey = (workspaceId, draft) => JSON.stringify(['outbound-draft-completed', workspaceId, draft.revision]);
 /** @template T @param {IDBRequest<T>} request @param {(result: T) => void} accept */
 const apply = (request, accept) => { request.onsuccess = () => accept(request.result); };
 
@@ -72,6 +77,7 @@ export function createInspectionCompletionStore({
       workflow: reference.workflow,
       referenceId: reference.referenceId,
       workbookId: reference.workbookId,
+      ...(reference.previousReferenceId ? { previousReferenceId: reference.previousReferenceId } : {}),
       runId: allowLegacy ? 'legacy:' + reference.referenceId : generation,
       generation,
       legacy: allowLegacy,
@@ -189,7 +195,7 @@ export function createInspectionCompletionStore({
     return record;
   }
 
-  /** @param {InspectionScope} scope @param {LegacyScope[]} [candidates] @param {(box: string | null, events: InspectionEvent[]) => InspectionProgress | null} [project] @returns {Promise<InspectionRead>} */
+  /** @param {InspectionScope} scope @param {LegacyScope[]} [candidates] @param {(box: string | null, events: InspectionEvent[], previousInterpretation?: boolean) => InspectionProgress | null} [project] @returns {Promise<InspectionRead>} */
   function inspect(scope, candidates = [], project = () => null) {
     const legacy = scope.legacy && scope.workspaceId === defaultInspectionWorkspace ?
       candidates.filter(candidate => matchesLegacyReference(scope, candidate)) : [];
@@ -200,24 +206,26 @@ export function createInspectionCompletionStore({
           finish({ record: null, summaries: [], issue: 'stale' });
           return;
         }
-        let invalid = false;
+        let invalid = false, incompatible = false;
         const selectedKey = scopeKey('inspection-record', scope);
         // Re-read the legacy source here. A list of keys from before a clear is
         // only a set of candidates and cannot re-create missing records.
+        /** @type {{ key: string, box: string | null, eventPrefix?: string }[]} */
+        const candidates = [...legacy];
         /** @param {number} index */
         function migrate(index) {
-          if (index >= legacy.length) {
+          if (index >= candidates.length) {
             apply(records.get(selectedKey), entry => {
               const record = entry && !expired(entry) ? entry : null;
               if (record && decodeInspectionCompletion(record, scope.workflow).status !== 'ready') invalid = true;
               listSummaries(records, scope, expired, summaries => finish({
                 record: invalid ? null : record, summaries: invalid ? summaries.filter(row => row.box !== scope.box) : summaries,
-                issue: invalid ? 'invalid' : null,
+                issue: invalid ? 'invalid' : !record && incompatible ? 'legacy-interpretation' : null,
               }), scope.groupId);
             });
             return;
           }
-          const candidate = legacy[index];
+          const candidate = candidates[index];
           const next = () => migrate(index + 1);
           const destination = { ...scope, box: candidate.box };
           const markerKey = migrationKey(candidate.key);
@@ -226,9 +234,13 @@ export function createInspectionCompletionStore({
             apply(records.get(candidate.key), source => {
               if (!source || expired(source)) { next(); return; }
               const decoded = decodeInspectionCompletion(source, scope.workflow, candidate.eventPrefix);
-              const progress = decoded.status === 'ready' ? project(candidate.box, decoded.completion.events) : null;
+              const previous = candidate.eventPrefix === undefined;
+              const progress = decoded.status === 'ready' ? project(candidate.box, decoded.completion.events, previous) : null;
               if (!progress || decoded.status !== 'ready') {
-                if (scope.box === candidate.box) invalid = true;
+                if (scope.box === candidate.box) {
+                  if (previous) incompatible = true;
+                  else invalid = true;
+                }
                 next();
                 return;
               }
@@ -242,7 +254,27 @@ export function createInspectionCompletionStore({
             });
           });
         }
-        migrate(0);
+        if (!scope.legacy || !scope.previousReferenceId) {
+          migrate(0);
+          return;
+        }
+        const previousReference = { ...scope, referenceId: scope.previousReferenceId };
+        apply(records.get(runKey(previousReference)), pointer => {
+          if (!pointer?.run || pointer.run.workbookId !== scope.workbookId) {
+            migrate(0);
+            return;
+          }
+          const previous = /** @type {InspectionRun} */ (pointer.run);
+          listSummaries(records, previous, expired, summaries => {
+            for (const summary of summaries) {
+              candidates.push({
+                key: scopeKey('inspection-record', { ...previous, groupId: scope.groupId, box: summary.box }),
+                box: summary.box,
+              });
+            }
+            migrate(0);
+          }, scope.groupId);
+        });
       });
     });
   }
@@ -259,6 +291,9 @@ export function createInspectionCompletionStore({
             const method = scope.workflow === 'inventory' ? savedInventoryMethod(entries) : null;
             if (method && method !== (scope.box === null ? 'whole' : 'box')) { finish('method-conflict'); return; }
             writeCompletion(records, scope, completion, progress);
+            if (scope.workflow === 'outbound') {
+              writeDraftReceipts(records, scope, completion.drafts || []);
+            }
             finish('saved');
           }, scope.groupId);
         });
@@ -266,10 +301,81 @@ export function createInspectionCompletionStore({
     });
   }
 
+  /** @param {IDBObjectStore} records @param {InspectionScope} scope @param {DraftRevision[]} drafts */
+  function writeDraftReceipts(records, scope, drafts) {
+    for (const draft of drafts) {
+      records.put({ key: draftReceiptKey(scope.workspaceId, draft), kind: 'draft-receipt' });
+    }
+  }
+
+  /**
+   * Bind another tab's already-proven equivalent draft to the exact completion
+   * revision before requesting its separate checkpoint deletion.
+   * @param {InspectionScope} scope
+   * @param {string} revision
+   * @param {DraftRevision[]} drafts
+   * @returns {Promise<boolean>}
+   */
+  function associateFinishedDrafts(scope, revision, drafts) {
+    if (scope.workflow !== 'outbound') return Promise.resolve(false);
+    if (!drafts.length) return Promise.resolve(true);
+    return store.transact('readwrite', (records, finish) => {
+      apply(records.get(runKey(scope)), current => {
+        if (current?.run?.generation !== scope.generation) { finish(false); return; }
+        apply(records.get(scopeKey('inspection-record', scope)), saved => {
+          if (saved?.revision !== revision || expirationCheck()(saved)) { finish(false); return; }
+          writeDraftReceipts(records, scope, drafts);
+          finish(true);
+        });
+      });
+    });
+  }
+
+  /**
+   * @param {string} workspaceId
+   * @param {ScopedDraftRevision[]} drafts
+   * @returns {Promise<OutboundDraftDisposition>}
+   */
+  function outboundDraftDisposition(workspaceId, drafts) {
+    /** @type {OutboundDraftDisposition} */
+    const disposition = { completed: new Set(), retired: new Set() };
+    if (!drafts.length) return Promise.resolve(disposition);
+    return store.transact('readonly', (records, finish) => {
+      let remaining = drafts.length;
+      function next() {
+        if (--remaining === 0) finish(disposition);
+      }
+      for (const draft of drafts) {
+        apply(records.get(draftReceiptKey(workspaceId, draft)), receipt => {
+          if (receipt?.kind === 'draft-receipt') {
+            disposition.completed.add(draft.revision);
+            next();
+          } else if (draft.run) {
+            const draftRun = draft.run;
+            const key = runKey({ workspaceId, workflow:'outbound', referenceId:draftRun.referenceId, workbookId:'' });
+            apply(records.get(key), pointer => {
+              if (pointer?.run && pointer.run.runId !== draftRun.runId) disposition.retired.add(draft.revision);
+              next();
+            });
+          } else next();
+        });
+      }
+    });
+  }
+
+  /** @param {string} workspaceId @param {DraftRevision} draft @returns {Promise<void>} */
+  function acknowledgeDraftCleanup(workspaceId, draft) {
+    return store.transact('readwrite', (records, finish) => {
+      records.delete(draftReceiptKey(workspaceId, draft));
+      finish(undefined);
+    });
+  }
+
   return {
-    resume, startNewRun, legacyKeys, inspect, summaries, readHistorical, commit,
+    resume, startNewRun, legacyKeys, inspect, summaries, readHistorical, commit, outboundDraftDisposition,
+    associateFinishedDrafts, acknowledgeDraftCleanup,
     read: key => store.readCurrent(key, expirationCheck()),
     prune: () => store.prune(expirationCheck()),
-    clear: () => store.clear(),
+    clear: () => store.prune(entry => entry.kind !== 'draft-receipt'),
   };
 }

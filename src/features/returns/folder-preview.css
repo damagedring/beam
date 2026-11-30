@@ -1,0 +1,54 @@
+/* Paper preview: the translucent sleeve stays in place; reading happens on paper. */
+@media screen{
+ #beamSearch .beam-stage .beam-receipt[data-folder=true]{width:clamp(196px,23vw,292px)}
+ #beamSearch .beam-file{height:clamp(204px,23vw,258px)}
+ #beamFolderReceiptDialog[open]{
+  width:min(420px,calc(100% - 24px));max-height:min(84dvh,780px);padding:20px min(5vw,26px) 15px;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px;
+  color:#181818!important;background:#fff!important;border:0;
+  clip-path:polygon(0 0,100% 0,100% 99%,98% 100%,96% 99%,94% 100%,92% 99%,90% 100%,0 100%);
+ }
+ #beamFolderReceiptDialog .beam-long-receipt-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:9px;border-bottom:1px dashed #76716a91}
+ #beamFolderReceiptStore{margin:0;color:#5e5a53;font-size:12px;overflow-wrap:anywhere}
+ #beamFolderReceiptTitle{margin:3px 0 0;color:#262320;font:750 21px/1.2 var(--font-terminal);overflow-wrap:anywhere}
+ #beamFolderReceiptDialog #beamFolderReceiptClose{display:grid;place-items:center;width:34px;height:34px;flex:none;padding:0!important;color:#262320!important}
+ #beamFolderReceiptScroll{
+  overflow-y:auto;overscroll-behavior-y:contain;min-height:0;padding-inline-end:6px;scrollbar-gutter:stable;
+ }
+ @media(forced-colors:none){
+  #beamFolderReceiptScroll{
+   --paper-thumb:#7778;--paper-thumb-over:#555b;
+   scrollbar-width:thin;scrollbar-color:var(--paper-thumb) transparent;
+  }
+  #beamFolderReceiptScroll:hover{scrollbar-color:var(--paper-thumb-over) transparent}
+  @supports selector(::-webkit-scrollbar){
+   #beamFolderReceiptScroll,#beamFolderReceiptScroll:hover{scrollbar-width:auto;scrollbar-color:auto}
+   #beamFolderReceiptScroll::-webkit-scrollbar{width:13px;background:none}
+   #beamFolderReceiptScroll::-webkit-scrollbar-track{background:none;margin-block:4px}
+   #beamFolderReceiptScroll::-webkit-scrollbar-thumb{
+    min-height:32px;border:4px solid transparent;border-radius:99px;
+    background:var(--paper-thumb) padding-box;
+   }
+   #beamFolderReceiptScroll::-webkit-scrollbar-thumb:hover,
+   #beamFolderReceiptScroll::-webkit-scrollbar-thumb:active{background-color:var(--paper-thumb-over)}
+  }
+ }
+ #beamFolderReceiptScroll table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;color:#262320}
+ #beamFolderReceiptScroll :is(th,td){padding:7px 4px;border-bottom:1px solid #938d812e;text-align:start;background:none!important}
+ #beamFolderReceiptScroll :is(th,td):last-child{width:66px;text-align:end;font-family:var(--font-terminal);font-variant-numeric:tabular-nums}
+ #beamFolderReceiptScroll th{position:sticky;inset-block-start:0;background:#fff!important;color:#555}
+ #beamFolderReceiptScroll td:first-child{overflow-wrap:anywhere}
+ #beamFolderReceiptScroll td small{display:block;color:#5e5a53;font-family:var(--font-terminal)}
+ #beamFolderReceiptDialog .beam-long-receipt-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 12px;border-top:1px dashed #76716a91;padding-top:8px}
+ #beamFolderReceiptTotal{margin:0;font:750 14px/1.4 var(--font-terminal)}
+ #beamFolderReceiptNav:not([hidden]){display:flex;align-items:center;gap:3px;margin-inline-start:auto}
+ #beamFolderReceiptDialog #beamFolderReceiptNav button{display:grid;place-items:center;min-width:44px;min-height:44px;margin:0;padding:0!important}
+ #beamFolderReceiptPosition{color:#5e5a53;font:650 12px/1.2 var(--font-terminal);white-space:nowrap}
+ #beamFolderReceiptMore:not([hidden]){display:block;margin:12px auto 4px;color:#262320!important}
+ @media(max-width:760px){
+  #beamSearch .beam-stage .beam-receipt[data-folder=true]{width:min(238px,63vw)}
+  #beamSearch .beam-file{height:215px}
+  #beamSearch .beam-file-window{inset-inline:9%}
+  #beamSearch .beam-file .beam-file-paper .beam-paper-ticket{zoom:.6}
+ }
+}
