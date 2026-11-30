@@ -17,7 +17,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   l('다른 창의 미완료 검수는 덮어쓰지 않았어요.','Unfinished work in the other tab was not overwritten.'):
   l('미완료 검수를 이 브라우저에 저장하지 못했어요.','Could not save the unfinished inspection in this browser.'),'warning')});
  function checkpoint(g=group,b=box){
-  if(mode==='outbound'&&g&&b)drafts.queue(g,b,()=>work.draftSnapshot(g,b));
+  if(mode==='outbound'&&g&&b)drafts.queue(g,b,work.latest('outbound',g,b)?()=>work.draftSnapshot(g,b):null);
  }
  function loadDrafts(){
   return drafts.load().then(()=>{if(!root.hidden&&mode==='outbound'&&stage==='search')renderDraftList();});
@@ -101,11 +101,9 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  function connect(kind,file,index){
   if(kind==='outbound')applyOutboundDemand(index,outboundDemand);
   work.connect(kind,file.name,index,kind==='outbound');
-  if(kind==='outbound')for(const draft of drafts.list()){
-   const target=matchingDraftCarton(index,draft.order,draft.box);
-   if(target&&work.draftSnapshot(target,draft.box)&&work.restoreDraft(target,draft.box,draft)){
-    drafts.queue(target,draft.box,()=>work.draftSnapshot(target,draft.box));
-   }
+  if(kind==='outbound')for(const {id,box:b,state} of [...work.outboundDrafts()]){
+   const target=matchingDraftCarton(index,id,b);
+   if(target&&work.restoreDraft(target,b,state))drafts.queue(target,b,()=>work.draftSnapshot(target,b));
   }
   const source=work.reference(kind),generation=clearGeneration;
   const current=()=>source===work.reference(kind)&&generation===clearGeneration;
@@ -146,12 +144,6 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  }
  async function checkCompletion(s){
   try{
-   if(s.mode==='outbound'){
-    await loadDrafts();
-    if(statusCheck!==s||!matchesSelection(s))return;
-    const draft=drafts.get(s.group.id,s.box);
-    if(draft&&!work.latest(s.mode,s.group,s.box)&&work.restoreDraft(s.group,s.box,draft))checkpoint(s.group,s.box);
-   }
    const result=await readSelection(s);
    if(!result||statusCheck!==s||!matchesSelection(s))return;
    const {scope,record,summaries,issue}=result;
@@ -368,13 +360,6 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    $('outboundOrderCoverage').open=false;
   }
   invalidateSelection();group=g;box=boxMatch??null;
-  if(mode==='outbound'&&!work.latest(mode,g,box)){
-   const draft=drafts.get(g.id,box);
-   if(draft){
-    if(!work.restoreDraft(g,box,draft))notice(l('미완료 검수를 읽을 수 없어요.','The unfinished inspection could not be read.'),'warning');
-    else if(hasLiveCarton(g,box))checkpoint();
-   }
-  }
   verifySelection();
   showStage('inspection');
  }
@@ -390,6 +375,11 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
     const g=matchingDraftCarton(view()?.index,d.order,d.box)||draftCarton(current);
     if(!g)return;
     if(!view())work.connect('outbound','',{groups:new Map(),boxes:new Map()});
+    if(!work.latest('outbound',g,d.box)){
+     if(!work.restoreDraft(g,d.box,current)){notice(l('미완료 검수를 읽을 수 없어요.','The unfinished inspection could not be read.'),'warning');return;}
+     drafts.claim(current);
+     if(hasLiveCarton(g,d.box))checkpoint(g,d.box);
+    }
     select(g,d.box);
    });
    return button;

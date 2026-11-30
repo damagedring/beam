@@ -136,9 +136,16 @@ test('a saved Outbound carton contributes once and keeps another tab’s local d
   await chooseOutboundCarton(other, 'OUT-1', 'BOX-2');
   await enterScan(other.locator('#cartonScan'), barcode);
   await expect(other.locator('#cartonPercent')).toHaveText('50%');
+  const storedDraft=()=>other.evaluate(async()=>{
+    const {createIndexedRecoveryStore}=await import(new URL('platform/indexed-recovery.js',document.baseURI));
+    return await createIndexedRecoveryStore(undefined,'beam-outbound-drafts').hasDraft();
+  });
+  await expect.poll(storedDraft).toBe(true);
 
   await chooseOutboundCarton(page, 'OUT-1', 'BOX-2');
+  await expect(page.locator('#cartonPercent')).toHaveText('0%');
   await scanAndFinish(page, 2);
+  expect(await storedDraft()).toBe(true);
   await other.locator('#cartonBack').click();
   await other.locator('.outbound-carton[title="BOX-1"]').click();
   await openOrderProgress(other);

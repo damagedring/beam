@@ -21,7 +21,7 @@ export function matchingDraftCarton(index,order,box){
 }
 
 export function createOutboundDrafts(workspace, {store=createIndexedRecoveryStore(undefined,'beam-outbound-drafts'), onError=()=>{}}={}){
-  const known=new Map(), pending=new Map(), dirty=new Set(), blocked=new Set();
+  const known=new Map(), owned=new Map(), pending=new Map(), dirty=new Set(), blocked=new Set();
   let chain=Promise.resolve(),timer,loading;
   const materialize=e=>{
     if(!e)return null;
@@ -40,11 +40,12 @@ export function createOutboundDrafts(workspace, {store=createIndexedRecoveryStor
     chain=chain.then(async()=>{
       for(const [key,change,entry] of batch){
         if(blocked.has(key))continue;
-        const prior=known.get(key)?.revision??null;
+        const prior=owned.get(key)??null;
         try{
           const ok=entry?await store.write(entry,prior):!prior||await store.discard(key,prior);
           if(!ok){blocked.add(key);onError('conflict');continue;}
-          if(entry)known.set(key,entry);else known.delete(key);
+          if(entry){known.set(key,entry);owned.set(key,entry.revision);}
+          else {known.delete(key);owned.delete(key);}
           if(pending.get(key)===change)pending.delete(key);
         }catch{onError('unavailable');}
       }
@@ -53,7 +54,12 @@ export function createOutboundDrafts(workspace, {store=createIndexedRecoveryStor
   };
   function queue(group,box,state){
     const key=keyOf(workspace,group.id,box);
-    if(blocked.has(key)){onError('conflict');return;}
+    if(blocked.has(key)){if(!state){blocked.delete(key);owned.delete(key);pending.delete(key);dirty.delete(key);}return;}
+    if(!owned.has(key)){
+      if(!state)return;
+      if(known.has(key)){blocked.add(key);onError('conflict');return;}
+      owned.set(key,null);
+    }
     const jobId=pending.get(key)?.jobId??known.get(key)?.jobId??crypto.randomUUID();
     pending.set(key,state?{state,key,group,box,jobId,revision:crypto.randomUUID(),savedAt:Date.now()}:null);dirty.add(key);
     if(!timer)timer=setTimeout(()=>void flush(),350);
@@ -83,7 +89,7 @@ export function createOutboundDrafts(workspace, {store=createIndexedRecoveryStor
     }).catch(()=>onError('unavailable')).finally(()=>{loading=null;});
     return loading;
   }
-  return {load,list,flush,queue,unsaved:()=>pending.size>0,get:(order,box)=>{
+  return {load,list,flush,queue,claim:entry=>{owned.set(entry.key,entry.revision);blocked.delete(entry.key);},unsaved:()=>pending.size>0||blocked.size>0,get:(order,box)=>{
     const key=keyOf(workspace,order,box);
     try{return pending.has(key)?materialize(pending.get(key)):known.get(key);}catch{return known.get(key);}
   }};

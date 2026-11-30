@@ -193,6 +193,13 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
       product:e.product??{known:e.key!==null,sku:e.sku||'',barcode:e.barcode||'',name:e.name||'',...(e.brand?{brand:e.brand}:{})},
     }))};
   }
+  function* outboundDrafts(){
+    for(const [id,current] of sources.get('outbound')?.jobs||[]){
+      for(const [box,active] of current.scopes){
+        if(active.events.length&&!locked('outbound',{id},box))yield {id,box,state:draftSnapshot({id},box)};
+      }
+    }
+  }
   function removeScope(group,box) {
     const current=job('outbound',group),active=scope('outbound',group,box);
     if(!active)return;
@@ -282,7 +289,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return progress;
   }
   return {
-    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, completionSnapshot, draftSnapshot, restoreDraft, restoreCompletion, clearSavedCompletions, outboundOrderProgress,
+    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, completionSnapshot, draftSnapshot, outboundDrafts, restoreDraft, restoreCompletion, clearSavedCompletions, outboundOrderProgress,
     reference: mode => sources.get(mode)?.reference,
     hasJobs: mode => !!sources.get(mode)?.jobs.size,
     hasScans: mode => [...sources].some(([kind,source]) => (!mode||kind===mode)&& [...source.jobs.values()].some(work => work.events.some(event => !work.done.has(event.box) && !work.reviewed.has(event.box)))),
