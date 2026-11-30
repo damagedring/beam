@@ -12,8 +12,8 @@
  #printReport .pr-inspection{font-family:var(--font-display)}
  #printReport .pr-masthead{display:flex;align-items:center;justify-content:space-between;gap:14pt}
  #printReport .pr-title{text-align:right} #printReport .pr-title h1{font:700 13pt/1.14 var(--font-display)}
- #printReport .pr-wordmark{color:inherit;display:flex;align-items:center;gap:6pt;font-size:32pt;line-height:1;font-weight:700;white-space:nowrap}
- #printReport .pr-wordmark svg{width:25pt;height:25pt} #printReport .pr-wordmark span{letter-spacing:var(--beam-editorial-tracking);transform:scaleY(var(--beam-display-compression));transform-origin:left center}
+ #printReport .pr-wordmark{flex:none;color:inherit}
+ #printReport .pr-wordmark svg{display:block;width:auto;height:25pt}
  #printReport .pr-party{margin-top:4pt;min-width:0}
  #printReport .pr-party span,#printReport .pr-identity-band dt,#printReport .pr-calendar b{display:block;font-size:7.5pt;font-weight:600;text-transform:uppercase} #printReport .pr-label-party{display:block;--party-size:35pt;font-size:var(--party-size);line-height:1.08;font-weight:700;white-space:nowrap;max-width:100%;overflow-wrap:anywhere}
  #printReport .pr-party-long{white-space:normal} #printReport .pr-reference,#printReport .pr-label-work{font-size:8pt}

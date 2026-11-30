@@ -72,7 +72,12 @@ test('Outbound prints the selected carton on paper even in dark mode', async ({ 
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('html')).toHaveCSS('color-scheme', /^(?:only light|light only)$/);
   await expect(report).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(report.locator('.pr-wordmark')).toHaveCSS('font-family', /Geist/);
+  const logo = report.getByRole('img', { name: 'Beam', exact: true });
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveCSS('transform', 'none');
+  await expect(logo.locator('path')).toHaveCount(2);
+  const logoBounds = await logo.boundingBox();
+  expect(logoBounds.width / logoBounds.height).toBeCloseTo(4.42, 2);
   const bounds = await barcode.boundingBox();
   expect(bounds.width).toBeCloseTo(44 * 96 / 25.4, 0);
   expect(bounds.height).toBeCloseTo(19 * 96 / 25.4, 0);

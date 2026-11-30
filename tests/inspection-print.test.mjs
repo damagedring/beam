@@ -2,7 +2,7 @@ import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {encodeReceiptCode128} from '../src/domain/code128.js';
-import {renderInspectionReport,renderOutboundDispatch} from '../src/components/print/inspection-report.js';
+import {renderInspectionHeader,renderInspectionReport,renderOutboundDispatch} from '../src/components/print/inspection-report.js';
 
 const css=await readFile(new URL('../dist/app.css',import.meta.url),'utf8');
 const render=(orderId,overrides={})=>renderInspectionReport({mode:'return',orderId,...overrides});
@@ -42,6 +42,20 @@ test('return and outbound produce the same label structure with only workflow-sp
   assert.deepEqual([...report.matchAll(/<th[^>]*>([^<]+)<\/th>/g)].map(m=>m[1]),['Status','Barcode / SKU','Product','Expected','Checked','Difference']);
  }
  assert.match(render('RET-01',{externalId:'RET-01'}).markup,/External Order No\.<\/dt><dd class="pr-external-value">RET-01/);
+});
+test('report, scan history, inventory and dispatch use one uncompressed vector lockup',()=>{
+ const comparison=render('DEMO-01').markup;
+ const logo=markup=>markup.match(/<p class="pr-wordmark".*?<\/p>/)?.[0];
+ const master=logo(comparison);
+ assert.ok(master);
+ assert.match(master,/role="img" aria-label="Beam" viewBox="15 30 442 100"/);
+ const symbol=master.match(/data-logo-part="symbol" d="([^"]+)"/)?.[1]??'';
+ assert.equal((symbol.match(/M/g)||[]).length,37);
+ assert.match(master,/data-logo-part="wordmark"/);
+ assert.doesNotMatch(master,/transform|<image|<text/);
+ for(const mode of ['outbound','inventory'])assert.equal(logo(render('DEMO-01',{mode}).markup),master);
+ assert.equal(logo(renderInspectionHeader({mode:'return',orderId:'DEMO-01',history:true}).markup),master);
+ assert.equal(logo(renderOutboundDispatch({orderId:'DEMO-01'}).markup),master);
 });
 test('long supported IDs use landscape; unsupported values have no misleading barcode',()=>{
  const {markup,paper}=render('A'.repeat(80));
