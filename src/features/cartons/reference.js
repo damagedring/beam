@@ -56,9 +56,74 @@ export function matchCartonHeaders(mode, rows, saved) {
  return hits.length === 1 ? hits[0] : null;
 }
 
+const demandSheets=['outboundorderlines','outboundorderdemand','outboundorders','출고주문상세','출고요청상세','출고주문'];
+const demandFields={receipt:['orderid','outboundorderid','주문번호','오더번호'],sku:['sku','상품코드'],qty:['orderedunits','orderedqty','orderquantity','orderqty','requestedunits','requestedqty','주문수량','출고요청수량']};
+function demandHeaders(rows){
+ const mappings=[];
+ for(const [headerRow,headers] of rows.entries()){
+  const columns={};
+  for(const [field,accepted] of Object.entries(demandFields)){
+   const indices=headers.flatMap((value,i)=>accepted.includes(clean(value))?[i]:[]);
+   if(indices.length===1)columns[field]=indices[0];
+  }
+  if(Object.keys(columns).length===3)mappings.push({headerRow,columns});
+ }
+ if(mappings.length!==1)throw Error('Cannot identify outbound order demand columns.');
+ return mappings[0];
+}
+
+export async function readOutboundDemand(file, readWorkbook, env, standalone=false){
+ try{
+  const {cartonLines}=await readWorkbook(file,'cartonLines',null,{
+   cartonAdapter:{
+    validateColumns:(_kind,headers,columns)=>{
+     const verified=demandHeaders([headers]).columns;
+     if(Object.keys(verified).some(k=>verified[k]!==columns[k]))throw Error('Invalid demand mapping.');
+     return verified;
+    },
+    table:(_kind,rows,{columns:{receipt,sku,qty}})=>rows.slice(1).map((row,i)=>{
+     const group=codeKey(row[receipt]),item=codeKey(row[sku]),value=codeKey(row[qty]),units=Number(value);
+     if(!group||group.length>200||!item||item.length>200||!value||!Number.isSafeInteger(units)||units<0)
+      throw Error((i+2)+'행: Verify outbound order demand identifiers and quantity.');
+     return {group,sku:item,units};
+    }),
+   },
+   selectSheets:({sheets})=>{
+    const matches=sheets.filter(sheet=>demandSheets.includes(clean(sheet.name)));
+    const sheet=matches.length===1?matches[0]:standalone&&!matches.length&&sheets.length===1?sheets[0]:null;
+    if(!sheet)throw Error('No single outbound order demand sheet.');
+    return [{kind:'cartonLines',sheetIndex:sheet.index}];
+   },
+   selectColumns:({rows})=>demandHeaders(rows),
+  },env);
+  return cartonLines;
+ }catch{return [];}
+}
+
+export function applyOutboundDemand(index,lines){
+ const requested=new Map(),invalid=new Set();
+ for(const group of index.groups.values())delete group.pickingIncomplete;
+ for(const {group,sku,units} of lines){
+  if(!index.groups.has(group))continue;
+  if(!requested.has(group))requested.set(group,new Map());
+  const items=requested.get(group),total=(items.get(sku)||0)+units;
+  if(Number.isSafeInteger(total))items.set(sku,total);
+  else invalid.add(group);
+ }
+ for(const [id,items] of requested){
+  if(invalid.has(id))continue;
+  const group=index.groups.get(id),picked=new Map();
+  // Missing SKU evidence must not be mistaken for an unpicked item.
+  if([...group.totals.values()].some(item=>!item.sku))continue;
+  for(const item of group.totals.values())picked.set(item.sku,(picked.get(item.sku)||0)+item.expected);
+  group.pickingIncomplete=[...items].some(([sku,units])=>units>(picked.get(sku)||0));
+ }
+}
+
 // Reuse the bounded XLSX reader and never guess between two possible sheets or headers.
 export async function prepareCartonReferences(file, mappings, readWorkbook, env) {
  const results = {},productCatalog=env?.productCatalog,packs=catalogCasePacks(productCatalog);
+ const outboundDemand=await readOutboundDemand(file,readWorkbook,env);
  for (const mode of cartonModes) {
   let chosen, reason = 'invalid';
   const cancel = status => { reason = status; throw Error('Carton link requires review.'); };
@@ -84,7 +149,7 @@ export async function prepareCartonReferences(file, mappings, readWorkbook, env)
    results[mode] = index.groups.size ? { status: 'ready', index } : { status: 'empty' };
   } catch { results[mode] = { status: reason }; }
  }
- return { file, results, packs, productCatalog };
+ return { file, results, packs, productCatalog, outboundDemand };
 }
 
 

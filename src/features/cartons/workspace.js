@@ -1,3 +1,4 @@
+import { applyOutboundDemand, readOutboundDemand } from './reference.js';
 import { completionRetentionMs, completionSummary, maxCompletionEvents, savedInventoryMethod } from '../../platform/inspection-completion-record.js';
 import { attachProgressMarkers, coverageReadout } from '../../components/inspection-progress/view.js';
 import { createScannerBurst } from '../../domain/scanner-input.js';
@@ -98,6 +99,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   receiptPicker.refreshCompletionMarks();
  }
  function connect(kind,file,index){
+  if(kind==='outbound')applyOutboundDemand(index,outboundDemand);
   work.connect(kind,file.name,index,kind==='outbound');
   if(kind==='outbound')for(const draft of drafts.list()){
    const target=matchingDraftCarton(index,draft.order,draft.box);
@@ -170,7 +172,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    }
   }
  }
- let combinedReference=null;
+ let combinedReference=null,outboundDemand=[],loadingDemand=false;
  const receiptPicker=createOutboundReceipts($('outboundReceiptHost'),{l,onChoose:select,onDispatch:printDispatch,isComplete:(g,key)=>isSaved('outbound',g,key)});
  let mode=null,group=null,box=null,loading=false,page=0,stage='search',outboundLocationOn=true,outboundKind='single',scanUnit='each',pendingCase=null;
  const locationMode=()=>!root.hidden&&mode==='outbound'?outboundLocationOn:null;
@@ -215,6 +217,8 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   $('cartonMapButton').hidden=stage!=='search'||!combinedReference||!status||status==='ready';
   $('cartonMapButton').disabled=loading;
   $('cartonFileButton').hidden=stage!=='search';
+  $('outboundDemandButton').hidden=inventory||stage!=='search';
+  $('outboundDemandButton').disabled=loading||loadingDemand;
   $('cartonFileButton').textContent=inventory?l('기준 파일 연결','Connect workbook'):l('피킹 결과 연결','Connect picking results');
   $('cartonFileButton').disabled=loading;
   $('cartonSearchButton').disabled=!view();
@@ -311,8 +315,10 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
     })
    },{Engine:engine,language:isEnglish()?'en':'ko'});
    const index=createCartonIndex(cartonLines,{productCatalog,inferBarcode:target==='outbound'});
+   const demand=target==='outbound'&&!references?await readOutboundDemand(file,readWorkbook,{Engine:engine,language:isEnglish()?'en':'ko'}):[];
    if(!index.groups.size)throw Error(l('검수할 예정 수량이 없습니다.','There are no positive expected quantities.'));
    if(version!==selectionVersion||target!==mode||previous!==view()||root.hidden)return;
+   if(demand.length)outboundDemand=demand;
    installReference(target,file,index);combinedStatus.set(target,'ready');if(mode===target)render();
    if(savedMapping)saveCartonMapping(prefs.id,target,savedMapping,workspaceId);
    notice(l('검수 기준 연결 완료','Inspection reference connected'));
@@ -443,6 +449,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   details.hidden=!outbound;
   if(outbound){
    details.textContent=[!hasLiveCarton(group,box)?l('저장된 피킹 자료','Saved picking data'):'',group.das?'DAS · '+group.das:'',group.external&&group.external!==group.id?group.id:'',[...group.stores].join(' / '),[...group.countries].join(' / ')].filter(Boolean).join(' · ');
+   if(hasLiveCarton(group,box)&&group.pickingIncomplete)details.append(document.createElement('br'),l('피킹 미완료 자료','Picking export is incomplete'));
   }
   // Outbound is a single worker's chosen carton; other cartons remain in search.
   const choices=outbound?[]:[null,...[...group.boxes.keys()].filter(Boolean)];
@@ -713,6 +720,24 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  }
  $('cartonScanForm').onsubmit=e=>{e.preventDefault();add($('cartonScan').value);};
  $('cartonFileButton').onclick=()=>$('cartonFile').click();
+ $('outboundDemandButton').onclick=()=>$('outboundDemandFile').click();
+ $('outboundDemandFile').onchange=async e=>{
+  const file=e.currentTarget.files[0];e.currentTarget.value='';
+  if(!file||loadingDemand)return;
+  loadingDemand=true;localize();
+  try{
+   const demand=await readOutboundDemand(file,readWorkbook,{Engine:engine,language:isEnglish()?'en':'ko'},true);
+   if(!demand.length){
+    notice(l('주문 자료에서 Order ID · SKU · 주문 수량을 확인해 주세요.','Check Order ID, SKU and Ordered Units in the order file.'),'error');
+    return;
+   }
+   outboundDemand=demand;
+   const source=work.reference('outbound');
+   if(source)applyOutboundDemand(source.index,outboundDemand);
+   if(!root.hidden)render();
+   notice(l('출고 주문 자료 연결 완료','Outbound order data connected'));
+  }finally{loadingDemand=false;if(!root.hidden)localize();}
+ };
  $('cartonMapButton').onclick=()=>{
   if(combinedReference)load(combinedReference.file,combinedReference);
  };
@@ -775,8 +800,13 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    scan:add,
   },
   connectionContext:()=>['outbound','inventory'].map(kind=>work.reference(kind)),
-  applyCombined({file,results,packs,productCatalog},previous){
+  applyCombined({file,results,packs,productCatalog,outboundDemand:demand},previous){
    combinedReference={file,packs,productCatalog};
+   if(demand?.length){
+    outboundDemand=demand;
+    const source=work.reference('outbound');
+    if(source)applyOutboundDemand(source.index,outboundDemand);
+   }
    const retained=[];
    for(const [kind,result] of Object.entries(results)){
     if(previous&&work.reference(kind)!==previous[kind==='outbound'?0:1]){retained.push(kind);continue;}

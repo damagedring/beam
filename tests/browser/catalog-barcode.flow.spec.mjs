@@ -4,8 +4,8 @@ import { zip } from '../fixtures/scan-workload.mjs';
 
 const barcode = '0012345678901';
 
-function references() {
-  const sheets = [
+function referenceSheets() {
+  return [
     {
       kind: 'raw', name: 'Return Orders',
       columns: { receipt: 'Return Order ID', sku: 'SKU', barcode: 'Scan Code', name: 'Product Name', qty: 'Expected Units', seller: 'Store', returnTracking: 'Return Tracking' },
@@ -25,6 +25,9 @@ function references() {
       ],
     },
   ];
+}
+
+function references(sheets = referenceSheets()) {
   const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
   const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const file = {};
@@ -93,4 +96,60 @@ test('normal reference import resolves a missing piece barcode for Returns and O
   await expect(page.locator('#cartonCount')).toContainText('정상 0 / 전체 예정 10');
   await enterScan(page.locator('#cartonScan'), 'CASE-DEMO-10');
   await expect(page.locator('#cartonCount')).toContainText('정상 10 / 전체 예정 10');
+});
+
+test('order demand labels incomplete picking across cartons, not carton inspection shortages', async ({beam: page}) => {
+  const demandSheet={name:'Outbound Order Lines',columns:{receipt:'Order ID',sku:'SKU',qty:'Ordered Units'},rows:[['OUT-DEMO','SKU-A','100']]};
+  const picking=(secondQty, withDemand=false)=>{
+    const sheets=referenceSheets();
+    sheets[2].rows[0][5]='40';sheets[2].rows[1][5]=String(secondQty);
+    if(withDemand)sheets.push(demandSheet);
+    return references(sheets)[1];
+  };
+  const [profile]=references();
+  await page.getByRole('button',{name:'Settings'}).click();
+  await page.locator('#dataLauncher').click();
+  const reference=page.getByRole('dialog',{name:'기준 데이터'});
+  const upload=async file=>{
+    const chooser=page.waitForEvent('filechooser');
+    await reference.getByRole('button',{name:'RAW 또는 프로필 불러오기'}).click();
+    await (await chooser).setFiles(file);
+  };
+  page.once('dialog',dialog=>dialog.accept());
+  await upload(profile);
+  await expect(reference.getByRole('button',{name:'Catalog fixture'})).toHaveAttribute('aria-current','true');
+  await upload(picking(0));
+  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 1행');
+  await page.locator('#beamHomeBack').click();
+  await openCartons(page,'Outbound');
+  await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
+  const orderDetails=page.locator('#cartonOrderDetails');
+  await expect(orderDetails).not.toContainText('피킹 미완료 자료');
+  await page.locator('#cartonBack').click();
+  const chooser=page.waitForEvent('filechooser');
+  await page.getByRole('button',{name:'출고 주문 자료 연결'}).click();
+  await (await chooser).setFiles(references([demandSheet])[1]);
+  await expect(page.getByRole('button',{name:'출고 주문 자료 연결'})).toBeEnabled();
+  await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
+  await expect(orderDetails).toContainText('피킹 미완료 자료');
+  await expect(page.locator('#cartonCount')).toContainText('정상 0 / 전체 예정 40');
+
+  await page.getByRole('button',{name:'Settings'}).click();
+  await page.locator('#dataLauncher').click();
+  await upload(picking(60));
+  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 1행');
+  await page.locator('#beamHomeBack').click();
+  await openCartons(page,'Outbound');
+  await chooseOutboundCarton(page,'OUT-DEMO','DEMO-B');
+  await expect(orderDetails).not.toContainText('피킹 미완료 자료');
+  await expect(page.locator('#cartonCount')).toContainText('정상 0 / 전체 예정 60');
+
+  await page.getByRole('button',{name:'Settings'}).click();
+  await page.locator('#dataLauncher').click();
+  await upload(picking(20,true));
+  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 1행');
+  await page.locator('#beamHomeBack').click();
+  await openCartons(page,'Outbound');
+  await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
+  await expect(orderDetails).toContainText('피킹 미완료 자료');
 });

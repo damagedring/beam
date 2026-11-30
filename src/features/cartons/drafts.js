@@ -28,8 +28,8 @@ export function createOutboundDrafts(workspace, {store=createIndexedRecoveryStor
     const state=e.state();
     if(!state)return null;
     if(state.events.length>maxCompletionEvents)throw Error('Too many draft scans');
-    const {group,box,key,revision,savedAt}=e;
-    return {...state,order:group.id,box,key,revision,savedAt,rows:captureCarton(group,box)};
+    const {group,box,key,jobId,revision,savedAt}=e;
+    return {...state,order:group.id,box,key,jobId,revision,savedAt,rows:captureCarton(group,box)};
   };
   const flush=()=>{
     clearTimeout(timer);timer=null;
@@ -54,7 +54,8 @@ export function createOutboundDrafts(workspace, {store=createIndexedRecoveryStor
   function queue(group,box,state){
     const key=keyOf(workspace,group.id,box);
     if(blocked.has(key)){onError('conflict');return;}
-    pending.set(key,state?{state,key,group,box,revision:crypto.randomUUID(),savedAt:Date.now()}:null);dirty.add(key);
+    const jobId=pending.get(key)?.jobId??known.get(key)?.jobId??crypto.randomUUID();
+    pending.set(key,state?{state,key,group,box,jobId,revision:crypto.randomUUID(),savedAt:Date.now()}:null);dirty.add(key);
     if(!timer)timer=setTimeout(()=>void flush(),350);
   }
   function list(){

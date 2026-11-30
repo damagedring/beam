@@ -44,3 +44,26 @@ test('shared carton captions and DAS membership do not share inspection records'
  assert.equal(work.locked('outbound',b,'T1'),false);
  assert.deepEqual(work.rows('outbound',b,'T1').map(r=>[r.sku,r.actual]),[['03',0]]);
 });
+
+test('order demand evaluates matching SKUs across cartons without using picked totals as demand', async()=>{
+ const { applyOutboundDemand }=await import('../src/features/cartons/reference.js');
+ const index=createCartonIndex([
+  {group:'O-1',box:'A',sku:'SKU-1',barcode:'001',name:'First item',qty:40},
+  {group:'O-1',box:'B',sku:'SKU-1',barcode:'001',name:'First item',qty:20},
+  {group:'O-1',box:'B',sku:'SKU-2',barcode:'002',name:'Second item',qty:40},
+  {group:'O-2',box:'C',sku:'SKU-1',barcode:'001',name:'First item',qty:90},
+ ]);
+ const order=index.groups.get('O-1'),other=index.groups.get('O-2');
+ const lines=(sku,units)=>[{group:'O-1',sku,units}];
+ applyOutboundDemand(index,[]);
+ assert.equal(order.pickingIncomplete,undefined);
+ applyOutboundDemand(index,lines('SKU-1',100));
+ assert.equal(order.pickingIncomplete,true);
+ assert.equal(other.pickingIncomplete,undefined);
+ applyOutboundDemand(index,lines('SKU-1',60));
+ assert.equal(order.pickingIncomplete,false);
+ applyOutboundDemand(index,lines('SKU-3',1));
+ assert.equal(order.pickingIncomplete,true);
+ applyOutboundDemand(index,[]);
+ assert.equal(order.pickingIncomplete,undefined);
+});
