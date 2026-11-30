@@ -170,7 +170,7 @@ test('reference-imported Cry Later links the right repeat-customer order by phon
   await expect(page.locator('#returnOriginalInspect')).toHaveText('원주문 CL-OC-0070');
 });
 
-test('explicit Settings reconnect accepts new case mapping after the last Outbound scan is undone', async ({ beam: page }) => {
+test('explicit Settings reconnect accepts new case mapping while retaining Outbound scans', async ({ beam: page }) => {
   const order = 'CL-OB-DEMO-TRY';
   const raw = {
     name: 'Cry-Later-Demo.xlsx',
@@ -223,24 +223,18 @@ test('explicit Settings reconnect accepts new case mapping after the last Outbou
   expect(await loadProfile(reference, profile)).toContain('RAW를 다시 연결');
   const retry = reference.getByRole('button', { name: '이 프로필로 다시 연결: Cry-Later-Demo.xlsx' });
   await retry.click();
-  await expect(status).toContainText('출고 이전 기준 유지');
+  await expect(status).not.toContainText('출고 이전 기준 유지');
   await openOrderCarton('TRY-02');
   await expect(scan).toBeEnabled();
-  await expect(fullCase).toBeDisabled();
-  await expect(unitNote).toContainText('이전 출고 기준');
+  await expect(fullCase).toBeEnabled();
 
   await page.locator('#cartonBack').click();
   await page.locator('.outbound-carton[title="TRY-01"]').click();
   await expect(count).toContainText('정상 1 / 전체 예정 5');
   await page.locator('#cartonUndo').click();
   await expect(count).toContainText('정상 0 / 전체 예정 5');
-  await openReference(page);
-  await expect(retry).toBeVisible();
-  await retry.click();
-  await expect(status).toHaveText(/^RAW 연결 완료 · 반품 예정 573행(?:$| · )/);
-  await expect(status).not.toContainText('출고 이전 기준 유지');
-
-  await openOrderCarton('TRY-02');
+  await page.locator('#cartonBack').click();
+  await page.locator('.outbound-carton[title="TRY-02"]').click();
   await expect(fullCase).toBeEnabled();
   await fullCase.click();
   await enterScan(scan, 'CLCASE00110');

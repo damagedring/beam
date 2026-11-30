@@ -4,7 +4,8 @@
 /** @typedef {{workspaceId: string, workflow: InspectionWorkflow, referenceId: string, workbookId: string}} InspectionReference */
 /** @typedef {InspectionReference & {runId: string, generation: string, legacy: boolean}} InspectionRun */
 /** @typedef {InspectionRun & {groupId: string, box: string | null}} InspectionScope */
-/** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case', caseUnitsOverride?: number, innerBox?: number}} InspectionEvent */
+/** @typedef {{sku: string, barcode: string, name: string, brand?: string, known: boolean}} CapturedProduct */
+/** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case', caseUnitsOverride?: number, innerBox?: number, product?: CapturedProduct}} InspectionEvent */
 /** @typedef {{covered: number, excess: number, unverified: number}} InspectionProgress */
 /** @typedef {{id: string, revision: string, completedAt: string, outcome: 'matched' | 'difference', events: InspectionEvent[]}} InspectionCompletion */
 /** @typedef {InspectionCompletion & {schemaVersion: 2, key: string, status: 'complete'}} CompletionRecord */
@@ -31,6 +32,13 @@ const nonempty = value => typeof value === 'string' && value.length > 0;
 
 /** @param {unknown} value @returns {value is number} */
 const eventTime = value => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 8.64e15;
+
+ /** @param {unknown} value @returns {value is CapturedProduct} */
+export function validCapturedProduct(value) {
+  return object(value) && typeof value.known === 'boolean' && typeof value.sku === 'string' && value.sku.length <= 200 &&
+    typeof value.barcode === 'string' && value.barcode.length <= 200 && typeof value.name === 'string' && value.name.length <= 1000 &&
+    (value.brand === undefined || (typeof value.brand === 'string' && value.brand.length <= 1000));
+}
 
 /**
  * A legacy scope supplies its own immutable event ID prefix. Occurrences are
@@ -68,7 +76,10 @@ export function decodeInspectionCompletion(raw, workflow, legacyPrefix) {
     if (units !== undefined && (legacy || unit !== 'case' || typeof units !== 'number' || !Number.isSafeInteger(units) || units < 1)) return { status: 'unsupported' };
     const innerBox=entry.innerBox;
     if (innerBox !== undefined && (legacy || workflow !== 'outbound' || unit !== 'each' || !validInnerBox(innerBox))) return { status: 'unsupported' };
-    events.push({ id, value: entry.value, at: entry.at, unit, ...(units === undefined ? {} : {caseUnitsOverride:units}), ...(innerBox === undefined ? {} : {innerBox}) });
+    const product=entry.product;
+    if (product !== undefined && (legacy || workflow !== 'outbound' || !validCapturedProduct(product) ||
+        (unit === 'case' && units === undefined))) return { status: 'unsupported' };
+    events.push({ id, value: entry.value, at: entry.at, unit, ...(units === undefined ? {} : {caseUnitsOverride:units}), ...(innerBox === undefined ? {} : {innerBox}), ...(product === undefined ? {} : {product}) });
   }
   return {
     status: 'ready',

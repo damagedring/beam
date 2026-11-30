@@ -1,6 +1,6 @@
-import { cartonRows, codeKey, matchCartonScan, pieceVerificationEvidence } from '../../domain/carton-verification.js';
+import { cartonRows, codeKey, matchCartonScan, matchCapturedCartonProduct, pieceVerificationEvidence } from '../../domain/carton-verification.js';
 import { quantityOutcome } from '../../domain/reconcile.js';
-import { maxCompletionEvents, validInnerBox } from '../../platform/inspection-completion-record.js';
+import { maxCompletionEvents, validCapturedProduct, validInnerBox } from '../../platform/inspection-completion-record.js';
 
 const methodFor = box => box === null ? 'whole' : 'box';
 const emptyCounts = () => ({ counts: new Map(), unknown: new Map() });
@@ -30,8 +30,9 @@ function tally(projection, event, delta) {
   else map.set(key, count);
 }
 
-function recordScan(current, active, mode, group, box, value, at, unit, identify, caseUnitsOverride, innerBox) {
-  const match = matchCartonScan(group, box, value, 0, unit, caseUnitsOverride);
+function recordScan(current, active, mode, group, box, value, at, unit, identify, caseUnitsOverride, innerBox, product) {
+  const match = product?matchCapturedCartonProduct(group,box,product,value,unit==='case'?caseUnitsOverride:1):
+    matchCartonScan(group, box, value, 0, unit, caseUnitsOverride);
   if (match.status === 'conflict' || match.status === 'wrong-unit' || match.status === 'case-size') return match.status;
   if (match.status === 'empty') return null;
   // Carry the catalog-derived quantity with the event so replay retains the recorded count.
@@ -45,6 +46,7 @@ function recordScan(current, active, mode, group, box, value, at, unit, identify
     id: identify(), box, key: match.key, value: match.value, result, at, name: match.name, brand: match.brand, sku: match.sku,
     barcode: match.barcode, count, expected: match.expected, coverageEligible: match.coverageEligible, qty, unit,
     ...(recordedUnits === undefined ? {} : {caseUnitsOverride: recordedUnits}),
+    ...(product ? {product} : {}),
     ...(innerBox === undefined ? {} : {innerBox}),
     covered: match.coverageEligible ? Math.min(qty, Math.max(0, match.expected - prior)) : 0,
   };
@@ -70,7 +72,7 @@ function recordScan(current, active, mode, group, box, value, at, unit, identify
   return result;
 }
 
-function replayCompletion(mode, group, box, events) {
+function replayCompletion(mode, group, box, events, draft = false) {
   if (!Array.isArray(events) || !events.length || events.length > maxCompletionEvents) return null;
   const replay = emptyJob(box), active = emptyScope(), ids = new Set();
   for (const event of events) {
@@ -79,14 +81,16 @@ function replayCompletion(mode, group, box, events) {
         (event.unit !== undefined && event.unit !== 'each' && (event.unit !== 'case' || mode !== 'outbound')) ||
         (event.id !== undefined && (typeof event.id !== 'string' || !event.id || ids.has(event.id)))) return null;
     if (event.innerBox !== undefined && (mode !== 'outbound' || event.unit !== 'each' || !validInnerBox(event.innerBox))) return null;
+    if(event.product!==undefined&&(mode!=='outbound'||!validCapturedProduct(event.product)||
+      (event.unit==='case'&&(!Number.isSafeInteger(event.caseUnitsOverride)||event.caseUnitsOverride<1))))return null;
     const id = event.id ?? 'legacy:' + replay.events.length;
     if (ids.has(id)) return null;
     ids.add(id);
-    const result = recordScan(replay, active, mode, group, box, event.value, event.at, event.unit || 'each', () => id, event.caseUnitsOverride, event.innerBox);
+    const result = recordScan(replay, active, mode, group, box, event.value, event.at, event.unit || 'each', () => id, event.caseUnitsOverride, event.innerBox, event.product);
     if (!result || result === 'conflict' || result === 'wrong-unit' || result === 'case-size') return null;
   }
   replay.scopes.set(box, active);
-  replay.done.add(box);
+  if(!draft)replay.done.add(box);
   return replay;
 }
 
@@ -99,8 +103,9 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   const job = (mode, group) => sources.get(mode)?.jobs.get(group.id);
   const scope = (mode, group, box) => job(mode, group)?.scopes.get(box);
 
-  function connect(mode, name, index) {
-    sources.set(mode, { reference: { name, index }, jobs: new Map() });
+  function connect(mode, name, index, preserveJobs=false) {
+    const jobs=preserveJobs?sources.get(mode)?.jobs:null;
+    sources.set(mode, { reference: { name, index }, jobs:jobs||new Map() });
   }
   function canScan(mode, group, box) {
     const current = job(mode, group);
@@ -177,7 +182,41 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return true;
   }
   function completionSnapshot(mode, group, box) {
-    return scope(mode, group, box)?.events.map(({ id, value, at, unit, caseUnitsOverride, innerBox }) => ({ id, value, at, unit, ...(caseUnitsOverride === undefined ? {} : {caseUnitsOverride}), ...(innerBox === undefined ? {} : {innerBox}) })) || [];
+    return scope(mode, group, box)?.events.map(({ id, value, at, unit, caseUnitsOverride, innerBox, product }) => ({ id, value, at, unit, ...(caseUnitsOverride === undefined ? {} : {caseUnitsOverride}), ...(innerBox === undefined ? {} : {innerBox}), ...(product ? {product} : {}) })) || [];
+  }
+  function draftSnapshot(group,box) {
+    const active=scope('outbound',group,box);
+    if(!active?.events.length)return null;
+    return {innerOpen:active.innerOpen,innerNext:active.innerNext,events:active.events.map(e=>({
+      id:e.id,value:e.value,at:e.at,unit:e.unit,...(e.unit==='case'?{caseUnitsOverride:e.qty}:{}),
+      ...(e.innerBox===undefined?{}:{innerBox:e.innerBox}),
+      product:e.product??{known:e.key!==null,sku:e.sku||'',barcode:e.barcode||'',name:e.name||'',...(e.brand?{brand:e.brand}:{})},
+    }))};
+  }
+  function removeScope(group,box) {
+    const current=job('outbound',group),active=scope('outbound',group,box);
+    if(!active)return;
+    addProgress(current.progress,active.progress,-1);
+    for(const event of active.events)tally(current.totals,event,-1);
+    current.events=current.events.filter(event=>event.box!==box);
+    current.scopes.delete(box);
+  }
+  function restoreDraft(group,box,draft) {
+    if(locked('outbound',group,box)||!group.boxes.has(box))return false;
+    const replay=replayCompletion('outbound',group,box,draft.events,true);
+    if(!replay)return false;
+    const current=job('outbound',group)||emptyJob(box);
+    const old=scope('outbound',group,box);
+    if(!Number.isSafeInteger(totalProgress(current.progress)-totalProgress(old?.progress||emptyProgress())+totalProgress(replay.progress)))return false;
+    removeScope(group,box);
+    const active=replay.scopes.get(box);
+    active.innerOpen=validInnerBox(draft.innerOpen)?draft.innerOpen:0;
+    active.innerNext=Math.max(active.innerNext,active.innerOpen+1,validInnerBox(draft.innerNext)?draft.innerNext:1);
+    current.scopes.set(box,active);
+    for(const event of active.events){current.events.push(event);tally(current.totals,event,1);}
+    addProgress(current.progress,replay.progress);
+    sources.get('outbound').jobs.set(group.id,current);
+    return true;
   }
   function restoreCompletion(mode, group, box, events) {
     if (scope(mode, group, box)?.events.length || !canScan(mode, group, box)) return false;
@@ -232,8 +271,10 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     }
   }
   function outboundOrderProgress(group, saved = []) {
-    const current = job('outbound', group), progress = { ...(current?.progress || emptyProgress()) };
+    const current = job('outbound', group), progress = emptyProgress();
+    for(const [box,active] of current?.scopes||[])if(group.boxes.has(box))addProgress(progress,active.progress);
     for (const summary of saved) {
+      if(!group.boxes.has(summary.box))continue;
       const local = current?.scopes.get(summary.box)?.progress;
       if (local) addProgress(progress, local, -1);
       addProgress(progress, summary.progress);
@@ -241,10 +282,10 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return progress;
   }
   return {
-    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, completionSnapshot, restoreCompletion, clearSavedCompletions, outboundOrderProgress,
+    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, completionSnapshot, draftSnapshot, restoreDraft, restoreCompletion, clearSavedCompletions, outboundOrderProgress,
     reference: mode => sources.get(mode)?.reference,
     hasJobs: mode => !!sources.get(mode)?.jobs.size,
-    hasScans: () => [...sources.values()].some(source => [...source.jobs.values()].some(work => work.events.some(event => !work.done.has(event.box) && !work.reviewed.has(event.box)))),
+    hasScans: mode => [...sources].some(([kind,source]) => (!mode||kind===mode)&& [...source.jobs.values()].some(work => work.events.some(event => !work.done.has(event.box) && !work.reviewed.has(event.box)))),
     finish: (mode, group, box) => job(mode, group)?.done.add(box),
     scopeProgress: (mode, group, box) => scope(mode, group, box)?.progress ?? emptyProgress(),
     outboundPieceEvidence: (group, box) => pieceVerificationEvidence(group, box, scope('outbound', group, box)?.events || []),

@@ -198,6 +198,18 @@ export function cartonCaseOptions(group,box){
  return {sizes:[...sizes].sort((a,b)=>a-b),hints:[...hints].sort((a,b)=>a-b),needsSize,editable:needsSize||sizes.size>0};
 }
 export const cartonCaseSizes=(group,box)=>cartonCaseOptions(group,box).sizes;
+// A replay uses the original product identity, not a possibly reassigned scan code.
+export function matchCapturedCartonProduct(group,box,product,value,qty){
+ const expected=group.boxes.get(box);
+ if(!expected)return {status:'empty'};
+ const {barcodes,skus}=scopeIndex(expected);
+ const exact=expected.get(itemKey(product));
+ const row=product.known?(exact|| (product.sku?skus.get(product.sku):barcodes.get(product.barcode))):null;
+ if(!row)return {status:'unexpected',key:null,value,qty,...product,coverageEligible:false};
+ return {status:'accepted',key:row.key,value,qty,name:row.name,sku:row.sku,barcode:row.barcode,brand:row.brand,
+  expected:row.expected,coverageEligible:barcodes.get(row.barcode)!==null};
+}
+
 export function matchCartonScan(group,box,input,actual=0,unit='each',caseUnitsOverride){
  const value=codeKey(input),expected=box===null?group.totals:group.boxes.get(box);
  if(!value||!expected)return {status:'empty'};

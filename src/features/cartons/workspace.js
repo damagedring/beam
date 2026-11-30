@@ -3,6 +3,7 @@ import { attachProgressMarkers, coverageReadout } from '../../components/inspect
 import { createScannerBurst } from '../../domain/scanner-input.js';
 import { inspectionCoverage } from '../../domain/reconcile.js';
 import { createCartonWork, projectCartonCompletion } from './model.js';
+import { createOutboundDrafts, draftCarton, matchingDraftCarton } from './drafts.js';
 import { createOutboundReceipts } from './outbound-receipts.js';
 import { productIdentityMarkup } from '../../components/product-identity/view.js';
 import { scannedProductLabel } from '../../domain/product-identity.js';
@@ -11,6 +12,17 @@ import { catalogCasePacks, cartonAdapter, cartonQuantityAliases, cartonSearch, c
 export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
  const work=createCartonWork(),combinedStatus=new Map();
+ const drafts=createOutboundDrafts(workspaceId,{onError:kind=>notice(kind==='conflict'?
+  l('다른 창의 미완료 검수는 덮어쓰지 않았어요.','Unfinished work in the other tab was not overwritten.'):
+  l('미완료 검수를 이 브라우저에 저장하지 못했어요.','Could not save the unfinished inspection in this browser.'),'warning')});
+ function checkpoint(g=group,b=box){
+  if(mode==='outbound'&&g&&b)drafts.queue(g,b,()=>work.draftSnapshot(g,b));
+ }
+ function loadDrafts(){
+  return drafts.load().then(()=>{if(!root.hidden&&mode==='outbound'&&stage==='search')renderDraftList();});
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)void drafts.flush();});
+ window.addEventListener('pagehide',()=>void drafts.flush());
  const markers=attachProgressMarkers(document,isEnglish,progressIcon,{track:'cartonProgressTrack',markers:'cartonProgressMarkers',note:'cartonProgressNote'});
  function writeCoverage(ids,p,options){
   const [quantity,percent,meter,details]=ids.map($),value=coverageReadout(p,isEnglish(),{...options,inlineExcess:true});
@@ -86,7 +98,13 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   receiptPicker.refreshCompletionMarks();
  }
  function connect(kind,file,index){
-  work.connect(kind,file.name,index);
+  work.connect(kind,file.name,index,kind==='outbound');
+  if(kind==='outbound')for(const draft of drafts.list()){
+   const target=matchingDraftCarton(index,draft.order,draft.box);
+   if(target&&work.draftSnapshot(target,draft.box)&&work.restoreDraft(target,draft.box,draft)){
+    drafts.queue(target,draft.box,()=>work.draftSnapshot(target,draft.box));
+   }
+  }
   const source=work.reference(kind),generation=clearGeneration;
   const current=()=>source===work.reference(kind)&&generation===clearGeneration;
   referenceIdentity.associate(source,file);
@@ -231,7 +249,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  });
  async function load(file,references){
   if(loading||!file)return;
-  if(work.hasJobs(mode)&&!window.confirm(l('이 업무의 기존 검수 기록이 바뀝니다. 새 자료를 연결할까요?','Loading a new reference replaces this mode’s inspection history. Continue?')))return;
+  if(mode!=='outbound'&&work.hasJobs(mode)&&!window.confirm(l('이 업무의 기존 검수 기록이 바뀝니다. 새 자료를 연결할까요?','Loading a new reference replaces this mode’s inspection history. Continue?')))return;
   loading=true;const target=mode,previous=view(),version=selectionVersion,prefs=cartonProfile(workspaceId),rememberedMapping=prefs.mappings[target];let separator='',savedMapping=null;localize();
   try{
    const productCatalog=references?references.productCatalog:getProductCatalog();
@@ -295,7 +313,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    const index=createCartonIndex(cartonLines,{productCatalog,inferBarcode:target==='outbound'});
    if(!index.groups.size)throw Error(l('검수할 예정 수량이 없습니다.','There are no positive expected quantities.'));
    if(version!==selectionVersion||target!==mode||previous!==view()||root.hidden)return;
-   invalidateSelection();connect(target,file,index);combinedStatus.set(target,'ready');if(mode===target){group=null;box=null;stage='search';$('cartonQuery').value='';render();}
+   installReference(target,file,index);combinedStatus.set(target,'ready');if(mode===target)render();
    if(savedMapping)saveCartonMapping(prefs.id,target,savedMapping,workspaceId);
    notice(l('검수 기준 연결 완료','Inspection reference connected'));
   }catch(e){if(e.name!=='AbortError')notice(e.message,'error');}
@@ -312,20 +330,64 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    const panel=$('cartonInspection');panel.classList.remove('beam-entering');void panel.offsetWidth;panel.classList.add('beam-entering');
   }
  }
+ const hasLiveCarton=(g,b)=>!!view()?.name&&view()?.index.groups.get(g.id)===g&&g.boxes.has(b);
+ function verifySelection(){
+  if(mode==='outbound'&&!hasLiveCarton(group,box))return;
+  const s=selection();statusCheck=s;void checkCompletion(s);
+ }
+ function installReference(kind,file,index){
+  const active=mode===kind&&group&&stage==='inspection'&&kind==='outbound'?{group,box,scanUnit}:null;
+  connect(kind,file,index);
+  if(mode!==kind)return;
+  invalidateSelection();
+  if(active){
+   const matched=matchingDraftCarton(index,active.group.id,active.box);
+   const draft=drafts.get(active.group.id,active.box);
+   group=matched||(draft&&draftCarton(draft))||active.group;
+   box=active.box;scanUnit=active.scanUnit;
+   if(scanUnit==='case'&&!cartonCaseOptions(group,box).editable)scanUnit='each';
+   verifySelection();return;
+  }
+  group=null;box=null;stage='search';$('cartonQuery').value='';
+ }
  function select(g,boxMatch){
   if(mode==='outbound'){
    if(!boxMatch||!g.boxes.has(boxMatch))return;
    $('outboundOrderCoverage').open=false;
   }
   invalidateSelection();group=g;box=boxMatch??null;
-  const s=selection();statusCheck=s;
-  showStage('inspection');void checkCompletion(s);
+  if(mode==='outbound'&&!work.latest(mode,g,box)){
+   const draft=drafts.get(g.id,box);
+   if(draft){
+    if(!work.restoreDraft(g,box,draft))notice(l('미완료 검수를 읽을 수 없어요.','The unfinished inspection could not be read.'),'warning');
+    else if(hasLiveCarton(g,box))checkpoint();
+   }
+  }
+  verifySelection();
+  showStage('inspection');
+ }
+ function renderDraftList(){
+  const panel=$('outboundDrafts'),host=$('outboundDraftList');
+  const list=mode==='outbound'?drafts.list().filter(d=>!work.locked('outbound',{id:d.order},d.box)):[];
+  panel.hidden=!list.length;
+  host.replaceChildren(...list.map(d=>{
+   const button=make('button',d.box,{type:'button',title:d.order});
+   button.addEventListener('click',()=>{
+    const current=drafts.get(d.order,d.box);
+    if(!current)return;
+    const g=matchingDraftCarton(view()?.index,d.order,d.box)||draftCarton(current);
+    if(!g)return;
+    if(!view())work.connect('outbound','',{groups:new Map(),boxes:new Map()});
+    select(g,d.box);
+   });
+   return button;
+  }));
  }
  function back(){
   if(stage==='inspection'){
    const previousGroup=group,previousBox=box;
    invalidateSelection();group=null;box=null;stage='search';page=0;clearScanner();warn('');$('cartonScan').value='';render();
-   if(mode==='outbound')receiptPicker.openCartons(previousGroup,{focus:false});
+   if(mode==='outbound'&&hasLiveCarton(previousGroup,previousBox))receiptPicker.openCartons(previousGroup,{focus:false});
    receiptPicker.resume(previousBox);
    return;
   }
@@ -345,6 +407,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   return {};
  }
  function renderSearch(){
+  renderDraftList();
   const value=$('cartonQuery').value.trim(),i=searchIndex(),outbound=mode==='outbound',das=outbound&&outboundKind==='das';
   const note=$('cartonSearchNote');$('cartonResults').hidden=true;
   const result=i?outboundCandidates(i,value):null;
@@ -367,7 +430,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   const ready=!!group&&(outbound?stage==='inspection'&&box!==null:true);
   root.dataset.mode=mode;root.dataset.stage=stage;root.dataset.referenced=String(!!view());
   $('cartonFind').hidden=stage!=='search';
-  $('cartonQuery').disabled=!view();
+  $('cartonQuery').disabled=!view()?.name;
   if(!$('cartonFind').hidden)renderSearch();
   $('cartonSheet').hidden=!group;
   $('cartonOrder').hidden=!group;
@@ -379,7 +442,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   const details=$('cartonOrderDetails');
   details.hidden=!outbound;
   if(outbound){
-   details.textContent=[group.das?'DAS · '+group.das:'',group.external&&group.external!==group.id?group.id:'',[...group.stores].join(' / '),[...group.countries].join(' / ')].filter(Boolean).join(' · ');
+   details.textContent=[!hasLiveCarton(group,box)?l('저장된 피킹 자료','Saved picking data'):'',group.das?'DAS · '+group.das:'',group.external&&group.external!==group.id?group.id:'',[...group.stores].join(' / '),[...group.countries].join(' / ')].filter(Boolean).join(' · ');
   }
   // Outbound is a single worker's chosen carton; other cartons remain in search.
   const choices=outbound?[]:[null,...[...group.boxes.keys()].filter(Boolean)];
@@ -460,7 +523,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   root.dataset.persistence=verifying?'reading':saving?'saving':issue||'idle';
   for(const id of ['cartonScan','cartonAdd'])$(id).disabled=!allowed||locked()||verifying||saving;
   $('cartonUndo').disabled=!allowed||locked()||!last||!!pendingCase||verifying||saving;
-  $('cartonFinish').disabled=!allowed||locked()||!last||!!pendingCase||(outbound&&!!work.innerBoxCounts(group,box).open)||verifying||saving||issue==='stale';
+  $('cartonFinish').disabled=!allowed||locked()||!last||!!pendingCase||(outbound&&!!work.innerBoxCounts(group,box).open)||verifying||saving||issue==='stale'||(outbound&&!hasLiveCarton(group,box));
   renderScanMode(outbound);
 
   $('cartonLabelTrigger').hidden=mode==='inventory';$('cartonReport').hidden=mode==='inventory';
@@ -543,7 +606,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    if(!result||['wrong-unit','conflict','case-size'].includes(result)){
     warn(l('수량을 변경하지 못했어요. 검수 수량은 그대로예요.','Could not change the quantity. Counts are unchanged.'));return;
    }
-   warn('');close(focus);
+   checkpoint();warn('');close(focus);
   }
   input.oninput=()=>input.removeAttribute('aria-invalid');
   input.onkeydown=e=>{
@@ -590,6 +653,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    $('cartonScan').value='';
    if(scanUnit!=='each'){warn(l('작은 박스는 낱개 모드에서 열고 닫아요.','Open or close inner boxes in Each mode.'));return;}
    const state=work.innerBoxCommand(group,box,code);
+   if(state==='opened'||state==='closed')checkpoint();
    render();
    warn(state==='already-open'?l('이미 열려 있어요. ]로 먼저 닫아 주세요.','An inner box is already open. Scan ] to close it.'):
     state==='not-open'?l('열린 작은 박스가 없어요. [로 열 수 있어요.','No inner box is open. Scan [ to open one.'):'');
@@ -613,7 +677,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(result==='conflict'){audio('conflict');warn(l('여러 품목과 일치합니다. 상품 바코드를 확인하세요.','Code matches multiple products. Check the product barcode.'));return;}
   if(!result)return;
   audio(result==='unexpected'?'unknown':result);
-  $('cartonScan').value='';render();
+  checkpoint();$('cartonScan').value='';render();
   warn(result==='unexpected'?l('이 범위에 예정되지 않은 상품이에요.','Not expected in this scope.'):result==='excess'&&mode!=='outbound'?l('예정 수량 초과','Over expected quantity'):'');
  }
  $('cartonSearchForm').onsubmit=e=>{
@@ -653,7 +717,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(combinedReference)load(combinedReference.file,combinedReference);
  };
  $('cartonFile').onchange=e=>{const file=e.currentTarget.files[0];e.currentTarget.value='';load(file);};
- $('cartonUndo').onclick=()=>{if(group&&!$('cartonUndo').disabled&&work.undo(mode,group,box)){warn('');render();}};
+ $('cartonUndo').onclick=()=>{if(group&&!$('cartonUndo').disabled&&work.undo(mode,group,box)){checkpoint();warn('');render();}};
  $('cartonFinish').onclick=async()=>{
   if($('cartonFinish').disabled||!inspectionActive())return;
   const s=selection(),rows=rowList(),hasDifference=rows.some(r=>r.conflict||r.expected!==r.actual);
@@ -675,6 +739,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    if(committed==='saved'){
     if(s.clearGeneration===clearGeneration&&s.source===work.reference(s.mode)&&runsBySource.get(s.source)?.generation===scope.generation){
      work.finish(s.mode,s.group,s.box);
+     if(s.mode==='outbound'){drafts.queue(s.group,s.box,null);void drafts.flush();}
      applySummaries(s.source,s.group.id,[
       ...savedFor(s.source,s.group).filter(summary=>summary.box!==s.box),
       completionSummary('',scope,completion,progress),
@@ -701,7 +766,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  $('cartonPrev').onclick=()=>{page--;render();};$('cartonNext').onclick=()=>{page++;render();};
  $('cartonReport').onclick=()=>{if(mode==='outbound'&&inspectionActive()){const s=selection();openReport(inspectionContext(),()=>matchesSelection(s));}};
  $('cartonLabelTrigger').onclick=e=>openLabels(e.currentTarget);
- window.addEventListener('beforeunload',e=>{if(work.hasScans()){e.preventDefault();e.returnValue='';}});
+ window.addEventListener('beforeunload',e=>{if(work.hasScans('inventory')||drafts.unsaved()){e.preventDefault();e.returnValue='';}});
  return {
   input:{
    root,visible:()=>!root.hidden,
@@ -718,14 +783,14 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
     combinedStatus.set(kind,result.status);
     if(result.status!=='ready'){if(work.reference(kind))retained.push(kind);continue;}
     // A new combined workbook never implicitly discards this workflow's scans.
-    if(work.hasJobs(kind)){combinedStatus.set(kind,'preserved');retained.push(kind);continue;}
-    connect(kind,file,result.index);
-    if(mode===kind){invalidateSelection();group=null;box=null;stage='search';$('cartonQuery').value='';}
+    if(kind!=='outbound'&&work.hasJobs(kind)){combinedStatus.set(kind,'preserved');retained.push(kind);continue;}
+    installReference(kind,file,result.index);
    }
    if(!root.hidden)render();
    return retained;
   },
   open(newMode){invalidateSelection();mode=newMode;outboundKind='single';group=null;box=null;page=0;stage='search';warn('');$('cartonQuery').value='';receiptPicker.update(searchIndex(),'',null,{reset:true,mode:newMode});root.hidden=false;root.inert=false;render();
+   if(mode==='outbound')void loadDrafts();
    if(mode==='outbound'&&matchMedia('(any-pointer: fine)').matches)focusStage('cartonQuery');
    else root.focus({preventScroll:true});
   },
