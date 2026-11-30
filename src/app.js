@@ -16,7 +16,7 @@ import { validateCartonMappings, prepareCartonReferences, createCartonReferenceI
 import { validateLabelPapers } from "./domain/product-labels.js";
 import { attachProductLabels } from "./components/product-labels/view.js";
 import { latestScanEvent, recentScanEvents, scanHistoryPage } from "./domain/scan-history.js";
-import { createBrowserRecovery, hasRecoveryRecords, offerRecoveryDraft } from "./features/returns/recovery.js";
+import { createBrowserRecovery, createReturnsRecoveryScope, hasRecoveryRecords, offerRecoveryDraft, protectReturnRefresh } from "./features/returns/recovery.js";
 import { createIndexedRecoveryStore } from "./platform/indexed-recovery.js";
 import { createReferenceFingerprint } from "./platform/reference-fingerprint.js";
 import { createInspectionInput } from "./platform/inspection-input.js";
@@ -1276,7 +1276,7 @@ function prepareOrderAddition(next){
  const names=MappingCore.checkedCustomerNames(next.raw.customerNames,next.raw),oldNames=MappingCore.checkedCustomerNames(state.customerNames,state.data.raw),merged=[...state.data.raw,...next.raw],combined=Object.assign(Object.create(null),oldNames,names);
  Object.defineProperty(merged,'customerNames',{value:combined,enumerable:false,configurable:true});return {...next,raw:merged};
 }
-function replaceData(next,source,onMessage=showImportNotice){const addingOrders=!!next.raw&&$('rawImportMode').value==='append';try{next=prepareOrderAddition(next);}catch(error){notice(error.message,'error');return false;}if(Object.values(next).some(rows=>!rows.length)){notice('실제 데이터 행이 없습니다. 기존 기준 데이터와 검수 기록은 유지했습니다.','warning');return false;}const locStats=next.loc?.importSummary,locUnusable=!!locStats&&!next.loc.length;if(locUnusable){next={...next};delete next.loc;if(!Object.keys(next).length){notice('적용할 Loc 정보가 없습니다. 기존 Loc 정보는 유지했습니다. '+'식별자 없음'+': '+locStats.missingIdentifier+' / '+'Location 정보없음'+': '+locStats.missingLocation,'warning');return false;}}const updated={...state.data,...next},nextCustomerNames=Object.hasOwn(next,'raw')?MappingCore.checkedCustomerNames(next.raw.customerNames,updated.raw):MappingCore.checkedCustomerNames(state.customerNames,updated.raw);Engine.validateSession({...state,data:updated,customerNames:nextCustomerNames});for(const id of new Set([...updated.raw.map(r=>r.receipt),...state.scans.map(e=>e.receipt)]))reconcileView(updated,id,state.scans);if(next.raw&&Object.getOwnPropertyDescriptor(next.raw,'customerNames')?.configurable)delete next.raw.customerNames;state.data=updated;state.customerNames=nextCustomerNames;state.sources??={};for(const k of Object.keys(next))state.sources[k]=k==='raw'&&addingOrders&&state.sources[k]?[...new Set([state.sources[k],source])].join(' + '):source;audit('기준 데이터 갱신',[],state.receipt,Object.keys(next).join(', '));const latest=state.scans.filter(e=>e.receipt===state.receipt).at(-1);lastBarcode=latest?lastKey(latest):'';changed();draw();if(state.data.raw.length)$('dataPanel').open=false;onMessage((state.receipt&&!rawRows(state.receipt).length>0?'선택한 ASN이 새 기준 데이터에 없습니다. 입력 기록은 유지했습니다. ':'')+'입력 기록 유지 · 결과 다시 계산 완료. '+Object.entries(next).map(([k,v])=>`${({raw:'반품 예정 자료',sku:'상품 자료',loc:'위치 자료'})[k]}: ${v.length}행`).join(' · ')+(next.raw?.length===0?' — 헤더만 있습니다. 실제 데이터를 붙여넣어 주세요.':' 적용했습니다.')+(next.raw?.filter(r=>!r.barcode&&!r.sku).length?' · 식별자 없는 행 '+next.raw.filter(r=>!r.barcode&&!r.sku).length+'개는 확인이 필요합니다.':'')+(locStats?' · '+'Loc 제외 행'+': '+(locStats.missingIdentifier+locStats.missingLocation)+' ('+'식별자 없음'+' '+locStats.missingIdentifier+', '+'Location 정보없음'+' '+locStats.missingLocation+') · '+'SKU 기준 Loc'+': '+locStats.skuOnly:'')+(locUnusable?' · 기존 Loc 정보는 유지했습니다.':'')+(next.raw?returnChannelImportNote():''));return true;}
+function replaceData(next,source,onMessage=showImportNotice){const addingOrders=!!next.raw&&$('rawImportMode').value==='append';try{next=prepareOrderAddition(next);}catch(error){notice(error.message,'error');return false;}if(Object.values(next).some(rows=>!rows.length)){notice('실제 데이터 행이 없습니다. 기존 기준 데이터와 검수 기록은 유지했습니다.','warning');return false;}const locStats=next.loc?.importSummary,locUnusable=!!locStats&&!next.loc.length;if(locUnusable){next={...next};delete next.loc;if(!Object.keys(next).length){notice('적용할 Loc 정보가 없습니다. 기존 Loc 정보는 유지했습니다. '+'식별자 없음'+': '+locStats.missingIdentifier+' / '+'Location 정보없음'+': '+locStats.missingLocation,'warning');return false;}}const updated=next.raw?protectReturnRefresh(state,{...state.data,...next},language==='en',data=>Engine.getIndex(data).rawByReceipt):{...state.data,...next},nextCustomerNames=Object.hasOwn(next,'raw')?MappingCore.checkedCustomerNames(next.raw.customerNames,updated.raw):MappingCore.checkedCustomerNames(state.customerNames,updated.raw);Engine.validateSession({...state,data:updated,customerNames:nextCustomerNames});for(const id of new Set([...updated.raw.map(r=>r.receipt),...state.scans.map(e=>e.receipt)]))reconcileView(updated,id,state.scans);if(next.raw&&Object.getOwnPropertyDescriptor(next.raw,'customerNames')?.configurable)delete next.raw.customerNames;state.data=updated;state.customerNames=nextCustomerNames;state.sources??={};for(const k of Object.keys(next))state.sources[k]=k==='raw'&&addingOrders&&state.sources[k]?[...new Set([state.sources[k],source])].join(' + '):source;audit('기준 데이터 갱신',[],state.receipt,Object.keys(next).join(', '));const latest=state.scans.filter(e=>e.receipt===state.receipt).at(-1);lastBarcode=latest?lastKey(latest):'';changed();draw();if(state.data.raw.length)$('dataPanel').open=false;onMessage((state.receipt&&!rawRows(state.receipt).length>0?'선택한 ASN이 새 기준 데이터에 없습니다. 입력 기록은 유지했습니다. ':'')+'입력 기록 유지 · 결과 다시 계산 완료. '+Object.entries(next).map(([k,v])=>`${({raw:'반품 예정 자료',sku:'상품 자료',loc:'위치 자료'})[k]}: ${v.length}행`).join(' · ')+(next.raw?.length===0?' — 헤더만 있습니다. 실제 데이터를 붙여넣어 주세요.':' 적용했습니다.')+(next.raw?.filter(r=>!r.barcode&&!r.sku).length?' · 식별자 없는 행 '+next.raw.filter(r=>!r.barcode&&!r.sku).length+'개는 확인이 필요합니다.':'')+(locStats?' · '+'Loc 제외 행'+': '+(locStats.missingIdentifier+locStats.missingLocation)+' ('+'식별자 없음'+' '+locStats.missingIdentifier+', '+'Location 정보없음'+' '+locStats.missingLocation+') · '+'SKU 기준 Loc'+': '+locStats.skuOnly:'')+(locUnusable?' · 기존 Loc 정보는 유지했습니다.':'')+(next.raw?returnChannelImportNote():''));return true;}
 function returnChannelImportNote(){
  const ix=uiIndex(),unclassified=ix.ids.length-ix.modeIds.b2b.length-ix.modeIds.b2c.length;
  if(!ix.core.hasReturnChannel)return language==='en'?' · No B2B/B2C category column is connected. Connect it for exact separation.':' · B2B/B2C 구분 열이 연결되지 않았습니다. 정확히 분리하려면 구분 열을 연결하세요.';
@@ -1666,7 +1666,7 @@ const WorkDelta=(()=>{
   const prepared=restorePlans.get(token);if(!prepared)throw fail('복원 준비 정보가 올바르지 않거나 이미 사용되었습니다.','Restore preparation is invalid or already used.');
   restorePlans.delete(token);assertCurrent(prepared.capture);const candidate={...prepared.candidate,data:state.data,customerNames:state.customerNames,sources:state.sources||{}};checkedWorkShape(candidate,true);Engine.validateSession(candidate,{preserveIndex:true});return candidate;
  }
- return {prepareSave,prepareRestore,finalizeRestore,recoveryReference:()=>verifiedReferences(capture()),customerScheme,legacyScheme,validateWorkSheets};
+ return {prepareSave,prepareRestore,finalizeRestore,validateEnvelope,recoveryReference:()=>verifiedReferences(capture()),customerScheme,legacyScheme,validateWorkSheets};
 })();
 
 $('save').onclick=async()=>{
@@ -3677,7 +3677,7 @@ function paintBrowserRecovery({kind,draft}){
   'restore-error':beamL('이 복구본을 적용할 수 없어요. 현재 작업은 그대로예요.','This recovery could not be applied. Your current work is unchanged.'),
   'discard-error':beamL('복구본을 폐기하지 못했어요. 다시 시도해 주세요.','The recovery copy could not be discarded. Try again.'),
  };
- const text=notes[kind]||'',needsRaw=kind==='needs-raw'||(kind==='discard-error'&&!state.data.raw.length);
+ const text=notes[kind]||'',needsRaw=kind==='needs-raw'||(kind==='discard-error'&&!state.data.raw.length&&draft?.key!=='v2:returns');
  const canRecover=!!draft&&!needsRaw&&['offer','restore-error','discard-error'].includes(kind);
  const canDiscard=typeof draft?.revision==='string';
  const persistent=needsRaw||canDiscard;
@@ -3710,9 +3710,13 @@ function confirmBrowserRecoveryDiscard(){
   catch{dialog.removeEventListener('close',settle);resolve(false);}
  });
 }
+function finishBrowserRecovery(next,clearLookup=true){
+ if(clearLookup)PhoneOrderUI.clear();state=normalizedActiveWork({...next,pending:next.pending||[],store:next.store||'',sources:next.sources||{},audit:next.audit||[]});
+ lastBarcode='';dirty=false;draw();setUI('saved','작업 복구 완료',false,false);openRestoredWork();
+}
 browserRecovery=createBrowserRecovery({
  store:createIndexedRecoveryStore(),
- context:()=>state.data.raw.length?{reference:ReferenceFingerprint.request(),names:state.customerNames}:null,
+ context:()=>({reference:state.data,names:state.customerNames}),scoped:createReturnsRecoveryScope({state:()=>state,prepareSave:WorkDelta.prepareSave,validateEnvelope:WorkDelta.validateEnvelope,validateSession:Engine.validateSession,index:data=>Engine.getIndex(data).rawByReceipt,finish:next=>finishBrowserRecovery(next,false)}),
  reference:WorkDelta.recoveryReference,
  hasWork:hasBrowserRecoveryWork,shouldOffer:offerRecoveryDraft,
  prepare:()=>WorkDelta.prepareSave({compact:true}),
@@ -3720,12 +3724,7 @@ browserRecovery=createBrowserRecovery({
  confirmRestore:()=>!hasBrowserRecoveryWork()||uiConfirm(beamL('복구본으로 현재 검수 기록을 바꿀까요? 기준 자료는 유지됩니다.','Replace the current inspection records with this recovery? Reference data is kept.')),
  confirmDiscard:confirmBrowserRecoveryDiscard,
  confirmReplace:()=>uiConfirm(beamL('이 기준 자료의 이전 복구본을 현재 검수 기록으로 바꿀까요?','Replace the previous recovery for this reference data with the current inspection records?')),
- finishRestore:plan=>{
-  const next=WorkDelta.finalizeRestore(plan);
-  PhoneOrderUI.clear();state=normalizedActiveWork({...next,pending:next.pending||[],store:next.store||'',sources:next.sources||{},audit:next.audit||[]});
-  lastBarcode='';dirty=false;draw();setUI('saved','작업 복구 완료',false,false);
-  openRestoredWork();
- },
+ finishRestore:plan=>finishBrowserRecovery(WorkDelta.finalizeRestore(plan)),
  id:makeId,now:()=>new Date().toISOString(),paint:paintBrowserRecovery,
 });
 $('beamRecoverDraft').onclick=()=>browserRecovery.recover();

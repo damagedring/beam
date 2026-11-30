@@ -21,17 +21,14 @@ test('UX-05/06/08/09/10/11 Returns tracking, scanner routing, frozen verdicts an
   await expect(activity.last()).toHaveAttribute('data-cell-state', 'excess');
 });
 
-test('UX-15/16 Returning to matching reference data after reload restores an actual browser checkpoint', async ({ beam: page }) => {
+test('UX-15/16 Returns resumes an actual browser checkpoint without reloading RAW', async ({ beam: page }) => {
   await returnsInspection(page);
   await enterScan(page.locator('#barcode'), '0012345678901');
   await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
   await page.reload();
   await expect(page.locator('#beamRecoveryPanel')).toBeVisible();
-  await expect(page.locator('#beamRecoveryConnect')).toBeVisible();
-  await expect(page.locator('#beamRecoverDraft')).toBeHidden();
-  await loadReturnsFixture(page);
+  await expect(page.locator('#beamRecoveryConnect')).toBeHidden();
   await expect(page.locator('#beamRecoverDraft')).toBeVisible();
-  page.once('dialog', dialog => dialog.accept());
   await page.locator('#beamRecoverDraft').click();
   await expect(page.locator('#barcode')).toBeFocused();
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*3/);

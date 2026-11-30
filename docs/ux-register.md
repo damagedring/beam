@@ -25,7 +25,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | UX-12 | Reassignment offers only eligible orders, and reassignment and undo update totals while preserving the identity and order of surviving entries. |
 | UX-13 | Switching order tabs changes the selected view and preserves the scan records belonging to each order. |
 | UX-14 | Accepted, excess and unknown scans have their respective sounds, and scans still record when audio is unavailable. |
-| UX-15 | Returns offers recovery only for matching reference and customer lookup data, and a newer draft takes precedence over a stale tab’s write. |
+| UX-15 | Returns resumes local work by its saved ASN baseline, including without the old RAW. Latest quantities apply to the same verified ASN; a conflicting order or merchandise identity is not reassigned. Explicit work-only files and legacy local drafts retain exact-reference checks. A newer local draft takes precedence over a stale tab’s write. |
 | UX-16 | Returns restores valid drafts and compatible saved work and keeps the active session usable if browser storage fails. |
 | UX-17 | Outbound and Inventory keep separate work when switching workflows within a tab, and completed carton inspections can be reopened after reconnecting the exact same workbook and interpretation for the active local run. An unfinished outbound carton resumes from the browser’s saved picking data without reimporting the workbook. When a refreshed export has the same unambiguous order and carton, its new planned quantities appear while recorded scan counts, identifiers, timestamps and grouping remain. |
 

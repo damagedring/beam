@@ -207,6 +207,26 @@ test('UX-04 append rejects overlapping orders and replacement reuses the existin
   await expect(page.locator('#scanActivitySection [data-cell-state]')).toHaveCount(1);
 });
 
+test('Returns reopens a saved ASN against refreshed quantities, without re-importing the old RAW', async ({ beam: page }) => {
+  test.setTimeout(90_000);
+  await importOriginal(page);
+  await enterInspection(page, wholesaleTracking);
+  await enterScan(page.locator('#barcode'), wholesaleBarcode);
+  await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*3/);
+  await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+
+  await page.reload();
+  await chooseWorkbook(page, 'reordered');
+  await expectImported(page, 3);
+  await expect(page.locator('#beamRecoverDraft')).toBeVisible();
+  await page.locator('#beamRecoverDraft').click();
+  await expect(page.locator('#barcode')).toBeFocused();
+  await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*7/);
+  await expect(page.locator('#scanActivitySection [data-cell-state]')).toHaveCount(1);
+  await enterScan(page.locator('#barcode'), wholesaleBarcode);
+  await expect(page.locator('#lastScannedProgress')).toHaveText(/2\s*\/\s*7/);
+});
+
 test('UX-04 a delayed settings close after workbook import preserves search focus', async ({ beam: page }) => {
   await importOriginal(page);
   await page.locator('#dataDialog').evaluate(dialog => {

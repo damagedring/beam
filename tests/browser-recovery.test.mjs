@@ -1,4 +1,4 @@
-import { createBrowserRecovery, hasRecoveryRecords, offerRecoveryDraft } from '../src/features/returns/recovery.js';
+import { createBrowserRecovery, createReturnsRecoveryScope, hasRecoveryRecords, protectReturnRefresh, offerRecoveryDraft } from '../src/features/returns/recovery.js';
 import { createReferenceFingerprint } from '../src/platform/reference-fingerprint.js';
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
@@ -14,7 +14,7 @@ const normal=(id='EX-A')=>({
  currentBatch:'WORK-ONE',workNumber:1,receipt:'',sources:{raw:'private-source.xlsx'},customerNames:{[id]:['Private lookup label']},
 });
 const entry={id:'ENTRY-1',sku:'ITEM-A',kind:'sku',at:'2026-11-24T11:00:00Z',qty:1,batch:'WORK-ONE',receipt:'EX-A'};
-function setup(store,start,discardDecision){
+function setup(store,start,discardDecision,scopeMode=false){
  let ids=0,value=start,painted,restored=0,allowRestore=true,work=false;
  const cache=new WeakMap(),c=vm.createContext({console,crypto:webcrypto,TextEncoder,clearTimeout,setTimeout,language:'en',state:start,
   Engine:{getIndex(data){if(!cache.has(data))cache.set(data,{});return cache.get(data);},validateSession(){}},
@@ -25,7 +25,8 @@ function setup(store,start,discardDecision){
   function awaitReferenceFingerprint(){return ReferenceFingerprint.wait();}
   globalThis.f=ReferenceFingerprint;globalThis.delta=WorkDelta;`,c);
  const recovery=createBrowserRecovery({
-  context:()=>value.data.raw.length?{reference:c.f.request(),names:value.customerNames}:null,
+  context:()=>scopeMode?{reference:value.data,names:value.customerNames}:value.data.raw.length?{reference:c.f.request(),names:value.customerNames}:null,
+  scoped:scopeMode?createReturnsRecoveryScope({state:()=>value,prepareSave:c.delta.prepareSave,validateEnvelope:c.delta.validateEnvelope,validateSession:c.Engine.validateSession,finish:next=>{value=c.state=next;restored++;}}):null,
   reference:c.delta.recoveryReference,prepare:()=>c.delta.prepareSave({compact:true}),
   hasWork:()=>work,store,paint:x=>{painted=x},id:()=>String(++ids)+'@'+tag,now:()=>entry.at,
   prepareRestore:c.delta.prepareRestore,confirmRestore:()=>allowRestore,confirmReplace:()=>true,confirmDiscard:discardDecision||(()=>allowRestore),
@@ -163,4 +164,34 @@ test('viewing or switching an order is not recoverable work; inspections and pre
  assert.equal(offerRecoveryDraft(draft(opened)),false);
  assert.equal(offerRecoveryDraft(draft({...opened,scans:[entry]})),true);
  assert.equal(offerRecoveryDraft({text:'not json'}),true);
+});
+
+test('Returns checkpoints retain only working ASN baselines and reject mismatched identities on refresh',async()=>{
+ const db=database(),initial=normal();
+ const item={receipt:'EX-A',external:'KEEP-REF',barcode:'CODE-A',sku:'ITEM-A',qty:3,returnChannel:'b2c',seller:'Unneeded recipient',memo:'Private memo',address:'Private address'};
+ initial.data.raw=[item,{receipt:'OTHER-ASN',qty:5,barcode:'OTHER-CODE'}];
+ const a=setup(db,initial,undefined,true);
+ a.use({...initial,receipt:'EX-A',scans:[entry]},true);
+ await a.flush();assert.equal(a.painted().kind,'saved');
+ const saved=await db.read('v2:returns');
+ assert.equal(JSON.parse(saved.text).rows.length,1);
+ assert.doesNotMatch(saved.text,/OTHER-ASN|Unknown recipient|Unneeded recipient|Private memo|Private address|Private lookup label/);
+ const bad={...initial,data:{...initial.data,raw:[{...item,external:'REUSED'},initial.data.raw[1]]}};
+ assert.throws(()=>protectReturnRefresh(a.read(),bad.data,true),/identity/);
+ const b=setup(db,bad,undefined,true);
+ await b.flush();assert.equal(b.painted().kind,'offer');
+ assert.equal(await b.recovery.recover(),false);
+ assert.equal(b.read().data,bad.data);
+ assert.deepEqual(await db.read('v2:returns'),saved);
+
+ const latest={...initial,data:{...initial.data,raw:[{...item,qty:7}]}};
+ b.use(latest);await b.flush();assert.equal(await b.recovery.recover(),true);
+ assert.equal(b.read().scans[0].id,entry.id);
+ assert.equal(b.read().data,latest.data);
+ assert.equal(b.read().data.raw[0].qty,7);
+ assert.equal(b.read().customerNames,latest.customerNames);
+ const offline={...initial,data:{raw:[],sku:[],loc:[]},customerNames:{}},c=setup(db,offline,undefined,true);
+ await c.flush();assert.equal(await c.recovery.recover(),true);
+ assert.equal(c.read().data.raw[0].qty,3);
+ assert.equal('address' in c.read().data.raw[0],false);
 });

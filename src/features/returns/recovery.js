@@ -22,6 +22,7 @@ export function offerRecoveryDraft(draft){
 /* Fingerprint-scoped Returns checkpoints, with storage and view effects supplied by the app. */
 export function createBrowserRecovery(api){
  const shouldOffer=api.shouldOffer||(()=>true);
+ const scoped=api.scoped;
  let current=null,timer=null,inflight=null,rerun=false,version=0,savedVersion=-1,display={kind:'hidden'},stopped=false,acting=false;
  const same=(a,b)=>a?.reference===b?.reference&&a?.names===b?.names;
  const still=(context)=>same(context,api.context());
@@ -29,16 +30,27 @@ export function createBrowserRecovery(api){
  const validity=d=>d&&typeof d.revision==='string'&&typeof d.savedAt==='string'&&Number.isFinite(Date.parse(d.savedAt))&&typeof d.text==='string'&&d.text.length<=50e6;
  async function load(context){
   if(current&&same(current.context,context))return current;
-  const reference=await api.reference();
+  const previous=current;
+  let key=scoped?.key,draft=key?await api.store.read(key):null;
+  if(!draft&&(!scoped||scoped.hasReference())){
+   const reference=await api.reference();
+   if(!still(context))return null;
+   const legacy='v1:'+reference.root+':'+reference.customerRoot;
+   const old=await api.store.read(legacy);
+   if(old||!key){key=legacy;draft=old;}
+  }
   if(!still(context))return null;
-  const key='v1:'+reference.root+':'+reference.customerRoot;
-  const draft=await api.store.read(key);
-  if(!still(context))return null;
-  const offered=draft&&shouldOffer(draft)?draft:null;
+  const owned=!!scoped&&previous?.key===key&&!previous?.draft&&previous?.revision===draft?.revision;
+  const offered=draft&&!owned&&shouldOffer(draft)?draft:null;
   current={context,key,revision:draft?.revision??null,draft:offered};
   savedVersion=-1;
   if(offered)tell(validity(offered)?'offer':'invalid',offered);
-  else if(await api.store.hasDraft(shouldOffer)&&still(context))tell('other');
+  else if(!owned&&await api.store.hasDraft(shouldOffer)&&still(context)){
+   if(scoped&&!scoped.hasReference()){
+    const {entry}=await api.store.inspectDrafts(shouldOffer);
+    if(still(context))tell('needs-raw',entry);
+   }else tell('other');
+  }
   else if(still(context))tell('hidden');
   return current;
  }
@@ -46,7 +58,7 @@ export function createBrowserRecovery(api){
   if(active.draft&&!allowReplace)return;
   if(!api.hasWork()||savedVersion===version)return;
   const started=version;
-  const prepared=await api.prepare();
+  const prepared=await (active.key===scoped?.key?scoped.prepare():api.prepare());
   if(!still(active.context)||current!==active)return;
   prepared.assertCurrent();
   const entry={key:active.key,revision:api.id(),savedAt:api.now(),text:prepared.text,hasRecords:true};
@@ -92,7 +104,7 @@ export function createBrowserRecovery(api){
   if(inflight||acting||!validity(draft)||!still(active.context))return false;
   acting=true;
   try{
-   const plan=await api.prepareRestore(JSON.parse(draft.text));
+   const plan=await (active.key===scoped?.key?scoped.prepareRestore:api.prepareRestore)(JSON.parse(draft.text));
    if(current!==active||version!==started||!still(active.context))return false;
    // A second tab may update a draft, but the user is only offered the exact
    // checkpoint that was reviewed; an old revision must not supersede it.
@@ -100,7 +112,7 @@ export function createBrowserRecovery(api){
    if(current!==active||version!==started||!still(active.context))return false;
    if(live?.revision!==draft.revision){current=null;await load(active.context);return false;}
    if(!api.confirmRestore())return false;
-   api.finishRestore(plan);
+   (active.key===scoped?.key?scoped.finishRestore:api.finishRestore)(plan);
    active.draft=null;savedVersion=version;tell('restored');return true;
   }catch(error){if(still(active.context))tell('restore-error',draft);return false;}
   finally{acting=false;if(rerun){rerun=false;void flush();}}
@@ -115,7 +127,7 @@ export function createBrowserRecovery(api){
  }
  async function discard(){
   const active=current,offered=display.draft;
-  const key=active?.draft===offered?active?.key:['needs-raw','discard-error'].includes(display.kind)&&!api.context()?offered?.key:null;
+  const key=active?.draft===offered?active?.key:['needs-raw','discard-error'].includes(display.kind)&&(!api.context()||scoped&&!scoped.hasReference())?offered?.key:null;
   if(inflight||acting||!key||!offered||typeof offered.revision!=='string')return false;
   const context=api.context();
   acting=true;
@@ -134,4 +146,118 @@ export function createBrowserRecovery(api){
   }finally{acting=false;if(rerun){rerun=false;void flush();}}
  }
  return {schedule,flush,recover,replace,discard,refresh:()=>api.paint(display),stop(){stopped=true;clearTimeout(timer);}};
+}
+
+const scopesOf=work=>{
+ const ids=new Set();
+ for(const w of [work,...(work.workSheets||[])]){
+  if(!hasRecoveryRecords({...w,workSheets:undefined}))continue;
+  for(const id of [w.receipt,...(w.orderTabs||[]),...(w.scans||[]).map(e=>e.receipt),...(w.pending||[]).map(e=>e.holdOrigin),...(w.confirmations||[]).map(e=>e.receipt)])if(id)ids.add(id);
+ }
+ return ids;
+};
+const allowedRow=['receipt','sku','barcode','name','brand','qty','external','returnChannel','expectedInventoryStatus','intakeItemType','unresolvedId'];
+const maxRows=20000;
+const readScope=(rows,ids)=>{
+ const byReceipt=new Map();
+ for(const row of rows)if(ids.has(row.receipt)){
+  if(!byReceipt.has(row.receipt))byReceipt.set(row.receipt,[]);
+  byReceipt.get(row.receipt).push(row);
+ }
+ return byReceipt;
+};
+function identityValues(rows,field){return new Set(rows.map(r=>r[field]).filter(Boolean));}
+function agrees(old,fresh,field){
+ const a=identityValues(old,field),b=identityValues(fresh,field);
+ return a.size<=1&&b.size<=1&&(!a.size||!b.size||[...a][0]===[...b][0]);
+}
+function sameAsn(old,fresh){
+ if(!agrees(old,fresh,'external')||!agrees(old,fresh,'returnChannel'))return false;
+ const a=identityValues(old,'external'),b=identityValues(fresh,'external');
+ if(a.size===1&&b.size===1)return true;
+ const products=new Set(old.flatMap(row=>row.sku?['s:'+row.sku]:row.barcode?['b:'+row.barcode]:[]));
+ return fresh.some(row=>products.has(row.sku?'s:'+row.sku:'b:'+row.barcode));
+}
+function changedBarcodeOwner(old,fresh){
+ const before=new Map(),after=new Map();
+ const add=(map,row)=>{
+  if(!row.sku)return;
+  for(const code of new Set([row.barcode,row.sku].filter(Boolean))){
+   if(!map.has(code))map.set(code,new Set());
+   map.get(code).add(row.sku);
+  }
+ };
+ for(const row of old)add(before,row);
+ for(const row of fresh)add(after,row);
+ return [...before].some(([code,owners])=>{const current=after.get(code);return current&&(current.size!==owners.size||[...owners].some(sku=>!current.has(sku)));});
+}
+function minimizedRows(raw,work,byReceipt){
+ const targets=scopesOf(work),out=[];
+ const selected=byReceipt?(function*(){for(const id of targets)yield* byReceipt.get(id)||[];})():raw;
+ for(const row of selected)if(targets.has(row.receipt)){
+  if(out.length>=maxRows)throw Error('Too many return rows in local recovery');
+  const scoped=Object.fromEntries(allowedRow.filter(field=>Object.hasOwn(row,field)).map(field=>[field,row[field]]));
+  if(row.returnChannel==='b2b'){
+   for(const field of ['seller','company'])if(typeof row[field]==='string')scoped[field]=row[field];
+  }
+  out.push(scoped);
+ }
+ return out;
+}
+const permitted=new Set([...allowedRow,'seller','company']);
+function validateScopedRows(raw,work){
+ const targets=scopesOf(work);
+ if(!Array.isArray(raw)||raw.length>maxRows||raw.some(row=>!row||typeof row!=='object'||Array.isArray(row)||
+  !targets.has(row.receipt)||typeof row.barcode!=='string'||!Number.isSafeInteger(row.qty)||row.qty<0||
+  Object.entries(row).some(([k,v])=>!permitted.has(k)||k!=='qty'&&(typeof v!=='string'||v.length>4096))||
+  (row.returnChannel!=='b2b'&&(row.seller||row.company))))throw Error('Invalid return recovery scope');
+}
+
+// Missing ASN rows are a temporary per-work baseline. Current rows always win
+// after identity checks; unrelated RAW, customer names and source metadata are never stored.
+function withScopedRows(data,rows,work,byReceipt){
+ const ids=scopesOf(work),old=readScope(rows,ids),fresh=byReceipt||readScope(data.raw,ids),backup=[];
+ for(const [id,prior] of old){
+  const latest=fresh.get(id);
+  if(!latest){backup.push(...prior);continue;}
+  if(!sameAsn(prior,latest)||changedBarcodeOwner(prior,latest))throw Error('Ambiguous return order or product identity');
+ }
+ for(const id of ids)if(!old.has(id))throw Error('No verified return order baseline');
+ return backup.length?{...data,raw:[...data.raw,...backup]}:data;
+}
+
+export function createReturnsRecoveryScope({state,prepareSave,validateEnvelope,validateSession,index,finish}){
+ const key='v2:returns';
+ return {
+  key,
+  hasReference:()=>!!state().data.raw.length,
+  async prepare(){
+   const source=state(),prepared=await prepareSave({compact:true}),envelope=JSON.parse(prepared.text);
+   prepared.assertCurrent();
+   const rows=minimizedRows(source.data.raw,envelope.work,index?.(source.data)),text=JSON.stringify({format:'beam-return-recovery',version:1,envelope,rows});
+   if(text.length>50e6)throw Error('Return recovery exceeds local limit');
+   return {text,assertCurrent:prepared.assertCurrent};
+  },
+  prepareRestore(snapshot){
+   if(snapshot?.format!=='beam-return-recovery'||snapshot.version!==1)throw Error('Unsupported local recovery');
+   const {envelope,rows}=snapshot;
+   validateEnvelope(envelope);
+   validateScopedRows(rows,envelope.work);
+   const current=state();
+   const data=withScopedRows(current.data,rows,envelope.work,index?.(current.data));
+   const candidate={...envelope.work,data,customerNames:current.customerNames,sources:current.sources||{}};
+   validateSession(candidate,{preserveIndex:true});
+   return {current,candidate};
+  },
+  finishRestore({current,candidate}){
+   if(state()!==current)throw Error('Current work changed');
+   finish(candidate);
+  },
+ };
+}
+
+export function protectReturnRefresh(state,next,english=false,index){
+ if(!hasRecoveryRecords(state))return next;
+ try{return withScopedRows(next,minimizedRows(state.data.raw,state,index?.(state.data)),state,index?.(next));}
+ catch{throw Error(english?'The return order or item identity could not be verified. Existing work is unchanged.':'반품 오더 또는 상품 식별 정보를 확인할 수 없어 기존 작업을 유지했어요.');}
 }
