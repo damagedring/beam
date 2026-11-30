@@ -112,8 +112,8 @@
   <button type="button" id="beamDriveProceed" data-ko="수동 저장" data-en="Save manually" disabled>수동 저장</button>
  </div>
  <p data-ko="연결 확인은 작업 데이터를 보내지 않아요. 수동 저장은 RAW를 제외한 검수 기록만 선택한 곳에 저장해요." data-en="The connection check sends no work data. Manual save only exports inspection records, not reference workbooks.">연결 확인은 작업 데이터를 보내지 않아요. 수동 저장은 RAW를 제외한 검수 기록만 선택한 곳에 저장해요.</p>
- <button type="button" role="switch" aria-checked="false" aria-describedby="beamDriveSyncNote" disabled><span data-ko="자동 동기화" data-en="Automatic sync">자동 동기화</span> · OFF</button>
- <p id="beamDriveSyncNote" data-ko="자동 동기화는 아직 사용할 수 없어요. 브라우저 자동 저장은 그대로예요." data-en="Automatic sync is not available yet. Browser autosave is unchanged.">자동 동기화는 아직 사용할 수 없어요. 브라우저 자동 저장은 그대로예요.</p>
+ <button type="button" role="switch" aria-checked="false" aria-describedby="beamDriveSyncNote" disabled id="beamDriveAutosave"><span data-ko="작업 이력 자동 저장" data-en="Auto-save inspection history">작업 이력 자동 저장</span> · <b id="beamDriveAutosaveState">OFF</b></button>
+ <p id="beamDriveSyncNote">이 버전에서는 작업 이력 자동 저장을 사용할 수 없어요.</p>
 </dialog>
 <span id="beamRecoverySaved" class="beam-sr" role="status" aria-live="polite"></span>
 <aside hidden inert id="beamSidebar" aria-labelledby="beamJobsTitle">

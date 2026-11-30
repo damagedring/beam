@@ -29,7 +29,7 @@ import { attachHome } from './app/home.js';
 import { createMappingUI } from './import/mapping/ui.js';
 import { createWorkDelta } from './features/returns/work-delta.js';
 import { createOriginalOrderUI } from './features/returns/original-order-ui.js';
-import { attachDriveExport } from './app/drive-export.js';
+import { attachDriveExport } from './app/drive-export.js'; import { cartonDriveLog, returnDriveLog } from './app/drive-completion-log.js';
 import { attachOneDriveExport } from './app/onedrive-export.js';
 import { returnReportFields, validateReturnReportProfile, formatReturnReport } from "./domain/return-report.js";
 import { folderShellMarkup, placeFolderOnRibbon } from './components/folder-reel/view.js';
@@ -258,7 +258,7 @@ const {inspectionReportState, referenceFingerprintState, awaitReferenceFingerpri
  getState:()=>state, setState:value=>{state=value;}, getLanguage:()=>language, getReadCache:()=>renderReadCache,
  selectedWorkStoreKey, readScanIndex, rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport,
  MappingUI, ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
- confirmationFingerprintGuard, audit, changed, draw, focusBeamInput,
+ confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, onCompleted:(record,events)=>driveExport.queueCompletion(()=>returnDriveLog(record,events(),Engine)),
 });
 
 const inspectionView=createInspectionView({
@@ -487,7 +487,7 @@ const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingL
  getIndex:Engine.getIndex,masterInfo:Engine.masterInfo,isEnglish:()=>language==='en',tr,esc,
 });
 const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',openLabels:printing.openLabels,
- openReport:printing.openReport,openDispatch:printing.openDispatch,
+ openReport:printing.openReport,openDispatch:printing.openDispatch,onCompleted:(scope,record)=>driveExport.queueCompletion(()=>cartonDriveLog(scope,record)),
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
  showHome:()=>beamShowHome(),notice:showImportNotice,
  renderActivity:entries=>activityMarkup(entries,true),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,unlockAudio:scanAudio.unlock,
@@ -780,5 +780,5 @@ browserRecovery=attachReturnsRecovery({
  uiConfirm,makeId,openUtilityDialog,
 });
 
-attachDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave});
+const driveExport=attachDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave});
 attachOneDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave});

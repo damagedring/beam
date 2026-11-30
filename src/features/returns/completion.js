@@ -1,7 +1,7 @@
 export function createReturnsCompletion({getState, setState, getLanguage, getReadCache, selectedWorkStoreKey, readScanIndex,
  rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport, MappingUI,
  ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
- confirmationFingerprintGuard, audit, changed, draw, focusBeamInput}) {
+ confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, onCompleted=()=>{}}) {
 function inspectionReportState(summaryOnly=false){
  const receipt=getState().receipt,batch=getState().currentBatch,key=selectedWorkStoreKey();
  const pending=(getState().pending||[]).filter(e=>receipt&&e.holdOrigin===receipt&&e.batch===batch&&key&&e.holdForStore===key);
@@ -98,7 +98,12 @@ function completeLocalInspection(outcome){
  const record={receipt:getState().receipt,batch:getState().currentBatch||'',signature:confirmationSignature(getState().receipt),at:new Date().toISOString(),outcome};
  setState({...getState(),confirmations:[...(getState().confirmations||[]).filter(c=>!(c.receipt===record.receipt&&c.batch===record.batch)),record]});
  audit(outcome==='difference'?'ASN 검수 완료 · 차이 기록':'ASN 정상 검수 확인',[],getState().receipt);
- changed();draw();focusBeamInput('barcode','receiptBarcode');return true;
+ changed();
+ onCompleted(record,()=>{
+  const active=getState(),store=selectedWorkStoreKey();
+  return [...(readScanIndex(active.scans).byReceipt.get(record.receipt)||[]),...(active.pending||[]).filter(event=>store&&event.holdForStore===store&&event.holdOrigin===record.receipt&&event.batch===active.currentBatch)];
+ });
+ draw();focusBeamInput('barcode','receiptBarcode');return true;
 }
 function confirmMatchedInspection(){return completeLocalInspection('matched');}
 

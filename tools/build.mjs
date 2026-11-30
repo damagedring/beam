@@ -14,7 +14,7 @@ const source = join(root, 'src');
 const destination = join(root, 'dist');
 const exampleModule = 'features/examples/cry-later-assets.js';
 const files = Object.freeze([
-  'index.html', 'app.js', exampleModule, 'app/navigation.js', 'app/chrome.js', 'app/work-sidebar.js', 'app/printing.js', 'app/browser-recovery.js', 'app/reference-import.js', 'app/reference-panel.js', 'app/drive-export.js', 'app/onedrive-export.js', 'features/returns/original-order-ui.js', 'import/workbook.js', 'import/cell-values.js', 'import/return-reference-rows.js', 'import/mapping/profiles.js', 'domain/code128.js', 'domain/product-identity.js', 'domain/product-labels.js', 'components/product-labels/view.js', 'features/cartons/workspace.js', 'features/cartons/model.js', 'features/cartons/drafts.js', 'features/cartons/draft-record.js', 'features/cartons/completion-controller.js', 'features/cartons/outbound-receipts.js', 'domain/carton-verification.js', 'domain/expected-inventory-status.js', 'domain/original-order-lookup.js', 'features/cartons/outbound-cartons.js', 'features/cartons/reference.js', 'features/cartons/reference-import.js', 'ui/notice-strip.js','components/folder-reel/view.js',
+  'index.html', 'app.js', exampleModule, 'app/navigation.js', 'app/chrome.js', 'app/work-sidebar.js', 'app/printing.js', 'app/browser-recovery.js', 'app/reference-import.js', 'app/reference-panel.js', 'app/drive-export.js', 'app/drive-completion-log.js', 'app/onedrive-export.js', 'features/returns/original-order-ui.js', 'import/workbook.js', 'import/cell-values.js', 'import/return-reference-rows.js', 'import/mapping/profiles.js', 'domain/code128.js', 'domain/product-identity.js', 'domain/product-labels.js', 'components/product-labels/view.js', 'features/cartons/workspace.js', 'features/cartons/model.js', 'features/cartons/drafts.js', 'features/cartons/draft-record.js', 'features/cartons/completion-controller.js', 'features/cartons/outbound-receipts.js', 'domain/carton-verification.js', 'domain/expected-inventory-status.js', 'domain/original-order-lookup.js', 'features/cartons/outbound-cartons.js', 'features/cartons/reference.js', 'features/cartons/reference-import.js', 'ui/notice-strip.js','components/folder-reel/view.js',
   'features/returns/picking-location.js', 'features/returns/last-scan.js', 'features/returns/tracking.js', 'features/returns/activity-view.js', 'features/returns/activity-projection.js', 'features/returns/allocation.js', 'features/returns/inspection-view.js', 'features/returns/selection.js', 'features/returns/navigation-controller.js',
   'components/product-identity/view.js', 'components/print/barcode.js', 'components/print/inspection-report.js','components/print/print-identity.js', 'features/returns/work-delta.js', 'features/returns/work-size.js', 'features/returns/work-session-codec.js', 'features/returns/reference-suggestions.js', 'features/returns/work-session.js', 'features/returns/completion.js', 'features/returns/intake-record.js',
   'import/workbook-archive.js', 'import/workbook-source.js', 'import/workbook-xml.js', 'import/mapping/ui.js', 'import/mapping/profile-shelf.js', 'app/home.js', 'app/example-workbook.js', 'features/returns/view-navigation.js', 'features/returns/search.js',
@@ -105,13 +105,14 @@ try {
   if(!markup.includes(entryScript))throw Error('Missing Beam entry script');
   markup=markup.replace(entryScript,`src="./app.js?v=${moduleRevision}"`);
   const driveExporter = process.env.BEAM_DRIVE_EXPORTER_ORIGIN ?? '';
+  if(process.env.BEAM_DRIVE_AUTOSAVE==='1'&&!driveExporter)throw Error('Auto-save requires the dedicated Google Drive exporter');
   if (driveExporter) {
     const origin = new URL(driveExporter);
     const appOrigin = new URL(process.env.BEAM_APP_ORIGIN ?? '');
     if (origin.protocol !== 'https:' || origin.origin !== driveExporter || !/^https:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?$/.test(driveExporter) || appOrigin.protocol !== 'https:' || appOrigin.origin !== process.env.BEAM_APP_ORIGIN || appOrigin.origin === origin.origin) throw Error('Beam Drive export requires distinct canonical HTTPS origins');
     const marker = 'data-export-origin=""';
     if (!markup.includes(marker)) throw Error('Missing Beam Drive exporter field');
-    markup = markup.replace(marker, `data-export-origin="${origin.origin}"`);
+    markup = markup.replace(marker, `data-export-origin="${origin.origin}"${process.env.BEAM_DRIVE_AUTOSAVE==='1'?' data-autosave="1"':''}`);
   }
   const oneDriveExporter = process.env.BEAM_ONEDRIVE_EXPORTER_ORIGIN ?? '';
   if(oneDriveExporter){

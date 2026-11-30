@@ -3,6 +3,7 @@ export const ready='beam-drive/ready',handoff='beam-drive/handoff',payload='beam
 export const draftByteLimit=50_000_000;
 const noncePattern=/^[a-f0-9]{32}$/;
 const idPattern=/^[A-Za-z0-9_-]{1,180}$/;
+const completionFilename=/^Beam-inspection-(return|outbound|inventory)-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z-[a-f0-9]{32}\.json$/;
 const filenamePattern=/^Beam-work-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.json$/;
 export function isNonce(value){return typeof value==='string'&&noncePattern.test(value);}
 export function isDriveId(value){return typeof value==='string'&&idPattern.test(value);}
@@ -25,6 +26,20 @@ export function decodeWorkPacket(packet,nonce){
  const work=parsed.work;
  if(!validWork(work)||('workSheets' in work&&(!Array.isArray(work.workSheets)||work.workSheets.length>49||work.workSheets.some(w=>!validWork(w)||'workSheets' in w))))throw Error('invalid-work-fields');
  return {name:packet.name,bytes};
+}
+export function decodeInspectionLog(packet,nonce){
+ if(!isNonce(nonce)||packet?.type!=='beam-drive/log'||packet.nonce!==nonce||!isNonce(packet.job)||typeof packet.text!=='string'||packet.text.length>draftByteLimit)throw Error('invalid-log-packet');
+ const log=JSON.parse(packet.text),bytes=new TextEncoder().encode(packet.text);
+ const keys=(value,required,optional=[])=>value&&typeof value==='object'&&!Array.isArray(value)&&required.every(k=>Object.hasOwn(value,k))&&Object.keys(value).every(k=>required.includes(k)||optional.includes(k));
+ const displayCode=value=>typeof value==='string'&&value.trim().length>0&&value.length<=500;
+ const time=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)&&Number.isFinite(Date.parse(value));
+ const count=value=>Number.isSafeInteger(value)&&value>0;
+ if(bytes.byteLength>draftByteLimit||!keys(log,['format','version','workflow','order','carton','at','outcome','scans'])||log.format!=='beam-inspection-log'||log.version!==1||
+  !['return','outbound','inventory'].includes(log.workflow)||!displayCode(log.order)||(log.carton!==null&&!displayCode(log.carton))||!time(log.at)||!['matched','difference'].includes(log.outcome)||
+  !Array.isArray(log.scans)||!log.scans.length||log.scans.length>200000||log.scans.some(scan=>!keys(scan,['code','quantity','at','unit'],['innerBox'])||
+   !displayCode(scan.code)||!count(scan.quantity)||!time(scan.at)||!['each','case'].includes(scan.unit)||('innerBox' in scan&&!count(scan.innerBox))))throw Error('invalid-log');
+ const stamp=log.at.replace(/\.\d+Z$/,'Z').replaceAll(':','-');
+ return {name:'Beam-inspection-'+log.workflow+'-'+stamp+'-'+packet.job+'.json',bytes};
 }
 const driveOrigin='https://www.googleapis.com';
 const drivePath='/upload/drive/v3/files';
@@ -49,7 +64,7 @@ export function driveSession(trustedHeader){
 export function driveLink(id){return isDriveId(id)?'https://drive.google.com/open?id='+encodeURIComponent(id):'';}
 export async function createDriveWorkFile({accessToken,packet,folder=null,request=globalThis.fetch,signal}){
  if(typeof accessToken!=='string'||!accessToken||!/^[\x21-\x7E]+$/.test(accessToken))throw Error('invalid-token');
- if(!filenamePattern.test(packet?.name)||!(packet.bytes instanceof Uint8Array)||!packet.bytes.byteLength||packet.bytes.byteLength>draftByteLimit)throw Error('invalid-packet');
+ if(!(filenamePattern.test(packet?.name)||completionFilename.test(packet?.name))||!(packet.bytes instanceof Uint8Array)||!packet.bytes.byteLength||packet.bytes.byteLength>draftByteLimit)throw Error('invalid-packet');
  if(folder!==null){if(verifiedFolders.get(folder)!==accessToken)throw Error('unverified-folder');verifiedFolders.delete(folder);}
  const total=packet.bytes.byteLength,common={...requestOptions,signal};
  const headers={Authorization:'Bearer '+accessToken,'Content-Type':'application/json; charset=UTF-8',...(folder?resourceHeader(folder.id,folder.resourceKey):{})};

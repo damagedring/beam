@@ -1,6 +1,6 @@
-# Optional Google Drive export
+# Optional Google Drive export and auto-save
 
-Beam's normal GitHub Pages build is local-only and never loads Google libraries or calls Google API endpoints. This optional workflow creates **one new work-only JSON file per explicit user request** in the selected Google account's My Drive root by default, or in one explicitly selected folder when Picker is configured. It doesn't replace a file, request broad Drive/list access, or make a browser download. It's a work snapshot, not a synchronization service. Employer or workspace policy still applies.
+Beam's normal GitHub Pages build is local-only and never loads Google libraries or calls Google API endpoints. The manual workflow creates **one new work-only JSON file per explicit user request** in the selected Google account's My Drive root by default, or in one explicitly selected folder when Picker is configured. It doesn't replace a file, request broad Drive/list access, or make a browser download. It's a work snapshot, not a synchronization service. The separate, opt-in auto-save mode writes completed inspection logs during an authorized session. Employer or workspace policy still applies.
 
 ## Deployment prerequisites
 
@@ -63,4 +63,10 @@ Validate actual Google Picker CSP requirements and workflow before production. T
 
 ## Settings and sync
 
-The Settings entry can open a connection check separately from manual save. The check requests the same limited Drive permission in the isolated window, sends no inspection payload, writes no file and discards the token when finished. It is not a persistent sign-in. Automatic synchronization stays off and unavailable in this build. Before enabling it, add an explicitly approved destination, authorized save scope and a tested way to stop queued writes; do not relax the main application's offline policy.
+The Settings entry can open a connection check separately from manual save. The check requests the same limited Drive permission in the isolated window, sends no inspection payload, writes no file and discards the token when finished. It is not a persistent sign-in. Auto-save is separate from the connection check and the manual restore snapshot. To enable it in a configured staging pair, set `BEAM_DRIVE_AUTOSAVE=1` when building **both** artifacts. The default GitHub Pages deployment remains off.
+
+- In Settings → Google Drive, select **Auto-save inspection history**. The isolated window shows what will be saved and where. Choose the intended Google account and explicitly enable the connection to its My Drive root; this mode does not select or use shared folders.
+- While both windows remain open and the Google grant remains valid, each newly completed Returns, Outbound or Inventory inspection produces its own JSON log. Merely opening, scanning, restoring, or switching work does not upload anything. No previous records are uploaded on connection. Returns intake and manual exports are unchanged.
+- Each log contains the workflow, order or location, optional carton, completion result, and scan codes, units and timestamps. It does not include reference worksheets, customer-lookup data, addresses, names, or general notes. Logs document completed work; they are not restoration files and do not change local recovery.
+- Switching off cancels queued transfers and attempts to abort an active one. If the last response was uncertain, check Drive: an upload Google already accepted cannot be recalled. There is no automatic retry and shutting it off does not remove files already saved. Completed work still remains in the regular Beam workflow. Browser close, reload, authorization expiration, or an upload failure ends the session. To avoid embedding refresh credentials, this deployment has no automatic reauthorization; use the switch again to reconnect.
+- Before enabling for staff, use a test Google account with synthetic records to test two completions in the same session, switching off mid-upload, lost network and reconnect. Confirm the authorized origin pair, the approved account/destination, and browser popup behavior. Mock tests do not establish Google tenant or account permissions.

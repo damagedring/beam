@@ -3,7 +3,7 @@ import { projectCartonCompletion } from './model.js';
 
 export function createCartonCompletionController({
  completions, referenceIdentity, workspaceId, work, drafts, matchesSelection,
- onSummaries, onRun, onRead, onChange, warn, l,
+ onSummaries, onRun, onRead, onChange, warn, l, onCompleted=()=>{},
 }){
  let statusCheck=null, statusSave=null, loadedStatus=null;
  let savedBySource=new WeakMap(),runsBySource=new WeakMap(),clearGeneration=0;
@@ -121,6 +121,7 @@ export function createCartonCompletionController({
    }
    const committed=await completions.commit(scope,completion,progress);
    if(committed==='saved'){
+    onCompleted(scope,completion);
     if(s.mode==='outbound')drafts.finishCommitted(s.group,s.box,completion.drafts);
     if(s.clearGeneration===clearGeneration&&s.source===work.reference(s.mode)&&runsBySource.get(s.source)?.generation===scope.generation){
      if(work.matchesCompletion(s.mode,s.group,s.box,events)){
