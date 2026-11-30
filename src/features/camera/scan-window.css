@@ -1,0 +1,20 @@
+.beam-camera[hidden],.beam-camera-window[hidden],.beam-camera-state[hidden]{display:none}
+.beam-camera{display:grid;gap:6px;margin-block:6px 4px;max-inline-size:38rem}
+.beam-camera-toggle{justify-self:start;display:inline-flex;align-items:center;gap:6px;min-block-size:44px}
+.beam-camera-toggle svg{inline-size:18px;block-size:18px;flex:none}
+.beam-camera-window{position:relative;background:black;aspect-ratio:2/1;overflow:hidden;border-radius:8px;scroll-margin-block-start:6px}
+.beam-camera-window video{display:block;inline-size:100%;block-size:100%;object-fit:cover}
+.beam-camera-guide{position:absolute;inset:27% 12%;border:1px solid white;border-radius:5px;box-shadow:0 0 0 35vw rgb(0 0 0/.23);pointer-events:none}
+.beam-camera-state{margin:0;color:var(--beam-muted);font-size:.8rem;line-height:1.4}
+
+.beam-camera-recorded{position:absolute;inset:auto auto 7px 50%;transform:translateX(-50%);white-space:nowrap;border-radius:4px;background:black;color:white;font-size:.75rem;line-height:1.25;padding:4px 8px;pointer-events:none}
+.beam-camera-recorded:empty{padding:0}
+.beam-camera-window.is-recorded .beam-camera-guide{border-width:2px}
+.beam-camera-window.is-recorded .beam-camera-guide::after{content:"";position:absolute;inset:0;margin:auto;inline-size:30px;block-size:30px;background:linear-gradient(white,white) center/100% 2px no-repeat,linear-gradient(white,white) center/2px 100% no-repeat;filter:drop-shadow(0 0 2px black)}
+
+:is(.beam-camera-flip,.beam-camera-close){position:absolute;inset:5px 5px auto auto;display:grid;place-items:center;inline-size:44px;block-size:44px;color:white;background:rgb(0 0 0/.72);border:1px solid rgb(255 255 255/.65);border-radius:6px}
+.beam-camera :is(.beam-camera-flip,.beam-camera-close)[hidden]{display:none}
+.beam-camera-flip svg{inline-size:19px;block-size:19px;pointer-events:none}
+
+.beam-camera-close{font-size:1.4rem;line-height:1}
+.beam-camera-window:has(.beam-camera-close:not([hidden])) .beam-camera-flip{inset-inline-end:54px}

@@ -18,7 +18,7 @@ const files = Object.freeze([
   'features/returns/picking-location.js', 'features/returns/last-scan.js', 'features/returns/tracking.js', 'features/returns/activity-view.js', 'features/returns/activity-projection.js', 'features/returns/allocation.js', 'features/returns/inspection-view.js', 'features/returns/selection.js', 'features/returns/navigation-controller.js',
   'components/product-identity/view.js', 'components/print/barcode.js', 'components/print/inspection-report.js','components/print/print-identity.js', 'features/returns/work-delta.js', 'features/returns/work-size.js', 'features/returns/work-session-codec.js', 'features/returns/reference-suggestions.js', 'features/returns/work-session.js', 'features/returns/completion.js', 'features/returns/intake-record.js',
   'import/workbook-archive.js', 'import/workbook-source.js', 'import/workbook-xml.js', 'import/mapping/ui.js', 'import/mapping/profile-shelf.js', 'app/home.js', 'app/example-workbook.js', 'features/returns/view-navigation.js', 'features/returns/search.js',
-  'features/returns/quantities.js', 'features/returns/peeks.js', 'features/returns/intake.js', 'features/returns/intake-model.js', 'features/returns/intake-store.js', 'components/inspection-progress/view.js', 'features/returns/recovery.js', 'features/returns/scan-commands.js', 'platform/indexed-recovery.js', 'platform/inspection-completion-record.js', 'platform/inspection-completions.js', 'platform/inspection-input.js', 'platform/print.js', 'platform/scan-audio.js', 'platform/reference-fingerprint.js', 'domain/search-keys.js', 'domain/reconcile.js', 'domain/return-report.js', 'domain/scan-history.js', 'domain/scanner-input.js', 'ui/translations.js', 'ui/localization.js', 'vendor/xml-parser.js',
+  'features/returns/quantities.js', 'features/returns/peeks.js', 'features/returns/intake.js', 'features/returns/intake-model.js', 'features/returns/intake-store.js', 'components/inspection-progress/view.js', 'features/returns/recovery.js', 'features/returns/scan-commands.js', 'platform/indexed-recovery.js', 'platform/inspection-completion-record.js', 'platform/inspection-completions.js', 'platform/inspection-input.js', 'platform/print.js', 'platform/scan-audio.js', 'platform/reference-fingerprint.js', 'domain/search-keys.js', 'domain/reconcile.js', 'domain/return-report.js', 'domain/scan-history.js', 'domain/scanner-input.js', 'ui/translations.js', 'ui/localization.js', 'vendor/xml-parser.js', 'platform/camera-scan.js', 'platform/camera-decoder.js',
   'assets/pretendard-variable.woff2', 'assets/OFL-Pretendard.txt',
   'assets/geist-variable.woff2', 'assets/OFL-Geist.txt',
   'assets/source-code-pro.woff2', 'assets/OFL-SourceCodePro.txt',
@@ -27,7 +27,7 @@ const landingFiles = Object.freeze([
   'index.html', 'landing.css', 'landing.js',
   ...Array.from({ length: 35 }, (_, index) => `media/cast-${String(index + 1).padStart(2, '0')}.webp`),
 ]);
-const styles = ['styles/layers.css', 'styles/tokens/status.css', 'styles/tokens/typography.css', 'styles/tokens/controls.css', 'styles/glass.css', 'styles/workspace.css', 'features/returns/console.css', 'styles/receipt-paper.css', 'features/returns/quantities.css', 'features/returns/original-order.css', 'features/returns/intake.css', 'components/print/inspection-report.css', 'components/product-labels/view.css', 'features/cartons/workspace.css', 'styles/touch-reels.css', 'styles/inspection-rail.css', 'features/returns/receipts.css', 'components/product-identity/view.css', 'features/cartons/outbound-receipts.css'];
+const styles = ['styles/layers.css', 'styles/tokens/status.css', 'styles/tokens/typography.css', 'styles/tokens/controls.css', 'styles/glass.css', 'styles/workspace.css', 'features/returns/console.css', 'styles/receipt-paper.css', 'features/returns/quantities.css', 'features/returns/original-order.css', 'features/returns/intake.css', 'components/print/inspection-report.css', 'components/product-labels/view.css', 'features/cartons/workspace.css', 'styles/touch-reels.css', 'styles/inspection-rail.css', 'features/returns/receipts.css', 'components/product-identity/view.css', 'features/cartons/outbound-receipts.css', 'features/camera/scan-window.css'];
 
 async function readSource(relative, base = source) {
   const file = join(base, relative);
@@ -51,7 +51,10 @@ const jsSources=new Map(await Promise.all(files.filter(name=>name.endsWith('.js'
   name, name===exampleModule ? exampleBytes : await readSource(name),
 ])));
 validateModuleGraph(jsSources);
+const decoderRoot=join(root,'node_modules/@zxing/library');
+const cameraDecoder=await readFile(join(decoderRoot,'umd/index.min.js'),'utf8');
 const moduleDigest=createHash('sha256');
+moduleDigest.update(cameraDecoder);
 for(const [name,bytes] of jsSources){
   moduleDigest.update(JSON.stringify([name,bytes.length])).update(bytes);
 }
@@ -66,6 +69,8 @@ try {
     const modules = jsSources.get(relative);
     await writeFile(file, modules ? versionModule(relative, modules.toString('utf8'), jsSources, moduleRevision) : await readSource(relative));
   }
+  await writeFile(join(stage,'vendor/camera-zxing.js'),cameraDecoder.replace(/\n?\/\/#[^\n]*sourceMappingURL[^\n]*$/,''));
+  await writeFile(join(stage,'vendor/LICENSE-camera-zxing.txt'),await readFile(join(decoderRoot,'LICENSE')));
   const landing = join(root, 'landing');
   const landingAssets = new Map(await Promise.all(['landing.css', 'landing.js'].map(async name => [name, await readSource(name, landing)])));
   for (const relative of landingFiles) {
@@ -124,7 +129,7 @@ try {
   await copyBeamLicense(stage);
   await rm(destination, { recursive: true, force: true });
   await rename(stage, destination);
-  console.log(`Built ${files.length + landingFiles.length + 3} allowlisted files in dist/.`);
+  console.log(`Built ${files.length + landingFiles.length + 5} allowlisted files in dist/.`);
 } finally {
   await rm(stage, { recursive: true, force: true });
 }

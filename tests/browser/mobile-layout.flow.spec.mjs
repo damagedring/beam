@@ -98,6 +98,7 @@ test('coarse-pointer Outbound keeps its scoped actions and scanner reachable', a
   await page.locator('#language').click();
   await page.locator('#fileMenuButton').click();
   await expect(finish).toHaveText('Finish inspection');
+  await page.locator('#cartonHistoryPanel > summary').click();
   const tables = page.locator('#cartonHistory .activity-sheet, #cartonInspection .carton-table table');
   expect(await tables.count()).toBe(2);
   for (const table of await tables.all()) {
@@ -131,6 +132,7 @@ test('coarse-pointer Outbound keeps case quantity editing and inner-box controls
   await enterScan(scanner, 'CLCASE00110');
   const quantity = history.getByRole('textbox', {name: '박스당 수량', exact: true});
   await expect(page.locator('#cartonLastDetail')).toContainText('FULL +10 EA');
+  await page.locator('#cartonHistoryPanel > summary').click();
   await history.getByRole('button', {name: /박스당 수량 수정/}).click();
   await expect(quantity).toHaveValue('10');
   await checkLayout(page, info, 'case-quantity-edit');

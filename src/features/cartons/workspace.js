@@ -1,3 +1,4 @@
+import { attachMobileCamera } from '../../platform/camera-scan.js';
 import { createWorkbookSource } from '../../import/workbook.js';
 import { createCartonReferenceImporter } from './reference-import.js';
 import { applyOutboundDemand, readOutboundDemand } from './reference.js';
@@ -13,7 +14,7 @@ import { productIdentityMarkup } from '../../components/product-identity/view.js
 import { scannedProductLabel } from '../../domain/product-identity.js';
 import { catalogCasePacks, cartonSearch, codeKey, matchCartonScan, cartonCaseOptions, cartonCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
 
-export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository}){
+export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
  const work=createCartonWork(),combinedStatus=new Map();
  const drafts=createOutboundDrafts(workspaceId,{
@@ -209,6 +210,19 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    if(referenceRequest===controller){referenceRequest=null;loading=false;if(!root.hidden)localize();}
   }
  }
+ const phoneLayout=matchMedia('(max-width: 760px)');
+ const inspection=$('cartonInspection'),scanBlock=inspection.querySelector('.carton-overview');
+ const sheetHead=inspection.querySelector('.carton-sheet-head'),sheetTools=sheetHead.querySelector('.carton-sheet-tools');
+ const coverage=inspection.querySelector('.carton-coverage'),termBar=inspection.querySelector('.beam-term-bar');
+ const feedback=$('cartonFeedback'),workbench=inspection.querySelector('.inspection-workbench');
+ function layoutInspection(){
+  const compact=mode==='outbound'&&stage==='inspection'&&phoneLayout.matches;
+  if(compact===inspection.classList.contains('carton-scan-first'))return;
+  inspection.classList.toggle('carton-scan-first',compact);
+  if(compact){coverage.before(scanBlock,feedback);workbench.before(sheetTools);}
+  else{termBar.after(scanBlock,feedback);sheetHead.append(sheetTools);}
+ }
+ phoneLayout.addEventListener('change',layoutInspection);
  function focusStage(id){
   $(id)?.focus({preventScroll:true});
  }
@@ -244,6 +258,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(mode==='outbound'){
    if(!boxMatch||!g.boxes.has(boxMatch))return;
    $('outboundOrderCoverage').open=false;
+   $('cartonHistoryPanel').open=!phoneLayout.matches;
   }
   invalidateSelection();group=g;box=boxMatch??null;
   verifySelection();
@@ -325,6 +340,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   const outbound=mode==='outbound',scopes=$('cartonScopes'),panel=$('cartonInspection');
   const ready=!!group&&(outbound?stage==='inspection'&&box!==null:true);
   root.dataset.mode=mode;root.dataset.stage=stage;root.dataset.referenced=String(!!view());
+  layoutInspection();
   $('cartonFind').hidden=stage!=='search';
   $('cartonQuery').disabled=!view()?.name;
   if(!$('cartonFind').hidden)renderSearch();
@@ -564,7 +580,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(scanUnit==='case'&&(result==='case-size'||result==='wrong-unit')){
    const item=matchCartonScan(group,box,code,0,'case',1);
    if(item.key){
-    pendingCase={value:code,item,at:Date.now()};$('cartonScan').value='';render();
+    pendingCase={value:code,item,at:Date.now()};$('cartonScan').value='';$('cartonHistoryPanel').open=true;render();
     warn(l('최근 입력에서 박스당 수량을 입력하면 기록돼요.','Enter the units per case in Recent inputs to record this scan.'));
     return;
    }
@@ -580,6 +596,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   audio(result==='unexpected'?'unknown':result);
   checkpoint();$('cartonScan').value='';render();
   warn(result==='unexpected'?l('이 범위에 예정되지 않은 상품이에요.','Not expected in this scope.'):result==='excess'&&mode!=='outbound'?l('예정 수량 초과','Over expected quantity'):'');
+  return true;
  }
  $('cartonSearchForm').onsubmit=e=>{
   e.preventDefault();
@@ -613,6 +630,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   };
  }
  $('cartonScanForm').onsubmit=e=>{e.preventDefault();add($('cartonScan').value);};
+ attachMobileCamera({field:$('cartonScan'),l,unlockAudio,focusFrame:()=>inspection.classList.contains('carton-scan-first'),scope:()=>inspectionActive()&&!pendingCase?JSON.stringify([selectionVersion,mode,group?.id,box]):null,submit:add});
  $('cartonFileButton').onclick=()=>$('cartonFile').click();
  $('outboundDemandButton').onclick=()=>$('outboundDemandFile').click();
  $('outboundDemandFile').onchange=async e=>{

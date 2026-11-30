@@ -28,6 +28,8 @@ test('Outbound case scans use the verified quantity until an individual scan is 
   await expect(amounts).toHaveText(['10']);
   await expect(last).toContainText('FULL +10 EA');
 
+  await page.locator('#cartonHistoryPanel > summary').click();
+
   await history.getByRole('button', {name: /박스당 수량 수정/}).click();
   const units = history.getByRole('textbox', {name: /박스당 수량/});
   await expect(units).toHaveValue('10');

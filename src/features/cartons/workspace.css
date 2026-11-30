@@ -95,8 +95,6 @@
  #cartonWorkspace .carton-search-icon{position:absolute;inset-inline-start:17px;top:17px;width:16px;height:16px;pointer-events:none}
  #cartonWorkspace #cartonSearchNote{text-align:center;padding-inline:14px}
 }
-
-
 /* The same inspection console tokens, scan well and recent table as Returns. */
 @media screen{
  #cartonInspection{color:var(--term-ink,var(--beam-type));--term-rule:color-mix(in srgb,currentColor 14%,transparent);--term-edge:var(--term-rule)}
@@ -179,7 +177,6 @@
  }
  @media(max-width:350px){#cartonScanForm{grid-template-columns:1fr 1fr}#cartonScan{grid-column:1/-1}}
 }
-
 @media screen{
  #cartonInspection .carton-last-location{margin-block:8px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 9px;overflow-wrap:anywhere}
  #cartonInspection .carton-last-location[hidden]{display:none}
@@ -232,6 +229,20 @@
  #outboundOrderCoverage[open]>summary svg{transform:none}
  #cartonInspection #outboundOrderBreakdown{margin-block-start:0}
  @media(pointer:coarse){#outboundOrderCoverage>summary{min-block-size:44px}}
- @media(max-width:760px){#cartonWorkspace[data-mode=outbound] #cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr);padding-inline:var(--sheet-pad)}}
+ @media(max-width:760px){#cartonWorkspace[data-mode=outbound] #cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr);gap:7px;padding:6px var(--sheet-pad) 10px}}
 }
 @layer beam-control-geometry{@media screen{#cartonWorkspace[data-mode=outbound] #cartonScanForm :is(#cartonAdd,#cartonUndo){border-radius:5px!important}}}
+
+@media screen and (max-width:760px){
+ #cartonWorkspace[data-mode=outbound][data-stage=inspection] .carton-top{margin-bottom:7px}
+ #cartonWorkspace[data-mode=outbound][data-stage=inspection] #cartonSource{margin:0;font-size:.6875rem;color:var(--term-dim,var(--muted))}
+ #cartonWorkspace[data-mode=outbound] #cartonOrderMeta{padding-block:2px}
+ #cartonWorkspace[data-mode=outbound] #cartonGroupTitle{margin-block-start:8px;font-size:.875rem;font-weight:650;overflow-wrap:anywhere}
+ #cartonWorkspace[data-mode=outbound] #cartonOrderDetails{margin-block-start:2px;font-size:.75rem;overflow-wrap:anywhere}
+ #cartonWorkspace[data-mode=outbound] .carton-scan-first .carton-sheet-head{margin-block-end:4px}
+ #cartonWorkspace[data-mode=outbound] .carton-scan-first #cartonCurrent{font-size:1.25rem;font-weight:700}
+ #cartonWorkspace[data-mode=outbound] .carton-scan-first #cartonLastItem:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(0,42%)}
+ .carton-scan-first>.beam-term-bar{display:none}
+ #cartonWorkspace[data-mode=outbound] .carton-scan-first .carton-sheet-tools{margin:8px var(--sheet-pad)}
+ .carton-scan-first :is(#cartonScanModes button,.carton-sheet-tools button,.carton-history summary){min-block-size:44px}
+}

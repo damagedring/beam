@@ -7,6 +7,15 @@ export function createScanAudio(browser, getStorage) {
     try { getStorage().setItem('beam.scanSound', value ? 'on' : 'off'); } catch {}
     if (value) play('accepted');
   }
+  function unlock() {
+    if (!enabled()) return;
+    try {
+      const Audio = browser.AudioContext || browser.webkitAudioContext;
+      if (!Audio) return;
+      audio ??= new Audio();
+      if (audio.state !== 'running') void audio.resume().catch(() => {});
+    } catch { /* A browser can deny audio without blocking scanning. */ }
+  }
   function play(outcome) {
     if (!enabled()) return;
     try {
@@ -33,5 +42,5 @@ export function createScanAudio(browser, getStorage) {
       else void audio.resume().then(emit, () => {});
     } catch { /* Audio is optional after scan recording. */ }
   }
-  return { enabled, setEnabled, play };
+  return { enabled, setEnabled, play, unlock };
 }

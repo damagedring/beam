@@ -1,3 +1,4 @@
+import { attachMobileCamera } from './platform/camera-scan.js';
 import { checkedWorkJSONSize as checkWorkJSONSize } from './features/returns/work-size.js';
 import { createActivityProjection } from './features/returns/activity-projection.js';
 import { createReturnsNavigation } from './features/returns/navigation-controller.js';
@@ -489,10 +490,11 @@ const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraft
  openReport:printing.openReport,openDispatch:printing.openDispatch,
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
  showHome:()=>beamShowHome(),notice:showImportNotice,
- renderActivity:entries=>activityMarkup(entries,true),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,
+ renderActivity:entries=>activityMarkup(entries,true),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,unlockAudio:scanAudio.unlock,
  locationFor:outboundLocation,getProductCatalog:()=>state.data.sku, syncLocation:syncAvailabilitySetting,progressIcon:()=>beamIcon('warning')});
 inspectionInput.bindCartons(cartonWorkspace.input);
 const navigation = createNavigation(document, cartonWorkspace);
+attachMobileCamera({field:$('barcode'),l:beamL,unlockAudio:scanAudio.unlock,scope:()=>navigation.isInspection()&&!dataImportBusy&&$('fileMenuPanel').hidden&&state.receipt?JSON.stringify([state.currentBatch,state.receipt]):null,submit:barcode=>returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'})});
 
 exampleWorkbook=attachExampleWorkbook({
  $,getState:()=>state,isDirty:()=>dirty,isImportBusy:()=>dataImportBusy,isEnglish:()=>language==='en',
