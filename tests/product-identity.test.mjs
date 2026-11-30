@@ -54,9 +54,9 @@ test('outbound uses only unique catalog piece barcodes and preserves case labels
  assert.deepEqual(lines.map(r=>r.barcode),['','000123','','OVERRIDE','','','']);
  const group=createCartonIndex([...lines,...conflicting],{productCatalog}).groups.get('ORD');
  assert.equal(matchCartonScan(group,'C1','000123').expected,3);
- assert.equal(matchCartonScan(group,'C2','000123',0,'case').status,'wrong-unit');
+ assert.equal(matchCartonScan(group,'C2','000123',0,'case').qty,10);
  assert.equal(matchCartonScan(group,'C2','CASE-S1',0,'case').qty,10);
- assert.equal(matchCartonScan(group,'C3','OVERRIDE',0,'case').status,'wrong-unit');
+ assert.equal(matchCartonScan(group,'C3','OVERRIDE',0,'case').qty,10);
  assert.equal(matchCartonScan(group,'C4','AMB1').status,'unexpected');
  assert.equal(matchCartonScan(group,'C5','SHARED').status,'unexpected');
  assert.equal(matchCartonScan(group,'C6','CROSS-CARTON').status,'unexpected');

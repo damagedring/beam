@@ -168,7 +168,7 @@ function usableCase(box,code,index){
  return row&&code!==box&&!index.barcodes.has(code)&&!index.skus.has(code)&&index.barcodes.get(row.barcode)!==null?row:null;
 }
 // Recover only an unambiguous barcode or SKU appended to a checked quantity.
-export function splitCaseEditorScan(group,box,entry){
+export function splitCaseEditorScan(group,box,entry,burst){
  const rows=group?.boxes.get(box);
  if(!rows||!entry)return null;
  const index=scopeIndex(rows);
@@ -178,10 +178,16 @@ export function splitCaseEditorScan(group,box,entry){
   const quantity=entry.slice(0,-code.length);
   if(quantity&&!cartonCaseUnitCount(quantity))continue;
   if(split)return {rescan:true};
-  const manual=quantity&&code!==box&&!index.cases.has(code)&&(index.barcodes.has(code)?index.barcodes.get(code):index.skus.get(code));
-  split=(usableCase(box,code,index)||manual)&&!/^[0-9]+$/u.test(code)?{code,quantity}:{rescan:true};
+  const match=matchCartonScan(group,box,code,0,'case',cartonCaseUnitCount(quantity)??undefined);
+  const recoverable=!/^[0-9]+$/u.test(code)||burst===code;
+  split=match.key&&recoverable?{code,quantity}:{rescan:true};
  }
  return split;
+}
+function verifiedProductCase(row,box,index){
+ if(row?.verification?.unit!=='case'||index.barcodes.get(row.barcode)===null)return false;
+ const label=row.caseInput?.code||row.verification.caseBarcode;
+ return !label||usableCase(box,label,index)===row;
 }
 export function cartonCaseOptions(group,box){
  const rows=group.boxes.get(box);
@@ -193,6 +199,11 @@ export function cartonCaseOptions(group,box){
   if(row.verification?.unit==='case')sizes.add(row.verification.unitsPerCase);
   else {needsSize=true;if(row.caseInput?.hint)hints.add(row.caseInput.hint);}
  }
+ for(const row of rows.values()){
+  const hasProductLabel=(row.barcode!==box&&index.barcodes.get(row.barcode)===row&&!index.cases.has(row.barcode))||
+   (row.sku!==box&&!index.barcodes.has(row.sku)&&index.skus.get(row.sku)===row&&!index.cases.has(row.sku));
+  if(hasProductLabel&&verifiedProductCase(row,box,index))sizes.add(row.verification.unitsPerCase);
+ }
  return {sizes:[...sizes].sort((a,b)=>a-b),hints:[...hints].sort((a,b)=>a-b),needsSize,editable:needsSize||sizes.size>0};
 }
 export const cartonCaseSizes=(group,box)=>cartonCaseOptions(group,box).sizes;
@@ -202,9 +213,10 @@ export function matchCartonScan(group,box,input,actual=0,unit='each',caseUnitsOv
  const index=scopeIndex(expected),{barcodes,skus,cases}=index;
  if(caseUnitsOverride!==undefined&&(unit!=='case'||!Number.isSafeInteger(caseUnitsOverride)||caseUnitsOverride<1))return {status:'case-size'};
  const product=barcodes.has(value)?barcodes.get(value):skus.get(value);
- // An operator-entered pack size permits a unique product label, not an outer-carton ID.
- const manual=box!==null&&value!==box&&caseUnitsOverride!==undefined&&!cases.has(value);
- const r=unit==='case'?(usableCase(box,value,index)??(manual?product:undefined)):product;
+ // FULL permits a product label only with checked or verified case units, never an outer-carton ID.
+ const productLabel=box!==null&&value!==box&&!cases.has(value);
+ const productCase=productLabel&&(caseUnitsOverride!==undefined||verifiedProductCase(product,box,index));
+ const r=unit==='case'?(usableCase(box,value,index)??(productCase?product:undefined)):product;
  if(unit==='case'&&r!==null&&(!r||barcodes.get(r.barcode)===null)||unit==='each'&&cases.has(value)&&!barcodes.has(value)&&!skus.has(value))return {status:'wrong-unit'};
  if(r===null)return {status:'conflict'};
  if(!r)return {status:'unexpected',key:null,value};

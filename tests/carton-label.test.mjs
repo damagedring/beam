@@ -224,7 +224,9 @@ test('a full-case scan uses verified SKU pack size, keeps pieces separate, undoe
  for(const carton of ['B','C','D'])assert.deepEqual(cartonCaseSizes(group,carton),[]);
  work.connect('outbound','example',index);
  const scan=(value,unit)=>work.scan('outbound',group,'A',value,4200,unit);
- assert.equal(scan('ITEM','case'),'wrong-unit');
+ assert.equal(scan('ITEM','case'),'accepted');
+ assert.equal(work.rows('outbound',group,'A')[0].actual,10);
+ work.undo('outbound',group,'A');
  assert.equal(scan('CASE-DEMO','each'),'wrong-unit');
  assert.equal(scan('ITEM','each'),'accepted');
  assert.equal(scan('CASE-DEMO','case'),'excess');
@@ -286,12 +288,14 @@ test('completion replay rejects an overflowing later case without importing its 
  assert.equal(work.rows('outbound',group,'CARTON')[0].actual,qty);
 });
 
-test('case editor does not guess between numeric labels and quantities or overlapping labels',async()=>{
+test('case editor recovers a recognized burst but does not guess numeric or overlapping labels',async()=>{
  const {createCartonIndex,splitCaseEditorScan}=await import('../src/domain/carton-verification.js');
  const group=createCartonIndex(['0001234567890','CASE123','99CASE123'].map((code,i)=>({
   group:'O',box:'B',sku:'S'+i,barcode:'P'+i,name:'Item '+i,qty:2,caseInput:{code,hint:2},
  }))).groups.get('O');
  assert.deepEqual(splitCaseEditorScan(group,'B','40001234567890'),{rescan:true});
+ assert.deepEqual(splitCaseEditorScan(group,'B','40001234567890','0001234567890'),{code:'0001234567890',quantity:'4'});
+ assert.deepEqual(splitCaseEditorScan(group,'B','0001234567890','0001234567890'),{rescan:true});
  assert.deepEqual(splitCaseEditorScan(group,'B','499CASE123'),{rescan:true});
  assert.deepEqual(splitCaseEditorScan(group,'B','4CASE123'),{code:'CASE123',quantity:'4'});
  assert.equal(splitCaseEditorScan(group,'B','10'),null);

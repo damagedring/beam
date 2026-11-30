@@ -1,5 +1,6 @@
 import { completionRetentionMs, completionSummary, maxCompletionEvents, savedInventoryMethod } from '../../platform/inspection-completion-record.js';
 import { attachProgressMarkers, coverageReadout } from '../../components/inspection-progress/view.js';
+import { createScannerBurst } from '../../domain/scanner-input.js';
 import { inspectionCoverage } from '../../domain/reconcile.js';
 import { createCartonWork, projectCartonCompletion } from './model.js';
 import { createOutboundReceipts } from './outbound-receipts.js';
@@ -498,14 +499,14 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  }
  function resetCaseOverride(){caseOverrideKey='';appliedCaseUnits='';caseEditPending=false;$('cartonCaseUnits').value='';}
  function renderScanMode(outbound){
-  const options=outbound?cartonCaseOptions(group,box):{sizes:[],hints:[],editable:false}, {sizes,hints,editable,needsSize}=options;
+  const {sizes,editable}=outbound?cartonCaseOptions(group,box):{sizes:[],editable:false};
+  const last=outbound?work.latest(mode,group,box):null,lastUnits=scanUnit==='case'&&last?.unit==='case'?last.qty:null;
   const field=$('cartonCaseUnits'),custom=cartonCaseUnitCount(field.value),invalid=!!field.value&&!custom,scanner=$('cartonScan');
   const available=sizes.length>0||!!custom;
   $('cartonScanModes').hidden=!outbound;
   $('cartonCaseUnitsControl').hidden=!editable;field.disabled=scanner.disabled||!editable;
   field.setAttribute('aria-invalid',String(invalid));
-  field.placeholder=sizes.length===1&&!needsSize?String(sizes[0]):!sizes.length&&hints.length===1?String(hints[0]):
-   sizes.length>1||hints.length>1?l('품목별','Varies'):l('입력','Enter');
+  field.placeholder=lastUnits?String(lastUnits):sizes.length?l('스캔 후 표시','After scan'):l('직접 입력','Enter units');
   $('cartonScanEach').disabled=scanner.disabled;
   $('cartonScanCase').disabled=scanner.disabled||(!available&&scanUnit!=='case');
   $('cartonScanEach').setAttribute('aria-pressed',String(scanUnit==='each'));
@@ -517,8 +518,8 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    scanUnit==='each'?(available?l('낱개: 1회 = 1 EA','Each: 1 scan = 1 EA'):l('확인한 박스당 수량을 입력하면 FULL 스캔 가능','Enter the checked quantity to enable Full case')):
    custom?l('수정값 · 1박스 = '+custom+' EA','Override · 1 case = '+custom+' EA'):
    !sizes.length?l('박스당 수량을 입력하세요.','Enter units per case.'):
-   sizes.length===1&&!needsSize?l('1박스 = '+sizes[0]+' EA','1 case = '+sizes[0]+' EA'):l('입수는 바코드마다 달라요.','Units vary by case barcode.');
-  scanner.placeholder=scanUnit==='case'?(custom?l('박스·상품 바코드 / SKU','Case or item barcode / SKU'):l('FULL 박스 겉면 바코드','Full-case barcode')):l('바코드 또는 SKU','Barcode or SKU');
+   lastUnits?l('최근 스캔 · 1박스 = '+lastUnits+' EA','Last scan · 1 case = '+lastUnits+' EA'):l('스캔하면 해당 SKU의 입수를 표시해요.','Scan to show the units per case for that SKU.');
+  scanner.placeholder=scanUnit==='case'?l('박스·상품 바코드 / SKU','Case or item barcode / SKU'):l('바코드 또는 SKU','Barcode or SKU');
   scanner.setAttribute('aria-label',scanner.placeholder);
  }
  function add(value){
@@ -586,7 +587,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    if(matchMedia('(pointer:fine)').matches)focusStage('cartonScan');
   };
  }
- const caseField=$('cartonCaseUnits');
+ const caseField=$('cartonCaseUnits'),caseEditorBurst=createScannerBurst();
  function commitCaseUnits(){
   if(caseField.disabled||!inspectionActive())return false;
   const units=cartonCaseUnitCount(caseField.value);
@@ -599,13 +600,17 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   return true;
  }
  caseField.oninput=()=>{caseEditPending=true;clearScanner();renderScanMode(mode==='outbound');};
- caseField.onblur=()=>{if(caseEditPending)commitCaseUnits();};
+ caseField.onblur=()=>{caseEditorBurst.clear();if(caseEditPending)commitCaseUnits();};
  caseField.onkeydown=e=>{
-  if(e.isComposing||e.keyCode===229)return;
-  if(e.key==='Enter'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.repeat){
+  if(e.isComposing||e.keyCode===229||e.ctrlKey||e.altKey||e.metaKey||e.repeat){caseEditorBurst.clear();return;}
+  const tab=e.key==='Tab'&&!e.shiftKey,submit=e.key==='Enter'||tab;
+  const burst=caseEditorBurst.consume(tab?'Enter':e.key,performance.now());
+  if(submit){
+   const scan=splitCaseEditorScan(group,box,caseField.value,burst);
+   // Tab still navigates normally when it is not a scanner suffix.
+   if(tab&&!burst)return;
    e.preventDefault();
-   const scan=splitCaseEditorScan(group,box,caseField.value);
-   if(scan?.rescan){
+   if(scan?.rescan||(!scan&&burst)){
     restoreCaseEditor();
     warn(l('바코드는 스캔 칸에 다시 찍어 주세요. 입수와 검수 수량은 그대로예요.','Scan the barcode again in the scan field. Case units and counts are unchanged.'));
     return;
