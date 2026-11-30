@@ -1,5 +1,14 @@
 export function trackingExactKey(v){return String(v??'').normalize('NFKC').trim().toUpperCase();}
 export function trackingKey(v){return trackingExactKey(v).replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g,'').replace(/[\s\-‐‑‒–—−]/g,'');}
+export function returnTrackingDisplayValues(rows){
+ const values=new Map();
+ for(const row of rows){
+  const value=String(row.returnTracking??'').trim();if(!value)continue;
+  const key=trackingKey(value)||value,known=values.get(key);
+  if(!known||(!known.includes('-')&&value.includes('-')))values.set(key,value);
+ }
+ return [...values.values()];
+}
 export function trackingNumericCore(v){
  const s=trackingExactKey(v).replace(/[\s\-‐‑‒–—−]/gu,'');
  if(/^\d{10,13}$/.test(s))return s;

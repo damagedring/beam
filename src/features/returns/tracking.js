@@ -1,14 +1,14 @@
-import { trackingExactKey, trackingKey, trackingNumericCore } from '../../domain/search-keys.js';
+import { returnTrackingDisplayValues, trackingExactKey, trackingKey, trackingNumericCore } from '../../domain/search-keys.js';
 
 export function createReturnTracking({ $, document, getState, getIndex, workReceiptGate, isEnglish, isB2C, noticeStrips }) {
  let trackingIndexCache=null;
  const l=(ko,en)=>isEnglish()?en:ko;
 /* Return-tracking lookup: local-only, header-mapped, no numeric coercion. */
 function drawOverviewTracking(rows){
- const values=new Map();for(const row of rows){const value=String(row.returnTracking??'').trim();if(!value)continue;const key=trackingKey(value)||value;const known=values.get(key);if(!known||(!known.includes('-')&&value.includes('-')))values.set(key,value);}
- $('overviewTracking').hidden=!getState().receipt||!values.size;
+ const values=returnTrackingDisplayValues(rows);
+ $('overviewTracking').hidden=!getState().receipt||!values.length;
  $('overviewTrackingLabel').textContent=isEnglish()?'Return tracking':'반송장번호';
- $('overviewTrackingValues').replaceChildren(...[...values.values()].map(value=>{const el=document.createElement('span');el.textContent=value;return el;}));
+ $('overviewTrackingValues').replaceChildren(...values.map(value=>{const el=document.createElement('span');el.textContent=value;return el;}));
 }
 // A paired scanner sentinel is not part of a domestic numeric waybill.
  // Only use the fallback for a whole, plausibly sized number; retain zeros.

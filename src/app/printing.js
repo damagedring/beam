@@ -1,5 +1,6 @@
 import { inspectionPrintScans, eventCode, units } from '../domain/reconcile.js';
 import { renderInspectionHeader, renderInspectionReport, renderOutboundDispatch } from '../components/print/inspection-report.js';
+import { returnTrackingDisplayValues } from '../domain/search-keys.js';
 import { createPrintSession } from '../platform/print.js';
 import { attachProductLabels } from '../components/product-labels/view.js';
 
@@ -24,7 +25,7 @@ function inspectionPrintContext(state){
  const receipt=state.receipt,meta=rawRows(receipt);
  const field=k=>[...new Set(meta.map(r=>r[k]).filter(Boolean))].join(' / ');
  const party=isB2C()?checkedCustomerNames(state.customerNames,state.data.raw)[receipt]?.join(' / ')||field('seller'):field('seller');
- return {mode:'return',orderId:receipt,externalId:field('external'),party:party||field('company'),partyLabel:isB2C()?'Customer':'Store',work:'Work '+(state.workNumber||1)+' · '+(isB2C()?'B2C':'B2B')};
+ return {mode:'return',orderId:receipt,externalId:field('external'),returnTracking:returnTrackingDisplayValues(meta),party:party||field('company'),partyLabel:isB2C()?'Customer':'Store',work:'Work '+(state.workNumber||1)+' · '+(isB2C()?'B2C':'B2B')};
 }
 function inspectionReport(){
  const state=getState();

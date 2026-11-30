@@ -80,7 +80,7 @@ test('Outbound prints the selected carton on paper even in dark mode', async ({ 
   expect(logoBounds.width / logoBounds.height).toBeCloseTo(4.42, 2);
   const bounds = await barcode.boundingBox();
   expect(bounds.width).toBeCloseTo(44 * 96 / 25.4, 0);
-  expect(bounds.height).toBeCloseTo(19 * 96 / 25.4, 0);
+  expect(bounds.height).toBeCloseTo(13 * 96 / 25.4, 0);
   await page.pdf({ path: info.outputPath('outbound.pdf'), preferCSSPageSize: true, printBackground: true });
 });
 
@@ -139,7 +139,7 @@ test('UX-32/33 Outbound shipment summary stays separate from scoped, rotated A4 
   const report = page.locator('#printReport');
   await page.locator('#cartonDispatch').click();
   await expect(report.locator('h1')).toHaveText('Outbound Shipment Summary');
-  await expect(report.locator('.pr-dispatch-fields')).toContainText('EXT-1');
+  await expect(report.locator('.pr-external-value')).toHaveText('EXT-1');
   await expect(report.locator('.pr-dispatch-cartons li')).toHaveText(['BOX-1', 'BOX-2']);
   await page.pdf({ path: info.outputPath('shipment.pdf'), preferCSSPageSize: true });
   await page.evaluate(() => { window.printRequested = false; window.dispatchEvent(new Event('afterprint')); });
@@ -178,7 +178,7 @@ test('UX-32 failed browser print restores the title and permits retry', async ({
 test('balanced exceptions keep both signed pictograms and authentic scan markers in the A4 report', async ({ beam: page }, info) => {
   const receipt = 'RET-BALANCED';
   const raw = ['00001', '00002'].map((barcode, i) => ({
-    receipt, seller: 'Cry Later Hannam', external: 'EXT-BALANCED', barcode, sku: 'SKU-' + i, name: 'Sample ' + i, qty: 3,
+    receipt, seller: 'Cry Later Hannam', external: 'EXT-BALANCED', returnTracking: ['000061288402','0000-6128-8402'][i], barcode, sku: 'SKU-' + i, name: 'Sample ' + i, qty: 3,
   }));
   await page.locator('#backup').setInputFiles({
     name: 'synthetic-balanced-report.json', mimeType: 'application/json',
@@ -192,6 +192,9 @@ test('balanced exceptions keep both signed pictograms and authentic scan markers
   await page.locator('#print').click();
   await page.emulateMedia({ media: 'print' });
   const report = page.locator('#printReport');
+  await expect(report.locator('.pr-return-tracking dd')).toHaveText('0000-6128-8402');
+  await expect(report.locator('[aria-label="Code 128 · RET-BALANCED"]')).toHaveCount(1);
+  await expect(report.locator('.pr-calendar-grid span').first()).toHaveText('Sun');
   await expect(report.locator('.pr-checked dd')).toHaveText('6 / 6');
   await expect(report.locator('.pr-progress strong')).toHaveText('5 / 6');
   await expect(report.locator('.pr-progress svg text')).toHaveCount(2);
@@ -203,4 +206,9 @@ test('balanced exceptions keep both signed pictograms and authentic scan markers
   await expect(report.locator('.pr-diff-summary [data-mark="over"]')).toBeVisible();
   const pdf = await page.pdf({ path: info.outputPath('returns-balanced.pdf'), preferCSSPageSize: true });
   expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(1);
+  await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await page.locator('#asnShare').click();
+  await page.locator('#evidence').click();
+  await expect(report.locator('.pr-return-tracking dd')).toHaveText('0000-6128-8402');
 });
