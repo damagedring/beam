@@ -87,6 +87,9 @@ test('normal reference import resolves a missing piece barcode for Returns and O
   await page.locator('.outbound-carton[title="DEMO-B"]').click();
   await page.locator('#cartonScanCase').click();
   await enterScan(page.locator('#cartonScan'), barcode);
+  await expect(page.locator('#cartonCount')).toContainText('정상 10 / 전체 예정 10');
+  await expect(page.locator('#cartonLastDetail')).toContainText('FULL +10 EA');
+  await page.locator('#cartonUndo').click();
   await expect(page.locator('#cartonCount')).toContainText('정상 0 / 전체 예정 10');
   await enterScan(page.locator('#cartonScan'), 'CASE-DEMO-10');
   await expect(page.locator('#cartonCount')).toContainText('정상 10 / 전체 예정 10');
