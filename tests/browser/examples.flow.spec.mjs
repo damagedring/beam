@@ -249,11 +249,12 @@ test('explicit Settings reconnect accepts new case mapping after the last Outbou
   await page.locator('#cartonBack').click();
   await page.locator('.outbound-carton[title="TRY-03"]').click();
   await expect(scan).toBeEnabled();
-  await expect(fullCase).toBeDisabled();
-  await expect(unitNote).toHaveText('FULL 박스 정보 없음');
+  await expect(fullCase).toBeEnabled();
+  await fullCase.click();
+  await expect(unitNote).toContainText('스캔 후 표시');
 });
 
-test('Cry Later Help guides piece, full-case, and unmapped carton scans', async ({ beam: page }) => {
+test('Cry Later Help guides piece scans, case labels, and catalog SKU packs', async ({ beam: page }) => {
   const help = await openHelp(page);
   const exercise = help.locator('#cryLaterCaseExercise');
   await exercise.getByText('출고 FULL 박스 연습', { exact: true }).click();
@@ -277,7 +278,7 @@ test('Cry Later Help guides piece, full-case, and unmapped carton scans', async 
   await details.locator('summary').press('Space');
   await expect(orderTotal).toBeVisible();
   await expect(each).toHaveAttribute('aria-pressed', 'true');
-  await expect(fullCase).toBeDisabled();
+  await expect(fullCase).toBeEnabled();
   await enterScan(field, 'CLB00101');
   await expect(count).toContainText('정상 1 / 전체 예정 5');
   await enterScan(field, 'CLB00201');
@@ -308,9 +309,20 @@ test('Cry Later Help guides piece, full-case, and unmapped carton scans', async 
   await page.locator('#cartonBack').click();
   await page.locator('.outbound-carton[title="TRY-03"]').click();
   await expect(each).toHaveAttribute('aria-pressed', 'true');
-  await expect(fullCase).toBeDisabled();
+  await expect(fullCase).toBeEnabled();
   await enterScan(field, 'CLB00101');
   await expect(count).toContainText('정상 1 / 전체 예정 2');
+  await page.locator('#cartonUndo').click();
+  await fullCase.click();
+  await enterScan(field, 'CL-RO-01-01');
+  const history=page.locator('#cartonHistory');
+  await expect(history.locator('.sheet-qty b')).toHaveText('10');
+  await history.getByRole('button',{name:/박스당 수량 수정/}).click();
+  const edit=history.getByRole('textbox',{name:'박스당 수량'});
+  await expect(edit).toHaveValue('10');
+  await edit.fill('2');
+  await edit.press('Enter');
+  await expect(count).toContainText('정상 2 / 전체 예정 2');
 
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('#language').click();
@@ -318,7 +330,7 @@ test('Cry Later Help guides piece, full-case, and unmapped carton scans', async 
   const english = page.locator('#cryLaterCaseExercise');
   await expect(english.getByText('Outbound full-case exercise')).toBeVisible();
   await expect(english).toContainText('One scan adds 10 units');
-  await expect(english).toContainText('Full case is disabled');
+  await expect(english).toContainText('uses its catalog pack size');
 });
 
 test('Cry Later asset failure leaves existing work and mapping intact', async ({ beam: page }) => {

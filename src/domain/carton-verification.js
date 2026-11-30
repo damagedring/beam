@@ -88,12 +88,14 @@ export function cartonAdapter(mode,separator='',packs=new Map()){
 
 export function createCartonIndex(lines,{productCatalog=[],inferBarcode=true}={}){
  if(lines.length>LIMIT)throw Error('Use at most 200,000 inspection rows.');
- const groups=new Map(), boxes=new Map();
+ const groups=new Map(), boxes=new Map(), catalogPacks=catalogCasePacks(inferBarcode?productCatalog:[]);
  // Inspect explicit SKU/barcode pairs across the entire picking export before filling blanks.
  const barcodes=catalogProductBarcodes(productCatalog,lines),withBrand=catalogBrandResolver(productCatalog,lines,barcodes);
  for(const input of lines){
   const inferred=inferBarcode&&!input.barcode&&barcodes.get(input.sku);
-  const line=withBrand(inferred?{...input,barcode:inferred}:input);
+  const identity=withBrand(inferred?{...input,barcode:inferred}:input);
+  const catalogPack=catalogPacks.get(identity.sku);
+  const line=catalogPack?{...identity,catalogPack}:identity;
   let group=groups.get(line.group);
   if(!group){group={id:line.group,external:line.external,boxes:new Map(),totals:new Map(),stores:new Set(),countries:new Set(),qty:0};groups.set(line.group,group);}
   if(line.external&&group.external&&line.external!==group.external)throw Error('Conflicting External order IDs: '+line.group);
@@ -136,7 +138,7 @@ function add(items,row){
   if(oldCase?.code!==newCase?.code)delete old.caseInput;
   else if(oldCase&&oldCase.hint!==newCase.hint)old.caseInput={code:oldCase.code,hint:null};
  }
- else items.set(key,{key,name:row.name,sku:row.sku,barcode:row.barcode,...(row.brand?{brand:row.brand}:{}),expected:row.qty,actual:0,...(row.verification?{verification:row.verification}:{}),...(row.caseInput?{caseInput:row.caseInput}:{})});
+ else items.set(key,{key,name:row.name,sku:row.sku,barcode:row.barcode,...(row.brand?{brand:row.brand}:{}),expected:row.qty,actual:0,...(row.verification?{verification:row.verification}:{}),...(row.caseInput?{caseInput:row.caseInput}:{}),...(row.catalogPack?{catalogPack:row.catalogPack}:{})});
 }
 const scopeIndexes = new WeakMap();
 function scopeIndex(expected) {
@@ -172,6 +174,11 @@ function verifiedProductCase(row,box,index){
  const label=row.caseInput?.code||row.verification.caseBarcode;
  return !label||usableCase(box,label,index)===row;
 }
+function productCaseQuantity(row,box,index){
+ if(!row||index.barcodes.get(row.barcode)===null)return null;
+ if(verifiedProductCase(row,box,index))return row.verification.unitsPerCase;
+ return row.catalogPack||null;
+}
 export function cartonCaseOptions(group,box){
  const rows=group.boxes.get(box);
  if(!rows||!box)return {sizes:[],hints:[],needsSize:false,editable:false};
@@ -185,7 +192,8 @@ export function cartonCaseOptions(group,box){
  for(const row of rows.values()){
   const hasProductLabel=(row.barcode!==box&&index.barcodes.get(row.barcode)===row&&!index.cases.has(row.barcode))||
    (row.sku!==box&&!index.barcodes.has(row.sku)&&index.skus.get(row.sku)===row&&!index.cases.has(row.sku));
-  if(hasProductLabel&&verifiedProductCase(row,box,index))sizes.add(row.verification.unitsPerCase);
+  const size=hasProductLabel&&productCaseQuantity(row,box,index);
+  if(size)sizes.add(size);
  }
  return {sizes:[...sizes].sort((a,b)=>a-b),hints:[...hints].sort((a,b)=>a-b),needsSize,editable:needsSize||sizes.size>0};
 }
@@ -196,16 +204,19 @@ export function matchCartonScan(group,box,input,actual=0,unit='each',caseUnitsOv
  const index=scopeIndex(expected),{barcodes,skus,cases}=index;
  if(caseUnitsOverride!==undefined&&(unit!=='case'||!Number.isSafeInteger(caseUnitsOverride)||caseUnitsOverride<1))return {status:'case-size'};
  const product=barcodes.has(value)?barcodes.get(value):skus.get(value);
+ if(unit==='case'&&value!==box&&barcodes.has(value)&&skus.has(value)&&product!==skus.get(value))return {status:'conflict'};
  // FULL permits a product label only with checked or verified case units, never an outer-carton ID.
  const productLabel=box!==null&&value!==box&&!cases.has(value);
- const productCase=productLabel&&(caseUnitsOverride!==undefined||verifiedProductCase(product,box,index));
+ const productPack=unit==='case'&&productLabel?productCaseQuantity(product,box,index):null;
+ const productCase=productLabel&&(caseUnitsOverride!==undefined||productPack);
  const r=unit==='case'?(usableCase(box,value,index)??(productCase?product:undefined)):product;
  if(unit==='case'&&r!==null&&(!r||barcodes.get(r.barcode)===null)||unit==='each'&&cases.has(value)&&!barcodes.has(value)&&!skus.has(value))return {status:'wrong-unit'};
  if(r===null)return {status:'conflict'};
  if(!r)return {status:'unexpected',key:null,value};
- const qty=unit==='case'?(caseUnitsOverride??r.verification?.unitsPerCase):1;
+ const qty=unit==='case'?(caseUnitsOverride??productPack??r.verification?.unitsPerCase):1;
+ const catalogDefault=caseUnitsOverride===undefined&&productPack&&!verifiedProductCase(r,box,index)?qty:null;
  if(!qty)return {status:'case-size'};
- return {status:quantityOutcome(actual,r.expected,qty),...(unit==='case'?{qty}:{}),key:r.key,value,name:r.name,sku:r.sku,barcode:r.barcode,...(r.brand?{brand:r.brand}:{}),expected:r.expected,coverageEligible:barcodes.get(r.barcode)!==null};
+ return {status:quantityOutcome(actual,r.expected,qty),...(unit==='case'?{qty}:{}),...(catalogDefault?{catalogDefault}:{}),key:r.key,value,name:r.name,sku:r.sku,barcode:r.barcode,...(r.brand?{brand:r.brand}:{}),expected:r.expected,coverageEligible:barcodes.get(r.barcode)!==null};
 }
 export function cartonSearch(index,query){
  const value=codeKey(query).toLocaleLowerCase();

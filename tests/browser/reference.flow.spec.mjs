@@ -382,8 +382,10 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await full.click();
   await expect(page.locator('#cartonScanUnitNote')).toContainText('스캔 후 표시');
   await enterScan(scan,'0001234567890');
-  await expect(count).toContainText('정상 0 / 전체 예정 10');
+  await expect(count).toContainText('정상 10 / 전체 예정 10');
+  await history.getByRole('button',{name:'박스당 수량 수정 · SKU-A'}).click();
   await expect(units).toBeFocused();
+  await expect(units).toHaveValue('10');
   await enterUnits('0');
   await expect(units).toHaveAttribute('aria-invalid','true');
   await enterUnits('4');
@@ -464,6 +466,8 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await page.locator('.outbound-carton[title="MIXED-CARTON"]').click();
   await full.click();
   await enterScan(scan,'0001234567890');
+  await history.getByRole('button',{name:'박스당 수량 수정 · SKU-A'}).click();
+  await expect(units).toHaveValue('10');
   await enterUnits('4');
   await expect(count).toContainText('정상 4 / 전체 예정 8');
   await enterScan(scan,'SKU-B-CODE');

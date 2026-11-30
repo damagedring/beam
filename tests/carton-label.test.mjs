@@ -344,3 +344,20 @@ test('inner boxes count closed nonempty Each groups plus FULL scans, preserving 
  assert.deepEqual(count(),{open:0,full:0,grouped:0});
  assert.deepEqual(work.innerBoxCounts(group,'OTHER'),{open:0,full:1,grouped:0});
 });
+
+test('a planned piece line uses its catalog pack in FULL without changing the recorded plan',()=>{
+ const catalog=[{sku:'SOFT-BLK-M',unitsPerCase:6}];
+ const lines=[{group:'ORDER',box:'BOX',sku:'SOFT-BLK-M',barcode:'ITEM',name:'Coat',qty:2,verification:{unit:'each'}}];
+ const index=createCartonIndex(lines,{productCatalog:catalog}),group=index.groups.get('ORDER'),work=createCartonWork();
+ work.connect('outbound','fixture',index);
+ assert.deepEqual(cartonCaseSizes(group,'BOX'),[6]);
+ assert.equal(group.boxes.get('BOX').values().next().value.verification.unit,'each');
+ assert.equal(work.scan('outbound',group,'BOX','SOFT-BLK-M',4200,'case'),'excess');
+ assert.equal(work.latest('outbound',group,'BOX').qty,6);
+ assert.equal(work.completionSnapshot('outbound',group,'BOX')[0].caseUnitsOverride,6);
+ assert.equal(work.scan('outbound',group,'BOX','ITEM',5200,'each'),'excess');
+ assert.equal(work.latest('outbound',group,'BOX').qty,1);
+ assert.equal(matchCartonScan(group,'BOX','BOX',0,'case').status,'wrong-unit');
+ const ambiguous=createCartonIndex(lines,{productCatalog:[...catalog,{sku:'SOFT-BLK-M',unitsPerCase:8}]});
+ assert.deepEqual(cartonCaseSizes(ambiguous.groups.get('ORDER'),'BOX'),[]);
+});

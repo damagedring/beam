@@ -34,6 +34,8 @@ function recordScan(current, active, mode, group, box, value, at, unit, identify
   const match = matchCartonScan(group, box, value, 0, unit, caseUnitsOverride);
   if (match.status === 'conflict' || match.status === 'wrong-unit' || match.status === 'case-size') return match.status;
   if (match.status === 'empty') return null;
+  // Carry the catalog-derived quantity with the event so replay retains the recorded count.
+  const recordedUnits = caseUnitsOverride ?? match.catalogDefault;
   const qty = match.qty || 1, prior = match.key === null ? active.unknownCount : active.counts.get(match.key) || 0;
   const count = prior + qty, totals = match.key === null ? current.totals.unknown : current.totals.counts;
   if (!Number.isSafeInteger(count) || !Number.isSafeInteger((totals.get(match.key ?? value) || 0) + qty) ||
@@ -42,7 +44,7 @@ function recordScan(current, active, mode, group, box, value, at, unit, identify
   const event = {
     id: identify(), box, key: match.key, value: match.value, result, at, name: match.name, brand: match.brand, sku: match.sku,
     barcode: match.barcode, count, expected: match.expected, coverageEligible: match.coverageEligible, qty, unit,
-    ...(caseUnitsOverride === undefined ? {} : {caseUnitsOverride}),
+    ...(recordedUnits === undefined ? {} : {caseUnitsOverride: recordedUnits}),
     ...(innerBox === undefined ? {} : {innerBox}),
     covered: match.coverageEligible ? Math.min(qty, Math.max(0, match.expected - prior)) : 0,
   };
