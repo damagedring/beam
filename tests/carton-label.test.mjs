@@ -308,3 +308,39 @@ test('correcting one FULL entry recalculates counts, excess, and replay without 
  assert.equal(work.undo('outbound',group,'B'),true);
  assert.equal(work.rows('outbound',group,'B')[0].actual,4);
 });
+
+test('inner boxes count closed nonempty Each groups plus FULL scans, preserving scope and replay',async()=>{
+ const {decodeInspectionCompletion,encodeInspectionCompletion}=await import('../src/platform/inspection-completion-record.js');
+ const index=createCartonIndex(['B','OTHER'].map(box=>({group:'ORDER',box,sku:'SKU',barcode:'ITEM',name:'Example',qty:12,verification:{unit:'case',unitsPerCase:6,caseBarcode:'CASE'}})));
+ const group=index.groups.get('ORDER'),work=createCartonWork();
+ work.connect('outbound','demo',index);
+ const cmd=value=>work.innerBoxCommand(group,'B',value),count=()=>work.innerBoxCounts(group,'B');
+ const scan=(unit,box='B')=>work.scan('outbound',group,box,'ITEM',10,unit);
+ assert.equal(cmd(']'),'not-open');
+ assert.equal(cmd('['),'opened');
+ assert.equal(cmd('['),'already-open');
+ assert.equal(scan('case'),null);
+ assert.equal(scan('each'),'accepted');
+ assert.deepEqual(count(),{open:1,full:0,grouped:0});
+ assert.equal(scan('each'),'accepted');
+ assert.equal(cmd(']'),'closed');
+ assert.equal(scan('each'),'accepted'); // loose
+ assert.equal(scan('case'),'accepted');
+ assert.equal(scan('case','OTHER'),'accepted');
+ assert.deepEqual(count(),{open:0,full:1,grouped:1});
+ const snapshot=work.completionSnapshot('outbound',group,'B');
+ assert.deepEqual(snapshot.map(event=>event.innerBox),[1,1,undefined,undefined]);
+ assert.equal(work.reviseCaseUnits(group,'B',snapshot.at(-1).id,5),true);
+ assert.deepEqual(count(),{open:0,full:1,grouped:1});
+ const restored=createCartonWork();restored.connect('outbound','demo',index);
+ const record=encodeInspectionCompletion('key',{id:'completion',revision:'test',completedAt:'2026-01-01T00:00:00Z',outcome:'difference',events:work.completionSnapshot('outbound',group,'B')});
+ const decoded=decodeInspectionCompletion(record,'outbound');
+ assert.equal(decoded.status,'ready');
+ assert.equal(decodeInspectionCompletion({...record,events:[{...record.events[0],innerBox:0}]},'outbound').status,'unsupported');
+ assert.equal(restored.restoreCompletion('outbound',group,'B',decoded.completion.events),true);
+ assert.deepEqual(restored.innerBoxCounts(group,'B'),count());
+ assert.equal(restored.rows('outbound',group,'B')[0].actual,8);
+ for(let i=0;i<4;i++)assert.equal(work.undo('outbound',group,'B'),true);
+ assert.deepEqual(count(),{open:0,full:0,grouped:0});
+ assert.deepEqual(work.innerBoxCounts(group,'OTHER'),{open:0,full:1,grouped:0});
+});

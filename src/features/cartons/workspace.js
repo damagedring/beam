@@ -460,7 +460,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   root.dataset.persistence=verifying?'reading':saving?'saving':issue||'idle';
   for(const id of ['cartonScan','cartonAdd'])$(id).disabled=!allowed||locked()||verifying||saving;
   $('cartonUndo').disabled=!allowed||locked()||!last||!!pendingCase||verifying||saving;
-  $('cartonFinish').disabled=!allowed||locked()||!last||!!pendingCase||verifying||saving||issue==='stale';
+  $('cartonFinish').disabled=!allowed||locked()||!last||!!pendingCase||(outbound&&!!work.innerBoxCounts(group,box).open)||verifying||saving||issue==='stale';
   renderScanMode(outbound);
 
   $('cartonLabelTrigger').hidden=mode==='inventory';$('cartonReport').hidden=mode==='inventory';
@@ -501,17 +501,18 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  function renderCartonHistory(recent){
   const history=$('cartonHistory');
   history.innerHTML=renderActivity(recent);
-  if(mode!=='outbound'||$('cartonScan').disabled)return;
+  if(mode!=='outbound')return;
   const rows=history.querySelectorAll('tbody tr.sheet-row');
   for(const [i,event] of recent.entries()){
-   if(event.unit!=='case')continue;
+   if(event.innerBox!==undefined)rows[i]?.querySelector('.sheet-name')?.append(make('small',l('작은 박스 ','Inner box ')+innerNumber(event.innerBox),{className:'original-input'}));
+   if(event.unit!=='case'||$('cartonScan').disabled)continue;
    const cell=rows[i]?.querySelector('.sheet-qty');
    if(!cell)continue;
    const button=make('button',l('수정','Edit'),{type:'button',className:'case-edit',ariaLabel:l('박스당 수량 수정','Edit units per case')+' · '+event.sku});
    button.onclick=()=>editCaseHistory(cell,event);
    cell.append(button);
   }
-  if(pendingCase){
+  if(pendingCase&&!$('cartonScan').disabled){
    const row=make('tr',null,{className:'case-pending'});
    const label=make('td',pendingCase.item.name+' · '+(pendingCase.item.sku||pendingCase.value),{colSpan:2});
    const cell=make('td',null,{colSpan:3});
@@ -560,13 +561,16 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(cancel){cancel.onclick=()=>close(true);cell.append(cancel);}
   $('cartonHistoryPanel').open=true;input.focus();input.select();
  }
+ const innerNumber=number=>String(number).padStart(2,'0');
  function renderScanMode(outbound){
   const {editable}=outbound?cartonCaseOptions(group,box):{editable:false};
   const last=outbound?work.latest(mode,group,box):null,lastUnits=scanUnit==='case'&&last?.unit==='case'?last.qty:null;
-  const scanner=$('cartonScan');
+  const scanner=$('cartonScan'),inner=outbound?work.innerBoxCounts(group,box):{open:0,full:0,grouped:0};
+  const total=inner.full+inner.grouped;
+  $('cartonInnerBoxCount').textContent=outbound?(l('작은 박스 '+total+'개 · FULL '+inner.full+' + 낱개 묶음 '+inner.grouped,'Inner boxes '+total+' · Full '+inner.full+' + grouped '+inner.grouped)+(inner.open?l(' · '+innerNumber(inner.open)+' 열림 · ]로 닫기',' · '+innerNumber(inner.open)+' open · scan ] to close'):'')):'';
   $('cartonScanModes').hidden=!outbound;
   $('cartonScanEach').disabled=scanner.disabled||!!pendingCase;
-  $('cartonScanCase').disabled=scanner.disabled||!editable||!!pendingCase;
+  $('cartonScanCase').disabled=scanner.disabled||!editable||!!pendingCase||!!inner.open;
   $('cartonScanEach').setAttribute('aria-pressed',String(scanUnit==='each'));
   $('cartonScanCase').setAttribute('aria-pressed',String(scanUnit==='case'));
   const unavailable=combinedStatus.get(mode)==='preserved'?
@@ -582,6 +586,15 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   const code=codeKey(value);
   if(!code)return;
   if(pendingCase){warn(l('최근 입력에서 대기 중인 스캔의 수량을 먼저 입력하세요.','Enter the pending scan quantity in Recent inputs first.'));return;}
+  if(mode==='outbound'&&(code==='['||code===']')){
+   $('cartonScan').value='';
+   if(scanUnit!=='each'){warn(l('작은 박스는 낱개 모드에서 열고 닫아요.','Open or close inner boxes in Each mode.'));return;}
+   const state=work.innerBoxCommand(group,box,code);
+   render();
+   warn(state==='already-open'?l('이미 열려 있어요. ]로 먼저 닫아 주세요.','An inner box is already open. Scan ] to close it.'):
+    state==='not-open'?l('열린 작은 박스가 없어요. [로 열 수 있어요.','No inner box is open. Scan [ to open one.'):'');
+   return;
+  }
   const result=work.scan(mode,group,box,value,undefined,scanUnit);
   if(scanUnit==='case'&&(result==='case-size'||result==='wrong-unit')){
    const item=matchCartonScan(group,box,code,0,'case',1);

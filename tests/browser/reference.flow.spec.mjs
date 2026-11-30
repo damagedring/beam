@@ -473,6 +473,29 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await expect(count).toContainText('정상 8 / 전체 예정 8');
   await expect(page.locator('#cartonLastDetail')).toContainText('FULL +4 EA');
   await expect(history.locator('[data-result]')).toHaveCount(2);
+  const boxCount=page.locator('#cartonInnerBoxCount'),each=page.locator('#cartonScanEach');
+  await expect(boxCount).toContainText('작은 박스 2개 · FULL 2 + 낱개 묶음 0');
+  await each.click();
+  await enterScan(scan,'[');
+  await expect(boxCount).toContainText('01 열림');
+  await expect(full).toBeDisabled();
+  await expect(page.locator('#cartonFinish')).toBeDisabled();
+  await enterScan(scan,'[');
+  await expect(page.locator('#cartonFeedback')).toContainText('이미 열려');
+  await enterScan(scan,'SKU-B-CODE');
+  await expect(history).toContainText('작은 박스 01');
+  await enterScan(scan,']');
+  await expect(boxCount).toHaveText('작은 박스 3개 · FULL 2 + 낱개 묶음 1');
+  await expect(count).toContainText('정상 8 + 초과 1 / 전체 예정 8');
+  await enterScan(scan,'SKU-B-CODE');
+  await expect(boxCount).toHaveText('작은 박스 3개 · FULL 2 + 낱개 묶음 1');
+  await page.locator('#cartonUndo').click();
+  await page.locator('#cartonUndo').click();
+  await expect(boxCount).toHaveText('작은 박스 2개 · FULL 2 + 낱개 묶음 0');
+  await enterScan(scan,'[');
+  await expect(boxCount).toContainText('02 열림');
+  await enterScan(scan,']');
+  await expect(boxCount).toHaveText('작은 박스 2개 · FULL 2 + 낱개 묶음 0');
 
 });
 

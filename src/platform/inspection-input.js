@@ -3,7 +3,7 @@ import { createScannerBurst } from '../domain/scanner-input.js';
 const editable = 'input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role=textbox]';
 
 export function createInspectionInput(doc, browser) {
-  const returns = createScannerBurst(), carton = createScannerBurst();
+  const returns = createScannerBurst(), carton = createScannerBurst({ commands: ['[', ']'] });
   const lifecycle = new AbortController(), { signal } = lifecycle;
   const dialogOpen = () => !!doc.querySelector('dialog[open]');
   const modified = event => event.ctrlKey || event.altKey || event.metaKey || event.repeat;

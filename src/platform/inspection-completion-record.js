@@ -4,7 +4,7 @@
 /** @typedef {{workspaceId: string, workflow: InspectionWorkflow, referenceId: string, workbookId: string}} InspectionReference */
 /** @typedef {InspectionReference & {runId: string, generation: string, legacy: boolean}} InspectionRun */
 /** @typedef {InspectionRun & {groupId: string, box: string | null}} InspectionScope */
-/** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case', caseUnitsOverride?: number}} InspectionEvent */
+/** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case', caseUnitsOverride?: number, innerBox?: number}} InspectionEvent */
 /** @typedef {{covered: number, excess: number, unverified: number}} InspectionProgress */
 /** @typedef {{id: string, revision: string, completedAt: string, outcome: 'matched' | 'difference', events: InspectionEvent[]}} InspectionCompletion */
 /** @typedef {InspectionCompletion & {schemaVersion: 2, key: string, status: 'complete'}} CompletionRecord */
@@ -17,6 +17,8 @@
 export const defaultInspectionWorkspace = '43fb3e9a-d22f-4d47-a697-975c28a30ff4';
 export const completionSchemaVersion = 2;
 export const maxCompletionEvents = 200000;
+/** @param {unknown} value @returns {value is number} */
+export const validInnerBox = value => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= maxCompletionEvents;
 export const completionRetentionMs = 30 * 86_400_000;
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
@@ -64,7 +66,9 @@ export function decodeInspectionCompletion(raw, workflow, legacyPrefix) {
     ids.add(id);
     const units=entry.caseUnitsOverride;
     if (units !== undefined && (legacy || unit !== 'case' || typeof units !== 'number' || !Number.isSafeInteger(units) || units < 1)) return { status: 'unsupported' };
-    events.push({ id, value: entry.value, at: entry.at, unit, ...(units === undefined ? {} : {caseUnitsOverride:units}) });
+    const innerBox=entry.innerBox;
+    if (innerBox !== undefined && (legacy || workflow !== 'outbound' || unit !== 'each' || !validInnerBox(innerBox))) return { status: 'unsupported' };
+    events.push({ id, value: entry.value, at: entry.at, unit, ...(units === undefined ? {} : {caseUnitsOverride:units}), ...(innerBox === undefined ? {} : {innerBox}) });
   }
   return {
     status: 'ready',
