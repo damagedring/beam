@@ -295,5 +295,7 @@ test('case editor does not guess between numeric labels and quantities or overla
  assert.deepEqual(splitCaseEditorScan(group,'B','499CASE123'),{rescan:true});
  assert.deepEqual(splitCaseEditorScan(group,'B','4CASE123'),{code:'CASE123',quantity:'4'});
  assert.equal(splitCaseEditorScan(group,'B','10'),null);
+ assert.deepEqual(splitCaseEditorScan(group,'B','4P1'),{code:'P1',quantity:'4'});
+ assert.deepEqual(splitCaseEditorScan(group,'B','4S1'),{code:'S1',quantity:'4'});
  assert.equal(splitCaseEditorScan(group,'B','4UNKNOWN'),null);
 });

@@ -383,9 +383,12 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await units.fill('0');
   await expect(units).toHaveAttribute('aria-invalid','true');
   await expect(full).toBeDisabled();
+  await expect(page.locator('#cartonCaseUnitsApply')).toHaveCount(0);
+  await enterScan(scan,'CASE-5');
+  await expect(count).toContainText('정상 0 / 전체 예정 10');
   await units.fill('4');
   await expect(full).toBeEnabled();
-  await units.press('Enter');
+  await scan.click();
   await expect(full).toHaveAttribute('aria-pressed','true');
   await expect(scan).toBeFocused();
   await enterScan(scan,'0001234567890');
@@ -474,10 +477,13 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   // A different item must not silently inherit the first item's override.
   await enterScan(scan,'SKU-B-CODE');
   await expect(count).toContainText('정상 4 / 전체 예정 8');
-  await page.locator('#cartonCaseUnitsApply').click();
+  await units.fill('');
+  await units.fill('4');
+  await scan.click();
   await enterScan(scan,'SKU-B-CODE');
   await expect(count).toContainText('정상 8 / 전체 예정 8');
   await expect(page.locator('#cartonLastDetail')).toContainText('FULL +4 EA');
+  await expect(page.locator('#cartonHistory [data-result]')).toHaveCount(2);
 
 });
 

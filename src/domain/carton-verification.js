@@ -167,18 +167,19 @@ function usableCase(box,code,index){
  const row=index.cases.get(code);
  return row&&code!==box&&!index.barcodes.has(code)&&!index.skus.has(code)&&index.barcodes.get(row.barcode)!==null?row:null;
 }
-// A known nonnumeric case label appended to a quantity is a scan, not a quantity edit.
+// Recover only an unambiguous barcode or SKU appended to a checked quantity.
 export function splitCaseEditorScan(group,box,entry){
  const rows=group?.boxes.get(box);
  if(!rows||!entry)return null;
  const index=scopeIndex(rows);
  let split=null;
- for(const code of index.cases.keys()){
-  if(!entry.endsWith(code)||!usableCase(box,code,index))continue;
+ for(const code of new Set([...index.cases.keys(),...index.barcodes.keys(),...index.skus.keys(),box].filter(Boolean))){
+  if(!entry.endsWith(code))continue;
   const quantity=entry.slice(0,-code.length);
   if(quantity&&!cartonCaseUnitCount(quantity))continue;
   if(split)return {rescan:true};
-  split=/^[0-9]+$/u.test(code)?{rescan:true}:{code,quantity};
+  const manual=quantity&&code!==box&&!index.cases.has(code)&&(index.barcodes.has(code)?index.barcodes.get(code):index.skus.get(code));
+  split=(usableCase(box,code,index)||manual)&&!/^[0-9]+$/u.test(code)?{code,quantity}:{rescan:true};
  }
  return split;
 }
