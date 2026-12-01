@@ -65,8 +65,13 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
   return result({id:'SYNTHETIC-1',parents:saved.metadata.parents});
  });
  const settings=async()=>{
-  await page.locator('#fileMenuButton').click();
-  await page.locator('#beamDriveExport').click();
+  if(!await page.locator('#dataDialog').isVisible()){
+   await page.locator('#fileMenuButton').click();
+   await expect(page.locator('#fileMenuPanel #beamDriveExport')).toHaveCount(0);
+   await page.locator('#dataLauncher').click();
+  }
+  await expect(page.locator('#beamCloudDriveSettings')).toBeVisible();
+  await page.locator('#dataDialog #beamDriveExport').click();
  };
  const finishReturns=async()=>{
   for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
@@ -100,6 +105,9 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
  expect(popup.isClosed()).toBe(false);
  expect(page.url()).toBe(app+'/');
  await expect(page.locator('#beamDriveAutosave')).toHaveAttribute('aria-checked','true');
+ await expect(page.locator('#beamCloudGoogleConnection')).toHaveText('연결됨');
+ await expect(page.locator('#beamCloudGoogleSync')).toHaveText('아직 동기화하지 않았어요.');
+ await page.locator('#dataClose').click();
  await finishReturns();
  await expect.poll(()=>uploads.length).toBe(1);
  await expect(page.locator('#beamDriveResult')).toHaveAttribute('href','https://drive.google.com/open?id=SYNTHETIC-1');
@@ -107,6 +115,13 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
  expect(saved.metadata.name).toBe('검수 이력.json');
  expect(saved.metadata.parents).toEqual([shared?'SHARED-FOLDER':'ROOT']);
  expect(JSON.stringify(uploads[0])).not.toContain('Fictional store');
+ await settings();
+ await expect(page.locator('#beamCloudGoogleSync')).toHaveText('동기화 완료');
+ await page.locator('#beamDriveProceed').click();
+ await expect(page.locator('#beamCloudGoogleSync')).toHaveText('Drive에서 저장된 이력을 확인했어요.');
+ expect(uploads).toHaveLength(1);
+ await page.locator('#beamDriveDismiss').click();
+ await page.locator('#dataClose').click();
  await page.locator('#beamHomeBack').click();
  await loadCartons(page,'Outbound');
  await chooseOutboundCarton(page,'OUT-1','BOX-1');
@@ -121,6 +136,7 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
  await expect(page.locator('#beamDriveSyncNote')).toHaveText('동기화 완료');
  expect(uploads).toHaveLength(2);
  await page.locator('#beamDriveDismiss').click();
+ await page.locator('#dataClose').click();
  await page.locator('#beamHomeBack').click();
  await loadCartons(page,'Inventory');
  await chooseCarton(page,'BOX-1');

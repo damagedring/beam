@@ -8,6 +8,8 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
   const value=trigger.dataset.exportOrigin,url=new URL(value);
   if(url.origin===value&&url.protocol==='https:'&&url.origin!==location.origin&&location.protocol==='https:')origin=url.origin;
  }catch{}
+ const cloud=$('beamCloudGoogle'),cloudConnection=$('beamCloudGoogleConnection'),cloudSync=$('beamCloudGoogleSync');
+ if(origin){cloud.hidden=false;$('beamCloudDriveSettings').hidden=false;}
  const report=(ko,en)=>{status.textContent=beamL(ko,en);status.parentElement.hidden=false;};
  const sync=$('beamDriveAutosave'),syncNote=$('beamDriveSyncNote');
  const canSync=!!origin&&trigger.dataset.autosave==='1';
@@ -20,6 +22,10 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
   if(button.dataset){button.dataset.ko=ko;button.dataset.en=en;}
  }
  function syncControls(){
+  if(!origin)return;
+  cloudConnection.textContent=session?.authorized?beamL('연결됨','Connected'):session?beamL('연결 중…','Connecting…'):canSync?beamL('연결되지 않음','Not connected'):beamL('수동 저장만 지원','Manual export only');
+  cloudSync.hidden=!session?.authorized;
+  cloudSync.textContent=session?.authorized?(session.notice??beamL('아직 동기화하지 않았어요.','Not synced yet.')):'';
   if(!canSync)return;
   const active=session,authorized=!!active?.authorized,live=!!active?.auto&&authorized;
   syncOptions.hidden=false;manualNote.hidden=true;
@@ -40,9 +46,9 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
   syncNote.textContent=active?.notice??(authorized?beamL('연결 후 완료한 검수만 동기화해요.','Only inspections completed after connecting are synced.'):'');
  }
  dismiss.onclick=()=>consent.close();
- consent.addEventListener('close',()=>$('fileMenuButton').focus({preventScroll:true}));
+ consent.addEventListener('close',()=>($('dataDialog').open?trigger:$('fileMenuButton')).focus({preventScroll:true}));
  trigger.onclick=()=>{
-  closeFileMenu(true);if(trigger.disabled)return;
+  closeFileMenu(false);if(trigger.disabled)return;
   if(canSync)syncControls();
   else{
    connect.disabled=!origin;proceed.disabled=!origin||!getState().data.raw.length;
@@ -91,7 +97,7 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
    if(active.queue.length>=100||active.bytes+text.length>50_000_000)throw Error('queue-full');
    const job=crypto.randomUUID().replaceAll('-','');
    active.queue.push({type:'beam-drive/log',nonce:active.nonce,job,text});active.bytes+=text.length;
-   if(!active.auto||active.paused)syncNotice(active,'동기화 대기 중인 검수 이력이 있어요.','Inspection history is waiting to sync.',false);
+   if(!active.job&&!active.paused&&!active.auto)syncNotice(active,'동기화 대기 중인 검수 이력이 있어요.','Inspection history is waiting to sync.',false);
    pump(active);
   }catch{syncNotice(active,'새 검수 이력을 동기화 대기열에 추가하지 못했어요. 브라우저의 검수 기록은 그대로예요.','Could not queue this inspection. Browser records are unchanged.');}
  }
@@ -139,11 +145,15 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
       active.authorized=true;active.name=message.name;active.folder=message.folder;clearTimeout(timer);syncControls();
       report('접근 허용 완료. 완료한 검수는 Drive 파일 하나에 모여요.','Access granted. Completed inspections sync to one Drive file.');
      }else if(type==='beam-drive/log-saved'&&active.job&&active.job===message.job&&(id===null||typeof id==='string'&&/^[A-Za-z0-9_-]{1,180}$/.test(id))){
-      if(active.queue[0]?.job===active.job)active.bytes-=active.queue.shift().text.length;
+      const completed=active.queue[0]?.job===active.job;
+      if(completed)active.bytes-=active.queue.shift().text.length;
       clearTimeout(active.deadline);active.job=null;active.id=id;
       if(id){link.href='https://drive.google.com/open?id='+encodeURIComponent(id);link.hidden=false;}
       if(!active.queue.length)active.manual=false;
-      syncNotice(active,id?'동기화 완료':'동기화할 새 검수 이력이 없어요.',id?'Sync complete':'No new inspection history to sync.');
+      if(active.queue.length&&!active.auto&&!active.manual)syncNotice(active,'동기화 대기 중인 검수 이력이 있어요.','Inspection history is waiting to sync.');
+      else if(id&&completed)syncNotice(active,'동기화 완료','Sync complete');
+      else if(id)syncNotice(active,'Drive에서 저장된 이력을 확인했어요.','Verified saved history in Drive.');
+      else syncNotice(active,'동기화할 새 검수 이력이 없어요.','No new inspection history to sync.');
       pump(active);
      }else if(type==='beam-drive/sync-paused'&&active.job&&active.job===message.job){
       clearTimeout(active.deadline);active.job=null;active.paused=true;active.manual=false;
@@ -199,5 +209,6 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
   window.addEventListener('message',accept);
   window.addEventListener('pagehide',unload,{once:true});
  };
+ syncControls();
  return {queueCompletion};
 }

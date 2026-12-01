@@ -10,11 +10,12 @@ export function attachOneDriveExport({ $, getState, beamL, closeFileMenu, prepar
   if(u.protocol!=='https:'||u.origin!==trigger.dataset.oneDriveOrigin||u.origin===location.origin||location.protocol!=='https:')return {queueCompletion(){}};
   origin=u.origin;
  }catch{return {queueCompletion(){}};}
- trigger.hidden=false;
+ trigger.hidden=false;$('beamCloudOneDrive').hidden=false;$('beamCloudDriveSettings').hidden=false;
+ $('beamCloudOneDriveConnection').textContent=beamL('수동 저장만 지원','Manual export only');
  const report=(ko,en)=>{status.textContent=beamL(ko,en);status.parentElement.hidden=false;};
  if(trigger.dataset.autosave==='1')return attachSync({$,trigger,origin,beamL,report,closeFileMenu,environment});
  trigger.onclick=()=>{
-  closeFileMenu(true);if(trigger.disabled)return;
+  closeFileMenu(false);if(trigger.disabled)return;
   if(!getState().data.raw.length){report('기준 자료를 먼저 연결하세요.','Load reference data first.');return;}
   if(!crypto?.getRandomValues||typeof MessageChannel!=='function'){report('분리된 저장 창을 지원하지 않는 브라우저예요.','This browser cannot open the isolated export channel.');return;}
   const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
@@ -74,6 +75,7 @@ function attachSync({$,trigger,origin,beamL,report,closeFileMenu,environment}){
  const {window,crypto,MessageChannel,setTimeout,clearTimeout,setInterval,clearInterval}=environment;
  const type='beam-onedrive/',dialog=$('beamOneDriveSyncDialog'),status=$('beamOneDriveSyncStatus');
  const target=$('beamOneDriveTarget'),connect=$('beamOneDriveConnect'),sync=$('beamOneDriveSyncNow'),toggle=$('beamOneDriveAuto');
+ const cloudConnection=$('beamCloudOneDriveConnection'),cloudSync=$('beamCloudOneDriveSync');
  const switchText=(node,ko,en)=>{node.textContent=beamL(ko,en);node.dataset.ko=ko;node.dataset.en=en;};
  let active=null;
  trigger.querySelector?.('span')&&switchText(trigger.querySelector('span'),'OneDrive 설정','OneDrive settings');
@@ -82,6 +84,9 @@ function attachSync({$,trigger,origin,beamL,report,closeFileMenu,environment}){
  trigger.setAttribute('aria-controls',dialog.id);
  function update(){
   const connected=!!active?.label,on=connected&&active.auto;
+  cloudConnection.textContent=connected?beamL('연결됨','Connected'):active?beamL('연결 중…','Connecting…'):beamL('연결되지 않음','Not connected');
+  cloudSync.hidden=!connected;
+  cloudSync.textContent=connected?(active.notice??beamL('아직 동기화하지 않았어요.','Not synced yet.')):'';
   toggle.disabled=!connected;toggle.setAttribute('aria-checked',String(on));
   $('beamOneDriveAutoState').textContent=on?'ON':'OFF';
   connect.disabled=!!active&&!connected;
@@ -93,7 +98,7 @@ function attachSync({$,trigger,origin,beamL,report,closeFileMenu,environment}){
   if(connected)switchText(connect,'연결 끊기','Disconnect');
   else switchText(connect,'OneDrive 연결','Connect OneDrive');
  }
- function say(ko,en,also=false){status.textContent=beamL(ko,en);if(also)report(ko,en);}
+ function say(ko,en,also=false){status.textContent=beamL(ko,en);if(active){active.notice=status.textContent;update();}if(also)report(ko,en);}
  function finish(job,send=false){
   if(active!==job)return;
   active=null;clearInterval(job.watch);clearTimeout(job.deadline);clearTimeout(job.writing);
@@ -120,11 +125,14 @@ function attachSync({$,trigger,origin,beamL,report,closeFileMenu,environment}){
  function response(job,{data}){
   if(active!==job||data?.nonce!==job.nonce)return;
   if(data.type===type+'sync-ready'&&!job.label&&typeof data.label==='string'&&data.label.length<=400){
-   job.label=data.label;clearTimeout(job.deadline);update();say('연결 후 완료한 검수만 동기화해요.','Only inspections completed after connecting will sync.',true);
+   job.label=data.label;clearTimeout(job.deadline);update();report('연결 후 완료한 검수만 동기화해요.','Only inspections completed after connecting will sync.');
   }else if(data.type===type+'synced'&&job.current?.job===data.job&&typeof data.hasFile==='boolean'){
-   if(job.queue[0]===job.current)job.bytes-=job.queue.shift().text.length;
+   const completed=job.queue[0]===job.current;
+   if(completed)job.bytes-=job.queue.shift().text.length;
    clearTimeout(job.writing);job.current=null;if(!job.queue.length)job.manual=false;update();
-   if(data.hasFile)say('동기화 완료','Sync complete',true);
+   if(job.queue.length&&!job.auto&&!job.manual)say('동기화 대기 중인 검수 이력이 있어요.','Inspection history is waiting to sync.',true);
+   else if(data.hasFile&&completed)say('동기화 완료','Sync complete',true);
+   else if(data.hasFile)say('OneDrive에서 저장된 이력을 확인했어요.','Verified saved history in OneDrive.',true);
    else say('동기화할 새 검수 이력이 없어요.','No new inspection history to sync.',true);
    pump(job);
   }else if(data.type===type+'paused'&&job.current?.job===data.job){
@@ -138,9 +146,9 @@ function attachSync({$,trigger,origin,beamL,report,closeFileMenu,environment}){
    say(...(Object.hasOwn(reason,data.reason)?reason[data.reason]:['동기화를 확인하지 못했어요. 연결을 확인하고 지금 동기화를 눌러 주세요.','Could not confirm sync. Check your connection and select Sync now.']),true);
   }else if([type+'failed',type+'cancel',type+'expired',type+'uncertain'].includes(data.type))lost(job);
  }
- trigger.onclick=()=>{closeFileMenu(true);update();dialog.showModal();$('beamOneDriveDismiss').focus({preventScroll:true});};
+ trigger.onclick=()=>{closeFileMenu(false);update();dialog.showModal();$('beamOneDriveDismiss').focus({preventScroll:true});};
  $('beamOneDriveDismiss').onclick=()=>dialog.close();
- dialog.addEventListener('close',()=>$('fileMenuButton').focus({preventScroll:true}));
+ dialog.addEventListener('close',()=>($('dataDialog').open?trigger:$('fileMenuButton')).focus({preventScroll:true}));
  connect.onclick=()=>{
   if(active){lost(active,true);return;}
   if(!crypto?.getRandomValues||!crypto.randomUUID||typeof MessageChannel!=='function'){
@@ -174,13 +182,14 @@ function attachSync({$,trigger,origin,beamL,report,closeFileMenu,environment}){
   if(active.queue.length)pump(active);
   else post(active,{job:crypto.randomUUID().replaceAll('-',''),text:''});
  };
+ update();
  return {queueCompletion(makeLog){
   if(!active?.label)return;
   try{
    const text=JSON.stringify(makeLog());
    if(active.queue.length>=100||typeof text!=='string'||active.bytes+text.length>50_000_000)throw Error('queue-limit');
    active.queue.push({job:crypto.randomUUID().replaceAll('-',''),text});active.bytes+=text.length;
-   if(!active.auto||active.paused)say('동기화 대기 중인 검수 이력이 있어요.','Inspection history is waiting to sync.');
+   if(!active.current&&!active.paused&&!active.auto)say('동기화 대기 중인 검수 이력이 있어요.','Inspection history is waiting to sync.');
    pump(active);
   }catch{say('검수 이력을 동기화 대기열에 추가하지 못했어요.','Could not queue this inspection for sync.',true);}
  }};

@@ -55,7 +55,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
   puts.push({url:req.url(),method,origin:req.headers().origin});
   return result(item(),method==='create'?201:200);
  });
- const settings=async()=>{await page.locator('#fileMenuButton').click();await page.locator('#beamOneDriveExport').click();};
+ const settings=async()=>{await page.locator('#fileMenuButton').click();await page.locator('#dataLauncher').click();await page.locator('#beamOneDriveExport').click();};
  await page.goto(app);
  await returnsInspection(page,{singleOrder:true});
  await settings();
@@ -68,6 +68,9 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  await expect(page.locator('#beamOneDriveConnection')).toHaveText('접근 허용 완료');
  await expect(page.locator('#beamOneDriveAuto')).toHaveAttribute('aria-checked','true');
  await page.locator('#beamOneDriveDismiss').click();
+ await expect(page.locator('#beamCloudOneDriveConnection')).toHaveText('연결됨');
+ await expect(page.locator('#beamCloudOneDriveSync')).toHaveText('아직 동기화하지 않았어요.');
+ await page.locator('#dataClose').click();
  for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
  await page.locator('#confirmInspection').click();
  await expect.poll(()=>puts.length).toBe(1);
@@ -80,9 +83,11 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  await page.locator('#beamOneDriveAuto').click();
  await expect(page.locator('#beamOneDriveAutoState')).toHaveText('OFF');
  await page.locator('#beamOneDriveDismiss').click();
+ await page.locator('#dataClose').click();
  for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
  await page.locator('#cartonFinish').click();
  await settings();
+ await expect(page.locator('#beamCloudOneDriveSync')).toHaveText('동기화 대기 중인 검수 이력이 있어요.');
  await expect(page.locator('#beamOneDriveSyncStatus')).toHaveText('동기화 대기 중인 검수 이력이 있어요.');
  expect(puts.length).toBe(1);
  await page.locator('#beamOneDriveSyncNow').click();
@@ -91,6 +96,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  expect(history.inspections[1].log).toMatchObject({workflow:'outbound',order:'OUT-1',carton:'BOX-1'});
  await page.locator('#beamOneDriveAuto').click();
  await page.locator('#beamOneDriveDismiss').click();
+ await page.locator('#dataClose').click();
  await page.locator('#beamHomeBack').click();
  await loadCartons(page,'Inventory');
  await chooseCarton(page,'BOX-1');

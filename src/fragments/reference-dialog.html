@@ -19,6 +19,31 @@
 </label>
 </div>
 
+<div id="beamCloudDriveSettings" hidden>
+<div class="data-groups">
+<section aria-labelledby="beamCloudDriveTitle">
+<h3 id="beamCloudDriveTitle" data-ko="클라우드 드라이브" data-en="Cloud drives">클라우드 드라이브</h3>
+<p class="small" data-ko="자동 동기화는 완료한 검수만 보내요. 기준 데이터는 이 브라우저에 남아요." data-en="Auto-sync sends only completed inspections. Reference data stays in this browser.">자동 동기화는 완료한 검수만 보내요. 기준 데이터는 이 브라우저에 남아요.</p>
+<div id="beamCloudGoogle" hidden>
+<div class="data-row">
+<div><strong>Google Drive</strong><div role="status"><div class="small" id="beamCloudGoogleConnection"></div><div class="small" id="beamCloudGoogleSync" hidden></div></div></div>
+<button id="beamDriveExport" type="button" data-export-origin="" aria-haspopup="dialog" aria-controls="beamDriveConsent" aria-describedby="beamCloudGoogleConnection beamCloudGoogleSync" aria-label="Google Drive 설정" title="Google Drive 설정">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-settings"/></svg>
+</button>
+</div>
+</div>
+<div id="beamCloudOneDrive" hidden>
+<div class="data-row">
+<div><strong>OneDrive</strong><div role="status"><div class="small" id="beamCloudOneDriveConnection"></div><div class="small" id="beamCloudOneDriveSync" hidden></div></div></div>
+<button id="beamOneDriveExport" type="button" data-one-drive-origin="" hidden aria-describedby="beamCloudOneDriveConnection beamCloudOneDriveSync" aria-label="OneDrive에 검수 기록 저장" title="OneDrive 설정">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-settings"/></svg>
+</button>
+</div>
+</div>
+</section>
+</div>
+</div>
+
 <label class="beam-scan-sound"><input id="scanSound" type="checkbox"> <span id="scanSoundLabel" data-ko="스캔 결과 소리" data-en="Scan sounds">스캔 결과 소리</span></label>
 <details class="data-disclosure" id="dataProfileDetails">
 <summary>

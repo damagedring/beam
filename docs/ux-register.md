@@ -56,6 +56,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | UX-42 | Unsaved changes expose the Save changes action inside the work sidebar, not in the header. Saving clears the action and keeps the active inspection usable. |
 | UX-43 | In the configured Google Drive preview, choose a filename and My Drive or a writable folder. Access granted does not upload old work. Newly completed inspections use one history file in that destination; Sync now can retry pending records and Auto-sync can be switched off without changing local records. |
 | UX-44 | In an explicitly configured OneDrive sync build, confirm the named account and folder before a new completed inspection can be added to the same history file. Auto-sync can be turned off without closing the connection; Sync now sends pending completions. Disconnecting does not alter local inspections. |
+| UX-45 | Configured cloud providers appear in Reference Data, separately from the browser-local workbook importer. A provider's connection status does not imply a completed sync. Its separate sync line shows pending, active, completed, or unconfirmed work based on the current session. |
 
 ## Print and performance
 
