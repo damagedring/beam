@@ -1,4 +1,4 @@
-import { bindFolderSwipes, phoneFolderReel } from '../../components/folder-reel/touch.js';
+import { bindFolderSwipes, bindReceiptPaging, phoneFolderReel } from '../../components/folder-reel/touch.js';
 
 export function attachReturnsSearch({
  $, document, window, performance, beam, beamL, getState, getLanguage, isImportBusy,
@@ -560,10 +560,8 @@ $('beamFolderReceiptMore').onclick=beamAppendReceiptItems;
 $('beamFolderReceiptClose').onclick=()=>$('beamFolderReceiptDialog').close();
 $('beamFolderReceiptPrev').onclick=()=>beamStepFolderReceipt(-1);
 $('beamFolderReceiptNext').onclick=()=>beamStepFolderReceipt(1);
-$('beamFolderReceiptDialog').addEventListener('keydown',e=>{
- if(e.defaultPrevented||e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
- const step=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;
- if(step&&beamStepFolderReceipt(step))e.preventDefault();
+bindReceiptPaging($('beamFolderReceiptDialog'),$('beamFolderReceiptScroll'),{
+ window,canPage:()=>!isImportBusy()&&(beamLongReceipt?.group.ids.length??0)>1,step:beamStepFolderReceipt
 });
 $('beamFolderReceiptDialog').onclose=()=>{
  const viewed=beamLongReceipt;

@@ -59,8 +59,24 @@ test.describe('UX-24 phone folder reel', () => {
 
   test('Returns keeps the existing expand affordance available to touch', async ({ beam: page }) => {
     await loadDemo(page);
+    const center=page.locator('#beamStage .beam-receipt[data-center=true]');
+    const side=page.locator('#beamStage .beam-receipt[data-distance="1"]').first();
+    await expect(center.locator('.beam-file-caption strong')).toBeVisible();
+    await expect(side.locator('.beam-file-caption')).toBeHidden();
     await page.locator('#beamFolderReceiptOpen').tap();
-    await expect(page.locator('#beamFolderReceiptDialog')).toBeVisible();
+    const dialog=page.locator('#beamFolderReceiptDialog');
+    const title=page.locator('#beamFolderReceiptTitle');
+    const first=await title.textContent(),folder=await page.locator('#beamFolderReceiptStore').textContent();
+    await expect(dialog).toBeVisible();
+    await touchReel(page,page.locator('#beamFolderReceiptScroll'),-90,2,true);
+    await expect(title).toHaveText(first);
+    await touchReel(page,page.locator('#beamFolderReceiptScroll'),-90,2);
+    await expect(title).not.toHaveText(first);
+    await expect(page.locator('#beamFolderReceiptStore')).toHaveText(folder);
+    await expect(dialog.locator('.outbound-carton')).toHaveCount(0);
+    await dialog.getByRole('button',{name:'닫기'}).press('Enter');
+    await expect(center.locator('.beam-file-position')).toHaveText(/^2 \/ /);
+    await expect(page.locator('#beamFolderReceiptOpen')).toBeFocused();
   });
 
   test('Returns B2C: single-receipt folders cycle without vertical swipes opening the order', async ({ beam: page }) => {
@@ -78,6 +94,13 @@ test.describe('UX-24 phone folder reel', () => {
     await expect(page.locator('#beamSearch')).toHaveAttribute('data-pick-phase','search');
     await touchReel(page,card,-85,3);
     await expect(card).not.toHaveAttribute('data-id',initial);
+    await page.locator('#beamFolderReceiptOpen').press('Enter');
+    const dialog=page.locator('#beamFolderReceiptDialog'),title=page.locator('#beamFolderReceiptTitle');
+    const selected=await title.textContent();
+    await expect(dialog).toBeVisible();
+    await expect(page.locator('#beamFolderReceiptNav')).toBeHidden();
+    await touchReel(page,page.locator('#beamFolderReceiptScroll'),-85,1);
+    await expect(title).toHaveText(selected);
   });
 
   test('Outbound separates folder and receipt axes and keeps the inline carton receipts', async ({ beam: page }) => {
@@ -99,6 +122,21 @@ test.describe('UX-24 phone folder reel', () => {
     await touchReel(page,card,2,-80);
     await expect(count).toHaveText('2 / '+total);
     await expect(host.locator('.outbound-order-flyers')).toBeVisible();
+    await expect(card).toHaveAccessibleName(/2 \/ /);
+    await host.locator('.outbound-cartons-expand').nth(1).press('Enter');
+    const dialog=host.locator('.outbound-ticket-dialog');
+    const paper=dialog.locator('.outbound-ticket-scroll');
+    await expect(dialog).toBeVisible();
+    const title=dialog.getByRole('heading'),id=await title.textContent();
+    const stubs=dialog.locator('.outbound-carton');
+    await expect(stubs.first()).toBeVisible();
+    await touchReel(page,paper,-88,0);
+    await expect(title).not.toHaveText(id);
+    await expect(dialog.locator('.outbound-reel-position')).toHaveText('3 / '+total);
+    await expect(stubs.first()).toBeVisible();
+    await stubs.first().press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#cartonScan')).toBeVisible();
   });
 
   test('Inventory: up changes carton slip and does not change Location', async ({ beam: page }) => {
@@ -111,6 +149,14 @@ test.describe('UX-24 phone folder reel', () => {
     await expect(card).toHaveAttribute('data-folder-index','0');
     await touchReel(page,card,0,82);
     await expect(count).toHaveText('1 / 3');
+    const host=page.locator('#outboundReceiptHost');
+    await host.getByRole('button',{name:'영수증 펼쳐보기'}).press('Enter');
+    const dialog=host.locator('.outbound-ticket-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.outbound-carton')).toHaveCount(0);
+    await touchReel(page,dialog.locator('.outbound-ticket-scroll'),-86,0);
+    await expect(dialog.locator('.outbound-reel-position')).toHaveText('2 / 3');
+    await expect(dialog.locator('.outbound-carton')).toHaveCount(0);
   });
 });
 

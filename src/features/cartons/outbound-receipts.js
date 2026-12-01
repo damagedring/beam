@@ -1,4 +1,4 @@
-import { bindFolderSwipes } from '../../components/folder-reel/touch.js';
+import { bindFolderSwipes, bindReceiptPaging } from '../../components/folder-reel/touch.js';
 import { folderShellMarkup, placeFolderOnRibbon } from '../../components/folder-reel/view.js';
 import { createOutboundCartons } from './outbound-cartons.js';
 import { productIdentityMarkup } from '../../components/product-identity/view.js';
@@ -39,17 +39,18 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  const make=(tag,cls='',text='')=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text)x.textContent=text;return x;};
  const button=(text,action,cls='')=>{const b=make('button',cls,text);b.type='button';b.onclick=action;return b;};
  const stage=make('div','outbound-reel'),controls=make('div','outbound-reel-tools'),dialog=make('dialog','outbound-ticket-dialog');
- const title=make('h2','',l('출고 주문 영수증','Outbound order receipt'));title.id='outboundReceiptTitle';
+ const title=make('h2','',l('출고 주문 영수증','Outbound order receipt')),party=make('p','outbound-dialog-party'),heading=make('div');title.id='outboundReceiptTitle';
+ heading.append(party,title);
  const scroll=make('div','outbound-ticket-scroll'),footer=make('div','outbound-reel-tools');scroll.tabIndex=0;
  dialog.setAttribute('aria-labelledby',title.id);
  const close=button('×',()=>dialog.close());close.setAttribute('aria-label',l('닫기','Close'));
- const head=make('div','outbound-dialog-heading');head.append(title,close);dialog.append(head,scroll,footer);
+ const head=make('div','outbound-dialog-heading');head.append(heading,close);dialog.append(head,scroll,footer);
  const flyers=make('div','outbound-order-flyers'),flyerList=make('div','outbound-order-flyers-list');
  const flyerMore=button('',()=>{flyerLimit+=8;paintFlyers();},'outbound-flyers-more');
  flyerList.tabIndex=0;flyerList.setAttribute('role','region');
  flyers.append(flyerList,flyerMore);
  host.classList.add('outbound-receipt-picker');host.append(stage,controls,flyers,dialog);
- let flyerFolder=null,flyerLimit=8,flyerLanguage='',dialogLauncher=null;
+ let flyerFolder=null,flyerLimit=8,flyerLanguage='',dialogLauncher=null,dialogChoosing=false;
  const flyerViews=new Map();
 
  let inventory=false,dasView=false,folders=[],folderIndex=0,phase='folder',carton='',resultKey=null,gesture=null,suppressClick=0,wheelAt=-Infinity,wheelDistance=0,wheelCard=-1;
@@ -59,6 +60,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  const current=()=>folders[folderIndex];
  const goFocus=()=>stage.querySelector('[data-center=true]')?.focus({preventScroll:true});
  const labelFor=f=>f.label||f.orders.at(0).external||f.orders.at(0).id;
+ const receiptName=o=>inventory?[o.id,o.scope??l('Location 전체','Whole location')].join(' · '):o.external||o.id;
  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
  function move(el,keyframes){
   if(!reduced())el?.animate?.(keyframes,{duration:450,easing:'cubic-bezier(.28,.08,.22,1)'});
@@ -205,7 +207,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
     }else placeFolderOnRibbon(b,slot);
    }
    else b.append(ticket(entry,slot?3:8).card);
-   const aria=inFolder?labelFor(entry)+' · '+folderSummary(entry):inventory?[entry.id,entry.scope??l('Location 전체','Whole location')].join(' · '):[entry.external||entry.id,entry.id,l(`박스 ${entry.boxes.size}개`,`${entry.boxes.size} cartons`)].join(' · ');
+   const aria=inFolder?[labelFor(entry),folderSummary(entry),...(!slot?[receiptName(entry.orders.at(at(entry))),(at(entry)+1)+' / '+entry.orders.length]:[])].join(' · '):inventory?[entry.id,entry.scope??l('Location 전체','Whole location')].join(' · '):[entry.external||entry.id,entry.id,l(`박스 ${entry.boxes.size}개`,`${entry.boxes.size} cartons`)].join(' · ');
    b.setAttribute('aria-label',aria);b.setAttribute('aria-current',String(!slot));b.tabIndex=slot?-1:0;
    if(!existing)stage.append(b);
   }
@@ -229,22 +231,37 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  function renderDialog(step=0){
   const f=current();if(!f)return;
   const order=f.orders.at(at(f)),paper=ticket(order,100,{barcode:true});
-  title.textContent=inventory?[order.id,order.scope??l('Location 전체','Whole location')].join(' · '):order.external||order.id;
-  scroll.replaceChildren(paper.card);
-  if(paper.remaining)scroll.append(button(l('상품 더 보기','Show more items'),e=>{if(!paper.more()){e.currentTarget.remove();scroll.focus({preventScroll:true});}}));
+  title.textContent=receiptName(order);party.textContent=labelFor(f);party.hidden=party.textContent===title.textContent;
+  const hasStubs=!inventory&&Array.from(order.boxes.keys()).some(Boolean);
+  if(paper.remaining)paper.card.append(button(l('상품 더 보기','Show more items'),e=>{if(!paper.more()){e.currentTarget.remove();scroll.focus({preventScroll:true});}},'outbound-ticket-more'));
+  if(hasStubs){
+   const view=createOutboundCartons({l,isComplete,showTools:false,onChoose:(chosen,key)=>{
+    if(!dialog.open||current()?.orders.at(at(current()))!==chosen)return;
+    dialogChoosing=true;dialog.close();onChoose(chosen,key);
+   }});
+   view.update(order,paper.card);scroll.replaceChildren(view.root);
+  }else scroll.replaceChildren(paper.card);
   scroll.scrollTop=0;
-  // Keep the footer controls mounted on navigation so repeated clicks and focus remain usable.
+  // Keep the footer controls mounted so repeated navigation retains focus.
   if(!footer.children.length){
    footer.append(navButton('‹',l('이전 영수증','Previous receipt'),()=>stepOrder(-1)),status(''),navButton('›',l('다음 영수증','Next receipt'),()=>stepOrder(1)));
   }
-  footer.hidden=f.orders.length<2;footer.children[1].textContent=(at(f)+1)+' / '+f.orders.length;
-  if(step)move(paper.card,[{translate:(step*30)+'px 0',opacity:.45},{translate:'0 0',opacity:1}]);
+  const position=(at(f)+1)+' / '+f.orders.length;
+  footer.hidden=f.orders.length<2;footer.children[1].textContent=position;
+  footer.children[1].setAttribute('aria-label',title.textContent+' · '+position);
+  if(step)move(scroll.firstElementChild,[{translate:(step*24)+'px 0',opacity:.63},{translate:'0 0',opacity:1}]);
  }
- dialog.addEventListener('keydown',e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing)return;
-  const step={ArrowLeft:-1,ArrowRight:1}[e.key];if(step&&stepOrder(step))e.preventDefault();
+ bindReceiptPaging(dialog,scroll,{window,canPage:()=>dialog.open&&(current()?.orders.length??0)>1,step:stepOrder});
+ dialog.addEventListener('close',()=>{
+  const skipped=dialogChoosing;dialogChoosing=false;
+  if(!skipped){
+   if(!inventory&&current())revealFlyer(current().orders.at(at(current())));
+   if(dialogLauncher?.isConnected&&!dialogLauncher.closest('.outbound-order-flyers-list'))dialogLauncher.focus({preventScroll:true});
+   else if(!inventory&&current())flyerViews.get(current().orders.at(at(current())))?.root.querySelector('.outbound-cartons-expand')?.focus({preventScroll:true});
+   else goFocus();
+  }
+  dialogLauncher=null;scroll.replaceChildren();
  });
- dialog.addEventListener('close',()=>{if(dialogLauncher?.isConnected)dialogLauncher.focus({preventScroll:true});else goFocus();dialogLauncher=null;});
  host.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing||e.keyCode===229||dialog.open||e.target.closest('.outbound-cartons'))return;
   const horizontal={ArrowLeft:-1,ArrowRight:1},vertical={ArrowUp:-1,ArrowDown:1,PageUp:-1,PageDown:1};
@@ -278,8 +295,9 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  });
  return {refreshCompletionMarks:()=>{for(const view of flyerViews.values())view.refreshCompletionMarks();},
   update(index,key,result,{reset=false,mode='outbound',das=false}={}){
-   if(!index){folders=[];resultKey=null;phase='folder';render();return;}
+   if(!index){if(dialog.open)dialog.close();folders=[];resultKey=null;phase='folder';render();return;}
    if(!reset&&resultKey?.index===index&&resultKey?.key===key&&resultKey?.mode===mode&&resultKey?.das===das){if(resultKey.lang!==l('ko','en')){resultKey.lang=l('ko','en');render();}return;}
+   if(dialog.open)dialog.close();
    inventory=mode==='inventory';dasView=das;resultKey={index,key,mode,das,lang:l('ko','en')};phase='folder';folderIndex=0;positions.clear();carton=result?.carton||'';
    const makeFolders=inventory?locationFolders:das?dasFolders:outboundFolders;
    if(key)folders=makeFolders(result.groups,carton);

@@ -43,3 +43,18 @@ export function bindFolderSwipes(stage,{window,canStart,step,onDrag=()=>{}}){
  },true);
  return enabled;
 }
+
+
+// The expanded receipt pages horizontally without taking over vertical reading
+// or the independently scrollable, actionable carton stubs.
+export function bindReceiptPaging(dialog,surface,{window,canPage,step}){
+ bindFolderSwipes(surface,{window,
+  canStart:e=>canPage()&&!e.target.closest?.('button,a,input,select,textarea,.outbound-cartons-list'),
+  step:(axis,direction)=>axis==='x'&&step(direction)
+ });
+ dialog.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest?.('.outbound-cartons-list'))return;
+  const direction=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;
+  if(direction&&canPage()&&step(direction))e.preventDefault();
+ });
+}

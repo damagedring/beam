@@ -13,7 +13,7 @@
  #beamFolderReceiptTitle{margin:3px 0 0;color:#262320;font:750 21px/1.2 var(--font-terminal);overflow-wrap:anywhere}
  #beamFolderReceiptDialog #beamFolderReceiptClose{display:grid;place-items:center;width:34px;height:34px;flex:none;padding:0!important;color:#262320!important}
  #beamFolderReceiptScroll{
-  overflow-y:auto;overscroll-behavior-y:contain;min-height:0;padding-inline-end:6px;scrollbar-gutter:stable;
+  overflow-y:auto;overscroll-behavior-y:contain;min-height:0;touch-action:pan-y pinch-zoom;padding-inline-end:6px;scrollbar-gutter:stable;
  }
  @media(forced-colors:none){
   #beamFolderReceiptScroll{
@@ -47,6 +47,9 @@
  #beamFolderReceiptMore:not([hidden]){display:block;margin:12px auto 4px;color:#262320!important}
  @media(max-width:760px){
   #beamSearch .beam-stage .beam-receipt[data-folder=true]{width:min(238px,63vw)}
+  #beamSearch .beam-stage[data-folders=true]{--ribbon-step:clamp(98px,35vw,160px)}
+  #beamSearch .beam-stage .beam-receipt[data-folder=true][data-center=false]{opacity:.38!important}
+  #beamSearch .beam-receipt[data-folder=true][data-center=false] .beam-file-caption{visibility:hidden}
   #beamSearch .beam-file{height:215px}
   #beamSearch .beam-file-window{inset-inline:9%}
   #beamSearch .beam-file .beam-file-paper .beam-paper-ticket{zoom:.6}

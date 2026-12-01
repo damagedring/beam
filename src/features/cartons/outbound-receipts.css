@@ -51,8 +51,13 @@
  .outbound-ticket-dialog{box-sizing:border-box;width:min(430px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:16px;overflow:auto}
  .outbound-ticket-dialog::backdrop{background:#0005;backdrop-filter:blur(5px)}
  .outbound-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
- .outbound-dialog-heading button{min-width:var(--touch-target-size)}
+ .outbound-dialog-heading>div{min-inline-size:0;overflow-wrap:anywhere}
+ .outbound-dialog-heading h2{margin:0}
+ .outbound-dialog-party{margin:0 0 4px;color:var(--muted);font-size:.82rem}
+ .outbound-dialog-heading button{min-width:var(--touch-target-size);flex:none}
  .outbound-ticket-scroll{overflow:auto;max-height:58dvh;padding:4px 7px 10px;touch-action:pan-y pinch-zoom;scrollbar-width:thin}
+ .outbound-ticket-dialog button.outbound-ticket-more{margin:5px auto 9px}
+ .outbound-ticket-dialog .outbound-reel-tools[hidden]{display:none}
  .outbound-code128 svg{display:block;max-width:100%;height:58px;width:100%}
  @media(max-width:680px){
   #outboundReceiptHost .outbound-reel{grid-template-columns:minmax(0,1fr) minmax(0,250px) minmax(0,1fr);gap:0;min-height:258px}
@@ -132,7 +137,7 @@
  #cartonWorkspace .outbound-carton:focus-visible strong{text-decoration:underline;text-underline-offset:3px}
  @media(max-width:600px){
   .outbound-order-flyers{max-width:400px}
-  .outbound-order-flyers-list{grid-auto-columns:88%;gap:10px}
+  .outbound-order-flyers-list{grid-auto-columns:100%;gap:10px;scroll-snap-type:x mandatory}
   #cartonWorkspace .outbound-carton{padding-inline:8px}
  }
  @media(prefers-reduced-motion:reduce){#cartonWorkspace .outbound-carton{transition:none;transform:none}}

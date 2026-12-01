@@ -1,6 +1,6 @@
 const arrows = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 
-export function createOutboundCartons({l,onChoose,onDispatch,isComplete,onExpand}) {
+export function createOutboundCartons({l,onChoose,onDispatch,isComplete,onExpand,showTools=true}) {
  const make=(tag,cls='',text='')=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;};
  const root=make('section','outbound-cartons');
  const sheet=make('div','outbound-carton-sheet');
@@ -8,7 +8,7 @@ export function createOutboundCartons({l,onChoose,onDispatch,isComplete,onExpand
  const dispatch=make('button','outbound-cartons-dispatch'),expand=make('button','outbound-cartons-expand');
  const list=make('ul','outbound-cartons-list');
  root.hidden=true;
- dispatch.type=expand.type='button';tools.append(expand,dispatch);sheet.append(tools,list);root.append(sheet);
+ dispatch.type=expand.type='button';tools.append(expand,dispatch);if(showTools)sheet.append(tools);sheet.append(list);root.append(sheet);
  let order=null,byKey=new Map();
  let pulling=null;
  function open(key,slip){
