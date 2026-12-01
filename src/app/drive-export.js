@@ -1,3 +1,4 @@
+import { beginServerSync, driveSessionAvailable } from './drive-session-client.js';
 import { renderLastSync } from './cloud-sync-status.js';
 
 /* Export is a separate trusted HTTPS origin; only a one-use MessagePort
@@ -10,6 +11,8 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
   const value=trigger.dataset.exportOrigin,url=new URL(value);
   if(url.origin===value&&url.protocol==='https:'&&url.origin!==location.origin&&location.protocol==='https:')origin=url.origin;
  }catch{}
+ const serverSync=driveSessionAvailable&&trigger.dataset.driveSession==='1'&&location.protocol==='https:';
+ if(serverSync)origin=location.origin;
  const cloud=$('beamCloudGoogle'),cloudSync=$('beamCloudGoogleSync');
  if(origin){cloud.hidden=false;$('beamCloudDriveSettings').hidden=false;}
  const report=(ko,en)=>{status.textContent=beamL(ko,en);status.parentElement.hidden=false;};
@@ -43,18 +46,19 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
   const triggerLabel=firstConnect?beamL('Google Drive 자동 동기화 켜기','Enable Google Drive auto-sync'):beamL('Google Drive 설정','Google Drive settings');
   trigger.setAttribute('aria-label',triggerLabel);
   trigger.title=triggerLabel;
-  if(firstConnect){trigger.removeAttribute('aria-haspopup');trigger.removeAttribute('aria-controls');}
+  if(firstConnect&&!serverSync){trigger.removeAttribute('aria-haspopup');trigger.removeAttribute('aria-controls');}
   else{trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','beamDriveConsent');}
   proceed.hidden=!authorized;
   sync.disabled=!authorized;
   sync.setAttribute('aria-checked',String(live));
   $('beamDriveAutosaveState').textContent=live?'ON':'OFF';
   proceed.disabled=!authorized||!!active.job;
-  connect.disabled=!!active&&!authorized;
+  connect.disabled=!!active&&!authorized&&!serverSync;
   label(proceed,'지금 동기화','Sync now');
   if(authorized)label(connect,'연결 끊기','Disconnect');
+  else if(serverSync&&active)label(connect,'연결 취소','Cancel connection');
   else label(connect,'자동 동기화 켜기','Enable auto-sync');
-  setup.textContent=authorized?beamL('접근 허용 완료','Access granted'):active?beamL('별도 창에서 Google 계정과 저장 위치를 선택해 주세요.','Choose your Google account and destination in the other window.'):beamL('Google Drive를 연결하면 검수 이력을 파일 하나에 모을 수 있어요.','Connect Drive to keep completed inspections in one file.');
+  setup.textContent=authorized?beamL('접근 허용 완료','Access granted'):active?(serverSync?beamL('Google 로그인만 마치면 이 탭에서 동기화돼요.','Finish signing in to sync from this tab.'):beamL('별도 창에서 Google 계정과 저장 위치를 선택해 주세요.','Choose your Google account and destination in the other window.')):(serverSync?beamL('새 검수 이력은 Beam 서버를 거쳐 내 드라이브의 파일 하나에 저장돼요. 기준 데이터와 기존 이력은 보내지 않아요.','New completions pass through the Beam server to one file in My Drive. Reference files and earlier inspections are not sent.'):beamL('Google Drive를 연결하면 검수 이력을 파일 하나에 모을 수 있어요.','Connect Drive to keep completed inspections in one file.'));
   target.hidden=!authorized;historyLink.hidden=!authorized||!active?.id;
   if(authorized){
    target.textContent=(active.folder||beamL('내 드라이브','My Drive'))+' / '+active.name;
@@ -67,7 +71,7 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
  consent.addEventListener('close',()=>($('dataDialog').open?trigger:$('fileMenuButton')).focus({preventScroll:true}));
  trigger.onclick=()=>{
   closeFileMenu(false);if(trigger.disabled)return;
-  if(canSync){if(!session){launch(false,true);return;}syncControls();}
+  if(canSync){if(!session&&!serverSync){launch(false,true);return;}syncControls();}
   else{
    connect.disabled=!origin;proceed.disabled=!origin||!getState().data.raw.length;
    setup.textContent=!origin?beamL('이 버전에는 Google 연결이 설정되어 있지 않아요.','Google Drive is not configured in this build.'):
@@ -137,6 +141,11 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
   }catch{syncNotice(active,'새 검수 이력을 동기화 대기열에 추가하지 못했어요. 브라우저의 검수 기록은 그대로예요.','Could not queue this inspection. Browser records are unchanged.');}
  }
  function launch(connectOnly,automatic=false){
+  if(serverSync){
+   consent.close();
+   if(automatic)beginServerSync({window,crypto,setTimeout,clearTimeout,report,syncControls,syncNotice,pump,getSession:()=>session,setSession:value=>{session=value;}});
+   return;
+  }
   consent.close();if(!origin||trigger.disabled||(!automatic&&!connectOnly&&!getState().data.raw.length))return;
   link.hidden=true;link.removeAttribute('href');
   if(!crypto?.getRandomValues||typeof MessageChannel!=='function'){

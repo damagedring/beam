@@ -44,15 +44,15 @@ test('Drive writes each completion to the same tagged file and reconciles unconf
  const f=fixture();
  assert.deepEqual(await f.run({}),{id:null});
  f.drop();await assert.rejects(f.run({packet:packet('b','FIRST')}),/drive-unavailable/);
- f.hide();assert.deepEqual(await f.run({packet:packet('b','FIRST')}),{id:'BEAM-ID-1'});
+ f.hide();assert.deepEqual(await f.run({packet:packet('b','FIRST')}),{id:'BEAM-ID-1',appended:false});
  f.drop();await assert.rejects(f.run({packet:packet('c','SECOND')}),/drive-unavailable/);
- assert.deepEqual(await f.run({packet:packet('c','SECOND')}),{id:'BEAM-ID-1'});
- assert.deepEqual(await f.run({name:'Renamed.json'}),{id:'BEAM-ID-1'});
+ assert.deepEqual(await f.run({packet:packet('c','SECOND')}),{id:'BEAM-ID-1',appended:false});
+ assert.deepEqual(await f.run({name:'Renamed.json'}),{id:'BEAM-ID-1',appended:false});
  assert.deepEqual(f.calls.filter(x=>x.method!=='GET').map(x=>x.method),['POST','PATCH','PATCH']);
  assert.deepEqual(f.data.get('BEAM-ID-1').history.inspections.map(e=>e.log.order),['FIRST','SECOND']);
  assert.equal(f.data.get('BEAM-ID-1').file.name,'Renamed.json');
  f.account('OTHER-ROOT');
- assert.deepEqual(await f.run({packet:packet('d','OTHER')}),{id:'BEAM-ID-2'});
+ assert.deepEqual(await f.run({packet:packet('d','OTHER')}),{id:'BEAM-ID-2',appended:true});
  assert.equal(f.data.get('BEAM-ID-1').history.inspections.length,2);
 });
 

@@ -72,7 +72,7 @@ export function createHistoryWriter({request=globalThis.fetch,storage=globalThis
    }
    const recorded=packet&&entries.find(entry=>entry.id===packet.job);
    if(recorded&&JSON.stringify(recorded.log)!==JSON.stringify(packet.log))throw Error('history-conflict');
-   if(file&&(!packet||recorded)&&file.name===name)return {id:file.id};
+   if(file&&(!packet||recorded)&&file.name===name)return {id:file.id,appended:false};
    if(file&&fromReservation&&!expectedParent)throw Error('history-conflict');
    if(packet&&!recorded)entries.push({id:packet.job,log:packet.log});
    if(!file&&!isDriveId(reserved)){
@@ -103,7 +103,7 @@ export function createHistoryWriter({request=globalThis.fetch,storage=globalThis
    const updated=await checked(response);
    if(updated.id!==id||updated.parents?.length!==1||!isDriveId(updated.parents[0])||(expectedParent&&updated.parents[0]!==expectedParent))throw Error('drive-unavailable');
    if(!folderId)storage.setItem(expectedParentKey,updated.parents[0]);
-   return {id};
+   return {id,appended:!!packet&&!recorded};
   });
  };
 }

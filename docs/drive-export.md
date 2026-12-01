@@ -74,3 +74,30 @@ Set `BEAM_DRIVE_AUTOSAVE=1` when building **both** artifacts. In this preview, S
 ## Import a reference file from Google Drive (Picker-enabled pilot)
 
 When Picker is configured and the scoped Drive session is connected, Reference Data offers **Import from Google Drive**. Choose one XLSX, XLSM or JSON file in the authenticated Drive tab. The isolated connector downloads only that file with the existing per-file scope and hands the bytes to Beam's normal file importer; it does not send reference bytes to Drive or add them to the inspection history. The browser applies its usual profile review, reference replacement and data validation. Workbooks are limited to 30 MiB and profiles to 2 MB. Native Google Sheets, unavailable downloads and permission failures are not silently converted or bypassed. Local import is still available. The root-only preview does not show this action.
+
+## Optional hosted session preview
+
+The preview that uses a separate exporter tab remains unchanged. A separate
+same-origin server build lets the Google sign-in tab close after consent while
+the open Beam tab continues sending newly completed inspections. It is a
+My Drive-only pilot, not the Picker/Shared Drive build. The history filename is
+`Beam-inspection-history.json`. Server-side tokens are memory-only, use
+`drive.file` only, and expire after at most one hour; there is no refresh token
+or cookie carrying a Google token. No old inspections are sent. Close Beam
+itself and no further inspections can be submitted. Unsynced work is still
+subject to the existing local recovery behavior; do not rely on browser shutdown
+for a pending upload.
+
+Build with `BEAM_DRIVE_SESSION=1 npm run build` and serve with
+`node server/index.mjs` behind HTTPS on a single trusted private instance.
+Set `BEAM_DRIVE_SESSION_ORIGIN` to the exact HTTPS origin,
+`BEAM_DRIVE_SESSION_CLIENT_ID` and `BEAM_DRIVE_SESSION_CLIENT_SECRET` to the
+authorized web application OAuth client, and
+`BEAM_DRIVE_SESSION_STATE_SECRET` to a separately generated 32-byte base64url
+secret. Register the exact HTTPS `/integrations/google-drive/callback` URL in
+that client's Google Cloud project. Do not log callback queries or publish
+server credentials. Keep the current Drive preview separately until validated.
+Start with a synthetic test account and empty destination. Existing history
+from the old exporter is not adopted or migrated; the same authorized Drive
+folder must not have competing writers. Verify a real consent flow, time expiry,
+and two completions after closing the sign-in tab on target browsers before use.
