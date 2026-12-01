@@ -8,12 +8,12 @@ p{line-height:1.55;font-size:15px;max-width:36rem}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 button,a{font:inherit}
 button{background:#e9edeb;color:#1d2621;border:0;min-height:44px;padding:0 15px;border-radius:7px;cursor:pointer}
-#authorize:not(:disabled){background:#31564a;color:#fff}
+:is(#authorize:not(:disabled),#return-to-beam){background:#31564a;color:#fff}
 button:disabled{opacity:.5;cursor:default}
 button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 a{color:#31564a;overflow-wrap:anywhere}
 [hidden]{display:none!important}
-@media(prefers-color-scheme:dark){:root{background:#1b1f1d;color:#f0f5f1}.eyebrow,a{color:#b8d5c6}button{background:#343e39;color:#f0f5f1}#authorize:not(:disabled){background:#bbd9c9;color:#20362c}}
+@media(prefers-color-scheme:dark){:root{background:#1b1f1d;color:#f0f5f1}.eyebrow,a{color:#b8d5c6}button{background:#343e39;color:#f0f5f1}:is(#authorize:not(:disabled),#return-to-beam){background:#bbd9c9;color:#20362c}}
 fieldset{border:0;margin:12px 0;padding:0}
 fieldset legend{font-size:13px;font-weight:700;margin-bottom:4px}
 fieldset label{display:block;padding:8px 0;font-size:14px}

@@ -77,6 +77,8 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
  await settings();
  const [popup]=await Promise.all([page.waitForEvent('popup'),page.locator('#beamDriveConnect').click()]);
  popup.on('pageerror',e=>errors.push(e.message));
+ if(!shared)await popup.setViewportSize({width:390,height:844});
+ await expect(popup.getByRole('button',{name:'Beam으로 돌아가기'})).toBeHidden();
  await expect(popup.locator('#authorize')).toBeEnabled();
  await expect(popup.locator('#status')).toContainText('파일 이름과 저장 위치');
  await popup.locator('#history-name').fill('검수 이력');
@@ -88,6 +90,15 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
   expect(uploads).toHaveLength(0);
   await popup.locator('#write-folder').click();
  }
+ await expect(page.locator('#beamDriveAutosave')).toHaveAttribute('aria-checked','true');
+ const back=popup.getByRole('button',{name:'Beam으로 돌아가기'});
+ await expect(back).toBeVisible();
+ await expect(popup.getByRole('button',{name:'Google 계정 선택'})).toBeHidden();
+ await expect(popup.locator('#return-help')).toContainText('브라우저의 탭 버튼');
+ expect(await popup.evaluate(()=>window.opener===null)).toBe(true);
+ await back.click();
+ expect(popup.isClosed()).toBe(false);
+ expect(page.url()).toBe(app+'/');
  await expect(page.locator('#beamDriveAutosave')).toHaveAttribute('aria-checked','true');
  await finishReturns();
  await expect.poll(()=>uploads.length).toBe(1);

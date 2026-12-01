@@ -13,11 +13,14 @@ const expire=8*60_000;
 const status=document.getElementById('status'),authorize=document.getElementById('authorize'),abortButton=document.getElementById('cancel'),result=document.getElementById('open-result');
 const destinations=document.getElementById('destination-choices'),folderConfirmation=document.getElementById('folder-confirmation'),folderName=document.getElementById('folder-name'),writeFolder=document.getElementById('write-folder');
 const nameInput=document.getElementById('history-name'),historyOptions=document.getElementById('history-options');
+const returnButton=document.getElementById('return-to-beam'),returnHelp=document.getElementById('return-help');
+let focusBeam=null;
 let chosenName='',rememberedName='',auto=null,autoTimer=null,connectOnly=false,openerWindow=window.opener,port=null,packet=null,client=null,ended=false,uploading=false,controller=null,initialTimer=null,folderFlow=false,folderToken='',folder=null,pickerWindow=null;
 function release(closePort=true){
  clearTimeout(initialTimer);clearTimeout(autoTimer);window.removeEventListener('message',acceptHandoff);
  if(closePort){port?.close();port=null;}
  auto?.end('cancel');auto=null;
+ focusBeam=null;returnButton.hidden=true;returnHelp.hidden=true;
  packet=null;client=null;openerWindow=null;folderToken='';folder=null;pickerWindow?.setVisible(false);pickerWindow=null;authorize.disabled=true;writeFolder.disabled=true;
 }
 function finish(type,statusText,id){
@@ -55,6 +58,7 @@ function activateSync(destination){
  auto.select({folder:destination,name:chosenName});
  folderConfirmation.hidden=true;historyOptions.hidden=true;destinations.hidden=true;folderToken='';
  status.textContent='접근 허용 완료 · 자동 동기화 켜짐';
+ authorize.hidden=true;returnButton.hidden=false;returnHelp.hidden=false;returnButton.focus();
  abortButton.textContent='연결 끊기';
  if(rememberedName!==chosenName)try{localStorage.setItem('beam.history.name.v1',chosenName);}catch{}
  port.postMessage({type:'beam-drive/sync-ready',nonce,name:chosenName,folder:destination?.name??null});
@@ -130,6 +134,9 @@ async function prepareAuthorization(){
 function acceptHandoff(event){
  if(ended||port||event.ports?.length!==1||!validMessage(event,openerWindow,appOrigin,handoff,nonce))return;
  port=event.ports[0];window.removeEventListener('message',acceptHandoff);
+ // Keep only the verified tab's focus capability for a direct user gesture.
+ // All data continues to use the MessagePort, not the opener.
+ try{focusBeam=openerWindow.focus.bind(openerWindow);}catch{}
  window.opener=null;openerWindow=null;
  port.onmessage=message=>{
   if(ended||message.data?.nonce!==nonce)return;
@@ -174,6 +181,7 @@ authorize.onclick=()=>{
  try{client.requestAccessToken({prompt:auto?'select_account':'consent select_account'});}
  catch{fail('Google 계정 선택을 열지 못했어요.');}
 };
+returnButton.onclick=()=>{try{focusBeam?.();}catch{/* Browser tab switch remains available. */}};
 abortButton.onclick=()=>{if(auto){void auto.receive({type:cancel,nonce});window.close();return;}if(!uploading){finish(cancel,'저장을 취소했어요.');window.close();}};
 window.addEventListener('pagehide',()=>{auto?.end('uncertain');controller?.abort();release();});
 if(configured&&appOrigin&&appOrigin!==location.origin&&openerWindow&&isNonce(nonce)){
