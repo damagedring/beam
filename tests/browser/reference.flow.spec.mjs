@@ -137,6 +137,44 @@ test('UX-02 Reference Data does not import RAW when its paired profile is cancel
   await expect(settings).toBeVisible();
 });
 
+test('UX-03 paired import preserves the current RAW and saved profiles if RAW fails or mapping is cancelled', async ({ beam: page }) => {
+  await importOriginal(page);
+  const old = await exportProfiles(page);
+  old.profiles.backup = {name:'Backup profile',file:{},paste:{}};
+  const json = (value,name) => ({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+  const connect = async files => {
+    const dialog = await referenceSettings(page);
+    page.once('dialog', confirm => confirm.accept());
+    await chooseReferenceFile(page,dialog,files);
+    return dialog;
+  };
+  const setup = await connect([json(old,'two-profiles.json')]);
+  await expect(setup.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
+  await setup.getByRole('button',{name:'닫기',exact:true}).click();
+  const stored = () => page.evaluate(() => localStorage.getItem('logistics-local-mapping-v1'));
+  const before = await stored();
+  const unmapped = {version:1,active:'newProfile',profiles:{newProfile:{name:'New staging profile',file:{},paste:{}}}};
+  const pair = book => [book,json(unmapped,'new-profile.json')];
+  const xlsx = (name,buffer) => ({name,mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer});
+  await connect(pair(xlsx('corrupt.xlsx',Buffer.from('broken workbook'))));
+  await expect(page.locator('#beamRawMessage')).toContainText('[RAW-READ]');
+  expect(await stored()).toBe(before);
+  await page.locator('#beamQuery').fill('Juniper Supply');
+  await expect(page.getByRole('button',{name:/Juniper Supply · 주문 1/})).toBeVisible();
+  const other = await readFile(new URL('../fixtures/reference-new-schema.xlsx',import.meta.url));
+  await connect(pair(xlsx('another.xlsx',other)));
+  const sheets = page.getByRole('dialog',{name:'시트 연결'});
+  await expect(sheets.getByText('현재 프로필 New staging profile')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#beamRawMessage')).toContainText('[MAP-CANCEL]');
+  expect(await stored()).toBe(before);
+  await page.locator('#beamQuery').fill('Juniper Supply');
+  await expect(page.getByRole('button',{name:/Juniper Supply · 주문 1/})).toBeVisible();
+  await page.reload();
+  const saved = await exportProfiles(page);
+  expect(saved).toEqual(JSON.parse(before));
+});
+
 test('UX-02 saved Returns mapping reconnects reordered headers and a moved header row', async ({ beam: page }) => {
   await importOriginal(page);
   await page.reload();

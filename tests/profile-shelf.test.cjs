@@ -215,12 +215,12 @@ test('the shared importer accepts one workbook and one profile and applies them 
    actions.push(['profile',file.name]);
    return file.name!=='cancelled.json';
   },
-  importWorkbook:file=>actions.push(['workbook',file.name]),notice:()=>actions.push(['invalid']),
+  importWorkbook:(file,options)=>actions.push(['workbook',file.name,...(options?[options.pairedProfile]:[])]),notice:()=>actions.push(['invalid']),
  });
  for(const name of ['setup.JSON','daily.XLSX','data.xlsm','old.xls','text.txt'])await handle([{name}]);
  assert.deepEqual(actions.splice(0),[['profile','setup.JSON'],['workbook','daily.XLSX'],['workbook','data.xlsm'],['invalid'],['invalid']]);
  await handle([{name:'daily.xlsx'},{name:'setup.json'}]);
- assert.deepEqual(actions.splice(0),[['profile','setup.json'],['workbook','daily.xlsx']]);
+ assert.deepEqual(actions.splice(0),[['profile','setup.json'],['workbook','daily.xlsx',true]]);
  await handle([{name:'daily.xlsx'},{name:'cancelled.json'}]);
  assert.deepEqual(actions.splice(0),[['profile','cancelled.json']]);
  await handle([{name:'daily.xlsx'},{name:'another.xlsm'}]);

@@ -213,10 +213,10 @@ export function createMappingUI({
   catch{throw Error(profileDiagnostic('PROFILE-FORMAT','이 파일에 유효한 데이터 연결 프로필이 없어요. 작업 백업과 별도인 프로필 JSON을 선택해 주세요.','No valid data connection profile. Select the profile JSON, not a work backup.'));}
  }
  function cancelled(){const e=Error(t('매핑을 취소했습니다. 기존 데이터와 프로필을 유지합니다.','Mapping cancelled. Existing data and profiles retained.'));e.name='AbortError';return e;}
- function modal(title,build,confirmLabel,canChangeProfile=false){return new Promise((resolve,reject)=>{
+ function modal(title,build,confirmLabel,canChangeProfile=false,profileName=db.profiles[db.active].name){return new Promise((resolve,reject)=>{
   if(dialog){reject(Error('A mapping dialog is already open'));return;}
   const focus=document.activeElement,d=node('dialog',undefined,{className:'mapping-dialog'});dialog=d;d.setAttribute('aria-labelledby','mappingDialogTitle');
-  const h=node('h2',title,{id:'mappingDialogTitle'}),note=node('p',t('현재 프로필 ','Current profile ')+db.profiles[db.active].name),body=node('div'),err=node('p','',{className:'mapping-error'}),actions=node('div',undefined,{className:'mapping-actions'}),cancel=node('button',t('취소','Cancel'),{type:'button'}),ok=node('button',confirmLabel||t('연결 확인','Confirm mapping'),{type:'button',className:'primary'});err.setAttribute('role','alert');
+  const h=node('h2',title,{id:'mappingDialogTitle'}),note=node('p',t('현재 프로필 ','Current profile ')+profileName),body=node('div'),err=node('p','',{className:'mapping-error'}),actions=node('div',undefined,{className:'mapping-actions'}),cancel=node('button',t('취소','Cancel'),{type:'button'}),ok=node('button',confirmLabel||t('연결 확인','Confirm mapping'),{type:'button',className:'primary'});err.setAttribute('role','alert');
   d.append(h,note,body,err,actions);actions.append(cancel,ok);let settled=false;
   if(canChangeProfile){const useAnother=node('button',t('다른 프로필 사용','Use a different profile'),{type:'button'});useAnother.onclick=()=>{const e=cancelled();e.changeProfile=true;done(null,e);};actions.prepend(useAnother);}
   function done(value,error){if(settled)return;settled=true;d.close();d.remove();dialog=null;if(focus?.isConnected)focus.focus({preventScroll:true});error?reject(error):resolve(value);}
@@ -237,10 +237,11 @@ export function createMappingUI({
    if(!used.has(name))return name;
   }
  }
- async function begin(kind,sourceType,{onReview=null,canChangeProfile=false,autoProfile=false}={}){
+ async function begin(kind,sourceType,{onReview=null,canChangeProfile=false,autoProfile=false,pairedProfile=null}={}){
   if(busy)throw Error(t('다른 가져오기가 진행 중입니다.','Another import is in progress.'));
   if(kind!==null&&!kinds.includes(kind))throw Error('Invalid mapping kind');if(!['file','paste'].includes(sourceType))throw Error('Invalid mapping source');
-  busy=true;refresh();const mode=db.active,staged=copy(db),profiles=staged.profiles[mode][sourceType],captured=new Map();let finished=false,owner=mode,profileNote='';
+  busy=true;refresh();const sourceStore=pairedProfile||db,mode=sourceStore.active,staged=copy(sourceStore),profiles=staged.profiles[mode][sourceType],captured=new Map();
+  const previous=sourceStore.profiles[mode];let finished=false,owner=mode,profileNote='';
   function remember(k,sheetName,preview,mapping){captured.set(k,{sheetName,header:preview[mapping.headerRow].slice(),headerRow:mapping.headerRow});return mapping;}
   function end(){if(finished)return;finished=true;busy=false;refresh();}
   async function review(reason,open){onReview?.(reason,true);try{return await open();}finally{onReview?.(reason,false);}}
@@ -272,7 +273,7 @@ export function createMappingUI({
       if(new Set(out.map(x=>x.sheetIndex)).size!==out.length)throw Error(t('같은 시트를 두 역할에 연결할 수 없습니다.','A sheet cannot have two roles.'));
       return selectedKinds.flatMap(k=>out.filter(x=>x.kind===k));
      };
-    },undefined,canChangeProfile));
+    },undefined,canChangeProfile,previous.name));
    },
    async selectColumns({kind:k,sheetName='',rows,rowNumbers}){
     const preview=rows.slice(0,100),saved=profiles[k];
@@ -314,22 +315,21 @@ export function createMappingUI({
      header.onchange=()=>{populate();selects.returnChannel?.onchange?.();};const suggested=reconnect?.mapping?.headerRow??reconnect?.headerRow;if(Number.isInteger(suggested))header.value=String(suggested);header.onchange();if(k==='loc')body.append(node('p',t('위치 유형 열이 없으면 유형 미확인으로 가져옵니다. 피킹 위치로 추정하지 않습니다.','Without a location-type column, type stays unknown. Picking locations are not inferred.')));
      return ()=>{if(header.value==='')throw Error(t('헤더 행을 선택하세요.','Select the header row.'));const headerRow=Number(header.value),columns={};for(const [id,s] of Object.entries(selects))if(s.value!=='')columns[id]=Number(s.value);const valid=MappingCore.validateColumns(k,preview[headerRow],columns);
       const removed=known?Object.keys(known.headerNames).filter(id=>!Object.hasOwn(valid,id)):[];
-      const protectsOriginal=autoProfile&&sourceType==='file'&&k==='raw'&&!!db.profiles[mode].file.raw;
+      const protectsOriginal=autoProfile&&sourceType==='file'&&k==='raw'&&!!previous.file.raw;
       if(removed.length&&!protectsOriginal&&!uiConfirm(t('연결하지 않은 기존 열 '+removed.length+'개를 이 프로필에서 해제할까요?','Remove '+removed.length+' previously mapped fields from this profile?')))throw Error(t('빠진 열을 연결하거나, 연결 해제를 확인해 주세요.','Reconnect the missing columns or confirm their removal.'));
       const result={headerRow,columns:valid,...(k==='raw'?{returnChannelReviewed:true}:{}),...(channelInputs&&Object.hasOwn(valid,'returnChannel')?{returnChannelValues:known?.returnChannelValues?.exact===true&&MappingCore.knownColumns(known,preview[headerRow]).columns.returnChannel===valid.returnChannel&&['b2b','b2c'].every(k=>channelInputs[k].value===returnChannelFormText(known.returnChannelValues[k],k.toUpperCase()))?known.returnChannelValues:returnChannelFormValues(channelInputs.b2b.value,channelInputs.b2c.value)}:{})};MappingCore.makeProfile(k,sheetName,preview,result);return result;};
-    },undefined,canChangeProfile));
+    },undefined,canChangeProfile,previous.name));
     profiles[k]=MappingCore.makeProfile(k,sheetName,preview,mapping);return remember(k,sheetName,preview,mapping);
    }
   };
   return {hooks,prepareProfile(file,hasRaw){
    if(finished)throw Error('Mapping transaction ended');
    if(!autoProfile||sourceType!=='file'||!hasRaw||!captured.has('raw'))return;
-   const previous=db.profiles[mode];
    const props=[...captured.keys()];
    const changedSchema=props.some(k=>previous.file[k]&&!sameConnection(previous.file[k],profiles[k]));
    if(changedSchema){
     const fileConnections=Object.fromEntries(props.map(k=>[k,profiles[k]]));
-    const match=Object.entries(db.profiles).find(([id,p])=>id!==mode&&props.every(k=>sameConnection(p.file[k],fileConnections[k])));
+    const match=Object.entries(sourceStore.profiles).find(([id,p])=>id!==mode&&props.every(k=>sameConnection(p.file[k],fileConnections[k])));
     staged.profiles[mode]=previous;
     if(match){
      owner=match[0];
@@ -346,7 +346,7 @@ export function createMappingUI({
     profileNote=t('새 프로필 연결 완료','New profile connected');
    }
   },commit(original){if(finished)throw Error('Mapping transaction ended');
-   if(owner!==mode)forgetSources();
+   if(pairedProfile||owner!==mode)forgetSources();
    persist(staged,profileNote);
    for(const [k,metadata] of captured){
     const key=sessionKey(sourceType,k);sessionSources.delete(key);
@@ -513,16 +513,18 @@ export function createMappingUI({
    let applied=false;
    try{
     const incoming=await readProfileFile(f),reconnect=lastWorkbook&&!withWorkbook?t(' 새 프로필을 사용하려면 기준 데이터에서 RAW를 다시 연결하세요.',' Reconnect the workbook in Reference Data to use the new profile.'):'';
-    const question=withWorkbook?t('프로필 목록을 바꾸고, 새 프로필로 선택한 RAW를 불러올까요?','Replace the profile list and use the new profile to import the selected workbook?'):
+    const question=withWorkbook?t('새 프로필로 선택한 RAW를 불러올까요? 연결되면 프로필 목록도 바뀌어요.','Use the new profile to import the selected workbook? The profile list changes only after the workbook is connected.'):
      t('현재 프로필 목록을 가져온 목록으로 바꿀까요? 검수 데이터는 바뀌지 않아요.','Replace the current profile list with the imported list? Inspection data stays unchanged.');
     if(!uiConfirm(question+reconnect)){
      storageNote=t('가져오기를 취소했어요. 기존 프로필을 유지합니다.','Import cancelled. Existing profiles retained.');return;
     }
-    forgetSources();offerWorkbookRetry();applied=true;
+    applied=true;
+    if(withWorkbook){storageNote='';return incoming;}
+    forgetSources();offerWorkbookRetry();
     const count=fileMappingCount(incoming.profiles[incoming.active]);
     persist(incoming,count?t('프로필 적용 완료 · 저장된 Excel 시트 '+count+'개','Profile applied · '+count+' saved Excel worksheets'):t('프로필을 적용했어요. 첫 파일에서 연결할 시트를 골라 주세요.','Profile applied. Choose the worksheets on the first import.'));
    }catch(e){storageNote=e.message;}
-   finally{busy=false;profileImport=null;settleImport(applied);refresh();if(applied)document.getElementById(lastWorkbook?.offer?'retryCombinedWorkbook':'openWorkbook')?.focus({preventScroll:true});}
+   finally{busy=false;profileImport=null;settleImport(applied);refresh();if(applied&&!withWorkbook)document.getElementById(lastWorkbook?.offer?'retryCombinedWorkbook':'openWorkbook')?.focus({preventScroll:true});}
    return applied;
  }
  function init(onNotice=null){

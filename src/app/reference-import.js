@@ -22,7 +22,7 @@ function beamRawProgress(info){
  return { status:beamRawStatus, progress:beamRawProgress };
 }
 
-export function createReferenceFileRouter({ isBusy, isEnglish, importProfile, importWorkbook, notice }) {
+export function createReferenceFileRouter({ isBusy, isEnglish, importProfile, importWorkbook, notice, captureWork=()=>null, currentWork=()=>true }) {
 return async selection=>{
  if(isBusy())return;
  const files=Array.from(selection??[]);
@@ -36,8 +36,14 @@ return async selection=>{
   notice(isEnglish()?'Select up to one RAW workbook and one profile.':'RAW와 프로필은 각각 하나씩 선택해 주세요.','warning');return;
  }
  const [profile]=profiles,[workbook]=workbooks;
- if(profile&&!await importProfile(profile,{withWorkbook:!!workbook}))return;
- if(workbook)return importWorkbook(workbook);
+ if(!profile)return importWorkbook(workbook);
+ if(!workbook)return importProfile(profile);
+ const destination=captureWork(),pairedProfile=await importProfile(profile,{withWorkbook:true});
+ if(!pairedProfile)return;
+ if(!currentWork(destination)){
+  notice(isEnglish()?'Work changed. Select the files again.':'작업이 변경됐어요. 파일을 다시 선택해 주세요.','warning');return;
+ }
+ return importWorkbook(workbook,{pairedProfile});
 };
 }
 
@@ -127,14 +133,14 @@ $('apply').onclick=async()=>{
  }catch(e){tx?.abort();dataImportError(e.message,true);}finally{mappingBusyUI(false);}
 };
 let combinedWorkbookRequest=0;
-async function runCombinedWorkbook(file,{retry=false}={}){
+async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
  if(!file||isBusy())return;
  const request=++combinedWorkbookRequest,destination=captureWork();
  if(!await MappingUI.waitForProfileImport()){if(request===combinedWorkbookRequest)notice(l('프로필이 적용되지 않았어요. 프로필 확인 후 RAW를 다시 선택해 주세요.','The profile was not applied. Confirm it, then select the workbook again.'),'warning');return;}
  if(request!==combinedWorkbookRequest||isBusy()||!currentWork(destination))return;
  const reusable=$('rawImportMode').value!=='append';
  if(retry&&!reusable){notice(l('오더 추가 모드에서는 파일을 다시 선택해 주세요.','In append mode, select the workbook again.'),'warning');return;}
- MappingUI.rememberWorkbook(file,reusable);
+ if(!pairedProfile)MappingUI.rememberWorkbook(file,reusable);
  let tx,workbookSource,phase='read',changeProfile=false;
  if($('beamFindFold'))beamResetSelection();
  mappingBusyUI(true);
@@ -144,7 +150,7 @@ async function runCombinedWorkbook(file,{retry=false}={}){
   beamRawStatus('read',l('통합 RAW 읽는 중…','Reading combined workbook…'));
   // Give the main screen a paint opportunity before decompression or indexing.
   await new Promise(resolve=>setTimeout(resolve,0));
-  tx=await MappingUI.begin(null,'file',{canChangeProfile:reusable,autoProfile:true,onReview:(kind,waiting)=>{
+  tx=await MappingUI.begin(null,'file',{canChangeProfile:reusable&&!pairedProfile,autoProfile:true,pairedProfile,onReview:(kind,waiting)=>{
    if(waiting)beamRawStatus('review',kind==='sheet'?l('시트 연결 확인 대기 중','Waiting for worksheet mapping'):l('열 연결 확인 대기 중','Waiting for column mapping'),false);
    else beamRawStatus('read',l('통합 RAW 읽는 중…','Reading combined workbook…'));
   }});
@@ -158,6 +164,7 @@ async function runCombinedWorkbook(file,{retry=false}={}){
   assertCurrent(destination);
   const {applied,warning}=await applyMappedResult(parsed,file.name,parsed.headerOnlyKinds||[]);
   tx.commit({file,activeRaw:getState().data.raw===parsed.raw?parsed.raw:null});
+  if(pairedProfile)MappingUI.rememberWorkbook(file,reusable);
   const cartonContext=cartonWorkspace.connectionContext(),cartonDestination=captureWork();
   const cartons=await prepareCartonReferences(file,MappingUI.cartonProfile().mappings,readSpreadsheet,{
    Engine,language:isEnglish()?'en':'ko',productCatalog:cartonDestination.data.sku,workbookSource,
@@ -184,7 +191,7 @@ async function runCombinedWorkbook(file,{retry=false}={}){
  }
 }
 const importReferenceFiles=createReferenceFileRouter({
- isBusy:()=>isBusy()||MappingUI.isBusy(),isEnglish,notice,importProfile:MappingUI.importProfile,importWorkbook:runCombinedWorkbook,
+ isBusy:()=>isBusy()||MappingUI.isBusy(),isEnglish,notice,captureWork,currentWork,importProfile:MappingUI.importProfile,importWorkbook:runCombinedWorkbook,
 });
 $('workbookFile').onchange=e=>{
  const files=Array.from(e.target.files);e.target.value='';return importReferenceFiles(files);
