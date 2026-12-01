@@ -503,17 +503,19 @@ export function createMappingUI({
   persist(next,t('선택한 프로필은 다음 파일에 적용돼요.','The selected profile applies to the next file.'));
   return true;
  }
- function importProfile(f){
+ function importProfile(f,{withWorkbook=false}={}){
   if(!f||busy)return false;
-  return loadProfile(f);
+  return loadProfile(f,withWorkbook);
  }
- async function loadProfile(f){
+ async function loadProfile(f,withWorkbook){
    let settleImport;profileImport=new Promise(resolve=>{settleImport=resolve;});
    busy=true;storageNote=t('프로필 JSON 확인 중…','Reading profile JSON…');refresh();
    let applied=false;
    try{
-    const incoming=await readProfileFile(f),reconnect=lastWorkbook?t(' 새 프로필을 사용하려면 기준 데이터에서 RAW를 다시 연결하세요.',' Reconnect the workbook in Reference Data to use the new profile.'):'';
-    if(!uiConfirm(t('현재 프로필 목록을 가져온 목록으로 바꿀까요? 검수 데이터는 바뀌지 않아요.','Replace the current profile list with the imported list? Inspection data stays unchanged.')+reconnect)){
+    const incoming=await readProfileFile(f),reconnect=lastWorkbook&&!withWorkbook?t(' 새 프로필을 사용하려면 기준 데이터에서 RAW를 다시 연결하세요.',' Reconnect the workbook in Reference Data to use the new profile.'):'';
+    const question=withWorkbook?t('프로필 목록을 바꾸고, 새 프로필로 선택한 RAW를 불러올까요?','Replace the profile list and use the new profile to import the selected workbook?'):
+     t('현재 프로필 목록을 가져온 목록으로 바꿀까요? 검수 데이터는 바뀌지 않아요.','Replace the current profile list with the imported list? Inspection data stays unchanged.');
+    if(!uiConfirm(question+reconnect)){
      storageNote=t('가져오기를 취소했어요. 기존 프로필을 유지합니다.','Import cancelled. Existing profiles retained.');return;
     }
     forgetSources();offerWorkbookRetry();applied=true;

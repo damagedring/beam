@@ -206,15 +206,26 @@ test('a source already mapped in another profile selects it without making a dup
 });
 
 
-test('the shared import handler dispatches only JSON and supported workbook extensions',async()=>{
+test('the shared importer accepts one workbook and one profile and applies them in that order of dependency',async()=>{
  const {createReferenceFileRouter}=await import('../src/app/reference-import.js');
  const actions=[];
  const handle=createReferenceFileRouter({
-  isEnglish:()=>true,isBusy:()=>false,importProfile:file=>actions.push(['profile',file.name]),
+  isEnglish:()=>true,isBusy:()=>false,importProfile:async file=>{
+   await Promise.resolve();
+   actions.push(['profile',file.name]);
+   return file.name!=='cancelled.json';
+  },
   importWorkbook:file=>actions.push(['workbook',file.name]),notice:()=>actions.push(['invalid']),
  });
- for(const name of ['setup.JSON','daily.XLSX','data.xlsm','old.xls','text.txt'])handle({name});
- assert.deepEqual(actions,[['profile','setup.JSON'],['workbook','daily.XLSX'],['workbook','data.xlsm'],['invalid'],['invalid']]);
+ for(const name of ['setup.JSON','daily.XLSX','data.xlsm','old.xls','text.txt'])await handle([{name}]);
+ assert.deepEqual(actions.splice(0),[['profile','setup.JSON'],['workbook','daily.XLSX'],['workbook','data.xlsm'],['invalid'],['invalid']]);
+ await handle([{name:'daily.xlsx'},{name:'setup.json'}]);
+ assert.deepEqual(actions.splice(0),[['profile','setup.json'],['workbook','daily.xlsx']]);
+ await handle([{name:'daily.xlsx'},{name:'cancelled.json'}]);
+ assert.deepEqual(actions.splice(0),[['profile','cancelled.json']]);
+ await handle([{name:'daily.xlsx'},{name:'another.xlsm'}]);
+ await handle([{name:'setup.json'},{name:'another.json'}]);
+ assert.deepEqual(actions,[['invalid'],['invalid']]);
 });
 
 test('profile arrows work from import button, but preserve editable controls and vertical scroll',()=>{

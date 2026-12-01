@@ -15,7 +15,7 @@ const destinations=document.getElementById('destination-choices'),folderConfirma
 const nameInput=document.getElementById('history-name'),historyOptions=document.getElementById('history-options');
 const returnButton=document.getElementById('return-to-beam'),returnHelp=document.getElementById('return-help');
 const importReference=document.getElementById('import-reference');
-let focusBeam=null,referenceToken='',referenceJob=null,referenceController=null,referencePicker=null;
+let focusBeam=null,referenceToken='',referenceJob=null,referenceMaxFiles=1,referenceController=null,referencePicker=null;
 let chosenName='',rememberedName='',auto=null,autoTimer=null,connectOnly=false,openerWindow=window.opener,port=null,packet=null,client=null,ended=false,uploading=false,controller=null,initialTimer=null,folderFlow=false,folderToken='',folder=null,pickerWindow=null;
 function release(closePort=true){
  clearTimeout(initialTimer);clearTimeout(autoTimer);window.removeEventListener('message',acceptHandoff);
@@ -151,10 +151,12 @@ function acceptHandoff(event){
   if(auto){
    if(message.data.type==='beam-drive/reference-abort'&&referenceJob===message.data.job){
     const picker=referencePicker;
-    finishReference('beam-drive/reference-cancel');referenceController?.abort();picker?.setVisible(false);return;
+    referenceController?.abort();referenceController=null;
+    finishReference('beam-drive/reference-cancel');picker?.setVisible(false);return;
    }
    if(message.data.type==='beam-drive/reference-start'&&referenceToken&&!referenceJob&&isNonce(message.data.job)){
-    referenceJob=message.data.job;importReference.hidden=false;status.textContent='불러올 RAW나 프로필을 선택해 주세요.';
+    referenceJob=message.data.job;referenceMaxFiles=message.data.maxFiles===2?2:1;importReference.hidden=false;
+    status.textContent=referenceMaxFiles===2?'RAW와 프로필을 하나씩 함께 선택할 수 있어요.':'불러올 RAW나 프로필을 선택해 주세요.';
     importReference.focus();return;
    }
    void auto.receive(message.data);return;
@@ -203,35 +205,45 @@ function finishReference(type,details={}){
  if(ended||!referenceJob)return;
  const job=referenceJob;referenceJob=null;referencePicker=null;
  importReference.hidden=true;importReference.disabled=false;
- status.textContent=type==='beam-drive/reference-file'?'Beam에서 이어서 확인해 주세요.':
+ status.textContent=type==='beam-drive/reference-file'||type==='beam-drive/reference-files'?'Beam에서 이어서 확인해 주세요.':
   type==='beam-drive/reference-cancel'?'파일 선택을 취소했어요.':'파일을 읽지 못했어요. Beam에서 다시 시도하세요.';
  const message={type,nonce,job,...details};
- if(details.bytes)port.postMessage(message,[details.bytes]);else port.postMessage(message);
+ port.postMessage(message,details.files?.map(file=>file.bytes)??(details.bytes?[details.bytes]:[]));
  returnButton.focus();
 }
 importReference.onclick=async()=>{
  if(ended||!referenceJob||!referenceToken||importReference.disabled)return;
  importReference.disabled=true;
- const job=referenceJob;
+ const job=referenceJob,maxFiles=referenceMaxFiles;
  try{
   await waitForScript('https://apis.google.com/js/api.js');
   await new Promise((resolve,reject)=>globalThis.gapi.load('picker',{callback:resolve,onerror:reject,ontimeout:reject,timeout:15_000}));
   if(ended||referenceJob!==job)return;
   const p=globalThis.google.picker;
   const view=()=>new p.DocsView(p.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setMode(p.DocsViewMode.LIST);
-  referencePicker=new p.PickerBuilder().setAppId(pickerProject).setDeveloperKey(pickerKey).setOAuthToken(referenceToken).setOrigin(location.origin)
-   .addView(view()).addView(view().setEnableDrives(true)).setCallback(async selection=>{
+  const builder=new p.PickerBuilder().setAppId(pickerProject).setDeveloperKey(pickerKey).setOAuthToken(referenceToken).setOrigin(location.origin);
+  if(maxFiles===2)builder.enableFeature(p.Feature.MULTISELECT_ENABLED).setMaxItems(maxFiles);
+  referencePicker=builder.addView(view()).addView(view().setEnableDrives(true)).setCallback(async selection=>{
     if(ended||referenceJob!==job||referenceController)return;
     if(selection?.[p.Response.ACTION]===p.Action.CANCEL){finishReference('beam-drive/reference-cancel');return;}
     if(selection?.[p.Response.ACTION]!==p.Action.PICKED)return;
     const files=selection[p.Response.DOCUMENTS];
-    if(!Array.isArray(files)||files.length!==1){finishReference('beam-drive/reference-failed');return;}
-    referenceController=new AbortController();
+    if(!Array.isArray(files)||!files.length||files.length>maxFiles||
+      new Set(files.map(file=>file?.[p.Document.ID])).size!==files.length){
+     finishReference('beam-drive/reference-failed');return;
+    }
+    const download=new AbortController();referenceController=download;
     try{
-     const file=await readDriveReference({accessToken:referenceToken,id:files[0][p.Document.ID],resourceKey:files[0].resourceKey||'',signal:referenceController.signal});
-     if(referenceJob===job)finishReference('beam-drive/reference-file',file);
+     const selected=[];
+     for(const file of files)selected.push(await readDriveReference({
+      accessToken:referenceToken,id:file?.[p.Document.ID],resourceKey:file?.resourceKey||'',signal:download.signal,
+     }));
+     if(referenceJob===job){
+      if(maxFiles===2)finishReference('beam-drive/reference-files',{files:selected});
+      else finishReference('beam-drive/reference-file',selected[0]);
+     }
     }catch{if(referenceJob===job)finishReference('beam-drive/reference-failed');}
-    finally{referenceController=null;}
+    finally{if(referenceController===download)referenceController=null;}
    }).build();
   referencePicker.setVisible(true);
  }catch{if(referenceJob===job)finishReference('beam-drive/reference-failed');}

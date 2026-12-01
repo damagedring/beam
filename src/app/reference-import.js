@@ -23,12 +23,22 @@ function beamRawProgress(info){
 }
 
 export function createReferenceFileRouter({ isBusy, isEnglish, importProfile, importWorkbook, notice }) {
-return file=>{
- if(!file||isBusy())return;
- if(/\.json$/iu.test(file.name))return importProfile(file);
- if(/\.xls[xm]$/iu.test(file.name))return importWorkbook(file);
- notice(isEnglish()?'Select a RAW workbook (.xlsx, .xlsm) or a profile (.json).':'RAW 엑셀(.xlsx, .xlsm)이나 프로필(.json)을 선택하세요.','warning');
-}
+return async selection=>{
+ if(isBusy())return;
+ const files=Array.from(selection??[]);
+ if(!files.length)return;
+ const profiles=files.filter(file=>/\.json$/iu.test(file.name));
+ const workbooks=files.filter(file=>/\.xls[xm]$/iu.test(file.name));
+ if(profiles.length+workbooks.length!==files.length){
+  notice(isEnglish()?'Select a RAW workbook (.xlsx, .xlsm) or a profile (.json).':'RAW 엑셀(.xlsx, .xlsm)이나 프로필(.json)을 선택하세요.','warning');return;
+ }
+ if(profiles.length>1||workbooks.length>1){
+  notice(isEnglish()?'Select up to one RAW workbook and one profile.':'RAW와 프로필은 각각 하나씩 선택해 주세요.','warning');return;
+ }
+ const [profile]=profiles,[workbook]=workbooks;
+ if(profile&&!await importProfile(profile,{withWorkbook:!!workbook}))return;
+ if(workbook)return importWorkbook(workbook);
+};
 }
 
 export function attachReferenceImport({
@@ -173,16 +183,16 @@ async function runCombinedWorkbook(file,{retry=false}={}){
   if(!navigation.isInspection()&&(!document.activeElement||document.activeElement===document.body||document.activeElement===$('dataLauncher')))focusBeamInput('beamQuery');
  }
 }
-const importReferenceFile=createReferenceFileRouter({
- isBusy,isEnglish,notice,importProfile:MappingUI.importProfile,importWorkbook:runCombinedWorkbook,
+const importReferenceFiles=createReferenceFileRouter({
+ isBusy:()=>isBusy()||MappingUI.isBusy(),isEnglish,notice,importProfile:MappingUI.importProfile,importWorkbook:runCombinedWorkbook,
 });
 $('workbookFile').onchange=e=>{
- const file=e.target.files[0];e.target.value='';return importReferenceFile(file);
+ const files=Array.from(e.target.files);e.target.value='';return importReferenceFiles(files);
 };
 $('file').onchange=async e=>{
  const file=e.target.files[0],kind=$('kind').value;if(!file||isBusy()||!dataDefinitions[kind])return;const destination=captureWork();let tx;mappingBusyUI(true);
  try{tx=await MappingUI.begin(kind,'file',{autoProfile:kind==='raw'});const parsed=await readWorkbook(file,kind,showImportProgress,tx.hooks);assertCurrent(destination);tx.prepareProfile(file,!!parsed.raw?.length);const result=await applyMappedResult(parsed,file.name,parsed.headerOnlyKinds||[]);tx.commit({file,activeRaw:getState().data.raw===parsed.raw?parsed.raw:null});finishDataImport(kind,false);reportApplied(result);}
  catch(error){tx?.abort();dataImportError(error.message);}finally{e.target.value='';mappingBusyUI(false);}
 };
- return {applyLiveChannelProfile,prepareReferencePhones,runCombinedWorkbook,importReferenceFile};
+ return {applyLiveChannelProfile,prepareReferencePhones,runCombinedWorkbook,importReferenceFiles};
 }

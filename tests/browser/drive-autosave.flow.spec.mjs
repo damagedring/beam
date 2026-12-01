@@ -37,8 +37,13 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
   gapi={load:(_,cfg)=>cfg.callback()};
   const p={};
   p.DocsView=class{constructor(source){this.source=source}setIncludeFolders(){return this}setSelectFolderEnabled(){return this}setMimeTypes(){return this}setMode(){return this}setOwnedByMe(){return this}setEnableDrives(){return this}};
-  p.PickerBuilder=class{setAppId(){return this}setDeveloperKey(){return this}setOAuthToken(){return this}setOrigin(){return this}addView(view){this.source=view.source;return this}setCallback(fn){this.done=fn;return this}build(){return this}setVisible(on){if(on)this.done({action:'picked',docs:[{id:this.source==='docs'?((window.referenceMockPicks=(window.referenceMockPicks||0)+1)===1?'REFERENCE-PROFILE':'REFERENCE-RAW'):'SHARED-FOLDER'}]})}};
-  Object.assign(p,{Action:{PICKED:'picked',CANCEL:'cancel'},Response:{ACTION:'action',DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{FOLDERS:'folders',DOCS:'docs'},DocsViewMode:{LIST:'list'}});
+  p.PickerBuilder=class{setAppId(){return this}setDeveloperKey(){return this}setOAuthToken(){return this}setOrigin(){return this}addView(view){this.source=view.source;return this}enableFeature(value){this.multi=value==='multi';return this}setMaxItems(value){this.max=value;return this}setCallback(fn){this.done=fn;return this}build(){return this}setVisible(on){
+   if(!on)return;
+   const ids=this.source==='docs'?(this.multi&&this.max===2?['REFERENCE-RAW','REFERENCE-PROFILE']:[]):['SHARED-FOLDER'];
+   this.done({action:'picked',docs:ids.map(id=>({id}))});
+  }};
+
+  Object.assign(p,{Feature:{MULTISELECT_ENABLED:'multi'},Action:{PICKED:'picked',CANCEL:'cancel'},Response:{ACTION:'action',DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{FOLDERS:'folders',DOCS:'docs'},DocsViewMode:{LIST:'list'}});
   google.picker=p;
  `}));
  await context.route('https://www.googleapis.com/**',async route=>{
@@ -174,9 +179,6 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
   await page.locator('#beamDriveImport').click();
   await expect(popup.locator('#import-reference')).toBeVisible();
   page.once('dialog', dialog=>dialog.accept());
-  await popup.locator('#import-reference').click();
-  await expect(page.locator('#profileShelf .profile-storage-note')).toHaveText('프로필 적용 완료 · 저장된 Excel 시트 4개');
-  await page.locator('#beamDriveImport').click();
   await popup.locator('#import-reference').click();
   await expect(page.locator('#beamRawAnnounce')).toHaveText(/기준 데이터 연결 완료|이전 기준 데이터를 사용해요/);
   expect(uploads).toHaveLength(3);

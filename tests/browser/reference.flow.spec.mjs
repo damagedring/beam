@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { buffer } from 'node:stream/consumers';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
 import { zip } from '../fixtures/scan-workload.mjs';
@@ -103,6 +104,38 @@ async function enterInspection(page, value) {
   await page.getByRole('button', { name: '선택한 주문 검수 시작' }).click();
   await expect(page.locator('#barcode')).toBeFocused();
 }
+
+test('UX-02 Reference Data imports a selected JSON and RAW together, regardless of selection order', async ({ beam: page }) => {
+  await page.getByRole('button', { name: /Returns/ }).click();
+  const settings = await referenceSettings(page);
+  const workbook = fileURLToPath(new URL('../../src/features/examples/cry-later-demo.xlsx', import.meta.url));
+  const profile = fileURLToPath(new URL('../../src/features/examples/cry-later-profile.json', import.meta.url));
+  const confirmation = page.waitForEvent('dialog').then(async dialog => {
+    expect(dialog.message()).toContain('새 프로필로 선택한 RAW');
+    await dialog.accept();
+  });
+  await chooseReferenceFile(page, settings, [workbook, profile]);
+  await confirmation;
+  await expectImported(page);
+});
+
+test('UX-02 Reference Data does not import RAW when its paired profile is cancelled or invalid', async ({ beam: page }) => {
+  await page.getByRole('button', { name: /Returns/ }).click();
+  const settings = await referenceSettings(page);
+  const workbook = fileURLToPath(new URL('../../src/features/examples/cry-later-demo.xlsx', import.meta.url));
+  const profile = fileURLToPath(new URL('../../src/features/examples/cry-later-profile.json', import.meta.url));
+  page.once('dialog', dialog => dialog.dismiss());
+  await chooseReferenceFile(page, settings, [workbook, profile]);
+  const storageNote = settings.locator('.profile-storage-note');
+  await expect(storageNote).toContainText('가져오기를 취소했어요');
+  await expect(page.locator('#beamRawAnnounce')).toBeEmpty();
+  await chooseReferenceFile(page, settings, [{name:'cry-later-demo.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:await readFile(workbook)}, {
+    name: 'not-a-profile.json', mimeType: 'application/json', buffer: Buffer.from('{}'),
+  }]);
+  await expect(storageNote).toContainText('PROFILE-FORMAT');
+  await expect(page.locator('#beamRawAnnounce')).toBeEmpty();
+  await expect(settings).toBeVisible();
+});
 
 test('UX-02 saved Returns mapping reconnects reordered headers and a moved header row', async ({ beam: page }) => {
   await importOriginal(page);

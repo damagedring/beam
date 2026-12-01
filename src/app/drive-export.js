@@ -1,6 +1,12 @@
 import { beginServerSync, driveSessionAvailable } from './drive-session-client.js';
 import { renderLastSync } from './cloud-sync-status.js';
 
+function validReferenceFile(file){
+ const {name,bytes}=file??{};
+ return typeof name==='string'&&name.length<=255&&!(/[\\/\x00-\x1f]/).test(name)&&/\.(xlsx|xlsm|json)$/i.test(name)&&
+  bytes instanceof ArrayBuffer&&bytes.byteLength>0&&bytes.byteLength<=(/\.json$/i.test(name)?2_000_000:30*1024*1024);
+}
+
 /* Export is a separate trusted HTTPS origin; only a one-use MessagePort
    crosses the boundary per connection. The main app never loads GIS or contacts Drive. */
 export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSave, importReference, environment = globalThis }) {
@@ -86,14 +92,14 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
   const work=getState();
   active.referenceJob={job,data:work.data,batch:work.currentBatch};syncControls();
   try{
-   active.port.postMessage({type:'beam-drive/reference-start',nonce:active.nonce,job});
+   active.port.postMessage({type:'beam-drive/reference-start',nonce:active.nonce,job,maxFiles:2});
    active.referenceDeadline=setTimeout(()=>{
     active.referenceJob=null;syncControls();
     try{active.port.postMessage({type:'beam-drive/reference-abort',nonce:active.nonce,job});}catch{}
     report('파일 선택 시간이 지났어요. 다시 시도해 주세요.','File selection timed out. Try again.');
    },120_000);
    try{active.focusExporter?.();}catch{}
-   report('Google Drive 탭에서 불러올 파일을 골라 주세요.','Choose a file in the Google Drive tab.');
+   report('Google Drive 탭에서 불러올 파일을 골라 주세요.','Choose the files in the Google Drive tab.');
   }catch{active.referenceJob=null;syncControls();report('Drive 탭을 열 수 없어요. 다시 연결해 주세요.','Cannot reach the Drive tab. Reconnect and try again.');}
  };
  sync.onclick=()=>{
@@ -188,13 +194,13 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
        (message.folder===null||(typeof message.folder==='string'&&message.folder.length<=4096))){
       active.authorized=true;active.name=message.name;active.folder=message.folder;active.referenceImport=message.referenceImport===true;clearTimeout(timer);syncControls();
       report('자동 동기화 켜짐 · 다음 검수 완료부터 저장돼요.','Auto-sync on · Starts with your next completed inspection.');
-     }else if(active.referenceJob&&active.referenceJob.job===message.job&&['beam-drive/reference-file','beam-drive/reference-cancel','beam-drive/reference-failed'].includes(type)){
+     }else if(active.referenceJob&&active.referenceJob.job===message.job&&['beam-drive/reference-file','beam-drive/reference-files','beam-drive/reference-cancel','beam-drive/reference-failed'].includes(type)){
       const pending=active.referenceJob;active.referenceJob=null;clearTimeout(active.referenceDeadline);syncControls();
       if(type==='beam-drive/reference-cancel'){report('파일 선택을 취소했어요.','File selection cancelled.');return;}
-      const name=message.name,bytes=message.bytes,work=getState();
-      const safe=typeof name==='string'&&name.length<=255&&!(/[\\/\x00-\x1f]/).test(name)&&/\.(xlsx|xlsm|json)$/i.test(name)&&
-       bytes instanceof ArrayBuffer&&bytes.byteLength>0&&bytes.byteLength<=(/\.json$/i.test(name)?2_000_000:30*1024*1024);
-      if(type==='beam-drive/reference-file'&&safe&&pending.data===work.data&&pending.batch===work.currentBatch)void importReference(new File([bytes],name));
+      const files=type==='beam-drive/reference-files'?message.files:type==='beam-drive/reference-file'?[message]:null;
+      const work=getState();
+      const safe=Array.isArray(files)&&files.length>0&&files.length<=2&&files.every(validReferenceFile);
+      if(safe&&pending.data===work.data&&pending.batch===work.currentBatch)void importReference(files.map(({name,bytes})=>new File([bytes],name)));
       else report('기준 데이터를 불러오지 못했어요. 파일을 다시 선택해 주세요.','Could not import the reference data. Select the file again.');
      }else if(type==='beam-drive/log-saved'&&active.job&&active.job===message.job&&(id===null||typeof id==='string'&&/^[A-Za-z0-9_-]{1,180}$/.test(id))){
       const completed=active.queue[0]?.job===active.job;
