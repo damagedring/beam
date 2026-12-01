@@ -39,7 +39,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | UX-21 | Label previews group products with remaining units, and printing keeps the corresponding copy counts, batch boundaries and mapped barcodes. |
 | UX-22 | Known brands appear in the badge, and the displayed name drops only a delimited leading prefix that matches the mapped brand. |
 | UX-23 | Label previews page by keyboard or touch, return focus on close and block printing if the work scope has changed. |
-| UX-24 | Returns and Outbound receipt gestures commit according to the active view, keep the previous selection on cancellation and allow native vertical scrolling. |
+| UX-24 | In mobile Returns, Outbound and Inventory folder reels, a vertical swipe on the folder advances or reverses its receipt; a horizontal swipe cycles folders. The active receipt stays associated with its folder, and duplicate footer arrows are hidden. A cancelled swipe keeps the current selection, and scrolling outside the folder or inside an expanded receipt stays native. Desktop wheel, keys and buttons keep their existing behavior. |
 | UX-25 | Long store names and receipts remain readable, with scrolling and pagination inside the receipt where applicable. |
 | UX-26 | On a phone, opening a workflow leaves the software keyboard closed until the user taps an editable field. |
 | UX-27 | The mobile quantity sheet opens safely with or without data and returns focus on close, and the F2 preview closes on release, Escape or blur. |

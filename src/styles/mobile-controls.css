@@ -33,3 +33,14 @@
  html[data-theme] body[data-beam-view=inspection]>header #beamBack:not([hidden]){grid-area:2/1/3/-1;justify-self:start}
  html[data-theme] body[data-beam-view=inspection]>header .beam-identity>button#beamBack:not([hidden]){min-height:44px}
 }
+@media screen and (max-width:760px) and (any-pointer:coarse){
+ #beamSearch:not([data-pick-phase=asn]) :is(#beamFolderActions,#beamBrowse),
+ #outboundReceiptHost[data-phase=folder] > .outbound-reel-tools > :is(.outbound-nav-arrow,.outbound-reel-position){display:none}
+ #outboundReceiptHost[data-inline-cartons=true][data-phase=folder] > .outbound-reel-tools:empty,
+ #outboundReceiptHost[data-inline-cartons=true][data-phase=folder] > .outbound-reel-tools:not(:has(> button:not(.outbound-nav-arrow))){display:none}
+ #beamSearch #beamFolderReceiptOpen{touch-action:manipulation}
+ #beamSearch #beamStage[data-folder-swipe=true],
+ #outboundReceiptHost .outbound-reel[data-folder-swipe=true]{touch-action:auto}
+ #beamSearch #beamStage[data-folder-swipe=true] .beam-receipt,
+ #cartonWorkspace #outboundReceiptHost .outbound-reel[data-folder-swipe=true] .outbound-reel-card{touch-action:pinch-zoom}
+}

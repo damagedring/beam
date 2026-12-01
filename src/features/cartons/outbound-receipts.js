@@ -1,3 +1,4 @@
+import { bindFolderSwipes } from '../../components/folder-reel/touch.js';
 import { folderShellMarkup, placeFolderOnRibbon } from '../../components/folder-reel/view.js';
 import { createOutboundCartons } from './outbound-cartons.js';
 import { productIdentityMarkup } from '../../components/product-identity/view.js';
@@ -184,6 +185,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   paintFlyers();
   if(!f)return;
   const inFolder=phase==='folder',n=inFolder?folders.length:f.orders.length,index=inFolder?folderIndex:at(f);
+  stage.dataset.folderSwipe=String(inFolder&&(n>1||f.orders.length>1));
   const nextFolders=new Set(),arrivals=[];
   for(const slot of visibleSlots(n,index)){
    const i=wrapOutboundIndex(index,slot,n),entry=inFolder?folders[i]:f.orders.at(i);
@@ -259,15 +261,20 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   if(Math.abs(wheelDistance)<29||now-wheelAt<150)return;
   folderIndex=idx;stepOrder(Math.sign(wheelDistance),stage.contains(document.activeElement));wheelAt=now;wheelDistance=0;
  },{passive:false});
+ const mobileFolderSwipe=bindFolderSwipes(stage,{window,
+  canStart:e=>stage.dataset.folderSwipe==='true'&&!!e.target.closest?.('.outbound-reel-card'),
+  step:(axis,step)=>(axis==='x'?stepFolder:stepOrder)(step)
+ });
  stage.addEventListener('pointerdown',e=>{
-  if(e.isPrimary&&e.button===0){gesture={id:e.pointerId,x:e.clientX,y:e.clientY,preview:phase==='folder'&&e.pointerType==='touch'&&!!e.target.closest?.('.outbound-reel-card[data-center=true] .beam-file')&&current()?.orders.length>1};suppressClick=0;}
+  if(e.pointerType==='touch'&&mobileFolderSwipe()&&phase==='folder')return;
+  if(e.isPrimary&&e.button===0){gesture={id:e.pointerId,x:e.clientX,y:e.clientY};suppressClick=0;}
  });
  stage.addEventListener('pointercancel',e=>{if(gesture?.id===e.pointerId)gesture=null;});
  stage.addEventListener('pointerup',e=>{
   if(gesture?.id!==e.pointerId)return;
-  const {x,y,preview}=gesture,dx=e.clientX-x,dy=e.clientY-y;gesture=null;
+  const {x,y}=gesture,dx=e.clientX-x,dy=e.clientY-y;gesture=null;
   if(Math.abs(dx)<34||Math.abs(dx)<Math.abs(dy)*1.3)return;
-  suppressClick=performance.now()+350;(phase==='folder'&&!preview?stepFolder:stepOrder)(dx<0?1:-1);
+  suppressClick=performance.now()+350;(phase==='folder'?stepFolder:stepOrder)(dx<0?1:-1);
  });
  return {refreshCompletionMarks:()=>{for(const view of flyerViews.values())view.refreshCompletionMarks();},
   update(index,key,result,{reset=false,mode='outbound',das=false}={}){

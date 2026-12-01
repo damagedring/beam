@@ -1,3 +1,5 @@
+import { bindFolderSwipes, phoneFolderReel } from '../../components/folder-reel/touch.js';
+
 export function attachReturnsSearch({
  $, document, window, performance, beam, beamL, getState, getLanguage, isImportBusy,
  asnStoreKey, beamEnter, beamInitialKey, beamPhoneUI, customerLookupKey,
@@ -261,13 +263,13 @@ function beamBackStep(edit=false){
  if(!edit&&beam.phase==='asn'&&!(beamPhoneUI()&&beam.groups.byKey.get(beam.party)?.ids.length===1)){beam.phase='party';beam.ribbonAxis='x';beamRender(true);beamFocusCard();return;}
  beamResetSelection();beamRender(true);focusBeamInput('beamQuery','beamSearch');
 }
-function beamStep(direction,axis='x'){
+function beamStep(direction,axis='x',touch=false){
  const ids=beam.browseIds||[],at=ids.indexOf(beam.browseAnchor);
  if(ids.length<2||at<0||isImportBusy())return;
- const wrap=beam.phase==='asn'&&axis==='x';
+ const wrap=axis==='x'&&(beam.phase==='asn'||touch);
  const id=ids[wrap?(at+direction+ids.length)%ids.length:at+direction];
  if(!id)return;
- beam.ribbonAxis=axis;beam.railStepDirection=direction;beamPick(id,'step');beamFocusCard();
+ beam.ribbonAxis=axis;beam.railStepDirection=direction;beamPick(id,'step');if(!touch)beamFocusCard();
 }
 function beamPlaceOnRibbon(el,slot,slide=0){
  placeFolderOnRibbon(el,slot,slide,beam.ribbonAxis,beam.phase==='asn'?'paper':'folder');
@@ -331,6 +333,7 @@ function beamRender(animate=false){
  PhoneOrderUI.launchAt('returnOriginalSearch',asnMode?beam.candidate:'');
  $('beamFolderActions').hidden=!folders;
  const folderCount=previewGroup?.ids.length||0;
+ stage.dataset.folderSwipe=String(folders&&(browse.length>1||folderCount>1)&&!isImportBusy());
  $('beamFolderActions').dataset.multiple=String(folderCount>1);
  $('beamFolderPage').textContent=folderCount>1?((beam.folderPeek.get(previewGroup.key)||0)+1)+' / '+folderCount:'';
  $('beamFolderPeekPrev').disabled=$('beamFolderPeekNext').disabled=isImportBusy()||folderCount<2;
@@ -356,7 +359,8 @@ function beamRender(animate=false){
  const add=(offset)=>{
   if(!count)return;
   const i=anchor+offset;
-  const id=ring[asnMode&&count>2?(i+count*2)%count:i];
+  const wraps=(asnMode||window.matchMedia(phoneFolderReel).matches)&&count>2;
+  const id=ring[wraps?(i%count+count)%count:i];
   if(id&&!shown.has(id))shown.set(id,offset);
  };
  if(active)add(0);
@@ -471,7 +475,19 @@ let ribbonPointer=null,ribbonClickUntil=0;
 function beamDrawRibbonDrag(n){
  for(const el of beam.nodes.values())beamPlaceOnRibbon(el,Number(el.dataset.ribbonSlot),n);
 }
+const mobileFolderSwipe=bindFolderSwipes(beamRibbon,{
+ window,
+ canStart:e=>beamRibbon.dataset.folderSwipe==='true'&&!!e.target.closest?.('.beam-receipt'),
+ step:(axis,step)=>axis==='x'?beamStep(step,'x',true):beamPeekFolder(beam.nodes.get(beam.browseAnchor),step,{wrap:true,reveal:false}),
+ onDrag:(axis,offset)=>{
+  if(axis!=='x'||beam.browseIds.length<2||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  beam.ribbonAxis='x';beamRibbon.dataset.axis='x';
+  if(offset)beamRibbon.dataset.dragging='true';else delete beamRibbon.dataset.dragging;
+  beamDrawRibbonDrag(-Math.max(-115,Math.min(115,offset))/145);
+ }
+});
 beamRibbon.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch'&&mobileFolderSwipe()&&beam.phase!=='asn')return;
  if(e.target?.closest?.('#beamFolderReceiptOpen')||!e.isPrimary||e.button!==0||isImportBusy()||!beam.candidate||(!beam.browseIds.length))return;
  ribbonClickUntil=0;
  ribbonPointer={id:e.pointerId,x:e.clientX,y:e.clientY,axis:null,offset:0,reduced:window.matchMedia('(prefers-reduced-motion: reduce)').matches};

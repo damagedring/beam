@@ -1,0 +1,127 @@
+import { expect, devices } from '@playwright/test';
+import { loadCartons, openCartons, test } from './beam-fixture.mjs';
+
+async function touchReel(page, card, dx, dy, cancel = false) {
+  await card.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = await card.boundingBox();
+  const start = { x: Math.round(x + width / 2), y: Math.round(y + height * .55) };
+  const cdp = await page.context().newCDPSession(page);
+  async function touch(type, points = []) {
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  }
+  try {
+    await touch('touchStart', [start]);
+    for (const portion of [.25, .50, .75, 1]) {
+      await touch('touchMove', [{ x: start.x + dx * portion, y: start.y + dy * portion }]);
+    }
+    await touch(cancel ? 'touchCancel' : 'touchEnd');
+  } finally {
+    await cdp.detach();
+  }
+}
+
+async function loadDemo(page) {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.locator('#helpLauncher').click();
+  const help = page.getByRole('dialog', { name: '도움말 · 예제' });
+  await help.getByRole('button', { name: 'Cry Later 예제 체험' }).click();
+  await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+  await help.getByRole('button', { name: '닫기', exact: true }).click();
+}
+
+test.describe('UX-24 phone folder reel', () => {
+  const { viewport, userAgent, deviceScaleFactor, hasTouch, isMobile } = devices['iPhone 13'];
+  test.use({ viewport, userAgent, deviceScaleFactor, hasTouch, isMobile });
+
+  test('Returns B2B: up changes receipts, right wraps folders, one swipe commits once', async ({ beam: page }) => {
+    await loadDemo(page);
+    await expect(page.locator('#beamQuery')).toBeVisible();
+    const card = page.locator('#beamStage .beam-receipt[data-center=true]');
+    const count = card.locator('.beam-file-position');
+    const initial = await card.getAttribute('data-id');
+    const total = +(await count.textContent()).split('/')[1];
+    expect(total).toBeGreaterThan(1);
+    await expect(page.locator('#beamFolderActions')).toBeHidden();
+    await expect(page.locator('#beamBrowse')).toBeHidden();
+    await touchReel(page, card, 5, -74, true);
+    await expect(count).toHaveText('1 / ' + total);
+    await touchReel(page, card, 5, -74);
+    await expect(count).toHaveText('2 / ' + total);
+    await expect(card).toHaveAttribute('data-id', initial);
+    await touchReel(page, card, 90, -12);
+    await expect(card).not.toHaveAttribute('data-id', initial);
+    await touchReel(page, card, -90, 4);
+    await expect(card).toHaveAttribute('data-id', initial);
+    await expect(count).toHaveText('2 / ' + total);
+    await page.locator('#beamFolderReceiptOpen').press('Enter');
+    await expect(page.locator('#beamFolderReceiptDialog')).toBeVisible();
+  });
+
+  test('Returns keeps the existing expand affordance available to touch', async ({ beam: page }) => {
+    await loadDemo(page);
+    await page.locator('#beamFolderReceiptOpen').tap();
+    await expect(page.locator('#beamFolderReceiptDialog')).toBeVisible();
+  });
+
+  test('Returns B2C: single-receipt folders cycle without vertical swipes opening the order', async ({ beam: page }) => {
+    await loadDemo(page);
+    await page.getByRole('button', { name: 'B2C', exact: true }).click();
+    const query=page.locator('#beamQuery');
+    await query.fill('임민서 (데모)');
+    await expect(page.locator('#beamSearchStatus')).toHaveText('검색 결과 2건');
+    await query.blur();
+    const card=page.locator('#beamStage .beam-receipt[data-center=true]');
+    await expect(card.locator('.beam-file-position')).toHaveText('1 / 1');
+    const initial=await card.getAttribute('data-id');
+    await touchReel(page,card,2,-75);
+    await expect(card).toHaveAttribute('data-id',initial);
+    await expect(page.locator('#beamSearch')).toHaveAttribute('data-pick-phase','search');
+    await touchReel(page,card,-85,3);
+    await expect(card).not.toHaveAttribute('data-id',initial);
+  });
+
+  test('Outbound separates folder and receipt axes and keeps the inline carton receipts', async ({ beam: page }) => {
+    await loadDemo(page);
+    await page.locator('#beamHomeBack').click();
+    await openCartons(page, 'Outbound');
+    const host=page.locator('#outboundReceiptHost');
+    const card=host.locator('.outbound-reel-card[data-center=true]');
+    const count=card.locator('.beam-file-position');
+    await expect(card).toBeVisible();
+    const start=await card.getAttribute('data-folder-index');
+    await expect(host.locator(':scope > .outbound-reel-tools .outbound-nav-arrow').first()).toBeHidden();
+    await touchReel(page,card,96,3);
+    await expect(card).not.toHaveAttribute('data-folder-index',start);
+    await touchReel(page,card,-96,3);
+    await expect(card).toHaveAttribute('data-folder-index',start);
+    const total=+(await count.textContent()).split('/')[1];
+    expect(total).toBeGreaterThan(1);
+    await touchReel(page,card,2,-80);
+    await expect(count).toHaveText('2 / '+total);
+    await expect(host.locator('.outbound-order-flyers')).toBeVisible();
+  });
+
+  test('Inventory: up changes carton slip and does not change Location', async ({ beam: page }) => {
+    await loadCartons(page, 'Inventory');
+    const card=page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]');
+    const count=card.locator('.beam-file-position');
+    await expect(count).toHaveText('1 / 3');
+    await touchReel(page,card,0,-86);
+    await expect(count).toHaveText('2 / 3');
+    await expect(card).toHaveAttribute('data-folder-index','0');
+    await touchReel(page,card,0,82);
+    await expect(count).toHaveText('1 / 3');
+  });
+});
+
+test('UX-24 desktop retains arrows and does not wrap the Returns folder with keyboard', async ({ beam: page }) => {
+  await loadDemo(page);
+  const card=page.locator('#beamStage .beam-receipt[data-center=true]');
+  await expect(page.locator('#beamPrev')).toBeVisible();
+  await expect(page.locator('#beamPrev')).toBeDisabled();
+  const start=await card.getAttribute('data-id');
+  await card.press('ArrowLeft');
+  await expect(card).toHaveAttribute('data-id',start);
+  await page.locator('#beamNext').click();
+  await expect(card).not.toHaveAttribute('data-id',start);
+});
