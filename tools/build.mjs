@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { validateModuleGraph, versionModule } from './module-graph.mjs';
 import { checkStyleReferences } from './style-metrics.mjs';
 import { copyBeamLicense } from './copy-license.mjs';
+import { installIconAssets } from './install-assets.mjs';
 import { assembleMarkup, consoleStyles, readStyleGroup, workspaceStyles } from './source-assets.mjs';
 
 const root = resolve(fileURLToPath(new URL('../', import.meta.url)));
@@ -14,7 +15,7 @@ const source = join(root, 'src');
 const destination = join(root, 'dist');
 const exampleModule = 'features/examples/cry-later-assets.js';
 const files = Object.freeze([
-  'index.html', 'app.js', exampleModule, 'app/navigation.js', 'app/chrome.js', 'app/work-sidebar.js', 'app/printing.js', 'app/browser-recovery.js', 'app/reference-import.js', 'app/reference-panel.js', 'app/drive-export.js', 'app/drive-completion-log.js', 'app/onedrive-export.js', 'app/organization.js', 'features/returns/original-order-ui.js', 'import/workbook.js', 'import/cell-values.js', 'import/return-reference-rows.js', 'import/mapping/profiles.js', 'domain/code128.js', 'domain/product-identity.js', 'domain/product-labels.js', 'components/product-labels/view.js', 'features/cartons/workspace.js', 'features/cartons/model.js', 'features/cartons/drafts.js', 'features/cartons/draft-record.js', 'features/cartons/completion-controller.js', 'features/cartons/outbound-receipts.js', 'domain/carton-verification.js', 'domain/expected-inventory-status.js', 'domain/original-order-lookup.js', 'features/cartons/outbound-cartons.js', 'features/cartons/reference.js', 'features/cartons/reference-import.js', 'ui/notice-strip.js','components/folder-reel/view.js',
+  'index.html', 'manifest.webmanifest', 'app.js', exampleModule, 'app/navigation.js', 'app/chrome.js', 'app/work-sidebar.js', 'app/printing.js', 'app/browser-recovery.js', 'app/reference-import.js', 'app/reference-panel.js', 'app/drive-export.js', 'app/drive-completion-log.js', 'app/onedrive-export.js', 'app/organization.js', 'features/returns/original-order-ui.js', 'import/workbook.js', 'import/cell-values.js', 'import/return-reference-rows.js', 'import/mapping/profiles.js', 'domain/code128.js', 'domain/product-identity.js', 'domain/product-labels.js', 'components/product-labels/view.js', 'features/cartons/workspace.js', 'features/cartons/model.js', 'features/cartons/drafts.js', 'features/cartons/draft-record.js', 'features/cartons/completion-controller.js', 'features/cartons/outbound-receipts.js', 'domain/carton-verification.js', 'domain/expected-inventory-status.js', 'domain/original-order-lookup.js', 'features/cartons/outbound-cartons.js', 'features/cartons/reference.js', 'features/cartons/reference-import.js', 'ui/notice-strip.js','components/folder-reel/view.js',
   'features/returns/picking-location.js', 'features/returns/last-scan.js', 'features/returns/tracking.js', 'features/returns/activity-view.js', 'features/returns/activity-projection.js', 'features/returns/allocation.js', 'features/returns/inspection-view.js', 'features/returns/selection.js', 'features/returns/navigation-controller.js',
   'components/product-identity/view.js', 'components/print/barcode.js', 'components/print/inspection-report.js','components/print/print-identity.js', 'features/returns/work-delta.js', 'features/returns/work-size.js', 'features/returns/work-session-codec.js', 'features/returns/reference-suggestions.js', 'features/returns/work-session.js', 'features/returns/completion.js', 'features/returns/intake-record.js',
   'import/workbook-archive.js', 'import/workbook-source.js', 'import/workbook-xml.js', 'import/mapping/ui.js', 'import/mapping/profile-shelf.js', 'app/home.js', 'app/example-workbook.js', 'features/returns/view-navigation.js', 'features/returns/search.js',
@@ -136,10 +137,12 @@ try {
   await writeFile(join(stage, 'index.html'), markup.replace(stylesheetHref, `href="./app.css?v=${revision}"`));
   await writeFile(join(stage, 'app.css'), stylesheet);
   await writeFile(join(stage, '.nojekyll'), '');
+  const installAssets=installIconAssets(markup);
+  for(const [path,bytes] of installAssets)await writeFile(join(stage,path),bytes);
   await copyBeamLicense(stage);
   await rm(destination, { recursive: true, force: true });
   await rename(stage, destination);
-  console.log(`Built ${files.length + landingFiles.length + 5} allowlisted files in dist/.`);
+  console.log(`Built ${files.length + landingFiles.length + installAssets.length + 5} allowlisted files in dist/.`);
 } finally {
   await rm(stage, { recursive: true, force: true });
 }
