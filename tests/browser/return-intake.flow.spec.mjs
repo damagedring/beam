@@ -57,7 +57,7 @@ async function attachReference(page, profile, data) {
     await expect(dialog.getByRole('button', { name: 'Intake fixture' })).toHaveAttribute('aria-current', 'true');
   }
   await upload(data);
-  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 7행');
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
 }
 
 async function openIntake(page) {

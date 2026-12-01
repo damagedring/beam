@@ -3,8 +3,10 @@ import { protectReturnRefresh } from '../features/returns/recovery.js';
 
 export const dataDefinitions={raw:{title:'반품 예정 자료',button:'addRaw'},sku:{title:'상품 자료',button:'addSku'},loc:{title:'위치 자료',button:'addLoc'},phoneOrders:{title:'원주문 조회 자료',button:'addPhoneOrders'}};
 
+export const referenceConnected = isEnglish => isEnglish ? 'Reference data connected' : '기준 데이터 연결 완료';
+
 export function createReferenceDataApplier({
- $,getState,getIndex,isEnglish,uiIndex,notice,showImportNotice,validateSession,reconcileView,rawRows,audit,
+ $,getState,getIndex,isEnglish,uiIndex,notice,validateSession,reconcileView,rawRows,audit,
  rememberLatest,lastKey,changed,draw,
 }){
 function prepareOrderAddition(next,state){
@@ -17,7 +19,7 @@ function prepareOrderAddition(next,state){
  const names=MappingCore.checkedCustomerNames(next.raw.customerNames,next.raw),oldNames=MappingCore.checkedCustomerNames(state.customerNames,state.data.raw),merged=[...state.data.raw,...next.raw],combined=Object.assign(Object.create(null),oldNames,names);
  Object.defineProperty(merged,'customerNames',{value:combined,enumerable:false,configurable:true});return {...next,raw:merged};
 }
-function replaceData(next,source,onMessage=showImportNotice){
+function replaceData(next,source){
  const state=getState(),addingOrders=!!next.raw&&$('rawImportMode').value==='append';
  try{next=prepareOrderAddition(next,state);}
  catch(error){notice(error.message,'error');return false;}
@@ -49,19 +51,16 @@ function replaceData(next,source,onMessage=showImportNotice){
  changed();
  draw();
  if(state.data.raw.length)$('dataPanel').open=false;
- const missing=state.receipt&&!rawRows(state.receipt).length?'선택한 ASN이 새 기준 데이터에 없습니다. 입력 기록은 유지했습니다. ':'';
- const counts=Object.entries(next).map(([kind,rows])=>dataDefinitions[kind].title+': '+rows.length+'행').join(' · ');
- const unresolved=next.raw?.filter(row=>!row.barcode&&!row.sku).length;
- const location=locStats?' · Loc 제외 행: '+(locStats.missingIdentifier+locStats.missingLocation)+
-   ' (식별자 없음 '+locStats.missingIdentifier+', Location 정보없음 '+locStats.missingLocation+') · SKU 기준 Loc: '+locStats.skuOnly:'';
- onMessage(missing+'입력 기록 유지 · 결과 다시 계산 완료. '+counts+' 적용했습니다.'+
-  (unresolved?' · 식별자 없는 행 '+unresolved+'개는 확인이 필요합니다.':'')+location+(next.raw?returnChannelImportNote():''));
+ const l=(ko,en)=>isEnglish()?en:ko;
+ // Row totals remain in Reference Data; only actionable exceptions interrupt success.
+ if(state.receipt&&!rawRows(state.receipt).length)return l('선택한 ASN이 새 기준 데이터에 없어요. 검수 입력은 유지했어요.','The selected ASN is not in the new reference data. Inspection entries were kept.');
+ if(next.raw?.some(row=>!row.barcode&&!row.sku))return l('식별자가 없는 반품 상품을 확인해 주세요.','Check return items without an identifier.');
+ if(next.raw){
+  const ix=uiIndex();
+  if(ix.core.hasReturnChannel&&ix.ids.length>ix.modeIds.b2b.length+ix.modeIds.b2c.length)return l('반품 유형이 확인되지 않은 오더는 검색에서 제외됐어요.','Orders with an unknown return type were excluded from search.');
+ }
+ if(locStats&&(locStats.missingIdentifier||locStats.missingLocation))return l('위치 자료에서 식별자나 위치가 없는 행은 제외했어요.','Location rows without an identifier or location were skipped.');
  return true;
-}
-function returnChannelImportNote(){
- const ix=uiIndex(),unclassified=ix.ids.length-ix.modeIds.b2b.length-ix.modeIds.b2c.length;
- if(!ix.core.hasReturnChannel)return isEnglish()?' · No B2B/B2C category column is connected. Connect it for exact separation.':' · B2B/B2C 구분 열이 연결되지 않았습니다. 정확히 분리하려면 구분 열을 연결하세요.';
- return unclassified?(isEnglish()?' · Orders hidden because the category is unknown or conflicting: ':' · 구분값 누락·미인식·충돌로 검색에서 제외된 오더: ')+unclassified.toLocaleString():'';
 }
  return replaceData;
 }

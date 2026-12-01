@@ -1,8 +1,9 @@
+import { referenceConnected } from './reference-panel.js';
 import { createWorkbookSource } from '../import/workbook.js';
 
 export function createCombinedImportProgress({ $, isEnglish, noticeStrips, clock = () => performance.now() }) {
 let beamRawProgressAt=-Infinity;
-function beamRawStatus(phase,message='',showProgress=true){
+function beamRawStatus(phase,message='',showProgress=true,tone){
  const l=(ko,en)=>isEnglish()?en:ko, box=$('beamRawStatus'),p=$('beamRawProgress');
  beamRawProgressAt=-Infinity;box.hidden=!showProgress;box.dataset.phase=phase;
  $('beamRawMessage').textContent=message;$('beamRawCount').textContent='';
@@ -11,7 +12,7 @@ function beamRawStatus(phase,message='',showProgress=true){
  p.removeAttribute('value');
  const announce=$('beamRawAnnounce');if(announce)announce.textContent=phase==='done'?message:'';
  if(phase==='done'){p.hidden=true;box.hidden=true;}
- if(message)noticeStrips.show(message,{key:'reference-import',scope:'ui',tone:phase==='error'?'error':phase==='cancelled'?'warning':'info',announce:phase!=='done'});
+ if(message)noticeStrips.show(message,{key:'reference-import',scope:'ui',tone:tone??(phase==='error'?'error':phase==='cancelled'?'warning':'info'),announce:phase!=='done'});
 }
 function beamRawProgress(info){
  const now=clock();if($('beamRawStatus').dataset.phase!=='read'||now-beamRawProgressAt<140&&info.phase!=='sheet-complete')return;
@@ -32,7 +33,7 @@ return file=>{
 
 export function attachReferenceImport({
  $,document,isEnglish,getState,isBusy,setBusy,closeSettings,Engine,MappingUI,MappingCore,PhoneOrderCore,PhoneOrderUI,
- readWorkbook,readSpreadsheet,prepareCartonReferences,cartonWorkspace,noticeStrips,notice,showImportNotice,tr,
+ readWorkbook,readSpreadsheet,prepareCartonReferences,cartonWorkspace,noticeStrips,notice,showImportNotice,
  closeReceiptList,closeStoreList,changed,draw,replaceData,updateDataRows,updateDataApply,finishDataImport,dataImportError,
  beamResetSelection,beamView,beamRender,openUtilityDialog,navigation,focusBeamInput,dataDefinitions,showImportProgress,
 }){
@@ -81,7 +82,7 @@ async function prepareReferencePhones(parsed){
  if(parsed.phoneOrders?.length)prepared.orders=await PhoneOrderCore.build('orders',parsed.phoneOrders);
  return prepared;
 }
-async function applyMappedResult(parsed,source,headerOnlyKinds=[],onMessage=showImportNotice){
+async function applyMappedResult(parsed,source,headerOnlyKinds=[]){
  const destination=captureWork();
  const prepared=await prepareReferencePhones(parsed);
  assertCurrent(destination);
@@ -90,11 +91,18 @@ async function applyMappedResult(parsed,source,headerOnlyKinds=[],onMessage=show
   count++;if(parsed[k].length)next[k]=parsed[k];else if(!headerOnlyKinds.includes(k))throw Error(isEnglish()?'No usable data rows. Existing data and profiles retained.':'사용할 데이터 행이 없습니다. 기존 데이터와 프로필을 유지합니다.');
  }
  if(parsed.phoneOrders?.length)count++;if(!count)throw Error(isEnglish()?'No mapped data.':'연결한 데이터가 없습니다.');
- if(Object.keys(next).length){if(replaceData(next,source,onMessage)===false)throw Error(isEnglish()?'Data not applied. Profiles retained.':'데이터를 적용하지 않았습니다. 기존 프로필을 유지합니다.');}
- else if(!parsed.phoneOrders?.length)onMessage(isEnglish()?'Header mapping configured. Existing data and scans retained.':'헤더 연결만 설정했습니다. 기존 기준 데이터와 검수 기록은 유지합니다.');
+ const result=Object.keys(next).length?replaceData(next,source):true;
+ if(result===false)throw Error(isEnglish()?'Data not applied. Profiles retained.':'데이터를 적용하지 않았습니다. 기존 프로필을 유지합니다.');
  if(Object.keys(prepared).length)PhoneOrderUI.commitPrepared(prepared);
  if(parsed.raw?.phoneRecords)delete parsed.raw.phoneRecords;
  updateDataRows();
+ const applied=Object.keys(next).length>0||!!parsed.phoneOrders?.length;
+ const warning=typeof result==='string'?result:'';
+ return {applied,warning};
+}
+const headersOnly=()=>l('열 연결 저장 완료 · 기존 데이터 유지','Column mappings saved · Existing data kept');
+function reportApplied({applied,warning}){
+ showImportNotice(warning||(applied?referenceConnected(isEnglish()):headersOnly()),warning?'warning':'info');
 }
 function mappingBusyUI(value){setBusy(value);for(const id of ['paste','open','apply','dataEditorClose'])$(id).disabled=value;updateDataRows();updateDataApply();}
 $('apply').onclick=async()=>{
@@ -105,7 +113,7 @@ $('apply').onclick=async()=>{
   const mapping=await tx.hooks.selectColumns({kind,sheetName:'',rows:preview,rowNumbers:preview.map((_,i)=>i+1)});
   const records=Engine.table(kind,rows,mapping),headerOnly=!rows.slice(mapping.headerRow+1).some(r=>r.some(v=>String(v??'').trim()!==''));
   assertCurrent(destination);
-  await applyMappedResult({[kind]:records},isEnglish()?'Paste':'붙여넣기',headerOnly?[kind]:[]);tx.commit({text:sourceText,activeRaw:getState().data.raw===records?records:null});finishDataImport(kind);
+  const result=await applyMappedResult({[kind]:records},isEnglish()?'Paste':'붙여넣기',headerOnly?[kind]:[]);tx.commit({text:sourceText,activeRaw:getState().data.raw===records?records:null});finishDataImport(kind);reportApplied(result);
  }catch(e){tx?.abort();dataImportError(e.message,true);}finally{mappingBusyUI(false);}
 };
 let combinedWorkbookRequest=0;
@@ -137,19 +145,20 @@ async function runCombinedWorkbook(file,{retry=false}={}){
   tx.prepareProfile(file,!!parsed.raw?.length);
   beamRawStatus('apply',l('기준 자료 적용 중…','Applying reference data…'));
   await new Promise(resolve=>setTimeout(resolve,0));
-  let referenceSummary='';
   assertCurrent(destination);
-  await applyMappedResult(parsed,file.name,parsed.headerOnlyKinds||[],message=>{referenceSummary=message;});
+  const {applied,warning}=await applyMappedResult(parsed,file.name,parsed.headerOnlyKinds||[]);
   tx.commit({file,activeRaw:getState().data.raw===parsed.raw?parsed.raw:null});
   const cartonContext=cartonWorkspace.connectionContext(),cartonDestination=captureWork();
   const cartons=await prepareCartonReferences(file,MappingUI.cartonProfile().mappings,readSpreadsheet,{
    Engine,language:isEnglish()?'en':'ko',productCatalog:cartonDestination.data.sku,workbookSource,
   });
-  const retained=currentWork(cartonDestination)?cartonWorkspace.applyCombined(cartons,cartonContext):Object.keys(cartons.results),n=parsed.raw?.length||0;
+  const retained=currentWork(cartonDestination)?cartonWorkspace.applyCombined(cartons,cartonContext):Object.keys(cartons.results);
   if(retained.includes('outbound')&&cartons.results.outbound?.status==='ready'){MappingUI.offerWorkbookRetry();MappingUI.refresh();}
-  const connected=n?l('RAW 연결 완료 · 반품 예정 '+n.toLocaleString()+'행','RAW connected · '+n.toLocaleString()+' return rows'):l('선택한 연결 저장 완료 · 기존 반품 예정 자료 유지','Selected mappings saved · existing return data retained');
   const retainedNames=retained.map(kind=>kind==='outbound'?l('출고','Outbound'):l('재고','Inventory')).join(' / ');
-  beamRawStatus('done',connected+(retainedNames?' · '+retainedNames+l(' 이전 기준 유지',' kept on previous reference'):'')+(referenceSummary?' · '+tr(referenceSummary):''));
+  const partial=retainedNames?l(retainedNames+'는 이전 기준 데이터를 사용해요.',retainedNames+' still uses its previous reference data.'):'';
+  const detail=partial||warning;
+  const connected=applied||Object.entries(cartons.results).some(([kind,result])=>result.status==='ready'&&!retained.includes(kind));
+  beamRawStatus('done',detail||(connected?referenceConnected(isEnglish()):headersOnly()),false,detail?'warning':'info');
  }catch(error){
   tx?.abort();
   changeProfile=error.changeProfile===true;
@@ -172,7 +181,7 @@ $('workbookFile').onchange=e=>{
 };
 $('file').onchange=async e=>{
  const file=e.target.files[0],kind=$('kind').value;if(!file||isBusy()||!dataDefinitions[kind])return;const destination=captureWork();let tx;mappingBusyUI(true);
- try{tx=await MappingUI.begin(kind,'file',{autoProfile:kind==='raw'});const parsed=await readWorkbook(file,kind,showImportProgress,tx.hooks);assertCurrent(destination);tx.prepareProfile(file,!!parsed.raw?.length);await applyMappedResult(parsed,file.name,parsed.headerOnlyKinds||[]);tx.commit({file,activeRaw:getState().data.raw===parsed.raw?parsed.raw:null});finishDataImport(kind,false);}
+ try{tx=await MappingUI.begin(kind,'file',{autoProfile:kind==='raw'});const parsed=await readWorkbook(file,kind,showImportProgress,tx.hooks);assertCurrent(destination);tx.prepareProfile(file,!!parsed.raw?.length);const result=await applyMappedResult(parsed,file.name,parsed.headerOnlyKinds||[]);tx.commit({file,activeRaw:getState().data.raw===parsed.raw?parsed.raw:null});finishDataImport(kind,false);reportApplied(result);}
  catch(error){tx?.abort();dataImportError(error.message);}finally{e.target.value='';mappingBusyUI(false);}
 };
  return {applyLiveChannelProfile,prepareReferencePhones,runCombinedWorkbook};

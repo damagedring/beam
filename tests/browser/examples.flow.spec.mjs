@@ -113,7 +113,7 @@ test('Cry Later downloads preserve the supplied files and reconnect in the norma
   await chooseReference(page, reference, files[0]);
   await expect(reference.locator('#profileShelf .profile-storage-note')).toHaveText('프로필 적용 완료 · 저장된 Excel 시트 4개');
   await chooseReference(page, reference, files[1]);
-  await expect(page.locator('#beamRawAnnounce')).toHaveText(/^RAW 연결 완료 · 반품 예정 573행(?:$| · )/);
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await scanCryLaterOrder(page, { tracking: '0003-0001-7001', code: 'CLB00602', progress: /1\s*\/\s*6/ });
 });
@@ -124,7 +124,7 @@ test('reference-imported Cry Later logs B2C units from SKU Item Type and skips p
   await chooseReference(page,reference,new URL('../../src/features/examples/cry-later-profile.json',import.meta.url).pathname);
   await expect(reference.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
   await chooseReference(page,reference,new URL('../../src/features/examples/cry-later-demo.xlsx',import.meta.url).pathname);
-  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 573행');
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await page.getByRole('button',{name:'B2C',exact:true}).click();
   await page.locator('#returnIntakeMode').click();
   const scan=page.locator('#returnIntakeScan'),target=page.locator('#returnIntakeTarget'),notice=page.locator('#returnIntakeNotice');
@@ -154,7 +154,7 @@ test('reference-imported Cry Later links the right repeat-customer order by phon
   await chooseReference(page, reference, new URL('../../src/features/examples/cry-later-profile.json', import.meta.url).pathname);
   await expect(reference.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
   await chooseReference(page, reference, new URL('../../src/features/examples/cry-later-demo.xlsx', import.meta.url).pathname);
-  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 573행');
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await page.getByRole('button', { name: 'B2C', exact: true }).click();
   const query=page.locator('#beamQuery');
   await query.fill('9003-0070-7070');
@@ -209,8 +209,8 @@ test('explicit Settings reconnect accepts new case mapping while retaining Outbo
   await loadProfile(reference, { ...profile, name: 'earlier-mapping.json', buffer: Buffer.from(JSON.stringify(earlier)) });
   await chooseReference(page, reference, raw);
   const status = page.locator('#beamRawAnnounce');
-  await expect(status).toHaveText(/^RAW 연결 완료 · 반품 예정 573행(?:$| · )/);
-  await expect(status).not.toContainText('출고 이전 기준 유지');
+  await expect(status).toHaveText('기준 데이터 연결 완료');
+  await expect(status).not.toContainText('출고는 이전 기준 데이터를 사용해요.');
   await openOrderCarton('TRY-01');
   const scan = page.locator('#cartonScan');
   const count = page.locator('#cartonCount');
@@ -223,7 +223,7 @@ test('explicit Settings reconnect accepts new case mapping while retaining Outbo
   expect(await loadProfile(reference, profile)).toContain('RAW를 다시 연결');
   const retry = reference.getByRole('button', { name: '이 프로필로 다시 연결: Cry-Later-Demo.xlsx' });
   await retry.click();
-  await expect(status).not.toContainText('출고 이전 기준 유지');
+  await expect(status).not.toContainText('출고는 이전 기준 데이터를 사용해요.');
   await openOrderCarton('TRY-02');
   await expect(scan).toBeEnabled();
   await expect(fullCase).toBeEnabled();
@@ -465,7 +465,7 @@ for(const automatic of [false,true])test(automatic?'single original order links 
  await chooseReference(page,reference,{name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,active:'fixture',profiles:{fixture:{name:'Fixture',file,paste:{}}}}))});
  await expect(reference.getByRole('button',{name:'Fixture'})).toHaveAttribute('aria-current','true');
  await chooseReference(page,reference,{name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:workbook});
- await expect(page.locator('#beamRawAnnounce')).toContainText(automatic?'반품 예정 2행':'반품 예정 1행');
+ await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
  const search=page.locator('#beamQuery');
  await search.fill('7777-1234-5678');await search.press('Enter');await page.keyboard.press('Enter');
  const action=page.locator('#returnOriginalSearch');

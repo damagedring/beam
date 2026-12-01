@@ -7,7 +7,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | ID | Observable behavior |
 | --- | --- |
 | UX-01 | The default build processes workbooks, searches and scans locally, and optional export starts with an explicit action. |
-| UX-02 | A saved profile reconnects workbook columns by header name when the columns move. |
+| UX-02 | A saved profile reconnects workbook columns by header name when the columns move. A successful reference connection shows one concise message; per-source row totals remain in Reference Data and exceptions still get a warning. |
 | UX-03 | A new workbook schema preserves earlier profiles, and a cancelled or superseded import leaves the current data and profile intact. |
 | UX-04 | Replacing or appending reference data preserves existing inspection work, and reference verification preserves open dialogs, drafts and input focus. |
 | UX-05 | B2B search uses store names, B2C uses customer names, and tracking lookup keeps leading zeros and leaves ambiguous matches available for selection. |

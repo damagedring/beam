@@ -74,7 +74,7 @@ test('normal reference import resolves a missing piece barcode for Returns and O
   await upload(profile);
   await expect(reference.getByRole('button',{name:'Catalog fixture'})).toHaveAttribute('aria-current','true');
   await upload(workbook);
-  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 1행');
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await openReturnsFixtureOrder(page);
   await page.evaluate(() => { window.print = () => { window.printRequested = true; }; });
   await enterScan(page.locator('#barcode'), barcode);
@@ -119,7 +119,7 @@ test('order demand labels incomplete picking across cartons, not carton inspecti
   await upload(profile);
   await expect(reference.getByRole('button',{name:'Catalog fixture'})).toHaveAttribute('aria-current','true');
   await upload(picking(0));
-  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 1행');
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await page.locator('#beamHomeBack').click();
   await openCartons(page,'Outbound');
   await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
@@ -139,7 +139,7 @@ test('order demand labels incomplete picking across cartons, not carton inspecti
   await page.getByRole('button',{name:'Settings'}).click();
   await page.locator('#dataLauncher').click();
   await upload(picking(60));
-  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 1행');
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await page.locator('#beamHomeBack').click();
   await openCartons(page,'Outbound');
   await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
@@ -153,7 +153,7 @@ test('order demand labels incomplete picking across cartons, not carton inspecti
   await page.getByRole('button',{name:'Settings'}).click();
   await page.locator('#dataLauncher').click();
   await upload(picking(20,true));
-  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 1행');
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await page.locator('#beamHomeBack').click();
   await openCartons(page,'Outbound');
   await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
@@ -183,7 +183,7 @@ test('an unfinished carton reopens without RAW and uses updated quantities on re
   await upload(ref,profile);
   await expect(ref.getByRole('button',{name:'Catalog fixture'})).toHaveAttribute('aria-current','true');
   await upload(ref,source(3));
-  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 1행');
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await page.locator('#beamHomeBack').click();
   await openCartons(page,'Outbound');
   await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
@@ -203,7 +203,7 @@ test('an unfinished carton reopens without RAW and uses updated quantities on re
   await page.locator('#beamHomeBack').click();
   ref=await openReference();
   await upload(ref,source(5));
-  await expect(page.locator('#beamRawAnnounce')).toContainText('반품 예정 1행');
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await page.locator('#beamHomeBack').click();
   await openCartons(page,'Outbound');
   await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');

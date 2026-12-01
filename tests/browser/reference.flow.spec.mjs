@@ -68,8 +68,8 @@ async function mapWorkbook(page, sheet, fields) {
   return columns;
 }
 
-async function expectImported(page, rows) {
-  await expect(page.locator('#beamRawAnnounce')).toHaveText(new RegExp(`^RAW 연결 완료 · 반품 예정 ${rows}행(?:$| · )`));
+async function expectImported(page) {
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 }
 
@@ -80,7 +80,7 @@ async function importOriginal(page) {
   await columns.getByRole('textbox', { name: 'B2B 원본 값' }).fill('WHOLE');
   await columns.getByRole('textbox', { name: 'B2C 원본 값' }).fill('HOME');
   await mapConfirm(columns).click();
-  await expectImported(page, 3);
+  await expectImported(page);
 }
 
 async function exportProfiles(page) {
@@ -109,7 +109,7 @@ test('UX-02 saved Returns mapping reconnects reordered headers and a moved heade
   await page.reload();
   await page.getByRole('button', { name: /Returns/ }).click();
   await chooseWorkbook(page, 'reordered');
-  await expectImported(page, 3);
+  await expectImported(page);
 
   await enterInspection(page, wholesaleTracking);
   await enterScan(page.locator('#barcode'), wholesaleBarcode);
@@ -140,7 +140,7 @@ test('UX-03 Escape cancels pending mapping without applying data and a new schem
 
   await chooseWorkbook(page, 'new-schema');
   await mapConfirm(await mapWorkbook(page, 'Fictional Annex', annexMapping)).click();
-  await expectImported(page, 1);
+  await expectImported(page);
   await page.locator('#beamQuery').fill('Gamma Annex');
   await expect(page.getByRole('button', { name: /Gamma Annex · 주문 1/ })).toBeVisible();
 
@@ -173,7 +173,7 @@ test('UX-03 Escape cancels pending mapping without applying data and a new schem
   await expect(retry).toBeFocused();
   await expect(settings.locator('#profileShelf .profile-storage-note')).toHaveText('프로필 적용 완료 · 저장된 Excel 시트 1개');
   await retry.click();
-  await expectImported(page, 3);
+  await expectImported(page);
   await page.locator('#beamQuery').fill('Juniper Supply');
   await expect(page.getByRole('button', { name: /Juniper Supply · 주문 1/ })).toBeVisible();
 });
@@ -192,14 +192,14 @@ test('UX-04 append rejects overlapping orders and replacement reuses the existin
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*3/);
 
   await chooseWorkbook(page, 'append', 'append');
-  await expectImported(page, 1);
+  await expectImported(page);
   await page.locator('#beamQuery').fill('Alder Goods');
   await expect(page.getByRole('button', { name: /Alder Goods · 주문 1/ })).toBeVisible();
   await enterInspection(page, wholesaleTracking);
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*3/);
 
   await chooseWorkbook(page, 'reordered');
-  await expectImported(page, 3);
+  await expectImported(page);
   await page.locator('#beamQuery').fill('Alder Goods');
   await expect(page.locator('#beamEmptyTitle')).toHaveText('일치하는 반품 주문이 없어요');
   await enterInspection(page, wholesaleTracking);
@@ -217,7 +217,7 @@ test('Returns reopens a saved ASN against refreshed quantities, without re-impor
 
   await page.reload();
   await chooseWorkbook(page, 'reordered');
-  await expectImported(page, 3);
+  await expectImported(page);
   await expect(page.locator('#beamRecoverDraft')).toBeVisible();
   await page.locator('#beamRecoverDraft').click();
   await expect(page.locator('#barcode')).toBeFocused();
@@ -326,7 +326,7 @@ test('combined import reports an invalid picking refresh without losing the prev
   await chooseReferenceFile(page,settings,invalidPickingWorkbook());
   const columns=await mapWorkbook(page,'Fictional Annex',annexMapping);
   await mapConfirm(columns).click();
-  await expect(page.locator('#beamRawAnnounce')).toHaveText(/^RAW 연결 완료 · 반품 예정 1행 · 출고 이전 기준 유지(?:$| · )/);
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('출고는 이전 기준 데이터를 사용해요.');
   await page.locator('#beamQuery').fill('Gamma Annex');
   await expect(page.getByRole('button',{name:/Gamma Annex · 주문 1/})).toBeVisible();
 
@@ -342,7 +342,7 @@ test('the same invalid picking sheet without a previous source never enables out
   await page.getByRole('button',{name:/Returns/}).click();
   await chooseReferenceFile(page,await referenceSettings(page),invalidPickingWorkbook());
   await mapConfirm(await mapWorkbook(page,'Fictional Annex',annexMapping)).click();
-  await expectImported(page,1);
+  await expectImported(page);
 
   await page.locator('#beamHomeBack').click();
   await openCartons(page,'Outbound');
@@ -379,7 +379,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
     ['상품 바코드','A · Product Barcode'],['상품 코드','B · SKU'],['상품명','C · Product Name'],['박스당 수량 (선택)','D · Units per Case'],
   ])await catalog.getByRole('combobox',{name,exact:true}).selectOption({label});
   await mapConfirm(catalog).click();
-  await expect(page.locator('#beamRawAnnounce')).toContainText('RAW 연결 완료 · 반품 예정 1행');
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
 
   await page.locator('#beamHomeBack').click();
   await openCartons(page,'Outbound');
@@ -441,7 +441,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
 
   await page.reload();
   await connect();
-  await expect(page.locator('#beamRawAnnounce')).toContainText('RAW 연결 완료 · 반품 예정 1행');
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await page.locator('#beamHomeBack').click();
   await openCartons(page,'Outbound');
   await expect(page.locator('#cartonMapButton')).toBeHidden();

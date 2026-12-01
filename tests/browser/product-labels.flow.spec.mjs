@@ -54,7 +54,7 @@ test('Cry Later reference import prints piece barcodes even on a full-case outbo
   await upload(assets('cry-later-profile.json'));
   await expect(reference.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
   await upload(assets('cry-later-demo.xlsx'));
-  await expect(page.locator('#beamRawAnnounce')).toContainText('RAW 연결 완료');
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
 
   const query = page.locator('#beamQuery');
   await query.fill('000-0018-718');
