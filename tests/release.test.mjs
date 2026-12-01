@@ -9,13 +9,13 @@ import { checkDependency, localModuleTarget, moduleReferences, versionModule } f
 
 const dist = new URL('../dist/',import.meta.url);
 const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js','assets/OFL-Geist.txt','assets/OFL-Pretendard.txt','assets/OFL-SourceCodePro.txt',
-  'assets/geist-variable.woff2','assets/pretendard-variable.woff2','assets/source-code-pro.woff2',
+  'assets/beam-app-192.png','assets/beam-app-512.png','assets/beam-app.svg','assets/geist-variable.woff2','assets/pretendard-variable.woff2','assets/source-code-pro.woff2',
   'components/folder-reel/view.js','components/inspection-progress/view.js','components/print/barcode.js','components/print/inspection-report.js','components/print/print-identity.js','components/product-identity/view.js','components/product-labels/view.js',
   'domain/carton-verification.js','domain/code128.js','domain/expected-inventory-status.js','domain/original-order-lookup.js','domain/product-identity.js','domain/product-labels.js',
-  'domain/reconcile.js','domain/return-report.js','domain/scan-history.js','domain/scanner-input.js','domain/search-keys.js','features/cartons/drafts.js','features/cartons/model.js','features/cartons/outbound-cartons.js','features/cartons/outbound-receipts.js','features/cartons/reference.js','features/cartons/workspace.js','features/examples/cry-later-assets.js','features/returns/intake-model.js','features/returns/intake-store.js','features/returns/intake.js','features/returns/quantities.js','features/returns/recovery.js','features/returns/scan-commands.js','import/mapping/profiles.js','import/workbook.js','index.html',
+  'domain/reconcile.js','domain/return-report.js','domain/scan-history.js','domain/scanner-input.js','domain/search-keys.js','features/cartons/drafts.js','features/cartons/model.js','features/cartons/outbound-cartons.js','features/cartons/outbound-receipts.js','features/cartons/reference.js','features/cartons/workspace.js','features/examples/cry-later-assets.js','features/returns/intake-model.js','features/returns/intake-store.js','features/returns/intake.js','features/returns/quantities.js','features/returns/recovery.js','features/returns/scan-commands.js','import/mapping/profiles.js','import/workbook.js','index.html','manifest.webmanifest',
   'platform/indexed-recovery.js','platform/inspection-completion-record.js','platform/inspection-completions.js','platform/inspection-input.js','platform/print.js','platform/reference-fingerprint.js','platform/scan-audio.js',
   'ui/notice-strip.js','ui/translations.js','vendor/xml-parser.js','platform/camera-scan.js','platform/camera-decoder.js','vendor/camera-zxing.js','vendor/LICENSE-camera-zxing.txt',
-  'app/browser-recovery.js','app/chrome.js','app/drive-completion-log.js','app/drive-export.js','app/example-workbook.js','app/home.js','app/onedrive-export.js','app/printing.js','app/reference-import.js','app/reference-panel.js','app/work-sidebar.js',
+  'app/browser-recovery.js','app/chrome.js','app/drive-completion-log.js','app/drive-export.js','app/example-workbook.js','app/home.js','app/onedrive-export.js','app/organization.js','app/printing.js','app/reference-import.js','app/reference-panel.js','app/work-sidebar.js',
   'features/cartons/completion-controller.js','features/cartons/draft-record.js','features/cartons/reference-import.js',
   'features/returns/activity-projection.js','features/returns/activity-view.js','features/returns/allocation.js','features/returns/completion.js','features/returns/inspection-view.js','features/returns/intake-record.js','features/returns/last-scan.js','features/returns/navigation-controller.js','features/returns/original-order-ui.js',
   'features/returns/peeks.js','features/returns/picking-location.js','features/returns/reference-suggestions.js','features/returns/search.js','features/returns/selection.js','features/returns/tracking.js',
@@ -84,6 +84,7 @@ test('no runtime network submissions, private branding, or external resource lin
   }
   assert.match(html,/id="workSidebarToggle"/);
   assert.match(html,/id="dataProfileDetails"/);
+  assert.doesNotMatch(html,/id="beamOrganizationDialog"/);
   assert.match(css,/::-webkit-scrollbar-track/);
   for(const notice of files.filter(name=>name.startsWith('assets/OFL-')))assert.match(await read(notice),/SIL OPEN FONT LICENSE/);
 });

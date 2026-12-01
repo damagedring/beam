@@ -14,8 +14,10 @@ if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) throw Error
 const source = join(root, 'src');
 const destination = join(root, 'dist');
 const exampleModule = 'features/examples/cry-later-assets.js';
+const organizationModule = 'app/organization.js';
+const organizationEnabled = process.env.BEAM_ORGANIZATION_MODE === '1';
 const files = Object.freeze([
-  'index.html', 'manifest.webmanifest', 'app.js', exampleModule, 'app/navigation.js', 'app/chrome.js', 'app/work-sidebar.js', 'app/printing.js', 'app/browser-recovery.js', 'app/reference-import.js', 'app/reference-panel.js', 'app/drive-export.js', 'app/drive-completion-log.js', 'app/onedrive-export.js', 'app/organization.js', 'features/returns/original-order-ui.js', 'import/workbook.js', 'import/cell-values.js', 'import/return-reference-rows.js', 'import/mapping/profiles.js', 'domain/code128.js', 'domain/product-identity.js', 'domain/product-labels.js', 'components/product-labels/view.js', 'features/cartons/workspace.js', 'features/cartons/model.js', 'features/cartons/drafts.js', 'features/cartons/draft-record.js', 'features/cartons/completion-controller.js', 'features/cartons/outbound-receipts.js', 'domain/carton-verification.js', 'domain/expected-inventory-status.js', 'domain/original-order-lookup.js', 'features/cartons/outbound-cartons.js', 'features/cartons/reference.js', 'features/cartons/reference-import.js', 'ui/notice-strip.js','components/folder-reel/view.js',
+  'index.html', 'manifest.webmanifest', 'app.js', exampleModule, 'app/navigation.js', 'app/chrome.js', 'app/work-sidebar.js', 'app/printing.js', 'app/browser-recovery.js', 'app/reference-import.js', 'app/reference-panel.js', 'app/drive-export.js', 'app/drive-completion-log.js', 'app/onedrive-export.js', organizationModule, 'features/returns/original-order-ui.js', 'import/workbook.js', 'import/cell-values.js', 'import/return-reference-rows.js', 'import/mapping/profiles.js', 'domain/code128.js', 'domain/product-identity.js', 'domain/product-labels.js', 'components/product-labels/view.js', 'features/cartons/workspace.js', 'features/cartons/model.js', 'features/cartons/drafts.js', 'features/cartons/draft-record.js', 'features/cartons/completion-controller.js', 'features/cartons/outbound-receipts.js', 'domain/carton-verification.js', 'domain/expected-inventory-status.js', 'domain/original-order-lookup.js', 'features/cartons/outbound-cartons.js', 'features/cartons/reference.js', 'features/cartons/reference-import.js', 'ui/notice-strip.js','components/folder-reel/view.js',
   'features/returns/picking-location.js', 'features/returns/last-scan.js', 'features/returns/tracking.js', 'features/returns/activity-view.js', 'features/returns/activity-projection.js', 'features/returns/allocation.js', 'features/returns/inspection-view.js', 'features/returns/selection.js', 'features/returns/navigation-controller.js',
   'components/product-identity/view.js', 'components/print/barcode.js', 'components/print/inspection-report.js','components/print/print-identity.js', 'features/returns/work-delta.js', 'features/returns/work-size.js', 'features/returns/work-session-codec.js', 'features/returns/reference-suggestions.js', 'features/returns/work-session.js', 'features/returns/completion.js', 'features/returns/intake-record.js',
   'import/workbook-archive.js', 'import/workbook-source.js', 'import/workbook-xml.js', 'import/mapping/ui.js', 'import/mapping/profile-shelf.js', 'app/home.js', 'app/example-workbook.js', 'features/returns/view-navigation.js', 'features/returns/search.js',
@@ -49,7 +51,8 @@ const exampleBytes = Buffer.from(
   'export const profileText = ' + JSON.stringify(exampleProfile.toString('utf8')) + ';\n',
 );
 const jsSources=new Map(await Promise.all(files.filter(name=>name.endsWith('.js')).map(async name=>[
-  name, name===exampleModule ? exampleBytes : await readSource(name),
+  name, name===exampleModule ? exampleBytes : name===organizationModule&&!organizationEnabled ?
+    Buffer.from('export const attachOrganization = () => ({ complete: () => false });\n') : await readSource(name),
 ])));
 validateModuleGraph(jsSources);
 const decoderRoot=join(root,'node_modules/@zxing/library');
@@ -105,7 +108,7 @@ try {
   const entryScript='src="./app.js"';
   if(!markup.includes(entryScript))throw Error('Missing Beam entry script');
   markup=markup.replace(entryScript,`src="./app.js?v=${moduleRevision}"`);
-  if (process.env.BEAM_ORGANIZATION_MODE === '1') {
+  if (organizationEnabled) {
     const launcher = 'id="beamOrganizationLauncher"';
     if (!markup.includes(launcher) || !markup.includes("connect-src 'none'")) throw Error('Missing Beam organization build markers');
     const organizationMarkup = await readSource('fragments/organization.html');
