@@ -130,3 +130,44 @@ button sends the one-use request that makes Beam serialize and send work
 records. On cancellation or disconnect no retry occurs. For the SDK itself,
 check the exact release and its memory-caching behavior, not just the adapter
 configuration. See [Microsoft’s redirect bridge instructions](https://learn.microsoft.com/en-us/entra/msal/javascript/browser/redirect-bridge).
+
+## Completion sync (optional, staging only)
+
+Set `BEAM_ONEDRIVE_AUTOSAVE=1` in **both** build steps to replace the configured
+manual export launcher with OneDrive settings. Default builds and the older
+configuration-gated manual export remain unchanged. The isolated window shows
+the account and exact target folder before an explicit **이 폴더로 동기화 켜기**
+action. No inspection records cross that boundary beforehand. Closing the
+exporter, disconnecting, or expiry (at most one hour) ends the connection.
+Tokens, completed inspection data, and the queue are held in memory; only a
+random writer identifier is retained by the isolated origin.
+
+After confirmation, newly completed Returns, Outbound, and Inventory checks
+append to one `Beam-inspection-history.json` in that folder. No previous
+local inspections, intake, RAW, customer-lookup rows, profile, names, or
+addresses are transferred. This is an inspection log, not a restore file.
+Turning auto-sync off keeps new connected-session completions pending for
+**지금 동기화**. Disconnecting drops the pending transfer queue, not Beam's
+local work or the existing OneDrive file. The history file is not created
+for a no-work check.
+
+The exporter reads only by the exact name in the approved folder; any
+existing file must match the versioned Beam schema. Creation uses fail-on-
+conflict; update verifies the exact parent/item and rechecks the eTag before a
+conditional write. A browser lock serializes operations in one profile, and
+other profiles cannot write to a history created by a different writer ID.
+This pilot is not a multi-writer system. If a write response is lost, Beam
+pauses and retains the same job ID; a manual retry checks the existing log
+for that ID before resending. This is separate from local recovery.
+Existing same-name non-Beam files are not overwritten. The fixed filename
+does not yet support renaming. Personal still uses the assigned app folder;
+shared work folders are still administrator-configured, not selected by URL.
+
+The syncing exporter alone needs read access to Graph's preauthorized download
+host (currently `*.files.1drv.com` in personal mode or `*.sharepoint.com` in
+work mode). These reads never carry the bearer token, credentials, request
+body or referrer, and redirects are refused. Unrecognized hosts fail closed.
+Test the actual content host/CORS, app-folder or selected permission support,
+duplicate-name conflict and conditional-write response on the pilot tenant
+with synthetic data before enabling. No Microsoft account or tenant was used
+in local mocks.

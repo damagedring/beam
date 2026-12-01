@@ -258,7 +258,7 @@ const {inspectionReportState, referenceFingerprintState, awaitReferenceFingerpri
  getState:()=>state, setState:value=>{state=value;}, getLanguage:()=>language, getReadCache:()=>renderReadCache,
  selectedWorkStoreKey, readScanIndex, rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport,
  MappingUI, ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
- confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, onCompleted:(record,events)=>driveExport.queueCompletion(()=>returnDriveLog(record,events(),Engine)),
+ confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, onCompleted:(record,events)=>{const makeLog=()=>returnDriveLog(record,events(),Engine);driveExport.queueCompletion(makeLog);oneDriveExport.queueCompletion(makeLog);},
 });
 
 const inspectionView=createInspectionView({
@@ -487,7 +487,7 @@ const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingL
  getIndex:Engine.getIndex,masterInfo:Engine.masterInfo,isEnglish:()=>language==='en',tr,esc,
 });
 const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',openLabels:printing.openLabels,
- openReport:printing.openReport,openDispatch:printing.openDispatch,onCompleted:(scope,record)=>driveExport.queueCompletion(()=>cartonDriveLog(scope,record)),
+ openReport:printing.openReport,openDispatch:printing.openDispatch,onCompleted:(scope,record)=>{const makeLog=()=>cartonDriveLog(scope,record);driveExport.queueCompletion(makeLog);oneDriveExport.queueCompletion(makeLog);},
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
  showHome:()=>beamShowHome(),notice:showImportNotice,
  renderActivity:entries=>activityMarkup(entries,true),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,unlockAudio:scanAudio.unlock,
@@ -781,4 +781,4 @@ browserRecovery=attachReturnsRecovery({
 });
 
 const driveExport=attachDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave});
-attachOneDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave});
+const oneDriveExport=attachOneDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave});

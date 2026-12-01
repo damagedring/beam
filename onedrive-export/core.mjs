@@ -1,3 +1,4 @@
+import {createOneDriveHistory} from './history.mjs';
 const graph='https://graph.microsoft.com/v1.0';
 const appFolderScope='Files.ReadWrite.AppFolder';
 const folderScope='Files.SelectedOperations.Selected';
@@ -26,7 +27,7 @@ function deployment(settings){
 }
 // Inject a vetted, pinned @azure/msal-browser PublicClientApplication constructor.
 // Keep the SDK and this module in an explicitly enabled, dedicated exporter origin.
-export function createOneDriveExporter({settings,PublicClientApplication,redirectUri,request=globalThis.fetch}){
+export function createOneDriveExporter({settings,PublicClientApplication,redirectUri,request=globalThis.fetch,history,now=Date.now}){
  const config=deployment(settings);
  let redirect;
  try{redirect=new URL(redirectUri);}catch{throw Error('invalid-redirect');}
@@ -54,7 +55,7 @@ export function createOneDriveExporter({settings,PublicClientApplication,redirec
   if(!safeId(folder?.id)||!folder.folder||!cleanLabel(folder.name)||!safeId(folder.parentReference?.driveId)||(config.kind==='work'&&(folder.id!==config.folderId||folder.parentReference.driveId!==config.driveId)))throw Error('destination-unverified');
   if(signal?.aborted||epoch!==previous)throw Error('cancelled');
   const destination=Object.freeze({kind:config.kind,account:account.username,label:config.kind==='work'?config.label+' / '+folder.name:'OneDrive / '+folder.name});
-  record={destination,token,driveId:folder.parentReference.driveId,folderId:folder.id};
+  record={destination,token,kind:config.kind,driveId:folder.parentReference.driveId,folderId:folder.id,expiresAt:Math.min(Number(auth.expiresOn),now()+3_600_000)};
   return destination;
  }
  async function saveConfirmed({destination,workText,signal}){
@@ -72,5 +73,17 @@ export function createOneDriveExporter({settings,PublicClientApplication,redirec
    return {id:result.id,name,destination:destination.label};
   }catch{throw Error('upload-unconfirmed');}
  }
- return Object.freeze({initialize,chooseDestination,saveConfirmed,cancel});
+ let syncing=false;
+ function verifySync(destination){
+  if(!record||destination!==record.destination||!Number.isFinite(record.expiresAt)||record.expiresAt<=now())throw Error('expired');
+  return record.expiresAt-now();
+ }
+ async function syncConfirmed({destination,job,text,signal}){
+  verifySync(destination);
+  if(syncing||signal?.aborted)throw Error('history-unavailable');
+  syncing=true;
+  try{const {token,kind,driveId,folderId}=record;return await (history||createOneDriveHistory({request}))({token,kind,driveId,folderId,job,text,signal});}
+  finally{syncing=false;}
+ }
+ return Object.freeze({initialize,chooseDestination,saveConfirmed,verifySync,syncConfirmed,cancel});
 }

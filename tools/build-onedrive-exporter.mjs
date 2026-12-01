@@ -33,13 +33,15 @@ const source=join(root,'onedrive-export'),target=join(root,'dist-onedrive-export
 const stage=await mkdtemp(join(root,'.onedrive-export-'));
 const esc=text=>text.replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
 try{
- for(const f of ['core.mjs','export.mjs','export.css','redirect.html'])await writeFile(join(stage,f),await readFile(join(source,f)));
+ for(const f of ['core.mjs','history.mjs','export.mjs','export.css','redirect.html'])await writeFile(join(stage,f),await readFile(join(source,f)));
  let html=await readFile(join(source,'index.html'),'utf8');
  for(const [key,value] of Object.entries(publicSettings)){
   const attr='data-'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase());
   if(!html.includes(attr+'=""'))throw Error('Missing configuration marker');
   html=html.replace(attr+'=""',()=>attr+'="'+esc(value)+'"');
  }
+ if(env.BEAM_ONEDRIVE_AUTOSAVE==='1')html=html.replace('<body ', '<body data-autosave="1" ')
+  .replace("https://graph.microsoft.com;", "https://graph.microsoft.com "+(v.kind==='personal'?"https://*.files.1drv.com":"https://*.sharepoint.com")+";");
  await writeFile(join(stage,'index.html'),html);
  await writeFile(join(stage,'msal-browser.mjs'),sdk);
  await writeFile(join(stage,'msal-redirect-bridge.mjs'),bridge);
