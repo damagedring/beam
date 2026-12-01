@@ -27,7 +27,12 @@ export function createDriveAutosave({nonce,send,stop,save,now=Date.now}){
    if(!closed)send({type:'beam-drive/log-saved',nonce,job:message.job,id:result.id});
   }catch(error){
    if(error?.message==='expired')end('expired');
-   else if(!closed)send({type:'beam-drive/sync-paused',nonce,job:message.job,reason:['history-writer','history-conflict','history-size','local-lock-unavailable'].includes(error?.message)?error.message:'retry'});
+   else if(!closed){
+    // Fixed diagnostics stay in the exporter; never log input, URLs or tokens.
+    const known=['invalid-history-target','invalid-writer','drive-unavailable','history-writer','history-conflict','history-size','local-lock-unavailable'];
+    console.warn('Beam Drive sync:',known.includes(error?.message)?error.message:error instanceof TypeError?'request-error':error?.name==='SecurityError'?'browser-storage-blocked':'sync-error');
+    send({type:'beam-drive/sync-paused',nonce,job:message.job,reason:['history-writer','history-conflict','history-size','local-lock-unavailable'].includes(error?.message)?error.message:'retry'});
+   }
   }finally{upload=null;}
  }
  return {authorize,select,receive,end};

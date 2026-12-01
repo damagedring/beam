@@ -118,7 +118,7 @@ async function prepareAuthorization(){
   if(auto){
    document.getElementById('title').textContent='Google Drive 동기화';
    document.getElementById('manual-description').textContent='연결 후 완료한 검수만 지정한 위치의 파일 하나에 모아요. 기존 파일이나 RAW는 옮기지 않아요.';
-   status.textContent='파일 이름과 저장 위치를 정하고 Google 계정을 선택하세요.';
+   status.textContent=pickerConfigured?'파일 이름과 저장 위치를 정하고 Google 계정을 선택하세요.':'저장 위치: 내 드라이브. 파일 이름을 정하고 Google 계정을 선택하세요.';
    try{rememberedName=historyName(localStorage.getItem('beam.history.name.v1'));}catch{}
    nameInput.value=rememberedName||defaultHistoryName;historyOptions.hidden=false;
    authorize.textContent='Google 계정 선택';

@@ -32,26 +32,32 @@ export function createHistoryWriter({request=globalThis.fetch,storage=globalThis
     if(!response.ok)throw Error('drive-unavailable');
     return response.json();
    };
-   const root=!folderId?(await checked(await call(api+'/root',{fields:'id'}))).id:folderId;
-   if(!isDriveId(root))throw Error('invalid-history-target');
-   const reservedKey='beam.history.reserved.v1.'+root;
+   // My Drive's root is not a Picker-granted file. Use the documented root
+   // alias for listing and keep reservation IDs isolated by the Drive account.
+   const root=folderId??'root';
+   const account=folderId?null:(await checked(await call('/drive/v3/about',{fields:'user(permissionId)'}))).user?.permissionId;
+   if(!isDriveId(root)||(!folderId&&!isDriveId(account)))throw Error('invalid-history-target');
+   const reservedKey='beam.history.reserved.v1.'+(folderId??'root:'+account);
+   const expectedParentKey=reservedKey+'.parent';
+   const expectedParent=folderId??storage.getItem(expectedParentKey);
    const list=await checked(await call(api,{...params,q:`'${root}' in parents and trashed = false and appProperties has { key='${tag}' and value='${marker}' }`,
     fields:'nextPageToken,incompleteSearch,files('+fields+')',pageSize:'2',
     ...(folder?.driveId?{corpora:'drive',driveId:folder.driveId,includeItemsFromAllDrives:'true'}:{corpora:'user'}),
    }));
    if(!Array.isArray(list.files)||list.files.length>1||list.nextPageToken||list.incompleteSearch)throw Error('history-conflict');
-   let file=list.files[0],reserved=storage.getItem(reservedKey);
+   let file=list.files[0],reserved=storage.getItem(reservedKey),fromReservation=false;
    // Search can lag a successful create. Resolve the reserved ID directly before retrying it.
    if(!file&&isDriveId(reserved)){
     const response=await call(api+'/'+reserved,{...params,fields});
-    if(response.status!==404)file=await checked(response);
+    if(response.status!==404){file=await checked(response);fromReservation=true;}
    }
-   if(file&&(!isDriveId(file.id)||file.trashed!==false||file.mimeType!=='application/json'||file.appProperties?.[tag]!==marker||!file.parents?.includes(root)))throw Error('history-conflict');
+   if(file&&(!isDriveId(file.id)||file.trashed!==false||file.mimeType!=='application/json'||file.appProperties?.[tag]!==marker||file.parents?.length!==1||!isDriveId(file.parents[0])||(expectedParent&&file.parents[0]!==expectedParent)))throw Error('history-conflict');
    if(!file&&!packet)return {id:null};
    if(file&&(file.appProperties[writerTag]!==writer||file.capabilities?.canEdit!==true))throw Error('history-writer');
    let entries=[];
    if(file){
     storage.setItem(reservedKey,file.id);
+    if(!fromReservation&&!folderId)storage.setItem(expectedParentKey,file.parents[0]);
     if(!/^\d+$/.test(file.size)||Number(file.size)>draftByteLimit)throw Error('history-size');
     const response=await call(api+'/'+file.id,{...params,alt:'media'});
     if(response.status===401)throw Error('expired');
@@ -67,6 +73,7 @@ export function createHistoryWriter({request=globalThis.fetch,storage=globalThis
    const recorded=packet&&entries.find(entry=>entry.id===packet.job);
    if(recorded&&JSON.stringify(recorded.log)!==JSON.stringify(packet.log))throw Error('history-conflict');
    if(file&&(!packet||recorded)&&file.name===name)return {id:file.id};
+   if(file&&fromReservation&&!expectedParent)throw Error('history-conflict');
    if(packet&&!recorded)entries.push({id:packet.job,log:packet.log});
    if(!file&&!isDriveId(reserved)){
     const ids=await checked(await call(api+'/generateIds',{count:'1',space:'drive'}));
@@ -75,7 +82,7 @@ export function createHistoryWriter({request=globalThis.fetch,storage=globalThis
     storage.setItem(reservedKey,reserved);
    }
    const id=file?.id??reserved;
-   const metadata={name,...(file?{}:{id,parents:[root],mimeType:'application/json',appProperties:{[tag]:marker,[writerTag]:writer}})};
+   const metadata={name,...(file?{}:{id,...(folderId?{parents:[folderId]}:{}),mimeType:'application/json',appProperties:{[tag]:marker,[writerTag]:writer}})};
    const path=upload+(file?'/'+id:'');
    const method=file?'PATCH':'POST';
    const body=new TextEncoder().encode(JSON.stringify({format,version:1,inspections:entries}));
@@ -84,16 +91,18 @@ export function createHistoryWriter({request=globalThis.fetch,storage=globalThis
    if(body.byteLength<=5_000_000){
     const boundary='beam_'+random();
     const multipart=new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n`,body,`\r\n--${boundary}--\r\n`]);
-    response=await call(path,{...params,uploadType:'multipart',fields:'id'},{method,headers:{'Content-Type':'multipart/related; boundary='+boundary},body:multipart});
+    response=await call(path,{...params,uploadType:'multipart',fields:'id,parents'},{method,headers:{'Content-Type':'multipart/related; boundary='+boundary},body:multipart});
    }else{
-    const start=await call(path,{...params,uploadType:'resumable',fields:'id'},{method,headers:{'Content-Type':'application/json','X-Upload-Content-Type':'application/json','X-Upload-Content-Length':String(body.byteLength)},body:JSON.stringify(metadata)});
+    const start=await call(path,{...params,uploadType:'resumable',fields:'id,parents'},{method,headers:{'Content-Type':'application/json','X-Upload-Content-Type':'application/json','X-Upload-Content-Length':String(body.byteLength)},body:JSON.stringify(metadata)});
     if(start.status===401)throw Error('expired');
     if(!start.ok)throw Error('drive-unavailable');
     const session=new URL(start.headers.get('Location')||'invalid',base);
     if(session.origin!==base||session.pathname!==path||session.username||session.password||session.hash||!session.searchParams.get('upload_id'))throw Error('drive-unavailable');
     response=await call(path,Object.fromEntries(session.searchParams),{method:'PUT',headers:{'Content-Type':'application/json','Content-Range':`bytes 0-${body.byteLength-1}/${body.byteLength}`},body});
    }
-   if((await checked(response)).id!==id)throw Error('drive-unavailable');
+   const updated=await checked(response);
+   if(updated.id!==id||updated.parents?.length!==1||!isDriveId(updated.parents[0])||(expectedParent&&updated.parents[0]!==expectedParent))throw Error('drive-unavailable');
+   if(!folderId)storage.setItem(expectedParentKey,updated.parents[0]);
    return {id};
   });
  };

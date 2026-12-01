@@ -13,11 +13,13 @@ function fixture(){
   const url=new URL(input),method=init.method||'GET',path=url.pathname;
   calls.push({url,method,init});
   assert.equal(url.origin,'https://www.googleapis.com');
-  if(path.endsWith('/root'))return Response.json({id:root});
+  if(path.endsWith('/about'))return Response.json({user:{permissionId:root+'-PERMISSION'}});
+  if(path.endsWith('/root'))return Response.json({}, {status:404});
   if(path.endsWith('/generateIds'))return Response.json({ids:['BEAM-ID-'+(++id)]});
   if(path==='/drive/v3/files'){
    const omitted=omitList;omitList=false;
-   const target=/'([A-Z-]+)' in parents/.exec(url.searchParams.get('q'))?.[1];
+   const query=/'([A-Za-z-]+)' in parents/.exec(url.searchParams.get('q'))?.[1];
+   const target=query==='root'?root:query;
    assert.ok(url.searchParams.get('q').includes("appProperties has { key='beamHistory' and value='v1' }"));
    return Response.json({files:omitted?[]:[...data.values()].map(entry=>entry.file).filter(file=>file.parents.includes(target)&&file.appProperties.beamHistory==='v1')});
   }
@@ -29,9 +31,9 @@ function fixture(){
   const [meta,history]=parts;
   const fileId=meta.id??path.split('/').at(-1);
   if(method==='POST'&&data.has(fileId))return Response.json({},{status:409});
-  data.set(fileId,{file:{...data.get(fileId)?.file,...meta,trashed:false,size:String(JSON.stringify(history).length),capabilities:{canEdit:true}},history});
+  data.set(fileId,{file:{...data.get(fileId)?.file,...meta,parents:meta.parents??data.get(fileId)?.file.parents??[root],trashed:false,size:String(JSON.stringify(history).length),capabilities:{canEdit:true}},history});
   const dropped=fail;fail=false;
-  return Response.json(dropped?{}:{id:fileId},{status:dropped?503:200});
+  return Response.json(dropped?{}:{id:fileId,parents:data.get(fileId).file.parents},{status:dropped?503:200});
  };
  const sync=createHistoryWriter({request,storage,locks,random:()=> 'a'.repeat(32)});
  return {data,calls,values,run:(args)=>sync({accessToken:'test',signal:new AbortController().signal,folder:null,name:'History.json',...args}),

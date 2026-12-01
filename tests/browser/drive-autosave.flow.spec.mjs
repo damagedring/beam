@@ -22,7 +22,7 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
   if(!['index.html','core.mjs','autosave.mjs','history.mjs','export.mjs','export.css'].includes(file))return route.abort();
   let body=await fixture('drive-export',file);
   const contentType=file.endsWith('.mjs')?'text/javascript':file.endsWith('.css')?'text/css':'text/html';
-  if(file==='index.html')body=body.toString().replace('https://www.googleapis.com/upload/drive/v3/files;','https://www.googleapis.com/upload/drive/v3/files https://www.googleapis.com/upload/drive/v3/files/ https://www.googleapis.com/drive/v3/files https://www.googleapis.com/drive/v3/files/;').replace('<body ', '<body data-autosave="1" ')
+  if(file==='index.html')body=body.toString().replace('https://www.googleapis.com/upload/drive/v3/files;','https://www.googleapis.com/upload/drive/v3/files https://www.googleapis.com/upload/drive/v3/files/ https://www.googleapis.com/drive/v3/files https://www.googleapis.com/drive/v3/files/ https://www.googleapis.com/drive/v3/about;').replace('<body ', '<body data-autosave="1" ')
    .replace("https://accounts.google.com/gsi/client;","https://accounts.google.com/gsi/client https://apis.google.com;")
    .replace('data-picker-api-key=""','data-picker-api-key="PICKER_BROWSER_TEST_KEY_1234567890"').replace('data-picker-project=""','data-picker-project="123456789012"')
    .replace('data-app-origin=""','data-app-origin="'+app+'"').replace('data-oauth-client-id=""','data-oauth-client-id="12345-example.apps.googleusercontent.com"');
@@ -46,10 +46,11 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
   const result=(json,status=200)=>route.fulfill({status,headers,json});
   if(method==='OPTIONS')return route.fulfill({status:204,headers});
   if(url.pathname.endsWith('/SHARED-FOLDER'))return result({id:'SHARED-FOLDER',mimeType:'application/vnd.google-apps.folder',name:'공유 검수',driveId:'TEAM-DRIVE',trashed:false,capabilities:{canAddChildren:true}});
-  if(url.pathname.endsWith('/root')){expect(shared).toBe(false);return result({id:'ROOT'});}
+  if(url.pathname.endsWith('/about')){expect(shared).toBe(false);return result({user:{permissionId:'ACCOUNT'}});}
+  if(url.pathname.endsWith('/root'))return result({},404);
   if(url.pathname.endsWith('/generateIds'))return result({ids:['SYNTHETIC-1']});
   if(url.pathname==='/drive/v3/files'){
-   expect(url.searchParams.get('q')).toContain(shared?"'SHARED-FOLDER' in parents":"'ROOT' in parents");
+   expect(url.searchParams.get('q')).toContain(shared?"'SHARED-FOLDER' in parents":"'root' in parents");
    if(shared)expect(url.searchParams.get('driveId')).toBe('TEAM-DRIVE');
    return result({files:saved?[saved.metadata]:[]});
   }
@@ -58,10 +59,10 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
   const text=req.postData();
   const meta=JSON.parse(text.split('Content-Type: application/json; charset=UTF-8\r\n\r\n')[1].split('\r\n--')[0]);
   const body=JSON.parse(text.split('Content-Type: application/json\r\n\r\n')[1].split('\r\n--')[0]);
-  saved={metadata:{...saved?.metadata,...meta,id:'SYNTHETIC-1',trashed:false,size:String(JSON.stringify(body).length),capabilities:{canEdit:true}},body};
+  saved={metadata:{...saved?.metadata,...meta,id:'SYNTHETIC-1',parents:meta.parents??saved?.metadata.parents??['ROOT'],trashed:false,size:String(JSON.stringify(body).length),capabilities:{canEdit:true}},body};
   uploads.push({method,body,origin:req.headers().origin});
   if(method==='PATCH'&&dropUpdate){dropUpdate=false;return result({},503);}
-  return result({id:'SYNTHETIC-1'});
+  return result({id:'SYNTHETIC-1',parents:saved.metadata.parents});
  });
  const settings=async()=>{
   await page.locator('#fileMenuButton').click();

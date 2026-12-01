@@ -20,7 +20,7 @@ try{
  if(!markup.includes(marker))throw Error('Missing exporter configuration slots');
  if(process.env.BEAM_DRIVE_AUTOSAVE==='1')markup=markup.replace('<body ', '<body data-autosave="1" ');
  markup=markup.replace(marker,`data-app-origin="${appOrigin}" data-oauth-client-id="${oauthClient}" data-picker-api-key="${pickerKey}" data-picker-project="${pickerProject}"`);
- if(process.env.BEAM_DRIVE_AUTOSAVE==='1')markup=markup.replace("https://www.googleapis.com/upload/drive/v3/files;","https://www.googleapis.com/upload/drive/v3/files https://www.googleapis.com/upload/drive/v3/files/ https://www.googleapis.com/drive/v3/files https://www.googleapis.com/drive/v3/files/;");
+ if(process.env.BEAM_DRIVE_AUTOSAVE==='1')markup=markup.replace("https://www.googleapis.com/upload/drive/v3/files;","https://www.googleapis.com/upload/drive/v3/files https://www.googleapis.com/upload/drive/v3/files/ https://www.googleapis.com/drive/v3/files https://www.googleapis.com/drive/v3/files/ https://www.googleapis.com/drive/v3/about;");
  // Picker's loader and iframe are allowed only in configured export builds.
  if(pickerKey)markup=markup
   .replace("https://accounts.google.com/gsi/client;","https://accounts.google.com/gsi/client https://apis.google.com;")
