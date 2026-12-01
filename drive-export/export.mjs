@@ -1,6 +1,6 @@
 import {createHistoryWriter,defaultHistoryName,historyName} from './history.mjs';
 import {createDriveAutosave} from './autosave.mjs';
-import {scope,ready,handoff,payload,complete,failed,uncertain,cancel,isNonce,pinnedOrigin,validMessage,decodeWorkPacket,createDriveWorkFile,verifyDriveFolder} from './core.mjs';
+import {scope,ready,handoff,payload,complete,failed,uncertain,cancel,isNonce,pinnedOrigin,validMessage,decodeWorkPacket,createDriveWorkFile,verifyDriveFolder,readDriveReference} from './core.mjs';
 
 const appOrigin=pinnedOrigin(document.body.dataset.appOrigin);
 const oauthClient=document.body.dataset.oauthClientId;
@@ -14,13 +14,15 @@ const status=document.getElementById('status'),authorize=document.getElementById
 const destinations=document.getElementById('destination-choices'),folderConfirmation=document.getElementById('folder-confirmation'),folderName=document.getElementById('folder-name'),writeFolder=document.getElementById('write-folder');
 const nameInput=document.getElementById('history-name'),historyOptions=document.getElementById('history-options');
 const returnButton=document.getElementById('return-to-beam'),returnHelp=document.getElementById('return-help');
-let focusBeam=null;
+const importReference=document.getElementById('import-reference');
+let focusBeam=null,referenceToken='',referenceJob=null,referenceController=null,referencePicker=null;
 let chosenName='',rememberedName='',auto=null,autoTimer=null,connectOnly=false,openerWindow=window.opener,port=null,packet=null,client=null,ended=false,uploading=false,controller=null,initialTimer=null,folderFlow=false,folderToken='',folder=null,pickerWindow=null;
 function release(closePort=true){
  clearTimeout(initialTimer);clearTimeout(autoTimer);window.removeEventListener('message',acceptHandoff);
  if(closePort){port?.close();port=null;}
  auto?.end('cancel');auto=null;
  focusBeam=null;returnButton.hidden=true;returnHelp.hidden=true;
+ referenceController?.abort();referencePicker?.setVisible(false);referencePicker=null;referenceToken='';referenceJob=null;importReference.hidden=true;
  packet=null;client=null;openerWindow=null;folderToken='';folder=null;pickerWindow?.setVisible(false);pickerWindow=null;authorize.disabled=true;writeFolder.disabled=true;
 }
 function finish(type,statusText,id){
@@ -30,11 +32,15 @@ function finish(type,statusText,id){
  release();
 }
 function fail(text){finish(failed,text);}
+const loadedScripts=new Map();
 function waitForScript(src='https://accounts.google.com/gsi/client'){
- return new Promise((resolve,reject)=>{
+ if(!loadedScripts.has(src))loadedScripts.set(src,new Promise((resolve,reject)=>{
   const script=document.createElement('script');script.src=src;script.async=true;
-  script.onload=resolve;script.onerror=reject;document.head.append(script);
- });
+  script.onload=resolve;
+  script.onerror=error=>{loadedScripts.delete(src);script.remove();reject(error);};
+  document.head.append(script);
+ }));
+ return loadedScripts.get(src);
 }
 async function onToken(response){
  if(ended||(!packet&&!connectOnly&&!auto)||uploading)return;
@@ -45,6 +51,7 @@ async function onToken(response){
  if(auto){
   if(!auto.authorize(response.access_token,response.expires_in)){fail('자동 저장 권한의 만료 시간을 확인하지 못했어요.');return;}
   clearTimeout(initialTimer);
+  if(pickerConfigured)referenceToken=response.access_token;
   autoTimer=setTimeout(()=>auto.end('expired'),Math.min(Number(response.expires_in)*1000,3_600_000));
   status.textContent='접근 허용 완료';
   if(folderFlow){folderToken=response.access_token;void chooseFolder();return;}
@@ -61,7 +68,7 @@ function activateSync(destination){
  authorize.hidden=true;returnButton.hidden=false;returnHelp.hidden=false;returnButton.focus();
  abortButton.textContent='연결 끊기';
  if(rememberedName!==chosenName)try{localStorage.setItem('beam.history.name.v1',chosenName);}catch{}
- port.postMessage({type:'beam-drive/sync-ready',nonce,name:chosenName,folder:destination?.name??null});
+ port.postMessage({type:'beam-drive/sync-ready',nonce,name:chosenName,folder:destination?.name??null,referenceImport:!!referenceToken});
 }
 async function upload(accessToken,destination){
  if(ended||uploading)return;
@@ -141,7 +148,17 @@ function acceptHandoff(event){
  window.opener=null;openerWindow=null;
  port.onmessage=message=>{
   if(ended||message.data?.nonce!==nonce)return;
-  if(auto){void auto.receive(message.data);return;}
+  if(auto){
+   if(message.data.type==='beam-drive/reference-abort'&&referenceJob===message.data.job){
+    const picker=referencePicker;
+    finishReference('beam-drive/reference-cancel');referenceController?.abort();picker?.setVisible(false);return;
+   }
+   if(message.data.type==='beam-drive/reference-start'&&referenceToken&&!referenceJob&&isNonce(message.data.job)){
+    referenceJob=message.data.job;importReference.hidden=false;status.textContent='불러올 RAW나 프로필을 선택해 주세요.';
+    importReference.focus();return;
+   }
+   void auto.receive(message.data);return;
+  }
   if(message.data.type===cancel){if(uploading){controller?.abort();finish(uncertain,'저장 결과를 확인하지 못했어요. Drive에서 먼저 확인하세요.');}else finish(cancel,'Beam에서 저장을 취소했어요.');return;}
   if(packet||connectOnly)return;
   if(message.data.type==='beam-drive/sync'){
@@ -181,6 +198,43 @@ authorize.onclick=()=>{
  destinations.disabled=true;authorize.disabled=true;status.textContent='Google 계정 확인 중…';
  try{client.requestAccessToken({prompt:auto?'select_account':'consent select_account'});}
  catch{fail('Google 계정 선택을 열지 못했어요.');}
+};
+function finishReference(type,details={}){
+ if(ended||!referenceJob)return;
+ const job=referenceJob;referenceJob=null;referencePicker=null;
+ importReference.hidden=true;importReference.disabled=false;
+ status.textContent=type==='beam-drive/reference-file'?'Beam에서 이어서 확인해 주세요.':
+  type==='beam-drive/reference-cancel'?'파일 선택을 취소했어요.':'파일을 읽지 못했어요. Beam에서 다시 시도하세요.';
+ const message={type,nonce,job,...details};
+ if(details.bytes)port.postMessage(message,[details.bytes]);else port.postMessage(message);
+ returnButton.focus();
+}
+importReference.onclick=async()=>{
+ if(ended||!referenceJob||!referenceToken||importReference.disabled)return;
+ importReference.disabled=true;
+ const job=referenceJob;
+ try{
+  await waitForScript('https://apis.google.com/js/api.js');
+  await new Promise((resolve,reject)=>globalThis.gapi.load('picker',{callback:resolve,onerror:reject,ontimeout:reject,timeout:15_000}));
+  if(ended||referenceJob!==job)return;
+  const p=globalThis.google.picker;
+  const view=()=>new p.DocsView(p.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setMode(p.DocsViewMode.LIST);
+  referencePicker=new p.PickerBuilder().setAppId(pickerProject).setDeveloperKey(pickerKey).setOAuthToken(referenceToken).setOrigin(location.origin)
+   .addView(view()).addView(view().setEnableDrives(true)).setCallback(async selection=>{
+    if(ended||referenceJob!==job||referenceController)return;
+    if(selection?.[p.Response.ACTION]===p.Action.CANCEL){finishReference('beam-drive/reference-cancel');return;}
+    if(selection?.[p.Response.ACTION]!==p.Action.PICKED)return;
+    const files=selection[p.Response.DOCUMENTS];
+    if(!Array.isArray(files)||files.length!==1){finishReference('beam-drive/reference-failed');return;}
+    referenceController=new AbortController();
+    try{
+     const file=await readDriveReference({accessToken:referenceToken,id:files[0][p.Document.ID],resourceKey:files[0].resourceKey||'',signal:referenceController.signal});
+     if(referenceJob===job)finishReference('beam-drive/reference-file',file);
+    }catch{if(referenceJob===job)finishReference('beam-drive/reference-failed');}
+    finally{referenceController=null;}
+   }).build();
+  referencePicker.setVisible(true);
+ }catch{if(referenceJob===job)finishReference('beam-drive/reference-failed');}
 };
 returnButton.onclick=()=>{try{focusBeam?.();}catch{/* Browser tab switch remains available. */}};
 abortButton.onclick=()=>{if(auto){void auto.receive({type:cancel,nonce});window.close();return;}if(!uploading){finish(cancel,'저장을 취소했어요.');window.close();}};

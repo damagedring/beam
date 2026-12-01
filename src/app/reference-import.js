@@ -184,5 +184,5 @@ $('file').onchange=async e=>{
  try{tx=await MappingUI.begin(kind,'file',{autoProfile:kind==='raw'});const parsed=await readWorkbook(file,kind,showImportProgress,tx.hooks);assertCurrent(destination);tx.prepareProfile(file,!!parsed.raw?.length);const result=await applyMappedResult(parsed,file.name,parsed.headerOnlyKinds||[]);tx.commit({file,activeRaw:getState().data.raw===parsed.raw?parsed.raw:null});finishDataImport(kind,false);reportApplied(result);}
  catch(error){tx?.abort();dataImportError(error.message);}finally{e.target.value='';mappingBusyUI(false);}
 };
- return {applyLiveChannelProfile,prepareReferencePhones,runCombinedWorkbook};
+ return {applyLiveChannelProfile,prepareReferencePhones,runCombinedWorkbook,importReferenceFile};
 }

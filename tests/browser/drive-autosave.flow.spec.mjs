@@ -7,6 +7,7 @@ const fixture = (dir,file)=>readFile(new URL('../../'+dir+'/'+file,import.meta.u
 
 for(const shared of [false,true])test('inspection sync uses one file in '+(shared?'an explicitly chosen Shared drive folder':'My Drive'),async({page,context})=>{
  const uploads=[],connections=[],errors=[];let saved=null,dropUpdate=true;
+ const profile=await fixture('src/features/examples','cry-later-profile.json'), raw=await fixture('src/features/examples','cry-later-demo.xlsx');
  page.on('pageerror',e=>errors.push(e.message));
  await context.route(app+'/**',async route=>{
   const path=new URL(route.request().url()).pathname;
@@ -35,9 +36,9 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
  await context.route('https://apis.google.com/js/api.js',route=>route.fulfill({contentType:'text/javascript',body:`
   gapi={load:(_,cfg)=>cfg.callback()};
   const p={};
-  p.DocsView=class{setIncludeFolders(){return this}setSelectFolderEnabled(){return this}setMimeTypes(){return this}setMode(){return this}setOwnedByMe(){return this}setEnableDrives(){return this}};
-  p.PickerBuilder=class{setAppId(){return this}setDeveloperKey(){return this}setOAuthToken(){return this}setOrigin(){return this}addView(){return this}setCallback(fn){this.done=fn;return this}build(){return this}setVisible(on){if(on)this.done({action:'picked',docs:[{id:'SHARED-FOLDER'}]})}};
-  Object.assign(p,{Action:{PICKED:'picked',CANCEL:'cancel'},Response:{ACTION:'action',DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{FOLDERS:'folders'},DocsViewMode:{LIST:'list'}});
+  p.DocsView=class{constructor(source){this.source=source}setIncludeFolders(){return this}setSelectFolderEnabled(){return this}setMimeTypes(){return this}setMode(){return this}setOwnedByMe(){return this}setEnableDrives(){return this}};
+  p.PickerBuilder=class{setAppId(){return this}setDeveloperKey(){return this}setOAuthToken(){return this}setOrigin(){return this}addView(view){this.source=view.source;return this}setCallback(fn){this.done=fn;return this}build(){return this}setVisible(on){if(on)this.done({action:'picked',docs:[{id:this.source==='docs'?((window.referenceMockPicks=(window.referenceMockPicks||0)+1)===1?'REFERENCE-PROFILE':'REFERENCE-RAW'):'SHARED-FOLDER'}]})}};
+  Object.assign(p,{Action:{PICKED:'picked',CANCEL:'cancel'},Response:{ACTION:'action',DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{FOLDERS:'folders',DOCS:'docs'},DocsViewMode:{LIST:'list'}});
   google.picker=p;
  `}));
  await context.route('https://www.googleapis.com/**',async route=>{
@@ -45,6 +46,15 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
   const req=route.request(),url=new URL(req.url()),method=req.method();
   const result=(json,status=200)=>route.fulfill({status,headers,json});
   if(method==='OPTIONS')return route.fulfill({status:204,headers});
+  if(url.pathname.endsWith('/REFERENCE-PROFILE')){
+   if(url.searchParams.has('alt'))return route.fulfill({body:profile,headers:{...headers,'content-type':'application/json'}});
+   return result({id:'REFERENCE-PROFILE',name:'Cry-Later-Profile.json',mimeType:'application/json',size:String(profile.length),trashed:false,capabilities:{canDownload:true}});
+  }
+  if(url.pathname.endsWith('/REFERENCE-RAW')){
+   const mimeType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+   if(url.searchParams.has('alt'))return route.fulfill({body:raw,headers:{...headers,'content-type':mimeType}});
+   return result({id:'REFERENCE-RAW',name:'Cry-Later-Demo.xlsx',mimeType,size:String(raw.length),trashed:false,capabilities:{canDownload:true}});
+  }
   if(url.pathname.endsWith('/SHARED-FOLDER'))return result({id:'SHARED-FOLDER',mimeType:'application/vnd.google-apps.folder',name:'공유 검수',driveId:'TEAM-DRIVE',trashed:false,capabilities:{canAddChildren:true}});
   if(url.pathname.endsWith('/about')){expect(shared).toBe(false);return result({user:{permissionId:'ACCOUNT'}});}
   if(url.pathname.endsWith('/root'))return result({},404);
@@ -157,6 +167,19 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
  await expect(page.locator('#beamDriveTarget')).toHaveText((shared?'공유 검수':'내 드라이브')+' / '+(shared?'검수 이력.json':'Beam-inspection-history.json'));
  await expect(page.locator('#beamDriveHistoryLink')).toHaveAttribute('href','https://drive.google.com/open?id=SYNTHETIC-1');
  expect(uploads.map(x=>x.method)).toEqual(['POST','PATCH','PATCH']);
+ if(!shared){
+  await page.locator('#beamDriveDismiss').click();
+  await page.locator('#beamDriveImport').click();
+  await expect(popup.locator('#import-reference')).toBeVisible();
+  page.once('dialog', dialog=>dialog.accept());
+  await popup.locator('#import-reference').click();
+  await expect(page.locator('#profileShelf .profile-storage-note')).toHaveText('프로필 적용 완료 · 저장된 Excel 시트 4개');
+  await page.locator('#beamDriveImport').click();
+  await popup.locator('#import-reference').click();
+  await expect(page.locator('#beamRawAnnounce')).toHaveText(/기준 데이터 연결 완료|이전 기준 데이터를 사용해요/);
+  expect(uploads).toHaveLength(3);
+  await settings();
+ }
  await page.locator('#beamDriveConnect').click();
  await expect.poll(()=>popup.isClosed()).toBe(true);
  expect(uploads).toHaveLength(3);

@@ -95,3 +95,37 @@ export async function createDriveWorkFile({accessToken,packet,folder=null,reques
   return await verifyResponse(response);
  }catch{throw Error('upload-unconfirmed');}
 }
+
+const referenceTypes = {
+ '.json': [2_000_000, 'application/json'],
+ '.xlsx': [30*1024*1024, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+ '.xlsm': [30*1024*1024, 'application/vnd.ms-excel.sheet.macroEnabled.12'],
+};
+export async function readDriveReference({accessToken,id,resourceKey='',request=globalThis.fetch,signal}){
+ if(!isDriveId(id)||typeof resourceKey!=='string'||resourceKey&&!resourcePattern.test(resourceKey)||typeof accessToken!=='string'||!(/^[\x21-\x7E]+$/).test(accessToken))throw Error('invalid-file');
+ const base=driveOrigin+'/drive/v3/files/'+encodeURIComponent(id)+'?supportsAllDrives=true';
+ const opts={...requestOptions,signal,headers:{Authorization:'Bearer '+accessToken,...resourceHeader(id,resourceKey)}};
+ const metadata=await request(base+'&fields=id,name,mimeType,size,trashed,capabilities(canDownload)',opts);
+ if(!metadata.ok)throw Error('file-unavailable');
+ const file=await metadata.json();
+ const name=file?.name,ext=typeof name==='string'&&name.length<=255&&!(/[\\/\x00-\x1f]/).test(name)?name.match(/\.[a-z0-9]+$/i)?.[0]?.toLowerCase():'';
+ const format=Object.hasOwn(referenceTypes,ext)?referenceTypes[ext]:null;
+ const size=Number(file?.size);
+ if(file?.id!==id||file.trashed!==false||file.capabilities?.canDownload!==true||!format||
+    ![format[1].toLowerCase(),'application/octet-stream',...(ext==='.json'?['text/plain']:[])].includes(String(file.mimeType).toLowerCase())||
+    !Number.isSafeInteger(size)||size<=0||size>format[0])throw Error('invalid-reference-file');
+ const media=await request(base+'&alt=media',opts);
+ if(!media.ok||!media.body)throw Error('file-unavailable');
+ const bytes=new Uint8Array(size),reader=media.body.getReader();
+ let offset=0;
+ try{
+  for(;;){
+   const {value,done}=await reader.read();
+   if(done)break;
+   if(offset+value.length>size){await reader.cancel();throw Error('file-size-changed');}
+   bytes.set(value,offset);offset+=value.length;
+  }
+ }finally{reader.releaseLock();}
+ if(offset!==size)throw Error('file-size-changed');
+ return {name,bytes:bytes.buffer};
+}

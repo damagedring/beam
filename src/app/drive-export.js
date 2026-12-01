@@ -1,6 +1,6 @@
 /* Export is a separate trusted HTTPS origin; only a one-use MessagePort
    crosses the boundary per connection. The main app never loads GIS or contacts Drive. */
-export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSave, environment = globalThis }) {
+export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSave, importReference, environment = globalThis }) {
  const {window, location, crypto, MessageChannel, setTimeout, clearTimeout, setInterval, clearInterval} = environment;
  const trigger=$('beamDriveExport'),status=$('beamDriveExportStatus'),link=$('beamDriveResult');
  let origin='';
@@ -12,6 +12,7 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
  if(origin){cloud.hidden=false;$('beamCloudDriveSettings').hidden=false;}
  const report=(ko,en)=>{status.textContent=beamL(ko,en);status.parentElement.hidden=false;};
  const sync=$('beamDriveAutosave'),syncNote=$('beamDriveSyncNote');
+ const importDrive=$('beamDriveImport');
  const canSync=!!origin&&trigger.dataset.autosave==='1';
  let session=null;
  const consent=$('beamDriveConsent'),dismiss=$('beamDriveDismiss'),proceed=$('beamDriveProceed'),connect=$('beamDriveConnect');
@@ -28,6 +29,10 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
   cloudSync.textContent=session?.authorized?(session.notice??beamL('아직 동기화하지 않았어요.','Not synced yet.')):'';
   if(!canSync)return;
   const active=session,authorized=!!active?.authorized,live=!!active?.auto&&authorized;
+  if(importDrive){
+   importDrive.hidden=!authorized||!active.referenceImport;
+   importDrive.disabled=!!active?.referenceJob;
+  }
   syncOptions.hidden=!authorized;manualNote.hidden=true;
   const firstConnect=!active;
   const action=$('beamDriveExportAction');
@@ -75,6 +80,23 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
     !getState().data.raw.length?beamL('계정은 연결할 수 있어요. 수동 저장은 기준 자료 연결 후 가능해요.','Manual save needs connected reference data.'):'';
   }
   consent.showModal();dismiss.focus({preventScroll:true});
+ };
+ if(importDrive)importDrive.onclick=()=>{
+  const active=session;
+  if(!active?.authorized||!active.referenceImport||active.referenceJob||!importReference)return;
+  const job=crypto.randomUUID().replaceAll('-','');
+  const work=getState();
+  active.referenceJob={job,data:work.data,batch:work.currentBatch};syncControls();
+  try{
+   active.port.postMessage({type:'beam-drive/reference-start',nonce:active.nonce,job});
+   active.referenceDeadline=setTimeout(()=>{
+    active.referenceJob=null;syncControls();
+    try{active.port.postMessage({type:'beam-drive/reference-abort',nonce:active.nonce,job});}catch{}
+    report('파일 선택 시간이 지났어요. 다시 시도해 주세요.','File selection timed out. Try again.');
+   },120_000);
+   try{active.focusExporter?.();}catch{}
+   report('Google Drive 탭에서 불러올 파일을 골라 주세요.','Choose a file in the Google Drive tab.');
+  }catch{active.referenceJob=null;syncControls();report('Drive 탭을 열 수 없어요. 다시 연결해 주세요.','Cannot reach the Drive tab. Reconnect and try again.');}
  };
  sync.onclick=()=>{
   if(!session?.authorized)return;
@@ -148,7 +170,7 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
    window.removeEventListener('message',accept);
    window.removeEventListener('pagehide',unload);
    clearTimeout(timer);clearInterval(watch);
-   port?.close();trigger.disabled=false;if(active){clearTimeout(active.deadline);active.queue.length=0;session=null;}syncControls();
+   port?.close();trigger.disabled=false;if(active){clearTimeout(active.deadline);clearTimeout(active.referenceDeadline);active.queue.length=0;session=null;}syncControls();
   };
   function unload(){if(active){active.stop(true);return;}if(!sent)port?.postMessage({type:'beam-drive/cancel',nonce});stop();}
   async function accept(event){
@@ -161,8 +183,16 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
     if(active){
      if(type==='beam-drive/sync-ready'&&!active.authorized&&typeof message.name==='string'&&message.name.length<=125&&
        (message.folder===null||(typeof message.folder==='string'&&message.folder.length<=4096))){
-      active.authorized=true;active.name=message.name;active.folder=message.folder;clearTimeout(timer);syncControls();
+      active.authorized=true;active.name=message.name;active.folder=message.folder;active.referenceImport=message.referenceImport===true;clearTimeout(timer);syncControls();
       report('자동 동기화 켜짐 · 다음 검수 완료부터 저장돼요.','Auto-sync on · Starts with your next completed inspection.');
+     }else if(active.referenceJob&&active.referenceJob.job===message.job&&['beam-drive/reference-file','beam-drive/reference-cancel','beam-drive/reference-failed'].includes(type)){
+      const pending=active.referenceJob;active.referenceJob=null;clearTimeout(active.referenceDeadline);syncControls();
+      if(type==='beam-drive/reference-cancel'){report('파일 선택을 취소했어요.','File selection cancelled.');return;}
+      const name=message.name,bytes=message.bytes,work=getState();
+      const safe=typeof name==='string'&&name.length<=255&&!(/[\\/\x00-\x1f]/).test(name)&&/\.(xlsx|xlsm|json)$/i.test(name)&&
+       bytes instanceof ArrayBuffer&&bytes.byteLength>0&&bytes.byteLength<=(/\.json$/i.test(name)?2_000_000:30*1024*1024);
+      if(type==='beam-drive/reference-file'&&safe&&pending.data===work.data&&pending.batch===work.currentBatch)void importReference(new File([bytes],name));
+      else report('기준 데이터를 불러오지 못했어요. 파일을 다시 선택해 주세요.','Could not import the reference data. Select the file again.');
      }else if(type==='beam-drive/log-saved'&&active.job&&active.job===message.job&&(id===null||typeof id==='string'&&/^[A-Za-z0-9_-]{1,180}$/.test(id))){
       const completed=active.queue[0]?.job===active.job;
       if(completed)active.bytes-=active.queue.shift().text.length;
@@ -205,6 +235,7 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
    port.start();
    try{
     popup.postMessage({type:'beam-drive/handoff',nonce},origin,[channel.port2]);
+    if(active)active.focusExporter=()=>popup.focus();
     if(active){active.port=port;port.postMessage({type:'beam-drive/sync',nonce});return;}
     if(connectOnly){
      port.postMessage({type:'beam-drive/connect',nonce});
