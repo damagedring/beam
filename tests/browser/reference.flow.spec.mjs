@@ -105,17 +105,40 @@ async function enterInspection(page, value) {
   await expect(page.locator('#barcode')).toBeFocused();
 }
 
+const profileImportDialog = page => page.getByRole('dialog', { name: '프로필 가져오기' });
+const confirmProfileImport = page => profileImportDialog(page).getByRole('button', { name: '불러오기', exact: true }).click();
+
+test('UX-02 Profile import works on a touch viewport even when native confirmation is unavailable', async ({ beam: page, context }) => {
+  await page.setViewportSize({width:390,height:844});
+  const session = await context.newCDPSession(page);
+  await session.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+  await page.evaluate(() => { window.confirm = () => false; });
+  const settings = await referenceSettings(page);
+  const profile = fileURLToPath(new URL('../../src/features/examples/cry-later-profile.json', import.meta.url));
+  const stored = () => page.evaluate(() => localStorage.getItem('logistics-local-mapping-v1'));
+  const before = await stored();
+  await chooseReferenceFile(page, settings, profile);
+  const confirmation = profileImportDialog(page);
+  await expect(confirmation.getByRole('button', {name:'취소',exact:true})).toBeFocused();
+  expect(await stored()).toBe(before);
+  await page.keyboard.press('Escape');
+  await expect(settings.locator('.profile-storage-note')).toContainText('가져오기를 취소했어요');
+  expect(await stored()).toBe(before);
+  await chooseReferenceFile(page, settings, profile);
+  await confirmProfileImport(page);
+  await expect(settings.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
+  expect(await stored()).not.toBe(before);
+});
+
 test('UX-02 Reference Data imports a selected JSON and RAW together, regardless of selection order', async ({ beam: page }) => {
   await page.getByRole('button', { name: /Returns/ }).click();
   const settings = await referenceSettings(page);
   const workbook = fileURLToPath(new URL('../../src/features/examples/cry-later-demo.xlsx', import.meta.url));
   const profile = fileURLToPath(new URL('../../src/features/examples/cry-later-profile.json', import.meta.url));
-  const confirmation = page.waitForEvent('dialog').then(async dialog => {
-    expect(dialog.message()).toContain('새 프로필로 선택한 RAW');
-    await dialog.accept();
-  });
   await chooseReferenceFile(page, settings, [workbook, profile]);
-  await confirmation;
+  const confirmation = profileImportDialog(page);
+  await expect(confirmation).toContainText('새 프로필로 선택한 RAW');
+  await confirmProfileImport(page);
   await expectImported(page);
 });
 
@@ -124,8 +147,8 @@ test('UX-02 Reference Data does not import RAW when its paired profile is cancel
   const settings = await referenceSettings(page);
   const workbook = fileURLToPath(new URL('../../src/features/examples/cry-later-demo.xlsx', import.meta.url));
   const profile = fileURLToPath(new URL('../../src/features/examples/cry-later-profile.json', import.meta.url));
-  page.once('dialog', dialog => dialog.dismiss());
   await chooseReferenceFile(page, settings, [workbook, profile]);
+  await profileImportDialog(page).getByRole('button',{name:'취소',exact:true}).click();
   const storageNote = settings.locator('.profile-storage-note');
   await expect(storageNote).toContainText('가져오기를 취소했어요');
   await expect(page.locator('#beamRawAnnounce')).toBeEmpty();
@@ -144,8 +167,8 @@ test('UX-03 paired import preserves the current RAW and saved profiles if RAW fa
   const json = (value,name) => ({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
   const connect = async files => {
     const dialog = await referenceSettings(page);
-    page.once('dialog', confirm => confirm.accept());
     await chooseReferenceFile(page,dialog,files);
+    await confirmProfileImport(page);
     return dialog;
   };
   const setup = await connect([json(old,'two-profiles.json')]);
@@ -230,17 +253,13 @@ test('UX-03 Escape cancels pending mapping without applying data and a new schem
   const retry = settings.getByRole('button', { name: '이 프로필로 다시 연결: reference-reordered.xlsx' });
   await expect(settings).toBeVisible();
 
-  const confirmImport = page.waitForEvent('dialog').then(async dialog => {
-    const message = dialog.message();
-    await dialog.accept();
-    return message;
-  });
   await chooseReferenceFile(page, settings, {
     name: 'saved-return-profile.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(originalProfiles)),
   });
-  expect(await confirmImport).toContain('현재 프로필 목록을 가져온 목록으로 바꿀까요?');
+  await expect(profileImportDialog(page)).toContainText('현재 프로필 목록을 가져온 목록으로 바꿀까요?');
+  await confirmProfileImport(page);
   await expect(retry).toBeFocused();
   await expect(settings.locator('#profileShelf .profile-storage-note')).toHaveText('프로필 적용 완료 · 저장된 Excel 시트 1개');
   await retry.click();

@@ -32,14 +32,17 @@ async function chooseReference(page, dialog, file) {
   await (await chooser).setFiles(file);
 }
 
+const profileImportDialog = page => page.getByRole('dialog',{name:'프로필 가져오기'});
+const confirmProfileImport = page => profileImportDialog(page).getByRole('button',{name:'불러오기',exact:true}).click();
+
 async function installFixtureProfile(page) {
   const settings = await openReference(page);
-  page.once('dialog', dialog => dialog.accept());
   await chooseReference(page, settings, {
     name: 'fictional-profile.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(userProfile)),
   });
+  await confirmProfileImport(page);
   await expect(settings.getByRole('button', { name: 'Fictional saved profile' })).toHaveAttribute('aria-current', 'true');
   await settings.getByRole('button', { name: '닫기', exact: true }).click();
 }
@@ -109,8 +112,8 @@ test('Cry Later downloads preserve the supplied files and reconnect in the norma
   await help.getByRole('button', { name: '닫기', exact: true }).click();
 
   const reference = await openReference(page);
-  page.once('dialog', dialog => dialog.accept());
   await chooseReference(page, reference, files[0]);
+  await confirmProfileImport(page);
   await expect(reference.locator('#profileShelf .profile-storage-note')).toHaveText('프로필 적용 완료 · 저장된 Excel 시트 4개');
   await chooseReference(page, reference, files[1]);
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
@@ -120,8 +123,8 @@ test('Cry Later downloads preserve the supplied files and reconnect in the norma
 
 test('reference-imported Cry Later logs B2C units from SKU Item Type and skips packaging', async ({ beam: page }) => {
   const reference=await openReference(page);
-  page.once('dialog',dialog=>dialog.accept());
   await chooseReference(page,reference,new URL('../../src/features/examples/cry-later-profile.json',import.meta.url).pathname);
+  await confirmProfileImport(page);
   await expect(reference.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
   await chooseReference(page,reference,new URL('../../src/features/examples/cry-later-demo.xlsx',import.meta.url).pathname);
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
@@ -150,8 +153,8 @@ test('reference-imported Cry Later logs B2C units from SKU Item Type and skips p
 
 test('reference-imported Cry Later links the right repeat-customer order by phone and items', async ({ beam: page }) => {
   const reference = await openReference(page);
-  page.once('dialog', dialog => dialog.accept());
   await chooseReference(page, reference, new URL('../../src/features/examples/cry-later-profile.json', import.meta.url).pathname);
+  await confirmProfileImport(page);
   await expect(reference.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
   await chooseReference(page, reference, new URL('../../src/features/examples/cry-later-demo.xlsx', import.meta.url).pathname);
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
@@ -189,13 +192,11 @@ test('explicit Settings reconnect accepts new case mapping while retaining Outbo
   delete mapping.file.sku.headerNames.unitsPerCase;
 
   async function loadProfile(dialog, file) {
-    const confirmed = page.waitForEvent('dialog').then(async prompt => {
-      const message = prompt.message();
-      await prompt.accept();
-      return message;
-    });
     await chooseReference(page, dialog, file);
-    const message = await confirmed;
+    const confirmation = profileImportDialog(page);
+    await expect(confirmation).toBeVisible();
+    const message = await confirmation.innerText();
+    await confirmProfileImport(page);
     await expect(dialog.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
     return message;
   }
@@ -461,8 +462,8 @@ for(const automatic of [false,true])test(automatic?'single original order links 
   ...Object.fromEntries(specs.map(s=>[`xl/worksheets/sheet${s.id}.xml`,s.xml])),
  });
  const reference=await openReference(page);
- page.once('dialog',dialog=>dialog.accept());
  await chooseReference(page,reference,{name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,active:'fixture',profiles:{fixture:{name:'Fixture',file,paste:{}}}}))});
+  await confirmProfileImport(page);
  await expect(reference.getByRole('button',{name:'Fixture'})).toHaveAttribute('aria-current','true');
  await chooseReference(page,reference,{name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:workbook});
  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');

@@ -50,8 +50,8 @@ test('Cry Later reference import prints piece barcodes even on a full-case outbo
     await reference.getByRole('button', { name: 'RAW 또는 프로필 불러오기' }).click();
     await (await chooser).setFiles(path);
   }
-  page.once('dialog', dialog => dialog.accept());
   await upload(assets('cry-later-profile.json'));
+  await page.getByRole('dialog',{name:'프로필 가져오기'}).getByRole('button',{name:'불러오기',exact:true}).click();
   await expect(reference.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
   await upload(assets('cry-later-demo.xlsx'));
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');

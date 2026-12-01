@@ -178,8 +178,8 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
   await page.locator('#beamDriveDismiss').click();
   await page.locator('#beamDriveImport').click();
   await expect(popup.locator('#import-reference')).toBeVisible();
-  page.once('dialog', dialog=>dialog.accept());
   await popup.locator('#import-reference').click();
+  await page.getByRole('dialog',{name:'프로필 가져오기'}).getByRole('button',{name:'불러오기',exact:true}).click();
   await expect(page.locator('#beamRawAnnounce')).toHaveText(/기준 데이터 연결 완료|이전 기준 데이터를 사용해요/);
   expect(uploads).toHaveLength(3);
   await settings();

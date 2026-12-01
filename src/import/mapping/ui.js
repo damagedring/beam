@@ -515,15 +515,16 @@ export function createMappingUI({
     const incoming=await readProfileFile(f),reconnect=lastWorkbook&&!withWorkbook?t(' 새 프로필을 사용하려면 기준 데이터에서 RAW를 다시 연결하세요.',' Reconnect the workbook in Reference Data to use the new profile.'):'';
     const question=withWorkbook?t('새 프로필로 선택한 RAW를 불러올까요? 연결되면 프로필 목록도 바뀌어요.','Use the new profile to import the selected workbook? The profile list changes only after the workbook is connected.'):
      t('현재 프로필 목록을 가져온 목록으로 바꿀까요? 검수 데이터는 바뀌지 않아요.','Replace the current profile list with the imported list? Inspection data stays unchanged.');
-    if(!uiConfirm(question+reconnect)){
-     storageNote=t('가져오기를 취소했어요. 기존 프로필을 유지합니다.','Import cancelled. Existing profiles retained.');return;
-    }
+    await modal(t('프로필 가져오기','Import profile'),body=>{
+     body.append(node('p',question+reconnect));
+     return ()=>true;
+    },t('불러오기','Import'));
     applied=true;
     if(withWorkbook){storageNote='';return incoming;}
     forgetSources();offerWorkbookRetry();
     const count=fileMappingCount(incoming.profiles[incoming.active]);
     persist(incoming,count?t('프로필 적용 완료 · 저장된 Excel 시트 '+count+'개','Profile applied · '+count+' saved Excel worksheets'):t('프로필을 적용했어요. 첫 파일에서 연결할 시트를 골라 주세요.','Profile applied. Choose the worksheets on the first import.'));
-   }catch(e){storageNote=e.message;}
+   }catch(e){storageNote=e.name==='AbortError'?t('가져오기를 취소했어요. 기존 프로필을 유지합니다.','Import cancelled. Existing profiles retained.'):e.message;}
    finally{busy=false;profileImport=null;settleImport(applied);refresh();if(applied&&!withWorkbook)document.getElementById(lastWorkbook?.offer?'retryCombinedWorkbook':'openWorkbook')?.focus({preventScroll:true});}
    return applied;
  }
