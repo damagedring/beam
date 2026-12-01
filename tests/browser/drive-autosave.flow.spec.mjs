@@ -90,7 +90,6 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
  await page.goto(app);
  await returnsInspection(page,{singleOrder:true});
  await settings(false);
- await expect(page.locator('#beamCloudGoogleConnection')).toContainText('자동 저장');
  const [popup]=await Promise.all([page.waitForEvent('popup'),page.getByRole('button',{name:'Google Drive 자동 동기화 켜기'}).click()]);
  popup.on('pageerror',e=>errors.push(e.message));
  if(!shared)await popup.setViewportSize({width:390,height:844});
@@ -117,8 +116,7 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
  expect(popup.isClosed()).toBe(false);
  expect(page.url()).toBe(app+'/');
  await expect(page.locator('#beamDriveAutosave')).toHaveAttribute('aria-checked','true');
- await expect(page.locator('#beamCloudGoogleConnection')).toHaveText('연결됨');
- await expect(page.locator('#beamCloudGoogleSync')).toHaveText('아직 동기화하지 않았어요.');
+ await expect(page.locator('#beamCloudGoogleSync')).toBeHidden();
  await expect(page.locator('#beamDriveLastSaved')).toBeHidden();
  await page.locator('#dataClose').click();
  await finishReturns();
@@ -129,10 +127,14 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
  expect(saved.metadata.parents).toEqual([shared?'SHARED-FOLDER':'ROOT']);
  expect(JSON.stringify(uploads[0])).not.toContain('Fictional store');
  await settings();
- await expect(page.locator('#beamCloudGoogleSync')).toHaveText('동기화 완료');
- await expect(page.locator('#beamDriveLastSaved')).toContainText('마지막 저장');
+ const timestamp=page.locator('#beamCloudGoogleSync');
+ await expect(timestamp).toHaveText(/^마지막 동기화 \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+ const firstSync=await timestamp.getAttribute('datetime');
+ expect(firstSync).toBeTruthy();
+ await expect(page.locator('#beamDriveLastSaved')).toContainText('마지막 동기화');
  await page.locator('#beamDriveProceed').click();
- await expect(page.locator('#beamCloudGoogleSync')).toHaveText('Drive에서 저장된 이력을 확인했어요.');
+ await expect(page.locator('#beamDriveSyncNote')).toHaveText('Drive에서 저장된 이력을 확인했어요.');
+ await expect(timestamp).toHaveAttribute('datetime',firstSync);
  expect(uploads).toHaveLength(1);
  await page.locator('#beamDriveDismiss').click();
  await page.locator('#dataClose').click();

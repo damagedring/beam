@@ -26,8 +26,8 @@
 <p class="small" data-ko="자동 동기화는 완료한 검수만 보내요. 기준 데이터는 이 브라우저에 남아요." data-en="Auto-sync sends only completed inspections. Reference data stays in this browser.">자동 동기화는 완료한 검수만 보내요. 기준 데이터는 이 브라우저에 남아요.</p>
 <div id="beamCloudGoogle" hidden>
 <div class="data-row">
-<div><strong>Google Drive</strong><div role="status"><div class="small" id="beamCloudGoogleConnection"></div><div class="small" id="beamCloudGoogleSync" hidden></div></div></div>
-<button id="beamDriveExport" type="button" data-export-origin="" aria-haspopup="dialog" aria-controls="beamDriveConsent" aria-describedby="beamCloudGoogleConnection beamCloudGoogleSync" aria-label="Google Drive 설정" title="Google Drive 설정">
+<div><strong>Google Drive</strong><div role="status"><time class="small" id="beamCloudGoogleSync" hidden></time></div></div>
+<button id="beamDriveExport" type="button" data-export-origin="" aria-haspopup="dialog" aria-controls="beamDriveConsent" aria-describedby="beamCloudGoogleSync" aria-label="Google Drive 설정" title="Google Drive 설정">
 <span id="beamDriveExportAction" hidden></span><span id="beamDriveExportGear"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-settings"/></svg></span>
 </button>
 </div>
@@ -35,8 +35,8 @@
 <button id="beamDriveImport" type="button" data-ko="Google Drive에서 불러오기" data-en="Import from Google Drive" hidden>Google Drive에서 불러오기</button>
 <div id="beamCloudOneDrive" hidden>
 <div class="data-row">
-<div><strong>OneDrive</strong><div role="status"><div class="small" id="beamCloudOneDriveConnection"></div><div class="small" id="beamCloudOneDriveSync" hidden></div></div></div>
-<button id="beamOneDriveExport" type="button" data-one-drive-origin="" hidden aria-describedby="beamCloudOneDriveConnection beamCloudOneDriveSync" aria-label="OneDrive에 검수 기록 저장" title="OneDrive 설정">
+<div><strong>OneDrive</strong><div role="status"><time class="small" id="beamCloudOneDriveSync" hidden></time></div></div>
+<button id="beamOneDriveExport" type="button" data-one-drive-origin="" hidden aria-describedby="beamCloudOneDriveSync" aria-label="OneDrive에 검수 기록 저장" title="OneDrive 설정">
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-settings"/></svg>
 </button>
 </div>

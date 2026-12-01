@@ -1,3 +1,5 @@
+import { renderLastSync } from './cloud-sync-status.js';
+
 /* Microsoft authentication is isolated. No payload before the one-shot named
    destination confirmation message from the exact pinned exporter origin. */
 export function attachOneDriveExport({ $, getState, beamL, closeFileMenu, prepareSave, environment = globalThis }) {
@@ -11,7 +13,6 @@ export function attachOneDriveExport({ $, getState, beamL, closeFileMenu, prepar
   origin=u.origin;
  }catch{return {queueCompletion(){}};}
  trigger.hidden=false;$('beamCloudOneDrive').hidden=false;$('beamCloudDriveSettings').hidden=false;
- $('beamCloudOneDriveConnection').textContent=beamL('수동 저장만 지원','Manual export only');
  const report=(ko,en)=>{status.textContent=beamL(ko,en);status.parentElement.hidden=false;};
  if(trigger.dataset.autosave==='1')return attachSync({$,trigger,origin,beamL,report,closeFileMenu,environment});
  trigger.onclick=()=>{
@@ -75,7 +76,7 @@ function attachSync({$,trigger,origin,beamL,report,closeFileMenu,environment}){
  const {window,crypto,MessageChannel,setTimeout,clearTimeout,setInterval,clearInterval}=environment;
  const type='beam-onedrive/',dialog=$('beamOneDriveSyncDialog'),status=$('beamOneDriveSyncStatus');
  const target=$('beamOneDriveTarget'),connect=$('beamOneDriveConnect'),sync=$('beamOneDriveSyncNow'),toggle=$('beamOneDriveAuto');
- const cloudConnection=$('beamCloudOneDriveConnection'),cloudSync=$('beamCloudOneDriveSync');
+ const cloudSync=$('beamCloudOneDriveSync');
  const switchText=(node,ko,en)=>{node.textContent=beamL(ko,en);node.dataset.ko=ko;node.dataset.en=en;};
  let active=null;
  trigger.querySelector?.('span')&&switchText(trigger.querySelector('span'),'OneDrive 설정','OneDrive settings');
@@ -84,9 +85,7 @@ function attachSync({$,trigger,origin,beamL,report,closeFileMenu,environment}){
  trigger.setAttribute('aria-controls',dialog.id);
  function update(){
   const connected=!!active?.label,on=connected&&active.auto;
-  cloudConnection.textContent=connected?beamL('연결됨','Connected'):active?beamL('연결 중…','Connecting…'):beamL('연결되지 않음','Not connected');
-  cloudSync.hidden=!connected;
-  cloudSync.textContent=connected?(active.notice??beamL('아직 동기화하지 않았어요.','Not synced yet.')):'';
+  renderLastSync(cloudSync,active?.lastSavedAt,beamL);
   toggle.disabled=!connected;toggle.setAttribute('aria-checked',String(on));
   $('beamOneDriveAutoState').textContent=on?'ON':'OFF';
   connect.disabled=!!active&&!connected;
@@ -98,7 +97,7 @@ function attachSync({$,trigger,origin,beamL,report,closeFileMenu,environment}){
   if(connected)switchText(connect,'연결 끊기','Disconnect');
   else switchText(connect,'OneDrive 연결','Connect OneDrive');
  }
- function say(ko,en,also=false){status.textContent=beamL(ko,en);if(active){active.notice=status.textContent;update();}if(also)report(ko,en);}
+ function say(ko,en,also=false){status.textContent=beamL(ko,en);if(active)update();if(also)report(ko,en);}
  function finish(job,send=false){
   if(active!==job)return;
   active=null;clearInterval(job.watch);clearTimeout(job.deadline);clearTimeout(job.writing);
@@ -129,6 +128,7 @@ function attachSync({$,trigger,origin,beamL,report,closeFileMenu,environment}){
   }else if(data.type===type+'synced'&&job.current?.job===data.job&&typeof data.hasFile==='boolean'){
    const completed=job.queue[0]===job.current;
    if(completed)job.bytes-=job.queue.shift().text.length;
+   if(data.hasFile&&completed)job.lastSavedAt=Date.now();
    clearTimeout(job.writing);job.current=null;if(!job.queue.length)job.manual=false;update();
    if(job.queue.length&&!job.auto&&!job.manual)say('동기화 대기 중인 검수 이력이 있어요.','Inspection history is waiting to sync.',true);
    else if(data.hasFile&&completed)say('동기화 완료','Sync complete',true);

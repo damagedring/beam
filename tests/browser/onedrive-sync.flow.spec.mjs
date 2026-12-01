@@ -68,8 +68,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  await expect(page.locator('#beamOneDriveConnection')).toHaveText('접근 허용 완료');
  await expect(page.locator('#beamOneDriveAuto')).toHaveAttribute('aria-checked','true');
  await page.locator('#beamOneDriveDismiss').click();
- await expect(page.locator('#beamCloudOneDriveConnection')).toHaveText('연결됨');
- await expect(page.locator('#beamCloudOneDriveSync')).toHaveText('아직 동기화하지 않았어요.');
+ await expect(page.locator('#beamCloudOneDriveSync')).toBeHidden();
  await page.locator('#dataClose').click();
  for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
  await page.locator('#confirmInspection').click();
@@ -87,7 +86,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
  await page.locator('#cartonFinish').click();
  await settings();
- await expect(page.locator('#beamCloudOneDriveSync')).toHaveText('동기화 대기 중인 검수 이력이 있어요.');
+ await expect(page.locator('#beamCloudOneDriveSync')).toHaveText(/^마지막 동기화 \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
  await expect(page.locator('#beamOneDriveSyncStatus')).toHaveText('동기화 대기 중인 검수 이력이 있어요.');
  expect(puts.length).toBe(1);
  await page.locator('#beamOneDriveSyncNow').click();

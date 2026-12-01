@@ -1,3 +1,5 @@
+import { renderLastSync } from './cloud-sync-status.js';
+
 /* Export is a separate trusted HTTPS origin; only a one-use MessagePort
    crosses the boundary per connection. The main app never loads GIS or contacts Drive. */
 export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSave, importReference, environment = globalThis }) {
@@ -8,7 +10,7 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
   const value=trigger.dataset.exportOrigin,url=new URL(value);
   if(url.origin===value&&url.protocol==='https:'&&url.origin!==location.origin&&location.protocol==='https:')origin=url.origin;
  }catch{}
- const cloud=$('beamCloudGoogle'),cloudConnection=$('beamCloudGoogleConnection'),cloudSync=$('beamCloudGoogleSync');
+ const cloud=$('beamCloudGoogle'),cloudSync=$('beamCloudGoogleSync');
  if(origin){cloud.hidden=false;$('beamCloudDriveSettings').hidden=false;}
  const report=(ko,en)=>{status.textContent=beamL(ko,en);status.parentElement.hidden=false;};
  const sync=$('beamDriveAutosave'),syncNote=$('beamDriveSyncNote');
@@ -24,9 +26,7 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
  }
  function syncControls(){
   if(!origin)return;
-  cloudConnection.textContent=session?.authorized?beamL('연결됨','Connected'):session?beamL('연결 중…','Connecting…'):canSync?beamL('완료한 검수 이력을 파일 하나에 자동 저장해요.','Automatically save completed inspections in one file.'):beamL('수동 저장만 지원','Manual export only');
-  cloudSync.hidden=!session?.authorized;
-  cloudSync.textContent=session?.authorized?(session.notice??beamL('아직 동기화하지 않았어요.','Not synced yet.')):'';
+  renderLastSync(cloudSync,session?.lastSavedAt,beamL);
   if(!canSync)return;
   const active=session,authorized=!!active?.authorized,live=!!active?.auto&&authorized;
   if(importDrive){
@@ -61,13 +61,7 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
    if(active.id)historyLink.href='https://drive.google.com/open?id='+encodeURIComponent(active.id);
   }
   syncNote.textContent=active?.notice??(authorized?beamL('다음 검수 완료부터 저장돼요.','Starts with your next completed inspection.'):'');
-  const last=$('beamDriveLastSaved');
-  last.hidden=!authorized||!active?.lastSavedAt;
-  if(!last.hidden){
-   const date=new Date(active.lastSavedAt);
-   last.dateTime=date.toISOString();
-   last.textContent=beamL('마지막 저장 ','Last saved ')+date.toLocaleTimeString(beamL('ko','en'),{hour:'numeric',minute:'2-digit'});
-  }
+  renderLastSync($('beamDriveLastSaved'),active?.lastSavedAt,beamL);
  }
  dismiss.onclick=()=>consent.close();
  consent.addEventListener('close',()=>($('dataDialog').open?trigger:$('fileMenuButton')).focus({preventScroll:true}));
@@ -199,11 +193,9 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
       clearTimeout(active.deadline);active.job=null;active.id=id;
       if(id){link.href='https://drive.google.com/open?id='+encodeURIComponent(id);link.hidden=false;}
       if(!active.queue.length)active.manual=false;
+      if(id&&completed)active.lastSavedAt=Date.now();
       if(active.queue.length&&!active.auto&&!active.manual)syncNotice(active,'동기화 대기 중인 검수 이력이 있어요.','Inspection history is waiting to sync.');
-      else if(id&&completed){
-       active.lastSavedAt=Date.now();
-       syncNotice(active,'동기화 완료','Sync complete');
-      }
+      else if(id&&completed)syncNotice(active,'동기화 완료','Sync complete');
       else if(id)syncNotice(active,'Drive에서 저장된 이력을 확인했어요.','Verified saved history in Drive.');
       else syncNotice(active,'동기화할 새 검수 이력이 없어요.','No new inspection history to sync.');
       pump(active);
