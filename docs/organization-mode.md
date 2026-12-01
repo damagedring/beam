@@ -1,0 +1,18 @@
+# Beam organization mode
+
+Organization mode is opt-in and has its own runtime. The default Pages build remains local and does not contact the organization API. No existing personal inspection is imported automatically.
+
+## Run the pilot
+
+1. Use Node 22.13 or newer (or Node 24 LTS). Build with `BEAM_ORGANIZATION_MODE=1 npm run build`. Use a single service instance with a persistent, private SQLite volume.
+2. Configure a Google OAuth **web client** for the organization host. Set its exact callback to `https://YOUR-BEAM-HOST/auth/google/callback`. Sign-in requests identity scopes (`openid email`), not Drive content, and the browser never receives Google credentials. Use your organization's approved Google users/audience.
+3. Set `BEAM_ORG_ORIGIN` to the exact HTTPS origin, `BEAM_ORG_DB_PATH` to the private SQLite file, and `BEAM_ORG_GOOGLE_CLIENT_ID` and `BEAM_ORG_GOOGLE_CLIENT_SECRET` in the server's private environment. Optionally set `PORT` (default 8787) and `BEAM_ORG_BIND` (default 127.0.0.1). Run `node organization-server/index.mjs` behind HTTPS at the same origin. Do not expose the port, secret, or SQLite files directly; back up the private volume. In-memory sign-in sessions expire after eight hours or on restart; organization records persist.
+4. Verify on the real host using synthetic inspections and approved pilot accounts before adding live operators. In particular, confirm an assigned worker can open the intended folder in Google, and a separate brand account without permission cannot open it.
+
+## Organization and folders
+
+- Either a brand manager or site lead can create a workspace. The creator starts as owner, then creates site × brand scopes. The owner can delegate site admins across the matching site or brand admins across the matching brand. Managers can invite workers and assign folder links only in their own scope. Workers receive only their assignments and their own completion summaries. Work as a manager requires a separate worker assignment in that scope.
+- Share the one-use invite yourself with the intended verified email; Beam does not send it. Invites expire after seven days. Clipboard links carry the pending token as a URL fragment, not a server query. Organization scope returns to personal on reload or sign-out. Only explicit scope activation sends future completion summaries to Beam; personal auto-sync is not a substitute or fallback for the organization.
+- The server keeps the organization, worker assignment, workflow, completion time, outcome and scan count. It does not store workbook rows, an order or SKU list, scan contents, or a Drive access token. The most recent 250 scoped entries are shown. The active assignment tags completion summaries; it does not dispatch individual orders, enforce the content of a locally loaded workbook, or hide data within that workbook.
+- Create and share the worker's folder in your organization's Google Shared Drive first. A manager registers the direct folder URL for that exact site / brand / worker assignment. Beam checks that its own user can see the link and Google checks folder access when it opens. Beam does not verify the folder belongs to a Shared Drive, create folders, edit Google permissions or upload inspection files to them. A mapped link is not evidence a file was written. Review inherited sharing at the actual Drive level before using it with sensitive records.
+- Member removal, transfer of ownership, history export/retention policy and automatic writing to assigned shared folders are not included in this pilot. Do not use it as a production identity-management or audit service.

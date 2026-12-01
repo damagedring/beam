@@ -57,6 +57,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | UX-43 | In the configured Google Drive preview, enable auto-sync directly from Reference Data. Filename and folder selection are optional; authorization starts auto-sync without uploading old work. Newly completed inspections use one history file in that destination; Sync now can retry pending records and Auto-sync can be switched off without changing local records. |
 | UX-44 | In an explicitly configured OneDrive sync build, confirm the named account and folder before a new completed inspection can be added to the same history file. Auto-sync can be turned off without closing the connection; Sync now sends pending completions. Disconnecting does not alter local inspections. |
 | UX-45 | Configured cloud providers appear in Reference Data, separately from the browser-local workbook importer. A provider's connection status does not imply a completed sync. Its separate sync line shows pending, active, completed, or unconfirmed work based on the current session. |
+| UX-46 | The organization build adds a separate Settings entry. Verified users can create an organization, add site and brand scopes, invite within their role and open assigned workers' Drive folder links. A worker explicitly chooses an assignment before new completion summaries are sent to Beam; personal mode remains local by default. |
 
 ## Print and performance
 

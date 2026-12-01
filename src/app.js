@@ -31,6 +31,7 @@ import { createWorkDelta } from './features/returns/work-delta.js';
 import { createOriginalOrderUI } from './features/returns/original-order-ui.js';
 import { attachDriveExport } from './app/drive-export.js'; import { cartonDriveLog, returnDriveLog } from './app/drive-completion-log.js';
 import { attachOneDriveExport } from './app/onedrive-export.js';
+import { attachOrganization } from './app/organization.js';
 import { returnReportFields, validateReturnReportProfile, formatReturnReport } from "./domain/return-report.js";
 import { folderShellMarkup, placeFolderOnRibbon } from './components/folder-reel/view.js';
 import { createOriginalOrderLookup } from './domain/original-order-lookup.js';
@@ -258,7 +259,7 @@ const {inspectionReportState, referenceFingerprintState, awaitReferenceFingerpri
  getState:()=>state, setState:value=>{state=value;}, getLanguage:()=>language, getReadCache:()=>renderReadCache,
  selectedWorkStoreKey, readScanIndex, rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport,
  MappingUI, ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
- confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, onCompleted:(record,events)=>{const makeLog=()=>returnDriveLog(record,events(),Engine);driveExport.queueCompletion(makeLog);oneDriveExport.queueCompletion(makeLog);},
+ confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, onCompleted:(record,events)=>{if(organization.complete(()=>({workflow:'return',at:record.at,outcome:record.outcome,scanCount:events().length})))return;const makeLog=()=>returnDriveLog(record,events(),Engine);driveExport.queueCompletion(makeLog);oneDriveExport.queueCompletion(makeLog);},
 });
 
 const inspectionView=createInspectionView({
@@ -487,7 +488,7 @@ const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingL
  getIndex:Engine.getIndex,masterInfo:Engine.masterInfo,isEnglish:()=>language==='en',tr,esc,
 });
 const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',openLabels:printing.openLabels,
- openReport:printing.openReport,openDispatch:printing.openDispatch,onCompleted:(scope,record)=>{const makeLog=()=>cartonDriveLog(scope,record);driveExport.queueCompletion(makeLog);oneDriveExport.queueCompletion(makeLog);},
+ openReport:printing.openReport,openDispatch:printing.openDispatch,onCompleted:(scope,record)=>{if(organization.complete(()=>({workflow:scope.workflow,at:record.completedAt,outcome:record.outcome,scanCount:record.events.length}),record.revision))return;const makeLog=()=>cartonDriveLog(scope,record);driveExport.queueCompletion(makeLog);oneDriveExport.queueCompletion(makeLog);},
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
  showHome:()=>beamShowHome(),notice:showImportNotice,
  renderActivity:entries=>activityMarkup(entries,true),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,unlockAudio:scanAudio.unlock,
@@ -782,3 +783,5 @@ browserRecovery=attachReturnsRecovery({
 
 const driveExport=attachDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave, importReference:referenceImport.importReferenceFile});
 const oneDriveExport=attachOneDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave});
+
+const organization=attachOrganization({$,document,window,l:beamL,closeFileMenu,notice,canSwitch:()=>document.body.dataset.beamView==='home'});

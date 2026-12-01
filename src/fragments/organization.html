@@ -1,0 +1,71 @@
+<section id="beamOrganizationBadge" class="small" style="padding:var(--ui-space-2) var(--ui-space-4);border-bottom:1px solid var(--line);overflow-wrap:anywhere" role="status" aria-live="polite" hidden></section>
+<dialog id="beamOrganizationDialog" aria-labelledby="beamOrganizationTitle">
+ <div class="dialog-heading"><h2 id="beamOrganizationTitle" data-ko="조직 모드" data-en="Organization mode">조직 모드</h2><button id="beamOrganizationClose" type="button" aria-label="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button></div>
+ <div class="data-groups">
+  <section aria-labelledby="beamOrganizationWorkTitle">
+   <h3 id="beamOrganizationWorkTitle" data-ko="현재 작업" data-en="Current work">현재 작업</h3>
+   <p id="beamOrganizationCurrent" role="status">개인 모드</p>
+   <p class="small" data-ko="조직 모드에서는 작업 범위를 직접 선택해요. 조직에는 완료 시각·결과·스캔 건수만 남고, 기준 자료와 주문·상품 정보는 공유되지 않아요." data-en="In organization mode, select a work scope yourself. Only the completion time, outcome and scan count are shared, not reference files, orders or product details.">조직 모드에서는 작업 범위를 직접 선택해요. 조직에는 완료 시각·결과·스캔 건수만 남고, 기준 자료와 주문·상품 정보는 공유되지 않아요.</p>
+   <button id="beamOrganizationPersonal" type="button" data-ko="개인 모드 사용" data-en="Use personal mode" hidden>개인 모드 사용</button>
+  </section>
+  <section id="beamOrganizationSignIn" hidden><a href="/auth/google/start" data-ko="Google로 로그인" data-en="Sign in with Google">Google로 로그인</a></section>
+  <section id="beamOrganizationAccount" hidden>
+   <p id="beamOrganizationEmail" class="small"></p>
+   <button id="beamOrganizationLogout" type="button" data-ko="조직 계정 로그아웃" data-en="Sign out of organization account">조직 계정 로그아웃</button>
+  </section>
+  <section id="beamOrganizationInviteIncoming" hidden>
+   <p data-ko="조직 초대가 있어요. 초대받은 Google 계정으로 수락하세요." data-en="You have an invitation. Accept with the Google account that was invited.">조직 초대가 있어요. 초대받은 Google 계정으로 수락하세요.</p>
+   <button id="beamOrganizationAccept" type="button" class="primary" data-ko="조직 초대 수락" data-en="Accept organization invitation">조직 초대 수락</button>
+   <button id="beamOrganizationIgnore" type="button" data-ko="이 탭에서 초대 닫기" data-en="Dismiss invitation in this tab">이 탭에서 초대 닫기</button>
+  </section>
+  <p id="beamOrganizationStatus" role="status" aria-live="polite"></p>
+  <button id="beamOrganizationRefresh" type="button" data-ko="조직 정보 다시 불러오기" data-en="Reload organization data" hidden>조직 정보 다시 불러오기</button>
+  <button id="beamOrganizationRetry" type="button" data-ko="조직 이력 다시 보내기" data-en="Retry organization history" hidden>조직 이력 다시 보내기</button>
+  <section id="beamOrganizationManage" hidden>
+   <label for="beamOrganizationSelect" data-ko="조직" data-en="Organization">조직</label>
+   <select id="beamOrganizationSelect"></select>
+   <details id="beamOrganizationCreateDetails"><summary data-ko="조직 만들기" data-en="Create organization">조직 만들기</summary>
+    <form id="beamOrganizationCreate">
+     <label for="beamOrganizationName" data-ko="조직 이름" data-en="Organization name">조직 이름</label>
+     <input id="beamOrganizationName" maxlength="100" required>
+     <button class="full primary" type="submit" data-ko="새 조직 만들기" data-en="Create new organization">새 조직 만들기</button>
+    </form>
+   </details>
+  </section>
+  <section id="beamOrganizationDetail" hidden>
+   <p id="beamOrganizationRole" class="small"></p>
+   <details id="beamOrganizationScopeDetails" hidden><summary data-ko="현장과 브랜드 추가" data-en="Add site and brand">현장과 브랜드 추가</summary>
+    <form id="beamOrganizationNewScope">
+     <label for="beamOrganizationSite" data-ko="현장 이름" data-en="Site name">현장 이름</label><input id="beamOrganizationSite" maxlength="100" required>
+     <label for="beamOrganizationBrand" data-ko="브랜드 이름" data-en="Brand name">브랜드 이름</label><input id="beamOrganizationBrand" maxlength="100" required>
+     <button class="full" type="submit" data-ko="작업 범위 추가" data-en="Add work scope">작업 범위 추가</button>
+    </form>
+   </details>
+   <label for="beamOrganizationScope" data-ko="현장 · 브랜드" data-en="Site · brand">현장 · 브랜드</label>
+   <select id="beamOrganizationScope"></select>
+   <button id="beamOrganizationActivate" class="full primary" type="button" data-ko="이 범위에서 작업 시작" data-en="Work in this scope" hidden>이 범위에서 작업 시작</button>
+   <p id="beamOrganizationSwitchHint" class="small" data-ko="작업 모드는 홈 화면에서 바꿀 수 있어요." data-en="Switch work mode from the home screen." hidden>작업 모드는 홈 화면에서 바꿀 수 있어요.</p>
+   <div id="beamOrganizationScoped" class="data-groups" hidden>
+    <details id="beamOrganizationInviteDetails" hidden><summary data-ko="이 범위에 초대" data-en="Invite to this scope">이 범위에 초대</summary>
+     <form id="beamOrganizationInvite">
+      <label for="beamOrganizationInviteEmail" data-ko="초대할 Google 계정 이메일" data-en="Google account email to invite">초대할 Google 계정 이메일</label><input id="beamOrganizationInviteEmail" type="email" maxlength="254" required>
+      <label for="beamOrganizationInviteRole" data-ko="역할" data-en="Role">역할</label><select id="beamOrganizationInviteRole"></select>
+      <p id="beamOrganizationInviteScope" class="small"></p>
+      <button class="full" type="submit" data-ko="초대 링크 만들기" data-en="Create invitation link">초대 링크 만들기</button>
+     </form>
+     <div id="beamOrganizationInviteOutput" hidden>
+      <label for="beamOrganizationInviteLink" data-ko="초대 링크" data-en="Invitation link">초대 링크</label><input id="beamOrganizationInviteLink" type="url" readonly autocomplete="off">
+      <p id="beamOrganizationInviteExpiry" class="small"></p>
+      <button id="beamOrganizationCopy" type="button" data-ko="초대 링크 복사" data-en="Copy invitation link">초대 링크 복사</button>
+     </div>
+    </details>
+    <section aria-labelledby="beamOrganizationFoldersTitle">
+     <h3 id="beamOrganizationFoldersTitle" data-ko="작업자 검수 폴더" data-en="Worker inspection folders">작업자 검수 폴더</h3>
+     <p class="small" data-ko="링크를 연결해도 Google Drive 권한은 바뀌지 않아요. 폴더가 열리지 않으면 공유 권한을 확인하세요." data-en="Linking a folder does not change its Google Drive access. If it does not open, check your Drive sharing permissions.">링크를 연결해도 Google Drive 권한은 바뀌지 않아요. 폴더가 열리지 않으면 공유 권한을 확인하세요.</p>
+     <div id="beamOrganizationWorkers"></div>
+    </section>
+    <details id="beamOrganizationHistoryDetails"><summary data-ko="최근 검수 이력" data-en="Recent inspection history">최근 검수 이력</summary><div id="beamOrganizationHistory" role="status"></div></details>
+   </div>
+  </section>
+ </div>
+</dialog>
