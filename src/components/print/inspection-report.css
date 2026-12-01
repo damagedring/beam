@@ -11,26 +11,26 @@
  #printReport .pr-label{break-inside:avoid;break-after:avoid}
  #printReport .pr-inspection{font-family:var(--font-display)}
  #printReport .pr-masthead{display:flex;align-items:center;justify-content:space-between;gap:14pt}
- #printReport .pr-title{text-align:right} #printReport .pr-title h1{font:700 13pt/1.14 var(--font-display)}
- #printReport .pr-wordmark{color:inherit;display:flex;align-items:center;gap:6pt;font-size:32pt;line-height:1;font-weight:700;white-space:nowrap}
- #printReport .pr-wordmark svg{width:25pt;height:25pt} #printReport .pr-wordmark span{letter-spacing:var(--beam-editorial-tracking);transform:scaleY(var(--beam-display-compression));transform-origin:left center}
+ #printReport .pr-title{text-align:left} #printReport .pr-title h1{font:700 9pt/1.14 var(--font-display);text-transform:uppercase}
+ #printReport .pr-wordmark{flex:none;color:inherit} #printReport .pr-wordmark svg{display:block;width:auto;height:13pt}
  #printReport .pr-party{margin-top:4pt;min-width:0}
  #printReport .pr-party span,#printReport .pr-identity-band dt,#printReport .pr-calendar b{display:block;font-size:7.5pt;font-weight:600;text-transform:uppercase} #printReport .pr-label-party{display:block;--party-size:35pt;font-size:var(--party-size);line-height:1.08;font-weight:700;white-space:nowrap;max-width:100%;overflow-wrap:anywhere}
  #printReport .pr-party-long{white-space:normal} #printReport .pr-reference,#printReport .pr-label-work{font-size:8pt}
  #printReport .pr-identity-band{display:grid} #printReport .pr-identity-band dd{margin-top:1pt;font-weight:700;font-size:12pt;overflow-wrap:anywhere}
  #printReport .pr-checked{display:flex;align-items:baseline;gap:5pt;font-size:8pt} #printReport .pr-checked dd{font-weight:700}
- #printReport .pr-report-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:12pt;align-items:start;margin-top:8pt}
- #printReport .pr-report-meta{min-width:0;color:inherit} #printReport .pr-label-work{color:inherit} #printReport .pr-progress{margin-top:8pt;font-size:7.5pt} #printReport .pr-progress b,#printReport .pr-progress strong,#printReport .pr-progress svg{display:block} #printReport .pr-progress strong{font-size:13pt} #printReport .pr-progress svg{width:100%;height:auto;fill:currentColor} #printReport .pr-progress svg text{font:700 8px var(--font-display);text-anchor:middle} #printReport .pr-status-icon{width:8.5pt;height:8.5pt;vertical-align:-1.35pt;margin-inline-end:2pt}
- #printReport .pr-calendar{margin-top:8pt} #printReport .pr-calendar strong{font-weight:700}
- #printReport .pr-calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:7pt;line-height:1.52} #printReport .pr-calendar-selected{position:relative;font-weight:700}
+ #printReport .pr-meta{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap:12pt;align-items:start;margin-top:17pt} #printReport .pr-dispatch .pr-meta{grid-template-columns:1fr}
+ #printReport .pr-progress{display:grid;align-items:baseline;grid-template-columns:minmax(0,1fr) auto;margin-top:7pt;font-size:7.5pt;break-inside:avoid;break-after:avoid} #printReport .pr-progress strong{text-align:right;font-size:10pt}
+ #printReport .pr-progress svg,#printReport .pr-progress div{grid-column:1/-1} #printReport .pr-progress svg{display:block;width:100%;height:auto;fill:currentColor} #printReport .pr-progress svg text{font:700 13px var(--font-display);text-anchor:middle} #printReport .pr-status-icon{width:8.5pt;height:8.5pt;vertical-align:-1.35pt;margin-inline-end:2pt}
+ #printReport .pr-calendar{display:grid;grid-template-columns:auto auto;justify-content:end;align-items:start;gap:10pt;text-align:left} #printReport .pr-calendar strong{font-weight:700}
+ #printReport .pr-calendar-grid{display:grid;grid-template-columns:repeat(7,15pt);justify-content:end;text-align:center;font-size:7pt;line-height:1.52} #printReport .pr-calendar-selected{position:relative;font-weight:700}
  #printReport .pr-calendar-selected svg{position:absolute;inset:50% auto auto 50%;width:15pt;height:11pt;transform:translate(-50%,-50%)}
- #printReport .pr-result .pr-section{margin-top:0;min-width:0}
+ #printReport .pr-result .pr-section{margin-top:15pt;min-width:0} #printReport .pr-items-title{display:flex;justify-content:space-between;align-items:baseline} #printReport .pr-items-title span{font-size:7.5pt;font-weight:500}
  #printReport .pr-result th,#printReport .pr-result td{padding:3pt 1.6pt;font-size:7pt}
- #printReport .pr-pda{margin-top:10pt;padding:3pt 0 4pt;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #printReport .pr-pda{margin-top:5pt;padding:3pt 0 4pt;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  #printReport .pr-pda b,#printReport .pr-pda small,#printReport .pr-pda-value{display:block} #printReport .pr-pda b{font-size:8pt;font-weight:700}
- #printReport .pr-pda svg{display:block;height:26mm;margin:4pt 0 3pt;shape-rendering:crispEdges;overflow:visible} #printReport .pr-report-meta .pr-pda svg{height:19mm}
- #printReport .pr-pda-value{font-size:11pt;letter-spacing:.07em;white-space:pre-wrap;overflow-wrap:anywhere} #printReport .pr-pda small{font-size:8pt;color:#444}
- #printReport .pr-section{margin-top:11pt} #printReport h2{font-size:11pt;font-weight:700;margin-bottom:4pt;break-after:avoid}
+ #printReport .pr-pda svg{display:block;height:26mm;margin:4pt 0 3pt;shape-rendering:crispEdges;overflow:visible} #printReport .pr-identifiers .pr-pda svg{height:13mm}
+ #printReport .pr-pda-value{font-size:10pt;white-space:pre-wrap;overflow-wrap:anywhere} #printReport .pr-pda small{font-size:8pt;color:#444}
+ #printReport .pr-return-tracking{margin-top:3pt} #printReport .pr-return-tracking>div{display:flex;align-items:baseline;gap:5pt;flex-wrap:wrap} #printReport .pr-return-tracking dd{font-size:9pt} #printReport .pr-section{margin-top:11pt} #printReport h2{font-size:11pt;font-weight:700;margin-bottom:4pt;break-after:avoid}
  #printReport table{display:table!important;width:100%;table-layout:fixed;border-collapse:collapse;font-size:8pt;margin:0}
  #printReport thead{display:table-header-group;break-inside:avoid}
  #printReport tfoot{display:table-row-group}

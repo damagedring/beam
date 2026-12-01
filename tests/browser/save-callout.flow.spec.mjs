@@ -32,9 +32,8 @@ test('UX-42 Dirty work stays out of the header and saves from the sidebar', asyn
   const sidebar = page.locator('#beamSidebar'), button = sidebar.locator('#beamSaveHint');
   const toggle = page.locator('#workSidebarToggle');
   await expect(page.locator('body > header #beamSaveHint')).toHaveCount(0);
-  await toggle.click();
-  await expect(button).toBeHidden();
-  await toggle.click();
+  await expect(toggle).toBeHidden();
+  await expect(sidebar).toBeHidden();
   const scan = await openInspection(page);
   const before = await measureWorkspace(page);
   await enterScan(scan, '0012345678901');

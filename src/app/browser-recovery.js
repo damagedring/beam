@@ -78,7 +78,10 @@ $('beamRecoverDraft').onclick=()=>browserRecovery.recover();
 $('beamKeepDraft').onclick=()=>browserRecovery.replace();
 $('beamRecoveryConnect').onclick=()=>openUtilityDialog('dataDialog','beamRecoveryConnect','openWorkbook');
 $('beamDiscardDraft').onclick=async()=>{
- if(await browserRecovery.discard()&&$('beamRecoveryPanel').hidden)$('workSidebarToggle').focus({preventScroll:true});
+ if(await browserRecovery.discard()&&$('beamRecoveryPanel').hidden){
+  const toggle=$('workSidebarToggle');
+  (toggle.hidden?$('beamHome'):toggle).focus({preventScroll:true});
+ }
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden)void browserRecovery.flush();});
 window.addEventListener('pagehide',()=>{void browserRecovery.flush();});

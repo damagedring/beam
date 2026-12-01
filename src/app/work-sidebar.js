@@ -26,13 +26,22 @@ function beamDrawJobs(){
  if(!jobs.children.length){const p=document.createElement('p');p.textContent=beamL('시작한 작업이 아직 없어요.','No work started yet.');jobs.append(p);}
 }
 const beamRailKey='beam:work-sidebar:v1';
-function beamSetSidebar(open,remember=true){
- const pane=$('beamSidebar'),logo=$('workSidebarToggle');pane.hidden=!open;pane.inert=!open;
- document.body.dataset.beamRailOpen=String(open);logo.setAttribute('aria-expanded',String(open));
+let onHome=true,wantsSidebar=false;
+function paintSidebar(){
+ const open=!onHome&&wantsSidebar;
+ const pane=$('beamSidebar'),toggle=$('workSidebarToggle');
+ pane.hidden=pane.inert=!open;
+ toggle.hidden=onHome;
+ document.body.dataset.beamRailOpen=String(open);toggle.setAttribute('aria-expanded',String(open));
  if(open)beamDrawJobs();
- if(remember){try{getStorage().setItem(beamRailKey,open?'open':'closed');}catch{}}
 }
-try{beamSetSidebar(getStorage().getItem(beamRailKey)==='open',false);}catch{beamSetSidebar(false,false);}
+function beamSetSidebar(open){
+ if(onHome)return;
+ wantsSidebar=open;paintSidebar();
+ try{getStorage().setItem(beamRailKey,open?'open':'closed');}catch{}
+}
+try{wantsSidebar=getStorage().getItem(beamRailKey)==='open';}catch{}
+navigation.watchView(view=>{onHome=view==='home';paintSidebar();});
 $('workSidebarToggle').onclick=()=>{closeFileMenu();closeOrderInfo();beamSetSidebar($('beamSidebar').hidden);};
 $('beamSidebarClose').onclick=()=>{beamSetSidebar(false);$('workSidebarToggle').focus({preventScroll:true});};
 $('beamNewWork').onclick=()=>beamNewSearch(true);

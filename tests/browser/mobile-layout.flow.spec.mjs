@@ -4,7 +4,7 @@ import { chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openC
 async function checkLayout(page, info, name) {
   const size = await page.evaluate(() => ({viewport: innerWidth, document: document.documentElement.scrollWidth}));
   expect(size.document, `${name} page width`).toBeLessThanOrEqual(size.viewport);
-  for (const id of ['workSidebarToggle', 'theme', 'fileMenuButton']) {
+  for (const id of (name.startsWith('home') ? ['theme', 'fileMenuButton'] : ['workSidebarToggle', 'theme', 'fileMenuButton'])) {
     const box = await page.locator(`#${id}`).boundingBox();
     expect(box, `${name} ${id} is visible`).not.toBeNull();
     expect(box.width, `${name} ${id} width`).toBeGreaterThanOrEqual(44);
@@ -13,9 +13,14 @@ async function checkLayout(page, info, name) {
     expect(box.x + box.width).toBeLessThanOrEqual(size.viewport);
   }
   if (name.startsWith('home')) {
-    const mark = await page.locator('header>.beam-masthead-mark').boundingBox();
+    const mark = await page.locator('header .beam-masthead-mark').boundingBox();
     const toolbar = await page.locator('header>.toolbar').boundingBox();
+    expect(mark.width).toBe(32);
+    expect(mark.x).toBeLessThan(30);
     expect(mark.x + mark.width).toBeLessThanOrEqual(toolbar.x);
+    expect(Math.abs(mark.y + mark.height / 2 - toolbar.y - toolbar.height / 2)).toBeLessThan(1);
+    await expect(page.locator('#workSidebarToggle')).toBeHidden();
+    await expect(page.locator('#beamSidebar')).toBeHidden();
   }
   await page.screenshot({path: info.outputPath(`${name}.png`), fullPage: true});
 }
@@ -69,6 +74,14 @@ test('coarse-pointer global controls stay reachable in home, search and Returns 
   await page.evaluate(buttons => {
     for (const {id, hidden} of buttons) document.getElementById(id).hidden = hidden;
   }, hidden);
+  await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+  await page.locator('#workSidebarToggle').tap();
+  await expect(page.locator('#beamSidebar')).toBeVisible();
+  await page.locator('#beamHomeBack').tap();
+  await checkLayout(page, info, 'home-return-from-open-sidebar');
+  await page.reload();
+  await expect(page.locator('#beamRecoverDraft')).toBeVisible();
+  await checkLayout(page, info, 'home-recovery');
 });
 
 test('coarse-pointer Outbound keeps its scoped actions and scanner reachable', async ({beam: page}, info) => {

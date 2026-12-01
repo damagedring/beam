@@ -92,6 +92,10 @@ try {
   const stylesheet = Buffer.concat(css.flatMap((data) => [data, Buffer.from('\n')]));
   const revision = createHash('sha256').update(stylesheet).digest('hex').slice(0, 12);
   let markup = await assembleMarkup(readSource);
+  const homeSymbol = /<svg class="beam-masthead-mark"[^>]*viewBox="15 30 130 100"[^>]*>\s*<path d="([^"]+)"\s*\/>\s*<\/svg>/.exec(markup)?.[1];
+  if (!homeSymbol) throw Error('Missing Beam home symbol for favicon');
+  const favicon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect x="16" y="16" width="480" height="480" rx="100" fill="#181918"/><path d="' + homeSymbol + '" transform="translate(32 32) scale(2.8)" fill="white"/></svg>';
+  markup = markup.replace('href="data:,"', 'type="image/svg+xml" href="data:image/svg+xml;base64,' + Buffer.from(favicon).toString('base64') + '"');
   const versionMarker = '<meta name="beam-version" content="">';
   if (!markup.includes(versionMarker) || !markup.includes('<title>Beam</title>')) throw Error('Missing Beam release markup');
   markup = markup.replace(versionMarker, `<meta name="beam-version" content="${version}">`)

@@ -26,6 +26,15 @@ const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js',
   ...Array.from({ length: 35 }, (_, index) => `landing/media/cast-${String(index + 1).padStart(2, '0')}.webp`)].sort();
 const read=(name)=>readFile(new URL(name,dist),'utf8');
 
+test('the 0.13 favicon uses the same symbol as Home without a manifest', async () => {
+  const html = await read('index.html');
+  const symbol = /<svg class="beam-masthead-mark"[^>]*><path d="([^"]+)"/.exec(html)?.[1];
+  const data = /data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)/.exec(html)?.[1];
+  assert.ok(symbol && data);
+  assert.ok(Buffer.from(data, 'base64').toString().includes('d="' + symbol + '"'));
+  assert.doesNotMatch(html, /rel="manifest"/);
+});
+
 test('static distribution allowlist, syntax and all relative module targets', async () => {
   const entries=await readdir(dist,{recursive:true,withFileTypes:true});
   assert.ok(entries.every(entry=>entry.isDirectory()||entry.isFile()));

@@ -1,50 +1,15 @@
-/* The home wordmark sits behind the controls, outside normal layout flow. */
+/* The home mark takes the work navigation button's place. */
 .beam-masthead-mark{display:none}
 @media screen{
  body>#beamNoticeSlot{position:relative;z-index:21;min-inline-size:0}
- body[data-beam-view=home]>header{isolation:isolate}
- body[data-beam-view=home]>header>.beam-masthead-mark{
-  display:block;position:absolute;z-index:-1;pointer-events:none;user-select:none;
-  inset-block-start:-9px;inset-inline:0;margin-inline:auto;
-  inline-size:min(92%,860px);block-size:clamp(68px,31vw,286px);
-  container-type:inline-size;overflow:clip;--beam-mark-ink:#000;color:var(--beam-mark-ink);
+ body[data-beam-view=home]>header .beam-masthead-mark{
+  display:block;flex:none;pointer-events:none;user-select:none;
+  inline-size:40px;block-size:auto;margin-inline:6px;color:var(--beam-type);
  }
- html[data-theme=dark] body[data-beam-view=home]>header>.beam-masthead-mark{--beam-mark-ink:#fff}
- .beam-masthead-word{
-  position:relative;display:inline-block;isolation:isolate;white-space:nowrap;
-  font:860 clamp(3rem,33vw,19.6rem)/.88 var(--font-display);
-  font-size:clamp(3rem,36.5cqi,19.6rem);
-  letter-spacing:var(--beam-editorial-tracking);
-  transform:scaleY(var(--beam-display-compression));transform-origin:0 0;
- }
- #beamHome{padding-block-start:clamp(118px,21vw,205px)}
  @media(max-width:720px){
-  body[data-beam-view=home]>header>.beam-masthead-mark{
-   inset-block-start:9px;inset-inline:clamp(43px,12vw,64px) clamp(146px,42vw,186px);
-   inline-size:auto;block-size:clamp(64px,27vw,150px);
-  }
-  .beam-masthead-word{font-size:clamp(1.8rem,36.5cqi,10rem)}
-  #beamHome{padding-block-start:clamp(21px,11vw,78px)}
+  body[data-beam-view=home]>header .beam-masthead-mark{inline-size:32px}
  }
- @media(max-width:720px) and (pointer:coarse){
-  body[data-beam-view=home]>header>.beam-masthead-mark{inset-inline-end:clamp(182px,46vw,210px)}
- }
- @supports (mask-image: linear-gradient(#000, transparent)){
-  .beam-masthead-word{color:transparent}
-  .beam-masthead-word::before,.beam-masthead-word::after{
-   content:attr(data-word) / "";position:absolute;inset:0;color:var(--beam-mark-ink);
-  }
-  .beam-masthead-word::before{
-   mask-image:linear-gradient(to bottom,#000 0 29%,rgb(0 0 0/.91) 42%,transparent 83%);
-  }
-  .beam-masthead-word::after{
-   filter:blur(.042em);
-   mask-image:linear-gradient(to bottom,transparent 28%,rgb(0 0 0/.54) 54%,transparent 94%);
-  }
- }
-}
-@media screen and (forced-colors:active){
- body[data-beam-view=home]>header>.beam-masthead-mark{display:none}
+ @media(forced-colors:active){body[data-beam-view=home]>header .beam-masthead-mark{color:CanvasText}}
 }
 
 /* Workspace wordmark: the letters turn through depth, independently of the home hit area. */

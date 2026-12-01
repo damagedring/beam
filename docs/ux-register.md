@@ -53,13 +53,13 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | UX-38 | The separate landing page opens directly on a viewport-height stage and moves through fictional field records with native scrolling and opens the existing workspace without loading, importing, or recording inspection data. |
 | UX-39 | The Returns report preview and copied text separate consecutive entries with one line break, without blank spacer lines. |
 | UX-41 | B2C Returns defaults to ASN lookup and also offers local Intake log. A unique return waybill opens an intake; only expected product barcodes count, at one EA per scan. Map the optional Intake item type column on Return ASN and/or SKU Master with PRODUCT / PACKAGING or 상품 / 포장재. Explicit ASN types take priority; blanks use the unambiguous SKU master. Unknown classifications require review; packaging never counts. Reaching expected product units saves the intake and prompts for the next waybill. Scan history is searchable by waybill or ASN and shows device timestamps to the second. Records are local for 30 days and do not update WMS or an existing inspection. |
-| UX-42 | Unsaved changes expose the Save changes action inside the work sidebar, not in the header. Saving clears the action and keeps the active inspection usable. |
+| UX-42 | Unsaved changes expose the Save changes action inside the work sidebar, not in the header. On Home the Beam symbol takes the sidebar toggle’s place; the work sidebar stays available in task views. Saving clears the action and keeps the active inspection usable. |
 
 ## Print and performance
 
 | ID | Observable behavior |
 | --- | --- |
-| UX-31 | Inspection printouts encode the supported internal order ID in Code 128 and show the external ID, work and quantities separately. |
+| UX-31 | Inspection printouts encode the supported internal order ID in Code 128 and show the external ID, work and quantities separately. Returns also shows the deduplicated return tracking numbers; report and scan history use the same uncompressed Beam logo, and the English print calendar starts on Sunday. |
 | UX-32 | The outbound shipment summary prints the selected order-level fields and carton details separately from the carton comparison. |
 | UX-33 | Label print layouts use millimetres, swap dimensions in landscape and keep A4 available. |
 | UX-34 | A long scan session stays responsive and preserves input counts and order. |

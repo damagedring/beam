@@ -18,15 +18,20 @@ test('locally bundled fonts render work selection, inspection and print labels',
 
   await checkFont('#beamHomeSlotInbound .beam-home-en', 'Geist');
   await checkFont('#beamHomeSlotInbound .beam-home-ko', 'Pretendard Variable');
-  await checkFont('.beam-masthead-word', 'Geist');
+  const symbol = page.getByRole('img', {name:'Beam',exact:true});
+  await expect(symbol).toBeVisible();
+  const symbolPath = await symbol.locator('path').getAttribute('d');
+  await expect(symbol).toHaveAttribute('viewBox','15 30 130 100');
 
   await returnsInspection(page);
+  await expect(symbol).toBeHidden();
   await enterScan(page.locator('#barcode'), '0012345678901');
   await checkFont('#lastScannedName', 'Geist', 'Pretendard Variable');
 
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('#printReport table tbody tr').first()).toBeVisible();
+  await expect(page.locator('#printReport .pr-wordmark [data-logo-part=symbol]')).toHaveAttribute('d',symbolPath);
   await checkFont('#printReport .pr-label-party', 'Geist', 'Pretendard Variable');
   await session.detach();
 });

@@ -2,7 +2,7 @@ import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {encodeReceiptCode128} from '../src/domain/code128.js';
-import {renderInspectionReport,renderOutboundDispatch} from '../src/components/print/inspection-report.js';
+import {renderInspectionHeader,renderInspectionReport,renderOutboundDispatch} from '../src/components/print/inspection-report.js';
 
 const css=await readFile(new URL('../dist/app.css',import.meta.url),'utf8');
 const render=(orderId,overrides={})=>renderInspectionReport({mode:'return',orderId,...overrides});
@@ -21,7 +21,7 @@ test('the printed order number encodes the exact internal ID, not the external I
  assert.match(markup,/width="100%" height="100%" fill="#fff".*<g fill="#000">/);
  assert.match(markup,/<b>Internal Order No\.<\/b>.*Code 128 · 00001234.*class="pr-pda-value">00001234<\/strong>/);
  assert.doesNotMatch(markup,/Code 128 · EX-08|내부 PDA|입고 예정|pr-end|pr-issued|pr-caption-line|pr-fields|>일치</);
- assert.match(markup,/>Matched<.*가상 상품/);
+ assert.match(markup,/>가상 상품</);
  assert.ok(markup.indexOf('Code 128 · 00001234')<markup.indexOf('Inspection results"',markup.indexOf('<table')));
  assert.equal(paper,'portrait');
  assert.equal(mm,44);
@@ -39,9 +39,23 @@ test('return and outbound produce the same label structure with only workflow-sp
  for(const mode of ['return','outbound']){
   const report=render('EXPORT-01',{mode,rows:[{...item,location:'A-10',actual:2}]}).markup;
   assert.doesNotMatch(report,/>Location<|>A-10</);
-  assert.deepEqual([...report.matchAll(/<th[^>]*>([^<]+)<\/th>/g)].map(m=>m[1]),['Status','Barcode / SKU','Product','Expected','Checked','Difference']);
+  assert.deepEqual([...report.matchAll(/<th[^>]*>([^<]+)<\/th>/g)].map(m=>m[1]),['Product / Variant','SKU / Barcode','Expected','Checked','Diff.']);
  }
  assert.match(render('RET-01',{externalId:'RET-01'}).markup,/External Order No\.<\/dt><dd class="pr-external-value">RET-01/);
+});
+test('report, scan history, inventory and dispatch use one uncompressed vector lockup',()=>{
+ const comparison=render('DEMO-01').markup;
+ const logo=markup=>markup.match(/<p class="pr-wordmark".*?<\/p>/)?.[0];
+ const master=logo(comparison);
+ assert.ok(master);
+ assert.match(master,/role="img" aria-label="Beam" viewBox="15 30 442 100"/);
+ const symbol=master.match(/data-logo-part="symbol" d="([^"]+)"/)?.[1]??'';
+ assert.equal((symbol.match(/M/g)||[]).length,37);
+ assert.match(master,/data-logo-part="wordmark"/);
+ assert.doesNotMatch(master,/transform|<image|<text/);
+ for(const mode of ['outbound','inventory'])assert.equal(logo(render('DEMO-01',{mode}).markup),master);
+ assert.equal(logo(renderInspectionHeader({mode:'return',orderId:'DEMO-01',history:true}).markup),master);
+ assert.equal(logo(renderOutboundDispatch({orderId:'DEMO-01'}).markup),master);
 });
 test('long supported IDs use landscape; unsupported values have no misleading barcode',()=>{
  const {markup,paper}=render('A'.repeat(80));
@@ -60,7 +74,7 @@ test('shipment summary is a separate order-wide document with distinct identifie
  const {title,markup}=renderOutboundDispatch({orderId:'00077',externalId:'EXT-77',stores:['Store <West>'],countries:['KR','JP'],cartons:['BX 01','BX 02','BX 03']});
  assert.equal(title,'Outbound Shipment Summary');
  assert.match(markup,/Code 128 · 00077/);
- assert.match(markup,/<dt>External Order No\.<\/dt><dd>EXT-77/);
+ assert.match(markup,/<dt>External Order No\.<\/dt><dd class="pr-external-value">EXT-77/);
  assert.match(markup,/<dt>Total Cartons<\/dt><dd>3/);
  assert.match(markup,/Store &lt;West&gt;.*KR · JP/);
  assert.match(markup,/<li>BX 02<\/li>/);
@@ -80,4 +94,17 @@ test('short and over do not cancel each other in the printed Diff summary',()=>{
  assert.equal([...markup.matchAll(/data-mark="warning"/g)].length,2);
  assert.match(markup,/<td class="pr-number">0<\/td><\/tr><tr><td colspan="6" class="pr-diff-summary"/);
  assert.match(markup,/data-mark="short".*Units Short<\/dt><dd>01<\/dd>.*data-mark="over".*Units Over<\/dt><dd>01<\/dd>/);
+});
+
+test('the print header separates return tracking from both order identifiers and shows the real inspection date',()=>{
+ const context={mode:'return',orderId:'RET-1',externalId:'EX-01',returnTracking:['0000-6128-8402','<test>'],inspectionAt:new Date(2026,10,30,12)};
+ for(const history of [false,true]){
+  const {markup}=renderInspectionHeader({...context,history});
+  assert.match(markup,/External Order No\..*EX-01.*Code 128 · RET-1.*Return Tracking No\..*0000-6128-8402 · &lt;test&gt;/);
+  assert.equal([...markup.matchAll(/Code 128 · /g)].length,1);
+  assert.match(markup,/<span>Sun<\/span><span>Mon<\/span>.*<span>Sat<\/span><span>1<\/span>/);
+  assert.match(markup,/class="pr-calendar-selected">30<svg/);
+ }
+ assert.doesNotMatch(renderInspectionHeader({...context,mode:'outbound'}).markup,/Return Tracking No\./);
+ assert.doesNotMatch(render('RET-1').markup,/Return Tracking No\.|pr-calendar-selected/);
 });
