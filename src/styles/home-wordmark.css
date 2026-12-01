@@ -1,19 +1,13 @@
-/* Desktop gives the home symbol its own row; phones keep it beside navigation. */
+/* The home mark takes the work navigation button's place. */
 .beam-masthead-mark{display:none}
 @media screen{
  body>#beamNoticeSlot{position:relative;z-index:21;min-inline-size:0}
- body[data-beam-view=home]{--beam-home-symbol-width:clamp(80px,10vw,144px);--beam-home-symbol-top:16px}
  body[data-beam-view=home]>header .beam-masthead-mark{
-  display:block;position:absolute;pointer-events:none;user-select:none;
-  inset-block-start:calc(100% + var(--beam-home-symbol-top));inset-inline:0;margin-inline:auto;
-  inline-size:var(--beam-home-symbol-width);block-size:auto;color:var(--beam-type);
+  display:block;flex:none;pointer-events:none;user-select:none;
+  inline-size:40px;block-size:auto;margin-inline:6px;color:var(--beam-type);
  }
- #beamHome{padding-block-start:calc(var(--beam-home-symbol-width) * 100 / 130 + var(--beam-home-symbol-top) + 16px)}
  @media(max-width:720px){
-  body[data-beam-view=home]>header .beam-masthead-mark{
-   position:static;flex:none;inline-size:32px;margin-inline:5px 0;
-  }
-  #beamHome{padding-block-start:20px}
+  body[data-beam-view=home]>header .beam-masthead-mark{inline-size:32px}
  }
  @media(forced-colors:active){body[data-beam-view=home]>header .beam-masthead-mark{color:CanvasText}}
 }

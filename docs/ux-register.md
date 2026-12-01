@@ -45,7 +45,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | UX-27 | The mobile quantity sheet opens safely with or without data and returns focus on close, and the F2 preview closes on release, Escape or blur. |
 | UX-28 | Switching between light and dark themes preserves inspection work, information hierarchy and visible status distinctions. |
 | UX-29 | Keyboard focus stays identifiable and Korean and English text stays readable with forced colors and reduced motion or transparency. |
-| UX-30 | Home opens the enabled workflows, and visiting Settings or Help leaves inspection work intact. On narrow screens, the home symbol sits beside the work sidebar toggle without overlapping the work panel. |
+| UX-30 | Home opens the enabled workflows, and visiting Settings or Help leaves inspection work intact. Home shows the Beam symbol in place of the work sidebar toggle, and the sidebar is available only outside Home. |
 | UX-35 | Outbound defaults to Single order; linked assignments appear together in DAS without merging inspection scopes. |
 | UX-36 | Outbound defaults to showing eligible mapped picking locations without changing Returns settings. |
 | UX-37 | Returns links a unique exact original waybill without conflicting evidence, or one order with matching phone and customer name that covers each returned item and quantity. Two qualifying baskets or an unresolved competing order stay reviewable. Linked partial returns show returned EA out of shipped EA on the receipt and inspection. An explicit unlink stays in effect with the loaded data. |
