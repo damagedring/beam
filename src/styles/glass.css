@@ -113,18 +113,18 @@
     background:
      radial-gradient(ellipse 88% 60% at 24% 0%,var(--satin-spatial-light),transparent 80%),
      linear-gradient(180deg,transparent 43%,var(--satin-lowlight)),
-     var(--satin-veil)!important;
+     var(--beam-pane-veil,var(--satin-veil))!important;
     border-color:transparent!important;
     -webkit-backdrop-filter:blur(28px) saturate(.48)!important;
     backdrop-filter:blur(28px) saturate(.48)!important;
-    box-shadow:0 22px 52px -17px var(--satin-spatial-cast)!important;
+    box-shadow:var(--beam-pane-rim,0 0 transparent),0 22px 52px -17px var(--satin-spatial-cast)!important;
    }
-   body dialog::backdrop{
+   html[data-theme] body dialog::backdrop{
     background:var(--satin-scrim)!important;
-    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+    -webkit-backdrop-filter:var(--beam-modal-scene-blur,blur(7px))!important;backdrop-filter:var(--beam-modal-scene-blur,blur(7px))!important;
    }
-   /* The pane owns the blur. Its controls use a thin finish, not a second
-      backdrop root; menu rows are part of the pane, not pills inside it. */
+   body dialog[open]{--beam-pane-veil:color-mix(in srgb,var(--satin-veil) 91%,var(--surface-panel));--beam-pane-rim:inset 0 0 0 1px var(--satin-spatial-light),inset 0 1px 0 var(--satin-spatial-light)}
+   /* Controls belong to the pane rather than creating another blur root. */
    body :is(dialog[open],#fileMenuPanel,#beamSidebar,#receiptList,#storeList,#discrepancyPopover,#orderInfoPopover,#questPeek) button:not(.beam-receipt,#workSidebarToggle,.metric){
     -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
    }
@@ -157,7 +157,7 @@
      -webkit-backdrop-filter:none!important;
      backdrop-filter:none!important;
     }
-    html[data-theme] body dialog::backdrop{background:revert-layer!important}
+    html[data-theme] body dialog::backdrop{--beam-modal-scene-blur:none;background:revert-layer!important}
    }
   }
  }

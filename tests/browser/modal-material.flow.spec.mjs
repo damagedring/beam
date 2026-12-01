@@ -1,0 +1,38 @@
+import {expect} from '@playwright/test';
+import {test} from './beam-fixture.mjs';
+
+const backdrop=dialog=>dialog.evaluate(element=>getComputedStyle(element,'::backdrop').backdropFilter);
+async function openReference(page){
+ await page.locator('#fileMenuButton').click();
+ await page.locator('#dataLauncher').click();
+ const dialog=page.getByRole('dialog',{name:'기준 데이터'});
+ await expect(dialog).toBeVisible();
+ return dialog;
+}
+
+test('frosted modals retain real backdrop blur, focus and keyboard closing in light and dark',async({beam:page})=>{
+ for(const theme of ['light','dark']){
+  if(theme==='dark')await page.locator('#theme').click();
+  const dialog=await openReference(page);
+  expect(await backdrop(dialog)).toContain('blur(7px)');
+  await expect(dialog).toHaveCSS('backdrop-filter',/blur\(/);
+  await expect(dialog).toHaveCSS('box-shadow',/inset/);
+  expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#fileMenuButton')).toBeFocused();
+ }
+});
+
+test('at mobile size and reduced transparency, controls remain visible without scene blur',async({beam:page})=>{
+ await page.setViewportSize({width:390,height:844});
+ const cdp=await page.context().newCDPSession(page);
+ await cdp.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
+ const dialog=await openReference(page);
+ expect(await backdrop(dialog)).toBe('none');
+ await expect(dialog).toHaveCSS('backdrop-filter','none');
+ const box=await dialog.boundingBox();
+ expect(box.x).toBeGreaterThanOrEqual(0);
+ expect(box.x+box.width).toBeLessThanOrEqual(390);
+ await expect(dialog.locator('#dataClose')).toBeVisible();
+});
