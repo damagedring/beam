@@ -15,7 +15,8 @@ async function checkLayout(page, info, name) {
   if (name.startsWith('home')) {
     const mark = await page.locator('header>.beam-masthead-mark').boundingBox();
     const toolbar = await page.locator('header>.toolbar').boundingBox();
-    expect(mark.x + mark.width).toBeLessThanOrEqual(toolbar.x);
+    expect(mark.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
+    expect(Math.abs(mark.x + mark.width / 2 - size.viewport / 2)).toBeLessThan(1);
   }
   await page.screenshot({path: info.outputPath(`${name}.png`), fullPage: true});
 }
