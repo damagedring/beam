@@ -3,7 +3,6 @@ export const ready='beam-drive/ready',handoff='beam-drive/handoff',payload='beam
 export const draftByteLimit=50_000_000;
 const noncePattern=/^[a-f0-9]{32}$/;
 const idPattern=/^[A-Za-z0-9_-]{1,180}$/;
-const completionFilename=/^Beam-inspection-(return|outbound|inventory)-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z-[a-f0-9]{32}\.json$/;
 const filenamePattern=/^Beam-work-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.json$/;
 export function isNonce(value){return typeof value==='string'&&noncePattern.test(value);}
 export function isDriveId(value){return typeof value==='string'&&idPattern.test(value);}
@@ -29,17 +28,19 @@ export function decodeWorkPacket(packet,nonce){
 }
 export function decodeInspectionLog(packet,nonce){
  if(!isNonce(nonce)||packet?.type!=='beam-drive/log'||packet.nonce!==nonce||!isNonce(packet.job)||typeof packet.text!=='string'||packet.text.length>draftByteLimit)throw Error('invalid-log-packet');
- const log=JSON.parse(packet.text),bytes=new TextEncoder().encode(packet.text);
+ const log=JSON.parse(packet.text);
+ if(new TextEncoder().encode(packet.text).byteLength>draftByteLimit||!validInspectionLog(log))throw Error('invalid-log');
+ return {job:packet.job,log};
+}
+export function validInspectionLog(log){
  const keys=(value,required,optional=[])=>value&&typeof value==='object'&&!Array.isArray(value)&&required.every(k=>Object.hasOwn(value,k))&&Object.keys(value).every(k=>required.includes(k)||optional.includes(k));
  const displayCode=value=>typeof value==='string'&&value.trim().length>0&&value.length<=500;
  const time=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)&&Number.isFinite(Date.parse(value));
  const count=value=>Number.isSafeInteger(value)&&value>0;
- if(bytes.byteLength>draftByteLimit||!keys(log,['format','version','workflow','order','carton','at','outcome','scans'])||log.format!=='beam-inspection-log'||log.version!==1||
+ return !(!keys(log,['format','version','workflow','order','carton','at','outcome','scans'])||log.format!=='beam-inspection-log'||log.version!==1||
   !['return','outbound','inventory'].includes(log.workflow)||!displayCode(log.order)||(log.carton!==null&&!displayCode(log.carton))||!time(log.at)||!['matched','difference'].includes(log.outcome)||
   !Array.isArray(log.scans)||!log.scans.length||log.scans.length>200000||log.scans.some(scan=>!keys(scan,['code','quantity','at','unit'],['innerBox'])||
-   !displayCode(scan.code)||!count(scan.quantity)||!time(scan.at)||!['each','case'].includes(scan.unit)||('innerBox' in scan&&!count(scan.innerBox))))throw Error('invalid-log');
- const stamp=log.at.replace(/\.\d+Z$/,'Z').replaceAll(':','-');
- return {name:'Beam-inspection-'+log.workflow+'-'+stamp+'-'+packet.job+'.json',bytes};
+   !displayCode(scan.code)||!count(scan.quantity)||!time(scan.at)||!['each','case'].includes(scan.unit)||('innerBox' in scan&&!count(scan.innerBox))));
 }
 const driveOrigin='https://www.googleapis.com';
 const drivePath='/upload/drive/v3/files';
@@ -51,12 +52,12 @@ const resourcePattern=/^[A-Za-z0-9_-]{1,200}$/;
 function resourceHeader(id,key){return key?{'X-Goog-Drive-Resource-Keys':id+'/'+key}:{};}
 export async function verifyDriveFolder({accessToken,id,resourceKey='',request=globalThis.fetch,signal}){
  if(!isDriveId(id)||typeof resourceKey!=='string'||resourceKey&&!resourcePattern.test(resourceKey)||typeof accessToken!=='string'||!accessToken||!/^[\x21-\x7E]+$/.test(accessToken))throw Error('invalid-folder');
- const url=driveOrigin+'/drive/v3/files/'+encodeURIComponent(id)+'?supportsAllDrives=true&fields=id%2Cname%2CmimeType%2Ctrashed%2Ccapabilities%28canAddChildren%29';
+ const url=driveOrigin+'/drive/v3/files/'+encodeURIComponent(id)+'?supportsAllDrives=true&fields=id%2Cname%2CmimeType%2Ctrashed%2CdriveId%2Ccapabilities%28canAddChildren%29';
  const response=await request(url,{...requestOptions,signal,headers:{Authorization:'Bearer '+accessToken,...resourceHeader(id,resourceKey)}});
  if(!response.ok)throw Error('folder-unavailable');
  const file=await response.json();
  if(file?.id!==id||file.mimeType!==folderMime||file.trashed!==false||file.capabilities?.canAddChildren!==true||typeof file.name!=='string'||!file.name.trim()||file.name.length>4096)throw Error('folder-not-writable');
- const folder=Object.freeze({id,resourceKey,name:file.name});verifiedFolders.set(folder,accessToken);return folder;
+ const folder=Object.freeze({id,resourceKey,name:file.name,driveId:isDriveId(file.driveId)?file.driveId:null});verifiedFolders.set(folder,accessToken);return folder;
 }
 export function driveSession(trustedHeader){
  try{const url=new URL(trustedHeader);return url.origin===driveOrigin&&url.pathname===drivePath&&!url.username&&!url.password&&!url.hash&&!!url.searchParams.get('upload_id')?url.href:'';}catch{return '';}
@@ -64,7 +65,7 @@ export function driveSession(trustedHeader){
 export function driveLink(id){return isDriveId(id)?'https://drive.google.com/open?id='+encodeURIComponent(id):'';}
 export async function createDriveWorkFile({accessToken,packet,folder=null,request=globalThis.fetch,signal}){
  if(typeof accessToken!=='string'||!accessToken||!/^[\x21-\x7E]+$/.test(accessToken))throw Error('invalid-token');
- if(!(filenamePattern.test(packet?.name)||completionFilename.test(packet?.name))||!(packet.bytes instanceof Uint8Array)||!packet.bytes.byteLength||packet.bytes.byteLength>draftByteLimit)throw Error('invalid-packet');
+ if(!filenamePattern.test(packet?.name)||!(packet.bytes instanceof Uint8Array)||!packet.bytes.byteLength||packet.bytes.byteLength>draftByteLimit)throw Error('invalid-packet');
  if(folder!==null){if(verifiedFolders.get(folder)!==accessToken)throw Error('unverified-folder');verifiedFolders.delete(folder);}
  const total=packet.bytes.byteLength,common={...requestOptions,signal};
  const headers={Authorization:'Bearer '+accessToken,'Content-Type':'application/json; charset=UTF-8',...(folder?resourceHeader(folder.id,folder.resourceKey):{})};

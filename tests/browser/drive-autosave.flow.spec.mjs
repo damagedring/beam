@@ -5,8 +5,8 @@ import {chooseCarton, chooseOutboundCarton, enterScan, loadCartons, returnsInspe
 const app='https://beam.example.test',drive='https://drive.example.test',api='https://www.googleapis.com/upload/drive/v3/files';
 const fixture = (dir,file)=>readFile(new URL('../../'+dir+'/'+file,import.meta.url));
 
-test('configured auto-save sends new completions only, through a separate Google window',async({page,context})=>{
- const uploads=[],connections=[],errors=[];
+for(const shared of [false,true])test('inspection sync uses one file in '+(shared?'an explicitly chosen Shared drive folder':'My Drive'),async({page,context})=>{
+ const uploads=[],connections=[],errors=[];let saved=null,dropUpdate=true;
  page.on('pageerror',e=>errors.push(e.message));
  await context.route(app+'/**',async route=>{
   const path=new URL(route.request().url()).pathname;
@@ -19,10 +19,12 @@ test('configured auto-save sends new completions only, through a separate Google
  });
  await context.route(drive+'/**',async route=>{
   const file=new URL(route.request().url()).pathname.slice(1)||'index.html';
-  if(!['index.html','core.mjs','autosave.mjs','export.mjs','export.css'].includes(file))return route.abort();
+  if(!['index.html','core.mjs','autosave.mjs','history.mjs','export.mjs','export.css'].includes(file))return route.abort();
   let body=await fixture('drive-export',file);
   const contentType=file.endsWith('.mjs')?'text/javascript':file.endsWith('.css')?'text/css':'text/html';
-  if(file==='index.html')body=body.toString().replace('<body ', '<body data-autosave="1" ')
+  if(file==='index.html')body=body.toString().replace('https://www.googleapis.com/upload/drive/v3/files;','https://www.googleapis.com/upload/drive/v3/files https://www.googleapis.com/upload/drive/v3/files/ https://www.googleapis.com/drive/v3/files https://www.googleapis.com/drive/v3/files/;').replace('<body ', '<body data-autosave="1" ')
+   .replace("https://accounts.google.com/gsi/client;","https://accounts.google.com/gsi/client https://apis.google.com;")
+   .replace('data-picker-api-key=""','data-picker-api-key="PICKER_BROWSER_TEST_KEY_1234567890"').replace('data-picker-project=""','data-picker-project="123456789012"')
    .replace('data-app-origin=""','data-app-origin="'+app+'"').replace('data-oauth-client-id=""','data-oauth-client-id="12345-example.apps.googleusercontent.com"');
   await route.fulfill({contentType,body});
  });
@@ -30,12 +32,36 @@ test('configured auto-save sends new completions only, through a separate Google
   connections.push(new URL(route.request().frame().url()).origin);
   return route.fulfill({contentType:'text/javascript',body:"google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:config=>({requestAccessToken:()=>config.callback({access_token:'synthetic',expires_in:3600})})}}};"});
  });
- await context.route(api+'?*',async route=>{
-  const headers={'access-control-allow-origin':drive,'access-control-allow-headers':'authorization, content-type'};
-  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
-  const body=route.request().postData(),text=body.split('Content-Type: application/json\r\n\r\n')[1].split('\r\n--')[0];
-  uploads.push({log:JSON.parse(text),origin:route.request().headers().origin});
-  await route.fulfill({status:200,headers,json:{id:'SYNTHETIC-'+uploads.length}});
+ await context.route('https://apis.google.com/js/api.js',route=>route.fulfill({contentType:'text/javascript',body:`
+  gapi={load:(_,cfg)=>cfg.callback()};
+  const p={};
+  p.DocsView=class{setIncludeFolders(){return this}setSelectFolderEnabled(){return this}setMimeTypes(){return this}setMode(){return this}setOwnedByMe(){return this}setEnableDrives(){return this}};
+  p.PickerBuilder=class{setAppId(){return this}setDeveloperKey(){return this}setOAuthToken(){return this}setOrigin(){return this}addView(){return this}setCallback(fn){this.done=fn;return this}build(){return this}setVisible(on){if(on)this.done({action:'picked',docs:[{id:'SHARED-FOLDER'}]})}};
+  Object.assign(p,{Action:{PICKED:'picked',CANCEL:'cancel'},Response:{ACTION:'action',DOCUMENTS:'docs'},Document:{ID:'id'},ViewId:{FOLDERS:'folders'},DocsViewMode:{LIST:'list'}});
+  google.picker=p;
+ `}));
+ await context.route('https://www.googleapis.com/**',async route=>{
+  const headers={'access-control-allow-origin':drive,'access-control-allow-headers':'authorization, content-type','access-control-allow-methods':'GET, POST, PATCH, OPTIONS'};
+  const req=route.request(),url=new URL(req.url()),method=req.method();
+  const result=(json,status=200)=>route.fulfill({status,headers,json});
+  if(method==='OPTIONS')return route.fulfill({status:204,headers});
+  if(url.pathname.endsWith('/SHARED-FOLDER'))return result({id:'SHARED-FOLDER',mimeType:'application/vnd.google-apps.folder',name:'공유 검수',driveId:'TEAM-DRIVE',trashed:false,capabilities:{canAddChildren:true}});
+  if(url.pathname.endsWith('/root')){expect(shared).toBe(false);return result({id:'ROOT'});}
+  if(url.pathname.endsWith('/generateIds'))return result({ids:['SYNTHETIC-1']});
+  if(url.pathname==='/drive/v3/files'){
+   expect(url.searchParams.get('q')).toContain(shared?"'SHARED-FOLDER' in parents":"'ROOT' in parents");
+   if(shared)expect(url.searchParams.get('driveId')).toBe('TEAM-DRIVE');
+   return result({files:saved?[saved.metadata]:[]});
+  }
+  if(url.pathname==='/drive/v3/files/SYNTHETIC-1')return result(url.searchParams.has('alt')?saved.body:saved.metadata);
+  expect(url.origin+url.pathname).toBe(api+(method==='PATCH'?'/SYNTHETIC-1':''));
+  const text=req.postData();
+  const meta=JSON.parse(text.split('Content-Type: application/json; charset=UTF-8\r\n\r\n')[1].split('\r\n--')[0]);
+  const body=JSON.parse(text.split('Content-Type: application/json\r\n\r\n')[1].split('\r\n--')[0]);
+  saved={metadata:{...saved?.metadata,...meta,id:'SYNTHETIC-1',trashed:false,size:String(JSON.stringify(body).length),capabilities:{canEdit:true}},body};
+  uploads.push({method,body,origin:req.headers().origin});
+  if(method==='PATCH'&&dropUpdate){dropUpdate=false;return result({},503);}
+  return result({id:'SYNTHETIC-1'});
  });
  const settings=async()=>{
   await page.locator('#fileMenuButton').click();
@@ -48,17 +74,26 @@ test('configured auto-save sends new completions only, through a separate Google
  await page.goto(app);
  await returnsInspection(page,{singleOrder:true});
  await settings();
- const [popup]=await Promise.all([page.waitForEvent('popup'),page.locator('#beamDriveAutosave').click()]);
+ const [popup]=await Promise.all([page.waitForEvent('popup'),page.locator('#beamDriveConnect').click()]);
  popup.on('pageerror',e=>errors.push(e.message));
  await expect(popup.locator('#authorize')).toBeEnabled();
- await expect(popup.locator('#status')).toContainText('내 드라이브 최상위');
+ await expect(popup.locator('#status')).toContainText('파일 이름과 저장 위치');
+ await popup.locator('#history-name').fill('검수 이력');
  expect(uploads).toEqual([]);
+ if(shared)await popup.locator('input[value=folder]').check();
  await popup.locator('#authorize').click();
+ if(shared){
+  await expect(popup.locator('#folder-name')).toHaveText('공유 검수');
+  expect(uploads).toHaveLength(0);
+  await popup.locator('#write-folder').click();
+ }
  await expect(page.locator('#beamDriveAutosave')).toHaveAttribute('aria-checked','true');
  await finishReturns();
  await expect.poll(()=>uploads.length).toBe(1);
  await expect(page.locator('#beamDriveResult')).toHaveAttribute('href','https://drive.google.com/open?id=SYNTHETIC-1');
- expect(uploads[0]).toMatchObject({origin:drive,log:{workflow:'return',order:'TEST-1',outcome:'matched',scans:Array(3).fill({code:'0012345678901',quantity:1,unit:'each'})}});
+ expect(uploads[0]).toMatchObject({method:'POST',origin:drive,body:{inspections:[{log:{workflow:'return',order:'TEST-1',outcome:'matched',scans:Array(3).fill({code:'0012345678901',quantity:1,unit:'each'})}}]}});
+ expect(saved.metadata.name).toBe('검수 이력.json');
+ expect(saved.metadata.parents).toEqual([shared?'SHARED-FOLDER':'ROOT']);
  expect(JSON.stringify(uploads[0])).not.toContain('Fictional store');
  await page.locator('#beamHomeBack').click();
  await loadCartons(page,'Outbound');
@@ -67,7 +102,13 @@ test('configured auto-save sends new completions only, through a separate Google
  expect(uploads).toHaveLength(1);
  await page.locator('#cartonFinish').click();
  await expect.poll(()=>uploads.length).toBe(2);
- expect(uploads[1].log).toMatchObject({workflow:'outbound',order:'OUT-1',carton:'BOX-1',outcome:'matched'});
+ expect(uploads[1].body.inspections[1].log).toMatchObject({workflow:'outbound',order:'OUT-1',carton:'BOX-1',outcome:'matched'});
+ await settings();
+ await expect(page.locator('#beamDriveSyncNote')).toContainText('지금 동기화');
+ await page.locator('#beamDriveProceed').click();
+ await expect(page.locator('#beamDriveSyncNote')).toHaveText('동기화 완료');
+ expect(uploads).toHaveLength(2);
+ await page.locator('#beamDriveDismiss').click();
  await page.locator('#beamHomeBack').click();
  await loadCartons(page,'Inventory');
  await chooseCarton(page,'BOX-1');
@@ -75,12 +116,17 @@ test('configured auto-save sends new completions only, through a separate Google
  await page.locator('#cartonFinish').click();
  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
  await expect.poll(()=>uploads.length).toBe(3);
- expect(uploads[2].log).toMatchObject({workflow:'inventory',carton:'BOX-1',outcome:'matched'});
+ expect(uploads[2].body.inspections[2].log).toMatchObject({workflow:'inventory',carton:'BOX-1',outcome:'matched'});
  await settings();
  await page.locator('#beamDriveAutosave').click();
  await expect(page.locator('#beamDriveAutosave')).toHaveAttribute('aria-checked','false');
  await expect(page.locator('#beamDriveAutosaveState')).toHaveText('OFF');
- if(!popup.isClosed())await expect.poll(async()=>popup.isClosed()||await popup.locator('#status').textContent().then(t=>t.includes('자동 저장을 껐어요.')).catch(()=>popup.isClosed())).toBe(true);
+ await expect(page.locator('#beamDriveSetupStatus')).toHaveText('접근 허용 완료');
+ await expect(page.locator('#beamDriveTarget')).toHaveText((shared?'공유 검수':'내 드라이브')+' / 검수 이력.json');
+ await expect(page.locator('#beamDriveHistoryLink')).toHaveAttribute('href','https://drive.google.com/open?id=SYNTHETIC-1');
+ expect(uploads.map(x=>x.method)).toEqual(['POST','PATCH','PATCH']);
+ await page.locator('#beamDriveConnect').click();
+ await expect.poll(()=>popup.isClosed()).toBe(true);
  expect(uploads).toHaveLength(3);
  expect(connections).toEqual([drive]);
  expect(errors).toEqual([]);

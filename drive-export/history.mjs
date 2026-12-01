@@ -1,0 +1,100 @@
+import {draftByteLimit,isDriveId,isNonce,validInspectionLog} from './core.mjs';
+
+const base='https://www.googleapis.com',api='/drive/v3/files',upload='/upload'+api;
+const format='beam-inspection-history',tag='beamHistory',marker='v1',writerTag='beamWriter';
+const fields='id,name,parents,appProperties,mimeType,trashed,size,capabilities(canEdit)';
+export const defaultHistoryName='Beam-inspection-history.json';
+
+export function historyName(value) {
+ const valueText=typeof value==='string'?value.trim():'';
+ const stem=valueText.replace(/\.json$/iu,'');
+ if(!stem.trim()||stem==='.'||stem==='..'||stem.length>120||/[\x00-\x1f\x7f/\\]/u.test(stem))return '';
+ return stem+'.json';
+}
+
+export function createHistoryWriter({request=globalThis.fetch,storage=globalThis.localStorage,locks=globalThis.navigator?.locks,random=()=>crypto.randomUUID().replaceAll('-','')}={}){
+ return async function syncHistory({accessToken,packet,signal,folder,name}){
+  if(!locks?.request||!storage)throw Error('local-lock-unavailable');
+  if(historyName(name)!==name||typeof accessToken!=='string'||!/^[\x21-\x7e]+$/.test(accessToken))throw Error('invalid-history-target');
+  return locks.request('beam-drive-inspection-history',{signal},async()=>{
+   const writerKey='beam.history.writer.v1';
+   let writer=storage.getItem(writerKey);
+   if(!isNonce(writer)){writer=random();if(!isNonce(writer))throw Error('invalid-writer');storage.setItem(writerKey,writer);}
+   const headers={Authorization:'Bearer '+accessToken,...(folder?.resourceKey?{'X-Goog-Drive-Resource-Keys':folder.id+'/'+folder.resourceKey}:{})};
+   const params=folder?.driveId?{supportsAllDrives:'true'}:{};
+   const folderId=folder?.id;
+   const call=(path,search={},options={})=>request(base+path+'?'+new URLSearchParams(search),{
+    cache:'no-store',credentials:'omit',mode:'cors',redirect:'error',referrerPolicy:'no-referrer',signal,...options,
+    headers:{...headers,...options.headers},
+   });
+   const checked=async response=>{
+    if(response.status===401)throw Error('expired');
+    if(!response.ok)throw Error('drive-unavailable');
+    return response.json();
+   };
+   const root=!folderId?(await checked(await call(api+'/root',{fields:'id'}))).id:folderId;
+   if(!isDriveId(root))throw Error('invalid-history-target');
+   const reservedKey='beam.history.reserved.v1.'+root;
+   const list=await checked(await call(api,{...params,q:`'${root}' in parents and trashed = false and appProperties has { key='${tag}' and value='${marker}' }`,
+    fields:'nextPageToken,incompleteSearch,files('+fields+')',pageSize:'2',
+    ...(folder?.driveId?{corpora:'drive',driveId:folder.driveId,includeItemsFromAllDrives:'true'}:{corpora:'user'}),
+   }));
+   if(!Array.isArray(list.files)||list.files.length>1||list.nextPageToken||list.incompleteSearch)throw Error('history-conflict');
+   let file=list.files[0],reserved=storage.getItem(reservedKey);
+   // Search can lag a successful create. Resolve the reserved ID directly before retrying it.
+   if(!file&&isDriveId(reserved)){
+    const response=await call(api+'/'+reserved,{...params,fields});
+    if(response.status!==404)file=await checked(response);
+   }
+   if(file&&(!isDriveId(file.id)||file.trashed!==false||file.mimeType!=='application/json'||file.appProperties?.[tag]!==marker||!file.parents?.includes(root)))throw Error('history-conflict');
+   if(!file&&!packet)return {id:null};
+   if(file&&(file.appProperties[writerTag]!==writer||file.capabilities?.canEdit!==true))throw Error('history-writer');
+   let entries=[];
+   if(file){
+    storage.setItem(reservedKey,file.id);
+    if(!/^\d+$/.test(file.size)||Number(file.size)>draftByteLimit)throw Error('history-size');
+    const response=await call(api+'/'+file.id,{...params,alt:'media'});
+    if(response.status===401)throw Error('expired');
+    if(!response.ok)throw Error('drive-unavailable');
+    const body=await response.text();
+    if(new TextEncoder().encode(body).byteLength>draftByteLimit)throw Error('history-size');
+    const history=JSON.parse(body);
+    if(history?.format!==format||history.version!==1||!Array.isArray(history.inspections)||
+      history.inspections.some(entry=>!isNonce(entry?.id)||!validInspectionLog(entry?.log))||
+      new Set(history.inspections.map(entry=>entry.id)).size!==history.inspections.length)throw Error('history-conflict');
+    entries=history.inspections;
+   }
+   const recorded=packet&&entries.find(entry=>entry.id===packet.job);
+   if(recorded&&JSON.stringify(recorded.log)!==JSON.stringify(packet.log))throw Error('history-conflict');
+   if(file&&(!packet||recorded)&&file.name===name)return {id:file.id};
+   if(packet&&!recorded)entries.push({id:packet.job,log:packet.log});
+   if(!file&&!isDriveId(reserved)){
+    const ids=await checked(await call(api+'/generateIds',{count:'1',space:'drive'}));
+    reserved=ids.ids?.[0];
+    if(!isDriveId(reserved))throw Error('drive-unavailable');
+    storage.setItem(reservedKey,reserved);
+   }
+   const id=file?.id??reserved;
+   const metadata={name,...(file?{}:{id,parents:[root],mimeType:'application/json',appProperties:{[tag]:marker,[writerTag]:writer}})};
+   const path=upload+(file?'/'+id:'');
+   const method=file?'PATCH':'POST';
+   const body=new TextEncoder().encode(JSON.stringify({format,version:1,inspections:entries}));
+   if(body.byteLength>draftByteLimit)throw Error('history-size');
+   let response;
+   if(body.byteLength<=5_000_000){
+    const boundary='beam_'+random();
+    const multipart=new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n`,body,`\r\n--${boundary}--\r\n`]);
+    response=await call(path,{...params,uploadType:'multipart',fields:'id'},{method,headers:{'Content-Type':'multipart/related; boundary='+boundary},body:multipart});
+   }else{
+    const start=await call(path,{...params,uploadType:'resumable',fields:'id'},{method,headers:{'Content-Type':'application/json','X-Upload-Content-Type':'application/json','X-Upload-Content-Length':String(body.byteLength)},body:JSON.stringify(metadata)});
+    if(start.status===401)throw Error('expired');
+    if(!start.ok)throw Error('drive-unavailable');
+    const session=new URL(start.headers.get('Location')||'invalid',base);
+    if(session.origin!==base||session.pathname!==path||session.username||session.password||session.hash||!session.searchParams.get('upload_id'))throw Error('drive-unavailable');
+    response=await call(path,Object.fromEntries(session.searchParams),{method:'PUT',headers:{'Content-Type':'application/json','Content-Range':`bytes 0-${body.byteLength-1}/${body.byteLength}`},body});
+   }
+   if((await checked(response)).id!==id)throw Error('drive-unavailable');
+   return {id};
+  });
+ };
+}

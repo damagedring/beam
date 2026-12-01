@@ -1,3 +1,4 @@
+import {createHistoryWriter,defaultHistoryName,historyName} from './history.mjs';
 import {createDriveAutosave} from './autosave.mjs';
 import {scope,ready,handoff,payload,complete,failed,uncertain,cancel,isNonce,pinnedOrigin,validMessage,decodeWorkPacket,createDriveWorkFile,verifyDriveFolder} from './core.mjs';
 
@@ -11,7 +12,8 @@ if(location.hash)history.replaceState(null,'',location.pathname);
 const expire=8*60_000;
 const status=document.getElementById('status'),authorize=document.getElementById('authorize'),abortButton=document.getElementById('cancel'),result=document.getElementById('open-result');
 const destinations=document.getElementById('destination-choices'),folderConfirmation=document.getElementById('folder-confirmation'),folderName=document.getElementById('folder-name'),writeFolder=document.getElementById('write-folder');
-let auto=null,autoTimer=null,connectOnly=false,openerWindow=window.opener,port=null,packet=null,client=null,ended=false,uploading=false,controller=null,initialTimer=null,folderFlow=false,folderToken='',folder=null,pickerWindow=null;
+const nameInput=document.getElementById('history-name'),historyOptions=document.getElementById('history-options');
+let chosenName='',rememberedName='',auto=null,autoTimer=null,connectOnly=false,openerWindow=window.opener,port=null,packet=null,client=null,ended=false,uploading=false,controller=null,initialTimer=null,folderFlow=false,folderToken='',folder=null,pickerWindow=null;
 function release(closePort=true){
  clearTimeout(initialTimer);clearTimeout(autoTimer);window.removeEventListener('message',acceptHandoff);
  if(closePort){port?.close();port=null;}
@@ -41,13 +43,21 @@ async function onToken(response){
   if(!auto.authorize(response.access_token,response.expires_in)){fail('자동 저장 권한의 만료 시간을 확인하지 못했어요.');return;}
   clearTimeout(initialTimer);
   autoTimer=setTimeout(()=>auto.end('expired'),Math.min(Number(response.expires_in)*1000,3_600_000));
-  status.textContent='자동 저장이 켜졌어요. Beam과 이 창을 열어 둔 동안 새로 완료한 검수만 내 드라이브 최상위에 저장해요.';
-  abortButton.textContent='자동 저장 끄기';
-  port.postMessage({type:'beam-drive/sync-ready',nonce});return;
+  status.textContent='접근 허용 완료';
+  if(folderFlow){folderToken=response.access_token;void chooseFolder();return;}
+  activateSync(null);return;
  }
- if(connectOnly){finish('beam-drive/connected','Google Drive 접근을 확인했어요. 작업 데이터를 받거나 저장하지 않았어요.');return;}
+ if(connectOnly){finish('beam-drive/connected','접근 허용 완료. 아직 동기화하지 않았어요.');return;}
  if(folderFlow){folderToken=response.access_token;void chooseFolder();return;}
  void upload(response.access_token,null);
+}
+function activateSync(destination){
+ auto.select({folder:destination,name:chosenName});
+ folderConfirmation.hidden=true;historyOptions.hidden=true;destinations.hidden=true;folderToken='';
+ status.textContent='접근 허용 완료 · 자동 동기화 켜짐';
+ abortButton.textContent='연결 끊기';
+ if(rememberedName!==chosenName)try{localStorage.setItem('beam.history.name.v1',chosenName);}catch{}
+ port.postMessage({type:'beam-drive/sync-ready',nonce,name:chosenName,folder:destination?.name??null});
 }
 async function upload(accessToken,destination){
  if(ended||uploading)return;
@@ -91,10 +101,11 @@ async function onPicked(response,p){
  try{
   const writable=await verifyDriveFolder({accessToken:folderToken,id:selected[p.Document.ID],resourceKey:selected.resourceKey||'',signal:controller.signal});
   if(ended)return;folder=writable;folderName.textContent=folder.name;
-  folderConfirmation.hidden=false;status.textContent='정확한 저장 위치를 확인한 다음 저장을 눌러 주세요.';writeFolder.focus();
+  folderConfirmation.hidden=false;status.textContent=auto?'이 폴더를 동기화 위치로 사용할까요?':'정확한 저장 위치를 확인한 다음 저장을 눌러 주세요.';
+  writeFolder.textContent=auto?'이 폴더에서 동기화 켜기':'이 폴더에 저장';writeFolder.focus();
  }catch{fail('이 계정으로 선택한 폴더에 파일을 추가할 수 없어요. 폴더 초대 및 저장 권한을 확인하세요. 내 드라이브로 대신 저장하지 않았어요.');}
 }
-writeFolder.onclick=()=>{if(folder&&folderToken&&!ended&&!uploading){const token=folderToken;folderToken='';void upload(token,folder);}};
+writeFolder.onclick=()=>{if(folder&&folderToken&&!ended&&!uploading){if(auto){activateSync(folder);return;}const token=folderToken;folderToken='';void upload(token,folder);}};
 async function prepareAuthorization(){
  try{
   await waitForScript();if(ended)return;
@@ -105,11 +116,15 @@ async function prepareAuthorization(){
    error_callback:()=>fail('Google 계정 선택 창이 닫혔거나 열리지 않았어요. 팝업을 허용한 뒤 Beam에서 다시 시도하세요.'),
   });
   if(auto){
-   status.textContent='자동 저장을 켜면, 연결된 동안 새로 완료한 검수의 오더·상품 식별자, 수량, 시각을 선택한 계정의 내 드라이브 최상위에 저장해요. 기존 기록이나 RAW는 보내지 않아요.';
-   authorize.textContent='Google 계정 선택 · 자동 저장 켜기';
+   document.getElementById('title').textContent='Google Drive 동기화';
+   document.getElementById('manual-description').textContent='연결 후 완료한 검수만 지정한 위치의 파일 하나에 모아요. 기존 파일이나 RAW는 옮기지 않아요.';
+   status.textContent='파일 이름과 저장 위치를 정하고 Google 계정을 선택하세요.';
+   try{rememberedName=historyName(localStorage.getItem('beam.history.name.v1'));}catch{}
+   nameInput.value=rememberedName||defaultHistoryName;historyOptions.hidden=false;
+   authorize.textContent='Google 계정 선택';
   }else status.textContent=connectOnly?'저장 없이 Google Drive 접근만 확인합니다.':packet.name+' · Google 계정을 선택해 주세요.';
   if(connectOnly)authorize.textContent='Google 계정 연결 확인';
-  destinations.hidden=!!auto||connectOnly||!pickerConfigured;authorize.disabled=false;
+  destinations.hidden=connectOnly||!pickerConfigured;authorize.disabled=false;
  }catch{fail('Google 계정 선택 모듈을 불러오지 못했어요.');}
 }
 function acceptHandoff(event){
@@ -124,10 +139,15 @@ function acceptHandoff(event){
   if(message.data.type==='beam-drive/sync'){
    if(document.body.dataset.autosave!=='1'){fail('이 배포에는 자동 저장이 설정되어 있지 않아요.');return;}
    auto=createDriveAutosave({
-    nonce,send:message=>{status.textContent='검수 이력을 Google Drive에 저장했어요.';port.postMessage(message);},
+    nonce,save:args=>createHistoryWriter()(args),
+    send:message=>{
+     status.textContent=message.type==='beam-drive/sync-paused'?'동기화가 멈췄어요. Beam 설정을 확인해 주세요.':message.id?'동기화 완료':'동기화할 새 검수 이력이 없어요.';
+     if(message.id){result.href='https://drive.google.com/open?id='+encodeURIComponent(message.id);result.hidden=false;}
+     port.postMessage(message);
+    },
     stop:reason=>{
      finish(reason==='expired'?'beam-drive/sync-expired':reason==='cancel'?cancel:reason==='uncertain'?uncertain:failed,
-      reason==='expired'?'Google 권한이 만료됐어요. Beam에서 자동 저장을 다시 연결해 주세요.':reason==='cancel'?'자동 저장을 껐어요.':'자동 저장을 멈췄어요. 마지막 기록은 Drive에서 확인해 주세요.');
+      reason==='expired'?'Google 권한이 만료됐어요. Beam에서 Google Drive를 다시 연결해 주세요.':reason==='cancel'?'Google Drive 연결을 끊었어요.':'동기화가 중단됐어요. 마지막 기록은 Drive에서 확인해 주세요.');
      if(reason==='cancel')window.close();
     },
    });
@@ -141,12 +161,17 @@ function acceptHandoff(event){
  };
  port.start();
 }
-destinations.onchange=()=>{authorize.textContent=document.querySelector('input[name=destination]:checked')?.value==='folder'?'Google 계정 선택 후 폴더 고르기':'Google 계정 선택 후 저장';};
+destinations.onchange=()=>{if(auto)return;authorize.textContent=document.querySelector('input[name=destination]:checked')?.value==='folder'?'Google 계정 선택 후 폴더 고르기':'Google 계정 선택 후 저장';};
 authorize.onclick=()=>{
  if(ended||!client||(!packet&&!connectOnly&&!auto)||uploading)return;
- folderFlow=!auto&&!connectOnly&&pickerConfigured&&document.querySelector('input[name=destination]:checked')?.value==='folder';
+ if(auto){
+  chosenName=historyName(nameInput.value);
+  if(!chosenName){status.textContent='파일 이름을 입력해 주세요. 슬래시나 줄바꿈은 쓸 수 없어요.';nameInput.focus();return;}
+  nameInput.disabled=true;
+ }
+ folderFlow=!connectOnly&&pickerConfigured&&document.querySelector('input[name=destination]:checked')?.value==='folder';
  destinations.disabled=true;authorize.disabled=true;status.textContent='Google 계정 확인 중…';
- try{client.requestAccessToken({prompt:'consent select_account'});}
+ try{client.requestAccessToken({prompt:auto?'select_account':'consent select_account'});}
  catch{fail('Google 계정 선택을 열지 못했어요.');}
 };
 abortButton.onclick=()=>{if(auto){void auto.receive({type:cancel,nonce});window.close();return;}if(!uploading){finish(cancel,'저장을 취소했어요.');window.close();}};

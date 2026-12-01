@@ -11,8 +11,7 @@ const packet={type:'beam-drive/log',nonce,job,text:JSON.stringify(log)};
 
 test('scoped completion logs preserve leading zeros and FULL quantities, without RAW, notes or identity data',()=>{
  const decoded=decodeInspectionLog(packet,nonce);
- assert.match(decoded.name,/^Beam-inspection-outbound-.+-6b6b/);
- assert.deepEqual(JSON.parse(new TextDecoder().decode(decoded.bytes)),log);
+ assert.deepEqual(decoded,{job,log});
  assert.deepEqual(log.scans,[{code:'000001',quantity:6,at,unit:'case'}]);
  for(const polluted of [{...log,raw:[]},{...log,scans:[{...log.scans[0],name:'customer'}]},{...log,scans:[{...log.scans[0],quantity:0}]}]){
   assert.throws(()=>decodeInspectionLog({...packet,text:JSON.stringify(polluted)},nonce),/invalid-log/);
@@ -24,6 +23,7 @@ test('Google grant is session-only; upload stops on expiration, cancellation or 
  let now=50,writes=0;const sent=[],stopped=[];
  const session=createDriveAutosave({nonce,now:()=>now,send:m=>sent.push(m),stop:r=>stopped.push(r),save:async({accessToken})=>{assert.equal(accessToken,'only-memory');writes++;return {id:'DRIVE-1'};}});
  assert.equal(session.authorize('only-memory',2),true);
+ session.select({folder:null,name:'History.json'});
  await session.receive({...packet,nonce:job});
  assert.equal(writes,0);
  await session.receive(packet);
@@ -35,14 +35,15 @@ test('Google grant is session-only; upload stops on expiration, cancellation or 
  let abort,resolve;
  const active=createDriveAutosave({nonce,send:m=>sent.push(m),stop:r=>stopped.push(r),save:({signal})=>{abort=signal;return new Promise(done=>resolve=done);}});
  assert.equal(active.authorize('only-memory',60),true);
+ active.select({folder:null,name:'History.json'});
  const sending=active.receive(packet);
  await active.receive({type:'beam-drive/cancel',nonce});assert.equal(abort.aborted,true);
  resolve({id:'NOT-ACKED'});await sending;
  assert.deepEqual(stopped,['expired','uncertain']);assert.equal(sent.length,1);
 
- const broken=createDriveAutosave({nonce,send:()=>assert.fail('unconfirmed'),stop:r=>stopped.push(r),save:async()=>{throw Error('upload-unconfirmed');}});
- broken.authorize('only-memory',60);await broken.receive(packet);await broken.receive(packet);
- assert.deepEqual(stopped,['expired','uncertain','uncertain']);
+ const broken=createDriveAutosave({nonce,send:m=>sent.push(m),stop:r=>stopped.push(r),save:async()=>{throw Error('upload-unconfirmed');}});
+ broken.authorize('only-memory',60);broken.select({folder:null,name:'History.json'});await broken.receive(packet);
+ assert.deepEqual(sent.at(-1),{type:'beam-drive/sync-paused',nonce,job,reason:'retry'});
 });
 
 test('main app sends nothing before opt-in and grant; stops unsent work when off',async()=>{
@@ -58,14 +59,16 @@ test('main app sends nothing before opt-in and grant; stops unsent work when off
  const app=attachDriveExport({$,getState:()=>({data:{raw:[]}}),beamL:(_,e)=>e,closeFileMenu(){},prepareSave(){assert.fail('no raw snapshot');},
   environment:{window,location:new URL('https://beam.example.test'),crypto:{getRandomValues:b=>b.fill(0x5a),randomUUID:()=>job},MessageChannel:class {port1=port;port2={};},setTimeout:()=>1,clearTimeout(){},setInterval:()=>2,clearInterval(){}}});
  app.queueCompletion(()=>assert.fail('off'));assert.deepEqual(out,[]);
- trigger.onclick();sync.onclick();
+ trigger.onclick();$('beamDriveConnect').onclick();
  await listeners.message({source:popup,origin,data:{type:'beam-drive/ready',nonce}});
  app.queueCompletion(()=>assert.fail('before authorization'));assert.equal(out.length,1);
- port.onmessage({data:{type:'beam-drive/sync-ready',nonce}});
+ port.onmessage({data:{type:'beam-drive/sync-ready',nonce,name:'History.json',folder:null}});
  assert.equal(sync.attrs['aria-checked'],'true');
  app.queueCompletion(()=>log);app.queueCompletion(()=>log);
  assert.equal(out.length,2);assert.equal(out[1].type,'beam-drive/log');
  sync.onclick();
+ assert.equal(sync.attrs['aria-checked'],'false');
+ $('beamDriveConnect').onclick();
  assert.equal(out.at(-1).type,'beam-drive/cancel');
  port.onmessage({data:{type:'beam-drive/log-saved',nonce,job,id:'DRIVE-1'}});
  assert.equal(out.length,3);assert.equal(sync.attrs['aria-checked'],'false');

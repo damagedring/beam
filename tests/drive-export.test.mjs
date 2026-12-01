@@ -71,7 +71,7 @@ test('default build leaves login and sync unavailable and does not move Google s
  assert.ok(html.includes('id="beamDriveExport" type="button" data-export-origin="'+expected+'" aria-haspopup="dialog" aria-controls="beamDriveConsent"'));
  const script=await readFile(new URL('../drive-export/export.mjs',import.meta.url),'utf8');
  assert.match(script,/include_granted_scopes:false/);
- assert.doesNotMatch(script,/localStorage|sessionStorage|indexedDB/);
+ assert.deepEqual([...script.matchAll(/localStorage\.(?:getItem|setItem)\('([^']+)'/g)].map(match=>match[1]),Array(2).fill('beam.history.name.v1'));
  assert.match(script,/window\.opener=null/);
 });
 

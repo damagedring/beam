@@ -14,12 +14,13 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const input=join(root,'drive-export'),destination=join(root,'dist-drive-export');
 const stage=await mkdtemp(join(root,'.drive-export-'));
 try{
- for(const name of ['export.css','export.mjs','core.mjs','autosave.mjs'])await cp(join(input,name),join(stage,name),{errorOnExist:true});
+ for(const name of ['export.css','export.mjs','core.mjs','autosave.mjs','history.mjs'])await cp(join(input,name),join(stage,name),{errorOnExist:true});
  let markup=await readFile(join(input,'index.html'),'utf8');
  const marker='data-app-origin="" data-oauth-client-id="" data-picker-api-key="" data-picker-project=""';
  if(!markup.includes(marker))throw Error('Missing exporter configuration slots');
  if(process.env.BEAM_DRIVE_AUTOSAVE==='1')markup=markup.replace('<body ', '<body data-autosave="1" ');
  markup=markup.replace(marker,`data-app-origin="${appOrigin}" data-oauth-client-id="${oauthClient}" data-picker-api-key="${pickerKey}" data-picker-project="${pickerProject}"`);
+ if(process.env.BEAM_DRIVE_AUTOSAVE==='1')markup=markup.replace("https://www.googleapis.com/upload/drive/v3/files;","https://www.googleapis.com/upload/drive/v3/files https://www.googleapis.com/upload/drive/v3/files/ https://www.googleapis.com/drive/v3/files https://www.googleapis.com/drive/v3/files/;");
  // Picker's loader and iframe are allowed only in configured export builds.
  if(pickerKey)markup=markup
   .replace("https://accounts.google.com/gsi/client;","https://accounts.google.com/gsi/client https://apis.google.com;")
