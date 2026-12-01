@@ -23,12 +23,24 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
  }
  function syncControls(){
   if(!origin)return;
-  cloudConnection.textContent=session?.authorized?beamL('연결됨','Connected'):session?beamL('연결 중…','Connecting…'):canSync?beamL('연결되지 않음','Not connected'):beamL('수동 저장만 지원','Manual export only');
+  cloudConnection.textContent=session?.authorized?beamL('연결됨','Connected'):session?beamL('연결 중…','Connecting…'):canSync?beamL('완료한 검수 이력을 파일 하나에 자동 저장해요.','Automatically save completed inspections in one file.'):beamL('수동 저장만 지원','Manual export only');
   cloudSync.hidden=!session?.authorized;
   cloudSync.textContent=session?.authorized?(session.notice??beamL('아직 동기화하지 않았어요.','Not synced yet.')):'';
   if(!canSync)return;
   const active=session,authorized=!!active?.authorized,live=!!active?.auto&&authorized;
-  syncOptions.hidden=false;manualNote.hidden=true;
+  syncOptions.hidden=!authorized;manualNote.hidden=true;
+  const firstConnect=!active;
+  const action=$('beamDriveExportAction');
+  action.hidden=!firstConnect;
+  trigger.classList.toggle('beam-drive-enable',firstConnect);
+  action.textContent=beamL('자동 동기화 켜기','Enable auto-sync');
+  $('beamDriveExportGear').toggleAttribute('hidden',firstConnect);
+  const triggerLabel=firstConnect?beamL('Google Drive 자동 동기화 켜기','Enable Google Drive auto-sync'):beamL('Google Drive 설정','Google Drive settings');
+  trigger.setAttribute('aria-label',triggerLabel);
+  trigger.title=triggerLabel;
+  if(firstConnect){trigger.removeAttribute('aria-haspopup');trigger.removeAttribute('aria-controls');}
+  else{trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','beamDriveConsent');}
+  proceed.hidden=!authorized;
   sync.disabled=!authorized;
   sync.setAttribute('aria-checked',String(live));
   $('beamDriveAutosaveState').textContent=live?'ON':'OFF';
@@ -36,20 +48,27 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
   connect.disabled=!!active&&!authorized;
   label(proceed,'지금 동기화','Sync now');
   if(authorized)label(connect,'연결 끊기','Disconnect');
-  else label(connect,'Google Drive 연결','Connect Google Drive');
+  else label(connect,'자동 동기화 켜기','Enable auto-sync');
   setup.textContent=authorized?beamL('접근 허용 완료','Access granted'):active?beamL('별도 창에서 Google 계정과 저장 위치를 선택해 주세요.','Choose your Google account and destination in the other window.'):beamL('Google Drive를 연결하면 검수 이력을 파일 하나에 모을 수 있어요.','Connect Drive to keep completed inspections in one file.');
   target.hidden=!authorized;historyLink.hidden=!authorized||!active?.id;
   if(authorized){
    target.textContent=(active.folder||beamL('내 드라이브','My Drive'))+' / '+active.name;
    if(active.id)historyLink.href='https://drive.google.com/open?id='+encodeURIComponent(active.id);
   }
-  syncNote.textContent=active?.notice??(authorized?beamL('연결 후 완료한 검수만 동기화해요.','Only inspections completed after connecting are synced.'):'');
+  syncNote.textContent=active?.notice??(authorized?beamL('다음 검수 완료부터 저장돼요.','Starts with your next completed inspection.'):'');
+  const last=$('beamDriveLastSaved');
+  last.hidden=!authorized||!active?.lastSavedAt;
+  if(!last.hidden){
+   const date=new Date(active.lastSavedAt);
+   last.dateTime=date.toISOString();
+   last.textContent=beamL('마지막 저장 ','Last saved ')+date.toLocaleTimeString(beamL('ko','en'),{hour:'numeric',minute:'2-digit'});
+  }
  }
  dismiss.onclick=()=>consent.close();
  consent.addEventListener('close',()=>($('dataDialog').open?trigger:$('fileMenuButton')).focus({preventScroll:true}));
  trigger.onclick=()=>{
   closeFileMenu(false);if(trigger.disabled)return;
-  if(canSync)syncControls();
+  if(canSync){if(!session){launch(false,true);return;}syncControls();}
   else{
    connect.disabled=!origin;proceed.disabled=!origin||!getState().data.raw.length;
    setup.textContent=!origin?beamL('이 버전에는 Google 연결이 설정되어 있지 않아요.','Google Drive is not configured in this build.'):
@@ -143,7 +162,7 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
      if(type==='beam-drive/sync-ready'&&!active.authorized&&typeof message.name==='string'&&message.name.length<=125&&
        (message.folder===null||(typeof message.folder==='string'&&message.folder.length<=4096))){
       active.authorized=true;active.name=message.name;active.folder=message.folder;clearTimeout(timer);syncControls();
-      report('접근 허용 완료. 완료한 검수는 Drive 파일 하나에 모여요.','Access granted. Completed inspections sync to one Drive file.');
+      report('자동 동기화 켜짐 · 다음 검수 완료부터 저장돼요.','Auto-sync on · Starts with your next completed inspection.');
      }else if(type==='beam-drive/log-saved'&&active.job&&active.job===message.job&&(id===null||typeof id==='string'&&/^[A-Za-z0-9_-]{1,180}$/.test(id))){
       const completed=active.queue[0]?.job===active.job;
       if(completed)active.bytes-=active.queue.shift().text.length;
@@ -151,7 +170,10 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
       if(id){link.href='https://drive.google.com/open?id='+encodeURIComponent(id);link.hidden=false;}
       if(!active.queue.length)active.manual=false;
       if(active.queue.length&&!active.auto&&!active.manual)syncNotice(active,'동기화 대기 중인 검수 이력이 있어요.','Inspection history is waiting to sync.');
-      else if(id&&completed)syncNotice(active,'동기화 완료','Sync complete');
+      else if(id&&completed){
+       active.lastSavedAt=Date.now();
+       syncNotice(active,'동기화 완료','Sync complete');
+      }
       else if(id)syncNotice(active,'Drive에서 저장된 이력을 확인했어요.','Verified saved history in Drive.');
       else syncNotice(active,'동기화할 새 검수 이력이 없어요.','No new inspection history to sync.');
       pump(active);

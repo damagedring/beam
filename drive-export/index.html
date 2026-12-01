@@ -16,7 +16,7 @@
   <p id="manual-description">검수 기록 JSON 한 개를 선택한 Google 계정의 지정한 위치에 새로 만듭니다. 기준 RAW, 고객명 조회 목록, 파일 출처는 포함하지 않아요.</p>
   <p>기록에는 오더 번호, 상품 코드, 수량, 작업 시각 등 작업 식별 정보가 들어갈 수 있어요. 회사 자료라면 이 계정에 저장해도 되는지 먼저 확인하세요.</p>
   <p id="status" role="status" aria-live="polite">Beam의 작업 기록을 확인하는 중…</p>
-  <p id="history-options" hidden><label for="history-name">검수 이력 파일 이름</label><br><input id="history-name" type="text" maxlength="125" value="Beam-inspection-history.json" autocomplete="off" spellcheck="false"></p>
+  <details id="history-options" hidden><summary>파일 이름과 위치 설정</summary><p><label for="history-name">검수 이력 파일 이름</label><br><input id="history-name" type="text" maxlength="125" value="Beam-inspection-history.json" autocomplete="off" spellcheck="false"></p></details>
   <fieldset id="destination-choices" hidden>
    <legend>저장 위치</legend>
    <label><input type="radio" name="destination" value="root" checked> 내 드라이브 최상위</label>

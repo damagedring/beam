@@ -57,7 +57,7 @@ async function onToken(response){
 function activateSync(destination){
  auto.select({folder:destination,name:chosenName});
  folderConfirmation.hidden=true;historyOptions.hidden=true;destinations.hidden=true;folderToken='';
- status.textContent='접근 허용 완료 · 자동 동기화 켜짐';
+ status.textContent='자동 동기화 켜짐 · 다음 검수 완료부터 저장돼요.';
  authorize.hidden=true;returnButton.hidden=false;returnHelp.hidden=false;returnButton.focus();
  abortButton.textContent='연결 끊기';
  if(rememberedName!==chosenName)try{localStorage.setItem('beam.history.name.v1',chosenName);}catch{}
@@ -120,12 +120,13 @@ async function prepareAuthorization(){
    error_callback:()=>fail('Google 계정 선택 창이 닫혔거나 열리지 않았어요. 팝업을 허용한 뒤 Beam에서 다시 시도하세요.'),
   });
   if(auto){
-   document.getElementById('title').textContent='Google Drive 동기화';
-   document.getElementById('manual-description').textContent='연결 후 완료한 검수만 지정한 위치의 파일 하나에 모아요. 기존 파일이나 RAW는 옮기지 않아요.';
-   status.textContent=pickerConfigured?'파일 이름과 저장 위치를 정하고 Google 계정을 선택하세요.':'저장 위치: 내 드라이브. 파일 이름을 정하고 Google 계정을 선택하세요.';
+   document.getElementById('title').textContent='검수 이력 자동 동기화';
+   document.getElementById('manual-description').textContent='Google 계정을 선택하면 다음 검수 완료부터 이력을 파일 하나에 자동으로 모아요. 기존 이력이나 RAW는 보내지 않아요.';
+   status.textContent='기본 저장 위치: 내 드라이브';
+   historyOptions.append(destinations);
    try{rememberedName=historyName(localStorage.getItem('beam.history.name.v1'));}catch{}
    nameInput.value=rememberedName||defaultHistoryName;historyOptions.hidden=false;
-   authorize.textContent='Google 계정 선택';
+   authorize.textContent='Google 계정 선택하고 켜기';
   }else status.textContent=connectOnly?'저장 없이 Google Drive 접근만 확인합니다.':packet.name+' · Google 계정을 선택해 주세요.';
   if(connectOnly)authorize.textContent='Google 계정 연결 확인';
   destinations.hidden=connectOnly||!pickerConfigured;authorize.disabled=false;
@@ -173,7 +174,7 @@ authorize.onclick=()=>{
  if(ended||!client||(!packet&&!connectOnly&&!auto)||uploading)return;
  if(auto){
   chosenName=historyName(nameInput.value);
-  if(!chosenName){status.textContent='파일 이름을 입력해 주세요. 슬래시나 줄바꿈은 쓸 수 없어요.';nameInput.focus();return;}
+  if(!chosenName){historyOptions.open=true;status.textContent='파일 이름을 입력해 주세요. 슬래시나 줄바꿈은 쓸 수 없어요.';nameInput.focus();return;}
   nameInput.disabled=true;
  }
  folderFlow=!connectOnly&&pickerConfigured&&document.querySelector('input[name=destination]:checked')?.value==='folder';

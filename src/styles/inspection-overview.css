@@ -306,10 +306,10 @@
  .data-groups{display:grid;gap:var(--ui-space-4)}
  .data-groups h3,.data-editor-heading h3{margin:0;font-size:var(--ui-text-label);line-height:var(--ui-line)}
  .data-groups h3{color:var(--muted);margin-bottom:var(--ui-space-1)}
- .data-row{display:grid;grid-template-columns:minmax(0,1fr) var(--ui-target);gap:var(--ui-space-3);align-items:center;padding:var(--ui-space-2) 0}
+ .data-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--ui-space-3);align-items:center;padding:var(--ui-space-2) 0}
  .data-row strong{font-size:var(--ui-text-body);font-weight:550}
  .data-note{display:block;font-size:var(--ui-text-meta);color:var(--muted);overflow-wrap:anywhere}
- .data-row button,.data-editor-heading button{width:var(--ui-target);height:var(--ui-target);padding:0;font-size:20px}
+ .data-row button:not(.beam-drive-enable),.data-editor-heading button{width:var(--ui-target);height:var(--ui-target);padding:0;font-size:20px}
  .data-editor-heading{display:flex;justify-content:space-between;align-items:center;gap:var(--ui-space-2)}
  #dataEditor{margin-top:var(--ui-space-4);padding-top:var(--ui-space-3);border-top:1px solid var(--line)}
  #dataEditor #paste{min-height:130px}
