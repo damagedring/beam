@@ -45,7 +45,7 @@
  #beamJobs .beam-job button:not([aria-current]):hover{background:color-mix(in srgb,var(--beam-type) 8%,transparent)}
  #beamJobs .beam-job-asn{border-inline-start-color:var(--beam-rail-divider)!important}
  #beamSidebarClose{background:color-mix(in srgb,var(--beam-type) 7%,transparent);border:0}
- #orderInfoPopover,#questPeek,body>header .toolbar #fileMenuPanel{
+ #orderInfoPopover,#questPeek{
   background:var(--beam-float-solid)!important;color:var(--beam-type);border-radius:17px;
   border:1px solid var(--beam-float-edge)!important;box-shadow:var(--beam-float-shadow)!important;
  }

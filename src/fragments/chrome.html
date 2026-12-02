@@ -50,29 +50,30 @@
 <button id="fileMenuButton" type="button" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="fileMenuPanel">
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-header-settings"/></svg>
 </button>
-<div id="fileMenuPanel" class="file-menu-panel" role="group" aria-label="Settings" hidden>
-<span class="settings-section-label" data-ko="데이터" data-en="DATA">데이터</span>
-<button id="dataLauncher" type="button" aria-haspopup="dialog" aria-controls="dataDialog">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-database"/></svg>기준 데이터</button>
-<span class="settings-section-label" data-ko="작업" data-en="WORK">작업</span>
+<div id="fileMenuPanel" class="file-menu-panel" role="group" aria-labelledby="settingsMenuTitle" hidden>
+<div class="settings-menu-heading"><h2 id="settingsMenuTitle" data-ko="설정" data-en="Settings">설정</h2><button id="settingsClose" type="button" aria-label="설정 닫기" data-ko-label="설정 닫기" data-en-label="Close settings"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button></div>
+<button id="dataLauncher" type="button" aria-haspopup="dialog" aria-controls="dataDialog" aria-labelledby="settingsDataLabel" aria-describedby="settingsDataDescription">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-database"/></svg><span class="settings-data-caption"><strong id="settingsDataLabel" data-ko="기준 데이터" data-en="Reference Data">기준 데이터</strong><small id="settingsDataDescription" data-ko="프로필과 RAW 불러오기" data-en="Import a profile and source workbook">프로필과 RAW 불러오기</small></span></button>
+<span class="settings-section-label" data-ko="작업" data-en="Work">작업</span>
 <button type="button" id="workSidebarToggle" aria-label="작업 목록" aria-controls="beamSidebar" aria-expanded="false">
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-sidebar"/></svg>
 <span data-ko="작업 목록" data-en="Work list">작업 목록</span></button>
-<button id="restore">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-folder"/></svg>작업 불러오기</button>
-<button id="save" class="primary">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-download"/></svg>작업파일 저장</button>
 <button id="newWork" type="button" aria-haspopup="dialog" aria-controls="newWorkDialog">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-add"/></svg>새 작업</button>
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-add"/></svg><span data-ko="새 작업" data-en="New work">새 작업</span></button>
+<button id="restore">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-folder"/></svg><span data-ko="작업 파일 불러오기" data-en="Open work file">작업 파일 불러오기</span></button>
+<button id="save">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-download"/></svg><span data-ko="작업 파일 저장" data-en="Save work file">작업 파일 저장</span></button>
 <button id="clearCompletionsLauncher" type="button" aria-haspopup="dialog" aria-controls="clearCompletionsDialog">
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-clock"/></svg><span data-ko="검수 완료 기록 관리" data-en="Saved inspection completions">검수 완료 기록 관리</span></button>
+<span class="settings-section-label" data-ko="환경 · 도움말" data-en="Preferences · Help">환경 · 도움말</span>
 <button id="beamOrganizationLauncher" type="button" hidden>
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-database"/></svg><span data-ko="조직 모드" data-en="Organization mode">조직 모드</span></button>
-<span class="settings-section-label" data-ko="환경 · 도움말" data-en="PREFERENCES · HELP">환경 · 도움말</span>
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-team"/></svg><span data-ko="조직 모드" data-en="Organization mode">조직 모드</span></button>
+<label class="beam-scan-sound"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-sound"/></svg><span id="scanSoundLabel" data-ko="스캔 결과 소리" data-en="Scan sounds">스캔 결과 소리</span><input id="scanSound" role="switch" type="checkbox" aria-labelledby="scanSoundLabel"><span class="settings-switch-art" aria-hidden="true"></span></label>
 <button id="language" class="settings-language" type="button" aria-label="현재 한국어 · 영어로 변경" title="현재 한국어 · 영어로 변경">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-language"/></svg><span id="beamLanguageLabel">KR</span></button>
-<button id="helpLauncher"  type="button" aria-label="도움말 · 예제" title="도움말 · 예제" aria-haspopup="dialog">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-help"/></svg>도움말 · 예제</button>
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-language"/></svg><span data-ko="언어" data-en="Language">언어</span><span id="beamLanguageLabel">한국어</span></button>
+<button id="helpLauncher" type="button" aria-label="도움말 · 예제" title="도움말 · 예제" aria-haspopup="dialog">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-help"/></svg><span data-ko="도움말 · 예제" data-en="Help and examples">도움말 · 예제</span></button>
 </div>
 </div>
 </div>

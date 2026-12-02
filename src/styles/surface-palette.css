@@ -36,14 +36,14 @@
  html[data-theme] #workSidebarToggle svg>path{fill:currentColor}
  @media(max-width:420px){#workSidebarToggle svg{width:21px;height:23px}}
  /* Neutral frosted controls. Metric buttons are interactive readouts, not actions. */
- html[data-theme] body button:not(:is(.beam-receipt,.metric,#workSidebarToggle,#beamHomeBack,.order-switch-tab,.inspection-sheet-tab,.receipt-option,.store-option,.beam-job-btn,[data-beam-mode])):not([hidden]){
+ html[data-theme] body button:not(:is(.beam-receipt,.metric,#workSidebarToggle,#beamHomeBack,.order-switch-tab,.inspection-sheet-tab,.receipt-option,.store-option,.beam-job-btn,[data-beam-mode])):not([hidden]):not(:where(#fileMenuPanel *)){
   --button-finish:var(--action-glass);--button-ink:var(--beam-type);
   background:var(--button-finish)!important;color:var(--button-ink)!important;
   border-color:var(--action-edge)!important;
   box-shadow:inset 0 1px 0 var(--action-sheen),0 1px 4px var(--action-depth);
   backdrop-filter:blur(12px);
  }
- html[data-theme] body button:not(:is(.beam-receipt,.metric,#workSidebarToggle,#beamHomeBack,.order-switch-tab,.inspection-sheet-tab,.receipt-option,.store-option,.beam-job-btn,[data-beam-mode])):not([hidden]):hover:not(:disabled){
+ html[data-theme] body button:not(:is(.beam-receipt,.metric,#workSidebarToggle,#beamHomeBack,.order-switch-tab,.inspection-sheet-tab,.receipt-option,.store-option,.beam-job-btn,[data-beam-mode])):not([hidden]):not(:where(#fileMenuPanel *)):hover:not(:disabled){
   --button-finish:var(--action-glass-on);
  }
  html[data-theme] body button:is(.primary,#beamStart,#beamConnect,#confirmInspection,#confirmDifferenceAccept,#copyConfirmation,#asnShareDialog #print):not(:disabled),

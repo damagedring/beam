@@ -81,3 +81,37 @@ test.describe('circular mobile header controls', () => {
     await expect(page.locator('#fileMenuPanel')).toBeHidden();
   });
 });
+
+test('Settings uses one glass pane with flat sections and preserves its controls', async ({beam:page})=>{
+ await openCartons(page,'Inventory');
+ const settings=page.locator('#fileMenuButton'),panel=page.locator('#fileMenuPanel');
+ for(const width of [320,390,1200]){
+  await page.setViewportSize({width,height:800});
+  await settings.click();
+  await expect(panel.getByRole('heading',{name:'설정'})).toBeVisible();
+  await expect(panel.locator('.settings-section-label')).toHaveCount(2);
+  await expect(panel.locator('#dataLauncher')).toHaveCSS('border-radius','0px');
+  await expect(panel.locator('#dataLauncher')).toHaveCSS('color','rgb(255, 255, 255)');
+  const box=await panel.boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x+box.width).toBeLessThanOrEqual(width);
+  await panel.locator('#settingsClose').click();
+  await expect(settings).toBeFocused();
+ }
+ await settings.press('ArrowDown');
+ await expect(panel.locator('#dataLauncher')).toBeFocused();
+ await panel.locator('#dataLauncher').press('ArrowDown');
+ await expect(panel.locator('#workSidebarToggle')).toBeFocused();
+ const sound=panel.getByRole('switch',{name:'스캔 결과 소리'});
+ const initiallyOn=await sound.isChecked();
+ await sound.setChecked(!initiallyOn);
+ await expect(sound).toBeChecked({checked:!initiallyOn});
+ await page.reload();
+ await settings.click();
+ await expect(sound).toBeChecked({checked:!initiallyOn});
+ await panel.locator('#dataLauncher').click();
+ await expect(page.locator('#dataDialog')).toBeVisible();
+ await expect(page.locator('#dataDialog #scanSound')).toHaveCount(0);
+ await page.locator('#dataClose').click();
+ await expect(settings).toBeFocused();
+});

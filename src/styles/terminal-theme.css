@@ -1,11 +1,10 @@
 /* v1.11: framed terminal workbench, based on inspected terminal references.
    The reading face stays proportional; codes, counts and times use monospace. */
 @media screen{
- #fileMenuPanel{width:244px;padding:10px!important;border-radius:6px}
- #fileMenuPanel>button{width:100%;text-align:left;min-height:37px;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--ink)!important}
- #fileMenuPanel>button:hover{background:var(--surface-raised)!important}
- .settings-section-label{display:block;margin:12px 8px 5px;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.07em}
- .settings-section-label:first-child{margin-top:3px}
+ #fileMenuPanel{--settings-pane:rgb(33 41 52 / .76);--settings-ink:white;--button-ink:var(--settings-ink);padding:13px 18px 14px!important;border-radius:26px}
+ #fileMenuPanel>button{width:100%;text-align:left;min-height:44px;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--settings-ink)!important;border-radius:0;padding:4px 2px;font-weight:540}
+ #fileMenuPanel>button:hover{background:rgb(255 255 255 / .10)!important}
+ .settings-section-label{display:block;margin:7px 0 2px;padding:9px 2px 0;font-size:11px;font-weight:650;color:inherit;letter-spacing:.025em}
  #dataDialog{max-width:760px}
  #dataDialog>.mapping-controls{margin:0 0 20px;padding:14px;background:var(--surface-raised);border:1px solid var(--line);border-radius:5px}
  #dataDialog>.mapping-controls label{display:flex;align-items:center;gap:12px;font-size:13px;font-weight:650}
@@ -56,19 +55,30 @@
 }
 @media screen{
  header>.beam-mark{display:flex;align-items:center;justify-content:center;width:36px;height:36px;flex:0 0 36px;color:inherit}
+
  .beam-mark svg{width:34px;height:34px;display:block;border:1px solid var(--line)}
  header .toolbar .file-menu{margin-left:2px}
  header .toolbar #fileMenuButton{display:grid;place-items:center;border:1px solid var(--line)!important;background:var(--surface-panel)!important;color:var(--ink)!important;width:40px;min-width:40px;height:40px;min-height:40px;border-radius:8px;padding:0}
  header .toolbar #fileMenuButton:hover,header .toolbar #fileMenuButton[aria-expanded="true"]{background:var(--surface-raised)!important}
  #fileMenuButton svg{width:19px;height:19px;stroke-width:1.6}
- #fileMenuPanel{left:auto!important;right:0;top:calc(100% + 8px);width:min(238px,calc(100vw - 24px));min-width:0;border:1px solid var(--line)!important;box-shadow:0 10px 25px #0003!important;background:var(--surface-panel)!important;border-radius:12px;z-index:150}
+ #fileMenuPanel{left:auto!important;right:0;top:calc(100% + 8px);width:min(354px,calc(100vw - 24px));min-width:0;max-height:min(650px,calc(100dvh - 90px));overflow:auto;overscroll-behavior:contain;border:1px solid rgb(255 255 255 / .28)!important;box-shadow:0 16px 40px #0004!important;background:var(--settings-pane)!important;color:var(--settings-ink);border-radius:26px;z-index:150}
  #fileMenuPanel:not([hidden]){display:flex;flex-direction:column;gap:2px}
- #fileMenuPanel>.settings-section-label:not(:first-child){border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
- #fileMenuPanel>button:not([hidden]){display:flex;align-items:center;gap:10px}
- #fileMenuPanel>button>svg{width:16px;height:16px;flex:none;color:var(--muted)}
+ @media(prefers-reduced-transparency:reduce){#fileMenuPanel{--settings-pane:rgb(33 41 52)}}
+ #fileMenuPanel>.settings-section-label{position:relative}#fileMenuPanel>.settings-section-label::before{content:"";position:absolute;inset:0 0 auto;height:1px;background:rgb(255 255 255 / .27)}
+ #fileMenuPanel .settings-menu-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ #fileMenuPanel .settings-menu-heading h2{margin:0;font-size:19px;font-weight:670}
+ #fileMenuPanel #settingsClose{display:grid;place-items:center;width:44px;padding:0;color:inherit;border-radius:50%;background:rgb(255 255 255 / .10)}
+ #fileMenuPanel .settings-data-caption{display:grid;gap:1px;padding-block:6px}#fileMenuPanel .settings-data-caption small{color:inherit;opacity:.84;font-size:11px;font-weight:460}
+ #fileMenuPanel #beamLanguageLabel{margin-inline-start:auto;font-size:12px} #fileMenuPanel>button:not([hidden]){display:flex;align-items:center;gap:10px}
+ #fileMenuPanel>button>svg,#fileMenuPanel .beam-scan-sound>svg{width:19px;height:19px;flex:none;color:inherit}
+ #fileMenuPanel .beam-scan-sound{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 2px;margin:0;color:inherit;font-weight:540;font-size:13px;position:relative;cursor:pointer}
+ #fileMenuPanel #scanSound{position:absolute;opacity:0;appearance:none;width:21px;height:21px;margin:0}#fileMenuPanel .settings-switch-art{width:35px;height:21px;margin-inline-start:auto;flex:none;border-radius:999px;background:rgb(255 255 255 / .14);border:1px solid rgb(255 255 255 / .45);background-image:radial-gradient(circle,white 6px,transparent 7px);background-size:18px 18px;background-repeat:no-repeat}
+ #fileMenuPanel #scanSound:checked+.settings-switch-art{background-color:rgb(255 255 255 / .31);background-position:right center}#fileMenuPanel #scanSound:focus-visible+.settings-switch-art{outline:2px solid white;outline-offset:2px}
+ @media(forced-colors:active){#fileMenuPanel #scanSound{appearance:auto;position:static;opacity:1;margin-inline-start:auto}#fileMenuPanel .settings-switch-art{display:none}}
  @media(max-width:760px){
   body>header{display:grid;grid-template-columns:36px minmax(0,1fr) auto;grid-template-rows:minmax(44px,auto) minmax(0,auto);column-gap:8px;row-gap:6px;padding:8px 12px;min-width:0;width:100%}
   header>.beam-mark{grid-column:1;grid-row:1}
+  #fileMenuPanel{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 86px);max-width:calc(100vw - 24px)}
   header>.header-identity{grid-column:2;grid-row:1;min-width:0;max-width:none}
   header>.header-identity #heading{font-size:12px;white-space:nowrap;letter-spacing:-.02em}
   header>.toolbar{grid-column:3;grid-row:1;justify-self:end;min-width:0;gap:3px;margin:0;flex-wrap:nowrap}
