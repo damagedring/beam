@@ -14,7 +14,11 @@ for (const width of [320, 390, 1200]) {
     const [icon, toggle, field] = await Promise.all([
       bar.locator('.beam-return-search-icon').boundingBox(), b2c.boundingBox(), query.boundingBox(),
     ]);
-    expect(icon.x + icon.width).toBeLessThan(toggle.x);
+    expect(toggle.x + toggle.width).toBeLessThan(icon.x);
+    expect(icon.x).toBeGreaterThan(field.x);
+    expect(icon.x + icon.width).toBeLessThan(field.x + field.width);
+    await expect(bar).toHaveCSS('clip-path', 'none');
+    expect(await page.locator('#beamWorkStatus').evaluate(element => getComputedStyle(element, '::before').content)).toBe('none');
     expect(toggle.x + toggle.width).toBeLessThan(field.x);
     expect(field.x + field.width).toBeLessThanOrEqual(width);
     expect(field.width).toBeGreaterThan(110);

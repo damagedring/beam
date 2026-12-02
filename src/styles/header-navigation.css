@@ -13,11 +13,10 @@
   #beamHomeBack svg{width:23px;height:auto;pointer-events:none}
   html[data-theme] #beamWorkNav :is(#beamBack,#cartonBack,#beamWorkStatus){padding-inline:17px!important;border-radius:999px!important;font:630 13px/1 var(--font-display)!important;letter-spacing:-.025em!important}
   html[data-theme] #beamWorkNav #beamWorkStatus{padding-inline:27px!important}
-  #beamWorkNav :is(#beamBack,#cartonBack,#beamWorkStatus)::before{content:"";position:absolute;inset:4px;display:block!important;border:1px solid var(--nav-line);border-radius:inherit;pointer-events:none}
   #beamWorkNav :is(#beamBack,#cartonBack) span{display:inline;color:inherit}
   #beamWorkNav small{color:var(--nav-sub);margin-inline-start:6px;font:550 11px/1 var(--font-ui)}
   #beamWorkNav .beam-nav-chevron{width:12px;height:12px;margin:0 8px 0 0;flex:none}
-  #beamWorkNav>button:is(:hover,:focus-visible)::after{content:"";display:block!important;position:absolute;inset:4px;border:1px solid var(--nav-sub);border-radius:inherit;pointer-events:none}
+  #beamWorkNav>button:focus-visible::after{content:"";display:block!important;position:absolute;inset:4px;border:1px solid var(--nav-sub);border-radius:inherit;pointer-events:none}
   #beamWorkNav>button:active{opacity:.7!important}
   @media(prefers-reduced-motion:no-preference){
    #beamWorkNav .beam-nav-chevron{transition:transform .12s ease-out}
