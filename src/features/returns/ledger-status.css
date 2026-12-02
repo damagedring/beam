@@ -107,15 +107,15 @@
 /* The existing red warning is the move affordance, without a second control. */
 @layer beam-console{
  @media screen{
-  html[data-theme] .activity-sheet .sheet-status:has(>.excess-move-trigger){padding-block:0!important;text-align:center;vertical-align:middle}
+  html[data-theme] .activity-sheet .sheet-status:has(>.excess-move-trigger){padding:0!important;text-align:center;vertical-align:middle}
   html[data-theme] .activity-sheet .excess-move-trigger:not([hidden]){
-   display:inline-grid;place-items:center;width:40px;height:40px;padding:0!important;margin:0;vertical-align:middle;
+   display:inline-grid;place-items:center;width:min(100%,40px);min-width:0;height:40px;padding:0!important;margin:0;vertical-align:middle;
    background:none!important;color:var(--excess-ink)!important;border:0!important;border-radius:6px!important;
    box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
   }
   .excess-move-trigger .beam-ui-icon{display:block;width:clamp(20px,2.1vw,26px);height:clamp(20px,2.1vw,26px)}
   html[data-theme] .activity-sheet .excess-move-trigger:is(:hover,:focus-visible){background:color-mix(in srgb,currentColor 11%,transparent)!important}
-  @media(pointer:coarse){html[data-theme] .activity-sheet .excess-move-trigger{min-inline-size:44px;min-block-size:44px}}
+  @media(pointer:coarse){html[data-theme] .activity-sheet .excess-move-trigger{min-block-size:44px}}
  }
 }
 
