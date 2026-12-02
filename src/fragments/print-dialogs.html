@@ -1,9 +1,9 @@
-<dialog id="beamFolderReceiptDialog" aria-labelledby="beamFolderReceiptTitle">
+<dialog id="beamFolderReceiptDialog" class="beam-long-receipt-dialog" aria-labelledby="beamFolderReceiptTitle">
 <div class="beam-long-receipt-head">
- <div><p id="beamFolderReceiptStore"></p><h2 id="beamFolderReceiptTitle"></h2></div>
- <button type="button" id="beamFolderReceiptClose" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+ <div><p id="beamFolderReceiptStore" class="beam-long-receipt-party"></p><h2 id="beamFolderReceiptTitle" class="beam-long-receipt-title"></h2></div>
+ <button type="button" id="beamFolderReceiptClose" class="beam-long-receipt-close" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
 </div>
-<div id="beamFolderReceiptScroll" tabindex="0">
+<div id="beamFolderReceiptScroll" class="beam-long-receipt-scroll" tabindex="0">
  <table><thead><tr><th scope="col" data-ko="상품" data-en="Item">상품</th><th scope="col" data-ko="수량" data-en="Qty">수량</th></tr></thead>
  <tbody id="beamFolderReceiptRows"></tbody></table>
  <button type="button" id="beamFolderReceiptMore" hidden></button>
@@ -11,9 +11,9 @@
 <div class="beam-long-receipt-foot">
  <p id="beamFolderReceiptTotal"></p>
  <button id="returnOriginalFolder" class="return-original-link" type="button" aria-haspopup="dialog" aria-controls="returnOriginalDialog" hidden>원주문 찾기</button>
- <div id="beamFolderReceiptNav" hidden>
+ <div id="beamFolderReceiptNav" class="beam-long-receipt-nav" hidden>
   <button type="button" id="beamFolderReceiptPrev" aria-label="이전 영수증" data-ko-label="이전 영수증" data-en-label="Previous receipt"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-arrow-left"/></svg></button>
-  <span id="beamFolderReceiptPosition" role="status" aria-atomic="true"></span>
+  <span id="beamFolderReceiptPosition" class="beam-long-receipt-position" role="status" aria-atomic="true"></span>
   <button type="button" id="beamFolderReceiptNext" aria-label="다음 영수증" data-ko-label="다음 영수증" data-en-label="Next receipt"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-arrow-right"/></svg></button>
  </div>
 </div>

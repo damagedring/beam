@@ -127,8 +127,10 @@ test.describe('UX-24 phone folder reel', () => {
     const dialog=host.locator('.outbound-ticket-dialog');
     const paper=dialog.locator('.outbound-paper .beam-paper-top');
     await expect(dialog).toBeVisible();
-    await expect(host.locator('.outbound-reel')).toBeHidden();
-    await expect(host.locator('dialog:modal')).toHaveCount(0);
+    await expect(host.locator('dialog:modal')).toHaveCount(1);
+    await expect(dialog).toHaveClass(/beam-long-receipt-dialog/);
+    await expect(dialog).toHaveCSS('background-color','rgb(255, 255, 255)');
+    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
     await expect(await dialog.locator('.outbound-carton-sheet').boundingBox()).not.toBeNull();
     const title=dialog.getByRole('heading'),id=await title.textContent();
     const stubs=dialog.locator('.outbound-carton');

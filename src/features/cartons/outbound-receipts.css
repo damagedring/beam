@@ -50,10 +50,15 @@
  .outbound-reel-tools button{min-width:var(--touch-target-size)}
  .outbound-reel-position{font:670 11px/1 var(--font-terminal);color:var(--muted);white-space:nowrap}
  #cartonWorkspace .outbound-activate{font-weight:760;background:var(--ink);color:var(--surface-panel)}
- .outbound-ticket-dialog{box-sizing:border-box;width:min(430px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:16px;overflow:auto}
- #outboundReceiptHost[data-flyer=true] > :is(.outbound-reel,.outbound-reel-tools){display:none}
- #outboundReceiptHost[data-flyer=true] .outbound-ticket-dialog[open]{position:relative;inset:auto;margin:20px auto 0;padding:0;width:min(430px,100%);max-height:none;overflow:visible;background:none;border:0;box-shadow:none}
- #outboundReceiptHost[data-flyer=true] .outbound-ticket-scroll{max-height:none;overflow:visible}
+ .outbound-ticket-dialog:not(.beam-long-receipt-dialog){box-sizing:border-box;width:min(430px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:16px;overflow:auto}
+ .outbound-ticket-dialog.beam-long-receipt-dialog .outbound-dialog-heading{margin:0}
+ .outbound-ticket-dialog.beam-long-receipt-dialog .outbound-ticket-scroll{max-height:none;padding:0 0 5px}
+ .outbound-ticket-dialog.beam-long-receipt-dialog .outbound-reel-tools{margin:0;justify-content:flex-end}
+ .outbound-ticket-dialog.beam-long-receipt-dialog .outbound-carton-sheet{filter:none}
+ .outbound-ticket-dialog.beam-long-receipt-dialog .outbound-cartons-list{background:linear-gradient(to bottom,transparent calc(100% - 18px),rgb(38 35 32 / .075) calc(100% - 18px),transparent)}
+ .outbound-ticket-dialog.beam-long-receipt-dialog .outbound-reel-tools svg{width:20px;height:20px}
+ .outbound-ticket-dialog.beam-long-receipt-dialog .beam-paper-top{padding:0 0 8px}
+ .outbound-ticket-dialog.beam-long-receipt-dialog .beam-paper-body{padding-inline:0}
  .outbound-ticket-dialog::backdrop{background:#0005;backdrop-filter:blur(5px)}
  .outbound-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
  .outbound-dialog-heading>div{min-inline-size:0;overflow-wrap:anywhere}

@@ -17,8 +17,8 @@
   #beamHome .beam-home-choices{--home-spacing:clamp(76px,12svh,100px);touch-action:pinch-zoom}
  }
  @media(max-width:760px) and (any-pointer:coarse){
-  #beamFolderReceiptDialog[open]{height:min(84dvh,780px);min-height:0;overflow:hidden}
-  #beamFolderReceiptScroll{touch-action:pan-y pinch-zoom;-webkit-overflow-scrolling:touch;scrollbar-gutter:auto;padding-inline-end:0}
+  .beam-long-receipt-dialog[open]{height:min(84dvh,780px);min-height:0;overflow:hidden}
+  .beam-long-receipt-scroll{touch-action:pan-y pinch-zoom;-webkit-overflow-scrolling:touch;scrollbar-gutter:auto;padding-inline-end:0}
  }
  @media(forced-colors:active){
   #beamHome [data-center=true] .beam-home-word::before{outline:1px solid CanvasText}

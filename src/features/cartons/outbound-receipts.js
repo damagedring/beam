@@ -47,6 +47,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  const head=make('div','outbound-dialog-heading');head.append(heading,close);dialog.append(head,scroll,footer);
  host.classList.add('outbound-receipt-picker');host.append(stage,controls,dialog);
  let dialogLauncher=null,skipDialogFocus=false,dialogCartons=null;
+ function glyph(name){return '<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-'+name+'"/></svg>';}
 
  let inventory=false,dasView=false,folders=[],folderIndex=0,phase='folder',carton='',resultKey=null,gesture=null,suppressClick=0,wheelAt=-Infinity,wheelDistance=0,wheelCard=-1;
  const folderNodes=new Map();
@@ -60,16 +61,17 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  function move(el,keyframes){
   if(!reduced())el?.animate?.(keyframes,{duration:450,easing:'cubic-bezier(.28,.08,.22,1)'});
  }
- function ticket(o,limit,{barcode=false,summary=false}={}){
+ function ticket(o,limit,{barcode=false,summary=false,sharedHeading=false}={}){
   const card=make('span','beam-paper-ticket outbound-paper'),top=make('span','beam-paper-top'),ref=make('span','beam-paper-ref');
   const ext=make('b','',inventory?o.id:o.external||o.id);ext.title=ext.textContent;
   ref.append(make('span','',inventory?l('LOCATION 실사','LOCATION VERIFICATION'):l('출고 주문','OUTBOUND ORDER')),ext);
   const total=make('span','beam-paper-party');
   const scope=o.scope??l('Location 전체','Whole location');
-  total.append(make('b','',inventory?scope:[...o.stores].join(' / ')||o.id),make('b','',o.qty.toLocaleString()+' EA'));
+  total.append(make('b','',inventory?scope:sharedHeading?l('출고 주문','Outbound order'):[...o.stores].join(' / ')||o.id),make('b','',o.qty.toLocaleString()+' EA'));
   const meta=inventory?(o.scope?l('박스 단위','Carton scope'):l('Location 단위','Location scope')):
    [o.das?'DAS · '+o.das:'',o.external&&o.external!==o.id?o.id:'',l(`박스 ${o.boxes.size}개`,`${o.boxes.size} cartons`),[...o.countries].join(' / ')].filter(Boolean).join(' · ');
-  top.append(ref,total,make('span','outbound-paper-meta',meta));
+  if(!sharedHeading)top.append(ref);
+  top.append(total,make('span','outbound-paper-meta',meta));
   if(barcode&&!inventory){try{
    const plate=make('span','outbound-code128');plate.innerHTML=productBarcodeSvg(encodeReceiptCode128(o.id));plate.setAttribute('role','img');plate.setAttribute('aria-label','Code 128 · '+o.id);top.append(plate);
   }catch{/* Identifiers outside Code 128 still display as text. */}}
@@ -141,14 +143,16 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  function openReceipt(launcher,focusCarton=false){
   if(dialog.open)return;
   dialogLauncher=launcher;skipDialogFocus=false;
+  dialog.classList.toggle('beam-long-receipt-dialog',!inventory);
+  for(const [node,role] of [[head,'head'],[title,'title'],[party,'party'],[close,'close'],[scroll,'scroll']])node.classList.toggle('beam-long-receipt-'+role,!inventory);
+  close.innerHTML=glyph('close');close.setAttribute('aria-label',l('닫기','Close'));
   renderDialog();
-  if(inventory)dialog.showModal();
-  else {dialog.show();host.dataset.flyer='true';}
+  dialog.showModal();
   close.focus();
   if(focusCarton)dialogCartons?.focus({first:true,scroll:true});
  }
  function closeReceipt(restoreFocus=true){
-  skipDialogFocus=!restoreFocus;dialog.close();delete host.dataset.flyer;
+  skipDialogFocus=!restoreFocus;dialog.close();
  }
  function render(step=0,axis=''){
   const f=current(),lastFocus=[...controls.querySelectorAll('button')].indexOf(document.activeElement);
@@ -200,7 +204,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  }
  function renderDialog(step=0){
   const f=current();if(!f)return;
-  const order=f.orders.at(at(f)),paper=ticket(order,inventory?100:3,{barcode:true});
+  const order=f.orders.at(at(f)),paper=ticket(order,inventory?100:3,{barcode:true,sharedHeading:!inventory});
   title.textContent=receiptName(order);party.textContent=labelFor(f);party.hidden=party.textContent===title.textContent;
   dialogCartons=null;
   const hasStubs=!inventory&&Array.from(order.boxes.keys()).some(Boolean);
@@ -218,13 +222,16 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
    footer.append(navButton('‹',l('이전 영수증','Previous receipt'),()=>stepOrder(-1)),status(''),navButton('›',l('다음 영수증','Next receipt'),()=>stepOrder(1)));
   }
   const position=(at(f)+1)+' / '+f.orders.length;
+  footer.classList.toggle('beam-long-receipt-foot',!inventory);footer.classList.toggle('beam-long-receipt-nav',!inventory);
   footer.hidden=f.orders.length<2;footer.children[1].textContent=position;
+  for(const i of [0,2])footer.children[i].classList.toggle('outbound-nav-arrow',inventory);
+  if(!inventory){
+   footer.children[0].innerHTML=glyph('arrow-left');footer.children[2].innerHTML=glyph('arrow-right');
+   footer.children[1].classList.add('beam-long-receipt-position');
+  }else{footer.children[0].textContent='‹';footer.children[2].textContent='›';footer.children[1].classList.remove('beam-long-receipt-position');}
   footer.children[1].setAttribute('aria-label',title.textContent+' · '+position);
   if(step)move(scroll.firstElementChild,[{translate:(step*24)+'px 0',opacity:.63},{translate:'0 0',opacity:1}]);
  }
- dialog.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&!inventory&&dialog.open){e.preventDefault();e.stopPropagation();closeReceipt();}
- });
  bindReceiptPaging(dialog,scroll,{window,canPage:()=>dialog.open&&(current()?.orders.length??0)>1,step:stepOrder});
  dialog.addEventListener('close',()=>{
   if(dialog.open)return;
