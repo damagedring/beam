@@ -181,6 +181,16 @@ test('UX-02 Reference Data imports a selected JSON and RAW together, regardless 
   await expect(confirmation).toContainText('새 프로필로 선택한 RAW');
   await confirmProfileImport(page);
   await expectImported(page);
+  const source = await referenceSettings(page);
+  for (const kind of ['profile','raw']) {
+    const pair=source.locator('[data-reference-kind='+kind+']');
+    await expect(pair).toHaveAttribute('data-origin','device');
+    await expect(pair.locator('.reference-origin')).toHaveText('이 기기');
+  }
+  await expect(source.locator('[data-reference-kind=raw] strong')).toHaveText('cry-later-demo.xlsx');
+  await expect(source).toHaveCSS('backdrop-filter','blur(14px) saturate(0.72)');
+  await page.setViewportSize({width:320,height:800});
+  expect(await source.locator('.reference-file-pair').evaluateAll(rows=>rows.every(row=>row.scrollWidth===row.clientWidth))).toBe(true);
 });
 
 test('UX-02 Reference Data does not import RAW when its paired profile is cancelled or invalid', async ({ beam: page }) => {

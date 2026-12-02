@@ -8,7 +8,7 @@ export function createMappingUI({
  returnReportFields, validateReturnReportProfile, dispatchFields,
  validateDispatchProfile, validateLabelPapers, locationTypeKey,
  Engine, readWorkbook, applyLiveChannelProfile, runCombinedWorkbook,
- uiConfirm, download, draw,
+ uiConfirm, download, draw, readRawSource=()=>null,
 }) {
  const KEY='logistics-local-mapping-v1',kinds=['raw','sku','loc','phoneOrders'];
  // Mapping profiles are local operator inputs, not bundled warehouse presets.
@@ -134,7 +134,11 @@ export function createMappingUI({
   const confirmKinds=(savedKinds.length?savedKinds:selectedKinds).filter(k=>!resolvedKinds.has(k));
   return {reused,confirmKinds};
  }
+ let driveProfiles=new Set(),activeWorkbook=null;const pairedOrigins=new WeakMap(),fileOrigins=new WeakMap();
  let db=blank(),storageNote='',busy=false,dialog=null,statusNodes=[],localizers=[],storageAvailable=null,profileImport=null,lastWorkbook=null,notifyProfile=null,lastProfileNotice='';
+ function rememberFileOrigin(file,origin){if(file&&origin==='drive')fileOrigins.set(file,'drive');}
+ function referenceFileOrigin(file){return fileOrigins.get(file)||'device';}
+ function setActiveWorkbook(name,origin,isCurrent){activeWorkbook=name?{name,origin,isCurrent}:null;refresh();}
  function rememberWorkbook(file,reusable){lastWorkbook=reusable?{file,offer:false}:null;refresh();}
  function offerWorkbookRetry(){if(lastWorkbook)lastWorkbook.offer=true;}
  async function waitForProfileImport(){return profileImport?await profileImport:!busy;}
@@ -189,7 +193,7 @@ export function createMappingUI({
  function persist(next,successNote){
   // Commit to the current window first. Browser storage is optional and never decides which mapping this window uses.
   db=copy(next);
-  try{const encoded=JSON.stringify(db);storage().setItem(KEY,encoded);if(storage().getItem(KEY)!==encoded)throw Error('readback mismatch');storageAvailable=true;}
+  try{const encoded=JSON.stringify(driveProfiles.size?{...db,driveProfiles:[...driveProfiles]}:db);storage().setItem(KEY,encoded);if(storage().getItem(KEY)!==encoded)throw Error('readback mismatch');storageAvailable=true;}
   catch{storageAvailable=false;}
   storageNote=(successNote||'')+(storageAvailable?(successNote?'':t('이 브라우저에 저장됨 · 작업 JSON과 별도','Saved in this browser · separate from work JSON')):(successNote?' · ':'')+profileDiagnostic('PROFILE-SESSION','브라우저 저장 불가. 현재 창에서는 적용되고, 창을 다시 열면 JSON을 불러와야 해요.','Browser storage unavailable. This window can still use the profile. Import the JSON again after reopening.'));refresh();
  }
@@ -197,7 +201,7 @@ export function createMappingUI({
   let encoded;
   try{encoded=storage().getItem(KEY);}
   catch{storageAvailable=false;storageNote=profileDiagnostic('PROFILE-SESSION','브라우저 저장 불가. 프로필 JSON을 불러오면 현재 창에서 바로 쓸 수 있어요.','Browser storage unavailable. Import a profile JSON to use it in this window.');return;}
-  try{if(encoded)db=validateStore(JSON.parse(encoded));}catch{storageNote=profileDiagnostic('PROFILE-RECOVER','브라우저에 저장된 프로필을 읽지 못했어요. 프로필 JSON을 불러오세요.','The browser-saved profile could not be read. Import the profile JSON.');}
+  try{if(encoded){const parsed=JSON.parse(encoded);db=validateStore(parsed);if(Array.isArray(parsed.driveProfiles))driveProfiles=new Set(parsed.driveProfiles.filter(id=>typeof id==='string'&&Object.hasOwn(db.profiles,id)));}}catch{storageNote=profileDiagnostic('PROFILE-RECOVER','브라우저에 저장된 프로필을 읽지 못했어요. 프로필 JSON을 불러오세요.','The browser-saved profile could not be read. Import the profile JSON.');}
  }
  async function readProfileFile(file){
   if(file.size>2e6)throw Error(profileDiagnostic('PROFILE-SIZE','프로필은 2MB 이하만 가능합니다.','Profile must be at most 2 MB.'));
@@ -347,6 +351,7 @@ export function createMappingUI({
    }
   },commit(original){if(finished)throw Error('Mapping transaction ended');
    if(pairedProfile||owner!==mode)forgetSources();
+   if(pairedProfile)driveProfiles=new Set(pairedOrigins.get(pairedProfile)==='drive'?Object.keys(pairedProfile.profiles):[]);
    persist(staged,profileNote);
    for(const [k,metadata] of captured){
     const key=sessionKey(sourceType,k);sessionSources.delete(key);
@@ -520,7 +525,8 @@ export function createMappingUI({
      return ()=>true;
     },t('불러오기','Import'));
     applied=true;
-    if(withWorkbook){storageNote='';return incoming;}
+    if(withWorkbook){pairedOrigins.set(incoming,fileOrigins.get(f));storageNote='';return incoming;}
+    driveProfiles=new Set(fileOrigins.get(f)==='drive'?Object.keys(incoming.profiles):[]);
     forgetSources();offerWorkbookRetry();
     const count=fileMappingCount(incoming.profiles[incoming.active]);
     persist(incoming,count?t('프로필 적용 완료 · 저장된 Excel 시트 '+count+'개','Profile applied · '+count+' saved Excel worksheets'):t('프로필을 적용했어요. 첫 파일에서 연결할 시트를 골라 주세요.','Profile applied. Choose the worksheets on the first import.'));
@@ -534,11 +540,12 @@ export function createMappingUI({
   attachProfileShelf({
    document, performance, getStore:()=>db, isBusy:()=>busy, getLastWorkbook:()=>lastWorkbook, isImportBusy,
    node, t, role, chooseProfile, fileMappingCount, savedConnections,
+   getProfileOrigin:()=>driveProfiles.has(db.active)?'drive':'device',getActiveWorkbook:()=>{if(activeWorkbook?.isCurrent())return activeWorkbook;const name=readRawSource();return typeof name==='string'&&/\.xls[xm]$/iu.test(name)?{name,origin:'unknown'}:null;},
    editConnection, editName, editLocationRules, editReturnReportProfile,
    editDispatchProfile, editLabelPapers, download, runCombinedWorkbook,
    setStorageNote:value=>{storageNote=value;}, localizers, statusNodes, refresh,
   });
  }
 
- return {begin,init,refresh,importProfile,exampleConnection,editConnection,forgetSources,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,rememberWorkbook,offerWorkbookRetry,waitForProfileImport,isBusy:()=>busy};
+ return {begin,init,refresh,importProfile,exampleConnection,editConnection,forgetSources,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,rememberWorkbook,rememberFileOrigin,referenceFileOrigin,setActiveWorkbook,offerWorkbookRetry,waitForProfileImport,isBusy:()=>busy};
 }

@@ -200,7 +200,7 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
       const files=type==='beam-drive/reference-files'?message.files:type==='beam-drive/reference-file'?[message]:null;
       const work=getState();
       const safe=Array.isArray(files)&&files.length>0&&files.length<=2&&files.every(validReferenceFile);
-      if(safe&&pending.data===work.data&&pending.batch===work.currentBatch)void importReference(files.map(({name,bytes})=>new File([bytes],name)));
+      if(safe&&pending.data===work.data&&pending.batch===work.currentBatch)void importReference(files.map(({name,bytes})=>new File([bytes],name)),{origin:'drive'});
       else report('기준 데이터를 불러오지 못했어요. 파일을 다시 선택해 주세요.','Could not import the reference data. Select the file again.');
      }else if(type==='beam-drive/log-saved'&&active.job&&active.job===message.job&&(id===null||typeof id==='string'&&/^[A-Za-z0-9_-]{1,180}$/.test(id))){
       const completed=active.queue[0]?.job===active.job;

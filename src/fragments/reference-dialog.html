@@ -8,6 +8,10 @@
 <div class="panel" id="dataPanel">
 <div class="workbook-import">
 <section id="profileShelf" class="profile-shelf" aria-labelledby="profileShelfTitle"><button id="openWorkbook" type="button" aria-describedby="referenceFileTypes"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-open-file"/></svg><span data-ko="불러오기" data-en="Import">불러오기</span></button></section>
+<div id="referenceFileOrigins" class="reference-file-origins" role="group" aria-label="사용 중인 파일과 출처" data-ko-label="사용 중인 파일과 출처" data-en-label="Active files and origins">
+<div class="reference-file-pair" data-reference-kind="profile"><div class="reference-file-chip"><span class="profile-file-icon" aria-hidden="true"></span><span><small data-ko="프로필" data-en="Profile">프로필</small><strong></strong></span></div><svg class="reference-file-link" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-reference-link"/></svg><div class="reference-file-chip reference-origin"><svg viewBox="0 0 24 24" aria-hidden="true"><use/></svg><span></span></div></div>
+<div class="reference-file-pair" data-reference-kind="raw"><div class="reference-file-chip"><span class="profile-file-icon reference-raw-icon" aria-hidden="true"></span><span><small>RAW</small><strong></strong></span></div><svg class="reference-file-link" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-reference-link"/></svg><div class="reference-file-chip reference-origin"><svg viewBox="0 0 24 24" aria-hidden="true"><use/></svg><span></span></div></div>
+</div>
 <p id="referenceFileTypes" class="small data-privacy" data-ko="RAW 엑셀과 프로필 JSON을 하나씩 함께 선택할 수 있어요. 브라우저에서만 읽어요." data-en="Choose one RAW workbook and one JSON profile together. Read only in this browser.">RAW 엑셀과 프로필 JSON을 하나씩 함께 선택할 수 있어요. 브라우저에서만 읽어요.</p>
 <input id="workbookFile" type="file" accept=".xlsx,.xlsm,.json,application/json" multiple hidden>
 <label class="raw-import-mode" for="rawImportMode">

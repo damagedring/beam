@@ -3,7 +3,7 @@ export function attachProfileShelf({
  node, t, role, chooseProfile, fileMappingCount, savedConnections,
  editConnection, editName, editLocationRules, editReturnReportProfile,
  editDispatchProfile, editLabelPapers, download, runCombinedWorkbook,
- setStorageNote, localizers, statusNodes, refresh,
+ setStorageNote, localizers, statusNodes, refresh, getProfileOrigin, getActiveWorkbook,
 }) {
   const shelf=document.getElementById('profileShelf'),details=document.getElementById('dataProfileDetails'),dialog=document.getElementById('dataDialog');
   if(!shelf||!details)return;
@@ -95,11 +95,25 @@ export function attachProfileShelf({
    setStorageNote(t('프로필 다운로드 요청됨 · 파일 저장 여부를 확인하세요.','Profile download requested · verify the saved file.'));refresh();
   },'out');
   group.append(named,mappings,actions,io);details.append(group);
+  const fileOrigins=document.getElementById('referenceFileOrigins');
+  function paintSource(kind,name,origin){
+   const pair=fileOrigins?.querySelector('[data-reference-kind='+kind+']');if(!pair)return;
+   const label=pair.querySelector('strong'),source=pair.querySelector('.reference-origin');
+   label.textContent=name||t('불러온 파일 없음','No file loaded');label.title=name||'';
+   pair.dataset.origin=origin||'none';
+   const hasIcon=origin==='drive'||origin==='device',glyph=source.querySelector('svg');
+   glyph.toggleAttribute('hidden',!hasIcon);
+   if(hasIcon)glyph.querySelector('use').setAttribute('href','#beam-glyph-reference-'+origin);
+   source.querySelector('span').textContent=origin==='drive'?'Google Drive':origin==='device'?t('이 기기','This device'):origin==='mixed'?t('여러 파일','Multiple files'):origin==='unknown'?t('출처 미확인','Source unknown'):t('출처 없음','No source');
+  }
+  dialog.addEventListener('toggle',()=>{if(dialog.open)refresh();});
   localizers.push(()=>{
    const list=entries(),index=activeIndex(list),profile=list[index][1],files=fileMappingCount(profile);
    retry.hidden=!getLastWorkbook()?.offer;retry.disabled=isBusy();
    retry.textContent=getLastWorkbook()?.offer?t('이 프로필로 다시 연결: ','Reconnect with this profile: ')+getLastWorkbook().file.name:'';
-   title.textContent=t('사용 중인 프로필','Active profile');
+   title.textContent=t('사용 중인 파일','Active files');
+   paintSource('profile',profile.name,getProfileOrigin());
+   const workbook=getActiveWorkbook();paintSource('raw',workbook?.name,workbook?.origin);
    page.textContent=list.length>1?(index+1)+' / '+list.length:'';page.hidden=list.length===1;
    const workbookLabel=t('RAW 또는 프로필 불러오기','Import workbook or profile');
    openWorkbook.setAttribute('aria-label',workbookLabel);openWorkbook.title=workbookLabel;

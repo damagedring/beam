@@ -123,7 +123,7 @@ const beamL=(ko,en)=>language==='en'?en:ko;
 function beamIcon(role){return '<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-'+role+'"/></svg>';}
 const cartonProfiles=createCartonProfileNamespaces();
 const MappingUI=createMappingUI({
- document, storage:()=>localStorage, performance, isEnglish:()=>language==='en', isImportBusy:()=>dataImportBusy,
+ document, storage:()=>localStorage, performance, isEnglish:()=>language==='en', isImportBusy:()=>dataImportBusy, readRawSource:()=>state.sources?.raw,
  MappingCore, returnChannelExact, returnChannelKey, returnChannelValues,
  returnChannelFormText, returnChannelFormValues, returnChannelInputLimit,
  defaultInspectionWorkspace, cartonProfiles, validateCartonMappings,
@@ -564,7 +564,7 @@ $('orderMixReview').onclick=()=>{const first=allocationReviewEntries().find(e=>(
 $('copyConfirmation').onclick=async()=>{const result=refreshReportDialog();if(result.blocked){$('copyConfirmation').disabled=true;return;}try{if(!globalThis.navigator?.clipboard?.writeText)throw Error('clipboard unavailable');await navigator.clipboard.writeText(result.message);notice('안내문을 복사했습니다.');}catch{$('confirmationText').focus();$('confirmationText').select?.();notice('안내문을 선택했습니다. Ctrl+C 또는 복사 메뉴를 사용하세요.');}};
 
 let skipWorkbookDataDialogFocusRestore=false;
-function openUtilityDialog(id,launcher,focusId){const d=$(id);d.returnFocus=launcher;if(typeof d.showModal==='function')d.showModal();else{notice('이 브라우저는 대화상자를 지원하지 않습니다. 최신 Chrome 또는 Edge에서 열어 주세요.','error');return;}$(focusId).focus();}
+function openUtilityDialog(id,launcher,focusId){const d=$(id);d.returnFocus=launcher;if(typeof d.showModal==='function')d.showModal();else{notice('이 브라우저는 대화상자를 지원하지 않습니다. 최신 Chrome 또는 Edge에서 열어 주세요.','error');return;}if(id==='dataDialog')MappingUI.refresh();$(focusId).focus();}
 for(const [id,launcher,close,focusId]of [['dataDialog','dataLauncher','dataClose','openWorkbook'],['helpDialog','helpLauncher','helpClose','helpClose'],['activityDialog','activityExpand','activityClose','activityClose'],['reportDialog',null,'reportClose','confirmationText'],['confirmDifferenceDialog',null,'confirmDifferenceClose','confirmDifferenceClose'],['allocationDialog',null,'allocationClose','allocationClose'],['newWorkDialog',null,'newWorkClose','newWorkClose'],['clearCompletionsDialog','clearCompletionsLauncher','clearCompletionsCancel','clearCompletionsCancel']]){const d=$(id);if(launcher)$(launcher).onclick=()=>openUtilityDialog(id,launcher,focusId);$(close).onclick=()=>d.close();d.onclose=()=>{
  if(id==='dataDialog'&&skipWorkbookDataDialogFocusRestore){skipWorkbookDataDialogFocusRestore=false;return;}
  if(id==='dataDialog'&&dataImportBusy)return;
