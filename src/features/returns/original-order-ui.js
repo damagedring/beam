@@ -4,7 +4,7 @@ export function createOriginalOrderUI(PhoneOrderCore) {
  const same=(a,b)=>a&&b&&a.data===b.data&&a.batch===b.batch;
  const context=()=>api.getContext();
  function clear(){clearLinks();cache={returns:null,orders:null};bound=null;generation++;lastContext='';if(api){api.result.replaceChildren();api.paste.value='';api.error.textContent='';api.status.textContent='조회 자료는 작업파일에 저장되지 않습니다. 다시 열면 재불러오세요.';}}
- function sync(){if(!api)return;const c=context();if(bound&&!same(bound,c)){if(bound.data===c.data){bound=c;generation++;lastContext='';}else clear();}if(bound&&bound.catalog!==c.catalog){clearLinks();bound=c;generation++;lastContext='';}const key=String(c.batch)+'\0'+String(c.b2c)+'\0'+c.receipt+'\0'+(c.store||'');if(key!==lastContext){lastContext=key;if(!api.lookup.open)api.result.replaceChildren();}launchAt('returnOriginalInspect',c.receipt);}
+ function sync(){if(!api)return;const c=context();if(bound&&!same(bound,c)){if(bound.data===c.data){bound=c;generation++;lastContext='';}else clear();}if(bound&&bound.catalog!==c.catalog){clearLinks();bound=c;generation++;lastContext='';}const key=String(c.batch)+'\0'+String(c.b2c)+'\0'+c.receipt+'\0'+(c.store||'');if(key!==lastContext){lastContext=key;if(!api.lookup.open)api.result.replaceChildren();}}
  async function install(kind,records,capture=context()){
   const gen=generation,prepared=await PhoneOrderCore.build(kind,records,kind==='returns'?new Set(capture.raw.map(r=>r.receipt)):null);
   if(gen!==generation||!same(capture,context()))throw Error('작업이나 기준 자료가 바뀌었습니다. 다시 불러오세요.');
@@ -13,7 +13,7 @@ export function createOriginalOrderUI(PhoneOrderCore) {
  const links=new Map(),evaluated=new Set();
  let target=null,lookupLauncher=null,searchVersion=0;
  const l=(ko,en)=>api.isEnglish()?en:ko,link=(receipt,id,reason)=>links.set(receipt,{id,reason,coverage:PhoneOrderCore.itemCoverage(cache.orders?.byId.get(id)||[],api.getRows(receipt))});
- const launchers=['returnOriginalInspect','returnOriginalSearch','returnOriginalBarcode','returnOriginalFolder'];
+ const launchers=['returnOriginalSearch','returnOriginalBarcode','returnOriginalFolder'];
  function labelButton(node,id){
   if(!node)return;
   node.dataset.returnReceipt=id||'';node.hidden=!id;

@@ -28,25 +28,20 @@
  .work-overview>.counts{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)!important;gap:24px!important;margin:0!important}
  html[data-theme] .work-overview .count-summary{padding:0;gap:18px;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:center}
  html[data-theme] .work-overview .count-summary .metric{gap:3px}
- .work-overview .count-exceptions{gap:6px}
  .work-overview .counts .metric{min-height:42px!important}
- .work-overview .count-exceptions .metric{padding:7px 9px!important}
  .scan{margin-top:0}
  @media(max-width:720px){
   header{padding:8px 14px}main{padding:10px 14px 24px}
   .work-overview{gap:10px 14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .overview-target .target-fields{grid-template-columns:1fr;gap:7px}
   .work-overview>.counts{gap:14px!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
-  .work-overview .count-exceptions{grid-template-columns:1fr}
-  .work-overview .count-exceptions .metric{min-height:30px!important;padding:5px 9px!important}
-  .work-overview .count-exceptions>.metric:last-child{grid-column:auto}
   html[data-theme] .work-overview .count-summary{align-content:start;align-items:start;gap:10px;grid-template-columns:1fr}
   .overview-status .asn-progress{display:block}
   .overview-status .asn-numbers{margin-top:6px}
   .overview-status .asn-coverage{margin-top:7px;display:flex;flex-direction:column;align-items:stretch;gap:4px}
   .overview-status .asn-coverage progress{width:100%;flex:auto}
  }
- @media(max-width:400px){.work-overview{grid-template-columns:1fr}.overview-target .target-fields{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.work-overview>.counts{grid-template-columns:1fr!important}.overview-status .asn-progress{display:flex}.overview-status .asn-numbers{margin:0}.overview-status .asn-coverage{flex:0 0 100%}.work-overview .count-exceptions{grid-template-columns:repeat(3,minmax(0,1fr))}html[data-theme] .work-overview .count-summary{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+ @media(max-width:400px){.work-overview{grid-template-columns:1fr}.overview-target .target-fields{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.work-overview>.counts{grid-template-columns:1fr!important}.overview-status .asn-progress{display:flex}.overview-status .asn-numbers{margin:0}.overview-status .asn-coverage{flex:0 0 100%}html[data-theme] .work-overview .count-summary{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
 }
 
 /* One horizontal overview band; wrap whole groups only when their content needs room. */
@@ -69,24 +64,17 @@
  html[data-theme] .work-overview .count-summary .normal-value{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
  html[data-theme] .work-overview .counts .normal-value #normalTypes{font-size:12px!important;line-height:1.4}
  html[data-theme] .work-overview .count-summary #actual{font-size:22px!important}
- .work-overview .count-exceptions{flex:1.35 1 190px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;align-items:start}
- .work-overview .count-exceptions .metric{display:flex!important;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px;min-height:64px!important;padding:7px 8px!important}
- .work-overview .count-exceptions .metric span{font-size:10px!important;line-height:1.35}
- .work-overview .count-exceptions .metric b{margin:0!important;font-size:20px!important}
- .work-overview .count-exceptions>.metric:last-child{grid-column:auto}
  @media(max-width:720px){
   .work-overview{gap:12px 16px}
   .overview-target{flex:1.1 1 230px}.overview-status{flex:1 1 200px}
   .work-overview>.counts{flex-basis:100%;gap:18px!important}
   html[data-theme] .work-overview .count-summary{flex:1 1 160px;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
-  .work-overview .count-exceptions{flex:1.3 1 200px;grid-template-columns:repeat(3,minmax(0,1fr))}
  }
  @media(max-width:400px){
   .overview-target,.overview-status{flex-basis:100%}
   .work-overview>.counts{flex-wrap:wrap;gap:10px!important}
   html[data-theme] .work-overview .count-summary{flex-basis:100%}
   html[data-theme] .work-overview .count-summary .normal-value{flex-direction:row;align-items:baseline;gap:10px}
-  .work-overview .count-exceptions{flex-basis:100%}
  }
 }
 
@@ -127,8 +115,6 @@
  .overview-context .asn-coverage span{flex:0 1 auto;font-size:10px;line-height:1.35;overflow-wrap:anywhere}
  html[data-theme] .work-overview .count-summary .metric{gap:3px}
  html[data-theme] .work-overview .count-summary .normal-value{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
- .work-overview .count-exceptions .metric{min-height:48px!important;gap:3px;padding:5px 7px!important}
- .work-overview .count-exceptions .metric b{font-size:18px!important}
  @container(max-width:480px){
   .overview-context #targetPanel{display:block}
   .overview-context .target-actions{margin-top:4px}
@@ -140,7 +126,6 @@
  }
  @media(pointer:coarse){
   .overview-context .target-field input,.overview-context .target-actions button{min-height:44px;height:auto}
-  .work-overview .count-exceptions button.metric{min-height:44px!important}
  }
 }
 
@@ -180,7 +165,6 @@
  html[data-theme] .work-overview .count-summary{min-width:0;column-gap:var(--ui-space-3)}
  .work-overview .counts .metric{min-width:0}
  .work-overview .counts .metric>span,.work-overview .count-exceptions .metric span{font-size:var(--ui-text-meta)!important;line-height:1.45;overflow-wrap:anywhere}
- .work-overview .count-exceptions .metric{gap:var(--ui-space-1);min-height:54px!important}
  .work-overview .counts .metric b{overflow-wrap:anywhere}
  .scan{padding:var(--ui-space-4);min-width:0;overflow:visible}
  .scan>label{font-size:var(--ui-text-label);margin-bottom:var(--ui-space-2)}
@@ -231,7 +215,6 @@
   .manual-entry button{grid-column:1/-1}
   .work-overview>.counts{flex-wrap:wrap;gap:var(--ui-space-2)!important}
   html[data-theme] .work-overview .count-summary{flex-basis:100%}
-  .work-overview .count-exceptions{flex-basis:100%;gap:var(--ui-space-2)}
  }
  @media(max-width:360px){
   header{padding-inline:var(--ui-space-3)}main{padding-inline:var(--ui-space-3)}.scan{padding:var(--ui-space-2)}
@@ -337,29 +320,6 @@
 /* One quantity-card anatomy for every resolution state; capacity follows available width. */
 @media screen{
  :root{--ui-metric-min:14ch}
- html[data-theme] .work-overview .count-exceptions{
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--ui-metric-min)),1fr));
-  grid-auto-rows:1fr;align-items:stretch;gap:var(--ui-space-2);min-width:0;
- }
- html[data-theme] .work-overview .count-exceptions>.metric{
-  display:grid!important;grid-template-rows:1fr auto;align-items:start;align-content:stretch;justify-content:stretch;
-  gap:var(--ui-space-2);height:100%;min-height:var(--ui-target)!important;min-width:0;
-  padding:var(--ui-space-2) var(--ui-metric-inset)!important;white-space:normal;text-align:left;
- }
- html[data-theme] .work-overview .count-exceptions>.metric[hidden]{display:none!important}
- html[data-theme] .work-overview .count-exceptions>.metric>span:not(.metric-quantity){
-  font-size:var(--ui-text-label)!important;line-height:var(--ui-line);overflow-wrap:anywhere;min-width:0;
- }
- html[data-theme] .work-overview .count-exceptions .metric-quantity{
-  display:flex;align-items:baseline;justify-content:flex-start;flex-wrap:wrap;gap:var(--ui-space-1);min-width:0;
- }
- html[data-theme] .work-overview .count-exceptions .metric-quantity b{
-  min-width:0;max-width:100%;font-size:var(--ui-text-title)!important;line-height:var(--ui-line)!important;
-  font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
- }
- html[data-theme] .work-overview .count-exceptions .metric-unit{
-  font-size:var(--ui-text-meta)!important;line-height:var(--ui-line);color:var(--muted)!important;white-space:nowrap;
- }
 }
 
 /* Choose, browse and lock one target within the same overview group. */
@@ -436,7 +396,6 @@
  html[data-theme] .work-overview .count-summary{flex:0 0 auto;width:100%;padding:0;min-width:0}
  html[data-theme] .work-overview .count-summary .metric{padding:var(--ui-space-2) var(--ui-metric-inset)!important;min-height:var(--ui-target)!important}
  html[data-theme] .work-overview .count-summary .normal-value{gap:var(--ui-space-2) var(--ui-space-4);align-items:baseline;justify-content:space-between}
- html[data-theme] .work-overview .count-exceptions{flex:0 0 auto;width:100%;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--ui-metric-min)),1fr))}
  .scan{padding:var(--ui-panel-inset);margin:0}
  .scan>label{margin-bottom:var(--ui-space-2);line-height:var(--ui-line)}
  #feedback:empty{display:none}
@@ -559,5 +518,3 @@
   .target-details{margin-inline:36px}
  }
 }
-
-@media screen{.mobile-batch-count{display:none}@media(max-width:1000px){.mobile-batch-count{display:block;margin:0 0 12px;font-size:11px}}}

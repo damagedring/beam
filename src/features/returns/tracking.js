@@ -7,7 +7,6 @@ export function createReturnTracking({ $, document, getState, getIndex, workRece
 function drawOverviewTracking(rows){
  const values=returnTrackingDisplayValues(rows);
  $('overviewTracking').hidden=!getState().receipt||!values.length;
- $('overviewTrackingLabel').textContent=isEnglish()?'Return tracking':'반송장번호';
  $('overviewTrackingValues').replaceChildren(...values.map(value=>{const el=document.createElement('span');el.textContent=value;return el;}));
 }
 // A paired scanner sentinel is not part of a domestic numeric waybill.

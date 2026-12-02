@@ -38,11 +38,50 @@
 <div id="returnSheetRail">
 <div id="orderTabs" class="inspection-sheet-tabs" role="group" aria-label="오더 시트" data-ko-label="오더 시트" data-en-label="Order sheets"></div>
 <div id="returnSheetTools" role="group" aria-label="오더 시트 도구">
+<strong id="asnCoverage" class="beam-coverage-percent"></strong>
 <button type="button" class="order-sheet-action order-info-button" id="activeOrderInfo" data-order-info="" aria-expanded="false" aria-label="오더 검수 정보" aria-haspopup="dialog" aria-controls="orderInfoPopover">
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg>
 </button>
 <button id="receiptBarcode" type="button" aria-label="Order ID PDA 바코드" title="Order ID PDA 바코드" aria-haspopup="dialog" aria-controls="receiptBarcodeDialog" disabled>
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-barcode"/></svg>
+</button>
+</div>
+</div>
+<section id="orderCoverage" class="asn-coverage beam-coverage" aria-labelledby="orderCoverageTitle">
+<span id="orderCoverageTitle" class="beam-sr" data-ko="오더 전체 진행" data-en="Order progress">오더 전체 진행</span>
+<div class="beam-progress-track" id="returnProgressTrack">
+<progress id="asnProgressBar" class="beam-coverage-meter" max="100" value="0" aria-label="오더 전체 진행률" data-ko-label="오더 전체 진행률" data-en-label="Overall order progress"></progress>
+<div id="returnProgressMarkers" class="beam-progress-markers" role="group" aria-label="초과 스캔 지점" hidden></div>
+<div id="returnProgressNote" class="beam-progress-note" role="region" aria-label="초과 스캔 상세" tabindex="-1" hidden></div>
+</div>
+<span id="asnCoverageDetails" class="beam-sr"></span>
+</section>
+<div class="inspection-action-row">
+<div id="returnExceptionStack">
+<p id="returnMixHint" role="status" hidden></p>
+<div class="count-exceptions" role="group" aria-label="확인할 항목">
+<button class="metric discrepancy-trigger" id="missingDetails" type="button" aria-expanded="false" aria-controls="discrepancyPopover">
+<span>부족 수량</span>
+<span class="metric-quantity">
+<b id="missing">0</b>
+<span class="metric-unit">EA</span>
+</span>
+</button>
+<button class="metric discrepancy-trigger" id="excessDetails" type="button" aria-expanded="false" aria-controls="discrepancyPopover">
+<span>초과 수량</span>
+<span class="metric-quantity">
+<b id="excess">0</b>
+<span class="metric-unit">EA</span>
+</span>
+</button>
+<button class="metric discrepancy-trigger" id="outsideDetails" type="button" aria-expanded="false" aria-controls="discrepancyPopover">
+<span>미확인 바코드<small id="unverifiedScope" class="sheet-scope-note">
+</small>
+</span>
+<span class="metric-quantity">
+<b id="unregistered">0</b>
+<span class="metric-unit">EA</span>
+</span>
 </button>
 </div>
 </div>
@@ -62,18 +101,18 @@
 </span>
 <button id="newreceipt" class="header-target-lock" hidden type="button" aria-pressed="false">검수 대상 고정</button>
 <div id="currentAsnActions" role="group" aria-label="현재 ASN 검수 작업" hidden>
-<button id="confirmInspection" type="button" aria-describedby="confirmHint" disabled>검수 완료</button>
+<button id="productLabelTrigger" type="button" aria-haspopup="dialog" aria-controls="productLabelDialog" data-ko="라벨 출력" data-en="Print labels">라벨 출력</button>
 <button id="directReport" type="button" aria-haspopup="dialog" aria-controls="reportDialog" hidden>보고용 메시지</button>
 <button id="orderMixReview" type="button" aria-haspopup="dialog" aria-controls="allocationDialog" hidden>배정 검토</button>
+<button id="confirmInspection" type="button" aria-describedby="confirmHint" disabled>검수 완료</button>
 <button id="asnShare" type="button" title="PDF 저장" aria-label="현재 ASN PDF 저장" aria-haspopup="dialog" aria-controls="asnShareDialog">
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-share"/></svg>
 </button>
-<button id="productLabelTrigger" type="button" aria-haspopup="dialog" aria-controls="productLabelDialog" data-ko="미스캔 라벨" data-en="Unscanned labels">미스캔 라벨</button>
 <span id="confirmHint" role="status">
 </span>
 </div>
 </div>
-<button id="returnOriginalInspect" class="return-original-link" type="button" aria-haspopup="dialog" aria-controls="returnOriginalDialog" hidden>원주문 찾기</button>
+
 <span id="selectedExternalKey" class="asn-external-key">
 </span>
 </div>
@@ -85,15 +124,7 @@
 <span id="orderWorkspaceHint">
 </span>
 </div>
-</section>
-<section id="orderCoverage" class="asn-coverage beam-coverage" aria-labelledby="orderCoverageTitle">
-<div class="beam-coverage-head" aria-live="polite" aria-atomic="true"><span id="orderCoverageTitle" class="beam-coverage-title" data-ko="오더 전체 진행" data-en="Order progress">오더 전체 진행</span><strong id="asnCoverageQuantity" class="beam-coverage-quantity"></strong><strong id="asnCoverage" class="beam-coverage-percent"></strong></div>
-<div class="beam-progress-track" id="returnProgressTrack">
-<progress id="asnProgressBar" class="beam-coverage-meter" max="100" value="0" aria-label="오더 전체 진행률" data-ko-label="오더 전체 진행률" data-en-label="Overall order progress"></progress>
-<div id="returnProgressMarkers" class="beam-progress-markers" role="group" aria-label="초과 스캔 지점" hidden></div>
-<div id="returnProgressNote" class="beam-progress-note" role="region" aria-label="초과 스캔 상세" tabindex="-1" hidden></div>
 </div>
-<span id="asnCoverageDetails" class="beam-coverage-details"></span>
 </section>
 <div class="beam-inspect-identity">
 <div class="beam-inspect-party">
@@ -107,7 +138,7 @@
 <div id="receiptList" role="listbox" aria-label="ASN 목록" class="hidden">
 </div>
 <div id="overviewTracking" hidden>
-<span id="overviewTrackingLabel">반송장번호</span>
+<span id="overviewTrackingLabel">Tracking no.</span>
 <span id="overviewTrackingValues">
 </span>
 </div>
@@ -119,11 +150,7 @@
 <div id="beamTerminal" class="inspection-console">
 <div class="inspection-glass-head">
 <div class="beam-term-bar">
-<strong data-ko="검수 콘솔" data-en="INSPECTION CONSOLE">검수 콘솔</strong>
 <button id="mobileExpectedQuantities" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="mobileQuantityDialog" data-ko="예정 수량" data-en="Expected quantities">예정 수량</button>
-<span>
-<span data-ko="예정 수량" data-en="Expected quantities">예정 수량</span> <kbd>F2</kbd>
-</span>
 </div>
 <section class="work-overview" aria-label="검수 대상과 진행 현황">
 <div class="overview-context">
@@ -142,7 +169,7 @@
 </div>
 </div>
 <section class="scan">
-<label for="barcode">바코드 / SKU</label>
+<label for="barcode" class="beam-sr">바코드 / SKU</label>
 <form id="scanform">
 <svg class="beam-ui-icon beam-scan-prompt" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-prompt"/></svg>
 <svg class="beam-ui-icon beam-scan-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-scan"/></svg>
@@ -238,39 +265,7 @@
 </span>
 <span id="actual" hidden>0</span>
 <span id="expected" hidden>0</span>
-<button id="overviewDetailsToggle" type="button" aria-expanded="false" aria-controls="overviewExtra">검수 상세</button>
-<div id="overviewExtra">
-<p id="mobileBatchCount" class="mobile-batch-count">
-</p>
-<div id="returnExceptionStack">
-<p id="returnMixHint" role="status" hidden></p>
-<div class="count-exceptions" role="group" aria-label="확인할 항목">
-<button class="metric discrepancy-trigger" id="missingDetails" type="button" aria-expanded="false" aria-controls="discrepancyPopover">
-<span>부족 수량</span>
-<span class="metric-quantity">
-<b id="missing">0</b>
-<span class="metric-unit">EA</span>
-</span>
-</button>
-<button class="metric discrepancy-trigger" id="excessDetails" type="button" aria-expanded="false" aria-controls="discrepancyPopover">
-<span>초과 수량</span>
-<span class="metric-quantity">
-<b id="excess">0</b>
-<span class="metric-unit">EA</span>
-</span>
-</button>
-<button class="metric discrepancy-trigger" id="outsideDetails" type="button" aria-expanded="false" aria-controls="discrepancyPopover">
-<span>미확인 바코드<small id="unverifiedScope" class="sheet-scope-note">
-</small>
-</span>
-<span class="metric-quantity">
-<b id="unregistered">0</b>
-<span class="metric-unit">EA</span>
-</span>
-</button>
-</div>
-</div>
-</div>
+
 </div>
 <button class="overview-arrow" id="asnNext" type="button" aria-label="다음 ASN">
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-right"/></svg>

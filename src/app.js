@@ -170,7 +170,6 @@ function drawAsnProgress(){
  bar.value=readout.fill;
  bar.setAttribute('aria-valuetext',[qty.textContent,coverage.textContent,details.textContent].filter(Boolean).join(' · '));
  $('asnBatchCount').textContent=tr('현재 묶음')+' '+p.batch.toLocaleString()+' · '+tr('미배정 입력')+' '+p.unassigned.toLocaleString();
- $('mobileBatchCount').textContent=$('asnBatchCount').textContent;
 }
 
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -660,7 +659,6 @@ $('receiptToggle').onkeydown=e=>{
  else if(e.key==='Escape'){e.preventDefault();closeReceiptList();}
 };
 
-$('overviewDetailsToggle').onclick=()=>{const expanded=$('overviewExtra').classList.toggle('is-expanded');$('overviewDetailsToggle').setAttribute('aria-expanded',String(expanded));if(expanded)positionReturnMixHint();};
 if(typeof ResizeObserver==='function'){
  const repositionMixHint=new ResizeObserver(positionReturnMixHint);
  repositionMixHint.observe($('returnExceptionStack'));repositionMixHint.observe($('excessDetails'));

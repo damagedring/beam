@@ -19,9 +19,12 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
  const form=field.form,small=matchMedia('(max-width: 760px)');
  const section=document.createElement('section');
  section.className='beam-camera';
- section.innerHTML='<button class="beam-camera-toggle" type="button" aria-expanded="false"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span></span></button><div class="beam-camera-window" hidden><video autoplay muted playsinline disablepictureinpicture></video><span class="beam-camera-guide" aria-hidden="true"></span><span class="beam-camera-recorded" role="status"></span><button class="beam-camera-flip" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9a7 7 0 0 0-12-3L4 9m0-5v5h5m-4 6a7 7 0 0 0 12 3l3-3m0 5v-5h-5"/></svg></button><button class="beam-camera-close" type="button" hidden>×</button></div><p class="beam-camera-state" role="status" hidden></p>';
+ section.innerHTML='<button class="beam-camera-toggle" type="button" aria-expanded="false"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="beam-sr"></span></button><div class="beam-camera-window" hidden><video autoplay muted playsinline disablepictureinpicture></video><span class="beam-camera-guide" aria-hidden="true"></span><span class="beam-camera-recorded" role="status"></span><button class="beam-camera-flip" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9a7 7 0 0 0-12-3L4 9m0-5v5h5m-4 6a7 7 0 0 0 12 3l3-3m0 5v-5h-5"/></svg></button><button class="beam-camera-close" type="button" hidden>×</button></div><p class="beam-camera-state" role="status" hidden></p>';
  form.after(section);
  const toggle=section.querySelector('button'),label=toggle.lastElementChild,viewport=section.querySelector('.beam-camera-window');
+ const entry=document.createElement('div');entry.className='beam-scan-entry';
+ field.before(entry);entry.append(field,toggle);
+ const prompt=form.querySelector('.beam-scan-prompt');if(prompt)entry.append(prompt);
  const video=viewport.firstElementChild,recorded=viewport.querySelector('.beam-camera-recorded'),flip=viewport.querySelector('.beam-camera-flip'),close=viewport.lastElementChild,status=section.lastElementChild;
  viewport.id=field.id+'-camera-window';toggle.setAttribute('aria-controls',viewport.id);
  let session=null,errorLabel=null,spaceOwner=null;
@@ -30,6 +33,7 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
  function refresh(){
   const available=active();
   if(section.hidden===!!available)section.hidden=!available;
+  if(toggle.hidden===!!available)toggle.hidden=!available;
   if(session&&available!==session.scope)stop();
   toggle.setAttribute('aria-expanded',String(!!session));
   label.textContent=session?l('카메라 끄기','Turn off camera'):l('카메라 스캔','Scan with camera');

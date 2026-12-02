@@ -77,7 +77,7 @@
 /* Keep the v0.93 Korean UI face; differentiate operational data below. */
 .sheet-name,.quest-product,#lastScannedName,#confirmationText,#meta,.discrepancy-product>span{font-family:var(--font-reading)!important}
 .sheet-code,.sheet-qty,.sheet-time,.num,#lastScannedProgress,#normalTypes,#asnProgressCount,.quest-count,.last-scanned-codes{font-variant-numeric:tabular-nums;letter-spacing:0}
-#overviewStatus #asnBatchCount,#overviewExtra #mobileBatchCount,#orderWorkspaceHint:empty{display:none!important}
+#overviewStatus #asnBatchCount,#orderWorkspaceHint:empty{display:none!important}
 @media screen{
  /* The existing selection field becomes the selected sheet; siblings use the same field shell. */
  #orderWorkspace{width:100%;margin:0;padding:10px clamp(12px,3vw,40px);border-bottom:1px solid color-mix(in srgb,var(--muted) 22%,transparent);background:transparent}

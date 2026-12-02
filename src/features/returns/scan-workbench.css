@@ -1,18 +1,17 @@
 /* Returns scanner, last-readout, recent activity, and comparison workbench. */
 @layer beam-console {
  @media screen and (forced-colors:none) {
-  html[data-theme] #sheetWorkspace #beamTerminal :is(#scanbutton,#undo,#activityMinimize,#activityExpand,#reset,#asnPrevious,#asnNext,#overviewDetailsToggle){
-   background:var(--term-side)!important;color:var(--term-ink)!important;
+  html[data-theme] #sheetWorkspace #beamTerminal :is(#scanbutton,#undo,#activityMinimize,#activityExpand,#reset,#asnPrevious,#asnNext){
+   background:var(--term-side)!important;color:var(--console-control-ink,var(--term-ink))!important;
    border:0!important;border-radius:5px!important;box-shadow:none!important;
    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   }
   html[data-theme] #sheetWorkspace #beamTerminal #scanbutton:not(:disabled){
    background:var(--console-go)!important;color:var(--console-go-ink)!important;
   }
-  html[data-theme] #sheetWorkspace #beamTerminal :is(#undo,#activityMinimize,#activityExpand,#reset,#asnPrevious,#asnNext,#overviewDetailsToggle):hover{
+  html[data-theme] #sheetWorkspace #beamTerminal :is(#undo,#activityMinimize,#activityExpand,#reset,#asnPrevious,#asnNext):hover{
    background:var(--term-select)!important;
   }
-
  }
 }
 @layer beam-console {
@@ -229,19 +228,17 @@ html[data-theme="dark"] #undo:hover{background:#292929}
  #overviewStatus #asnProgress{display:flex;flex-direction:column;align-items:stretch;gap:var(--ui-space-1)}
  #overviewStatus .asn-numbers{text-align:left;display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--ui-space-2)}
  #overviewStatus .asn-numbers b{font-size:var(--ui-text-title);line-height:var(--ui-line)}
- #overviewStatus .asn-coverage{margin:0;gap:var(--ui-space-2)}
- #overviewStatus .asn-coverage span{font-size:var(--ui-text-meta)}
+
  #overviewStatus #confirmInspection{max-width:none;min-width:var(--ui-target);align-self:start;padding:var(--ui-space-2) var(--ui-space-3)}
- #overviewStatus #confirmHint{margin:0}
+
 }
 @media screen{
  #overviewStatus .receipt-entry #receipt{min-width:0;width:100%;min-height:var(--ui-target);height:auto;padding-inline:var(--ui-space-3);background:transparent;border-radius:var(--ui-space-2) 0 0 var(--ui-space-2)}
  #overviewStatus .asn-progress-row{align-items:start}
  #overviewStatus #asnProgress{display:flex;flex-direction:column;gap:var(--ui-space-2);min-width:0;padding:0;margin:0}
  #overviewStatus .asn-numbers{display:flex;flex-wrap:wrap;align-items:center;min-height:var(--ui-target);gap:var(--ui-space-2);text-align:start}
- #overviewStatus .asn-coverage{margin:0;gap:var(--ui-space-2);min-width:0}
  #overviewStatus #confirmInspection{align-self:start;min-height:var(--ui-target);margin:0}
- #overviewStatus #confirmHint{grid-column:1 / -1;margin:0}
+
 }
 @media screen{
  #overviewStatus{display:grid!important;grid-template-columns:var(--ui-target) minmax(0,1fr) var(--ui-target);gap:0;padding:0!important;border:0!important;background:transparent!important}
@@ -255,13 +252,12 @@ html[data-theme="dark"] #undo:hover{background:#292929}
  #overviewStatus .asn-numbers{grid-column:3;grid-row:1;min-height:44px;align-items:center;padding-top:8px}
  #overviewStatus .asn-numbers b{font-size:20px;font-weight:400}
  #overviewStatus #asnBatchCount{font-size:11px}
- #overviewStatus .asn-coverage{grid-column:3;grid-row:1;align-self:end;display:flex;align-items:center;gap:12px;margin-top:56px;min-width:0}
- #overviewStatus .asn-coverage progress{height:4px;min-width:0;flex:1;width:auto}
+
  #overviewStatus #asnCoverage{font-size:11px;white-space:normal}
- #overviewStatus #confirmHint{grid-column:3;grid-row:2;font-size:11px;margin:0}
+
  #overviewStatus #asnPosition{grid-column:4;grid-row:1;align-self:end;justify-self:center;font-size:12px;margin:0}
  #overviewStatus #confirmInspection{grid-column:4;grid-row:2;justify-self:stretch;min-width:84px;max-width:none;padding:12px;font-size:12px}
- #overviewStatus #directReport{grid-column:3 / 5;grid-row:3}
+
  #overviewStatus .count-summary{grid-column:2;grid-row:1;display:block!important;background:transparent!important;padding:8px 0 0!important;margin:0!important;border:0!important}
  #overviewStatus .normal-metric{display:flex;flex-direction:column;gap:10px;align-items:start;background:transparent!important;padding:0!important;border:0!important}
  #overviewStatus .normal-value{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:flex-start;width:auto}
@@ -269,12 +265,6 @@ html[data-theme="dark"] #undo:hover{background:#292929}
  #overviewStatus #normal{font-size:12px!important;font-weight:400!important;line-height:18px!important}
  #overviewStatus #normalTypes{font-size:13px}
  #overviewStatus .normal-metric span{font-size:12px}
- #overviewExtra{grid-column:1 / 3;grid-row:2 / 4;min-width:0}
- #overviewStatus .count-exceptions{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px;margin:0!important;border:0!important;padding:0!important}
- #overviewStatus .count-exceptions .metric{min-height:76px!important;padding:10px 12px!important;border:0!important;border-radius:8px;background:var(--surface-raised)!important;gap:10px!important;align-items:start}
- #overviewStatus .count-exceptions .metric b{font-size:18px!important;line-height:27px!important;font-weight:500!important}
- #overviewStatus .count-exceptions .metric[hidden]{display:none!important}
- #overviewDetailsToggle{display:none}
  #overviewStatus .overview-arrow{align-self:center;min-height:44px;padding:0}
  @media(max-width:1000px){
   #overviewStatus .overview-content{grid-template-columns:minmax(0,1fr) minmax(84px,auto);row-gap:20px;column-gap:12px}
@@ -286,12 +276,8 @@ html[data-theme="dark"] #undo:hover{background:#292929}
   #overviewStatus .count-summary{grid-column:1 / -1;grid-row:3;padding:0!important}
   #overviewStatus .normal-metric{flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
   #overviewStatus .normal-value{gap:12px;flex:1;justify-content:space-around}
-  #overviewStatus .asn-coverage{grid-column:1 / -1;grid-row:4;align-self:auto;margin:0;min-height:24px}
-  #overviewStatus #confirmHint{grid-column:1 / -1;grid-row:5}
-  #overviewStatus #directReport{grid-column:1 / -1;grid-row:6}
-  #overviewDetailsToggle{display:block;grid-column:1 / -1;grid-row:7;justify-self:start;font-size:12px;background:transparent}
-  #overviewExtra{grid-column:1 / -1;grid-row:8;display:none}
-  #overviewExtra.is-expanded{display:block}
+
+
   #overviewStatus #asnBatchCount{display:none}
   #overviewStatus .overview-arrow{align-self:start;margin-top:28px}
  }
@@ -361,7 +347,7 @@ html[data-theme="dark"] #undo:hover{background:#292929}
  #overviewStatus #lastScanned{grid-column:3;grid-row:1;align-self:start;margin:48px 0 38px}
  @media(max-width:1000px){
  #overviewStatus #lastScanned{grid-column:1 / -1;grid-row:3;margin:0}
- #overviewStatus .count-summary{grid-row:4}#overviewStatus .asn-coverage{grid-row:5}#overviewStatus #confirmHint{grid-row:6}#overviewStatus #directReport{grid-row:7}#overviewDetailsToggle{grid-row:8}#overviewExtra{grid-row:9}
+ #overviewStatus .count-summary{grid-row:4}
  }
 }
 @media screen{
@@ -371,14 +357,7 @@ html[data-theme="dark"] #undo:hover{background:#292929}
  #lastScannedProgress[data-phase="complete"]{color:var(--complete-ink)}
 #lastScannedProgress[data-phase="excess"]{color:var(--excess-ink)}
  @media(min-width:1001px){
-  #overviewExtra{grid-column:3;grid-row:2;display:block;min-width:0}
-  #overviewStatus .count-exceptions{display:flex!important;flex-wrap:wrap;gap:8px!important;justify-content:flex-start}
-  #overviewStatus .count-exceptions .metric{display:flex!important;flex-direction:row;align-items:center!important;gap:8px!important;min-height:36px!important;padding:7px 10px!important;border-radius:4px;font-size:10px;flex:0 1 auto;white-space:normal}
-  #overviewStatus .count-exceptions .metric[hidden]{display:none!important}
-  #overviewStatus .count-exceptions .metric b{font-size:14px!important;line-height:20px!important;font-weight:600!important}
-  #overviewStatus .count-exceptions .metric .metric-quantity{gap:3px;display:inline-flex;align-items:baseline}
-  #overviewStatus .count-exceptions .metric .metric-unit{font-size:9px}
-  #overviewStatus #confirmHint{grid-column:3;grid-row:3}
+
  }
 @media(max-width:640px){
   #lastScannedProgress{font-size:13px}
@@ -405,10 +384,8 @@ html[data-theme="dark"] #undo:hover{background:#292929}
  #overviewStatus #lastScanned{grid-column:1;grid-row:2}
  #overviewStatus #confirmInspection{grid-column:2;grid-row:2}
  #overviewStatus .count-summary{grid-row:3}
- #overviewStatus .asn-coverage{grid-row:4}
- #overviewStatus #confirmHint{grid-row:5}
- #overviewStatus #directReport{grid-row:6}
- #overviewDetailsToggle{grid-row:7}#overviewExtra{grid-row:8}
+
+
 }
 /* v1.10: verified totals belong directly beneath the ASN quantity summary. */
 @media screen and (min-width:1001px){
@@ -416,10 +393,9 @@ html[data-theme="dark"] #undo:hover{background:#292929}
  #overviewStatus .count-summary{grid-column:1 / 3;grid-row:2;align-self:start;padding:0!important}
  #overviewStatus .count-summary .normal-metric{gap:4px;min-width:0}
  #overviewStatus .count-summary .normal-value{justify-content:flex-start;gap:4px 14px;min-width:0}
- #overviewStatus .asn-coverage{grid-column:1 / 3;grid-row:3;margin:0;align-self:start;min-height:20px}
  #overviewStatus #lastScanned{grid-column:3;grid-row:1;margin:0;align-self:start}
- #overviewStatus #confirmHint{grid-column:3;grid-row:3}
- #overviewStatus #directReport{grid-column:3 / 5;grid-row:4}
+
+
 }
 @media screen and (max-width:1000px){
  #overviewStatus .count-summary{grid-column:1 / -1;grid-row:2}
@@ -451,14 +427,13 @@ html[data-theme="dark"] #undo:hover{background:#292929}
  #overviewStatus #lastScanned{grid-column:3;grid-row:1;align-self:start;margin:0}
  #overviewStatus .asn-numbers{grid-column:1 / 3;grid-row:2;padding:0;min-height:0}
  #overviewStatus #skuQuest{grid-column:1 / 3;grid-row:3}
- #overviewStatus .asn-coverage{grid-column:1 / 3;grid-row:4}
  @media(min-width:1201px){#overviewStatus .overview-content{grid-template-columns:minmax(220px,1.1fr) minmax(220px,1.1fr) minmax(240px,1.6fr) minmax(84px,auto)}}
  @media(max-width:1200px){
   #overviewStatus .overview-content{grid-template-columns:minmax(0,1fr) minmax(84px,auto)}
   #overviewStatus .scan{grid-column:1 / -1;grid-row:1}#overviewStatus #lastScanned{grid-column:1;grid-row:2}#overviewStatus #confirmInspection{grid-column:2;grid-row:2}
   #overviewStatus .asn-numbers{grid-column:1;grid-row:3}#overviewStatus #asnPosition{grid-column:2;grid-row:3}
-  #overviewStatus #skuQuest{grid-column:1 / -1;grid-row:4}#overviewStatus .asn-coverage{grid-column:1 / -1;grid-row:5}
-  #overviewStatus #confirmHint{grid-column:1 / -1;grid-row:6}#overviewStatus #directReport{grid-column:1 / -1;grid-row:7}#overviewDetailsToggle{grid-column:1 / -1;grid-row:8}#overviewExtra{grid-column:1 / -1;grid-row:9}
+  #overviewStatus #skuQuest{grid-column:1 / -1;grid-row:4}
+
  }
  /* Two functional panels, using the v0.93 neutral surfaces and restrained density. */
  .inspection-workbench{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
@@ -496,7 +471,7 @@ html[data-theme="dark"] #undo:hover{background:#292929}
 #overviewStatus #skuQuest>summary .normal-value{align-items:center;gap:12px;line-height:1.4}
 #overviewStatus #skuQuest>summary .normal-total{align-items:center;font-size:11px;line-height:1.4}
 #overviewStatus #skuQuest>summary #normalTypes{font-size:12px;line-height:1.4}
-#overviewStatus .asn-coverage{margin-top:0;align-self:start}
+
 #overviewStatus .asn-numbers b{font-size:16px;line-height:1.4}
 @media(max-width:600px){
 #overviewStatus #skuQuest>summary{gap:8px}
@@ -511,14 +486,12 @@ html:not([data-theme="dark"]) .inspection-workbench :is(.scan-activity-head,#res
 html:not([data-theme="dark"]) .inspection-workbench #results tbody tr:nth-child(even){background:#f6f8fa}
 }
 #overviewStatus .overview-content{row-gap:16px;grid-template-rows:auto auto auto}
-#overviewStatus .asn-coverage{grid-column:1 / 3;grid-row:2;margin:0}
-#overviewStatus #confirmHint{grid-column:3;grid-row:2}
-#overviewStatus #directReport{grid-column:3 / 5;grid-row:3}
-#overviewDetailsToggle{grid-row:3}
-#overviewExtra{grid-column:1 / -1;grid-row:3}
+
+
+
 @media(min-width:1201px){#overviewStatus #confirmInspection{grid-column:4;grid-row:1;align-self:start}#overviewStatus #asnPosition{grid-column:4;grid-row:2}}
 #lastScannedName{font-size:22px;font-weight:800;line-height:1.35;white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%}
-@media(max-width:1200px){#overviewStatus .asn-coverage{grid-column:1 / -1;grid-row:3}#overviewStatus #asnPosition{grid-column:2;grid-row:2;align-self:end}#overviewStatus #confirmHint{grid-column:1 / -1;grid-row:4}#overviewStatus #directReport{grid-column:1 / -1;grid-row:5}#overviewDetailsToggle{grid-row:5}#overviewExtra{grid-row:6}}
+@media(max-width:1200px){#overviewStatus #asnPosition{grid-column:2;grid-row:2;align-self:end}}
 @media(max-width:700px){
 #lastScannedName{font-size:19px;line-height:1.4}
 }

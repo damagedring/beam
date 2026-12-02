@@ -168,7 +168,8 @@ test('reference-imported Cry Later links the right repeat-customer order by phon
   await expect(page.locator('#returnOriginalDialog')).not.toContainText('555-0101');
   await page.locator('#returnOriginalClose').click();
   await page.getByRole('button', { name: '선택한 주문 검수 시작' }).click();
-  await expect(page.locator('#returnOriginalInspect')).toHaveText('원주문 CL-OC-0070');
+  await page.locator('#receiptToggle').click();
+  await expect(page.locator('#returnOriginalFolder')).toHaveText('원주문 CL-OC-0070');
 });
 
 test('explicit Settings reconnect accepts new case mapping while retaining Outbound scans', async ({ beam: page }) => {
@@ -492,15 +493,18 @@ for(const automatic of [false,true])test(automatic?'single original order links 
   await expect(dialog).not.toContainText('Fictional Customer');
   await page.locator('#returnOriginalClose').click();
   await page.locator('#beamStart').click();
-  await expect(page.locator('#returnOriginalInspect')).toHaveText(partial);
+  await page.locator('#receiptToggle').click();
+  await expect(page.locator('#returnOriginalFolder')).toHaveText(partial);
+  await page.locator('#beamFolderReceiptClose').click();
   await page.locator('#receiptBarcode').click();
   await expect(page.locator('#returnOriginalBarcode')).toHaveText(partial);
   await page.locator('#returnOriginalBarcode').click();
   await dialog.getByRole('button',{name:'연결 해제',exact:true}).click();
   await expect(page.locator('#returnOriginalBarcode')).toHaveText('원주문 찾기');
   await page.locator('#receiptBarcodeClose').click();
-  await expect(page.locator('#returnOriginalInspect')).toHaveText('원주문 찾기');
-  await page.locator('#returnOriginalInspect').click();
+  await page.locator('#receiptToggle').click();
+  await expect(page.locator('#returnOriginalFolder')).toHaveText('원주문 찾기');
+  await page.locator('#returnOriginalFolder').click();
   await expect(results.locator('li')).toHaveCount(1);
   await expect(dialog.getByRole('button',{name:'원주문 연결: OUT-F1',exact:true})).toBeVisible();
   return;
@@ -520,7 +524,9 @@ for(const automatic of [false,true])test(automatic?'single original order links 
  await dialog.getByRole('button',{name:'원주문 연결: OUT-F1',exact:true}).click();
  await expect(page.locator('#returnOriginalSearch')).toHaveText('원주문 OUT-F1');
  await page.locator('#beamStart').click();
- await expect(page.locator('#returnOriginalInspect')).toHaveText('원주문 OUT-F1');
+ await page.locator('#receiptToggle').click();
+ await expect(page.locator('#returnOriginalFolder')).toHaveText('원주문 OUT-F1');
+ await page.locator('#beamFolderReceiptClose').click();
  await page.locator('#receiptBarcode').click();
  await expect(page.locator('#returnOriginalBarcode')).toHaveText('원주문 OUT-F1');
  await page.locator('#returnOriginalBarcode').click();

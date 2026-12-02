@@ -115,12 +115,12 @@ function drawOrderWorkspace(){
  $('orderWorkspaceHint').textContent='';
  const heading=$('beamWorkName'),partyRow=known.get(getState().receipt)?.[0],partyEntry=getState().receipt?uiIndex().orderSearch.get(getState().receipt):null;
  const party=isB2C()?partyEntry?.names?.join(' / ')||partyRow?.seller:partyRow?.seller||partyRow?.company||getState().store;
- heading.textContent=party||'';heading.hidden=!getState().receipt||!party;
+ heading.textContent=party||(getState().receipt?receiptDisplay(getState().receipt)||getState().receipt:'');heading.hidden=!getState().receipt;
  const launcher=$('receiptToggle'),canBrowseStore=!isB2C()&&!!asnStoreKey(getState().receipt);
- const label=canBrowseStore?beamL('매장 영수증 보기','View store receipts'):beamL('ASN 목록','ASN list');
+ const label=canBrowseStore?beamL('매장 영수증 보기','View store receipts'):beamL('주문 정보 보기','View order information');
  launcher.hidden=heading.hidden;launcher.title=label;launcher.setAttribute('aria-label',label);
- launcher.setAttribute('aria-haspopup',canBrowseStore?'dialog':'listbox');launcher.setAttribute('aria-controls',canBrowseStore?'beamFolderReceiptDialog':'receiptList');
- if(canBrowseStore)launcher.removeAttribute('aria-expanded');else launcher.setAttribute('aria-expanded','false');
+ launcher.setAttribute('aria-haspopup','dialog');launcher.setAttribute('aria-controls','beamFolderReceiptDialog');
+ launcher.removeAttribute('aria-expanded');
  const active=$('activeOrderSheet');active.dataset.orderPeek=getState().receipt;
  const info=$('activeOrderInfo');info.dataset.orderInfo=getState().receipt;info.disabled=!getState().receipt;
  info.setAttribute('aria-label',(receiptDisplay(getState().receipt)||getState().receipt||'')+' · '+(getLanguage()==='en'?'Order inspection info':'오더 검수 정보'));

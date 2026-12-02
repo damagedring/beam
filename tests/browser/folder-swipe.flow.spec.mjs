@@ -130,7 +130,7 @@ test.describe('UX-24 phone folder reel', () => {
     await dialog.locator('#beamFolderReceiptNext').tap();
     await expect(title).toHaveText('EX-B');
     await expect(dialog.locator('#beamFolderReceiptMeta')).toContainText('0200-2345-6789');
-    await expect(dialog.locator('#returnOriginalFolder')).toBeHidden();
+    await expect(dialog.locator('#returnOriginalFolder')).toHaveAttribute('data-return-receipt','IN-B');
     await touchReel(page,dialog.locator('#beamFolderReceiptScroll'),-90,2);
     await expect(title).toHaveText('EX-A');
     await dialog.getByRole('button',{name:'닫기'}).press('Enter');

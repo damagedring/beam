@@ -42,7 +42,7 @@ test('inline camera decodes a real Code 128 image on the current outbound carton
   await mockCamera(page, '0001234567890');
   await loadCartons(page, 'Outbound');
   await chooseOutboundCarton(page, 'OUT-1', 'BOX-1');
-  const region = page.locator('#cartonScanForm + .beam-camera'),scan = region.locator('.beam-camera-toggle');
+  const region = page.locator('#cartonScanForm + .beam-camera'),scan = page.getByRole('button',{name:'카메라 스캔',exact:true});
   await expect(region.locator('video')).toBeHidden();
   expect(await page.evaluate(() => window.cameraMock.calls)).toHaveLength(0);
   await scan.click();
@@ -77,7 +77,7 @@ test('Returns permission denial keeps the manual path available', async ({ beam:
   await mockCamera(page, '0012345678901', true);
   await openReturns(page);
   const region=page.locator('#scanform + .beam-camera');
-  await region.locator('.beam-camera-toggle').click();
+  await page.getByRole('button',{name:'카메라 스캔',exact:true}).click();
   await expect(region.getByRole('status')).toContainText('카메라 권한이 필요해요');
   await expect(region.locator('video')).toBeHidden();
   await enterScan(page.locator('#barcode'), '0012345678901');
@@ -88,7 +88,7 @@ test('Returns reads a Code 128 inline and stops its camera when the user leaves'
   await mockCamera(page, '0012345678901');
   await openReturns(page);
   const region=page.locator('#scanform + .beam-camera');
-  await region.locator('.beam-camera-toggle').click();
+  await page.getByRole('button',{name:'카메라 스캔',exact:true}).click();
   await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 1 / 전체 예정 3');
   await expect(region.locator('video')).toBeVisible();
   await page.locator('#beamBack').click();
@@ -102,7 +102,7 @@ test('camera switch releases the rear stream and keeps the held-label gate', asy
   await chooseOutboundCarton(page, 'OUT-1', 'BOX-1');
   const region = page.locator('#cartonScanForm + .beam-camera');
   await page.evaluate(() => localStorage.setItem('beam.scanSound', 'off'));
-  await region.locator('.beam-camera-toggle').click();
+  await page.getByRole('button',{name:'카메라 스캔',exact:true}).click();
   await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 3');
   await region.getByRole('button', {name:'전면 카메라로 전환'}).click();
   await expect(region.getByRole('button', {name:'후면 카메라로 전환'})).toBeVisible();
@@ -125,12 +125,12 @@ test('mobile Outbound puts scanning first, aligns the inline camera once, and re
   const camera=page.locator('#cartonScanForm + .beam-camera');
   await expect(page.locator('#cartonCurrent')).toHaveText('BOX-1');
   await expect(page.locator('#cartonScan')).toBeInViewport();
-  await expect(camera.locator('.beam-camera-toggle')).toBeInViewport();
+  await expect(page.getByRole('button',{name:'카메라 스캔',exact:true})).toBeInViewport();
   expect((await form.boundingBox()).y).toBeLessThan((await coverage.boundingBox()).y);
   expect((await coverage.boundingBox()).y).toBeLessThan((await tools.boundingBox()).y);
   await expect(page.locator('#cartonHistoryPanel')).not.toHaveAttribute('open', '');
   if(process.env.BEAM_CAMERA_CAPTURE)await page.screenshot({path:process.env.BEAM_CAMERA_CAPTURE+'-closed.png'});
-  await camera.locator('.beam-camera-toggle').click();
+  await page.getByRole('button',{name:'카메라 스캔',exact:true}).click();
   await expect(camera.locator('.beam-camera-close')).toBeVisible();
   const frame=await camera.locator('.beam-camera-window').boundingBox();
   expect(frame.y).toBeGreaterThanOrEqual(0);

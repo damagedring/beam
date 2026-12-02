@@ -52,8 +52,6 @@
  .inspection-workbench .empty{padding:36px 20px;background:transparent;color:var(--tui-dim)}
  .inspection-workbench .data-pager{border-top:1px dashed var(--tui-edge);background:var(--tui-head)}
  .inspection-workbench .data-pager button{border-radius:0;background:transparent;border:1px solid var(--tui-edge)}
- #overviewStatus .count-exceptions{display:flex!important;flex-wrap:wrap;gap:8px!important}
- #overviewStatus .count-exceptions .metric{flex:0 1 auto;min-width:108px}
  @media(max-width:1100px){.inspection-workbench{grid-template-columns:1fr;gap:22px}.inspection-workbench :is(#scanActivityViewport,#results .tablewrap){max-height:380px}}
 @media(max-width:600px){
 .inspection-workbench :is(.scan-activity-head,#results>summary){min-height:40px!important;margin-top:-15px!important}
@@ -125,7 +123,6 @@
  #overviewStatus #asnPosition{justify-self:end;white-space:nowrap;align-self:center}
  @media(max-width:1200px){
   #overviewStatus #scanReadout{grid-column:1 / -1;grid-row:2}
-  #overviewStatus .asn-coverage{grid-column:1;grid-row:3}
   #overviewStatus #asnPosition{grid-column:2;grid-row:3}
  }
  @media(max-width:640px){
@@ -253,9 +250,9 @@
  }
 }
 @media screen {
- #sheetWorkspace #overviewStatus .count-exceptions :is(#missingDetails:has(#missing:not(.quiet)),#outsideDetails:has(#unregistered:not(.quiet))){background:var(--warning-bg)!important;color:var(--warning-ink)!important}
- #sheetWorkspace #overviewStatus .count-exceptions #excessDetails:has(#excess:not(.quiet)){background:var(--excess-bg)!important;color:var(--excess-ink)!important}
- #sheetWorkspace #overviewStatus .count-exceptions button :is(b,.metric-unit){color:inherit!important}
+ #sheetWorkspace .inspection-action-row .count-exceptions :is(#missingDetails:has(#missing:not(.quiet)),#outsideDetails:has(#unregistered:not(.quiet))){background:var(--warning-bg)!important;color:var(--warning-ink)!important}
+ #sheetWorkspace .inspection-action-row .count-exceptions #excessDetails:has(#excess:not(.quiet)){background:var(--excess-bg)!important;color:var(--excess-ink)!important}
+ #sheetWorkspace .inspection-action-row .count-exceptions button :is(b,.metric-unit){color:inherit!important}
  #sheetWorkspace #overviewStatus{border:0!important;background:var(--beam-canvas)!important;box-shadow:none!important;border-radius:0!important}
  #sheetWorkspace #overviewStatus .overview-content{row-gap:14px}
  #sheetWorkspace #scanform{position:relative}
@@ -294,10 +291,10 @@
  html[data-theme] :is(#scanActivitySection .compact-activity,.activity-sheet) tr[data-status="예정 외"] :is(.status-symbol,.sheet-status){
   background:var(--lemon-alert)!important;color:var(--alert-ink)!important;
  }
- html[data-theme] #sheetWorkspace #overviewStatus #outsideDetails:has(#unregistered:not(.quiet)){
+ html[data-theme] #sheetWorkspace .inspection-action-row #outsideDetails:has(#unregistered:not(.quiet)){
   background:var(--lemon-alert)!important;color:var(--alert-ink)!important;
  }
- html[data-theme] #sheetWorkspace #overviewStatus .count-exceptions
+ html[data-theme] #sheetWorkspace .inspection-action-row .count-exceptions
  :is(#missingDetails:has(#missing:not(.quiet)),#excessDetails:has(#excess:not(.quiet)),#outsideDetails:has(#unregistered:not(.quiet)))
  :is(span,b){color:inherit!important}
  html[data-theme] #sheetWorkspace #overviewStatus .scan{

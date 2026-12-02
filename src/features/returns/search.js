@@ -189,7 +189,7 @@ function beamDrawFolderReceipt(group,at){
  const id=group.ids[at],raw=rawRows(id),sheet=beamFolderItems(raw);
  beamLongReceipt={group,at,items:sheet.items,next:0};
  const preview=group.source==='inspection',meta=$('beamFolderReceiptMeta');
- PhoneOrderUI.launchAt('returnOriginalFolder',preview?'':id);
+ PhoneOrderUI.launchAt('returnOriginalFolder',id);
  meta.hidden=!preview;
  if(preview){
   const tracking=returnTrackingDisplayValues(raw);
@@ -219,11 +219,12 @@ function beamOpenWorkStoreReceipts(){
  if(trigger.getAttribute('aria-haspopup')!=='dialog')return false;
  if(isImportBusy()||!navigation.isInspection()||$('beamFolderReceiptDialog').open)return true;
  const id=getState().receipt,key=asnStoreKey(id),{ix,positions}=beamIndex();
- if(!key||!ix.modeSets.b2b.has(id))return true;
- const ids=(ix.core.storeReceipts.get(key)||[]).filter(order=>ix.modeSets.b2b.has(order))
-  .sort((a,b)=>positions.b2b.get(a)-positions.b2b.get(b));
- const at=ids.indexOf(id);if(at<0)return true;
- beamDrawFolderReceipt({ids,mode:'b2b',source:'inspection'},at);
+ if(!id)return true;
+ const mode=beam.mode;
+ const store=mode==='b2b'&&key?(ix.core.storeReceipts.get(key)||[]).filter(order=>ix.modeSets.b2b.has(order))
+  .sort((a,b)=>positions.b2b.get(a)-positions.b2b.get(b)):[];
+ const ids=store.includes(id)?store:[id];
+ beamDrawFolderReceipt({ids,mode,source:'inspection'},ids.indexOf(id));
  openUtilityDialog('beamFolderReceiptDialog','receiptToggle','beamFolderReceiptClose');
  return true;
 }
