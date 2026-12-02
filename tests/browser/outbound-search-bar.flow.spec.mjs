@@ -7,6 +7,8 @@ test('UX-18 Outbound search keeps both controls in one row and never places cart
  const icon=page.locator('#cartonSearchForm .carton-search-icon'),center=page.locator('.outbound-reel-card[data-center=true]');
  const join=page.locator('#cartonSearchForm .beam-search-join');
  await expect(join).toHaveCSS('pointer-events','none');
+ await query.focus();
+ await expect(query).toHaveCSS('outline-style','none');
  const host=page.locator('#outboundReceiptHost'), dialog=host.locator('.outbound-ticket-dialog');
  for(const width of [320,390,1200]){
   await page.setViewportSize({width,height:850});
