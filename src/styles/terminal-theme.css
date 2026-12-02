@@ -269,9 +269,6 @@ body>header{padding-inline:9px!important;gap:4px!important}
 }
 @media screen and (max-width:650px){
  body>header>.toolbar{gap:3px!important}
- body>header .header-availability #availabilityToggle{gap:3px!important;font-size:10px!important;padding-inline:4px!important}
- body>header #theme{width:27px!important;min-width:27px!important;padding-inline:0!important}
- body>header #fileMenuButton{width:29px!important;min-width:29px!important;padding-inline:0!important}
 }
 @media screen and (max-width:355px){
 }

@@ -44,3 +44,38 @@ test('Returns uses the same navigation and bilingual order, while narrow Invento
   await expect(nav.locator('small:visible')).toHaveCount(0);
   await expect(nav.locator('#beamWorkStatus')).toContainText('Inventory');
 });
+
+test.describe('circular mobile header controls', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('Location, theme and Settings retain their actions and 44 px targets', async ({beam: page}) => {
+    await openCartons(page, 'Inventory');
+    const location = page.getByRole('switch', {name: 'Location'});
+    const theme = page.locator('#theme');
+    const settings = page.getByRole('button', {name: 'Settings', exact: true});
+    for (const width of [320, 390]) {
+      await page.setViewportSize({width,height:844});
+      for (const control of [location, theme, settings]) {
+        expect(await control.boundingBox()).toMatchObject({width:44,height:44});
+        await expect(control).toHaveCSS('border-top-left-radius','50%');
+      }
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    }
+    const nav = await page.locator('#beamWorkNav').boundingBox();
+    expect(Math.abs((await theme.boundingBox()).y-nav.y)).toBeLessThan(1);
+    if (await location.getAttribute('aria-checked') === 'true') await location.tap();
+    await expect(location.locator('.loc-eye-open')).toHaveCSS('display','none');
+    await location.tap();
+    await expect(location).toHaveAttribute('aria-checked','true');
+    await expect(location).toHaveCSS('background-color','rgb(25, 25, 25)');
+    await expect(location.locator('.loc-eye-closed')).toHaveCSS('display','none');
+    await theme.tap();
+    await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+    await expect(theme.locator('.beam-theme-night')).toHaveCSS('display','none');
+    await expect(location).toHaveCSS('background-color','rgb(238, 238, 238)');
+    await settings.tap();
+    await expect(page.locator('#fileMenuPanel')).toBeVisible();
+    await expect(settings).toHaveAttribute('aria-expanded','true');
+    await settings.press('Escape');
+    await expect(page.locator('#fileMenuPanel')).toBeHidden();
+  });
+});

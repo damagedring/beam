@@ -84,3 +84,5 @@ Outbound carton and Inventory completion records stay in the current browser for
 ### Workspace navigation
 
 The header symbol opens Home. In an inspection, the adjacent work label with a chevron returns to that work’s search without clearing the query or saved scans. On search it is a label, not a button. Work names are English with a Korean subtitle in Korean mode. The work sidebar is opened from Settings → Work list.
+
+Location, theme and Settings keep independent 44 px circular controls. The Location eye and fill convey on/off together; theme shows the available light/dark action.
