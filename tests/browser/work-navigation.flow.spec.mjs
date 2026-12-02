@@ -57,6 +57,7 @@ test.describe('circular mobile header controls', () => {
     for (const width of [320, 390]) {
       await page.setViewportSize({width,height:844});
       for (const control of [location, theme, settings]) {
+        await expect(control).toHaveCSS('border-top-color','rgba(0, 0, 0, 0)');
         expect(await control.boundingBox()).toMatchObject({width:44,height:44});
         await expect(control).toHaveCSS('border-top-left-radius','50%');
       }
@@ -72,6 +73,7 @@ test.describe('circular mobile header controls', () => {
     await expect(location.locator('.loc-eye-closed')).toHaveCSS('display','none');
     await theme.tap();
     await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+    for (const control of [location, theme, settings]) await expect(control).toHaveCSS('border-top-color','rgba(0, 0, 0, 0)');
     await expect(theme.locator('.beam-theme-night')).toHaveCSS('display','none');
     await expect(location).toHaveCSS('background-color','rgb(238, 238, 238)');
     await settings.tap();

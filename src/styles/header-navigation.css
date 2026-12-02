@@ -45,11 +45,11 @@
 
 @layer beam-work-navigation {
  @media screen {
-  html[data-theme] body>header>.toolbar{--utility-fill:#f6f6f4;--utility-rule:#deded9;--utility-ink:#191919;--utility-on:#191919;--utility-on-ink:#fff;gap:4px!important}
-  html[data-theme=dark] body>header>.toolbar{--utility-fill:#2b2b2a;--utility-rule:#4a4a47;--utility-ink:#f4f4f4;--utility-on:#eee;--utility-on-ink:#191919}
+  html[data-theme] body>header>.toolbar{--utility-fill:#f6f6f4;--utility-ink:#191919;--utility-on:#191919;--utility-on-ink:#fff;gap:4px!important}
+  html[data-theme=dark] body>header>.toolbar{--utility-fill:#2b2b2a;--utility-ink:#f4f4f4;--utility-on:#eee;--utility-on-ink:#191919}
   html[data-theme] body>header>.toolbar :is(#availabilityToggle,#theme,#fileMenuButton):not([hidden]){
    all:unset!important;box-sizing:border-box!important;display:grid!important;place-items:center!important;cursor:pointer!important;
-   inline-size:44px!important;block-size:44px!important;border:1px solid var(--utility-rule)!important;border-radius:50%!important;
+   inline-size:44px!important;block-size:44px!important;border:1px solid var(--utility-rule,transparent)!important;border-radius:50%!important;
    color:var(--utility-ink)!important;background:var(--utility-fill)!important;touch-action:manipulation!important
   }
   html[data-theme] body>header>.toolbar #fileMenu{margin-inline:0}
@@ -57,7 +57,7 @@
   html[data-theme] body>header>.toolbar :is(#availabilityToggle,#theme,#fileMenuButton)::after{display:none!important}
   html[data-theme] body>header>.toolbar :is(#availabilityToggle,#theme,#fileMenuButton)>.beam-ui-icon{width:20px;height:20px;color:inherit!important;filter:none!important}
   html[data-theme] body>header>.toolbar :is(#availabilityToggle[aria-checked=true],#fileMenuButton[aria-expanded=true]):not([hidden]){
-   color:var(--utility-on-ink)!important;background:var(--utility-on)!important;border-color:var(--utility-on)!important
+   color:var(--utility-on-ink)!important;background:var(--utility-on)!important
   }
   html[data-theme] body>header>.toolbar :is(#availabilityToggle,#theme,#fileMenuButton):focus-visible{outline:2px solid var(--utility-ink)!important;outline-offset:2px!important}
   html[data-theme] body>header>.toolbar :is(#availabilityToggle,#theme,#fileMenuButton):active:not([hidden]){opacity:.72!important}
