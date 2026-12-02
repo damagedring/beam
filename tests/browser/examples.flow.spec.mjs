@@ -401,6 +401,12 @@ test('Returns Location switch gates picking locations in the detail and comparis
   await expect(tile.locator('.picking-loc').first()).toBeVisible();
   await expect(putaway.locator('#putawayLabel')).toHaveText('Suggested Location');
   const heading=page.locator('#lastScanned .last-scanned-label');
+  await expect(heading).toHaveText('Last Scanned');
+  const brand=page.locator('#lastScannedBrand');
+  await expect(brand).toBeVisible();
+  const [caption, badge]=await Promise.all([heading.boundingBox(),brand.boundingBox()]);
+  expect(badge.x).toBeGreaterThan(caption.x+caption.width);
+  expect(Math.abs(caption.y+caption.height/2-badge.y-badge.height/2)).toBeLessThan(2);
   const [a,b]=await Promise.all([heading.boundingBox(),putaway.locator('.putaway-label').boundingBox()]);
   expect(Math.abs(a.y-b.y)).toBeLessThan(4);
   await expect(tile).toHaveCSS('background-color','rgb(21, 21, 21)');
@@ -431,7 +437,7 @@ test('unloaded Returns location data keeps the English heading and note aligned'
   await expect(note).toHaveText('위치 자료를 불러오세요');
   for(const width of [1440,390]){
     await page.setViewportSize({width,height:860});
-    const [label,empty,recent]=await Promise.all([title.boundingBox(),note.boundingBox(),page.locator('.last-scanned-label').boundingBox()]);
+    const [label,empty,recent]=await Promise.all([title.boundingBox(),note.boundingBox(),page.locator('#lastScanned .last-scanned-label').boundingBox()]);
     expect(Math.abs(label.x-empty.x)).toBeLessThan(2);
     expect(label.y+label.height).toBeLessThanOrEqual(empty.y);
     if(width>760)expect(Math.abs(label.y-recent.y)).toBeLessThan(3);

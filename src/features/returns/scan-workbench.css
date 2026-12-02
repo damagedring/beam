@@ -338,7 +338,7 @@ html[data-theme="dark"] #undo:hover{background:#292929}
 @media screen{
  #asnProgress .last-scanned{margin:12px 0 16px;min-width:0;text-align:left;display:block}
  #asnProgress .last-scanned[hidden]{display:none}
- .last-scanned-label{display:block;font-size:10px;letter-spacing:.04em;color:var(--muted);margin-bottom:5px}
+ .last-scanned-heading{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;margin-block-end:4px;min-inline-size:0}
  #lastScannedName{display:block;font-size:16px;line-height:1.4;font-weight:550;overflow-wrap:anywhere;color:var(--ink)}
 @media(max-width:700px){
 #lastScannedName{font-size:14px}

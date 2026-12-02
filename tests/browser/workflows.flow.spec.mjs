@@ -52,6 +52,7 @@ test('UX-17/18/19/21/22 Outbound tracks each carton and uses mapped identity for
   await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 3');
   await expect(page.locator('#cartonHistory [data-result]')).toHaveCount(1);
   await expect(page.locator('#cartonLastBrand')).toHaveText('ACME');
+  await expect(page.locator('#cartonLastItem .last-scanned-heading')).toHaveText(/Last Scanned\s*ACME/);
   await expect(page.locator('#cartonLast')).toHaveText('Field jacket');
   await page.locator('#cartonLabelTrigger').click();
   await expect(page.locator('#productLabelDialog')).toBeVisible();

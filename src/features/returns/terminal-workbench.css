@@ -4,7 +4,7 @@
  #beamTerminal #overviewStatus .receipt-title{display:none}
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .scan{grid-column:1;grid-row:1;width:100%;min-width:0;max-width:none;margin:0;padding:0!important;background:transparent!important;border-radius:0}
  html[data-theme] #sheetWorkspace #beamTerminal .scan>label,
- #beamTerminal :is(.last-scanned-label,.putaway-label){margin:0 0 5px;padding:0;color:var(--term-dim);font:650 11px/1.3 var(--font-terminal)}
+ #beamTerminal :is(.last-scanned-label,.putaway-label){margin:0;padding:0;color:var(--term-dim);font:650 11px/1.3 var(--font-terminal)}
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .scan #scanform{grid-template-columns:minmax(0,1fr) 44px 37px;gap:3px}
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .scan #barcode{
   background:var(--term-field)!important;color:var(--term-ink);border:1px solid var(--term-edge)!important;border-radius:0!important;
