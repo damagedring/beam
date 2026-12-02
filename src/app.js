@@ -366,7 +366,7 @@ function drawTargetLock(){
  button.hidden=!locked&&!(state.receipt&&state.assignment==='자동 연결'&&!state.store?.trim()&&!state.storeSelection);button.disabled=!state.receipt;button.setAttribute('aria-pressed',String(locked));
  button.textContent=tr(locked?'고정 해제':'검수 대상 고정');
  button.setAttribute('title',tr(locked?'고정을 해제해도 기존 ASN과 입력 기록은 유지됩니다.':'선택한 ASN을 고정합니다. 다른 상품도 이 ASN의 검수로 기록됩니다.'));
- $('receiptToggle').disabled=locked;$('receipt').disabled=locked;$('store').disabled=locked;
+ $('receiptToggle').disabled=locked&&$('receiptToggle').getAttribute('aria-haspopup')!=='dialog';$('receipt').disabled=locked;$('store').disabled=locked;
  if(locked){closeReceiptList();closeStoreList();}
 }
 $('newreceipt').onclick=()=>{
@@ -528,7 +528,7 @@ let theme='light';try{const pref=localStorage.getItem('returns-app-theme');theme
 function applyTheme(value){theme=value;document.documentElement?.setAttribute('data-theme',theme);$('theme').ariaPressed=String(theme==='dark');$('theme').setAttribute?.('aria-label',tr(theme==='dark'?'라이트 모드로 전환':'다크 모드로 전환'));$('theme').setAttribute?.('title',tr(theme==='dark'?'라이트 모드로 전환':'다크 모드로 전환'));try{localStorage.setItem('returns-app-theme',theme);}catch{}}
 $('theme').onclick=()=>applyTheme(theme==='dark'?'light':'dark');applyTheme(theme);
 
-function switchLanguage(nextLanguage){const asnDraft=$('receipt').value;closeStoreList();language=nextLanguage==='en'?'en':'ko';try{localStorage.setItem('returns-app-language',language);}catch{}localizeStatic();refreshUI();draw();if(asnDraft!==receiptDisplay(state.receipt)){$('receipt').value=asnDraft;renderReceiptList();}applyTheme(theme);updateLanguageToggle();labelReceiptToggle();MappingUI.refresh();browserRecovery?.refresh();cartonWorkspace.refresh();}$('language').onclick=()=>switchLanguage(language==='ko'?'en':'ko');$('language').onchange=()=>switchLanguage($('language').value);function updateLanguageToggle(){$('beamLanguageLabel').textContent=language==='ko'?'한국어':'English';const label=language==='ko'?'현재 한국어 · 영어로 변경':'Currently English · Switch to Korean';$('language').setAttribute('aria-label',label);$('language').setAttribute('title',label);$('language').value=language;}localizeStatic();draw();updateLanguageToggle();
+function switchLanguage(nextLanguage){const asnDraft=$('receipt').value;closeStoreList();language=nextLanguage==='en'?'en':'ko';try{localStorage.setItem('returns-app-language',language);}catch{}localizeStatic();refreshUI();draw();if(asnDraft!==receiptDisplay(state.receipt)){$('receipt').value=asnDraft;renderReceiptList();}applyTheme(theme);updateLanguageToggle();MappingUI.refresh();browserRecovery?.refresh();cartonWorkspace.refresh();}$('language').onclick=()=>switchLanguage(language==='ko'?'en':'ko');$('language').onchange=()=>switchLanguage($('language').value);function updateLanguageToggle(){$('beamLanguageLabel').textContent=language==='ko'?'한국어':'English';const label=language==='ko'?'현재 한국어 · 영어로 변경':'Currently English · Switch to Korean';$('language').setAttribute('aria-label',label);$('language').setAttribute('title',label);$('language').value=language;}localizeStatic();draw();updateLanguageToggle();
 
 function openDifferenceConfirm(){
  const content=$('confirmDifferenceDialog'),result=inspectionReportState();
@@ -643,7 +643,6 @@ function closeFileMenu(returnFocus){settingsMenu.close(returnFocus);}
 
 document.querySelector('.order-workspace-top').addEventListener('scroll',()=>closeReceiptList());window.addEventListener('resize',()=>closeReceiptList());
 $('receiptToggle').onpointerdown=e=>e.preventDefault();
-function labelReceiptToggle(){const b=$('receiptToggle');const label=beamL('ASN 목록','ASN list');b.title=label;b.setAttribute('aria-label',label);}
 function openReceiptPicker(){
  if(state.receiptLocked)return;
  const field=$('receipt');field.hidden=false;
@@ -652,11 +651,12 @@ function openReceiptPicker(){
  if(field.getAttribute('aria-expanded')!=='true'){resetReceiptIndex();renderReceiptList();}
 }
 $('receiptToggle').onclick=()=>{
+ if(beamOpenWorkStoreReceipts())return;
  if($('receipt').getAttribute('aria-expanded')==='true'){$('receiptToggle').focus({preventScroll:true});closeReceiptList();}
  else openReceiptPicker();
 };
 $('receiptToggle').onkeydown=e=>{
- if(e.key==='ArrowDown'){e.preventDefault();if(state.receiptLocked)return;openReceiptPicker();$('receipt').onkeydown(e);}
+ if(e.key==='ArrowDown'){e.preventDefault();if(beamOpenWorkStoreReceipts()||state.receiptLocked)return;openReceiptPicker();$('receipt').onkeydown(e);}
  else if(e.key==='Escape'){e.preventDefault();closeReceiptList();}
 };
 
@@ -718,7 +718,7 @@ syncSearchMode();
 /* Separate search state: nothing viewed or typed here is an inspection event. */
 const beam={mode:isB2C()?'b2c':'b2b',query:'',sku:'',picked:'',candidate:'',phase:'search',party:'',nodes:new Map(),motion:null,index:null,lookup:null,composing:false,skuComposing:false};
 const returnIntake=attachReturnIntake({store:createIntakeStore({workspaceId:defaultInspectionWorkspace}),document,isEnglish:()=>language==='en',scope:()=>({raw:state.data.raw,catalog:state.data.sku,profile:MappingUI.cartonProfile().id}),findWaybills:value=>trackingMatches(value,()=>true,true),lookupRows:rawRows,focus:focusBeamInput,refreshLookup:()=>beamRender(),allowed:id=>uiIndex().modeSets.b2c.has(id),isVisible:()=>!$('beamSearch').hidden});
-const {beamRender, beamResetSelection, beamAdvance, beamTicketFace}=attachReturnsSearch({
+const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWorkStoreReceipts}=attachReturnsSearch({
  $, document, window, performance, beam, beamL, getState:()=>state, getLanguage:()=>language, isImportBusy:()=>dataImportBusy,
  asnStoreKey, beamEnter, beamInitialKey, beamPhoneUI, customerLookupKey,
  encodeReceiptCode128, Engine, esc, focusBeamInput, folderShellMarkup,
@@ -761,7 +761,7 @@ const workSidebar=attachWorkSidebar({
 function beamDrawJobs(){workSidebar.drawJobs();}
 function beamSaveState(){workSidebar.updateSave();}
 workbenchReady=true;
-labelReceiptToggle();
+
 beamRender();beamShowHome(false);beamSaveState();
 
 function openRestoredWork(){

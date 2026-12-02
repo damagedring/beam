@@ -99,7 +99,7 @@ test('switching inspection orders never regenerates a second action header',()=>
  const state={data:{},orderTabs:['i-1','i-2'],currentBatch:'b',scans:[{batch:'b',receipt:'i-1'}],pending:[],receipt:'i-1'};
  let api;
  api=attachReturnsAllocation({$,document:{},getState:()=>state,getLanguage:()=> 'en',setLastBarcode(){},
-  Engine:{getIndex:()=>({rawByReceipt:orders,receiptStoreKey:new Map([['i-1','s'],['i-2','s']])})},
+  beamL:(_ko,en)=>en,Engine:{getIndex:()=>({rawByReceipt:orders,receiptStoreKey:new Map([['i-1','s'],['i-2','s']])})},
   workReceiptGate:()=>id=>orders.has(id),workAllowsReceipt:id=>orders.has(id),isB2C:()=>false,
   uiIndex:()=>({orderSearch:new Map()}),receiptDisplay:id=>'Ext-'+id,completionMark:()=>'',esc:String,
   changed(){},draw:()=>api.drawOrderWorkspace(),focusBeamInput:id=>$(id).focus()});

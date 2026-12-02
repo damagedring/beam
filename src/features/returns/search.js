@@ -1,4 +1,5 @@
 import { bindFolderSwipes, bindReceiptPaging, phoneFolderReel } from '../../components/folder-reel/touch.js';
+import { returnTrackingDisplayValues } from '../../domain/search-keys.js';
 
 export function attachReturnsSearch({
  $, document, window, performance, beam, beamL, getState, getLanguage, isImportBusy,
@@ -185,12 +186,19 @@ function beamAppendReceiptItems(){
  more.textContent=beamL('다음 '+Math.min(remaining,200).toLocaleString()+'종 보기','Show next '+Math.min(remaining,200).toLocaleString()+' items');
 }
 function beamDrawFolderReceipt(group,at){
- const id=group.ids[at],sheet=beamFolderItems(rawRows(id));
+ const id=group.ids[at],raw=rawRows(id),sheet=beamFolderItems(raw);
  beamLongReceipt={group,at,items:sheet.items,next:0};
- PhoneOrderUI.launchAt('returnOriginalFolder',id);
+ const preview=group.source==='inspection',meta=$('beamFolderReceiptMeta');
+ PhoneOrderUI.launchAt('returnOriginalFolder',preview?'':id);
+ meta.hidden=!preview;
+ if(preview){
+  const tracking=returnTrackingDisplayValues(raw);
+  meta.textContent=[beamL('내부 주문번호','Internal order ID')+' '+receiptBarcodeValue(id),
+   ...(tracking.length?[beamL('반송장번호','Return tracking')+' '+tracking.join(' / ')]:[])].join(' · ');
+ }
  const title=receiptDisplay(id)||id;
  $('beamFolderReceiptTitle').textContent=title;
- $('beamFolderReceiptStore').textContent=beamPartyLabel(id,beam.mode);
+ $('beamFolderReceiptStore').textContent=beamPartyLabel(id,group.mode||beam.mode);
  $('beamFolderReceiptTotal').textContent=beamL('합계','Total')+' · '+beamFolderCount(sheet.items.length)+' · '+beamFolderTotal(sheet.total);
  $('beamFolderReceiptNav').hidden=group.ids.length<2;
  $('beamFolderReceiptPosition').textContent=(at+1)+' / '+group.ids.length;
@@ -205,6 +213,19 @@ function beamOpenFolderReceipt(){
  if(!group||isImportBusy())return;
  beamDrawFolderReceipt(group,beam.folderPeek.get(group.key)||0);
  openUtilityDialog('beamFolderReceiptDialog','beamFolderReceiptOpen','beamFolderReceiptClose');
+}
+function beamOpenWorkStoreReceipts(){
+ const trigger=$('receiptToggle');
+ if(trigger.getAttribute('aria-haspopup')!=='dialog')return false;
+ if(isImportBusy()||!navigation.isInspection()||$('beamFolderReceiptDialog').open)return true;
+ const id=getState().receipt,key=asnStoreKey(id),{ix,positions}=beamIndex();
+ if(!key||!ix.modeSets.b2b.has(id))return true;
+ const ids=(ix.core.storeReceipts.get(key)||[]).filter(order=>ix.modeSets.b2b.has(order))
+  .sort((a,b)=>positions.b2b.get(a)-positions.b2b.get(b));
+ const at=ids.indexOf(id);if(at<0)return true;
+ beamDrawFolderReceipt({ids,mode:'b2b',source:'inspection'},at);
+ openUtilityDialog('beamFolderReceiptDialog','receiptToggle','beamFolderReceiptClose');
+ return true;
 }
 function beamStepFolderReceipt(step){
  if(!beamLongReceipt||isImportBusy())return false;
@@ -569,6 +590,7 @@ bindReceiptPaging($('beamFolderReceiptDialog'),$('beamFolderReceiptScroll'),{
 $('beamFolderReceiptDialog').onclose=()=>{
  const viewed=beamLongReceipt;
  beamLongReceipt=null;$('beamFolderReceiptRows').replaceChildren();
+ if(viewed?.group.source==='inspection'){$('receiptToggle').focus({preventScroll:true});return;}
  if(viewed&&beam.groups?.byKey.get(viewed.group.key)===viewed.group&&(beam.folderPeek.get(viewed.group.key)||0)!==viewed.at){
   beam.folderPeek.set(viewed.group.key,viewed.at);beamRender();
  }
@@ -593,5 +615,5 @@ $('beamSearch').addEventListener('keydown',e=>{
   beamAdvance();
  }
 });
- return {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamFolderItems, beamOpenFolderReceipt};
+ return {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamFolderItems, beamOpenFolderReceipt, beamOpenWorkStoreReceipts};
 }

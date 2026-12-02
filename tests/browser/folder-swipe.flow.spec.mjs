@@ -1,5 +1,5 @@
 import { expect, devices } from '@playwright/test';
-import { loadCartons, openCartons, test } from './beam-fixture.mjs';
+import { enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
 
 async function touchReel(page, card, dx, dy, cancel = false) {
   await card.scrollIntoViewIfNeeded();
@@ -77,6 +77,34 @@ test.describe('UX-24 phone folder reel', () => {
     await dialog.getByRole('button',{name:'닫기'}).press('Enter');
     await expect(center.locator('.beam-file-position')).toHaveText(/^2 \/ /);
     await expect(page.locator('#beamFolderReceiptOpen')).toBeFocused();
+  });
+
+  test('inspection store info reuses the swipeable receipt and does not change the active ASN',async({beam:page})=>{
+    const raw=[
+      ['A','East','0100-2345-6789'],['B','East','0200-2345-6789'],['C','West','0300-2345-6789'],
+    ].map(([id,address,returnTracking])=>({receipt:'IN-'+id,external:'EX-'+id,seller:'Fictional store',
+      company:'Demo',address,returnTracking,returnChannel:'b2b',barcode:'0012345678901',sku:'SKU-A',name:'Jacket',qty:3}));
+    await page.locator('#backup').setInputFiles({name:'fictional-work.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[]}))});
+    await enterScan(page.locator('#beamQuery'),'0100-2345-6789');
+    await enterScan(page.locator('#barcode'),'0012345678901');
+    const launcher=page.locator('#receiptToggle'),dialog=page.locator('#beamFolderReceiptDialog'),title=dialog.locator('h2');
+    await expect(launcher).toHaveAttribute('aria-haspopup','dialog');
+    await launcher.tap();
+    await expect(dialog).toBeVisible();
+    await expect(title).toHaveText('EX-A');
+    await expect(dialog.locator('#beamFolderReceiptPosition')).toHaveText('1 / 2');
+    await expect(dialog.locator('#beamFolderReceiptMeta')).toContainText('IN-A');
+    await dialog.locator('#beamFolderReceiptNext').tap();
+    await expect(title).toHaveText('EX-B');
+    await expect(dialog.locator('#beamFolderReceiptMeta')).toContainText('0200-2345-6789');
+    await expect(dialog.locator('#returnOriginalFolder')).toBeHidden();
+    await touchReel(page,dialog.locator('#beamFolderReceiptScroll'),-90,2);
+    await expect(title).toHaveText('EX-A');
+    await dialog.getByRole('button',{name:'닫기'}).press('Enter');
+    await expect(launcher).toBeFocused();
+    await expect(page.locator('#orderTabs [aria-current=true]')).toHaveText('EX-A');
+    await expect(page.locator('#scanActivitySection [data-cell-state]')).toHaveCount(1);
   });
 
   test('Returns B2C: single-receipt folders cycle without vertical swipes opening the order', async ({ beam: page }) => {
