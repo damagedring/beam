@@ -25,7 +25,11 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   await expect(marker.locator('svg')).toHaveCSS('width','22px');
   await expect(marker.locator('svg')).toHaveCSS('height','22px');
   expect(await excess.locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor))).toEqual(Array(5).fill(red));
-  await expect(excess.locator('td.sheet-status')).toHaveCSS('color','rgb(255, 255, 255)');
+  const cell=excess.locator('td.sheet-status');
+  await expect(cell).toHaveCSS('color','rgb(255, 255, 255)');
+  const [box,icon]=await Promise.all([cell.boundingBox(),cell.locator('svg').boundingBox()]);
+  expect(Math.abs(box.x+box.width/2-icon.x-icon.width/2)).toBeLessThan(2);
+  expect(Math.abs(box.y+box.height/2-icon.y-icon.height/2)).toBeLessThan(2);
   await expect(normal.first().locator('td').first()).not.toHaveCSS('background-color',red);
   await expect(ledger.locator('[data-cell-state=unknown]')).not.toHaveCSS('background-color',red);
  }
@@ -36,4 +40,22 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
  for(let i=0;i<2;i++)await page.locator(returns?'#undo':'#cartonUndo').click();
  await expect(excess).toHaveCount(0);
  await expect(normal).toHaveCount(3);
+});
+
+test('a clickable Returns excess triangle is centered and still opens allocation',async({beam:page})=>{
+ await page.getByRole('button',{name:'Settings'}).click();
+ await page.locator('#helpLauncher').click();
+ const help=page.getByRole('dialog',{name:'도움말 · 예제'});
+ await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
+ await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+ await help.getByRole('button',{name:'닫기',exact:true}).click();
+ await enterScan(page.locator('#beamQuery'),'0003-0055-7055');
+ for(let i=0;i<6;i++)await enterScan(page.locator('#barcode'),'CLB01704');
+ const warning=page.locator('#scanActivitySection .excess-move-trigger');
+ await expect(warning).toBeVisible();
+ const [cell,icon]=await Promise.all([warning.locator('..').boundingBox(),warning.locator('svg').boundingBox()]);
+ expect(Math.abs(cell.x+cell.width/2-icon.x-icon.width/2)).toBeLessThan(2);
+ expect(Math.abs(cell.y+cell.height/2-icon.y-icon.height/2)).toBeLessThan(2);
+ await warning.click();
+ await expect(page.locator('#allocationDialog')).toBeVisible();
 });

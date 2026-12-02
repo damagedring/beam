@@ -245,8 +245,8 @@
 }
 /* Keep warning artwork as prominent as the ledger's large O, without taller rows. */
 @media screen{
- html[data-theme] #scanActivitySection .compact-activity td.sheet-status:has(>.status-warning){
-  padding-block:0!important;text-align:center;vertical-align:middle;
+ html[data-theme] :is(#scanActivitySection,#cartonHistory) .compact-activity td.sheet-status:is([data-cell-state=excess],:has(>.status-warning)){
+  padding-block:0!important;text-align:center;vertical-align:middle;line-height:0;
  }
  html[data-theme] .activity-sheet td.sheet-status>.status-warning{
   display:inline-grid!important;place-items:center;padding:0!important;margin:0!important;min-width:0!important;
