@@ -34,3 +34,7 @@ html[data-theme] body .beam-scan-entry .beam-camera-toggle:focus-visible{outline
 
 .beam-camera-close{font-size:1.4rem;line-height:1}
 .beam-camera-window:has(.beam-camera-close:not([hidden])) .beam-camera-flip{inset-inline-end:54px}
+@layer beam-console {
+ html[data-theme] body .beam-scan-entry .beam-camera-toggle{background:none!important;box-shadow:none!important;backdrop-filter:none!important}
+ .beam-scan-entry .beam-camera-toggle::before,.beam-scan-entry .beam-camera-toggle::after{content:none!important}
+}

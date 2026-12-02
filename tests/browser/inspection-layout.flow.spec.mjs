@@ -41,6 +41,8 @@ for(const workflow of ['Returns','Outbound']){
   await page.setViewportSize({width:390,height:844});
   const camera=page.getByRole('button',{name:'카메라 스캔',exact:true});
   await expect(camera).toBeVisible();
+  await expect(camera).toHaveCSS('background-image','none');
+  await expect(camera).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   const [f,c]=await Promise.all([field,camera].map(x=>x.boundingBox()));
   expect(c.width).toBe(44);expect(c.height).toBe(44);
   expect(c.x).toBeGreaterThan(f.x);expect(c.x+c.width).toBeCloseTo(f.x+f.width,0);
