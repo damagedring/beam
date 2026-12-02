@@ -15,7 +15,7 @@
  html[data-theme] #beamSearch{background:var(--beam-canvas)}
  html[data-theme] body:has(>#beamSearch:not([hidden])),
  html[data-theme] body:has(>#beamSearch:not([hidden]))>header{--beam-sheet:var(--beam-canvas)}
- html[data-theme] body>header{min-height:62px}
+ html[data-theme] body>header{min-height:62px;background:transparent!important;border-bottom-color:transparent;box-shadow:none}
  #beamStartArea{margin-top:18px}
  #beamStart{min-height:var(--beam-control-height);color:var(--beam-action-ink)!important;background:var(--beam-action)!important;font-size:13px;font-weight:700}
  #beamSearch{padding-top:0}
@@ -50,8 +50,7 @@
  #beamSearch .beam-stage,#beamSearch[data-has-receipts="true"]:has(.beam-empty:not([hidden])) .beam-stage{--beam-step:clamp(104px,11.4vw,206px);height:455px;min-height:455px}
  #beamSearch[data-has-receipts="false"]:has(.beam-empty:not([hidden])) .beam-stage{height:0;min-height:0}
  #beamSearch .beam-empty{background:var(--beam-canvas)}
- html[data-theme] body:has(>#sheetWorkspace:not([hidden])),
- html[data-theme] body:has(>#sheetWorkspace:not([hidden]))>header{background:var(--beam-canvas)!important}
+ html[data-theme] body:has(>#sheetWorkspace:not([hidden])){background:var(--beam-canvas)!important}
  #sheetWorkspace,#inspectionOrderSurface>.layout{background:var(--beam-canvas)!important;border:0!important}
  #sheetWorkspace{width:100%;max-width:1490px;margin:10px auto 24px}
  #sheetWorkspace #orderInspectionPanel,#sheetWorkspace #orderWorkspace{padding-inline:clamp(16px,2.1vw,32px)}

@@ -289,7 +289,6 @@ body>header{padding-inline:9px!important;gap:4px!important}
  }
  body:has(>#beamSearch:not([hidden])){background:var(--beam-sheet)}
  body:has(>#beamSearch:not([hidden]))>header{
-  background:var(--beam-sheet)!important;
   border:0!important;box-shadow:none!important;
  }
 

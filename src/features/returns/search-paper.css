@@ -125,7 +125,7 @@
   body>header{grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto!important;row-gap:0!important}
   body>header>.toolbar{grid-area:1/2!important}
   body>header .beam-identity{gap:clamp(5px,1vw,12px);flex-wrap:nowrap}
-  body[data-beam-view="search"]>header{background:var(--beam-search-ground)!important}
+  body[data-beam-view="search"]{background:var(--beam-search-ground)!important}
   #beamSearch{background:var(--beam-search-ground)!important;isolation:isolate}
   #beamSearch::before{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;background:var(--beam-stage-image) center 57%/cover no-repeat}
   html[data-theme="dark"] #beamSearch::before{filter:grayscale(1) brightness(.29) contrast(1.14)}
