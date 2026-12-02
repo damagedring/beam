@@ -170,10 +170,11 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   $('cartonSource').textContent=[reason,previous].filter(Boolean).join(' · ')||source||(inventory?l('기준 파일을 연결하면 검색할 수 있어요.','Connect a workbook to search.'):'');
   $('cartonMapButton').hidden=stage!=='search'||!combinedReference||!status||status==='ready';
   $('cartonMapButton').disabled=loading;
-  $('cartonFileButton').hidden=stage!=='search';
-  $('outboundDemandButton').hidden=inventory||stage!=='search';
+  $('cartonFileButton').hidden=!inventory||stage!=='search';
+  $('outboundReferenceFiles').hidden=inventory||stage!=='search'||root.hidden;
   $('outboundDemandButton').disabled=loading||loadingDemand;
-  $('cartonFileButton').textContent=inventory?l('기준 파일 연결','Connect workbook'):l('피킹 결과 연결','Connect picking results');
+  $('outboundPickingButton').disabled=loading||loadingDemand;
+  $('cartonFileButton').textContent=l('기준 파일 연결','Connect workbook');
   $('cartonFileButton').disabled=loading;
   $('cartonSearchButton').disabled=!view();
 
@@ -631,7 +632,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  }
  $('cartonScanForm').onsubmit=e=>{e.preventDefault();add($('cartonScan').value);};
  attachMobileCamera({field:$('cartonScan'),l,unlockAudio,focusFrame:()=>inspection.classList.contains('carton-scan-first'),scope:()=>inspectionActive()&&!pendingCase?JSON.stringify([selectionVersion,mode,group?.id,box]):null,submit:add});
- $('cartonFileButton').onclick=()=>$('cartonFile').click();
+ $('cartonFileButton').onclick=$('outboundPickingButton').onclick=()=>$('cartonFile').click();
  $('outboundDemandButton').onclick=()=>$('outboundDemandFile').click();
  $('outboundDemandFile').onchange=async e=>{
   const file=e.currentTarget.files[0];e.currentTarget.value='';
@@ -709,7 +710,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   hide(){
    referenceRequest?.abort();referenceRequest=null;loading=false;
    demandRequest?.dispose();demandRequest=null;loadingDemand=false;
-   invalidateSelection();markers.dismiss();showOutboundOverage();root.hidden=true;root.inert=true;syncLocation();},
+   invalidateSelection();markers.dismiss();showOutboundOverage();root.hidden=true;root.inert=true;$('outboundReferenceFiles').hidden=true;syncLocation();},
   async startNewRun(){
    const source=view(),kind=mode,version=selectionVersion;
    const current=()=>version===selectionVersion&&source===view()&&kind===mode&&!root.hidden;

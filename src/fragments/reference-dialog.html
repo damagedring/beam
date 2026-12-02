@@ -80,6 +80,12 @@
 <button id="addRaw" type="button" aria-label="반품 예정 자료 추가" aria-controls="dataEditor" aria-expanded="false"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-add"/></svg></button>
 </div>
 </section>
+<section id="outboundReferenceFiles" aria-labelledby="outboundReferenceFilesTitle" hidden>
+<h3 id="outboundReferenceFilesTitle" data-ko="출고" data-en="Outbound">출고</h3>
+<div class="data-row"><strong data-ko="출고 주문 자료" data-en="Outbound order data">출고 주문 자료</strong><button id="outboundDemandButton" type="button" data-ko="연결" data-en="Connect" data-ko-label="출고 주문 자료 연결" data-en-label="Connect order data" aria-label="출고 주문 자료 연결">연결</button></div>
+<div class="data-row"><strong data-ko="피킹 결과" data-en="Picking results">피킹 결과</strong><button id="outboundPickingButton" type="button" data-ko="연결" data-en="Connect" data-ko-label="피킹 결과 연결" data-en-label="Connect picking results" aria-label="피킹 결과 연결">연결</button></div>
+<input id="outboundDemandFile" aria-label="Outbound order workbook" type="file" accept=".xlsx,.xlsm" hidden>
+</section>
 <section aria-labelledby="commonDataTitle">
 <h3 id="commonDataTitle">공통</h3>
 <div class="data-row">

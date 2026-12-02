@@ -118,12 +118,35 @@ test('UX-19 Outbound without reference data shows one temporary top notice', asy
   await expect(page.locator('#cartonSource')).toBeEmpty();
   await expect(page.locator('#cartonSearchNote')).toBeHidden();
   await expect(page.locator('#cartonQuery')).toBeDisabled();
-  await expect(page.locator('#cartonFileButton')).toBeEnabled();
+  await expect(page.locator('#cartonFileButton')).toBeHidden();
+  await expect(page.locator('#cartonWorkspace #outboundDemandButton')).toHaveCount(0);
   await page.clock.fastForward(8000);
   await expect(strip).toBeHidden();
   await page.locator('#outboundSearchModes [data-outbound-kind=das]').click();
   await expect(strip).toBeHidden();
   await expect(page.locator('#cartonSource')).toBeEmpty();
+});
+
+test('UX-19 Outbound file controls live in Reference Data and still connect picking results', async ({ beam: page }) => {
+  await openCartons(page,'Outbound');
+  const settings=await referenceSettings(page);
+  await expect(settings.locator('#openWorkbook')).toBeVisible();
+  await settings.locator('#dataManualDetails summary').click();
+  await expect(settings.getByRole('button',{name:'출고 주문 자료 연결'})).toBeVisible();
+  const chooser=page.waitForEvent('filechooser');
+  await settings.getByRole('button',{name:'피킹 결과 연결'}).click();
+  await (await chooser).setFiles(fileURLToPath(new URL('../fixtures/cartons.xlsx',import.meta.url)));
+  const mapping=page.locator('#cartonImportDialog');
+  await expect(mapping).toBeVisible();
+  await mapping.locator('select').selectOption({label:'Outbound Carton'});
+  await page.locator('#cartonImportApply').click();
+  await expect(mapping.locator('.mapping-fields')).toBeVisible();
+  await page.locator('#cartonImportApply').click();
+  await expect(mapping).toBeHidden();
+  await settings.getByRole('button',{name:'닫기',exact:true}).click();
+  await expect(page.locator('#cartonQuery')).toBeEnabled();
+  await expect(page.locator('#outboundReceiptHost')).toBeVisible();
+  await expect(page.locator('#cartonFileButton')).toBeHidden();
 });
 
 test('UX-02 Profile import works on a touch viewport even when native confirmation is unavailable', async ({ beam: page, context }) => {
