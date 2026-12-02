@@ -9,7 +9,7 @@
  #workSidebarToggle svg>path:last-child{fill:var(--beam-type)}
  #beamSearch{padding-top:clamp(16px,3.4vh,36px)}
  #beamSearch .beam-find{width:min(100%,450px)}
- #beamSearch :is(#beamQuery,#beamSku){height:50px;background:var(--beam-field)!important;border-color:transparent!important;font-size:15px;font-weight:640}
+ #beamSearch :is(#beamQuery,#beamSku){height:50px;font-size:15px;font-weight:640}
  #beamSku{font-variant-numeric:tabular-nums}
  #beamSearch[data-has-receipts="true"] .beam-stage::before{display:none}
  #beamSearch .beam-stage,#beamSearch[data-has-receipts="true"]:has(.beam-empty:not([hidden])) .beam-stage{height:clamp(351px,51vh,413px);min-height:0;--beam-step:clamp(176px,16.75vw,242px)}
@@ -247,11 +247,13 @@
   html[data-theme="light"],html[data-theme="dark"]{--beam-action:#D7FEFF;--beam-action-ink:#192D31}
   html[data-theme] #beamSearch .beam-receipt[data-center="true"] .beam-ticket-code-plate{background:#fff}
 }
-
 @layer beam-work-navigation {
  @media screen {
-  #beamSearch .beam-return-search-bar{display:grid;grid-template-columns:94px minmax(0,1fr);align-items:center;gap:8px;color:var(--beam-type)}
+  #beamSearch .beam-return-search-bar{display:grid;grid-template-columns:94px minmax(0,1fr);align-items:center;gap:8px;color:var(--beam-type);isolation:isolate}
   .beam-return-search-field{position:relative;min-width:0}
+  .beam-search-join{position:absolute;z-index:-1;inset-block:0;inset-inline-start:-21px;inline-size:34px;block-size:100%;fill:var(--beam-field);pointer-events:none}
+  #cartonSearchForm:has(#cartonSearchButton:not([hidden])) .beam-search-join{inset-inline:auto -21px;transform:scaleX(-1)}
+  @media(forced-colors:none){html[data-theme] :is(#beamSearch #beamQuery,#beamSearch #beamSku,#cartonWorkspace #cartonQuery,#cartonWorkspace #cartonSearchButton){background:var(--beam-field)!important;border-color:transparent!important}}
   .beam-return-search-icon{position:absolute;z-index:1;display:grid;place-items:center;inset-block:0;inset-inline-start:12px;pointer-events:none}
   .beam-return-search-icon svg{width:17px;height:17px}
   :is(#beamReturnChannels,#outboundSearchModes){display:flex;align-items:center;min-width:0;min-height:50px;padding:3px;border-radius:999px;background:var(--beam-field)}
@@ -269,7 +271,7 @@
   #beamFindFold[data-intake=true] :is(.beam-return-search-field,#beamNarrow){display:none}
   #beamFindFold[data-intake=true] .beam-return-search-bar{grid-template-columns:94px;justify-content:center}
   @media(forced-colors:active){
-   :is(#beamReturnChannels,#outboundSearchModes){border:1px solid CanvasText}
+   .beam-search-join{display:none} :is(#beamReturnChannels,#outboundSearchModes){border:1px solid CanvasText}
    html[data-theme] :is(#beamReturnChannels,#outboundSearchModes) button[aria-pressed=true]{forced-color-adjust:none;color:HighlightText!important;background:Highlight!important}
   }
  }

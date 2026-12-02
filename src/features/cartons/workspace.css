@@ -77,15 +77,13 @@
  #cartonInspection{--font-terminal:var(--font-console-mono)}
  #cartonInspection :is(.carton-history time,.carton-table td,#cartonScan){font-variant-numeric:tabular-nums slashed-zero}
 }
-
-
 /* The workflow browser shares Returns' centered search followed by paper folders. */
 @media screen {
  #cartonWorkspace[data-stage=search][data-referenced=true] .carton-top{
   gap:6px;margin-block-end:8px;min-height:38px;color:var(--muted);font-size:12px
  }
  #cartonWorkspace .carton-source-actions{display:flex;gap:6px;flex-wrap:wrap}
- #cartonWorkspace #cartonSearchForm{max-width:520px;margin-inline:auto}
+ #cartonWorkspace #cartonSearchForm{max-width:520px;margin-inline:auto;flex-wrap:nowrap;gap:8px;isolation:isolate}
  #cartonWorkspace .carton-search-field{position:relative;flex:1 1 160px;min-width:0}
  #cartonWorkspace .carton-search-field #cartonQuery{width:100%}
  #cartonWorkspace[data-mode=outbound] #cartonSearchForm{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:8px;width:min(100%,350px)}
@@ -94,7 +92,7 @@
   min-height:50px;padding-inline:44px 18px;border:0;border-radius:999px;
   background:var(--satin-body,var(--surface-panel));box-shadow:0 5px 16px -9px var(--satin-depth,transparent)
  }
- #cartonWorkspace #cartonSearchButton{border-radius:999px;padding-inline:17px}
+ #cartonWorkspace #cartonSearchButton{min-height:50px;border-radius:999px;padding-inline:17px}
  #cartonWorkspace .carton-search-icon{position:absolute;inset-inline-start:17px;top:17px;width:16px;height:16px;pointer-events:none}
  #cartonWorkspace #cartonSearchNote{text-align:center;padding-inline:14px}
 }
