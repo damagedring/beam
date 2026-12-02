@@ -21,7 +21,9 @@ test('frosted modals retain real backdrop blur, focus and keyboard closing in li
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveCSS('background-image',material);
   await expect(dialog).toHaveCSS('border-top-color','rgba(0, 0, 0, 0)');
-  expect(await backdrop(dialog)).toContain('blur(7px)');
+  expect(await backdrop(dialog)).toBe('blur(26px)');
+  if(theme==='light') expect(await dialog.evaluate(el=>getComputedStyle(el,'::backdrop').backgroundColor)).toBe('rgba(255, 255, 255, 0.32)');
+  await expect(dialog.locator('.reference-file-chip').first()).toHaveCSS('box-shadow','none');
   await expect(dialog).toHaveCSS('backdrop-filter',/blur\(/);
   await expect(dialog).not.toHaveCSS('box-shadow',/inset/);
   expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);
