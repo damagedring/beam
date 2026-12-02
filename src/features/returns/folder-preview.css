@@ -11,7 +11,7 @@
  .beam-long-receipt-dialog .beam-long-receipt-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:9px;border-bottom:1px dashed #76716a91}
  .beam-long-receipt-party{margin:0;color:#5e5a53;font-size:12px;overflow-wrap:anywhere}
  .beam-long-receipt-title{margin:3px 0 0;color:#262320;font:750 21px/1.2 var(--font-terminal);overflow-wrap:anywhere}
- .beam-long-receipt-dialog .beam-long-receipt-close{display:grid;place-items:center;width:34px;height:34px;flex:none;padding:0!important;color:#262320!important}
+ .beam-long-receipt-dialog .beam-long-receipt-close{display:grid;place-items:center;inline-size:44px;block-size:44px;flex:none;padding:0!important;color:#262320!important}
  .beam-long-receipt-scroll{
   overflow-y:auto;overscroll-behavior-y:contain;min-height:0;touch-action:pan-y pinch-zoom;padding-inline-end:6px;scrollbar-gutter:stable;
  }

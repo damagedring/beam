@@ -116,6 +116,14 @@ test.describe('UX-24 phone folder reel', () => {
     await launcher.tap();
     await expect(dialog).toBeVisible();
     await expect(title).toHaveText('EX-A');
+    const close=dialog.getByRole('button',{name:'닫기'});
+    for(const width of [390,900]){
+      await page.setViewportSize({width,height:844});
+      const box=await close.boundingBox();
+      expect(box).toMatchObject({width:44,height:44});
+      expect(await close.evaluate(el=>parseFloat(getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThanOrEqual(22);
+    }
+    await page.setViewportSize({width:390,height:844});
     await expect(dialog.locator('#beamFolderReceiptPosition')).toHaveText('1 / 2');
     await expect(dialog.locator('#beamFolderReceiptMeta')).toContainText('IN-A');
     await dialog.locator('#beamFolderReceiptNext').tap();
