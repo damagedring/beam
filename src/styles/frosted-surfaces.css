@@ -75,7 +75,7 @@
  @media(prefers-reduced-transparency:reduce){
   #beamSearch .beam-stage::after{display:none!important}
   #beamSidebar::before{display:none}
-  #beamSidebar,#orderInfoPopover,#questPeek,body>header .toolbar #fileMenuPanel,header .header-availability:is(:hover,:focus-within) #availabilityNote{
+  #beamSidebar,#orderInfoPopover,#questPeek,header .header-availability:is(:hover,:focus-within) #availabilityNote{
    background:var(--beam-float-solid)!important;backdrop-filter:none!important
   }
  }

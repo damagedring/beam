@@ -115,8 +115,8 @@
      linear-gradient(180deg,transparent 43%,var(--satin-lowlight)),
      var(--beam-pane-veil,var(--satin-veil))!important;
     border-color:transparent!important;
-    -webkit-backdrop-filter:blur(28px) saturate(.48)!important;
-    backdrop-filter:blur(28px) saturate(.48)!important;
+    -webkit-backdrop-filter:var(--beam-pane-filter,blur(28px) saturate(.48))!important;
+    backdrop-filter:var(--beam-pane-filter,blur(28px) saturate(.48))!important;
     box-shadow:var(--beam-pane-rim,0 0 transparent),0 22px 52px -17px var(--satin-spatial-cast)!important;
    }
    html[data-theme] body dialog::backdrop{
@@ -131,7 +131,7 @@
    body #fileMenuPanel>button:not([hidden]){
     min-height:44px;background:transparent!important;box-shadow:none!important;
    }
-   body #fileMenuPanel{--beam-pane-veil:var(--settings-pane);--satin-spatial-light:rgb(255 255 255 / .08);--satin-lowlight:rgb(0 0 0 / .1);--glass-ink:var(--settings-ink);--beam-pane-rim:inset 0 0 0 1px rgb(255 255 255 / .28);--satin-body:rgb(255 255 255 / .10)}
+   body #fileMenuPanel{--beam-pane-veil:rgb(111 118 124 / .16);--beam-pane-filter:blur(22px) saturate(.82) contrast(.54) brightness(.57);--satin-spatial-light:rgb(255 255 255 / .035);--satin-lowlight:transparent;--satin-spatial-cast:rgb(20 26 34 / .25);--glass-ink:var(--settings-ink);--beam-pane-rim:inset 0 0 0 1px rgb(255 255 255 / .26);--satin-body:rgb(255 255 255 / .10)}
    body #fileMenuPanel>button:not([hidden]):hover{background:var(--satin-body)!important}
 
    body dialog[open] :is(select,input:not([type]),input[type=text],input[type=search],input[type=number],textarea){
@@ -149,7 +149,7 @@
      #beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery,dialog[open],#fileMenuPanel,#receiptList,#storeList,#beamSidebar,
      #discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty,
      #fileMenuPanel>button,dialog[open] :is(select,input:not([type]),input[type=text],input[type=search],input[type=number],textarea)
-    ):not([hidden]){
+    ):not([hidden],:where(#fileMenuPanel)){
      background:revert-layer!important;
      border-color:revert-layer!important;
      outline:revert-layer!important;
@@ -157,6 +157,7 @@
      -webkit-backdrop-filter:none!important;
      backdrop-filter:none!important;
     }
+    body #fileMenuPanel{--beam-pane-veil:var(--settings-pane);--beam-pane-filter:none;--satin-spatial-light:transparent}
     html[data-theme] body dialog::backdrop{--beam-modal-scene-blur:none;background:revert-layer!important}
    }
   }
