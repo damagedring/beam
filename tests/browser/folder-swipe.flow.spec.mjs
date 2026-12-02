@@ -103,7 +103,7 @@ test.describe('UX-24 phone folder reel', () => {
     await expect(title).toHaveText(selected);
   });
 
-  test('Outbound separates folder and receipt axes and opens carton slips only inside the receipt', async ({ beam: page }) => {
+  test('Outbound opens the detachable flyer only when a store is selected', async ({ beam: page }) => {
     await loadDemo(page);
     await page.locator('#beamHomeBack').click();
     await openCartons(page, 'Outbound');
@@ -123,10 +123,13 @@ test.describe('UX-24 phone folder reel', () => {
     await expect(count).toHaveText('2 / '+total);
     await expect(host.locator('.outbound-carton')).toHaveCount(0);
     await expect(card).toHaveAccessibleName(/2 \/ /);
-    await card.press('Enter');
+    await card.tap();
     const dialog=host.locator('.outbound-ticket-dialog');
-    const paper=dialog.locator('.outbound-ticket-scroll');
+    const paper=dialog.locator('.outbound-paper .beam-paper-top');
     await expect(dialog).toBeVisible();
+    await expect(host.locator('.outbound-reel')).toBeHidden();
+    await expect(host.locator('dialog:modal')).toHaveCount(0);
+    await expect(await dialog.locator('.outbound-carton-sheet').boundingBox()).not.toBeNull();
     const title=dialog.getByRole('heading'),id=await title.textContent();
     const stubs=dialog.locator('.outbound-carton');
     await expect(stubs.first()).toBeVisible();
@@ -134,7 +137,11 @@ test.describe('UX-24 phone folder reel', () => {
     await expect(title).not.toHaveText(id);
     await expect(dialog.locator('.outbound-reel-position')).toHaveText('3 / '+total);
     await expect(stubs.first()).toBeVisible();
-    await stubs.first().press('Enter');
+    await dialog.getByRole('button',{name:'닫기'}).press('Enter');
+    await expect(card).toBeVisible();
+    await expect(count).toHaveText('3 / '+total);
+    await card.tap();
+    await stubs.first().tap();
     await expect(dialog).toBeHidden();
     await expect(page.locator('#cartonScan')).toBeVisible();
   });

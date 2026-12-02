@@ -1,14 +1,19 @@
 // Keep the mobile folder gestures separate from desktop wheel, drag and keys.
 export const phoneFolderReel = '(max-width: 760px) and (any-pointer: coarse)';
 
-export function bindFolderSwipes(stage,{window,canStart,step,onDrag=()=>{}}){
+export function bindFolderSwipes(stage,{window,canStart,step,onDrag=()=>{},onTap}){
  let gesture=null,blockClickUntil=0;
  const enabled=()=>window.matchMedia(phoneFolderReel).matches;
  const finish=(event,commit)=>{
   if(gesture?.id!==event.pointerId)return;
-  const {axis,x,y}=gesture;
+  const {axis,x,y,target}=gesture;
   gesture=null;
-  if(!axis)return;
+  if(!axis){
+   if(commit&&onTap&&Math.hypot(event.clientX-x,event.clientY-y)<10){
+    if(onTap(target))blockClickUntil=window.performance.now()+400;
+   }
+   return;
+  }
   const distance=axis==='x'?event.clientX-x:event.clientY-y;
   blockClickUntil=window.performance.now()+400;
   onDrag(axis,0);
@@ -20,7 +25,7 @@ export function bindFolderSwipes(stage,{window,canStart,step,onDrag=()=>{}}){
   if(event.button!==0)return;
   blockClickUntil=0;
   if(!canStart(event))return;
-  gesture={id:event.pointerId,x:event.clientX,y:event.clientY,axis:''};
+  gesture={id:event.pointerId,x:event.clientX,y:event.clientY,target:event.target,axis:''};
  });
  stage.addEventListener('pointermove',event=>{
   if(gesture?.id!==event.pointerId)return;

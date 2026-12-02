@@ -43,10 +43,10 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  heading.append(party,title);
  const scroll=make('div','outbound-ticket-scroll'),footer=make('div','outbound-reel-tools');scroll.tabIndex=0;
  dialog.setAttribute('aria-labelledby',title.id);
- const close=button('×',()=>dialog.close());close.setAttribute('aria-label',l('닫기','Close'));
+ const close=button('×',()=>closeReceipt());close.setAttribute('aria-label',l('닫기','Close'));
  const head=make('div','outbound-dialog-heading');head.append(heading,close);dialog.append(head,scroll,footer);
  host.classList.add('outbound-receipt-picker');host.append(stage,controls,dialog);
- let dialogLauncher=null,dialogChoosing=false,dialogCartons=null;
+ let dialogLauncher=null,skipDialogFocus=false,dialogCartons=null;
 
  let inventory=false,dasView=false,folders=[],folderIndex=0,phase='folder',carton='',resultKey=null,gesture=null,suppressClick=0,wheelAt=-Infinity,wheelDistance=0,wheelCard=-1;
  const folderNodes=new Map();
@@ -129,6 +129,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   return true;
  }
  function back(){
+  if(dialog.open&&!inventory){closeReceipt();return true;}
   if(phase!=='order')return false;
   phase='folder';render(-1,'open');goFocus();return true;
  }
@@ -139,9 +140,15 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  function status(text){const x=make('span','outbound-reel-position',text);x.setAttribute('role','status');return x;}
  function openReceipt(launcher,focusCarton=false){
   if(dialog.open)return;
-  dialogLauncher=launcher;
-  renderDialog();dialog.showModal();close.focus();
+  dialogLauncher=launcher;skipDialogFocus=false;
+  renderDialog();
+  if(inventory)dialog.showModal();
+  else {dialog.show();host.dataset.flyer='true';}
+  close.focus();
   if(focusCarton)dialogCartons?.focus({first:true,scroll:true});
+ }
+ function closeReceipt(restoreFocus=true){
+  skipDialogFocus=!restoreFocus;dialog.close();delete host.dataset.flyer;
  }
  function render(step=0,axis=''){
   const f=current(),lastFocus=[...controls.querySelectorAll('button')].indexOf(document.activeElement);
@@ -193,7 +200,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  }
  function renderDialog(step=0){
   const f=current();if(!f)return;
-  const order=f.orders.at(at(f)),paper=ticket(order,100,{barcode:true});
+  const order=f.orders.at(at(f)),paper=ticket(order,inventory?100:3,{barcode:true});
   title.textContent=receiptName(order);party.textContent=labelFor(f);party.hidden=party.textContent===title.textContent;
   dialogCartons=null;
   const hasStubs=!inventory&&Array.from(order.boxes.keys()).some(Boolean);
@@ -201,7 +208,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   if(hasStubs){
    const view=createOutboundCartons({l,isComplete,onDispatch,onChoose:(chosen,key)=>{
     if(!dialog.open||current()?.orders.at(at(current()))!==chosen)return;
-    dialogChoosing=true;dialog.close();onChoose(chosen,key);
+    closeReceipt(false);onChoose(chosen,key);
    }});
    dialogCartons=view;view.update(order,paper.card);scroll.replaceChildren(view.root);
   }else scroll.replaceChildren(paper.card);
@@ -215,9 +222,13 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   footer.children[1].setAttribute('aria-label',title.textContent+' · '+position);
   if(step)move(scroll.firstElementChild,[{translate:(step*24)+'px 0',opacity:.63},{translate:'0 0',opacity:1}]);
  }
+ dialog.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!inventory&&dialog.open){e.preventDefault();e.stopPropagation();closeReceipt();}
+ });
  bindReceiptPaging(dialog,scroll,{window,canPage:()=>dialog.open&&(current()?.orders.length??0)>1,step:stepOrder});
  dialog.addEventListener('close',()=>{
-  const skipped=dialogChoosing;dialogChoosing=false;
+  if(dialog.open)return;
+  const skipped=skipDialogFocus;skipDialogFocus=false;
   if(!skipped){
    if(inventory&&dialogLauncher?.isConnected)dialogLauncher.focus({preventScroll:true});
    else goFocus();
@@ -241,7 +252,8 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   folderIndex=idx;stepOrder(Math.sign(wheelDistance),stage.contains(document.activeElement));wheelAt=now;wheelDistance=0;
  },{passive:false});
  const mobileFolderSwipe=bindFolderSwipes(stage,{window,
-  canStart:e=>stage.dataset.folderSwipe==='true'&&!!e.target.closest?.('.outbound-reel-card'),
+  canStart:e=>phase==='folder'&&(!inventory||stage.dataset.folderSwipe==='true')&&!!e.target.closest?.('.outbound-reel-card'),
+  onTap:target=>{if(inventory)return false;target.closest('.outbound-reel-card')?.click();return true;},
   step:(axis,step)=>(axis==='x'?stepFolder:stepOrder)(step)
  });
  stage.addEventListener('pointerdown',e=>{
@@ -257,9 +269,9 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  });
  return {refreshCompletionMarks:()=>dialogCartons?.refreshCompletionMarks(),
   update(index,key,result,{reset=false,mode='outbound',das=false}={}){
-   if(!index){if(dialog.open)dialog.close();folders=[];resultKey=null;phase='folder';render();return;}
-   if(!reset&&resultKey?.index===index&&resultKey?.key===key&&resultKey?.mode===mode&&resultKey?.das===das){if(resultKey.lang!==l('ko','en')){resultKey.lang=l('ko','en');render();}return;}
-   if(dialog.open)dialog.close();
+   if(!index){if(dialog.open)closeReceipt(false);folders=[];resultKey=null;phase='folder';render();return;}
+   if(!reset&&resultKey?.index===index&&resultKey?.key===key&&resultKey?.mode===mode&&resultKey?.das===das){if(resultKey.lang!==l('ko','en')){resultKey.lang=l('ko','en');render();if(dialog.open)renderDialog();}return;}
+   if(dialog.open)closeReceipt(false);
    inventory=mode==='inventory';dasView=das;resultKey={index,key,mode,das,lang:l('ko','en')};phase='folder';folderIndex=0;positions.clear();carton=result?.carton||'';
    const makeFolders=inventory?locationFolders:das?dasFolders:outboundFolders;
    if(key)folders=makeFolders(result.groups,carton);
