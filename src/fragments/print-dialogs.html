@@ -23,8 +23,9 @@
  <button id="productLabelClose" type="button" data-ko="닫기" data-en="Close">닫기</button></header>
  <div class="product-label-controls"><label><span data-ko="용지" data-en="Paper">용지</span><select id="productLabelPaper"></select></label>
  <button id="productLabelRotate" type="button" aria-pressed="false"></button><span id="productLabelOrientation"></span>
- <select id="productLabelBatch" aria-label="Print batch" hidden></select></div>
- <p id="productLabelStatus" role="status"></p>
+ <select id="productLabelBatch" aria-label="인쇄 묶음" data-ko-label="인쇄 묶음" data-en-label="Print batch" hidden></select></div>
+ <label class="product-label-search"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-search"/></svg><input id="productLabelSearch" type="search" maxlength="120" autocomplete="off" aria-label="미스캔 상품 검색" data-ko-label="미스캔 상품 검색" data-en-label="Find unscanned products"></label>
+ <p id="productLabelSearchStatus" role="status"></p><p id="productLabelStatus" role="status"></p>
  <div id="productLabelPreview" role="group" aria-label="라벨 미리보기" data-ko-label="라벨 미리보기" data-en-label="Label preview"></div>
  <div id="productLabelNav" class="product-label-nav" hidden>
   <button id="productLabelPrev" type="button" aria-label="이전 상품" data-ko-label="이전 상품" data-en-label="Previous product"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-chevron-left"/></svg></button>

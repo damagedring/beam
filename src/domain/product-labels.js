@@ -29,7 +29,7 @@ export function planProductLabels(rows){
   if(!row.unresolved&&!row.conflict&&row.barcode){try{code=encodeReceiptCode128(row.barcode);}catch{}}
   if(!code){blocked.push({...row,count});continue;}
   const identity=scannedProductLabel(row.name,row.brand);
-  items.push({...identity,sku:row.sku,barcode:row.barcode,count,code});
+  items.push({...identity,sku:row.sku,barcode:row.barcode,count,code,...(row.expectedStatus?{expectedStatus:row.expectedStatus}:{})});
  }
  items.sort(compareLabelNames);
  return {items,blocked,total:items.reduce((sum,r)=>sum+r.count,0)};

@@ -2,6 +2,7 @@ import { inspectionPrintScans, eventCode, units } from '../domain/reconcile.js';
 import { renderInspectionHeader, renderInspectionReport, renderOutboundDispatch } from '../components/print/inspection-report.js';
 import { returnTrackingDisplayValues } from '../domain/search-keys.js';
 import { createPrintSession } from '../platform/print.js';
+import { summarizeExpectedInventoryStatus } from '../domain/expected-inventory-status.js';
 import { attachProductLabels } from '../components/product-labels/view.js';
 
 export function attachPrinting({
@@ -77,7 +78,16 @@ const productLabels=attachProductLabels({
  getContext:source=>{
   if(source.id!=='productLabelTrigger')return cartonWorkspace().labelContext();
   const {receipt,data,scans}=getState();
-  return receipt?{key:receipt,external:rawRows(receipt)[0]?.external||'',rows:reconcileView(data,receipt,scans)}:null;
+  if(!receipt)return null;
+  const meta=rawRows(receipt),products=new Map();
+  const stores=isB2C()?[]:[...new Set(meta.map(r=>String(r.seller||r.company||'').trim()).filter(Boolean))];
+  for(const row of meta){
+   const key=row.barcode?'B:'+row.barcode:row.sku?'S:'+row.sku:'';
+   if(!products.has(key))products.set(key,[]);
+   products.get(key).push(row);
+  }
+  const rows=reconcileView(data,receipt,scans).map(row=>({...row,expectedStatus:summarizeExpectedInventoryStatus(products.get(row.key)||[])}));
+  return {key:receipt,external:meta[0]?.external||'',store:stores.length===1?stores[0]:'',rows};
  },
  getPapers,print:printProductLabelDocument,isEnglish,escape:esc
 });
