@@ -73,8 +73,10 @@ test('label search fits a narrow dialog and prints only the displayed result wit
   const line={receipt:'TEST-1',external:'REF-1',seller:'Fictional store',returnTracking:'1111-2222-3333'};
   const raw=[
     {...line,barcode:'000123',sku:'SKU-A',name:'Field jacket',qty:2,expectedInventoryStatus:'UNREPORTED'},
-    {...line,barcode:'000124',sku:'SKU-B',name:'Field gloves',qty:2,expectedInventoryStatus:'SELLABLE'},
+    {...line,barcode:'000124',sku:'SKU-B',name:'Field gloves',qty:1,expectedInventoryStatus:'SELLABLE'},
     {...line,barcode:'000124',sku:'SKU-B',name:'Field gloves',qty:1,expectedInventoryStatus:'NON_SELLABLE'},
+    {...line,barcode:'000124',sku:'SKU-B',name:'Field gloves',qty:1,expectedInventoryStatus:'미기재'},
+    {...line,barcode:'000124',sku:'SKU-B',name:'Field gloves',qty:1},
   ];
   await page.locator('#backup').setInputFiles({name:'search.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[]}))});
@@ -96,14 +98,15 @@ test('label search fits a narrow dialog and prints only the displayed result wit
   await search.fill('SKU-A');
   await expect(sample.locator('.product-label-stock')).toHaveText('ASN 미기재');
   await search.fill('');
-  await expect(print).toHaveText('5장 인쇄');
+  await expect(print).toHaveText('6장 인쇄');
   await search.fill('000124');
   await expect(sample.locator('.product-label-store')).toHaveText('Fictional store');
+  await expect(sample.locator('.product-label-stock')).toHaveText('ASN 가용 1 · 불용 1 · 미기재 1 · 값 없음 1');
   await dialog.screenshot({path:info.outputPath('mobile-search.png')});
   await print.click();
   await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
-  await expect(page.locator('#printReport .product-label-barcode')).toHaveText(Array(3).fill('000124'));
-  await expect(page.locator('#printReport .product-label-stock')).toHaveText(Array(3).fill('ASN 가용 2 · 불용 1'));
+  await expect(page.locator('#printReport .product-label-barcode')).toHaveText(Array(4).fill('000124'));
+  await expect(page.locator('#printReport .product-label-stock')).toHaveText(Array(4).fill('ASN 가용 1 · 불용 1 · 미기재 1 · 값 없음 1'));
 });
 
 async function loadCryLater(page){

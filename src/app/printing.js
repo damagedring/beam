@@ -86,7 +86,7 @@ const productLabels=attachProductLabels({
    if(!products.has(key))products.set(key,[]);
    products.get(key).push(row);
   }
-  const rows=reconcileView(data,receipt,scans).map(row=>({...row,expectedStatus:summarizeExpectedInventoryStatus(products.get(row.key)||[])}));
+  const rows=reconcileView(data,receipt,scans).map(row=>({...row,expectedStatus:summarizeExpectedInventoryStatus(products.get(row.key)||[],{separateBlank:true})}));
   return {key:receipt,external:meta[0]?.external||'',store:stores.length===1?stores[0]:'',rows};
  },
  getPapers,print:printProductLabelDocument,isEnglish,escape:esc

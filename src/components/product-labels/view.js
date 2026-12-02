@@ -44,7 +44,7 @@ export function attachProductLabels({getContext,getPapers,print,isEnglish,escape
  }
  function statusLabel(status){
   if(!status)return '';
-  const values=[[l('가용','Sellable'),status.sellable],[l('불용','Non-sellable'),status.nonSellable],[l('미기재','Unreported'),status.unreported]].filter(([,count])=>count>0);
+  const values=[[l('가용','Sellable'),status.sellable],[l('불용','Non-sellable'),status.nonSellable],[l('미기재','Unreported'),status.unreported],[l('값 없음','Blank'),status.blank]].filter(([,count])=>count>0);
   return '<div class="product-label-stock"><span>ASN</span> '+values.map(([name,count])=>name+(values.length>1?' '+count.toLocaleString():'')).join(' · ')+'</div>';
  }
  const label=(item,printed)=>'<div class="product-label">'+(item.brand?'<div class="scan-brand-badge product-label-brand">'+escape(item.brand)+'</div>':'')+'<div class="product-label-name">'+escape(item.name||l('제품명 없음','Name unavailable'))+'</div><div class="product-label-code" style="--bars-ideal:'+(item.code.modules*0.55).toFixed(2)+'mm">'+productBarcodeSvg(item.code)+'</div><div class="product-label-barcode">'+escape(item.barcode)+'</div><div class="product-label-ref"><div>SKU <b>'+escape(item.sku||'—')+'</b></div><div>'+l('외부 주문 ID','External order ID')+' <b>'+escape(context.external||'—')+'</b></div>'+(context.carton?'<div>'+l('박스','Carton')+' <b>'+escape(context.carton)+'</b></div>':'')+'<div>'+l('인쇄일','Print date')+' <b>'+printed+'</b></div></div>'+statusLabel(item.expectedStatus)+(context.store?'<div class="product-label-store">'+escape(context.store)+'</div>':'')+'</div>';
