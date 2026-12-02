@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {A4_LABEL_PAPER, planProductLabels, labelPageLayout, fitsBarcode, labelsInRange, validateLabelPapers} from '../dist/domain/product-labels.js';
+import {A4_LABEL_PAPER, LABEL_BATCH, planProductLabels, labelPageLayout, fitsBarcode, labelsInRange, validateLabelPapers} from '../dist/domain/product-labels.js';
 import { productBarcodeSvg } from '../dist/components/print/barcode.js';
 import {cartonAdapter, catalogCasePacks, cartonCaseOptions, cartonCaseSizes, cartonLocation, createCartonIndex, cartonSearch, matchCartonScan, outboundCandidates, outboundFolders, wrapOutboundIndex, outboundDispatch, validateDispatchProfile} from '../dist/domain/carton-verification.js';
 import {createCartonWork} from '../dist/features/cartons/model.js';
@@ -52,6 +52,19 @@ test('labels use exactly the remaining units and never turn a SKU into a product
  assert.deepEqual(plan.items[0].code.codes.slice(0,3),[104,16,16]);
  assert.match(productBarcodeSvg(plan.items[0].code),/<rect x="10"/);
 });
+test('labels sort by displayed Korean and English names before splitting batches',()=>{
+ const row={...first,expected:1,actual:0};
+ const plan=planProductLabels([
+  {...row,name:'Zebra',sku:'A'}, {...row,name:'',sku:'B'},
+  {...row,name:'나비',sku:'C'}, {...row,name:'beta',sku:'D'},
+  {...row,name:'Studio · alpha 10',brand:'Studio',sku:'E'},
+  {...row,name:'Alpha 2',sku:'F'}, {...row,name:'가방',sku:'G',expected:LABEL_BATCH+1},
+ ]);
+ assert.deepEqual(plan.items.map(x=>x.name),['가방','나비','Alpha 2','alpha 10','beta','Zebra','']);
+ assert.deepEqual(labelsInRange(plan.items,LABEL_BATCH-1,4).map(x=>x.sku),['G','G','C','F']);
+ assert.equal(plan.total,LABEL_BATCH+7);
+});
+
 test('profiles store multiple physical sizes and landscape swaps actual width and height',()=>{
  assert.deepEqual(validateLabelPapers(),[]);
  const [small,large]=validateLabelPapers([{name:'Small',width:78,height:34},{name:'Large',width:101.6,height:152.4}]);
@@ -113,9 +126,9 @@ test('unscanned labels keep copy counts while splitting an explicit brand from t
   {name:'Actual brand is not part of the name',brand:'Third House',sku:'C',barcode:'00012347',expected:2,actual:1},
  ]);
  assert.deepEqual(plan.items.map(({name,brand,count,barcode})=>[name,brand,count,barcode]),[
-  ['Long Sleeve Shirt','House Studio',5,'00012345'],
-  ['Another Studio · Coat','',1,'00012346'],
   ['Actual brand is not part of the name','Third House',1,'00012347'],
+  ['Another Studio · Coat','',1,'00012346'],
+  ['Long Sleeve Shirt','House Studio',5,'00012345'],
  ]);
  assert.equal(plan.total,7);
 });

@@ -4,6 +4,8 @@ import { scannedProductLabel } from './product-identity.js';
 export const A4_LABEL_PAPER=Object.freeze({name:'A4',width:210,height:297});
 export const LABEL_BATCH=240;
 const MIN_MODULE_MM=0.33;
+const nameOrder=new Intl.Collator('ko',{numeric:true,sensitivity:'base'});
+const compareLabelNames=(a,b)=>a.name&&b.name?nameOrder.compare(a.name,b.name):Number(!a.name)-Number(!b.name);
 
 export function validateLabelPapers(papers=[]){
  if(!Array.isArray(papers)||papers.length>12)throw Error('Up to 12 label sizes are allowed.');
@@ -29,6 +31,7 @@ export function planProductLabels(rows){
   const identity=scannedProductLabel(row.name,row.brand);
   items.push({...identity,sku:row.sku,barcode:row.barcode,count,code});
  }
+ items.sort(compareLabelNames);
  return {items,blocked,total:items.reduce((sum,r)=>sum+r.count,0)};
 }
 
