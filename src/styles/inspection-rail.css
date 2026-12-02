@@ -152,7 +152,7 @@
    background:var(--excess-bg)!important;color:var(--excess-ink)!important;
   }
   .beam-progress-markers .beam-ui-icon{
-   width:15px;height:15px;filter:drop-shadow(0 0 2px var(--sheet-paper));
+   width:22px!important;height:22px!important;color:var(--inspection-input-error-fill);filter:drop-shadow(0 0 1px var(--sheet-paper));
   }
   .beam-progress-note{
    --overage-anchor:15px;
@@ -169,6 +169,6 @@
   .beam-progress-note li b{color:var(--excess-ink)}
   .beam-progress-note button{margin-block-start:7px;font-size:.75rem}
   @media(pointer:coarse){html[data-theme] .beam-progress-markers button{min-block-size:44px}}
-  @media(forced-colors:active){.beam-progress-note{background:Canvas;color:CanvasText}}
+  @media(forced-colors:active){.beam-progress-note{background:Canvas;color:CanvasText}.beam-progress-markers .beam-ui-icon{color:ButtonText;filter:none}}
  }
 }
