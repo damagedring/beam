@@ -28,11 +28,9 @@
    html[data-theme] body:not([data-beam-view=home])>header{grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;row-gap:4px!important}
    html[data-theme] body:not([data-beam-view=home])>header .beam-identity{display:contents}
    html[data-theme] body:not([data-beam-view=home])>header .beam-header-nav{grid-area:1/1/2/-1}
-   html[data-theme] body:not([data-beam-view=home])>header .beam-modes{grid-area:2/1;justify-self:start}
    html[data-theme] body:not([data-beam-view=home])>header>.toolbar{grid-area:2/2!important}
    @media(min-width:385px){
     html[data-theme] body:not([data-beam-view=home])>header .beam-header-nav{grid-area:1/1}
-    html[data-theme] body:not([data-beam-view=home])>header .beam-modes{grid-area:2/1/3/-1}
     html[data-theme] body:not([data-beam-view=home])>header>.toolbar{grid-area:1/2!important}
    }
   }

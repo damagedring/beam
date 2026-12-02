@@ -3,7 +3,7 @@ import { intakeWaybill, makeIntakeCatalog, makeIntakePlan } from './intake-model
 export function attachReturnIntake({ store, document, isEnglish, scope, findWaybills, lookupRows, focus, refreshLookup, allowed, isVisible }) {
   const $ = id => document.getElementById(id);
   const modes = $('returnIntakeModes'), lookup = $('returnLookupMode'), toggle = $('returnIntakeMode');
-  const search = $('returnAsnLookup'), panel = $('returnIntake'), form = $('returnIntakeForm'), field = $('returnIntakeScan');
+  const search = $('returnAsnLookup'), finder = $('beamFindFold'), panel = $('returnIntake'), form = $('returnIntakeForm'), field = $('returnIntakeScan');
   const title = $('returnIntakeTarget'), notice = $('returnIntakeNotice'), progress = $('returnIntakeProgress'), cancel = $('returnIntakeCancel');
   const history = $('returnIntakeHistory'), filter = $('returnIntakeFilter'), log = $('returnIntakeLog');
   const referenceTip = $('returnIntakeReference');
@@ -63,6 +63,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     lookup.setAttribute('aria-pressed', String(!next));
     toggle.setAttribute('aria-pressed', String(next));
     search.hidden = search.inert = next;
+    if (finder) finder.dataset.intake = String(next);
     panel.hidden = panel.inert = !next;
     if (!next) return false;
     const nextContext = scope();

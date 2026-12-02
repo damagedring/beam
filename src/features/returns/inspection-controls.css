@@ -19,9 +19,6 @@
   --beam-dock:#242424;--beam-dock-field:#2e2e2e;--beam-dock-hover:#3a3a3a;
   --beam-scan-panel:#1c1c1c;--beam-scan-idle:#282828;
  }
- html[data-theme] body>header .beam-modes button[aria-pressed=true]{
-  background:var(--beam-selection)!important;color:var(--beam-selection-ink)!important;
- }
  html[data-theme] body #message.notice-error{background:var(--beam-error-fill);color:var(--beam-error-ink);border-left-color:var(--beam-error-edge)}
  html[data-theme] #orderWorkspace .asn-tab-mark[data-outcome=difference]{background:var(--warning-bg);color:var(--warning-ink)}
  html[data-theme] #sheetWorkspace #orderWorkspace #activeOrderSheet{

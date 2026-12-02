@@ -1,5 +1,28 @@
 <section id="beamSearch" aria-labelledby="beamSearchTitle" tabindex="-1" hidden inert>
  <h1 id="beamSearchTitle" class="beam-sr" data-ko="반품 주문 검색" data-en="Return order search">반품 주문 검색</h1>
+ <div class="beam-find-fold" id="beamFindFold">
+<div class="beam-find-clip">
+<div class="beam-find">
+
+  <div class="beam-input beam-return-search-bar">
+<span class="beam-return-search-icon" aria-hidden="true"><svg class="beam-ui-icon" viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-search"/></svg></span>
+<div id="beamReturnChannels" role="group" aria-label="반품 검색 범위" data-ko-label="반품 검색 범위" data-en-label="Return search channel">
+<button type="button" data-beam-mode="b2b" aria-pressed="true">B2B</button>
+<button type="button" data-beam-mode="b2c" aria-pressed="false">B2C</button>
+</div>
+
+<div class="beam-return-search-field">
+<label class="beam-sr" id="beamQueryLabel" for="beamQuery">매장명 / 반송장번호 / 외부 주문 ID</label>
+<input id="beamQuery" type="search" spellcheck="false" autocomplete="off" enterkeyhint="search" placeholder="매장명 / 반송장번호 / 외부 주문 ID" aria-describedby="beamSearchStatus">
+</div>
+</div>
+  <div class="beam-narrow" id="beamNarrow" hidden>
+<label for="beamSku" data-ko="SKU 또는 반송장번호로 좁히기" data-en="Narrow by SKU or return tracking">SKU 또는 반송장번호로 좁히기</label>
+<input id="beamSku" type="search" autocomplete="off" autocapitalize="off" enterkeyhint="search" spellcheck="false" placeholder="SKU / 반송장번호" aria-describedby="beamSearchStatus">
+</div>
+ </div>
+</div>
+</div>
  <div id="returnIntakeModes" class="beam-modes" role="group" aria-label="B2C Returns" hidden>
   <button id="returnLookupMode" type="button" aria-controls="returnAsnLookup" aria-pressed="true" data-ko="ASN 조회" data-en="ASN lookup">ASN 조회</button>
   <button id="returnIntakeMode" type="button" aria-controls="returnIntake" aria-pressed="false" data-ko="입고내역 기록" data-en="Intake log">입고내역 기록</button>
@@ -24,22 +47,6 @@
   </details>
  </section>
  <div id="returnAsnLookup">
- <div class="beam-find-fold" id="beamFindFold">
-<div class="beam-find-clip">
-<div class="beam-find">
-
-  <div class="beam-input">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-search"/></svg>
-<label class="beam-sr" id="beamQueryLabel" for="beamQuery">매장명 / 반송장번호 / 외부 주문 ID</label>
-<input id="beamQuery" type="search" spellcheck="false" autocomplete="off" enterkeyhint="search" placeholder="매장명 / 반송장번호 / 외부 주문 ID" aria-describedby="beamSearchStatus">
-</div>
-  <div class="beam-narrow" id="beamNarrow" hidden>
-<label for="beamSku" data-ko="SKU 또는 반송장번호로 좁히기" data-en="Narrow by SKU or return tracking">SKU 또는 반송장번호로 좁히기</label>
-<input id="beamSku" type="search" autocomplete="off" autocapitalize="off" enterkeyhint="search" spellcheck="false" placeholder="SKU / 반송장번호" aria-describedby="beamSearchStatus">
-</div>
- </div>
-</div>
-</div>
  <div id="beamRawAnnounce" class="beam-sr" role="status" aria-live="polite">
 </div>
  <div id="beamRawStatus" class="beam-raw-status" hidden>

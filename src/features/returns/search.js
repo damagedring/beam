@@ -298,8 +298,9 @@ function beamTurnPaper(phase,axis,direction){
 function beamRender(animate=false){
  if(navigation.isInspection())return;
  const q=$('beamQuery'),qLabel=beam.mode==='b2c'?beamL('고객명 / 반송장번호 / 외부 주문 ID','Customer / return tracking / external order ID'):beamL('매장명 / 반송장번호 / 외부 주문 ID','Store / return tracking / external order ID');
- q.placeholder=qLabel;$('beamQueryLabel').textContent=qLabel;
- for(const b of document.querySelectorAll('[data-beam-mode]'))b.setAttribute('aria-pressed',String(beam.mode===b.dataset.beamMode));if(returnIntake.update(beam.mode==='b2c'))return;
+ q.placeholder=beam.mode==='b2c'?beamL('고객명·송장·주문','Customer · tracking · ID'):beamL('매장명·송장·주문','Store · tracking · ID');
+ $('beamQueryLabel').textContent=qLabel;
+ for(const b of $('beamReturnChannels').querySelectorAll('[data-beam-mode]'))b.setAttribute('aria-pressed',String(beam.mode===b.dataset.beamMode));if(returnIntake.update(beam.mode==='b2c'))return;
  const lookup=beamQueryMatches(),{base}=lookup;
  const narrowing=!!lookup.q&&base.length>1;
  $('beamNarrow').hidden=!narrowing;
@@ -439,7 +440,7 @@ for(const [field,isSku] of [[$('beamQuery'),false],[$('beamSku'),true]]){
   else beamAdvance();
  };
 }
-document.querySelector('.beam-modes').onclick=e=>{
+$('beamReturnChannels').onclick=e=>{
  const m=e.target.closest('[data-beam-mode]')?.dataset.beamMode;
  if(!m||m===beam.mode)return;
  beam.mode=m;beam.sku='';$('beamSku').value='';beamResetSelection();beamRender(true);focusBeamInput(returnIntake.current()?'returnIntakeScan':'beamQuery',returnIntake.current()?'returnIntake':'beamSearch');

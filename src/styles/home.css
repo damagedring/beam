@@ -3,7 +3,6 @@
  #beamHome[hidden],#beamHomeBack[hidden]{display:none!important}
  html[data-theme] body[data-beam-view=home]{background:var(--beam-home-canvas,var(--beam-canvas))!important}
  html[data-theme] body[data-beam-view=home]>header{background:none!important}
- body:is([data-beam-view=home],[data-beam-view=carton])>header .beam-modes{display:none}
  #beamHome{
   width:min(100%,1540px);margin-inline:auto;padding:clamp(12px,2.5vh,30px) clamp(18px,3vw,48px) 40px;
   outline:0;color:var(--beam-type);box-sizing:border-box
