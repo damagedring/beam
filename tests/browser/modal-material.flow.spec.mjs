@@ -13,10 +13,17 @@ async function openReference(page){
 test('frosted modals retain real backdrop blur, focus and keyboard closing in light and dark',async({beam:page})=>{
  for(const theme of ['light','dark']){
   if(theme==='dark')await page.locator('#theme').click();
-  const dialog=await openReference(page);
+  const menu = page.locator('#fileMenuPanel');
+  await page.locator('#fileMenuButton').click();
+  const material = await menu.evaluate(el => getComputedStyle(el).backgroundImage);
+  await page.locator('#dataLauncher').click();
+  const dialog = page.getByRole('dialog',{name:'기준 데이터'});
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCSS('background-image',material);
+  await expect(dialog).toHaveCSS('border-top-color','rgba(0, 0, 0, 0)');
   expect(await backdrop(dialog)).toContain('blur(7px)');
   await expect(dialog).toHaveCSS('backdrop-filter',/blur\(/);
-  await expect(dialog).toHaveCSS('box-shadow',/inset/);
+  await expect(dialog).not.toHaveCSS('box-shadow',/inset/);
   expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
