@@ -72,7 +72,7 @@
   border:0!important;background:none;box-shadow:none;
  }
  html[data-theme=dark] #beamTerminal #overviewStatus #scanReadout #overviewPutaway{--location-fill:white;--location-ink:rgb(21 21 21)}
- #beamTerminal #overviewPutaway .putaway-label{margin:0;letter-spacing:.02em;text-align:center;justify-content:center}
+ #beamTerminal #overviewPutaway .putaway-label{margin:0;letter-spacing:.02em;text-align:start;justify-content:flex-start}
  #beamTerminal #overviewPutaway #lastScannedPicking{padding:0;margin:0;border:0}
  #beamTerminal #overviewPutaway #lastScannedPicking .picking-zone-group{
   gap:5px;min-block-size:82px;place-content:center;justify-items:center;padding:9px 7px;background:var(--location-fill);color:var(--location-ink);border:0;border-radius:10px;text-align:center;

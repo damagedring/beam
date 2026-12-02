@@ -47,7 +47,7 @@ function pickingLocationInfo(last){
  return pickingLocationData(last);
 }
 function drawPickingLocation(last){
- const node=$('lastScannedPicking'),card=$('overviewPutaway');node.replaceChildren();$('putawayLabel').textContent=isEnglish()?'Planned Location':'예정 Location';card.hidden=getState().availabilityEnabled!==true||!last;if(card.hidden)return;
+ const node=$('lastScannedPicking'),card=$('overviewPutaway');node.replaceChildren();card.hidden=getState().availabilityEnabled!==true||!last;if(card.hidden)return;
  const info=pickingLocationInfo(last);
  if(info.reason){const note=document.createElement('p');note.className='picking-note';note.textContent=info.reason==='NEW LOCATION'?(isEnglish()?'New location':'신규 위치'):tr(info.reason);node.append(note);return;}
  for(const group of info.groups){const section=document.createElement('div');section.className='picking-zone-group';const title=document.createElement('strong');title.textContent=group.zone||(isEnglish()?'Zone needs verification':'구역 확인 필요');title.setAttribute('aria-label',group.zone?'Zone · '+group.zone:(isEnglish()?'Zone needs verification':'구역 확인 필요'));section.append(title);for(const loc of group.locs){const row=document.createElement('span');row.className='picking-loc';row.textContent=loc;row.setAttribute('aria-label',(isEnglish()?'Location · ':'위치 · ')+loc);section.append(row);}node.append(section);}

@@ -231,8 +231,7 @@
  #beamTerminal #overviewStatus #scanReadout{align-items:start}
  #beamTerminal #lastScanned .last-scanned-item-layout{min-width:0}
  #beamTerminal #lastScanned .last-scanned-product-line{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
- #beamTerminal #overviewPutaway:has(.picking-note:only-child){align-self:center}
- #beamTerminal #overviewPutaway .picking-note:only-child{margin-block:0}
+ #beamTerminal #overviewPutaway .picking-note:only-child{margin:0;text-align:start}
  html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .scan #scanform #barcode{grid-column:1;grid-row:1}
  #beamTerminal #scanform .beam-scan-prompt{
   inset:auto;position:relative;grid-column:1;grid-row:1;align-self:center;justify-self:start;

@@ -399,6 +399,7 @@ test('Returns Location switch gates picking locations in the detail and comparis
   await expect(comparison).toContainText('피킹 위치');
   const tile=putaway.locator('.picking-zone-group').first();
   await expect(tile.locator('.picking-loc').first()).toBeVisible();
+  await expect(putaway.locator('#putawayLabel')).toHaveText('Suggested Location');
   const heading=page.locator('#lastScanned .last-scanned-label');
   const [a,b]=await Promise.all([heading.boundingBox(),putaway.locator('.putaway-label').boundingBox()]);
   expect(Math.abs(a.y-b.y)).toBeLessThan(4);
@@ -417,6 +418,24 @@ test('Returns Location switch gates picking locations in the detail and comparis
   if(process.env.BEAM_LOCATION_CAPTURE)await page.screenshot({path:process.env.BEAM_LOCATION_CAPTURE+'-phone-dark.png'});
   await toggle.click();
   await expectOff();
+});
+
+test('unloaded Returns location data keeps the English heading and note aligned', async ({beam:page})=>{
+  await returnsInspection(page,{singleOrder:true});
+  await enterScan(page.locator('#barcode'),'0012345678901');
+  const toggle=page.locator('#availabilityToggle');
+  await toggle.click();
+  const title=page.locator('#putawayLabel'),note=page.locator('#lastScannedPicking .picking-note');
+  await expect(title).toHaveText('Suggested Location');
+  await expect(title).toHaveAttribute('lang','en');
+  await expect(note).toHaveText('위치 자료를 불러오세요');
+  for(const width of [1440,390]){
+    await page.setViewportSize({width,height:860});
+    const [label,empty,recent]=await Promise.all([title.boundingBox(),note.boundingBox(),page.locator('.last-scanned-label').boundingBox()]);
+    expect(Math.abs(label.x-empty.x)).toBeLessThan(2);
+    expect(label.y+label.height).toBeLessThanOrEqual(empty.y);
+    if(width>760)expect(Math.abs(label.y-recent.y)).toBeLessThan(3);
+  }
 });
 
 test('UX-35/36 DAS groups assigned orders, restores its selected receipt, and keeps eligibility by workflow', async ({beam:page})=>{
