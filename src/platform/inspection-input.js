@@ -46,3 +46,21 @@ export function createInspectionInput(doc, browser) {
   }, { signal });
   return { bindCartons, bindReturns, clearCartons: () => carton.clear() };
 }
+
+
+const formatFeedback = new WeakMap();
+export function flashScanFormat(field, active) {
+ if (!field) return;
+ const previous=formatFeedback.get(field);
+ if (previous) {
+  clearTimeout(previous.timer);previous.motion?.cancel();
+  formatFeedback.delete(field);field.removeAttribute('data-scan-format-warning');
+ }
+ if (!active) return;
+ field.setAttribute('data-scan-format-warning','');
+ const reduce=field.ownerDocument.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const offsets=[0,-5,5,-3,3,-1,0];
+ const motion=reduce?null:field.animate?.(offsets.map(x=>({transform:'translateX('+x+'px)'})),{duration:280,easing:'linear'});
+ const timer=setTimeout(()=>{field.removeAttribute('data-scan-format-warning');formatFeedback.delete(field);},360);
+ formatFeedback.set(field,{timer,motion});
+}

@@ -20,3 +20,12 @@ export function createScannerBurst({ minimum = 6, maximum = 128, interval = 45, 
  }
  return { consume, clear };
 }
+
+
+// SKU alphabets vary by source: a shape hint never decides catalog membership.
+export function inspectScanShape(code, maxLength) {
+ const value=String(code??'').trim();
+ if(!value)return 'empty';
+ if(value.length>maxLength||/[\x00-\x1f\x7f]/u.test(value))return 'invalid';
+ return /[\p{L}\p{N}]/u.test(value)?'code':'symbols';
+}

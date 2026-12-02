@@ -547,3 +547,7 @@ html:not([data-theme="dark"]) .inspection-workbench #results tbody tr:nth-child(
 #lastScannedPicking .picking-loc{font-family:var(--font-ui);font-size:13px;font-weight:650;line-height:1.4;color:#bdbdbd;overflow-wrap:anywhere;max-width:100%}
 #lastScannedPicking .picking-note{flex-basis:100%;margin:0;font-size:11px;line-height:1.4;overflow-wrap:anywhere;color:var(--muted)}
 @media(max-width:600px){#lastScannedPicking{flex:1 1 100%;width:100%}#lastScannedPicking .picking-zone-group{flex:1 1 128px}#lastScannedPicking .picking-zone-group strong{font-size:32px}}
+
+@media screen{
+ :is(#barcode,#cartonScan)[data-scan-format-warning]{outline:2px solid rgb(230 25 35)!important;outline-offset:2px;filter:drop-shadow(0 0 2px rgb(230 25 35 / .42))}
+}

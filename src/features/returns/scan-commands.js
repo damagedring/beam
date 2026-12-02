@@ -1,5 +1,7 @@
 import { entryOutcome, eventCode, readScanIndex } from '../../domain/reconcile.js';
 
+import { inspectScanShape } from '../../domain/scanner-input.js';
+
 export function createReturnsScanCommands({ current, identity, routing, effects }) {
   function register(input) {
     if (!routing.canRegister()) return false;
@@ -12,7 +14,9 @@ export function createReturnsScanCommands({ current, identity, routing, effects 
       return false;
     }
     const value = eventCode(input);
-    if (!value || value.length > 128 || /[\x00-\x1f\x7f]/.test(value)) {
+    const shape=inspectScanShape(value,128);
+    if (shape==='empty'||shape==='invalid') {
+      if(shape==='invalid')effects.scanFormat?.(true);
       effects.notice('식별자는 1~128자의 한 줄 텍스트여야 합니다.', 'error');
       return false;
     }
@@ -50,6 +54,7 @@ export function createReturnsScanCommands({ current, identity, routing, effects 
       effects.draw(!moved);
       effects.assignedFeedback({ value, quantity: event.qty, moved, outcome });
     }
+    effects.scanFormat?.(shape==='symbols'&&(outcome==='unknown'||outcome==='held'));
     effects.audio(outcome);
     effects.notice('');
     return true;

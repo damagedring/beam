@@ -53,7 +53,7 @@ import { validateLabelPapers } from "./domain/product-labels.js";
 import { latestScanEvent, recentScanEvents, scanHistoryPage } from "./domain/scan-history.js";
 import { createIndexedRecoveryStore } from "./platform/indexed-recovery.js";
 import { createReferenceFingerprint } from "./platform/reference-fingerprint.js";
-import { createInspectionInput } from "./platform/inspection-input.js";
+import { createInspectionInput, flashScanFormat } from "./platform/inspection-input.js";
 import { createScanAudio } from "./platform/scan-audio.js";
 import { summarizeExpectedInventoryStatus } from "./domain/expected-inventory-status.js";
 import { key, units, eventCode, matches, getIndex, invalidate, masterInfo, reconcile, asnProgress, storeMatches, inspectEntry, entryOutcome, candidateReceipts, readScanIndex, excessEntrySet, inspectionOverages } from "./domain/reconcile.js";
@@ -402,7 +402,7 @@ const returnsScan = createReturnsScanCommands({
   stageOutside:stageOutsideScans,moveUnique:routeUniqueOrder,
  },
  effects:{
-  notice,audit,changed,draw,audio:scanAudio.play,
+  notice,audit,changed,draw,audio:scanAudio.play,scanFormat:active=>flashScanFormat($('barcode'),active),
   lastEvent:event=>{lastBarcode=lastKey(event);},
   pendingFeedback:()=>setUI('feedback',state.autoPaused?'ASN을 선택해 주세요 · 입력 기록 유지':
    getCandidates().length?'상품을 더 스캔해 주세요 · 입력 기록 유지':'상품과 매장을 확인해 주세요 · 입력 기록 유지',false,true),

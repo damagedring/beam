@@ -1,3 +1,4 @@
+import { flashScanFormat } from '../../platform/inspection-input.js';
 import { attachMobileCamera } from '../../platform/camera-scan.js';
 import { createWorkbookSource } from '../../import/workbook.js';
 import { createCartonReferenceImporter } from './reference-import.js';
@@ -5,7 +6,7 @@ import { applyOutboundDemand, readOutboundDemand } from './reference.js';
 import { createCartonCompletionController } from './completion-controller.js';
 import { savedInventoryMethod } from '../../platform/inspection-completion-record.js';
 import { attachProgressMarkers, coverageReadout } from '../../components/inspection-progress/view.js';
-import { createScannerBurst } from '../../domain/scanner-input.js';
+import { createScannerBurst, inspectScanShape } from '../../domain/scanner-input.js';
 import { inspectionCoverage } from '../../domain/reconcile.js';
 import { createCartonWork } from './model.js';
 import { createOutboundDrafts, draftCarton, matchingDraftCarton } from './drafts.js';
@@ -568,11 +569,17 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   scanner.setAttribute('aria-label',scanner.placeholder);
  }
  function add(value){
-  if(!inspectionActive()||$('cartonScan').disabled)return;
-  const code=codeKey(value);
+  const field=$('cartonScan');
+  if(!inspectionActive()||field.disabled)return;
+  const shape=inspectScanShape(value,200),code=codeKey(value);
+  if(shape==='invalid'){
+   flashScanFormat(field,true);
+   warn(l('바코드 또는 SKU 형식을 확인해 주세요.','Check the barcode or SKU format.'));return;
+  }
   if(!code)return;
   if(pendingCase){warn(l('최근 입력에서 대기 중인 스캔의 수량을 먼저 입력하세요.','Enter the pending scan quantity in Recent inputs first.'));return;}
   if(mode==='outbound'&&(code==='['||code===']')){
+   flashScanFormat(field,false);
    $('cartonScan').value='';
    if(scanUnit!=='each'){warn(l('작은 박스는 낱개 모드에서 열고 닫아요.','Open or close inner boxes in Each mode.'));return;}
    const state=work.innerBoxCommand(group,box,code);
@@ -592,6 +599,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    }
   }
   if(result==='case-size'||result==='wrong-unit'){
+   flashScanFormat(field,shape==='symbols');
    $('cartonScan').value='';
    warn(scanUnit==='case'?l('이 박스의 상품 바코드 또는 SKU를 확인해 주세요. 수량은 그대로예요.','Check the barcode or SKU for this carton. Counts are unchanged.'):
     l('제품 박스 바코드예요. FULL 박스 모드로 바꿔 주세요.','This is a case barcode. Switch to Full case mode.'));
@@ -599,6 +607,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   }
   if(result==='conflict'){audio('conflict');warn(l('여러 품목과 일치합니다. 상품 바코드를 확인하세요.','Code matches multiple products. Check the product barcode.'));return;}
   if(!result)return;
+  flashScanFormat(field,shape==='symbols'&&result==='unexpected');
   audio(result==='unexpected'?'unknown':result);
   checkpoint();$('cartonScan').value='';render();
   warn(result==='unexpected'?l('이 범위에 예정되지 않은 상품이에요.','Not expected in this scope.'):result==='excess'&&mode!=='outbound'?l('예정 수량 초과','Over expected quantity'):'');
