@@ -86,6 +86,7 @@ test.describe('UX-24 phone folder reel', () => {
     const side=page.locator('#beamStage .beam-receipt[data-distance="1"]').first();
     await expect(center.locator('.beam-file-caption strong')).toBeVisible();
     await expect(side.locator('.beam-file-caption')).toBeHidden();
+    await expect(side.locator('.beam-file-paper .beam-paper-ref')).toBeVisible();
     await page.locator('#beamFolderReceiptOpen').tap();
     const dialog=page.locator('#beamFolderReceiptDialog');
     const title=page.locator('#beamFolderReceiptTitle');
@@ -238,4 +239,37 @@ test('UX-24 desktop retains arrows and does not wrap the Returns folder with key
   await expect(card).toHaveAttribute('data-id',start);
   await page.locator('#beamNext').click();
   await expect(card).not.toHaveAttribute('data-id',start);
+});
+
+test('Returns desktop keeps nearby store papers visible and brings recycled receipts from behind', async ({ beam: page }, info) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.setViewportSize({width:1560,height:900});
+  await loadDemo(page);
+  const stage=page.locator('#beamStage');
+  const side=stage.locator('[data-ribbon-slot="1"]');
+  await expect(side.locator('.beam-file-paper .beam-paper-party')).toBeVisible();
+  await expect(side.locator('.beam-file-paper .beam-paper-ref')).toContainText('CL-RET-');
+  await page.screenshot({path:info.outputPath('neighboring-store-paper.png')});
+
+  await enterScan(page.locator('#beamQuery'),'Cry Later 대구 동성로');
+  await page.locator('#beamStart').click();
+  await expect(page.locator('#beamSearch')).toHaveAttribute('data-pick-phase','asn');
+  for(const [key,side] of [['ArrowRight',2],['ArrowLeft',-2]]){
+    const recycled=stage.locator(`[data-ribbon-slot="${-side}"]`);
+    const id=await recycled.getAttribute('data-id');
+    expect(id).toBeTruthy();
+    const depth=await stage.evaluate((el,{key,id})=>{
+      el.querySelector('[data-center="true"]').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+      const card=[...el.querySelectorAll('[data-id]')].find(node=>node.dataset.id===id);
+      getComputedStyle(card).transform;
+      const transition=card.getAnimations().find(effect=>effect.id==='beam-reel-entry');
+      const frames=transition?.effect.getKeyframes()||[];
+      const z=frame=>new DOMMatrixReadOnly(frame.transform).m43;
+      return {slot:card.dataset.ribbonSlot,start:frames[0]?z(frames[0]):null,end:frames[1]?z(frames[1]):null};
+    },{key,id});
+    expect(depth.slot).toBe(String(side));
+    expect(depth.start).not.toBeNull();
+    expect(depth.end-depth.start).toBeGreaterThan(60);
+    await stage.evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{}))));
+  }
 });

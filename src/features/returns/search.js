@@ -293,8 +293,8 @@ function beamStep(direction,axis='x',touch=false){
  if(!id)return;
  beam.ribbonAxis=axis;beam.railStepDirection=direction;beamPick(id,'step');if(!touch)beamFocusCard();
 }
-function beamPlaceOnRibbon(el,slot,slide=0){
- placeFolderOnRibbon(el,slot,slide,beam.ribbonAxis,beam.phase==='asn'?'paper':'folder');
+function beamPlaceOnRibbon(el,slot,slide=0,tucked=false){
+ placeFolderOnRibbon(el,slot,slide,beam.ribbonAxis,beam.phase==='asn'?'paper':'folder',tucked);
 }
 function beamTurnPaper(phase,axis,direction){
  const el=[...beam.nodes.values()].find(node=>node.dataset.ribbonSlot==='0');
@@ -423,13 +423,24 @@ function beamRender(animate=false){
   el.tabIndex=slot===0?0:-1;
   if(!folders)el.setAttribute('aria-label',el.dataset.asnLabel);
   el.dataset.ribbonSlot=String(slot);
-  if(rebase)el.dataset.rebasing='';
+  const enterFromBack=!folders&&!reduced&&animate==='step'&&moved&&slot!==0&&(newNode||rebase)&&el.animate;
+  const interrupted=el.beamReelEntry?.playState==='running';
+  const current=interrupted&&!rebase&&!reduced?window.getComputedStyle(el).transform:null;
+  if(rebase||enterFromBack||current)el.dataset.rebasing='';
+  if(interrupted)el.beamReelEntry.cancel();
+  let origin=current;
+  if(enterFromBack){
+   // Start a recycled paper on its entering side, behind the reel, never across the active sheet.
+   beamPlaceOnRibbon(el,slot+Math.sign(slot)*.7,0,true);
+   origin=window.getComputedStyle(el).transform;
+  }
   beamPlaceOnRibbon(el,slot);
   el.style.opacity=String(folders&&dist>0?.94:1);
-  if(rebase){
-   // A reused card that relocated across the ring must not sweep through the active card.
-   void el.offsetWidth;
-   delete el.dataset.rebasing;
+  const target=origin?window.getComputedStyle(el).transform:null;
+  if(rebase||enterFromBack||current){void el.offsetWidth;delete el.dataset.rebasing;}
+  if(target&&el.animate){
+   const motion=el.animate([{transform:origin},{transform:target}],{duration:520,easing:'cubic-bezier(.28,.08,.22,1)'});
+   motion.id='beam-reel-entry';el.beamReelEntry=motion;
   }
   if(folders&&(rebase||newNode&&moved)&&animate&&!reduced&&typeof el.animate==='function')el.animate(
    [{opacity:0},{opacity:Number(el.style.opacity)}],{duration:200,easing:'ease-out'});

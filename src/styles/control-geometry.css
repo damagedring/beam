@@ -68,7 +68,7 @@
  }
  .beam-receipt[data-center="true"]::after,
  .beam-receipt[data-center="true"] .beam-side{display:none}
- .beam-receipt:not([data-center="true"]) :is(.beam-center-meta,.beam-center-paper){display:none}
+ .beam-receipt:not([data-center="true"]) > :is(.beam-center-meta,.beam-center-paper:not(.beam-paper-ticket)){display:none}
  .beam-side{display:flex;flex:1;min-height:0;flex-direction:column;gap:inherit}
  .beam-center-meta,.beam-center-paper{
   width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;
