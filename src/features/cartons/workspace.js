@@ -167,7 +167,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   };
   const source=view()?.name,reason=messages[status];
   const previous=source&&reason?l('이전 기준 파일 사용 중: ','Using previous reference: ')+source:'';
-  $('cartonSource').textContent=[reason,previous].filter(Boolean).join(' · ')||source||(inventory?l('기준 파일을 연결하면 검색할 수 있어요.','Connect a workbook to search.'):l('PDA 피킹 결과를 연결하면 출고 박스를 확인할 수 있어요.','Connect a picking results export to see outbound cartons.'));
+  $('cartonSource').textContent=[reason,previous].filter(Boolean).join(' · ')||source||(inventory?l('기준 파일을 연결하면 검색할 수 있어요.','Connect a workbook to search.'):'');
   $('cartonMapButton').hidden=stage!=='search'||!combinedReference||!status||status==='ready';
   $('cartonMapButton').disabled=loading;
   $('cartonFileButton').hidden=stage!=='search';
@@ -325,7 +325,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   note.hidden=!i||!!result?.groups.length||(das&&!value?i.groups.size>0:!value);
   receiptPicker.update(i,value,result,{mode,das});
   if(outbound){
-   note.textContent=das&&i?(i.groups.size?l('일치하는 DAS 주문이 없어요.','No matching DAS orders.'):l('연결한 자료에 DAS가 할당된 주문이 없어요.','No orders in the connected data are assigned to DAS.')):!i?l('기준 파일을 연결하면 주문을 검색할 수 있어요.','Connect a workbook to search orders.'):
+   note.textContent=!i?'':das?(i.groups.size?l('일치하는 DAS 주문이 없어요.','No matching DAS orders.'):l('연결한 자료에 DAS가 할당된 주문이 없어요.','No orders in the connected data are assigned to DAS.')):
     !value?l('매장 파일을 열거나 주문·박스 라벨을 검색하세요.','Open a store folder or search for an order or carton label.'):
     result.groups.length?l('파일을 열어 출고 주문을 선택하세요.','Open the folder and choose an outbound order.'):l('일치하는 출고 주문이 없어요.','No matching outbound orders.');
   }else{
@@ -699,7 +699,10 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    return retained;
   },
   open(newMode){invalidateSelection();mode=newMode;outboundKind='single';group=null;box=null;page=0;stage='search';warn('');$('cartonQuery').value='';receiptPicker.update(searchIndex(),'',null,{reset:true,mode:newMode});root.hidden=false;root.inert=false;render();
-   if(mode==='outbound')void loadDrafts();
+   if(mode==='outbound'){
+    if(!view()&&!combinedReference)notice(l('기준 데이터 연결이 필요해요','Connect reference data'));
+    void loadDrafts();
+   }
    if(mode==='outbound'&&matchMedia('(any-pointer: fine)').matches)focusStage('cartonQuery');
    else root.focus({preventScroll:true});
   },

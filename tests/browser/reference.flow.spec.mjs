@@ -108,6 +108,24 @@ async function enterInspection(page, value) {
 const profileImportDialog = page => page.getByRole('dialog', { name: '프로필 가져오기' });
 const confirmProfileImport = page => profileImportDialog(page).getByRole('button', { name: '불러오기', exact: true }).click();
 
+test('UX-19 Outbound without reference data shows one temporary top notice', async ({ beam: page }) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.clock.install();
+  await openCartons(page, 'Outbound');
+  const strip=page.locator('#beamNoticeStrip'),message='기준 데이터 연결이 필요해요';
+  await expect(strip).toBeVisible();
+  await expect(strip.locator('.beam-notice-face').first()).toHaveText(message);
+  await expect(page.locator('#cartonSource')).toBeEmpty();
+  await expect(page.locator('#cartonSearchNote')).toBeHidden();
+  await expect(page.locator('#cartonQuery')).toBeDisabled();
+  await expect(page.locator('#cartonFileButton')).toBeEnabled();
+  await page.clock.fastForward(8000);
+  await expect(strip).toBeHidden();
+  await page.locator('#outboundSearchModes [data-outbound-kind=das]').click();
+  await expect(strip).toBeHidden();
+  await expect(page.locator('#cartonSource')).toBeEmpty();
+});
+
 test('UX-02 Profile import works on a touch viewport even when native confirmation is unavailable', async ({ beam: page, context }) => {
   await page.setViewportSize({width:390,height:844});
   const session = await context.newCDPSession(page);
