@@ -191,8 +191,6 @@ body>header{position:relative;display:grid!important;grid-template-columns:1fr a
 body>header>.beam-mark{position:static;grid-area:1/1;justify-self:start;background:transparent!important;border:0!important;padding:0!important;border-radius:4px!important;height:36px!important;width:36px!important}
 body>header>.header-identity{display:none}
 body>header>.toolbar{position:static;grid-area:1/3;justify-self:end;gap:5px!important}
-#beamBack{margin-right:1px;min-height:33px;border-radius:999px!important;display:flex;align-items:center;gap:5px}
-#beamBack svg{width:16px;height:16px}
 #activeOrderSheet #newreceipt:not([hidden]){display:inline-flex!important;align-items:center;font-size:11px!important;white-space:nowrap}
 #workTopbar{padding:0!important;min-height:0!important}
 #workScopeBar,#workDeck{display:none!important}
@@ -262,8 +260,6 @@ body>header>.toolbar{position:static;grid-area:1/3;justify-self:end;gap:5px!impo
 #asnShareDialog .beam-share-actions small{display:block;color:var(--beam-muted);font-size:10px;margin-top:2px}
 @media(max-width:650px){
 body>header{padding-inline:9px!important;gap:4px!important}
-#beamBack{font-size:0!important;width:29px;min-width:29px;padding:0!important}
-#beamBack span{display:none}#beamBack svg{margin:auto}
 #beamSearch{width:calc(100% - 12px);min-height:calc(100svh - 63px);padding-inline:12px;padding-top:25px}
 .beam-stage{height:352px;min-height:352px;--beam-step:clamp(114px,35vw,160px)}
 .beam-receipt[data-distance]:not([data-distance="0"]):not([data-distance="1"]){visibility:hidden}
@@ -273,13 +269,11 @@ body>header{padding-inline:9px!important;gap:4px!important}
 }
 @media screen and (max-width:650px){
  body>header>.toolbar{gap:3px!important}
- body>header #beamBack{position:absolute;left:52px;top:50%;transform:translateY(-50%)}
  body>header .header-availability #availabilityToggle{gap:3px!important;font-size:10px!important;padding-inline:4px!important}
  body>header #theme{width:27px!important;min-width:27px!important;padding-inline:0!important}
  body>header #fileMenuButton{width:29px!important;min-width:29px!important;padding-inline:0!important}
 }
 @media screen and (max-width:355px){
- body>header #beamBack{left:47px}
 }
 /* The Figma canvas outside the artwork is not part of the product. */
 @media screen{

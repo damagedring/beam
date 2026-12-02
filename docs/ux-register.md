@@ -80,3 +80,7 @@ Completed Outbound cartons and Inventory scopes save the selected scope in the a
 ### Local completion retention
 
 Outbound carton and Inventory completion records stay in the current browser for up to 30 days. Reads omit expired entries. Beam prunes them periodically when opened or returned to the foreground. Settings → Saved inspection completions clears this browser's saved Outbound and Inventory records, run pointers, and derived summaries after confirmation. It does not clear Returns recovery drafts, saved profiles, downloaded files, or scans already open in the current tab. It does not change the warehouse system.
+
+### Workspace navigation
+
+The header symbol opens Home. In an inspection, the adjacent work label with a chevron returns to that work’s search without clearing the query or saved scans. On search it is a label, not a button. Work names are English with a Korean subtitle in Korean mode. The work sidebar is opened from Settings → Work list.

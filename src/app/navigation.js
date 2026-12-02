@@ -11,7 +11,16 @@ export function createNavigation(doc, cartons) {
       screen.hidden = screen.inert = name !== next;
     }
     element('beamBack').hidden = next !== 'inspection';
-    element('beamHomeBack').hidden = next === 'home';
+    element('beamWorkNav').hidden = next === 'home';
+    element('cartonBack').hidden = true;
+    element('beamWorkStatus').hidden = next === 'inspection';
+    const [title, subtitle] = next !== 'carton' ? ['Returns', '반품'] :
+      cartonMode === 'inventory' ? ['Inventory', '재고관리'] : ['Outbound', '출고'];
+    for (const id of ['beamWorkStatus', 'cartonBack']) {
+      const [en, ko] = element(id).querySelectorAll('[lang]');
+      en.textContent = title;
+      ko.textContent = subtitle;
+    }
     doc.body.dataset.beamView = next;
     onViewChange(next);
     if (next === 'carton') cartons.open(cartonMode);

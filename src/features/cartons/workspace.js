@@ -155,7 +155,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   $('cartonQuery').placeholder=!inventory&&outboundKind==='das'?l('DAS 식별자 · 주문 식별자 · 박스 라벨','DAS ID, order ID or carton label'):inventory?l('Location 또는 박스 라벨 검색','Search by location or carton label'):l('주문 식별자 · 박스 라벨 · 매장명','Order ID, carton label or store');
   $('cartonQuery').setAttribute('aria-label',$('cartonQuery').placeholder);
   $('cartonComparisonTitle').textContent=inventory?l('실사 대조결과','Stock count comparison'):l('현재 박스 대조결과','Carton comparison');
-  $('cartonBack').querySelector('span').textContent=stage==='inspection'?l('박스 선택','Choose carton'):l('검색으로','Back to search');
+  $('cartonBack').setAttribute('aria-label', inventory?l('재고 검색으로 돌아가기','Back to inventory search'):l('출고 검색으로 돌아가기','Back to outbound search'));
   $('cartonScan').placeholder=l('바코드 또는 SKU','Barcode or SKU');
   const status=combinedStatus.get(mode);
   const messages={
@@ -300,6 +300,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    const previousGroup=group,previousBox=box;
    invalidateSelection();group=null;box=null;stage='search';page=0;clearScanner();warn('');$('cartonScan').value='';render();
    if(mode==='outbound'&&hasLiveCarton(previousGroup,previousBox))receiptPicker.openCartons(previousGroup,{focus:false});
+   window.scrollTo(0,0);
    receiptPicker.resume(previousBox);
    return;
   }
@@ -343,6 +344,8 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   root.dataset.mode=mode;root.dataset.stage=stage;root.dataset.referenced=String(!!view());
   layoutInspection();
   $('cartonFind').hidden=stage!=='search';
+  $('cartonBack').hidden=stage!=='inspection';
+  $('beamWorkStatus').hidden=stage==='inspection';
   $('cartonQuery').disabled=!view()?.name;
   if(!$('cartonFind').hidden)renderSearch();
   $('cartonSheet').hidden=!group;

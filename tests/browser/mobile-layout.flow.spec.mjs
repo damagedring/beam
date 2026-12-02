@@ -4,7 +4,7 @@ import { chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openC
 async function checkLayout(page, info, name) {
   const size = await page.evaluate(() => ({viewport: innerWidth, document: document.documentElement.scrollWidth}));
   expect(size.document, `${name} page width`).toBeLessThanOrEqual(size.viewport);
-  for (const id of (name.startsWith('home') ? ['theme', 'fileMenuButton'] : ['workSidebarToggle', 'theme', 'fileMenuButton'])) {
+  for (const id of ['theme', 'fileMenuButton']) {
     const box = await page.locator(`#${id}`).boundingBox();
     expect(box, `${name} ${id} is visible`).not.toBeNull();
     expect(box.width, `${name} ${id} width`).toBeGreaterThanOrEqual(44);
@@ -75,6 +75,7 @@ test('coarse-pointer global controls stay reachable in home, search and Returns 
     for (const {id, hidden} of buttons) document.getElementById(id).hidden = hidden;
   }, hidden);
   await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+  await page.locator('#fileMenuButton').tap();
   await page.locator('#workSidebarToggle').tap();
   await expect(page.locator('#beamSidebar')).toBeVisible();
   await page.locator('#beamHomeBack').tap();

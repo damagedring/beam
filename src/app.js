@@ -10,7 +10,7 @@ import { attachReferencePanel, createReferenceDataApplier, dataDefinitions } fro
 import { createInspectionView } from './features/returns/inspection-view.js';
 import { attachReturnsRecovery } from './app/browser-recovery.js';
 import { attachPrinting } from './app/printing.js';
-import { attachSettingsMenu, mountHomeDrum } from './app/chrome.js';
+import { attachSettingsMenu } from './app/chrome.js';
 import { attachReturnsAllocation } from './features/returns/allocation.js';
 import { activityCellState as classifyActivity, activityMarkup as renderActivityMarkup } from './features/returns/activity-view.js';
 import { parseDelimited, identifierValue, quantityValue, excelDateValue, orderDateText } from './import/cell-values.js';
@@ -64,7 +64,6 @@ import { looksLikeTracking, beamInitialKey } from "./domain/search-keys.js";
 import { createLocalization } from "./ui/localization.js";
 import { createInspectionCompletionStore } from './platform/inspection-completions.js';
 import { defaultInspectionWorkspace } from './platform/inspection-completion-record.js';
-mountHomeDrum(document);
 const ReferenceFingerprint = createReferenceFingerprint({
  currentData: () => state.data,
  getIndex,

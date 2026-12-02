@@ -17,22 +17,6 @@
  #beamSearch #beamStartArea{gap:6px;margin-block-start:10px}
  #beamSearch #beamSearchStatus{overflow-wrap:anywhere}
 }
-@media screen and (max-width:480px){
- html[data-theme] body[data-beam-view=inspection]>header{
-  grid-template-columns:auto auto minmax(0,1fr)!important;
-  grid-template-rows:auto auto!important;column-gap:5px;row-gap:2px!important;
- }
- html[data-theme] body[data-beam-view=inspection]>header .beam-identity{display:contents}
- html[data-theme] body[data-beam-view=inspection]>header .beam-header-nav{grid-area:1/1}
- html[data-theme] body[data-beam-view=inspection]>header #workSidebarToggle{min-inline-size:44px;min-block-size:44px}
- html[data-theme] body[data-beam-view=inspection]>header>.toolbar{grid-area:1/3!important;justify-self:end;min-inline-size:0}
- html[data-theme] body[data-beam-view=inspection]>header :is(#theme,#fileMenuButton){
-  --beam-icon-size:44px;
- }
- html[data-theme] body[data-beam-view=inspection]>header #availabilityToggle{min-block-size:44px}
- html[data-theme] body[data-beam-view=inspection]>header #beamBack:not([hidden]){grid-area:2/1/3/-1;justify-self:start}
- html[data-theme] body[data-beam-view=inspection]>header .beam-identity>button#beamBack:not([hidden]){min-height:44px}
-}
 @media screen and (max-width:760px) and (any-pointer:coarse){
  #beamSearch:not([data-pick-phase=asn]) :is(#beamFolderActions,#beamBrowse),
  #outboundReceiptHost[data-phase=folder] > .outbound-reel-tools > :is(.outbound-nav-arrow,.outbound-reel-position){display:none}

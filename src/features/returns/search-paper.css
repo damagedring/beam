@@ -7,9 +7,6 @@
  #workSidebarToggle svg{display:block;width:100%;height:100%;filter:none!important;border:0!important}
  #workSidebarToggle svg>path:first-child{fill:transparent}
  #workSidebarToggle svg>path:last-child{fill:var(--beam-type)}
- body>header .beam-identity>#beamBack{position:static;transform:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;width:auto;min-width:0;min-height:34px;margin:0;padding:0 12px!important;font:650 12px/1 var(--font-ui)!important;background:var(--beam-face);color:var(--beam-type);border:0!important}
- #beamBack svg{flex:none;margin:0}
- #beamBack span{display:inline}
  body>header .beam-modes{display:flex;gap:3px;margin:0;border:0;padding:3px;border-radius:999px;background:var(--beam-face)}
  body[data-beam-view="inspection"]>header .beam-modes{display:none}
  body>header .beam-modes button{min-width:39px;min-height:30px;line-height:1;padding:0 8px!important;white-space:nowrap;border:0!important}
@@ -48,8 +45,6 @@
  }
  @media(max-width:650px){
   body>header .beam-header-nav>.beam-mark{width:34px!important;height:35px!important}
-  body>header .beam-identity>#beamBack{min-width:36px;min-height:36px;padding:0 7px!important}
-  #beamBack span{display:inline;font-size:11px}
   body>header .beam-modes{gap:0;padding:2px}
   body>header .beam-modes button{min-width:33px;padding-inline:4px!important;font-size:10px}
   #beamSearch .beam-stage,#beamSearch[data-has-receipts="true"]:has(.beam-empty:not([hidden])) .beam-stage{height:366px;--beam-step:clamp(120px,36vw,171px)}
@@ -66,7 +61,6 @@
  }
  @media(max-width:360px){
   body>header .beam-identity{gap:2px}
-  #beamBack span{display:none}
   body>header .beam-header-nav>.beam-mark{width:29px!important}
   body>header .beam-modes button{min-width:28px;padding-inline:3px!important}
  }
@@ -229,7 +223,6 @@
     #beamSidebar:not([hidden])~#beamSearch .beam-stage{--beam-step:clamp(120px,36vw,171px)}
   }
   @media(max-width:385px){
-    #beamBack span{display:none}
     #beamSearch .beam-ticket{padding:12px}
     #beamSearch[data-has-receipts="true"] .beam-stage::after{inset-inline:0}
   }

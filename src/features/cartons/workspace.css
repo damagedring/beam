@@ -39,8 +39,7 @@
 #cartonResults button strong{font-size:1rem}
 #cartonResults button small,.carton-result-id{color:var(--muted)}
 .carton-result-destination{font-size:.86rem}
-#cartonWorkspace #cartonBack{display:inline-flex;gap:8px;align-items:center}
-#cartonOrderMeta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+#cartonOrderMeta{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 #cartonWorkspace #cartonAdd{padding-inline:18px}
 #cartonWorkspace #cartonResults button:focus-visible{outline:0;box-shadow:inset 0 -3px var(--ink),0 2px 12px #0002}
 .carton-overview,.carton-console{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:12px;align-items:start}

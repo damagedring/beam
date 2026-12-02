@@ -18,7 +18,7 @@ test('home exposes exactly the intended four text labels, three modes open enabl
 test('home ↔ returns toggles inert regions and does not write inspection or recovery state',()=>{
  const mark={};
  const nodes=new Map();
- const $=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,inert:false,dataset:{},offsetWidth:({beamHomeInbound:310,beamHomeOutbound:405,beamHomeInventory:392,beamHomeReturns:285})[id]||0,style:{setProperty(key,value){this[key]=value}},setAttribute(key,value){this[key]=value},classList:{remove(){},add(){}},focus(){mark.focus=id}});return nodes.get(id)};
+ const $=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,inert:false,dataset:{},querySelectorAll:()=>[{},{}],offsetWidth:({beamHomeInbound:310,beamHomeOutbound:405,beamHomeInventory:392,beamHomeReturns:285})[id]||0,style:{setProperty(key,value){this[key]=value}},setAttribute(key,value){this[key]=value},classList:{remove(){},add(){}},focus(){mark.focus=id}});return nodes.get(id)};
  const document={body:{dataset:{}},getElementById:$,addEventListener(type,listener){mark[type]=listener;},querySelector(){return mark.dialog??null;}};
  const navigation=createNavigation(document,{hide(){},open(mode){mark.mode=mode;}});
  const window={scrollTo(){}};
@@ -67,21 +67,10 @@ test('home labels avoid the global glass finish and have independently padded, u
  assert.match(reels,/::before[\s\S]+pointer-events:none/);
 });
 
-test('workspace Beam wraps a complete word around one animated drum, with a static alternative',async()=>{
- const [html,css]=await Promise.all([readFile(new URL('../dist/index.html',import.meta.url),'utf8'),readStyleGroup(path=>readFile(new URL('../src/'+path,import.meta.url)),workspaceStyles).then(bytes=>bytes.toString('utf8'))]);
- assert.match(html,/class="beam-home-word-static">Beam<\/span>/);
- const {mountHomeDrum}=await import('../src/app/chrome.js');
- const element=()=>{
-  const children=[],style=new Map();
-  return {children,style:{setProperty:(key,value)=>style.set(key,value)},append:child=>children.push(child)};
- };
- const drum={...element(),hidden:true};
- const back={querySelector:selector=>selector==='.beam-home-drum'?drum:{textContent:'Beam'}};
- mountHomeDrum({getElementById:()=>back,createDocumentFragment:element,createElement:element});
- assert.equal(drum.hidden,false);
- assert.equal(drum.children[0].children.length,48);
- assert.ok(drum.children[0].children.every(slice=>slice.children[0].textContent==='Beam'));
- assert.match(css,/rotateY\(var\(--drum-angle\)\) translateZ\(var\(--drum-radius\)\)/);
- assert.match(css,/beam-home-drum:not\(\[hidden\]\)\{animation:beamDrumTurn [^;]+ infinite/);
- assert.match(css,/prefers-reduced-motion:reduce\)\{\.beam-home-drum\{display:none/);
+test('workspace chrome uses the reusable Beam symbol and separate search actions', async()=>{
+ const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
+ assert.match(html,/id="beamWorkNav"/);
+ assert.match(html,/id="beamHomeBack"[^>]*aria-controls="beamHome"[^>]*><svg[^>]*><use href="#beam-symbol-shape"/);
+ assert.match(html,/id="cartonBack"[^>]*aria-controls="cartonFind"/);
+ assert.match(html,/id="beamBack"[^>]*aria-controls="beamSearch"/);
 });

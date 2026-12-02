@@ -42,6 +42,7 @@ test('UX-42 Dirty work stays out of the header and saves from the sidebar', asyn
   await page.locator('#receiptBarcode').click();
   await expect(page.locator('#receiptBarcodeDialog')).toBeVisible();
   await page.locator('#receiptBarcodeClose').click();
+  await page.locator('#fileMenuButton').click();
   await toggle.click();
   await expect(button).toBeVisible();
   await button.focus();
@@ -60,6 +61,7 @@ test.describe('narrow touch sidebar save', () => {
     await enterScan(scan, '0012345678901');
     const sidebar = page.locator('#beamSidebar'), button = sidebar.locator('#beamSaveHint');
     await expect(button).toBeHidden();
+    await page.locator('#fileMenuButton').tap();
     await page.locator('#workSidebarToggle').tap();
     await expect(button).toBeVisible();
     for (const width of [320, 375, 390]) {

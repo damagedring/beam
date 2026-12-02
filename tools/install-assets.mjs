@@ -54,7 +54,7 @@ function png(mark,resolution) {
 
 // Generate both installed icon sizes from the exact home SVG, without a second brand master.
 export function installIconAssets(markup) {
-  const graphic=/<svg class="beam-masthead-mark"[^>]*viewBox="15 30 130 100"[^>]*>\s*<path d="([^"]+)"\s*\/>\s*<\/svg>/.exec(markup);
+  const graphic=/<path id="beam-symbol-shape" d="([^"]+)"\s*\/>/.exec(markup);
   if(!graphic)throw Error('Missing Beam home symbol for installed app');
   const mark=graphic[1], [r,g,b]=tile;
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect x="16" y="16" width="480" height="480" rx="100" fill="rgb('+[r,g,b]+')"/><path d="'+mark+'" transform="translate(32 32) scale(2.8)" fill="white"/></svg>\n';

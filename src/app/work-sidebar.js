@@ -42,8 +42,8 @@ function beamSetSidebar(open){
 }
 try{wantsSidebar=getStorage().getItem(beamRailKey)==='open';}catch{}
 navigation.watchView(view=>{onHome=view==='home';paintSidebar();});
-$('workSidebarToggle').onclick=()=>{closeFileMenu();closeOrderInfo();beamSetSidebar($('beamSidebar').hidden);};
-$('beamSidebarClose').onclick=()=>{beamSetSidebar(false);$('workSidebarToggle').focus({preventScroll:true});};
+$('workSidebarToggle').onclick=()=>{closeFileMenu();closeOrderInfo();beamSetSidebar($('beamSidebar').hidden);if(!$('beamSidebar').hidden)$('beamSidebarClose').focus({preventScroll:true});else $('fileMenuButton').focus({preventScroll:true});};
+$('beamSidebarClose').onclick=()=>{beamSetSidebar(false);$('fileMenuButton').focus({preventScroll:true});};
 $('beamNewWork').onclick=()=>beamNewSearch(true);
 
 $('beamJobs').onclick=e=>{
@@ -54,7 +54,7 @@ $('beamJobs').onclick=e=>{
  focusBeamInput('barcode');
 };
 $('beamSaveHint').onclick=async()=>{
- const b=$('beamSaveHint');b.disabled=true;try{await $('save').onclick();}finally{b.disabled=false;beamSaveState();if(b.hidden){($('sheetWorkspace').hidden?$('workSidebarToggle'):$('barcode')).focus({preventScroll:true});}}
+ const b=$('beamSaveHint');b.disabled=true;try{await $('save').onclick();}finally{b.disabled=false;beamSaveState();if(b.hidden){($('sheetWorkspace').hidden?$('fileMenuButton'):$('barcode')).focus({preventScroll:true});}}
 };
 function beamSaveState(){
  const b=$('beamSaveHint'), label=beamL('변경사항 저장','Save changes');b.setAttribute('aria-label',label);b.title=label;
