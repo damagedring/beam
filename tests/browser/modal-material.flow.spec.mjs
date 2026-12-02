@@ -1,5 +1,5 @@
 import {expect} from '@playwright/test';
-import {test} from './beam-fixture.mjs';
+import {chooseCarton,chooseOutboundCarton,loadCartons,returnsInspection,test} from './beam-fixture.mjs';
 
 const backdrop=dialog=>dialog.evaluate(element=>getComputedStyle(element,'::backdrop').backdropFilter);
 async function openReference(page){
@@ -44,4 +44,29 @@ test('at mobile size and reduced transparency, controls remain visible without s
  expect(box.x).toBeGreaterThanOrEqual(0);
  expect(box.x+box.width).toBeLessThanOrEqual(390);
  await expect(dialog.locator('#dataClose')).toBeVisible();
+});
+
+for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' console uses only the Settings glass background',async({beam:page})=>{
+ const returns=workflow==='Returns';
+ if(returns)await returnsInspection(page);
+ else{
+  await loadCartons(page,workflow);
+  if(workflow==='Outbound')await chooseOutboundCarton(page,'OUT-1','BOX-1');
+  else await chooseCarton(page,'LOC-1');
+ }
+ const consolePane=page.locator(returns?'#beamTerminal':'#cartonInspection');
+ const scan=page.locator(returns?'#barcode':'#cartonScan');
+ await expect(scan).toBeEnabled();
+ for(const theme of ['light','dark']){
+  if(theme==='dark')await page.locator('#theme').click();
+  await page.locator('#fileMenuButton').click();
+  const material=await page.locator('#fileMenuPanel').evaluate(el=>getComputedStyle(el).backgroundImage);
+  expect(material).toMatch(/^linear-gradient/);
+  await page.locator('#settingsClose').click();
+  await expect(consolePane).toHaveCSS('background-image',material);
+  await expect(scan).toHaveCSS('background-image','none');
+ }
+ const cdp=await page.context().newCDPSession(page);
+ await cdp.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
+ await expect(consolePane).toHaveCSS('background-image','none');
 });

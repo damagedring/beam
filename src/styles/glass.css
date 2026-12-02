@@ -320,7 +320,6 @@
   }
  }
 }
-
 @layer beam-profile-shelf{
  @media screen{
   #dataDialog .reference-file-origins{display:grid;gap:12px;margin:12px 0 16px}
@@ -341,8 +340,9 @@
   #dataDialog :is([data-origin=none],[data-origin=unknown]) .reference-file-link{visibility:hidden}
  }
  @media screen and (forced-colors:none) and (prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference){
-  :is(#dataDialog[open],#fileMenuPanel){--file-dialog-glass:linear-gradient(155deg,rgb(255 255 255 / .40),rgb(231 230 227 / .13) 56%,rgb(253 252 251 / .38));background:var(--file-dialog-glass)!important;backdrop-filter:blur(14px) saturate(.72)!important;-webkit-backdrop-filter:blur(14px) saturate(.72);box-shadow:0 22px 52px -17px rgb(0 0 0 / .25)!important;border-radius:25px}
-  html[data-theme=dark] :is(#dataDialog[open],#fileMenuPanel){--file-dialog-glass:linear-gradient(155deg,rgb(31 31 32 / .83),rgb(39 39 41 / .76) 56%,rgb(25 25 27 / .91))}
+  :is(#dataDialog[open],#fileMenuPanel,.inspection-console){--beam-glass-coat:linear-gradient(155deg,rgb(255 255 255 / .40),rgb(231 230 227 / .13) 56%,rgb(253 252 251 / .38));background:var(--beam-glass-coat)!important}
+  :is(#dataDialog[open],#fileMenuPanel){backdrop-filter:blur(14px) saturate(.72)!important;-webkit-backdrop-filter:blur(14px) saturate(.72);box-shadow:0 22px 52px -17px rgb(0 0 0 / .25)!important;border-radius:25px}
+  html[data-theme=dark] :is(#dataDialog[open],#fileMenuPanel,.inspection-console){--beam-glass-coat:linear-gradient(155deg,rgb(31 31 32 / .83),rgb(39 39 41 / .76) 56%,rgb(25 25 27 / .91))}
   #dataDialog::backdrop{--beam-modal-scene-blur:blur(26px)}
   html[data-theme=light] #dataDialog::backdrop{--satin-scrim:rgb(255 255 255 / .32)}
   #dataDialog .reference-file-chip{background:color-mix(in srgb,currentColor 7%,transparent);border-color:transparent;box-shadow:none}
