@@ -108,3 +108,21 @@ test('the print header separates return tracking from both order identifiers and
  assert.doesNotMatch(renderInspectionHeader({...context,mode:'outbound'}).markup,/Return Tracking No\./);
  assert.doesNotMatch(render('RET-1').markup,/Return Tracking No\.|pr-calendar-selected/);
 });
+
+test('return quantity differences hide matched items, preserve whole-order totals and sort by product name',()=>{
+ const rows=[
+  {...item,name:'Zulu',sku:'SKU-01',expected:2,actual:0,status:'short'},
+  {...item,name:'Bravo',sku:'SKU-02',expected:0,actual:1,status:'unexpected'},
+  {...item,name:'Hidden Match',sku:'SKU-03',expected:5,actual:5,status:'matched'},
+  {...item,name:'Alpha',sku:'SKU-04',expected:2,actual:3,status:'excess'},
+ ];
+ const {markup}=render('RET-01',{rows});
+ const body=markup.match(/<tbody>(.*?)<\/tbody>/)[1];
+ assert.deepEqual([...body.matchAll(/SKU-0[1-4]/g)].map(m=>m[0]),['SKU-04','SKU-02','SKU-01']);
+ assert.match(markup,/Differences <span>3 SKUs/);
+ assert.match(markup,/<dd>9 \/ 9<\/dd>/);
+ assert.match(markup,/Matched \/ Expected<\/b><strong>7 \/ 9/);
+ assert.match(markup,/Order Total<\/td>.*Unexpected<\/dt><dd>01/);
+ assert.match(render('OUT-01',{mode:'outbound',rows}).markup,/Hidden Match/);
+ assert.match(render('RET-01',{rows:[rows[2]]}).markup,/Items <span>1 SKUs.*Hidden Match/);
+});

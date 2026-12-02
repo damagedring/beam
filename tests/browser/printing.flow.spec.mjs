@@ -175,10 +175,10 @@ test('UX-32 failed browser print restores the title and permits retry', async ({
   await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
 });
 
-test('balanced exceptions keep both signed pictograms and authentic scan markers in the A4 report', async ({ beam: page }, info) => {
+test('balanced return differences omit matching items and retain whole-order progress in the A4 report', async ({ beam: page }, info) => {
   const receipt = 'RET-BALANCED';
-  const raw = ['00001', '00002'].map((barcode, i) => ({
-    receipt, seller: 'Cry Later Hannam', external: 'EXT-BALANCED', returnTracking: ['000061288402','0000-6128-8402'][i], barcode, sku: 'SKU-' + i, name: 'Sample ' + i, qty: 3,
+  const raw = ['00001', '00002', '00003'].map((barcode, i) => ({
+    receipt, seller: 'Cry Later Hannam', external: 'EXT-BALANCED', returnTracking: ['000061288402','0000-6128-8402'][i], barcode, sku: 'SKU-' + i, name: ['Zulu Short', 'Alpha Over', 'Matched Widget'][i], qty: i === 2 ? 1 : 3,
   }));
   await page.locator('#backup').setInputFiles({
     name: 'synthetic-balanced-report.json', mimeType: 'application/json',
@@ -186,7 +186,7 @@ test('balanced exceptions keep both signed pictograms and authentic scan markers
   });
   const scanner = page.locator('#barcode');
   await expect(scanner).toBeEnabled();
-  for (const barcode of ['00001', '00002', '00001', '00002', '00002', '00002']) await enterScan(scanner, barcode);
+  for (const barcode of ['00001', '00002', '00001', '00002', '00002', '00002', '00003']) await enterScan(scanner, barcode);
   await interceptPrint(page);
   await page.locator('#asnShare').click();
   await page.locator('#print').click();
@@ -195,10 +195,13 @@ test('balanced exceptions keep both signed pictograms and authentic scan markers
   await expect(report.locator('.pr-return-tracking dd')).toHaveText('0000-6128-8402');
   await expect(report.locator('[aria-label="Code 128 · RET-BALANCED"]')).toHaveCount(1);
   await expect(report.locator('.pr-calendar-grid span').first()).toHaveText('Sun');
-  await expect(report.locator('.pr-checked dd')).toHaveText('6 / 6');
-  await expect(report.locator('.pr-progress strong')).toHaveText('5 / 6');
+  await expect(report.locator('.pr-checked dd')).toHaveText('7 / 7');
+  await expect(report.locator('.pr-progress strong')).toHaveText('6 / 7');
   await expect(report.locator('.pr-progress svg text')).toHaveCount(2);
   await expect(report.locator('.pr-progress')).toContainText(/Scan 6 · \d\d:\d\d:\d\d/);
+  await expect(report.locator('.pr-items-title')).toContainText('Differences');
+  await expect(report.locator('tbody tr')).toHaveText([/Alpha Over/, /Zulu Short/]);
+  await expect(report.locator('tfoot')).toContainText('Order Total');
   await expect(report.locator('tbody [data-mark="warning"]')).toHaveCount(2);
   await expect(report.locator('tfoot .pr-number').last()).toHaveText('0');
   await expect(report.locator('.pr-diff-summary dd')).toHaveText(['01', '01']);

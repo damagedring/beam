@@ -65,7 +65,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 
 | ID | Observable behavior |
 | --- | --- |
-| UX-31 | Inspection printouts encode the supported internal order ID in Code 128 and show the external ID, work and quantities separately. Return PDFs show the same distinct return tracking numbers as the inspection screen, separate from the internal barcode. Printed inspection dates use a Sunday-first calendar; the item list spans the page. |
+| UX-31 | Inspection printouts encode the supported internal order ID in Code 128 and show the external ID, work and quantities separately. Return PDFs show the same distinct return tracking numbers as the inspection screen, separate from the internal barcode. When any return quantity differs, the PDF lists only differing products in product-name order, with whole-order totals and progress unchanged. Printed inspection dates use a Sunday-first calendar; the item list spans the page. |
 | UX-32 | The outbound shipment summary prints the selected order-level fields and carton details separately from the carton comparison. |
 | UX-33 | Label print layouts use millimetres, swap dimensions in landscape and keep A4 available. |
 | UX-34 | A long scan session stays responsive and preserves input counts and order. |

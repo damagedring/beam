@@ -103,9 +103,8 @@ export function renderInspectionReport({rows=[],scans=[],...context}){
   (i>=columns.length-3?' class="pr-number"':'')+'>'+(i===1&&product?productIdentityMarkup(product.name,displayBrand(product))+escape(v):
    i===0&&product&&v?'<span title="'+escape(v)+'">'+printStatusIcon('warning')+'</span>':escape(v))+'</'+tag+'>').join('');
  let expected=0,actual=0,short=0,over=0,unexpected=0;
- const sorted=rows.map(row=>({row,name:scannedProductLabel(row.name,displayBrand(row)).name}));
- sorted.sort((a,b)=>reportProductOrder.compare(a.name,b.name));
- const body=sorted.map(({row:r})=>{
+ const differencesOnly=context.mode==='return'&&rows.some(row=>row.actual!==row.expected);
+ for(const r of rows){
   expected+=r.expected;actual+=r.actual;
   const delta=r.actual-r.expected;
   if(verificationRow(r)){
@@ -113,6 +112,12 @@ export function renderInspectionReport({rows=[],scans=[],...context}){
    else if(delta>0&&r.expected>0)over+=delta;
    else if(delta>0)unexpected+=delta;
   }
+ }
+ const shown=differencesOnly?rows.filter(row=>row.actual!==row.expected):rows;
+ const sorted=shown.map(row=>({row,name:scannedProductLabel(row.name,displayBrand(row)).name}));
+ sorted.sort((a,b)=>reportProductOrder.compare(a.name,b.name));
+ const body=sorted.map(({row:r})=>{
+  const delta=r.actual-r.expected;
   const status=(englishStatus.get(r.status)||'Review')+(r.held?' · Held':'');
   const warning=r.actual!==r.expected||status!=='Matched';
   const detail=['Matched','Short','Excess'].includes(status)?'':' · '+status;
@@ -120,11 +125,11 @@ export function renderInspectionReport({rows=[],scans=[],...context}){
    r.expected,r.actual,delta?signed(delta):'—'],r)+'</tr>';
  }).join('');
  const header=renderInspectionHeader({...context,quantities:{expected,actual},progress:printProgress(rows,scans,expected)});
- const totals=['','Total','',expected,actual,signed(actual-expected)];
+ const totals=['',differencesOnly?'Order Total':'Total','',expected,actual,signed(actual-expected)];
  const tile=(kind,label,value)=>'<div><dt>'+printStatusIcon(kind)+' '+label+'</dt><dd>'+String(value).padStart(2,'0')+'</dd></div>';
  const summary='<tr><td colspan="6" class="pr-diff-summary"><dl>'+tile('short','Units Short',short)+tile('over','Units Over',over)+
   (unexpected?tile('warning','Unexpected',unexpected):'')+'</dl></td></tr>';
- const markup='<article class="pr-inspection pr-result">'+header.markup+'<section class="pr-section"><h2 class="pr-items-title">Items <span>'+new Set(rows.map(r=>r.sku||r.key).filter(Boolean)).size+' SKUs · A–Z</span></h2><table aria-label="Inspection results">'+
+ const markup='<article class="pr-inspection pr-result">'+header.markup+'<section class="pr-section"><h2 class="pr-items-title">'+(differencesOnly?'Differences':'Items')+' <span>'+new Set(shown.map(r=>r.sku||r.key).filter(Boolean)).size+' SKUs · A–Z</span></h2><table aria-label="Inspection results">'+
   '<colgroup>'+widths.map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup>'+
   '<thead><tr>'+cells('th',columns)+'</tr></thead><tbody>'+
   (body||'<tr><td colspan="'+columns.length+'" class="pr-empty">'+'No inspection items'+'</td></tr>')+
