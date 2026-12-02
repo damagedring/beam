@@ -131,9 +131,9 @@
    body #fileMenuPanel>button:not([hidden]){
     min-height:44px;background:transparent!important;box-shadow:none!important;
    }
-   body #fileMenuPanel{--beam-pane-veil:rgb(111 118 124 / .16);--beam-pane-filter:blur(22px) saturate(.82) contrast(.54) brightness(.57);--satin-spatial-light:rgb(255 255 255 / .035);--satin-lowlight:transparent;--satin-spatial-cast:rgb(20 26 34 / .25);--glass-ink:var(--settings-ink);--beam-pane-rim:inset 0 0 0 1px rgb(255 255 255 / .26);--satin-body:rgb(255 255 255 / .10)}
+   body #fileMenuPanel{--beam-pane-veil:rgb(155 172 190 / .50);--beam-pane-filter:blur(22px) saturate(.85) contrast(.46) brightness(.73);--satin-spatial-light:rgb(255 255 255 / .11);--satin-lowlight:transparent;--satin-spatial-cast:rgb(20 26 34 / .25);--glass-ink:var(--settings-ink);--beam-pane-rim:inset 0 0 0 1px rgb(255 255 255 / .38);--satin-body:rgb(255 255 255 / .10);text-shadow:0 1px 2px rgb(17 28 44 / .70)}
    body #fileMenuPanel>button:not([hidden]):hover{background:var(--satin-body)!important}
-
+   @media(prefers-contrast:more){body #fileMenuPanel{--beam-pane-veil:var(--settings-pane);--beam-pane-filter:none;--satin-spatial-light:transparent}}
    body dialog[open] :is(select,input:not([type]),input[type=text],input[type=search],input[type=number],textarea){
     background:var(--satin-body)!important;border-color:transparent!important;
     box-shadow:none!important;
