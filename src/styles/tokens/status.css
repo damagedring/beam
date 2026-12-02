@@ -7,7 +7,7 @@
  --status-info:#a0f0fc;
  --inspection-notice-caution:#f1ff55;
  --inspection-notice-danger:#ff3939;
- --inspection-notice-ink:#131313;
+ --inspection-notice-ink:#131313;--inspection-input-error-fill:rgb(185 18 32);
 }
 
 @media screen {
