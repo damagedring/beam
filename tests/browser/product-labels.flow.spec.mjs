@@ -40,6 +40,34 @@ test('Returns prints only the remaining copies of identified product barcodes', 
   expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(1);
 });
 
+test('unscanned label preview and print follow product name order, not RAW or SKU order', async ({ beam: page }, info) => {
+  const line = { receipt: 'TEST-1', external: 'REF-1', seller: 'Fictional store', returnTracking: '1111-2222-3333' };
+  const raw = [
+    { ...line, barcode: '00991', sku: 'A', name: 'Zebra', qty: 1 },
+    { ...line, barcode: '00992', sku: 'B', name: '나비', qty: 1 },
+    { ...line, barcode: '00993', sku: 'C', name: 'alpha', qty: 1 },
+    { ...line, barcode: '00994', sku: 'D', name: '가방', qty: 2 },
+  ];
+  await page.locator('#backup').setInputFiles({ name: 'fictional-work.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ version: 1, data: { raw, sku: [], loc: [] }, scans: [] })) });
+  await openReturnsFixtureOrder(page);
+  await page.evaluate(() => { window.print = () => { window.printRequested = true; }; });
+  await page.locator('#productLabelTrigger').click();
+  const sample = page.locator('#productLabelPreview .product-label-name');
+  await expect(sample).toHaveText('가방');
+  await page.locator('#productLabelNext').click();
+  await expect(sample).toHaveText('나비');
+  await page.locator('#productLabelPrint').click();
+  await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
+
+  const report = page.locator('#printReport');
+  await expect(report.locator('.product-label-name')).toHaveText(['가방', '가방', '나비', 'alpha', 'Zebra']);
+  await expect(report.locator('.product-label-barcode')).toHaveText(['00994', '00994', '00992', '00993', '00991']);
+  await page.emulateMedia({ media: 'print' });
+  const pdf = await page.pdf({ path: info.outputPath('sorted-labels.pdf'), preferCSSPageSize: true });
+  expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(1);
+});
+
 test('Cry Later reference import prints piece barcodes even on a full-case outbound line', async ({ beam: page }, info) => {
   const assets = name => fileURLToPath(new URL('../../src/features/examples/' + name, import.meta.url));
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -70,7 +98,7 @@ test('Cry Later reference import prints piece barcodes even on a full-case outbo
   await page.locator('#productLabelTrigger').click();
   await page.locator('#productLabelPrint').click();
   await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
-  await expect(labels).toHaveText(['CLB01701', ...Array(3).fill('CLB01702'), ...Array(4).fill('CLB01703')]);
+  await expect(labels).toHaveText([...Array(4).fill('CLB01703'), ...Array(3).fill('CLB01702'), 'CLB01701']);
   await page.evaluate(() => { window.printRequested = false; window.dispatchEvent(new Event('afterprint')); });
   await page.locator('#productLabelClose').click();
 
