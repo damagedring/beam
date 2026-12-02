@@ -7,8 +7,6 @@
  .inspection-top-count>strong{display:none;overflow-wrap:anywhere}
  body:has(#sheetWorkspace:not([hidden])) #asnCoverageQuantity,
  body:has(#cartonWorkspace[data-mode=outbound][data-stage=inspection]:not([hidden])) #cartonHeaderCount{display:block}
- #returnSheetRail{grid-template-columns:minmax(0,max-content) auto minmax(0,1fr)}
- #returnSheetTools{padding-inline:2px var(--sheet-pad);min-block-size:var(--sheet-row)}
  #returnSheetTools #asnCoverage{min-inline-size:3ch;text-align:end;font-variant-numeric:tabular-nums;margin-inline-end:3px}
  #inspectionOrderSurface #orderCoverage{
   position:relative;margin:8px 0 0;padding:0;border:0

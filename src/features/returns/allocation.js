@@ -129,12 +129,15 @@ function drawOrderWorkspace(){
  const rail=$('orderTabs');
  const tabs=ids.map(id=>{
   const label=esc(receiptDisplay(id)||id),selected=id===getState().receipt;
-  return '<button type="button" class="order-tab-link inspection-sheet-tab" data-order-tab="'+esc(id)+'" title="'+label+'" aria-controls="orderInspectionPanel"'+
+  const button='<button type="button" class="order-tab-link inspection-sheet-tab" data-order-tab="'+esc(id)+'" title="'+label+'" aria-controls="orderInspectionPanel"'+
    (selected?' aria-current="true"':getState().receiptLocked?' disabled':'')+'><span class="order-key">'+label+'</span>'+completionMark(id)+'</button>';
+  return selected?'<div class="return-active-sheet">'+button+'</div>':button;
  }).join('');
  if(rail.beamMarkup!==tabs){
+  const tools=$('returnSheetTools');
   rail.beamMarkup=tabs;rail.innerHTML=tabs;
-  const selected=rail.querySelector?.('[aria-current=true]');
+  const selected=rail.querySelector('.return-active-sheet');tools.hidden=!selected;
+  if(selected)selected.append(tools);else rail.after(tools);
   if(selected&&rail.clientWidth&&rail.scrollWidth>rail.clientWidth){
    const r=rail.getBoundingClientRect(),tab=selected.getBoundingClientRect();
    if(tab.left<r.left)rail.scrollLeft+=tab.left-r.left-6;
