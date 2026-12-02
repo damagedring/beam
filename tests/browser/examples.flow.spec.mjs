@@ -43,7 +43,7 @@ async function installFixtureProfile(page) {
     buffer: Buffer.from(JSON.stringify(userProfile)),
   });
   await confirmProfileImport(page);
-  await expect(settings.getByRole('button', { name: 'Fictional saved profile' })).toHaveAttribute('aria-current', 'true');
+  await expect(settings.locator('[data-reference-kind=profile] strong')).toHaveText('Fictional saved profile');
   await settings.getByRole('button', { name: '닫기', exact: true }).click();
 }
 
@@ -51,8 +51,6 @@ async function scanCryLaterOrder(page, { tracking, code, progress }) {
   const query = page.locator('#beamQuery');
   await query.fill(tracking);
   await query.press('Enter');
-  await page.getByRole('button', { name: '파일 열기', exact: true }).click();
-  await page.getByRole('button', { name: '선택한 주문 검수 시작' }).click();
   const field = page.locator('#barcode');
   await expect(field).toBeFocused();
   await enterScan(field, code);
@@ -161,7 +159,7 @@ test('reference-imported Cry Later links the right repeat-customer order by phon
   await page.getByRole('button', { name: 'B2C', exact: true }).click();
   const query=page.locator('#beamQuery');
   await query.fill('9003-0070-7070');
-  await query.press('Enter');
+  await page.locator('#beamStart').click();
   await page.getByRole('button', { name: '파일 열기', exact: true }).click();
   const original=page.locator('#returnOriginalSearch');
   await expect(original).toHaveText('원주문 CL-OC-0070');
@@ -479,11 +477,11 @@ for(const automatic of [false,true])test(automatic?'single original order links 
  const reference=await openReference(page);
  await chooseReference(page,reference,{name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,active:'fixture',profiles:{fixture:{name:'Fixture',file,paste:{}}}}))});
   await confirmProfileImport(page);
- await expect(reference.getByRole('button',{name:'Fixture'})).toHaveAttribute('aria-current','true');
+ await expect(reference.locator('[data-reference-kind=profile] strong')).toHaveText('Fixture');
  await chooseReference(page,reference,{name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:workbook});
  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
  const search=page.locator('#beamQuery');
- await search.fill('7777-1234-5678');await search.press('Enter');await page.keyboard.press('Enter');
+ await search.fill('7777-1234-5678');await page.locator('#beamStart').click();await page.locator('#beamStart').click();
  const action=page.locator('#returnOriginalSearch');
  const dialog=page.locator('#returnOriginalDialog'),results=dialog.locator('#phoneOrderResults');
  if(automatic){

@@ -51,14 +51,15 @@ function beamIndex(){
 function beamQueryMatches(){
  const bi=beamIndex(),{ix}=bi,mode=beam.mode,q=beam.query.trim(),k=customerLookupKey(q),kind=ix.modeSets[mode];
  if(beam.lookup?.bi===bi&&beam.lookup.mode===mode&&beam.lookup.q===q)return beam.lookup;
- let base;
+ let base,uniqueTrackingId;
  const initialQuery=q?beamInitialKey(q,true):'';
  if(!q)base=bi.timeline[mode];
  else {
-  const tracking=trackingMatches(q,id=>kind.has(id));
+  const tracking=trackingMatches(q,id=>kind.has(id),true);
   const external=[...(bi.externalByKey.get(beamCode(q))||[])].filter(id=>kind.has(id));
   // Keep both candidates if a waybill and an external order ID share a value.
   const codeMatches=[...new Set([...tracking,...external])];
+  if(codeMatches.length===1&&tracking.length===1)uniqueTrackingId=tracking[0];
   if(codeMatches.length)base=codeMatches.sort((a,b)=>bi.positions[mode].get(a)-bi.positions[mode].get(b));
   else if(looksLikeTracking(q))base=[];
   else if(initialQuery)base=bi.timeline[mode].filter(id=>(bi.names[mode].get(id)||[]).some(([, , initials])=>initials.startsWith(initialQuery)));
@@ -76,7 +77,7 @@ function beamQueryMatches(){
    base=ranked.sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
   }
  }
- return beam.lookup={bi,mode,q,base};
+ return beam.lookup={bi,mode,q,base,uniqueTrackingId};
 }
 function beamFilterClue(ids,q){
  const scope=new Set(ids), tracking=new Set(trackingMatches(q,id=>scope.has(id)));
@@ -436,6 +437,7 @@ for(const [field,isSku] of [[$('beamQuery'),false],[$('beamSku'),true]]){
   if(e.key!=='Enter')return;
   e.preventDefault();if(e.repeat)return;
   beamInput(isSku);
+  if(!isSku&&beam.phase==='search'&&beam.candidate&&beamQueryMatches().uniqueTrackingId===beam.candidate){beamEnter();return;}
   if(!beam.candidate&&!isSku&&looksLikeTracking(beam.query))$('beamSearchStatus').textContent=beam.mode==='b2c'?beamL('일치하는 번호가 없어요. 고객명으로 검색해 보세요.','No matching number. Try the customer name.'):beamL('일치하는 번호가 없어요. 매장명으로 검색해 보세요.','No matching number. Try the store name.');
   else beamAdvance();
  };

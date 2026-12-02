@@ -56,7 +56,6 @@ test('coarse-pointer global controls stay reachable in home, search and Returns 
   await checkLayout(page, info, 'returns-search');
   await page.locator('#beamQuery').fill('1111-2222-3333');
   await page.locator('#beamQuery').press('Enter');
-  await page.keyboard.press('Enter');
   await expect(page.locator('#barcode')).toBeEnabled();
   await enterScan(page.locator('#barcode'), '0012345678901');
   await checkLayout(page, info, 'returns-inspection');

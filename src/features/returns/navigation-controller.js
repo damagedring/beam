@@ -1,10 +1,13 @@
+import {returnsSheetScope} from './work-session.js';
+
 export function createReturnsNavigation({ $, document, navigation, beam, beamL, beamResetSelection, beamView, getState, isImportBusy,
  rawRows, uiIndex, returnProgressMarkers, closeFileMenu, endQuestPeek, closeOrderInfo,
  closeDiscrepancyPreview, closeReceiptList, closeStoreList, workHasEntries, switchWorkTab,
  switchOrderTab, setSearchMode, assignReceipt, notice, focusBeamInput }) {
 function beamKnownJobs(){return [...(getState().workSheets||[]),getState()].sort((a,b)=>a.workNumber-b.workNumber);}
 function beamKnownAsns(work){
- return [...new Set([work.receipt,...(work.orderTabs||[]),...(work.scans||[]).map(e=>e.receipt),...(work.confirmations||[]).map(e=>e.receipt)].filter(id=>id&&rawRows(id).length&&uiIndex().modeSets[work.searchMode==='b2c'?'b2c':'b2b'].has(id)))];
+ const {allowsOrder}=returnsSheetScope(work,id=>uiIndex().core.receiptStoreKey.get(id)||'');
+ return [...new Set([work.receipt,...(work.orderTabs||[]),...(work.scans||[]).map(e=>e.receipt),...(work.confirmations||[]).map(e=>e.receipt)].filter(id=>id&&allowsOrder(id)&&rawRows(id).length&&uiIndex().modeSets[work.searchMode==='b2c'?'b2c':'b2b'].has(id)))];
 }
 function beamNewSearch(reset=false){
  beamResetSelection();

@@ -40,9 +40,6 @@ export async function openReturnsFixtureOrder(page) {
   const query = page.locator('#beamQuery');
   await query.fill('1111-2222-3333');
   await query.press('Enter');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#beamStart')).toBeVisible();
-  await page.keyboard.press('Enter');
   await expect(page.locator('#barcode')).toBeEnabled();
 }
 

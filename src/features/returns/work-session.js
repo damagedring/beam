@@ -1,5 +1,17 @@
 export const workFields=['workNumber','currentBatch','searchMode','receipt','store','storeSelection','receiptLocked','assignment','autoPaused','scans','pending','audit','orderTabs','archivedScans','archivedPending','confirmations','confirmationCommitments'];
 
+// A display scope, not a storage filter. Search still finds work in other stores.
+export function returnsSheetScope(work, asnStoreKey, scope='store'){
+ const isCustomer=work.searchMode==='b2c';
+ const keyFor=w=>asnStoreKey(w.receipt)||(
+  !w.receipt&&w.storeSelection?.name?JSON.stringify([w.storeSelection.name,w.storeSelection.company||'',w.storeSelection.address||'']):'');
+ const store=keyFor(work),all=scope==='all';
+ return {
+  allowsOrder:id=>all||isCustomer||id===work.receipt||Boolean(store&&asnStoreKey(id)===store),
+  allowsSheet:sheet=>all||sheet===work||(isCustomer?sheet.searchMode==='b2c':sheet.searchMode!=='b2c'&&Boolean(store&&keyFor(sheet)===store)),
+ };
+}
+
 export function createWorkSession({
  $, document, requestAnimationFrame, getState, setState, getLanguage, isImportBusy,
  isB2C, selectedWorkStoreKey, modeAllowsReceipt, asnStoreKey, notice,
@@ -42,9 +54,10 @@ function drawWorkTabs(){
  const tabs=[...(getState().workSheets||[]),getState()].sort((a,b)=>a.workNumber-b.workNumber);
  const label=getLanguage()==='en'?'Return work sheets':'반품 작업 시트';$('workDeck').setAttribute('aria-label',label);
  $('beamNewWorkLabel').textContent=getLanguage()==='en'?'New work':'새 작업';$('newWorkTab').disabled=!!isImportBusy()||tabs.length>=50;
- const shown=workLabel(getState()),key=JSON.stringify([getLanguage(),shown,tabs.map(w=>[w.currentBatch,workLabel(w),w===getState()])]);if($('workTabs').dataset.renderKey!==key){
+ const visible=tabs.filter(returnsSheetScope(getState(),asnStoreKey).allowsSheet);
+ const shown=workLabel(getState()),key=JSON.stringify([getLanguage(),shown,visible.map(w=>[w.currentBatch,workLabel(w),w===getState()])]);if($('workTabs').dataset.renderKey!==key){
   const strip=$('workTabs'),active=document.activeElement?.dataset?.workTab;
-  strip.dataset.renderKey=key;strip.replaceChildren(...tabs.map(w=>{const b=document.createElement('button');b.type='button';b.className='work-tab';b.dataset.workTab=w.currentBatch;b.textContent=workLabel(w);b.title=b.textContent;b.setAttribute('aria-pressed',String(w===getState()));if(w===getState())b.setAttribute('aria-current','true');b.setAttribute('aria-controls','orderInspectionPanel');return b;}));if(active)[...strip.children].find(b=>b.dataset.workTab===active)?.focus({preventScroll:true});
+  strip.dataset.renderKey=key;strip.replaceChildren(...visible.map(w=>{const b=document.createElement('button');b.type='button';b.className='work-tab';b.dataset.workTab=w.currentBatch;b.textContent=workLabel(w);b.title=b.textContent;b.setAttribute('aria-pressed',String(w===getState()));if(w===getState())b.setAttribute('aria-current','true');b.setAttribute('aria-controls','orderInspectionPanel');return b;}));if(active)[...strip.children].find(b=>b.dataset.workTab===active)?.focus({preventScroll:true});
  }
  const strip=$('workTabs'),current=[...strip.children].find(b=>b.dataset.workTab===getState().currentBatch);
  const visibleKey=JSON.stringify([getState().currentBatch,shown,strip.clientWidth]);

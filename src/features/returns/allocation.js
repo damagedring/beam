@@ -1,3 +1,5 @@
+import {returnsSheetScope} from './work-session.js';
+
 export function attachReturnsAllocation({ $, document, Engine, audit, beamL, candidateReceipts, changed, completionMark, draw,
  entryOutcome, esc, excessEntrySet, focusBeamInput, inspectEntry, inspectionCompletion,
  inspectionReportState, isB2C, getLanguage, setLastBarcode, lastKey, makeId, modeAllowsReceipt,
@@ -103,12 +105,13 @@ function routeUniqueOrder(id){
 }
 function eventInCurrentMode(e){const origin=e.receipt||e.holdOrigin;return origin?modeAllowsReceipt(origin):!isB2C();}
 function drawOrderWorkspace(){
- const key=selectedWorkStoreKey(),known=Engine.getIndex(getState().data).rawByReceipt;
+ const known=Engine.getIndex(getState().data).rawByReceipt;
  const saved=Array.isArray(getState().orderTabs)?getState().orderTabs.filter(id=>typeof id==='string'&&known.has(id)):[];
  const touched=getState().scans.filter(e=>e.batch===getState().currentBatch).map(e=>e.receipt);
  const origins=(getState().pending||[]).filter(e=>e.batch===getState().currentBatch).map(e=>e.holdOrigin).filter(Boolean);
  getState().orderTabs=[...new Set([...saved,...[getState().receipt].filter(id=>known.has(id)),...touched,...origins])];
- const allowInWork=workReceiptGate();const ids=getState().orderTabs.filter(id=>allowInWork(id)&&(isB2C()||key&&asnStoreKey(id)===key));
+ const allowInWork=workReceiptGate(),{allowsOrder}=returnsSheetScope(getState(),asnStoreKey);
+ const ids=getState().orderTabs.filter(id=>allowInWork(id)&&allowsOrder(id));
  $('orderWorkspaceHint').textContent='';
  const heading=$('beamWorkName'),partyRow=known.get(getState().receipt)?.[0],partyEntry=getState().receipt?uiIndex().orderSearch.get(getState().receipt):null;
  const party=isB2C()?partyEntry?.names?.join(' / ')||partyRow?.seller:partyRow?.seller||partyRow?.company||getState().store;
@@ -137,7 +140,7 @@ function drawOrderWorkspace(){
 }
 function switchOrderTab(id){
  if(getState().receiptLocked&&id!==getState().receipt)return false;
- if(!workAllowsReceipt(id)||(!isB2C()&&asnStoreKey(id)!==selectedWorkStoreKey()))return false;
+ if(!workAllowsReceipt(id)||!returnsSheetScope(getState(),asnStoreKey).allowsOrder(id))return false;
  // Viewing a sheet is never authority to allocate held input or copy scan events.
  getState().receipt=id;getState().assignment='선택됨';getState().autoPaused=true;setLastBarcode('');changed();draw();focusBeamInput('barcode');return true;
 }
