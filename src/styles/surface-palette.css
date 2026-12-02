@@ -10,13 +10,6 @@
   --action-glass-on:linear-gradient(153deg,#ffffffec,#ffffff75);
   --action-edge:#ffffffa6;--action-sheen:#ffffffbe;--action-depth:#372e4216;
 
-
-
-
-
-
-
-
   --term-focus:var(--brand-readable);
  }
  html[data-theme=dark]{

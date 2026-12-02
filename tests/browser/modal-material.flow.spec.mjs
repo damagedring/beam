@@ -65,6 +65,9 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits
   expect(material).toMatch(/^linear-gradient/);
   await page.locator('#settingsClose').click();
   await expect(consolePane).toHaveCSS('background-image',material);
+  await expect(ledger).toHaveCSS('background-image',theme==='light'?'none':/^linear-gradient/);
+  if(theme==='dark')await expect(ledger).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(ledger).toHaveCSS('backdrop-filter',theme==='light'?'none':'blur(14px) saturate(0.72)');
   await expect(ledger).toHaveCSS('color',theme==='light'?'rgb(245, 245, 245)':'rgb(23, 23, 23)');
   await expect(ledger.locator('th').first()).toHaveCSS('background-color',theme==='light'?'rgb(33, 33, 33)':'rgb(233, 233, 233)');
   const [glassBox,ledgerBox]=await Promise.all([consolePane.boundingBox(),ledger.boundingBox()]);
@@ -74,4 +77,5 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits
  const cdp=await page.context().newCDPSession(page);
  await cdp.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
  await expect(consolePane).toHaveCSS('background-image','none');
+ await expect(ledger).toHaveCSS('background-image','none');
 });

@@ -129,7 +129,7 @@
  #cartonLastProgress progress::-webkit-progress-value{background:currentColor!important;border-radius:10px}
  #cartonLastProgress progress::-moz-progress-bar{background:currentColor!important;border-radius:10px}
  #cartonFeedback:empty{display:none}
- #cartonInspection .carton-console{grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);gap:0;align-items:stretch;margin-block-start:6px;border-radius:12px;overflow:clip}
+ #cartonInspection .carton-console{grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);gap:0;align-items:stretch;margin-block-start:6px;border-radius:12px;overflow:clip;background:var(--inspection-ledger-fill,transparent)}
  #cartonInspection .carton-console :is(.carton-history,.carton-comparison){border-radius:0;padding:0;margin:0;background:var(--term-bg,var(--sheet-paper));border:1px solid var(--term-rule)}
  #cartonInspection .carton-comparison{border-inline-start:0}
  #cartonInspection .carton-console :is(summary,h4){padding:9px 10px;border-block-end:1px solid var(--term-rule);background:var(--term-head);font:690 12px/1.3 var(--font-terminal)}
