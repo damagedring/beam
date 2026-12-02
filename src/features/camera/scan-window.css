@@ -5,19 +5,19 @@
 #scanform .beam-scan-entry{grid-area:1/1}
 #scanform .beam-scan-entry .beam-scan-prompt{position:absolute;inset-inline-start:0;inset-block-start:50%;transform:translateY(-50%)}
 .beam-scan-entry>input{inline-size:100%;min-inline-size:0}
-html[data-theme] body :is(#sheetWorkspace #beamTerminal #overviewStatus .scan #scanform,#cartonWorkspace #cartonInspection #cartonScanForm) .beam-scan-entry:has(.beam-camera-toggle:not([hidden]))>input{
+html[data-theme] body :is(#sheetWorkspace #beamTerminal #scanform,#cartonWorkspace #cartonInspection #cartonScanForm) .beam-scan-entry:has(.beam-camera-toggle:not([hidden]))>input{
  min-block-size:44px;height:44px;padding-inline-end:48px!important
 }
 html[data-theme] body :is(#sheetWorkspace #beamTerminal #scanform,#cartonWorkspace #cartonInspection #cartonScanForm) .beam-camera-toggle:not([hidden]){
  position:absolute;z-index:3;inset-inline-end:0;inset-block-start:50%;transform:translateY(-50%);
  display:grid;place-items:center;inline-size:44px;block-size:44px;min-inline-size:44px;min-block-size:44px;
- padding:0;margin:0;border:0!important;border-radius:6px;box-shadow:none!important;background:none!important;
+ padding:0;margin:0;border:0!important;border-radius:50%;box-shadow:none!important;background:none!important;
  color:var(--scan-hint,#c3c3c3)!important;touch-action:manipulation
 }
 .beam-scan-entry .beam-camera-toggle[hidden]{display:none}
 .beam-camera-toggle svg{inline-size:18px;block-size:18px;pointer-events:none}
 html[data-theme] body .beam-scan-entry .beam-camera-toggle:focus-visible{outline:2px solid currentColor!important;outline-offset:-5px}
-@media(max-width:350px){#cartonScanForm .beam-scan-entry{grid-column:1/-1}}
+
 .beam-camera-window{position:relative;background:black;aspect-ratio:2/1;overflow:hidden;border-radius:8px;scroll-margin-block-start:6px}
 .beam-camera-window video{display:block;inline-size:100%;block-size:100%;object-fit:cover}
 .beam-camera-guide{position:absolute;inset:27% 12%;border:1px solid white;border-radius:5px;box-shadow:0 0 0 35vw rgb(0 0 0/.23);pointer-events:none}

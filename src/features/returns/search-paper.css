@@ -32,7 +32,7 @@
  #sheetWorkspace #orderWorkspace #activeOrderSheet.is-order-active{background:var(--beam-level)!important}
  #sheetWorkspace.beam-entering{animation:beamSectionUp .38s var(--beam-section-ease) both}
  #beamSearch.beam-returning{animation:beamSectionHome .34s var(--beam-section-ease) both}
- @keyframes beamSectionUp{from{transform:translateY(min(31svh,240px));opacity:.26}to{transform:translateY(0);opacity:1}}
+ @keyframes beamSectionUp{from{transform:translateY(min(31svh,240px));opacity:.26}to{transform:none;opacity:1}}
  @keyframes beamSectionHome{from{transform:translateY(max(-24svh,-160px));opacity:.30}to{transform:translateY(0);opacity:1}}
  @media(min-width:761px){
   #beamSearch:has(#beamNarrow:not([hidden])) .beam-find{width:min(100%,660px);grid-template-columns:minmax(0,450px) minmax(0,198px)}

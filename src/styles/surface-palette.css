@@ -42,14 +42,14 @@
  html[data-theme] body button:is(.primary,#beamStart,#beamConnect,#confirmInspection,#confirmDifferenceAccept,#copyConfirmation,#asnShareDialog #print):not(:disabled),
  html[data-theme] body button:is(#searchB2B,#searchB2C)[aria-pressed=true],
  html[data-theme] body button#availabilityToggle[aria-checked=true],
- html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .scan #scanform #scanbutton:not(:disabled){
+ html[data-theme] body #sheetWorkspace #beamTerminal #scanform #scanbutton:not(:disabled){
   --button-finish:var(--brand-blue);
   --button-ink:#fff;
   background:var(--brand-blue)!important;color:#fff!important;
   border-color:transparent!important;backdrop-filter:none;
   box-shadow:inset 0 1px 0 #ffffff33;
  }
- html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .scan #scanform :is(#undo,#scanbutton:disabled),
+ html[data-theme] body #sheetWorkspace #beamTerminal #scanform :is(#undo,#scanbutton:disabled),
  html[data-theme] body #sheetWorkspace #beamTerminal .inspection-workbench :is(#activityMinimize,#activityExpand),
  html[data-theme] body #sheetWorkspace #orderWorkspace #activeOrderSheet :is(#activeOrderInfo,#receiptToggle,#receiptBarcode,#asnShare),
  html[data-theme] body #sheetWorkspace #orderWorkspace #activeOrderSheet #confirmInspection:disabled,

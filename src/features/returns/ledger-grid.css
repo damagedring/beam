@@ -130,7 +130,7 @@
   #overviewStatus>.overview-arrow svg{width:24px;height:24px}
   #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:minmax(0,1fr)}
   #overviewStatus #scanReadout #overviewPutaway{padding:8px 0 0;border-left:0!important;border-top:1px solid var(--line)!important}
-  #overviewStatus .scan #scanform{gap:6px}
+  #scanform{gap:6px}
  }
  /* Recent entries inherit the current-order pane's terminal rhythm. */
  #scanActivitySection .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -303,18 +303,18 @@
  html[data-theme] #sheetWorkspace #overviewStatus .scan>label{
   margin:0 0 7px;padding-inline:3px;font-weight:650;color:var(--beam-muted);
  }
- html[data-theme] #sheetWorkspace #overviewStatus .scan #scanform{
+ html[data-theme] #sheetWorkspace #scanform{
   display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;gap:6px;align-items:center;
  }
- html[data-theme] #sheetWorkspace #overviewStatus .scan #barcode{
+ html[data-theme] #sheetWorkspace #scanform #barcode{
   background:var(--beam-scan-idle)!important;min-height:44px;height:44px;padding-inline:36px 10px!important;
   line-height:1.2;font-size:14px;
  }
- html[data-theme] #sheetWorkspace #overviewStatus .scan #barcode::placeholder{color:var(--beam-muted);opacity:1}
- html[data-theme] #sheetWorkspace #overviewStatus .scan #scanform .beam-scan-glyph{
+ html[data-theme] #sheetWorkspace #scanform #barcode::placeholder{color:var(--beam-muted);opacity:1}
+ html[data-theme] #sheetWorkspace #scanform .beam-scan-glyph{
   left:11px;top:13px;width:18px;height:18px;
  }
- html[data-theme] #sheetWorkspace #overviewStatus .scan #scanform :is(#scanbutton,#undo){
+ html[data-theme] #sheetWorkspace #scanform :is(#scanbutton,#undo){
   display:grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;box-sizing:border-box;
   border-radius:50%!important;padding:0!important;border:0!important;line-height:1;font-weight:690;
  }
@@ -329,7 +329,7 @@
  }
  @media(max-width:390px){
   html[data-theme] #sheetWorkspace #overviewStatus .scan{padding-inline:8px!important}
-  html[data-theme] #sheetWorkspace #overviewStatus .scan #scanform{gap:4px}
+  html[data-theme] #sheetWorkspace #scanform{gap:4px}
  }
 }
 /* A matched record reads as a ledger cell, not a floating tag. */

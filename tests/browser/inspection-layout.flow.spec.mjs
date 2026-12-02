@@ -21,7 +21,10 @@ for(const workflow of ['Returns','Outbound']){
    await expect(last).toBeVisible();
    await expect(ledger).toBeVisible();
    const [fieldBox,lastBox,ledgerBox,toolBox,countBox]=await Promise.all([field,last,ledger,tools,count].map(x=>x.boundingBox()));
-   expect(fieldBox.x+fieldBox.width).toBeLessThan(lastBox.x);
+   expect(fieldBox.y).toBeGreaterThan(lastBox.y);
+   expect(fieldBox.y+fieldBox.height).toBeGreaterThan(1070);
+   await expect(field).toHaveCSS("border-radius","999px");
+   await expect(ledger).toHaveCSS("color",theme==="light"?"rgb(23, 23, 23)":"rgb(245, 245, 245)");
    expect(toolBox.y).toBeLessThan(fieldBox.y);
    expect(ledgerBox.y).toBeGreaterThan(lastBox.y);
    expect(countBox.x+countBox.width/2).toBeCloseTo(720,0);
@@ -56,3 +59,34 @@ for(const workflow of ['Returns','Outbound']){
   if(process.env.BEAM_LAYOUT_CAPTURE)await page.screenshot({path:process.env.BEAM_LAYOUT_CAPTURE+'-'+workflow+'-phone.png',fullPage:true});
  });
 }
+
+test('all five Cry Later scans remain above the bottom dock in the compact desktop console',async({beam:page})=>{
+ await page.setViewportSize({width:1440,height:760});
+ await page.getByRole('button',{name:'Settings'}).click();
+ await page.locator('#helpLauncher').click();
+ const help=page.getByRole('dialog',{name:'도움말 · 예제'});
+ await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
+ await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+ await help.getByRole('button',{name:'닫기',exact:true}).click();
+ await enterScan(page.locator('#beamQuery'),'0003-0055-7055');
+ for(let i=0;i<6;i++)await enterScan(page.locator('#barcode'),'CLB01704');
+ const location=page.locator('#availabilityToggle');if(await location.getAttribute('aria-checked')!=='true')await location.click();
+ await page.mouse.move(800,500);
+ const row=page.locator('#scanActivity tbody tr').last(),dock=page.locator('#scanform');
+ await expect(page.locator('#scanActivity tbody tr')).toHaveCount(5);
+ for(const theme of ['light','dark']){
+  if(theme==='dark')await page.locator('#theme').click();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  const [entry,bar]=await Promise.all([row.boundingBox(),dock.boundingBox()]);
+  if(process.env.BEAM_LAYOUT_CAPTURE)await page.screenshot({path:process.env.BEAM_LAYOUT_CAPTURE+'-cry-'+theme+'.png'});
+  expect(entry.y+entry.height).toBeLessThanOrEqual(bar.y);
+  expect(bar.y+bar.height).toBeCloseTo(753,0);
+  for(const selector of ['#barcode','#scanbutton','#undo']){
+   const radius=await dock.locator(selector).evaluate(el=>parseFloat(getComputedStyle(el).borderRadius));
+   expect(radius).toBeGreaterThanOrEqual(22);
+  }
+ }
+ await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+ const reset=page.locator('#reset');await expect(reset).toBeInViewport();
+ expect((await reset.boundingBox()).y+(await reset.boundingBox()).height).toBeLessThan((await dock.boundingBox()).y);
+});

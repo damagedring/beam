@@ -46,7 +46,7 @@ test('at mobile size and reduced transparency, controls remain visible without s
  await expect(dialog.locator('#dataClose')).toBeVisible();
 });
 
-for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits glass and inverse-color scan ledgers',async({beam:page})=>{
+for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits glass and theme-matched scan ledgers',async({beam:page})=>{
  const returns=workflow==='Returns';
  if(returns)await returnsInspection(page);
  else{
@@ -58,6 +58,8 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits
  const consolePane=stack.locator(':scope > .inspection-glass-head'),ledger=stack.locator(':scope > .inspection-workbench');
  const scan=page.locator(returns?'#barcode':'#cartonScan');
  await expect(scan).toBeEnabled();
+ await expect(stack.locator('.inspection-scan-dock')).toHaveCSS('position','fixed');
+ await expect(scan).toHaveCSS('border-radius','999px');
  for(const theme of ['light','dark']){
   if(theme==='dark')await page.locator('#theme').click();
   await page.locator('#fileMenuButton').click();
@@ -65,11 +67,11 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits
   expect(material).toMatch(/^linear-gradient/);
   await page.locator('#settingsClose').click();
   await expect(consolePane).toHaveCSS('background-image',material);
-  await expect(ledger).toHaveCSS('background-image',theme==='light'?'none':/^linear-gradient/);
-  if(theme==='dark')await expect(ledger).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  await expect(ledger).toHaveCSS('backdrop-filter',theme==='light'?'none':'blur(14px) saturate(0.72)');
-  await expect(ledger).toHaveCSS('color',theme==='light'?'rgb(245, 245, 245)':'rgb(23, 23, 23)');
-  await expect(ledger.locator('th').first()).toHaveCSS('background-color',theme==='light'?'rgb(33, 33, 33)':'rgb(233, 233, 233)');
+  await expect(ledger).toHaveCSS('background-image','none');
+  await expect(ledger).toHaveCSS('background-color',theme==='light'?'rgb(245, 245, 245)':'rgb(23, 23, 23)');
+  await expect(ledger).toHaveCSS('backdrop-filter','none');
+  await expect(ledger).toHaveCSS('color',theme==='dark'?'rgb(245, 245, 245)':'rgb(23, 23, 23)');
+  await expect(ledger.locator('th').first()).toHaveCSS('background-color',theme==='dark'?'rgb(33, 33, 33)':'rgb(233, 233, 233)');
   const [glassBox,ledgerBox]=await Promise.all([consolePane.boundingBox(),ledger.boundingBox()]);
   expect(ledgerBox.y-(glassBox.y+glassBox.height)).toBeGreaterThanOrEqual(5);
   await expect(scan).toHaveCSS('background-image','none');

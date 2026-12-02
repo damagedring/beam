@@ -25,13 +25,17 @@
   flex-wrap:wrap;justify-content:flex-end;gap:5px
  }
  html[data-theme] #sheetWorkspace #inspectionOrderSurface #orderWorkspace #currentAsnActions #confirmInspection{margin:0}
- #inspectionOrderSurface .beam-inspect-identity{padding-block-end:6px}
+ html[data-theme] #sheetWorkspace #inspectionOrderSurface .beam-inspect-identity{padding:0;margin:0}
+ #beamTerminal #overviewStatus .beam-inspect-identity #asnPosition{position:static;display:block;text-align:start;justify-self:start;margin:5px 0 0}
+ #beamTerminal #recentActivityBar:not(:has(#unassignedActivity:not([hidden]))){display:none}
  #overviewTrackingLabel{white-space:nowrap}
  #beamTerminal .beam-term-bar{display:none}
  #beamTerminal #scanform .beam-scan-prompt{z-index:2}
- #beamTerminal #overviewStatus :is(.scan,#scanReadout){align-self:center}
+ #beamTerminal #overviewStatus :is(.scan,#scanReadout){align-self:start}
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus #scanReadout{border:0;padding-inline-start:0}
- #beamTerminal #overviewStatus .overview-content{column-gap:clamp(12px,2.2vw,28px)}
+ #beamTerminal #overviewStatus .overview-content{column-gap:clamp(12px,2.2vw,28px);row-gap:0}
+ html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus{padding-block:4px!important}
+ @media(min-width:1061px){#inspectionOrderSurface .inspection-action-row{margin-block-start:5px}#inspectionOrderSurface .beam-inspect-identity #beamWorkName{font-size:clamp(27px,2.8vw,41px);line-height:1.1}html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench{grid-template-columns:repeat(2,minmax(0,1fr));margin-block-start:3px}#scanActivitySection .compact-activity .compact-col-0{width:19%}#scanActivitySection .compact-activity .compact-col-2,#scanActivitySection .compact-activity .compact-col-4{width:7%}#scanActivitySection .compact-activity .compact-col-3{width:19%}html[data-theme] #sheetWorkspace #beamTerminal #scanActivitySection .compact-activity tbody td{padding-block:2px!important}#beamTerminal #scanActivity .compact-activity :is(.activity-code-pair span,.sheet-time small){line-height:1.2}}
  #beamTerminal #overviewStatus>.overview-arrow{align-self:center}
  #beamTerminal #reset:not(:disabled){margin-inline-start:auto;--console-control-ink:var(--scan-reset-ink,var(--inspection-notice-danger))}
  html[data-theme=light] #beamTerminal{--scan-reset-ink:color-mix(in srgb,var(--inspection-notice-danger) 75%,#000)}
@@ -75,3 +79,18 @@
   #cartonWorkspace[data-mode=outbound] #cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr)}
  }
 }
+@media screen {
+ html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection])::after{content:"";display:block;height:calc(var(--scan-dock-height,56px) + 16px + env(safe-area-inset-bottom))}
+ html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm).inspection-scan-dock{
+  --inspection-action-radius:var(--beam-radius-pill);position:fixed;z-index:30;inset:auto auto calc(7px + env(safe-area-inset-bottom) + var(--scan-keyboard-inset,0px)) 50%;transform:translateX(-50%);
+  box-sizing:border-box;width:min(570px,calc(100% - 22px));max-width:none;margin:0;padding:5px;gap:5px;align-items:center;
+  grid-template-columns:minmax(0,1fr) 54px 44px;border-radius:27px;background:var(--console-blend);box-shadow:0 4px 16px var(--console-cast);
+ }
+ html[data-theme] body #cartonInspection #cartonScanForm.inspection-scan-dock{grid-template-columns:minmax(0,1fr) auto auto}
+ #cartonScanForm .carton-scan-modes:not([hidden]){padding-inline:5px;margin:0}
+ #cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr)}
+ html[data-theme] body #cartonInspection .inspection-scan-dock :is(input,button),html[data-theme] body #beamTerminal #scanform :is(input,button){border-radius:var(--beam-radius-pill)!important;min-height:44px}
+ html[data-theme] body #beamTerminal #scanform #undo{width:44px;height:44px}
+ html[data-theme] body .inspection-scan-dock :is(input,button):focus-visible{outline:2px solid var(--beam-focus,Highlight)!important;outline-offset:-2px}
+}
+@layer beam-control-geometry{@media screen{#cartonInspection #cartonScanForm :is(#cartonAdd,#cartonUndo,#cartonScanModes button){border-radius:var(--beam-radius-pill)!important}}}

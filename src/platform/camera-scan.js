@@ -20,7 +20,10 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
  const section=document.createElement('section');
  section.className='beam-camera';
  section.innerHTML='<button class="beam-camera-toggle" type="button" aria-expanded="false"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="beam-sr"></span></button><div class="beam-camera-window" hidden><video autoplay muted playsinline disablepictureinpicture></video><span class="beam-camera-guide" aria-hidden="true"></span><span class="beam-camera-recorded" role="status"></span><button class="beam-camera-flip" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9a7 7 0 0 0-12-3L4 9m0-5v5h5m-4 6a7 7 0 0 0 12 3l3-3m0 5v-5h-5"/></svg></button><button class="beam-camera-close" type="button" hidden>×</button></div><p class="beam-camera-state" role="status" hidden></p>';
- form.after(section);
+ const console=form.closest('.inspection-console');
+ const preview=console?.querySelector('[data-scan-preview]');
+ if(preview)preview.prepend(section);else form.after(section);
+ if(console)watchScanDock(form,console.closest('#sheetWorkspace,#cartonWorkspace')??console);
  const toggle=section.querySelector('button'),label=toggle.lastElementChild,viewport=section.querySelector('.beam-camera-window');
  const entry=document.createElement('div');entry.className='beam-scan-entry';
  field.before(entry);entry.append(field,toggle);
@@ -126,4 +129,20 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
  new MutationObserver(refresh).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','inert','disabled','open','data-beam-view']});
  new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  refresh();
+}
+
+function watchScanDock(form,space){
+ const viewport=window.visualViewport;
+ const resize=()=>{
+  const height=form.offsetHeight;
+  if(height)space.style.setProperty('--scan-dock-height',height+'px');
+  const focused=form.contains(document.activeElement);
+  const keyboard=focused&&viewport&&viewport.scale===1?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop):0;
+  form.style.setProperty('--scan-keyboard-inset',Math.round(keyboard)+'px');
+ };
+ new ResizeObserver(resize).observe(form);
+ viewport?.addEventListener('resize',resize);
+ viewport?.addEventListener('scroll',resize);
+ form.addEventListener('focusin',resize);
+ form.addEventListener('focusout',()=>requestAnimationFrame(resize));
 }

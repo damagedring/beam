@@ -126,23 +126,6 @@
 </div>
 </div>
 </section>
-<div class="beam-inspect-identity">
-<div class="beam-inspect-party">
-<h1 id="beamWorkName" hidden>
-</h1>
-<button id="receiptToggle" type="button" aria-label="ASN 목록" title="ASN 목록" aria-haspopup="listbox" aria-controls="receiptList" aria-expanded="false">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg>
-</button>
-</div>
-<input id="receipt" role="combobox" aria-label="External order ID" aria-describedby="selectedExternalKey" aria-expanded="false" aria-controls="receiptList" aria-autocomplete="list" autocomplete="off" placeholder="주문번호 또는 고객명 검색">
-<div id="receiptList" role="listbox" aria-label="ASN 목록" class="hidden">
-</div>
-<div id="overviewTracking" hidden>
-<span id="overviewTrackingLabel">Tracking no.</span>
-<span id="overviewTrackingValues">
-</span>
-</div>
-</div>
 <div class="layout">
 <main id="orderInspectionPanel">
 <div id="message" role="alert">
@@ -168,17 +151,28 @@
 </p>
 </div>
 </div>
-<section class="scan">
-<label for="barcode" class="beam-sr">바코드 / SKU</label>
-<form id="scanform">
-<svg class="beam-ui-icon beam-scan-prompt" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-prompt"/></svg>
-<svg class="beam-ui-icon beam-scan-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-scan"/></svg>
-<input id="barcode" autocomplete="off" autocapitalize="off" enterkeyhint="done" spellcheck="false" placeholder="바코드 또는 SKU 입력" disabled>
-<button id="scanbutton" class="primary" disabled>스캔</button>
-<button id="undo" type="button" aria-label="최근 입력 취소" title="최근 입력 취소" disabled>
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-undo"/></svg>
+<section class="scan" data-scan-preview>
+<div class="beam-inspect-identity">
+<div class="beam-inspect-party">
+<h1 id="beamWorkName" hidden>
+</h1>
+<button id="receiptToggle" type="button" aria-label="ASN 목록" title="ASN 목록" aria-haspopup="listbox" aria-controls="receiptList" aria-expanded="false">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg>
 </button>
-</form>
+</div>
+<input id="receipt" role="combobox" aria-label="External order ID" aria-describedby="selectedExternalKey" aria-expanded="false" aria-controls="receiptList" aria-autocomplete="list" autocomplete="off" placeholder="주문번호 또는 고객명 검색">
+<div id="receiptList" role="listbox" aria-label="ASN 목록" class="hidden">
+</div>
+<div id="overviewTracking" hidden>
+<span id="overviewTrackingLabel">Tracking no.</span>
+<span id="overviewTrackingValues">
+</span>
+</div>
+<span id="asnPosition" role="status">
+</span>
+</div>
+<label for="barcode" class="beam-sr">바코드 / SKU</label>
+
 <section id="scanSuggestions" class="scan-suggestions hidden" aria-labelledby="suggestionHeading">
 <div id="suggestionHeading">
 </div>
@@ -259,8 +253,7 @@
 </div>
 </section>
 </div>
-<span id="asnPosition" role="status">
-</span>
+
 <span id="actual" hidden>0</span>
 <span id="expected" hidden>0</span>
 
@@ -281,12 +274,24 @@
 </div>
 </section>
 </div>
+<form id="scanform" class="inspection-scan-dock">
+<svg class="beam-ui-icon beam-scan-prompt" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-prompt"/></svg>
+<svg class="beam-ui-icon beam-scan-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-scan"/></svg>
+<input id="barcode" autocomplete="off" autocapitalize="off" enterkeyhint="done" spellcheck="false" placeholder="바코드 또는 SKU 입력" disabled>
+<button id="scanbutton" class="primary" disabled>스캔</button>
+<button id="undo" type="button" aria-label="최근 입력 취소" title="최근 입력 취소" disabled>
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-undo"/></svg>
+</button>
+</form>
 <div class="inspection-workbench" aria-label="입력 기록과 검수 대조">
 <section id="scanActivitySection" class="scan-activity" aria-labelledby="scanActivityTitle">
 <div class="scan-activity-head">
 <div class="activity-heading-text">
 <span id="scanActivityTitle">최근 입력 5건</span>
 </div>
+<button type="button" id="activityExpand" aria-expanded="false" aria-controls="activityDialog" aria-haspopup="dialog" aria-label="입력 기록 펼치기" title="입력 기록 펼치기">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-expand"/></svg>
+</button>
 <button type="button" id="activityMinimize" aria-expanded="true" aria-controls="scanActivityViewport" aria-label="최근 입력 최소화" title="최근 입력 최소화"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-minus"/></svg></button>
 </div>
 <div id="recentActivityBar" class="tablebar">
@@ -294,9 +299,7 @@
 </span>
 <div class="recent-tools">
 <button type="button" id="unassignedActivity" hidden aria-controls="activityDialog" aria-haspopup="dialog">매장 미배정</button>
-<button type="button" id="activityExpand" aria-expanded="false" aria-controls="activityDialog" aria-haspopup="dialog" aria-label="입력 기록 펼치기" title="입력 기록 펼치기">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-expand"/></svg>
-</button>
+
 </div>
 </div>
 <div id="scanActivityViewport" tabindex="0" role="region" aria-label="입력 기록">
