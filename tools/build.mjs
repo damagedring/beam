@@ -8,8 +8,12 @@ import { copyBeamLicense } from './copy-license.mjs';
 import { assembleMarkup, consoleStyles, readStyleGroup, workspaceStyles } from './source-assets.mjs';
 
 const root = resolve(fileURLToPath(new URL('../', import.meta.url)));
-const { version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+const { version, beamReleaseLabel } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
 if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid Beam release version');
+if (beamReleaseLabel !== undefined && (typeof beamReleaseLabel !== 'string' || !/^\d+\.\d+[a-z]$/.test(beamReleaseLabel))) {
+  throw Error('Invalid Beam release label');
+}
+const releaseLabel = beamReleaseLabel ?? version.split('.').slice(0, 2).join('.');
 const source = join(root, 'src');
 const destination = join(root, 'dist');
 const exampleModule = 'features/examples/cry-later-assets.js';
@@ -99,7 +103,7 @@ try {
   const versionMarker = '<meta name="beam-version" content="">';
   if (!markup.includes(versionMarker) || !markup.includes('<title>Beam</title>')) throw Error('Missing Beam release markup');
   markup = markup.replace(versionMarker, `<meta name="beam-version" content="${version}">`)
-    .replace('<title>Beam</title>', `<title>Beam ${version.slice(0, version.lastIndexOf('.'))}</title>`);
+    .replace('<title>Beam</title>', `<title>Beam ${releaseLabel}</title>`);
   const entryScript='src="./app.js"';
   if(!markup.includes(entryScript))throw Error('Missing Beam entry script');
   markup=markup.replace(entryScript,`src="./app.js?v=${moduleRevision}"`);

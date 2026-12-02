@@ -98,10 +98,10 @@ test('no runtime network submissions, private branding, or external resource lin
 });
 
 test('the static entry point exposes the packaged Beam release version', async () => {
-  const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const { version, beamReleaseLabel } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   const html = await read('index.html');
   assert.ok(html.includes(`<meta name="beam-version" content="${version}">`));
-  assert.ok(html.includes(`<title>Beam ${version.split('.').slice(0, 2).join('.')}</title>`));
+  assert.ok(html.includes(`<title>Beam ${beamReleaseLabel ?? version.split('.').slice(0, 2).join('.')}</title>`));
 });
 
 test('style URL changes with the deployed CSS bytes', async () => {
