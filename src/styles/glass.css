@@ -131,7 +131,7 @@
    body #fileMenuPanel>button:not([hidden]){
     min-height:44px;background:transparent!important;box-shadow:none!important;
    }
-   body #fileMenuPanel{--beam-pane-veil:rgb(0 0 0 / .27);--beam-pane-filter:blur(22px) brightness(.70);--satin-spatial-light:rgb(255 255 255 / .045);--satin-lowlight:transparent;--satin-spatial-cast:rgb(0 0 0 / .25);--glass-ink:var(--settings-ink);--beam-pane-rim:inset 0 0 0 1px rgb(255 255 255 / .38);--satin-body:rgb(255 255 255 / .10);text-shadow:0 1px 2px rgb(0 0 0 / .55)}
+   body #fileMenuPanel{--beam-pane-veil:rgb(0 0 0 / .27);--beam-pane-filter:blur(22px) brightness(.70);--satin-spatial-light:rgb(255 255 255 / .045);--satin-lowlight:transparent;--satin-spatial-cast:rgb(0 0 0 / .25);--glass-ink:var(--settings-ink);--beam-pane-rim:inset 0 0 0 1px rgb(255 255 255 / .38);--satin-body:rgb(255 255 255 / .10)}
    body #fileMenuPanel>button:not([hidden]):hover{background:var(--satin-body)!important}
    @media(prefers-contrast:more){body #fileMenuPanel{--beam-pane-veil:var(--settings-pane);--beam-pane-filter:none;--satin-spatial-light:transparent}}
    body dialog[open] :is(select,input:not([type]),input[type=text],input[type=search],input[type=number],textarea){

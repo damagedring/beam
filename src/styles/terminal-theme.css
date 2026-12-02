@@ -1,8 +1,8 @@
 /* v1.11: framed terminal workbench, based on inspected terminal references.
    The reading face stays proportional; codes, counts and times use monospace. */
 @media screen{
- #fileMenuPanel{--settings-pane:rgb(101 108 116);--settings-ink:white;--button-ink:var(--settings-ink);padding:13px 18px 14px!important;border-radius:26px}
- #fileMenuPanel>button{width:100%;text-align:left;min-height:44px;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--settings-ink)!important;border-radius:0;padding:4px 2px;font-weight:540;text-shadow:inherit}
+ #fileMenuPanel{--settings-pane:rgb(101 108 116);--settings-ink:white;--button-ink:var(--settings-ink);text-shadow:none;padding:13px 18px 14px!important;border-radius:26px}
+ #fileMenuPanel>button{width:100%;text-align:left;min-height:44px;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--settings-ink)!important;border-radius:0;padding:4px 2px;font-weight:540;text-shadow:none}
  #fileMenuPanel>button:hover{background:rgb(255 255 255 / .10)!important}
  .settings-section-label{display:block;margin:7px 0 2px;padding:9px 2px 0;font-size:11px;font-weight:650;color:inherit;letter-spacing:.025em}
  #dataDialog{max-width:760px}
