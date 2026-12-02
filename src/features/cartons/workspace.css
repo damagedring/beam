@@ -129,7 +129,7 @@
  #cartonLastProgress progress::-webkit-progress-value{background:currentColor!important;border-radius:10px}
  #cartonLastProgress progress::-moz-progress-bar{background:currentColor!important;border-radius:10px}
  #cartonFeedback:empty{display:none}
- #cartonInspection .carton-console{grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);gap:0;align-items:stretch}
+ #cartonInspection .carton-console{grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);gap:0;align-items:stretch;margin-block-start:6px;border-radius:12px;overflow:clip}
  #cartonInspection .carton-console :is(.carton-history,.carton-comparison){border-radius:0;padding:0;margin:0;background:var(--term-bg,var(--sheet-paper));border:1px solid var(--term-rule)}
  #cartonInspection .carton-comparison{border-inline-start:0}
  #cartonInspection .carton-console :is(summary,h4){padding:9px 10px;border-block-end:1px solid var(--term-rule);background:var(--term-head);font:690 12px/1.3 var(--font-terminal)}
@@ -147,7 +147,7 @@
  #cartonHistory .compact-col-2{width:12%}
  #cartonHistory .compact-col-3{width:20%}
  #cartonHistory .compact-col-4{width:10%;text-align:center}
- #cartonHistory .sheet-status[data-cell-state=accepted]{color:var(--complete-ink)!important}
+ #cartonHistory .sheet-status[data-cell-state=accepted]{color:var(--ledger-accepted,var(--complete-ink))!important}
  #cartonHistory .sheet-status[data-cell-state=excess]{color:var(--excess-ink)!important;background:var(--excess-bg)!important}
  #cartonHistory .sheet-status[data-cell-state=unknown]{color:var(--warning-ink)!important;background:var(--warning-bg)!important}
  #cartonHistory .sheet-status .status-symbol{background:none!important;color:inherit!important}
@@ -169,7 +169,7 @@
  #cartonRows [data-state=progress] .carton-row-status{color:var(--shortage-ink);background:var(--shortage-bg)}
  #cartonRows [data-state=warning] .carton-row-status{color:var(--warning-ink);background:var(--warning-bg)}
  #cartonRows [data-state=excess] .carton-row-status{color:var(--excess-ink);background:var(--excess-bg)}
- #cartonInspection .carton-pages{padding:0 8px 8px}
+ #cartonInspection .carton-pages{padding:0 8px 8px} #cartonInspection .carton-pages button{--action-ink:var(--term-ink)}
  @media(max-width:760px){
   #cartonInspection .carton-console,#cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr)}
   #cartonInspection .carton-comparison{border-inline-start:1px solid var(--term-rule);border-block-start:0}
@@ -214,7 +214,6 @@
  #cartonWorkspace[data-mode=outbound] #cartonLastProgress{grid-row:2;grid-column:2;margin-block:0}
  #cartonWorkspace[data-mode=outbound] #cartonLastQuantity{font-size:clamp(18px,1.6vw,23px)}
  #cartonWorkspace[data-mode=outbound] #cartonLastItem>span{font:600 .6875rem/1.3 var(--font-terminal)}
- #cartonWorkspace[data-mode=outbound] #cartonInspection .carton-console{margin:0}
  #outboundOrderCoverage>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-block-size:38px;list-style:none;cursor:pointer;color:var(--term-dim);font:650 .75rem/1.3 var(--font-ui)}
  #outboundOrderCoverage>summary::-webkit-details-marker{display:none}
  #outboundOrderCoverage>summary::after{content:none}
@@ -236,7 +235,7 @@
  #cartonWorkspace[data-mode=outbound] .carton-scan-first .carton-sheet-head{margin-block-end:4px}
  #cartonWorkspace[data-mode=outbound] .carton-scan-first #cartonCurrent{font-size:1.25rem;font-weight:700}
  #cartonWorkspace[data-mode=outbound] .carton-scan-first #cartonLastItem:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(0,42%)}
- .carton-scan-first>.beam-term-bar{display:none}
+ .carton-scan-first .beam-term-bar{display:none}
  #cartonWorkspace[data-mode=outbound] .carton-scan-first .carton-sheet-tools{margin:8px var(--sheet-pad)}
  .carton-scan-first :is(#cartonScanModes button,.carton-sheet-tools button,.carton-history summary){min-block-size:44px}
 }

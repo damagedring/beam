@@ -46,7 +46,7 @@ test('at mobile size and reduced transparency, controls remain visible without s
  await expect(dialog.locator('#dataClose')).toBeVisible();
 });
 
-for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' console uses only the Settings glass background',async({beam:page})=>{
+for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits glass and inverse-color scan ledgers',async({beam:page})=>{
  const returns=workflow==='Returns';
  if(returns)await returnsInspection(page);
  else{
@@ -54,7 +54,8 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' consol
   if(workflow==='Outbound')await chooseOutboundCarton(page,'OUT-1','BOX-1');
   else await chooseCarton(page,'LOC-1');
  }
- const consolePane=page.locator(returns?'#beamTerminal':'#cartonInspection');
+ const stack=page.locator(returns?'#beamTerminal':'#cartonInspection');
+ const consolePane=stack.locator(':scope > .inspection-glass-head'),ledger=stack.locator(':scope > .inspection-workbench');
  const scan=page.locator(returns?'#barcode':'#cartonScan');
  await expect(scan).toBeEnabled();
  for(const theme of ['light','dark']){
@@ -64,6 +65,10 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' consol
   expect(material).toMatch(/^linear-gradient/);
   await page.locator('#settingsClose').click();
   await expect(consolePane).toHaveCSS('background-image',material);
+  await expect(ledger).toHaveCSS('color',theme==='light'?'rgb(245, 245, 245)':'rgb(23, 23, 23)');
+  await expect(ledger.locator('th').first()).toHaveCSS('background-color',theme==='light'?'rgb(33, 33, 33)':'rgb(233, 233, 233)');
+  const [glassBox,ledgerBox]=await Promise.all([consolePane.boundingBox(),ledger.boundingBox()]);
+  expect(ledgerBox.y-(glassBox.y+glassBox.height)).toBeGreaterThanOrEqual(5);
   await expect(scan).toHaveCSS('background-image','none');
  }
  const cdp=await page.context().newCDPSession(page);

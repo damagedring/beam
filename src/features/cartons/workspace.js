@@ -218,12 +218,12 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  const inspection=$('cartonInspection'),scanBlock=inspection.querySelector('.carton-overview');
  const sheetHead=inspection.querySelector('.carton-sheet-head'),sheetTools=sheetHead.querySelector('.carton-sheet-tools');
  const coverage=inspection.querySelector('.carton-coverage'),termBar=inspection.querySelector('.beam-term-bar');
- const feedback=$('cartonFeedback'),workbench=inspection.querySelector('.inspection-workbench');
+ const feedback=$('cartonFeedback'),glassHead=inspection.querySelector('.inspection-glass-head');
  function layoutInspection(){
   const compact=mode==='outbound'&&stage==='inspection'&&phoneLayout.matches;
   if(compact===inspection.classList.contains('carton-scan-first'))return;
   inspection.classList.toggle('carton-scan-first',compact);
-  if(compact){coverage.before(scanBlock,feedback);workbench.before(sheetTools);}
+  if(compact){coverage.before(scanBlock,feedback);glassHead.append(sheetTools);}
   else{termBar.after(scanBlock,feedback);sheetHead.append(sheetTools);}
  }
  phoneLayout.addEventListener('change',layoutInspection);

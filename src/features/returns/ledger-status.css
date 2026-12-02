@@ -4,7 +4,7 @@
   text-align:center;vertical-align:middle;padding-block:0!important;
  }
  html[data-theme] .activity-sheet td.sheet-status[data-cell-state=accepted]{
-  color:var(--complete-ink)!important;background:transparent!important;
+  color:var(--complete-ink)!important;background:var(--ledger-accepted-fill,transparent)!important;
  }
  html[data-theme] .activity-sheet td.sheet-status>.status-accepted{
   display:inline-grid!important;place-items:center;padding:0!important;min-width:0!important;
@@ -101,7 +101,7 @@
 }
 @media screen and (forced-colors:none){
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results #rows .comparison-status[data-comparison-status=accepted]{
-  color:var(--complete-ink)!important;
+  color:var(--ledger-accepted,var(--complete-ink))!important;
  }
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results #rows .comparison-status[data-comparison-status=excess]{
   background:var(--excess-bg)!important;color:var(--excess-ink)!important;

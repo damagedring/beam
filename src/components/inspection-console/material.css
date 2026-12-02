@@ -1,12 +1,11 @@
-/* Inspection glass: neutral outer material, recessed scanner, dark scan ledger.
-   The sampled phosphor colors carry information, never the window chrome. */
+/* Inspection materials: glass above, inverse-polarity ledger below.
+   Phosphor colors are reserved for scan outcomes. */
+@media screen{.inspection-glass-head{border-radius:0 0 12px 12px}}
 @media screen and (forced-colors:none){
  html[data-theme] .inspection-console{
-
   --scan-well:#151515;--scan-well-active:#1c1c1c;--scan-text:#f5f5f5;--scan-hint:#bcbcbc;
   --recent-surface:#f4f4f4;--recent-sticky:#eaeaea;
   --term-bg:#f4f4f4;--term-ink:#272727;--term-dim:#505050;--term-head:#00000005;
-
   --console-blend:linear-gradient(148deg,#fafafae8,#eeeeeee8);
   --console-cast:#1717171a;--console-inset:#fff9;
  }
@@ -18,12 +17,17 @@
   --console-blend:linear-gradient(148deg,#353535e8,#242424eb);
   --console-inset:#fff2;--console-cast:#0006;
  }
-
- /* Workbench chrome is neutral in both workflows; hue belongs to the result states. */
+ /* The ledger inverts independently of the outer console and scan well. */
  html[data-theme] .inspection-console .inspection-workbench{
-  --tui-edge:var(--term-edge);--tui-rule:var(--term-rule);--tui-head:var(--recent-sticky);
-  --tui-surface:var(--recent-surface);--tui-dim:var(--term-dim);--tui-code:var(--term-ink);
-  --tui-focus:var(--term-ink);--tui-selected:color-mix(in srgb,var(--term-ink) 7%,var(--recent-surface));
-  --sheet-line:var(--term-rule);color:var(--term-ink);
+  --term-bg:rgb(23 23 23);--term-ink:rgb(245 245 245);--term-dim:rgb(194 194 194);--term-head:rgb(33 33 33);
+  --term-rule:rgb(255 255 255 / 0.15);--term-edge:rgb(255 255 255 / 0.26);--term-side:rgb(48 48 48);--term-select:rgb(41 41 41);--ledger-accepted:rgb(188 230 162);
+  --recent-surface:var(--term-bg);--recent-sticky:var(--term-head);--console-sticky-head:var(--term-head);
+  --tui-edge:var(--term-edge);--tui-rule:var(--term-rule);--tui-head:var(--recent-sticky);--tui-surface:var(--recent-surface);--tui-dim:var(--term-dim);--tui-code:var(--term-ink);--tui-focus:var(--term-ink);--tui-selected:var(--term-select);
+  --sheet-line:var(--term-rule);--surface-panel:var(--term-bg);--beam-paper:var(--term-bg);--beam-type:var(--term-ink);--ink:var(--term-ink);--muted:var(--term-dim);--button-ink:var(--term-ink);--ledger-accepted-fill:var(--term-bg);color:var(--term-ink);color-scheme:dark;
+ }
+ .inspection-workbench :is(#results .tablebar .small,#results .comparison-code .small){color:var(--term-dim)}
+ html[data-theme=dark] .inspection-console .inspection-workbench{
+  --term-bg:rgb(245 245 245);--term-ink:rgb(23 23 23);--term-dim:rgb(81 81 81);--term-head:rgb(233 233 233);
+  --term-rule:rgb(0 0 0 / 0.14);--term-edge:rgb(0 0 0 / 0.27);--term-side:rgb(229 229 229);--term-select:rgb(232 232 232);--ledger-accepted:rgb(43 83 36);color-scheme:light;
  }
 }
