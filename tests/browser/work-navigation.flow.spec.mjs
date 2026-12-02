@@ -96,6 +96,9 @@ test('Settings uses one glass pane with flat sections and preserves its controls
   await expect(panel.locator('#dataLauncher')).toHaveCSS('text-shadow','none');
   await expect(panel).toHaveCSS('background-color','rgba(0, 0, 0, 0.27)');
   await expect(panel).toHaveCSS('backdrop-filter',/blur\(22px\).*brightness/);
+  await expect(panel).toHaveCSS('border-top-color','rgba(0, 0, 0, 0)');
+  await expect(panel).not.toHaveCSS('box-shadow',/inset/);
+  await expect(panel.locator('.settings-section-label').first().locator('xpath=.')).toBeVisible();
   const box=await panel.boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x+box.width).toBeLessThanOrEqual(width);

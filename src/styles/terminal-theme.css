@@ -61,7 +61,7 @@
  header .toolbar #fileMenuButton{display:grid;place-items:center;border:1px solid var(--line)!important;background:var(--surface-panel)!important;color:var(--ink)!important;width:40px;min-width:40px;height:40px;min-height:40px;border-radius:8px;padding:0}
  header .toolbar #fileMenuButton:hover,header .toolbar #fileMenuButton[aria-expanded="true"]{background:var(--surface-raised)!important}
  #fileMenuButton svg{width:19px;height:19px;stroke-width:1.6}
- #fileMenuPanel{left:auto!important;right:0;top:calc(100% + 8px);width:min(354px,calc(100vw - 24px));min-width:0;max-height:min(650px,calc(100dvh - 90px));overflow:auto;overscroll-behavior:contain;border:1px solid rgb(255 255 255 / .28)!important;box-shadow:0 16px 40px #0004!important;background:var(--settings-pane)!important;color:var(--settings-ink);border-radius:26px;z-index:150}
+ #fileMenuPanel{left:auto!important;right:0;top:calc(100% + 8px);width:min(354px,calc(100vw - 24px));min-width:0;max-height:min(650px,calc(100dvh - 90px));overflow:auto;overscroll-behavior:contain;border:1px solid transparent!important;box-shadow:0 16px 40px #0004!important;background:var(--settings-pane)!important;color:var(--settings-ink);border-radius:26px;z-index:150}
  #fileMenuPanel:not([hidden]){display:flex;flex-direction:column;gap:2px}
  #fileMenuPanel>.settings-section-label{position:relative}#fileMenuPanel>.settings-section-label::before{content:"";position:absolute;inset:0 0 auto;height:1px;background:rgb(255 255 255 / .27)}
  #fileMenuPanel .settings-menu-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
