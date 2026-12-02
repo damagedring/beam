@@ -44,6 +44,7 @@
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet) th{
   padding:5px 6px!important;border-bottom:1px solid var(--term-edge)!important;background:var(--term-head)!important;color:var(--term-dim)!important;font:650 11px/1.2 var(--font-terminal)
  }
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivitySection .compact-activity tbody td{border-bottom:1px solid var(--term-rule)!important}
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet) tbody tr>td:not(.sheet-status):not(.status-cell){
   background:var(--term-bg)!important;color:var(--term-ink);border-bottom:1px solid var(--term-rule)!important;padding:5px 6px!important
  }
