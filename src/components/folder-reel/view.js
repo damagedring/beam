@@ -19,6 +19,6 @@ export function placeFolderOnRibbon(el,slot,slide=0,axis='x',surface='folder'){
  el.style.setProperty('--ribbon-pitch',((vertical?-1:.21)*angle*tilt*180/Math.PI)+'deg');
  el.style.setProperty('--ribbon-yaw',((vertical?-.16:-1)*angle*tilt*180/Math.PI)+'deg');
  el.style.setProperty('--ribbon-roll',(offset*(vertical?2.4:1.3)*roll)+'deg');
- el.style.setProperty('--ribbon-zoom',String(1-Math.min(.22,dist*(vertical?.088:.047))));
+ el.style.setProperty('--ribbon-zoom',String(1-Math.min(surface==='paper'?.40:.22,dist*(surface==='paper'?.14:vertical?.088:.047))));
  el.style.setProperty('--ribbon-layer',String(9-Math.round(dist)));
 }

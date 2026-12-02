@@ -96,8 +96,8 @@
   backface-visibility:hidden;
  }
  #beamSearch .beam-stage .beam-receipt[data-center=false]{width:clamp(157px,15vw,209px);height:auto!important}
- #beamSearch .beam-stage .beam-receipt[data-center=false] :is(.beam-paper-top,.beam-paper-body){padding:11px 12px}
- #beamSearch .beam-stage .beam-receipt[data-center=false] .beam-paper-body{min-height:150px}
+ #beamSearch .beam-stage .beam-receipt[data-center=false][data-folder=true] :is(.beam-paper-top,.beam-paper-body){padding:11px 12px}
+ #beamSearch .beam-stage .beam-receipt[data-center=false][data-folder=true] .beam-paper-body{min-height:150px}
  #beamSearch .beam-stage .beam-receipt[data-center=false] .beam-side .beam-paper-ref{font-size:10px}
  #beamSearch .beam-stage .beam-receipt[data-center=false] .beam-side .beam-paper-party{font-size:12px}
  #beamSearch .beam-stage .beam-receipt[data-center=false] .beam-side .beam-ticket-item{font-size:10px}

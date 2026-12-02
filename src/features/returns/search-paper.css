@@ -89,7 +89,7 @@
  #beamSearch .beam-ticket-ref>span{flex:none}
  #beamSearch .beam-ticket-ref>b{font-size:10px;min-width:0;overflow:hidden;text-overflow:ellipsis}
  #beamSearch .beam-stage .beam-receipt:not([data-center="true"]){background:var(--beam-stock)!important}
- #beamSearch .beam-receipt:not([data-center="true"]) :is(.beam-center-meta,.beam-center-paper){display:none}
+ #beamSearch .beam-receipt[data-folder=true]:not([data-center="true"]) :is(.beam-center-meta,.beam-center-paper){display:none}
  #beamSearch .beam-receipt:not([data-center="true"]) .beam-totals{border-color:var(--beam-ticket-rule)}
  #beamSearch .beam-receipt:not([data-center="true"])::after{display:none}
  @media(max-width:650px){

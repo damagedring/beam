@@ -356,7 +356,7 @@ function beamRender(animate=false){
  PhoneOrderUI.launchAt('returnOriginalSearch',asnMode?beam.candidate:'');
  $('beamFolderActions').hidden=!folders;
  const folderCount=previewGroup?.ids.length||0;
- stage.dataset.folderSwipe=String(folders&&(browse.length>1||folderCount>1)&&!isImportBusy());
+ stage.dataset.folderSwipe=String((browse.length>1||folderCount>1)&&!isImportBusy());
  $('beamFolderActions').dataset.multiple=String(folderCount>1);
  $('beamFolderPage').textContent=folderCount>1?((beam.folderPeek.get(previewGroup.key)||0)+1)+' / '+folderCount:'';
  $('beamFolderPeekPrev').disabled=$('beamFolderPeekNext').disabled=isImportBusy()||folderCount<2;
@@ -399,14 +399,14 @@ function beamRender(animate=false){
   const previousSlot=Number(el.dataset.ribbonSlot);
   const rebase=!newNode&&(Math.abs(previousSlot-slot)>1||(!moved&&changedResult));
   const group=groups.byId.get(id);
-  const face=folders?'folder':String(slot===0);
+  const face=folders?'folder':'paper';
   if(folders){
    el.dataset.folder='true';
    if(el.dataset.face!==face||el.beamFolderGroup!==group||el.dataset.quick!==String(beamFolderQuick(group))||el.dataset.folderIndex!==String(beam.folderPeek.get(group.key)||0)||(el.dataset.longPeek==='true')!==(beam.openFolderPreview===group.key))beamFolderFace(el,group,beam.folderPeek.has(group.key));
    el.beamFolderGroup=group;
   }else{
    delete el.dataset.folder;delete el.dataset.quick;delete el.dataset.folderIndex;delete el.dataset.peek;delete el.dataset.longPeek;el.removeAttribute('title');
-   if(el.dataset.face!==face)el.innerHTML=beamTicketFace(id,beam.mode,slot!==0);
+   if(el.dataset.face!==face)el.innerHTML=beamTicketFace(id,beam.mode);
    if(slot===0&&animate==='open-folder'&&!reduced){
     el.insertAdjacentHTML('beforeend','<span class="beam-file-opening" aria-hidden="true"></span>');
     el.firstElementChild?.animate?.([
@@ -425,13 +425,13 @@ function beamRender(animate=false){
   el.dataset.ribbonSlot=String(slot);
   if(rebase)el.dataset.rebasing='';
   beamPlaceOnRibbon(el,slot);
-  el.style.opacity=String(dist===0?1:.94);
+  el.style.opacity=String(folders&&dist>0?.94:1);
   if(rebase){
    // A reused card that relocated across the ring must not sweep through the active card.
    void el.offsetWidth;
    delete el.dataset.rebasing;
   }
-  if((rebase||newNode&&moved)&&animate&&!reduced&&typeof el.animate==='function')el.animate(
+  if(folders&&(rebase||newNode&&moved)&&animate&&!reduced&&typeof el.animate==='function')el.animate(
    [{opacity:0},{opacity:Number(el.style.opacity)}],{duration:200,easing:'ease-out'});
  }
  const turnDirection=animate==='step'&&beam.railStepDirection?beam.railStepDirection:Math.sign(travel)||1;
@@ -502,7 +502,7 @@ function beamDrawRibbonDrag(n){
 const mobileFolderSwipe=bindFolderSwipes(beamRibbon,{
  window,
  canStart:e=>beamRibbon.dataset.folderSwipe==='true'&&!!e.target.closest?.('.beam-receipt'),
- step:(axis,step)=>axis==='x'?beamStep(step,'x',true):beamPeekFolder(beam.nodes.get(beam.browseAnchor),step,{wrap:true,reveal:false}),
+ step:(axis,step)=>axis==='x'?beamStep(step,'x',true):beam.phase!=='asn'&&beamPeekFolder(beam.nodes.get(beam.browseAnchor),step,{wrap:true,reveal:false}),
  onDrag:(axis,offset)=>{
   if(axis!=='x'||beam.browseIds.length<2||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   beam.ribbonAxis='x';beamRibbon.dataset.axis='x';
@@ -511,7 +511,7 @@ const mobileFolderSwipe=bindFolderSwipes(beamRibbon,{
  }
 });
 beamRibbon.addEventListener('pointerdown',e=>{
- if(e.pointerType==='touch'&&mobileFolderSwipe()&&beam.phase!=='asn')return;
+ if(e.pointerType==='touch'&&mobileFolderSwipe())return;
  if(e.target?.closest?.('#beamFolderReceiptOpen')||!e.isPrimary||e.button!==0||isImportBusy()||!beam.candidate||(!beam.browseIds.length))return;
  ribbonClickUntil=0;
  ribbonPointer={id:e.pointerId,x:e.clientX,y:e.clientY,axis:null,offset:0,reduced:window.matchMedia('(prefers-reduced-motion: reduce)').matches};

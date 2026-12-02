@@ -57,6 +57,29 @@ test.describe('UX-24 phone folder reel', () => {
     await expect(page.locator('#beamFolderReceiptDialog')).toBeVisible();
   });
 
+  test('Returns ASN reel uses the same swipe and keeps each paper face mounted',async({beam:page})=>{
+    const raw=Array.from({length:4},(_,i)=>({receipt:'IN-'+i,external:'EX-'+i,seller:'Fictional store',
+      returnChannel:'b2b',barcode:'0012345678901',sku:'SKU-A',name:'Jacket',qty:3}));
+    await page.locator('#backup').setInputFiles({name:'fictional-work.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[]}))});
+    const query=page.locator('#beamQuery');
+    await enterScan(query,'Fictional store');
+    await page.locator('#beamStart').click();
+    await expect(page.locator('#beamSearch')).toHaveAttribute('data-pick-phase','asn');
+    const active=page.locator('#beamStage .beam-receipt[data-center=true]');
+    const first=await active.getAttribute('data-id');
+    await active.locator('.beam-paper-ticket').evaluate(el=>el.dataset.fixtureMarker='same-paper');
+    await touchReel(page,active,-85,2);
+    await expect(active).not.toHaveAttribute('data-id',first);
+    await expect(page.locator(`#beamStage [data-id="${first}"] .beam-paper-ticket`)).toHaveAttribute('data-fixture-marker','same-paper');
+    const current=await active.getAttribute('data-id');
+    await touchReel(page,active,0,-65);
+    await expect(active).toHaveAttribute('data-id',current);
+    await touchReel(page,active,85,-2);
+    await expect(active).toHaveAttribute('data-id',first);
+    await expect(active.locator('.beam-paper-ticket')).toHaveAttribute('data-fixture-marker','same-paper');
+  });
+
   test('Returns keeps the existing expand affordance available to touch', async ({ beam: page }) => {
     await loadDemo(page);
     const center=page.locator('#beamStage .beam-receipt[data-center=true]');
