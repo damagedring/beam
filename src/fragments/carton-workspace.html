@@ -5,13 +5,15 @@
   <input id="cartonFile" aria-label="Workbook" type="file" accept=".xlsx,.xlsm" hidden>
  </header>
  <div id="cartonFind">
+ <form id="cartonSearchForm" class="carton-action-row">
  <div id="outboundSearchModes" role="group" aria-label="Outbound search mode" data-ko-label="출고 검색 방식" data-en-label="Outbound search mode" hidden>
   <button type="button" data-outbound-kind="single" aria-pressed="true" data-ko="단일 오더" data-en="Single order">단일 오더</button>
   <button type="button" data-outbound-kind="das" aria-pressed="false">DAS</button>
  </div>
- <form id="cartonSearchForm" class="carton-action-row">
+ <div class="carton-search-field">
   <svg class="carton-search-icon beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-search"/></svg>
   <input id="cartonQuery" type="search" aria-label="Order, location, or carton" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+ </div>
   <button id="cartonSearchButton" type="submit" data-ko="검색" data-en="Search">검색</button>
  </form>
  <p id="cartonSearchNote" role="status" hidden></p>

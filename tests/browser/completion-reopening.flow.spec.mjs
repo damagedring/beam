@@ -46,6 +46,7 @@ test('Outbound shows saved sibling totals and carton markers after opening one c
   await chooseOutboundCarton(page, 'OUT-1', 'BOX-1');
   await scanAndFinish(page, 3);
   await page.locator('#cartonBack').click();
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="BOX-2"]').click();
   await expect(page.locator('#cartonScan')).toBeEnabled();
   await scanAndFinish(page, 2);
@@ -58,6 +59,7 @@ test('Outbound shows saved sibling totals and carton markers after opening one c
   await expect(page.locator('#outboundOrderPercent')).toHaveText('100%');
   await expect(page.locator('#cartonPercent')).toHaveText('100%');
   await page.locator('#cartonBack').click();
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   const receipt = page.locator('.outbound-cartons').filter({
     has: page.getByRole('img', { name: 'Code 128 · OUT-1', exact: true }),
   });
@@ -147,12 +149,14 @@ test('a saved Outbound carton contributes once and keeps another tab’s local d
   await scanAndFinish(page, 2);
   expect(await storedDraft()).toBe(true);
   await other.locator('#cartonBack').click();
+  await other.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await other.locator('.outbound-carton[title="BOX-1"]').click();
   await openOrderProgress(other);
   await expect(other.locator('#outboundOrderPercent')).toHaveText('40%');
   await expect(other.locator('#cartonPercent')).toHaveText('0%');
 
   await other.locator('#cartonBack').click();
+  await other.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await other.getByRole('button', { name: /BOX-2.*완료/ }).click();
   await expect(other.locator('#cartonPercent')).toHaveText('50%');
   await expect(other.locator('#cartonHistory [data-result]')).toHaveCount(1);

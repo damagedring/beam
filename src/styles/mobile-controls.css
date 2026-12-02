@@ -20,8 +20,8 @@
 @media screen and (max-width:760px) and (any-pointer:coarse){
  #beamSearch:not([data-pick-phase=asn]) :is(#beamFolderActions,#beamBrowse),
  #outboundReceiptHost[data-phase=folder] > .outbound-reel-tools > :is(.outbound-nav-arrow,.outbound-reel-position){display:none}
- #outboundReceiptHost[data-inline-cartons=true][data-phase=folder] > .outbound-reel-tools:empty,
- #outboundReceiptHost[data-inline-cartons=true][data-phase=folder] > .outbound-reel-tools:not(:has(> button:not(.outbound-nav-arrow))){display:none}
+ #outboundReceiptHost[data-workflow=outbound][data-phase=folder] > .outbound-reel-tools:empty,
+ #outboundReceiptHost[data-workflow=outbound][data-phase=folder] > .outbound-reel-tools:not(:has(> button:not(.outbound-nav-arrow))){display:none}
  #beamSearch #beamFolderReceiptOpen{touch-action:manipulation}
  #beamSearch #beamStage[data-folder-swipe=true],
  #outboundReceiptHost .outbound-reel[data-folder-swipe=true]{touch-action:auto}

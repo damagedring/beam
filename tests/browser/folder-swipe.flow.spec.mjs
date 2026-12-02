@@ -103,7 +103,7 @@ test.describe('UX-24 phone folder reel', () => {
     await expect(title).toHaveText(selected);
   });
 
-  test('Outbound separates folder and receipt axes and keeps the inline carton receipts', async ({ beam: page }) => {
+  test('Outbound separates folder and receipt axes and opens carton slips only inside the receipt', async ({ beam: page }) => {
     await loadDemo(page);
     await page.locator('#beamHomeBack').click();
     await openCartons(page, 'Outbound');
@@ -121,9 +121,9 @@ test.describe('UX-24 phone folder reel', () => {
     expect(total).toBeGreaterThan(1);
     await touchReel(page,card,2,-80);
     await expect(count).toHaveText('2 / '+total);
-    await expect(host.locator('.outbound-order-flyers')).toBeVisible();
+    await expect(host.locator('.outbound-carton')).toHaveCount(0);
     await expect(card).toHaveAccessibleName(/2 \/ /);
-    await host.locator('.outbound-cartons-expand').nth(1).press('Enter');
+    await card.press('Enter');
     const dialog=host.locator('.outbound-ticket-dialog');
     const paper=dialog.locator('.outbound-ticket-scroll');
     await expect(dialog).toBeVisible();

@@ -553,6 +553,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
   await page.setViewportSize({width:1440,height:900});
   await page.locator('#cartonBack').click();
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton').filter({hasText:'CASE-CARTON'}).click();
   await page.locator('#cartonScanCase').click();
   await enterScan(scan,'SKU-A');
@@ -580,6 +581,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await expect(page.locator('#cartonCount')).toContainText('정상 10 / 전체 예정 10');
   await expect(page.locator('#cartonScan')).toBeDisabled();
   await page.locator('#cartonBack').click();
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="CONFLICT-CARTON"]').click();
   await expect(count).toContainText('정상 10 / 전체 예정 10');
   await expect(scan).toBeDisabled();
@@ -614,6 +616,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await expect(page.locator('#cartonCount')).toContainText('정상 10 / 전체 예정 10');
   expect(await readDatabases()).toEqual({ expired: null, saved: false, recovery: 'fixture' });
   await page.locator('#cartonBack').click();
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="MIXED-CARTON"]').click();
   await full.click();
   await enterScan(scan,'0001234567890');

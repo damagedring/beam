@@ -25,7 +25,7 @@
    --glass-scrim:#0000001d;
   }
   @supports (backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px)){
-   body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect),input[type=button],input[type=submit],#beamQuery,#beamSku):not([hidden]){
+   body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect),input[type=button],input[type=submit],#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]){
     background:var(--glass-rest,var(--glass-control))!important;
     color:var(--glass-ink)!important;
     border-color:transparent!important;
@@ -127,12 +127,12 @@
   }
   body button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen):not(:disabled):active{--control-frost:var(--frost-selected)}
   body button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen):disabled{opacity:.53!important}
-  body :is(#beamQuery,#beamSku){
+  body :is(#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery){
    background:var(--frost-surface-grain) var(--frost-control)!important;
    backdrop-filter:blur(20px) saturate(.8)!important;
    box-shadow:inset 0 1px 0 var(--frost-hilite),inset 0 0 0 1px var(--frost-control-edge)!important;
   }
-  body #beamQuery:not([hidden]){box-shadow:inset 0 1px 0 var(--frost-hilite)!important}
+  body :is(#beamQuery,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]){box-shadow:inset 0 1px 0 var(--frost-hilite)!important}
 
   body #workSidebarToggle{color:#666!important}
   body #workSidebarToggle svg>path{fill:currentColor!important}

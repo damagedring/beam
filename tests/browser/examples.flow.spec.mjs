@@ -230,11 +230,13 @@ test('explicit Settings reconnect accepts new case mapping while retaining Outbo
   await expect(fullCase).toBeEnabled();
 
   await page.locator('#cartonBack').click();
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="TRY-01"]').click();
   await expect(count).toContainText('정상 1 / 전체 예정 5');
   await page.locator('#cartonUndo').click();
   await expect(count).toContainText('정상 0 / 전체 예정 5');
   await page.locator('#cartonBack').click();
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="TRY-02"]').click();
   await expect(fullCase).toBeEnabled();
   await fullCase.click();
@@ -242,6 +244,7 @@ test('explicit Settings reconnect accepts new case mapping while retaining Outbo
   await expect(count).toContainText('정상 10 / 전체 예정 10');
   await expect(page.locator('#cartonHistory [data-result]')).toHaveCount(1);
   await page.locator('#cartonBack').click();
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="TRY-03"]').click();
   await expect(scan).toBeEnabled();
   await expect(fullCase).toBeEnabled();
@@ -281,6 +284,7 @@ test('Cry Later Help guides piece scans, case labels, and catalog SKU packs', as
   await expect(orderTotal).toContainText('정상 2 / 전체 예정 17');
 
   await page.locator('#cartonBack').click();
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="TRY-02"]').click();
   await expect(details).not.toHaveAttribute('open');
   await expect(orderTotal).toBeHidden();
@@ -302,6 +306,7 @@ test('Cry Later Help guides piece scans, case labels, and catalog SKU packs', as
   await expect(page.locator('#cartonHistory [data-result]')).toHaveCount(0);
 
   await page.locator('#cartonBack').click();
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="TRY-03"]').click();
   await expect(each).toHaveAttribute('aria-pressed', 'true');
   await expect(fullCase).toBeEnabled();
@@ -398,7 +403,7 @@ test('Returns Location switch gates picking locations in the detail and comparis
   await expectOff();
 });
 
-test('UX-35/36 DAS groups assigned orders, restores its carton focus, and keeps eligibility by workflow', async ({beam:page})=>{
+test('UX-35/36 DAS groups assigned orders, restores its selected receipt, and keeps eligibility by workflow', async ({beam:page})=>{
   const help=await openHelp(page);
   await help.getByRole('button',{name:demoButtonName}).click();
   await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
@@ -411,7 +416,14 @@ test('UX-35/36 DAS groups assigned orders, restores its carton focus, and keeps 
   const query=page.locator('#cartonQuery');
   await query.fill('CL-DAS-0001');
   await query.press('Enter');
-  await expect(page.locator('.outbound-order-flyers-list .outbound-cartons')).toHaveCount(4);
+  const center=page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]');
+  await expect(center.locator('.beam-file-position')).toHaveText('1 / 4');
+  await expect(page.locator('.outbound-carton')).toHaveCount(0);
+  await center.press('Enter');
+  const dialog=page.locator('.outbound-ticket-dialog');
+  for(let step=0;step<4&&!(await dialog.getByRole('heading').textContent()).includes('CL-SHIP-B2C-0002');step++){
+    await dialog.getByRole('button',{name:'다음 영수증'}).click();
+  }
   const slip=page.getByRole('button',{name:/^CL-SHIP-B2C-0002 BOX 01 ·/});
   await slip.click();
   await expect(page.locator('#cartonCurrent')).toHaveText('CL-SHIP-B2C-0002 BOX 01');
@@ -423,7 +435,10 @@ test('UX-35/36 DAS groups assigned orders, restores its carton focus, and keeps 
   await page.locator('#availabilityToggle').click();
   await expect(page.locator('#cartonLastLocation')).toBeHidden();
   await page.locator('#cartonBack').click();
-  await expect(slip).toBeFocused();
+  await expect(center).toBeFocused();
+  await center.press('Enter');
+  await expect(slip).toBeVisible();
+  await dialog.getByRole('button',{name:'닫기'}).click();
   await page.locator('#beamHomeBack').click();
   await expect(page.locator('#availabilityToggle')).toHaveAttribute('aria-checked','false');
 });

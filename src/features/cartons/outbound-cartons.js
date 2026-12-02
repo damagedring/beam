@@ -1,14 +1,14 @@
 const arrows = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 
-export function createOutboundCartons({l,onChoose,onDispatch,isComplete,onExpand,showTools=true}) {
+export function createOutboundCartons({l,onChoose,onDispatch,isComplete}) {
  const make=(tag,cls='',text='')=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;};
  const root=make('section','outbound-cartons');
  const sheet=make('div','outbound-carton-sheet');
  const tools=make('div','outbound-cartons-tools');
- const dispatch=make('button','outbound-cartons-dispatch'),expand=make('button','outbound-cartons-expand');
+ const dispatch=make('button','outbound-cartons-dispatch');
  const list=make('ul','outbound-cartons-list');
  root.hidden=true;
- dispatch.type=expand.type='button';tools.append(expand,dispatch);if(showTools)sheet.append(tools);sheet.append(list);root.append(sheet);
+ dispatch.type='button';tools.append(dispatch);sheet.append(tools);sheet.append(list);root.append(sheet);
  let order=null,byKey=new Map();
  let pulling=null;
  function open(key,slip){
@@ -29,7 +29,6 @@ export function createOutboundCartons({l,onChoose,onDispatch,isComplete,onExpand
   animation.oncancel=()=>{if(pulling===animation)pulling=null;};
  }
  dispatch.onclick=()=>{if(order)onDispatch(order);};
- expand.onclick=()=>{if(order)onExpand(order,expand);};
  list.onkeydown=e=>{
   if(e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
   if(e.key==='Enter'&&e.repeat){e.preventDefault();return;}
@@ -44,7 +43,6 @@ export function createOutboundCartons({l,onChoose,onDispatch,isComplete,onExpand
   root.setAttribute('aria-label',l('출고 주문 ','Outbound order ')+(order.external||order.id));
   if(receipt)sheet.prepend(receipt);
   dispatch.textContent=l('출고 명세서','Shipment summary');
-  expand.textContent=l('전체 영수증','Full receipt');
   const keys=[...order.boxes.keys()].filter(Boolean);
   list.setAttribute('aria-label',l('검수할 박스 라벨','Carton labels to inspect'));
   const items=document.createDocumentFragment();

@@ -154,6 +154,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   for(const b of modes.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.outboundKind===outboundKind));
   $('cartonQuery').placeholder=!inventory&&outboundKind==='das'?l('DAS 식별자 · 주문 식별자 · 박스 라벨','DAS ID, order ID or carton label'):inventory?l('Location 또는 박스 라벨 검색','Search by location or carton label'):l('주문 식별자 · 박스 라벨 · 매장명','Order ID, carton label or store');
   $('cartonQuery').setAttribute('aria-label',$('cartonQuery').placeholder);
+  if(!inventory)$('cartonQuery').placeholder=outboundKind==='das'?l('DAS·주문·박스','DAS · Order · Carton'):l('주문·박스·매장','Order · Carton · Store');
   $('cartonComparisonTitle').textContent=inventory?l('실사 대조결과','Stock count comparison'):l('현재 박스 대조결과','Carton comparison');
   $('cartonBack').setAttribute('aria-label', inventory?l('재고 검색으로 돌아가기','Back to inventory search'):l('출고 검색으로 돌아가기','Back to outbound search'));
   $('cartonScan').placeholder=l('바코드 또는 SKU','Barcode or SKU');
@@ -176,6 +177,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   $('outboundPickingButton').disabled=loading||loadingDemand;
   $('cartonFileButton').textContent=l('기준 파일 연결','Connect workbook');
   $('cartonFileButton').disabled=loading;
+  $('cartonSearchButton').hidden=!inventory;
   $('cartonSearchButton').disabled=!view();
 
  }
@@ -301,7 +303,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    invalidateSelection();group=null;box=null;stage='search';page=0;clearScanner();warn('');$('cartonScan').value='';render();
    if(mode==='outbound'&&hasLiveCarton(previousGroup,previousBox))receiptPicker.openCartons(previousGroup,{focus:false});
    window.scrollTo(0,0);
-   receiptPicker.resume(previousBox);
+   receiptPicker.resume();
    return;
   }
   if(receiptPicker.back())return;
@@ -610,7 +612,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    const result=outboundCandidates(index,query);
    const id=codeKey(query);
    if(result.exact&&result.carton)select(result.exact,result.carton);
-   else if(result.exact&&(result.exact.id===id||result.exact.external===id))receiptPicker.openCartons(result.exact);
+   else if(result.exact&&(result.exact.id===id||result.exact.external===id))receiptPicker.openCartons(result.exact,{expand:true});
    else if(result.groups.length||!query.trim()) receiptPicker.focus();
    else renderSearch();
    return;

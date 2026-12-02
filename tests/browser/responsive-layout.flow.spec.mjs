@@ -34,6 +34,7 @@ test('Returns keeps its selected-order controls and scanner in the responsive la
 
 test('Outbound keeps carton outputs and scanner in the responsive layout', async ({beam: page}, info) => {
   await loadCartons(page, 'Outbound');
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton').filter({hasText:'BOX-1'}).first().click();
   await enterScan(page.locator('#cartonScan'), '0001234567890');
   for (const width of [1440, 1280, 720]) await checkLayout(page, info, 'outbound', width);

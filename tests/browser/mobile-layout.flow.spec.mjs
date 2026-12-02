@@ -88,6 +88,7 @@ test('coarse-pointer global controls stay reachable in home, search and Returns 
 test('coarse-pointer Outbound keeps its scoped actions and scanner reachable', async ({beam: page}, info) => {
   await loadCartons(page, 'Outbound');
   await checkLayout(page, info, 'outbound-selection');
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton').filter({hasText:'BOX-1'}).first().click();
   const scanner = page.locator('#cartonScan');
   await expect(scanner).toBeEnabled();

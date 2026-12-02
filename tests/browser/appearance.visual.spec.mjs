@@ -33,6 +33,7 @@ test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: pag
   await loadCartons(page, 'Outbound');
   await page.evaluate(() => document.fonts.ready);
   await expect(page).toHaveScreenshot('outbound-receipts.png');
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton').filter({hasText:'BOX-1'}).first().click();
   await enterScan(page.locator('#cartonScan'), '0001234567890');
   await expect(page).toHaveScreenshot('outbound-inspection.png');

@@ -254,21 +254,23 @@
   .beam-return-search-field{position:relative;min-width:0}
   .beam-return-search-icon{position:absolute;z-index:1;display:grid;place-items:center;inset-block:0;inset-inline-start:12px;pointer-events:none}
   .beam-return-search-icon svg{width:17px;height:17px}
-  #beamReturnChannels{display:flex;align-items:center;min-width:0;min-height:50px;padding:3px;border-radius:999px;background:var(--beam-field)}
-  html[data-theme] #beamReturnChannels button{
+  :is(#beamReturnChannels,#outboundSearchModes){display:flex;align-items:center;min-width:0;min-height:50px;padding:3px;border-radius:999px;background:var(--beam-field)}
+  html[data-theme] :is(#beamReturnChannels,#outboundSearchModes) button{
    all:unset!important;box-sizing:border-box!important;flex:1!important;text-align:center!important;
    min-height:44px!important;border-radius:999px!important;cursor:pointer!important;color:inherit!important;
    font:650 11px/1 var(--font-display)!important;
   }
-  html[data-theme] #beamReturnChannels button[aria-pressed=true]{background:var(--beam-level)!important}
-  html[data-theme] #beamSearch #beamQuery{min-width:0;padding:0 9px 0 36px;text-overflow:ellipsis;text-align:start!important}
-  html[data-theme] #beamReturnChannels button:focus-visible,
-  html[data-theme] #beamSearch #beamQuery:focus-visible{outline:2px solid currentColor!important;outline-offset:-3px}
+  html[data-theme] :is(#beamReturnChannels,#outboundSearchModes) button[aria-pressed=true]{background:var(--beam-level)!important}
+  html[data-theme] #outboundSearchModes button[data-outbound-kind=single]{white-space:nowrap!important;padding-inline:9px!important}
+  html[data-theme] #outboundSearchModes button[data-outbound-kind=das]{min-width:38px!important}
+  html[data-theme] :is(#beamSearch #beamQuery,#cartonWorkspace[data-mode=outbound] #cartonQuery){min-width:0;padding:0 9px 0 36px;text-overflow:ellipsis;text-align:start!important}
+  html[data-theme] :is(#beamReturnChannels,#outboundSearchModes) button:focus-visible,
+  html[data-theme] :is(#beamSearch #beamQuery,#cartonWorkspace[data-mode=outbound] #cartonQuery):focus-visible{outline:2px solid currentColor!important;outline-offset:-3px}
   #beamFindFold[data-intake=true] :is(.beam-return-search-field,#beamNarrow){display:none}
   #beamFindFold[data-intake=true] .beam-return-search-bar{grid-template-columns:94px;justify-content:center}
   @media(forced-colors:active){
-   #beamReturnChannels{border:1px solid CanvasText}
-   html[data-theme] #beamReturnChannels button[aria-pressed=true]{forced-color-adjust:none;color:HighlightText!important;background:Highlight!important}
+   :is(#beamReturnChannels,#outboundSearchModes){border:1px solid CanvasText}
+   html[data-theme] :is(#beamReturnChannels,#outboundSearchModes) button[aria-pressed=true]{forced-color-adjust:none;color:HighlightText!important;background:Highlight!important}
   }
  }
 }

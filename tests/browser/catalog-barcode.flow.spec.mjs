@@ -87,6 +87,7 @@ test('normal reference import resolves a missing piece barcode for Returns and O
   await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 3');
   await printRemaining(page, '#cartonLabelTrigger');
   await page.locator('#cartonBack').click();
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="DEMO-B"]').click();
   await page.locator('#cartonScanCase').click();
   await enterScan(page.locator('#cartonScan'), barcode);
@@ -146,6 +147,7 @@ test('order demand labels incomplete picking across cartons, not carton inspecti
   await expect(orderDetails).not.toContainText('피킹 미완료 자료');
   await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 40');
   await page.locator('#cartonBack').click();
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="DEMO-B"]').click();
   await expect(orderDetails).not.toContainText('피킹 미완료 자료');
   await expect(page.locator('#cartonCount')).toContainText('정상 0 / 전체 예정 60');
@@ -210,6 +212,7 @@ test('an unfinished carton reopens without RAW and uses updated quantities on re
   await expect(count).toContainText('정상 1 / 전체 예정 5');
   await expect(page.locator('#cartonHistory [data-result]')).toHaveCount(1);
   await page.locator('#cartonBack').click();
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="DEMO-B"]').click();
   await expect(count).toContainText('정상 0 / 전체 예정 10');
 });

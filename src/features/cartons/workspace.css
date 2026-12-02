@@ -85,7 +85,11 @@
   gap:6px;margin-block-end:8px;min-height:38px;color:var(--muted);font-size:12px
  }
  #cartonWorkspace .carton-source-actions{display:flex;gap:6px;flex-wrap:wrap}
- #cartonWorkspace #cartonSearchForm{position:relative;max-width:520px;margin-inline:auto}
+ #cartonWorkspace #cartonSearchForm{max-width:520px;margin-inline:auto}
+ #cartonWorkspace .carton-search-field{position:relative;flex:1 1 160px;min-width:0}
+ #cartonWorkspace .carton-search-field #cartonQuery{width:100%}
+ #cartonWorkspace[data-mode=outbound] #cartonSearchForm{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:8px;width:min(100%,350px)}
+ #cartonWorkspace[data-mode=outbound] .carton-search-icon{z-index:1;inset-inline-start:12px;top:50%;translate:0 -50%;width:17px;height:17px}
  #cartonWorkspace #cartonQuery{
   min-height:50px;padding-inline:44px 18px;border:0;border-radius:999px;
   background:var(--satin-body,var(--surface-panel));box-shadow:0 5px 16px -9px var(--satin-depth,transparent)
@@ -182,13 +186,6 @@
  #cartonInspection .carton-last-location strong{font-size:.75rem;color:var(--term-dim,var(--muted))}
  #cartonInspection #cartonLastLocationValue{font-size:.9rem;font-weight:650}
  #cartonInspection .carton-row-location{margin-block-start:3px;font-size:.75rem;color:var(--term-dim,var(--muted));overflow-wrap:anywhere}
-}
-
-@media screen{
- #outboundSearchModes:not([hidden]){width:max-content;max-width:100%;margin:0 auto 10px;display:flex;gap:3px;padding:3px;border-radius:999px;background:var(--beam-face)}
- #outboundSearchModes button{min-height:36px;padding:4px 14px;border-radius:999px;color:var(--beam-type);background:transparent!important}
- #outboundSearchModes button[aria-pressed=true]{background:var(--beam-action)!important;color:var(--beam-action-ink)!important}
- @media(pointer:coarse){#outboundSearchModes button{min-height:44px}}
 }
 
 @media screen{

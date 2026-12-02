@@ -8,6 +8,7 @@ test('the work capsule returns to Outbound search, preserving the query and cart
   const query = page.locator('#cartonQuery');
   await query.fill('BOX-1');
   await query.press('Enter');
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="BOX-1"]').click();
   const scan = page.locator('#cartonScan');
   await expect(scan).toBeEnabled();
@@ -17,6 +18,7 @@ test('the work capsule returns to Outbound search, preserving the query and cart
   await expect(query).toHaveValue('BOX-1');
   await expect(back).toBeHidden();
   await expect(nav.locator('#beamWorkStatus')).toContainText('출고');
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="BOX-1"]').click();
   await expect(page.locator('#cartonCount')).toContainText('정상 1');
   await nav.locator('#beamHomeBack').click();

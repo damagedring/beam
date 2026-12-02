@@ -70,7 +70,7 @@
  html[data-theme] body>header .header-availability{
   background:transparent;border-color:transparent;
  }
- html[data-theme=light] #beamSearch :is(#beamQuery,#beamSku){
+ html[data-theme=light] :is(#beamSearch :is(#beamQuery,#beamSku),#cartonWorkspace[data-mode=outbound] #cartonQuery){
   background:#ffffff91!important;backdrop-filter:blur(16px);
   box-shadow:inset 0 1px #fff9,0 2px 12px #4a495313;
  }
@@ -81,7 +81,7 @@
   html[data-theme=light]{--action-glass:#f6f5f3;--action-glass-on:#fff}
   html[data-theme=dark]{--action-glass:#282828;--action-glass-on:#353535}
   html[data-theme] body button{backdrop-filter:none!important}
-  html[data-theme=light] #beamSearch :is(#beamQuery,#beamSku){background:#f9f8f6!important;backdrop-filter:none}
+  html[data-theme=light] :is(#beamSearch :is(#beamQuery,#beamSku),#cartonWorkspace[data-mode=outbound] #cartonQuery){background:#f9f8f6!important;backdrop-filter:none}
  }
 }
 #workSidebarToggle svg{shape-rendering:geometricPrecision}

@@ -68,6 +68,7 @@ test('a second tab keeps the edited FULL draft when an older quantity is complet
   await first.locator('#cartonFinish').click();
   await expect(first.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
   await second.locator('#cartonBack').click();
+  await second.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await second.locator('.outbound-carton[title="TRY-02"]').click();
   await expect(second.locator('#cartonFeedback')).toContainText('현재 입력이 달라요');
   await expect(second.locator('#cartonCount')).toContainText('4 / 전체 예정 10');

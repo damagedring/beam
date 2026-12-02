@@ -58,7 +58,7 @@ test('UX-17/18/19/21/22 Outbound tracks each carton and uses mapped identity for
   await page.keyboard.press('Escape');
   await expect(page.locator('#cartonLabelTrigger')).toBeFocused();
   await page.locator('#cartonBack').click();
-  await expect(page.locator('.outbound-carton[title="BOX-1"]').first()).toBeFocused();
+  await expect(page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]')).toBeFocused();
   await chooseCarton(page, 'BOX-2');
   await expect(page.locator('#cartonCount')).toContainText('정상 0 / 전체 예정 2');
   await page.locator('#beamHomeBack').click();
