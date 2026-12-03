@@ -125,7 +125,7 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits
 test('Inventory uses the common progress track and ledger at desktop and touch widths', async ({ beam: page }) => {
  const shared='#cartonInspection .inspection-workbench';
  await loadCartons(page,'Inventory');
- await chooseCarton(page,'BOX-1');
+ await chooseInventoryScope(page,'LOC-1','BOX-1');
  await enterScan(page.locator('#cartonScan'),'0001234567890');
  const meter=page.locator('#cartonInspection .beam-coverage #cartonMeter');
  await expect(meter).toHaveAttribute('value','1');

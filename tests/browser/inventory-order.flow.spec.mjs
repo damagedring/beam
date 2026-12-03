@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
+import { chooseInventoryScope, enterScan, loadCartons, test } from './beam-fixture.mjs';
 import { zip } from '../fixtures/scan-workload.mjs';
 
 test('UX-20 Inventory orders displayed product names across pages and keeps scan order', async ({ beam: page }) => {
@@ -18,9 +18,8 @@ test('UX-20 Inventory orders displayed product names across pages and keeps scan
       'xl/worksheets/sheet1.xml': `<worksheet xmlns="${ns}"><sheetData>${rows}</sheetData></worksheet>`,
     }),
   });
-  for (const query of ['LOC-01', 'BOX-01']) {
-    if (query === 'LOC-01') await chooseCarton(page, query);
-    else await page.locator('#cartonScopes').getByRole('button', { name: query, exact: true }).click();
+  for (const carton of ['', 'BOX-01']) {
+    await chooseInventoryScope(page, 'LOC-01', carton);
     const products = page.locator('#cartonRows .product-name-inline');
     await expect(products).toHaveCount(60);
     await expect(products.first()).toHaveText('Alpha 1');
@@ -29,8 +28,7 @@ test('UX-20 Inventory orders displayed product names across pages and keeps scan
     await page.locator('#cartonNext').click();
     await expect(products).toHaveText(['Zebra', '가방', '나무', '하늘']);
   }
-  await page.locator('#cartonScopes button').first().click();
-  await page.locator('#cartonScopes').getByRole('button', { name: 'BOX-01', exact: true }).click();
+  await chooseInventoryScope(page, 'LOC-01', 'BOX-01');
   const scan = page.locator('#cartonScan');
   await enterScan(scan, '1100000000003');
   await enterScan(scan, '1100000000063');
