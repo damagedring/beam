@@ -38,6 +38,7 @@ for (const { first, second, quantity } of [
     await expect(page.locator('#cartonFeedback')).toContainText('실사 방식');
     await expect(page.locator('#cartonScan')).toBeDisabled();
     await expect(page.locator('#cartonFinish')).toBeDisabled();
+    await expect(page.locator('#cartonReport')).toBeDisabled();
   });
 }
 

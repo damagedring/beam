@@ -28,7 +28,6 @@
 @media(max-width:480px){.carton-table :is(td,th){font-size:.74rem}.carton-top{align-items:start}}
 
 #cartonWorkspace :is(.carton-top,.carton-sheet-head){background:transparent!important;box-shadow:none!important;border:0!important;padding:0;position:static;min-height:0}
-#cartonWorkspace #cartonMeter{color:var(--carton-meter-ink,var(--progress-ink,currentColor))}
 
 #cartonWorkspace [hidden]{display:none!important}
 #cartonWorkspace #cartonFind{max-width:720px;margin:clamp(16px,4vh,44px) auto 0}
@@ -58,10 +57,6 @@
 .carton-coverage:not(.beam-coverage) .beam-coverage-head,.carton-coverage:not(.beam-coverage) .beam-progress-track{grid-column:1/-1}
 .carton-coverage:not(.beam-coverage) .beam-coverage-head{display:flex;justify-content:space-between;gap:8px;font-size:.79rem}
 .carton-coverage:not(.beam-coverage) #cartonCount{font-weight:inherit}
-.carton-coverage:not(.beam-coverage) #cartonMeter{height:9px;margin:1px 0}
-.carton-coverage:not(.beam-coverage) #cartonMeter[data-phase=warning]{--carton-meter-ink:var(--warning-ink)}
-.carton-coverage:not(.beam-coverage) #cartonMeter[data-phase=complete]{--carton-meter-ink:var(--complete-ink)}
-.carton-coverage:not(.beam-coverage) #cartonMeter[data-phase=excess]{--carton-meter-ink:var(--excess-ink)}
 #cartonCoverageDetails{grid-column:1/-1}
 @media screen{
  #cartonInspection .beam-coverage:not([hidden]){
@@ -234,4 +229,9 @@
  .carton-scan-first .beam-term-bar{display:none}
  #cartonWorkspace[data-stage=inspection] .carton-scan-first .carton-sheet-tools{margin:8px var(--sheet-pad)}
  .carton-scan-first :is(#cartonScanModes button,.carton-sheet-tools button,.carton-history summary){min-block-size:44px}
+}
+@media screen and (min-width:1061px){
+ #cartonWorkspace[data-mode=inventory] .inspection-glass-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+ #cartonWorkspace[data-mode=inventory] .inspection-glass-head>:is(.carton-coverage,.carton-action-strip){align-self:center} #cartonWorkspace[data-mode=inventory] #cartonFeedback{grid-column:1/-1}
+ #cartonWorkspace[data-mode=inventory] #cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr);padding:0 var(--sheet-pad) 10px;border:0}
 }

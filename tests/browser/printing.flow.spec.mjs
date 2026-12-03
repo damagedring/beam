@@ -250,7 +250,7 @@ for (const { query, scope, expected } of [
 }
 
 test('Inventory uses the shared inspection surfaces at phone and desktop widths', async ({ beam: page }, info) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 844 });
   await loadCartons(page, 'Inventory');
   await chooseCarton(page, 'LOC-1');
   await enterScan(page.locator('#cartonScan'), '0001234567890');
@@ -264,12 +264,59 @@ test('Inventory uses the shared inspection surfaces at phone and desktop widths'
   await expect(panel.locator('#cartonScan')).toHaveCSS('border-radius','999px');
   await expect(workbench).toHaveCSS('color-scheme','light');
   await expect(page.locator('#cartonScopes button[aria-pressed=true]')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  const dock = panel.locator('.inspection-scan-dock');
+  const narrow = await dock.boundingBox();
+  expect(narrow.x).toBeGreaterThanOrEqual(0);
+  expect(narrow.x + narrow.width).toBeLessThanOrEqual(320);
   await page.screenshot({ path: info.outputPath('inventory-phone.png') });
+  for(let i=0;i<5;i++)await enterScan(page.locator('#cartonScan'), '0001234567890');
   await page.setViewportSize({ width: 1440, height: 760 });
   await page.locator('#theme').click();
   await expect(panel).not.toHaveClass(/carton-scan-first/);
   await expect(workbench).toHaveCSS('color-scheme','dark');
   await expect(panel.locator('#cartonReport')).toBeVisible();
   await expect(panel.locator('#cartonScanCase')).toBeHidden();
+  const history = panel.locator('#cartonHistory tbody tr');
+  await expect(history).toHaveCount(5);
+  await expect(history.locator('[data-cell-state=excess]')).toHaveCount(1);
+  await page.evaluate(() => window.scrollTo(0,0));
+  const last = await history.last().boundingBox();
+  expect(last.y + last.height).toBeLessThanOrEqual((await dock.boundingBox()).y);
   await page.screenshot({ path: info.outputPath('inventory-desktop.png') });
+});
+
+test('Inventory print does not export an alternate count or outdated scan results', async ({ beam: page }) => {
+  await loadCartons(page, 'Inventory');
+  await chooseCarton(page, 'LOC-1');
+  const button = page.locator('#cartonReport');
+  const scan = page.locator('#cartonScan');
+  await enterScan(scan, '0001234567890');
+  await page.locator('#cartonScopes').getByRole('button', { name: 'BOX-1', exact: true }).click();
+  await expect(button).toBeDisabled();
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  await expect(page.locator('#printReport')).toBeEmpty();
+
+  await page.locator('#cartonScopes button').first().click();
+  await expect(button).toBeEnabled();
+  await interceptPrint(page);
+  await page.evaluate(() => {
+    Object.defineProperty(document.fonts, 'ready', {
+      configurable: true,
+      value: new Promise(resolve => { window.releasePrintFonts = resolve; }),
+    });
+  });
+  const originalTitle = await page.title();
+  await button.click();
+  await expect(page).not.toHaveTitle(originalTitle);
+  await page.locator('#cartonUndo').click();
+  await page.evaluate(() => {
+    delete document.fonts.ready;
+    window.releasePrintFonts();
+  });
+  await expect(page).toHaveTitle(originalTitle);
+  expect(await page.evaluate(() => window.printRequested)).toBeUndefined();
+  await button.click();
+  await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
+  await expect(page.locator('#printReport .pr-checked dd')).toHaveText('0 / 5');
 });
