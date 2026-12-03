@@ -1,0 +1,63 @@
+// The organization stream contains inspection summaries only. RAW and scan payloads stay local.
+export const historyFormat = 'beam-organization-history';
+export const maxHistoryRows = 5000;
+export const historyBytes = 2_000_000;
+export const profileBytes = 2_000_000;
+export const isDriveId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,180}$/.test(value);
+export const isDigest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
+const identifier = value => typeof value === 'string' && value.length > 0 && value.length <= 200 && !/[\x00-\x1f\x7f]/.test(value);
+const keys = (object, fields) => object && typeof object === 'object' && !Array.isArray(object) &&
+  Object.keys(object).length === fields.length && fields.every(key => Object.hasOwn(object, key));
+
+export const sameTarget = (a, b) => a?.driveId === b?.driveId && a?.folderId === b?.folderId && a?.fileId === b?.fileId;
+export const validFileTarget = target => [target?.driveId, target?.folderId, target?.fileId].every(isDriveId);
+export const streamBinding = (organization, workspace, account, target) =>
+  JSON.stringify([organization, workspace, account, target.driveId, target.folderId, target.fileId]);
+export const validProfileIdentity = profile => keys(profile, ['fileId', 'revision']) &&
+  isDriveId(profile.fileId) && isDigest(profile.revision);
+
+export function validOrganizationEvent(event, profileFileId) {
+  if (!keys(event, ['version', 'id', 'workflow', 'runId', 'work', 'carton', 'method', 'previousRevision',
+    'reference', 'profile', 'at', 'outcome', 'scanCount'])) return false;
+  const {workflow, method, carton} = event;
+  return event.version === 1 && uuid(event.id) && identifier(event.runId) && identifier(event.work) &&
+    (carton === null || identifier(carton)) &&
+    (workflow === 'inventory' ? method === (carton === null ? 'location' : 'carton') :
+      workflow === 'return' ? carton === null && method === null : workflow === 'outbound' && method === null) &&
+    (event.previousRevision === null || uuid(event.previousRevision)) && isDigest(event.reference) &&
+    validProfileIdentity(event.profile) && event.profile.fileId === profileFileId &&
+    typeof event.at === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(event.at) &&
+    Number.isFinite(Date.parse(event.at)) && new Date(event.at).toISOString() === event.at &&
+    ['matched', 'difference'].includes(event.outcome) && Number.isSafeInteger(event.scanCount) &&
+    event.scanCount >= 0 && event.scanCount <= 500_000;
+}
+
+export function historyStream(binding, events = []) {
+  return {format: historyFormat, version: 1, binding, events};
+}
+
+export function readOrganizationHistory(text, binding, profileFileId) {
+  const value = JSON.parse(text);
+  if (!keys(value, ['format', 'version', 'binding', 'events']) || value.format !== historyFormat ||
+      value.version !== 1 || value.binding !== binding || !Array.isArray(value.events) ||
+      value.events.length > maxHistoryRows) throw Error('malformed');
+  const events = new Map(), rechecked = new Set();
+  for (const event of value.events) {
+    if (!validOrganizationEvent(event, profileFileId) || events.has(event.id)) throw Error('malformed');
+    if (event.previousRevision) {
+      const previous = events.get(event.previousRevision);
+      if (!previous || previous.runId !== event.runId || previous.work !== event.work ||
+          previous.workflow !== event.workflow || previous.carton !== event.carton ||
+          rechecked.has(previous.id)) throw Error('malformed');
+      rechecked.add(previous.id);
+    }
+    events.set(event.id, event);
+  }
+  return value.events;
+}
+
+export function sameOrganizationEvent(a, b) {
+  return Object.keys(a).every(key => key === 'profile' ?
+    a.profile.fileId === b.profile.fileId && a.profile.revision === b.profile.revision : a[key] === b[key]);
+}

@@ -33,7 +33,7 @@ import { createWorkDelta } from './features/returns/work-delta.js';
 import { createOriginalOrderUI } from './features/returns/original-order-ui.js';
 import { attachDriveExport } from './app/drive-export.js'; import { createCompletionDeliveryCoordinator } from './app/completion-delivery.js';
 import { attachOneDriveExport } from './app/onedrive-export.js';
-import { attachOrganization } from './app/organization.js';
+import { attachOrganization } from './app/organization.js'; import { attachOrganizationDrive, organizationDriveAvailable } from './app/organization-drive.js';
 import { returnReportFields, validateReturnReportProfile, formatReturnReport } from "./domain/return-report.js";
 import { folderShellMarkup, placeFolderOnRibbon } from './components/folder-reel/view.js';
 import { createOriginalOrderLookup } from './domain/original-order-lookup.js';
@@ -255,7 +255,7 @@ const {workHasEntries, workReceiptGate, workAllowsReceipt, workContextWarning, w
 });
 
 const completionDelivery=createCompletionDeliveryCoordinator({connections:()=>({drive:driveExport,oneDrive:oneDriveExport,organization}),
- localWarning:()=>notice(beamL('검수를 완료했지만 동기화 대기열에 추가할 수 없어요.','Inspection finished, but could not be added to the sync queue.'),'warning'),
+ localWarning:blocked=>notice(blocked?beamL('동기화 공간을 확보한 후 다시 완료해 주세요. 스캔은 유지돼요.','Free sync capacity and finish again. Your scans are kept.'):beamL('검수를 완료했지만 동기화 대기열에 추가할 수 없어요.','Inspection finished, but could not be added to the sync queue.'),'warning'),
 });
 const {inspectionReportState, referenceFingerprintState, awaitReferenceFingerprint, confirmationContext,
  confirmationSignature, invalidateConfirmations, inspectionCompletion, isInspectionConfirmed, completionLabel,
@@ -289,8 +289,6 @@ const activity=attachReturnsActivityPanel({element:$,getState:()=>state,getLangu
  scanActivityRows,sheetEvents,latestSheetEvent,undoSheetEvent,receiptDisplay,
  comparison:()=>reconcileView(state.data,state.receipt,state.scans),openUtilityDialog,
 });
-
-
 var browserRecovery;
 let workbenchReady=false;
 function changed(){dirty=true;setUI('saved','저장 필요',false,false);browserRecovery?.schedule();}
@@ -497,7 +495,7 @@ const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingL
 });
 const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',openLabels:printing.openLabels,
  openReport:printing.openReport,openDispatch:printing.openDispatch,delivery:completionDelivery.cartons,
- dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
+ dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,organizationCartonProfile:MappingUI.organizationCartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
  showHome:()=>beamShowHome(),notice:showImportNotice,
  renderActivity:entries=>activity.markup(entries,true),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,unlockAudio:scanAudio.unlock,
  locationFor:outboundLocation,getProductCatalog:()=>state.data.sku, syncLocation:syncAvailabilitySetting,progressIcon:()=>beamIcon('warning')});
@@ -751,8 +749,10 @@ browserRecovery=attachReturnsRecovery({
  workspaceId:defaultInspectionWorkspace,WorkDelta,validateSession:Engine.validateSession,index:data=>Engine.getIndex(data).rawByReceipt,finishBrowserRecovery,
  uiConfirm,makeId,openUtilityDialog,
 });
-
 const driveExport=attachDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave, importReference:referenceImport.importReferenceFiles,delivery:completionDelivery.store,personal:completionDelivery.personal});
 const oneDriveExport=attachOneDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave,delivery:completionDelivery.store,personal:completionDelivery.personal});
-
-const organization=attachOrganization({$,document,window,l:beamL,closeFileMenu,notice,canSwitch:()=>document.body.dataset.beamView==='home',delivery:completionDelivery.store});
+const organization=organizationDriveAvailable?attachOrganizationDrive({$,document,window,l:beamL,closeFileMenu,notice,
+ openReference:launcher=>{if(!$('dataDialog').open)openUtilityDialog('dataDialog',launcher,'dataClose');},
+ canRedirect:()=>!dataImportBusy&&!MappingUI.isBusy()&&!workHasEntries()&&cartonWorkspace.canLeave()&&
+  !Object.values(state.data).some(rows=>Array.isArray(rows)&&rows.length)&&!state.workSheets?.length,
+ applyProfile:MappingUI.setOrganizationProfile,delivery:completionDelivery.store}):attachOrganization({$,document,window,l:beamL,closeFileMenu,notice,canSwitch:()=>document.body.dataset.beamView==='home',delivery:completionDelivery.store});

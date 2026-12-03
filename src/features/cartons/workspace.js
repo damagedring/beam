@@ -15,7 +15,7 @@ import { productIdentityMarkup } from '../../components/product-identity/view.js
 import { scannedProductLabel } from '../../domain/product-identity.js';
 import { catalogCasePacks, cartonSearch, codeKey, matchCartonScan, cartonCaseOptions, cartonCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
 
-export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery}){
+export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
  const work=createCartonWork(),combinedStatus=new Map();
  const drafts=createOutboundDrafts(workspaceId,{
@@ -115,9 +115,10 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   },
  });
  let selectionVersion=0;
- function connect(kind,file,index){
+ function connect(kind,file,index,admission){
   if(kind==='outbound')applyOutboundDemand(index,outboundDemand);
   work.connect(kind,file.name,index,kind==='outbound');
+  work.reference(kind).organizationAdmission=admission;
   if(kind==='outbound')for(const {order,box:b,state} of [...work.outboundDrafts()]){
    const target=matchingDraftCarton(index,order.id,b,order);
    if(target&&work.moveDraft(order,target,b,state))drafts.queue(target,b,work.draftCheckpoint(target,b));
@@ -210,6 +211,10 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(loading||!file)return;
   if(mode!=='outbound'&&work.hasJobs(mode)&&!window.confirm(l('이 업무의 기존 검수 기록이 바뀝니다. 새 자료를 연결할까요?','Loading a new reference replaces this mode’s inspection history. Continue?')))return;
   const target=mode,previous=view(),version=selectionVersion,prefs=cartonProfile(workspaceId);
+  const canonical=organizationCartonProfile();
+  if(canonical&&(!canonical.admission||work.hasScans(target))){
+   notice(l('현재 검수를 마치고 승인된 조직 프로필을 확인해 주세요.','Finish active work and check the approved organization profile.'),'warning');return;
+  }
   const productCatalog=references?references.productCatalog:getProductCatalog();
   const controller=new AbortController();
   referenceRequest=controller;
@@ -217,7 +222,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   localize();
   try{
    const {index,demand,savedMapping}=await referenceImporter.read(file,{
-    target,productCatalog,packs:references?.packs??catalogCasePacks(productCatalog),rememberedMapping:prefs.mappings[target],
+    target,productCatalog,packs:references?.packs??catalogCasePacks(productCatalog),rememberedMapping:canonical?canonical.mappings[target]:prefs.mappings[target],canonical:!!canonical,
     includeDemand:!references,signal:controller.signal,onProgress:p=>{
      if(p.phase==='sheet'&&version===selectionVersion)$('cartonSource').textContent=l('읽는 중 · ','Reading · ')+p.rowsProcessed.toLocaleString();
     },
@@ -225,7 +230,8 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    if(!index.groups.size)throw Error(l('검수할 예정 수량이 없습니다.','There are no positive expected quantities.'));
    if(version!==selectionVersion||target!==mode||previous!==view()||root.hidden)return;
    if(demand.length)outboundDemand=demand;
-   installReference(target,file,index);combinedStatus.set(target,'ready');render();
+   if(canonical&&canonical.admission.generation!==organizationCartonProfile()?.admission?.generation)return;
+   installReference(target,file,index,canonical?.admission);combinedStatus.set(target,'ready');render();
    if(savedMapping)saveCartonMapping(prefs.id,target,savedMapping,workspaceId);
    notice(l('검수 기준 연결 완료','Inspection reference connected'));
   }catch(e){if(!controller.signal.aborted&&e.name!=='AbortError')notice(e.message,'error');}
@@ -262,9 +268,9 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(mode==='outbound'&&!hasLiveCarton(group,box))return;
   void persistence.verify(selection());
  }
- function installReference(kind,file,index){
+ function installReference(kind,file,index,admission){
   const active=mode===kind&&group&&stage==='inspection'&&kind==='outbound'?{group,box,scanUnit}:null;
-  connect(kind,file,index);
+  connect(kind,file,index,admission);
   if(mode!==kind)return;
   invalidateSelection();
   if(active){
@@ -719,8 +725,9 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    back:()=>{if(markers.dismiss())return true;if(loading)return false;back();return true;},
    scan:add,
   },
+  canLeave:()=>!loading&&!drafts.unsaved()&&!work.hasScans()&&!work.reference('outbound')&&!work.reference('inventory'),
   connectionContext:()=>['outbound','inventory'].map(kind=>work.reference(kind)),
-  applyCombined({file,results,packs,productCatalog,outboundDemand:demand},previous){
+  applyCombined({file,results,packs,productCatalog,outboundDemand:demand,admission},previous){
    combinedReference={file,packs,productCatalog};
    if(demand?.length){
     outboundDemand=demand;
@@ -733,8 +740,8 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
     combinedStatus.set(kind,result.status);
     if(result.status!=='ready'){if(work.reference(kind))retained.push(kind);continue;}
     // A new combined workbook never implicitly discards this workflow's scans.
-    if(kind!=='outbound'&&work.hasJobs(kind)){combinedStatus.set(kind,'preserved');retained.push(kind);continue;}
-    installReference(kind,file,result.index);
+    if((kind!=='outbound'&&work.hasJobs(kind))||(admission&&work.hasScans(kind))){combinedStatus.set(kind,'preserved');retained.push(kind);continue;}
+    installReference(kind,file,result.index,admission);
    }
    if(!root.hidden)render();
    return retained;

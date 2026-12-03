@@ -1,0 +1,233 @@
+import {test, expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {createOrganizationDriveRouter} from '../../server/organization-drive.mjs';
+import {digest} from '../../server/organization-drive-provider.mjs';
+import {chooseCarton, chooseOutboundCarton, enterScan, openCartons} from './beam-fixture.mjs';
+import {config, denied, organization, origin, profile, sibling, syntheticProvider, workerA, workerB} from '../fixtures/organization-drive.mjs';
+
+const enabled = process.env.BEAM_ORGANIZATION_DRIVE === '1';
+const entry = origin + '/beam/?organization=' + organization;
+const apiPrefix = '/integrations/organization-drive/';
+const files = name => fileURLToPath(new URL('../fixtures/' + name, import.meta.url));
+const type = {js: 'text/javascript', html: 'text/html', css: 'text/css', woff2: 'font/woff2', svg: 'image/svg+xml', webp: 'image/webp'};
+const visibleProfile = page => page.locator('[data-reference-kind=profile] strong');
+const status = page => page.locator('#organizationDriveStatus');
+const profileDocument = name => {
+  const headerNames = {
+    receipt: 'Intake ID', external: 'Public Ref', returnChannel: 'Segment', returnTracking: 'Waybill',
+    barcode: 'Item barcode', sku: 'Item code', name: 'Item title', qty: 'Units planned', seller: 'Shop', customerName: 'Recipient',
+  };
+  const headers = {id: 'Carton ID', barcode: 'Barcode', sku: 'SKU', name: 'Product Name', brand: 'Brand', qty: 'Quantity'};
+  return JSON.stringify({
+    version: 1, active: 'organization', profiles: {organization: {
+      name, paste: {}, file: {raw: {version: 1, kind: 'raw', sheetName: 'Fictional Returns',
+        signature: Object.values(headerNames), headerNames, returnChannelReviewed: true,
+        returnChannelValues: {b2b: ['WHOLE'], b2c: ['HOME'], exact: true},
+      }},
+      cartonMappings: {
+        outbound: {sheet: 'Outbound Carton', headers: {receipt: 'Order ID', ...headers}},
+        inventory: {sheet: 'Inventory Carton', headers: {receipt: 'Location', ...headers}},
+      },
+    }},
+  });
+};
+
+async function syntheticBrowser(browser, router, actor, cancelFirst = false) {
+  const context = await browser.newContext({serviceWorkers: 'block', viewport: {width: 390, height: 844}});
+  const consents = [], errors = [], outside = [];
+  let cancel = cancelFirst;
+  const navigate = url => '<!doctype html><meta charset="utf-8"><script>location.replace(' + JSON.stringify(url) + ')</script>';
+  await context.route('**/*', async route => {
+    const source = route.request(), url = new URL(source.url());
+    if (url.origin === 'https://accounts.google.com' && url.pathname === '/o/oauth2/v2/auth') {
+      consents.push(url.searchParams.get('scope'));
+      const callback = new URL(url.searchParams.get('redirect_uri'));
+      callback.searchParams.set('state', url.searchParams.get('state'));
+      callback.searchParams.set(cancel ? 'error' : 'code', cancel ? 'access_denied' : actor);
+      cancel = false;
+      return route.fulfill({contentType: 'text/html', body: navigate(callback.href)});
+    }
+    if (url.origin !== origin) {outside.push(url.origin); return route.abort();}
+    if (url.pathname.startsWith(apiPrefix)) {
+      const headers = await source.allHeaders(), body = source.postDataBuffer();
+      const result = await router(new Request(url, {method: source.method(), headers, ...(body ? {body} : {})}));
+      const output = Object.fromEntries(result.headers.entries());
+      const cookies = result.headers.getSetCookie();
+      // Playwright's Headers object has a single slot per key, so join cookies using its newline convention.
+      if (cookies.length) output['set-cookie'] = cookies.join('\n');
+      if (result.status === 303) {
+        const location = output.location;
+        delete output.location;
+        output['content-type'] = 'text/html';
+        return route.fulfill({status: 200, headers: output, body: navigate(location)});
+      }
+      return route.fulfill({status: result.status, headers: output, body: Buffer.from(await result.arrayBuffer())});
+    }
+    if (!url.pathname.startsWith('/beam/')) return route.fulfill({status: 404});
+    const file = url.pathname.slice('/beam/'.length) || 'index.html';
+    if (!/^[a-z0-9_/-]+\.[a-z0-9]+$/i.test(file)) return route.fulfill({status: 404});
+    try {
+      const body = await readFile(new URL('../../dist/' + file, import.meta.url));
+      return route.fulfill({contentType: type[file.split('.').at(-1)] ?? 'application/octet-stream', body});
+    } catch {
+      return route.fulfill({status: 404});
+    }
+  });
+  const page = await context.newPage();
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(entry);
+  await expect(page.locator('#dataDialog')).toBeVisible();
+  return {context, page, consents, errors, outside};
+}
+
+async function connect(page) {
+  await page.locator('#organizationDriveConnect button').click();
+  await expect(page).toHaveURL(entry);
+}
+
+async function showReference(page) {
+  await page.locator('#fileMenuButton').click();
+  await page.locator('#dataLauncher').click();
+  await expect(page.locator('#dataDialog')).toBeVisible();
+}
+
+async function cartons(page, mode) {
+  await openCartons(page, mode);
+  await page.locator('#cartonFile').setInputFiles(files('cartons.xlsx'));
+  await expect(page.locator('#cartonSource')).toHaveText('cartons.xlsx', {timeout: 30_000});
+  await expect(page.locator('#cartonImportDialog')).toBeHidden();
+}
+
+test('organization link connects in the same tab, pins profiles, publishes all workflows and loads scoped manager history', async ({browser}, info) => {
+  test.skip(!enabled, 'Run after building the Shared Drive variant');
+  test.setTimeout(90_000);
+  const version1 = profileDocument('Warehouse Mapping 1'), version2 = profileDocument('Warehouse Mapping 2');
+  const fixture = syntheticProvider(version1, [workerA, workerB, denied]);
+  const router = createOrganizationDriveRouter({...config, ...fixture});
+
+  const a = await syntheticBrowser(browser, router, workerA.account, true);
+  await expect(status(a.page)).toContainText('조직에서 승인한');
+  await connect(a.page);
+  await expect(status(a.page)).toHaveText('Google 연결을 취소했어요.');
+  await connect(a.page);
+  await expect(visibleProfile(a.page)).toHaveText('Warehouse Mapping 1');
+  expect(a.context.pages()).toHaveLength(1);
+  expect(a.consents).toEqual(Array(2).fill('https://www.googleapis.com/auth/drive.file'));
+  await expect(a.page.locator('#dataProfileDetails')).toBeHidden();
+  await a.page.locator('#workbookFile').setInputFiles(files('reference-original.xlsx'));
+  await expect(a.page.locator('#beamQuery')).toBeVisible();
+  await expect(a.page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+  await enterScan(a.page.locator('#beamQuery'), '0011-2233-4455');
+  await expect(a.page.locator('#barcode')).toBeEnabled();
+  for (let i = 0; i < 3; i++) await enterScan(a.page.locator('#barcode'), '0012345678901');
+
+  fixture.seed(profile, version2);
+  await a.page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(visibleProfile(a.page)).toHaveText('Warehouse Mapping 2');
+  await expect(a.page.locator('#barcode')).toBeEnabled();
+  await a.page.locator('#confirmInspection').click();
+  await expect(a.page.locator('#confirmInspection')).toBeHidden();
+  await showReference(a.page);
+  await expect(status(a.page)).toContainText('공유 드라이브 기록을 확인할 수 없어');
+  expect(fixture.rows(workerA)).toEqual([]);
+  fixture.allowWrites();
+  await a.page.reload();
+  await expect(status(a.page)).toContainText('마지막 전송');
+  expect(fixture.rows(workerA)).toHaveLength(1);
+  expect(fixture.rows(workerA)[0]).toMatchObject({workflow: 'return', work: 'REF-WHOLESALE',
+    profile: {fileId: profile.fileId, revision: digest(version1)}});
+  expect(fixture.rows(workerA)[0]).not.toHaveProperty('scans');
+
+  const b = await syntheticBrowser(browser, router, workerB.account);
+  await connect(b.page);
+  await expect(visibleProfile(b.page)).toHaveText('Warehouse Mapping 2');
+  await b.page.locator('#dataClose').click();
+  await cartons(b.page, 'Outbound');
+  await chooseOutboundCarton(b.page, 'OUT-1', 'BOX-1');
+  for (let i = 0; i < 3; i++) await enterScan(b.page.locator('#cartonScan'), '0001234567890');
+  await b.page.locator('#cartonFinish').click();
+  await expect.poll(() => fixture.rows(workerB).length).toBe(1);
+  await b.page.locator('#beamHomeBack').click();
+  await cartons(b.page, 'Inventory');
+  await chooseCarton(b.page, 'LOC-1');
+  for (let i = 0; i < 5; i++) await enterScan(b.page.locator('#cartonScan'), '0001234567890');
+
+  const workerAssignment = fixture.assignments.get(workerB.account);
+  fixture.assignments.delete(workerB.account);
+  await b.page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await showReference(b.page);
+  await expect(status(b.page)).toContainText('조직 권한을 확인할 수 없어요');
+  await b.page.locator('#organizationDriveConnect button').click();
+  await expect(status(b.page)).toContainText('현재 작업을 유지했어요');
+  expect(b.consents).toHaveLength(1);
+  fixture.assignments.set(workerB.account, workerAssignment);
+  await b.page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(visibleProfile(b.page)).toHaveText('Warehouse Mapping 2');
+  await b.page.locator('#dataClose').click();
+  await expect(b.page.locator('#cartonCount')).toContainText('5 / 5');
+  await b.page.locator('#cartonFinish').click();
+  await expect.poll(() => fixture.rows(workerB).length).toBe(2);
+  expect(fixture.rows(workerB)).toEqual([
+    expect.objectContaining({workflow: 'outbound', work: 'OUT-1', carton: 'BOX-1'}),
+    expect.objectContaining({workflow: 'inventory', work: 'LOC-1', carton: null, method: 'location'}),
+  ]);
+
+  const manager = await syntheticBrowser(browser, router, 'manager');
+  await connect(manager.page);
+  await expect(manager.page.locator('#organizationHistoryRows summary')).toHaveCount(3);
+  await manager.page.reload();
+  const history = manager.page.locator('#organizationDriveHistory');
+  await expect(history).toBeVisible();
+  await expect(manager.page.locator('#organizationHistoryStatus')).toContainText('Denied Worker · 권한 없음');
+  await expect(manager.page.locator('#organizationHistoryRows summary')).toHaveCount(3);
+  await manager.page.locator('#organizationHistorySearch').fill('Worker B LOC-1');
+  await manager.page.locator('#organizationHistoryWorkflow').selectOption('inventory');
+  await manager.page.locator('#organizationHistoryOutcome').selectOption('matched');
+  await expect(manager.page.locator('#organizationHistoryRows summary')).toHaveCount(1);
+  await history.getByText('LOC-1 · 재고 · 일치 · Worker B', {exact: true}).click();
+  await expect(history.getByText('Location 전체 · 스캔 5')).toBeVisible();
+  await expect(history.getByText('프로필 버전 ' + digest(version2).slice(0, 12))).toBeVisible();
+  await expect(history.getByText('Other Brand')).toHaveCount(0);
+  expect(fixture.calls.some(call => call.id === sibling.fileId)).toBe(false);
+  await manager.page.screenshot({path: info.outputPath('manager-history.png'), fullPage: true});
+
+  for (const actor of [a, b, manager]) {
+    expect(actor.context.pages()).toHaveLength(1);
+    expect(actor.errors).toEqual([]);
+    expect(actor.outside).toEqual([]);
+    await actor.context.close();
+  }
+});
+
+test('organization outbox capacity preserves existing entries and permits the same completion after space returns', async ({page}) => {
+  test.skip(!enabled, 'Run after building the Shared Drive variant');
+  await page.goto('./');
+  const evidence = await page.evaluate(async () => {
+    const {createCompletionDeliveryStore, completionDelivery} =
+      await import(new URL('platform/completion-deliveries.js', document.baseURI));
+    const store = createCompletionDeliveryStore();
+    const route = {provider: 'organization-drive', destination: 'synthetic-original-stream', generation: 'original'};
+    const replacement = {...route, destination: 'other-stream', generation: 'different'};
+    const reconnected = {...route, generation: 'matching-account-reconnected'};
+    const now = new Date().toISOString();
+    const loc = {workspaceId: 'workspace', receipt: 'TEST', runId: 'run'};
+    const row = i => completionDelivery(route,
+      {workspaceId: loc.workspaceId, workflow: 'return', runId: loc.runId,
+        revision: 'aaaabbbb-1111-2222-3333-' + String(i).padStart(12, '0')}, now, '{"synthetic":true}');
+    const initial = {receipt: loc.receipt, batch: loc.runId, signature: 'first', at: now, outcome: 'matched'};
+    const followup = {...initial, signature: 'second'};
+    const filled = await store.saveReturn(loc, initial, Array.from({length: 150}, (_, i) => row(i)));
+    const full = await store.saveReturn(loc, followup, [row(150)]);
+    const blockedRecovery = await store.recoverReturn(loc, () => followup.signature);
+    const oldest = await store.next(reconnected, true);
+    const wrongAccount = await store.next(replacement, true);
+    await store.acknowledge(oldest);
+    const admitted = await store.saveReturn(loc, followup, [row(150)]);
+    const recovered = await store.recoverReturn(loc, () => followup.signature);
+    return {filled, full, blockedRecovery, wrongAccount, oldest: oldest.owner.revision, admitted, recovered};
+  });
+  expect(evidence).toMatchObject({filled: {enrolled: true}, full: {enrolled: false},
+    blockedRecovery: null, wrongAccount: null, oldest: 'aaaabbbb-1111-2222-3333-000000000000',
+    admitted: {enrolled: true}, recovered: {signature: 'second'}});
+});

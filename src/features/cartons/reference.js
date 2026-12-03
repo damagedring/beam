@@ -24,9 +24,10 @@ export function validateCartonMappings(value = {}) {
  }));
 }
 
-export function cartonSheetChoice(mode, sheets, saved) {
+export function cartonSheetChoice(mode, sheets, saved, strict=false) {
  const explicit = saved && sheets.filter(x => x.name === saved.sheet);
  if (explicit?.length === 1) return { sheet: explicit[0], saved };
+ if (strict) return {status: saved ? 'mapping' : 'missing'};
  const picking=mode==='outbound'?sheets.filter(x=>pickingSheets.includes(clean(x.name))):[];
  if(picking.length)return picking.length===1?{sheet:picking[0]}:{status:'mapping'};
  const options = sheets.filter(x => names[mode].includes(clean(x.name)));
@@ -132,7 +133,7 @@ export async function prepareCartonReferences(file, mappings, readWorkbook, env)
    const { cartonLines } = await readWorkbook(file, 'cartonLines', null, {
     cartonAdapter: { validateColumns: adapter.validateColumns, table: (...args) => cartonAdapter(mode, chosen.saved?.separator,packs).table(...args) },
     selectSheets: ({ sheets }) => {
-     chosen = cartonSheetChoice(mode, sheets, mappings?.[mode]);
+     chosen = cartonSheetChoice(mode, sheets, mappings?.[mode], env?.canonical);
      if (!chosen.sheet) cancel(chosen.status);
      return [{ kind: 'cartonLines', sheetIndex: chosen.sheet.index }];
     },

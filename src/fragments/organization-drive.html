@@ -1,0 +1,30 @@
+<section id="organizationDrive" class="panel data-groups" aria-labelledby="organizationDriveTitle">
+  <h3 id="organizationDriveTitle" data-ko="조직 작업 공간" data-en="Organization workspace">조직 작업 공간</h3>
+  <p id="organizationDriveStatus" role="status" aria-live="polite"></p>
+  <form id="organizationDriveConnect" method="post" hidden>
+    <button type="submit" class="primary" data-ko="Google Drive 연결" data-en="Connect Google Drive">Google Drive 연결</button>
+  </form>
+  <button id="organizationDriveRetry" type="button" hidden data-ko="조직 연결 확인" data-en="Check organization connection">조직 연결 확인</button>
+  <section id="organizationDriveHistory" class="data-groups" aria-labelledby="organizationDriveHistoryTitle" hidden>
+    <h3 id="organizationDriveHistoryTitle" data-ko="검수 이력" data-en="Inspection history">검수 이력</h3>
+    <div class="mapping-fields">
+      <label><span data-ko="작업자 또는 작업 ID" data-en="Worker or work ID">작업자 또는 작업 ID</span><input id="organizationHistorySearch" type="search" maxlength="200"></label>
+      <label><span data-ko="업무" data-en="Workflow">업무</span><select id="organizationHistoryWorkflow">
+        <option value="" data-ko="모든 업무" data-en="All workflows">모든 업무</option>
+        <option value="return" data-ko="반품" data-en="Returns">반품</option>
+        <option value="outbound" data-ko="출고" data-en="Outbound">출고</option>
+        <option value="inventory" data-ko="재고" data-en="Inventory">재고</option>
+      </select></label>
+      <label><span data-ko="검수 날짜" data-en="Inspection date">검수 날짜</span><input id="organizationHistoryDate" type="date"></label>
+      <label><span data-ko="결과" data-en="Outcome">결과</span><select id="organizationHistoryOutcome">
+        <option value="" data-ko="모든 결과" data-en="All outcomes">모든 결과</option>
+        <option value="matched" data-ko="일치" data-en="Matched">일치</option>
+        <option value="difference" data-ko="차이 기록" data-en="Discrepancy recorded">차이 기록</option>
+      </select></label>
+    </div>
+    <p id="organizationHistoryStatus" class="small" role="status" aria-live="polite"></p>
+    <div id="organizationHistoryRows" class="data-groups"></div>
+    <button id="organizationHistoryMore" type="button" hidden data-ko="검수 이력 더 보기" data-en="Show more inspections">검수 이력 더 보기</button>
+  </section>
+  <button id="organizationDriveDisconnect" type="button" hidden data-ko="조직 연결 해제" data-en="Disconnect organization">조직 연결 해제</button>
+</section>

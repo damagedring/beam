@@ -1,6 +1,6 @@
 import { aliases, cartonAdapter, cartonQuantityAliases, codeKey, createCartonIndex, fields } from '../../domain/carton-verification.js';
 import { createWorkbookSource } from '../../import/workbook.js';
-import { readOutboundDemand } from './reference.js';
+import { cartonSheetChoice, matchCartonHeaders, readOutboundDemand } from './reference.js';
 
 export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine, isEnglish }) {
  function chooseSheet(title,build,signal){
@@ -32,16 +32,30 @@ export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine
   qty:mode==='inventory'?l('예정 수량','Expected quantity'):l('피킹 수량','Picked quantity'),name:l('제품명','Product name'),brand:l('브랜드 (선택)','Brand (optional)'),sku:'SKU',barcode:l('상품 바코드','Product barcode')
  });
 
- async function read(file,{target,rememberedMapping,productCatalog,packs,includeDemand,onProgress,signal}){
+ async function read(file,{target,rememberedMapping,productCatalog,packs,includeDemand,onProgress,signal,canonical=false}){
   const workbookSource=createWorkbookSource(file);
   const dispose=()=>workbookSource.dispose();
   signal.addEventListener('abort',dispose,{once:true});
   let separator='',savedMapping=null;
   try {
    const adapter=cartonAdapter(target);
+   const incompatible=()=>Error(l('조직 프로필과 자료 열이 일치하지 않아요.','The workbook columns do not match the organization profile.'));
+   function canonicalSheet(sheets){
+    const selected=cartonSheetChoice(target,sheets,rememberedMapping,true);
+    if(!selected.sheet)throw incompatible();
+    return [{kind:'cartonLines',sheetIndex:selected.sheet.index}];
+   }
+   function canonicalColumns(rows){
+    const mapping=matchCartonHeaders(target,rows,rememberedMapping);
+    if(!mapping)throw incompatible();
+    separator=rememberedMapping.separator??'';
+    if(target==='inventory'&&!separator&&mapping.columns.id===undefined&&
+       rows.slice(mapping.headerRow+1).some(row=>/\s\|\s/u.test(codeKey(row[mapping.columns.receipt]))))throw incompatible();
+    return mapping;
+   }
    const {cartonLines}=await readWorkbook(file,'cartonLines',onProgress,{
     cartonAdapter:{validateColumns:adapter.validateColumns,table:(...args)=>cartonAdapter(target,separator,packs).table(...args)},
-    selectSheets:({sheets})=>chooseSheet(target==='outbound'?l('피킹 결과 시트 연결','Connect picking results sheet'):l('검수 대상 시트 연결','Connect inspection sheet'),body=>{
+    selectSheets:({sheets})=>canonical?canonicalSheet(sheets):chooseSheet(target==='outbound'?l('피킹 결과 시트 연결','Connect picking results sheet'):l('검수 대상 시트 연결','Connect inspection sheet'),body=>{
      const sel=make('select',null);
      sel.replaceChildren(...sheets.map(x=>new Option(x.name,String(x.index))));
      const words=target==='outbound'?/picking.*(result|export)|picked.*carton|피킹.*(결과|실적|내역)|shipment.*carton|outbound.*carton|출고.*박스/i:/inventory.*carton|location.*carton|재고.*박스/i;
@@ -49,7 +63,7 @@ export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine
      const label=make('label',l('시트','Sheet'));label.append(sel);body.append(label);
      return ()=>[{kind:'cartonLines',sheetIndex:Number(sel.value)}];
     },signal),
-    selectColumns:({rows,rowNumbers,sheetName})=>chooseSheet(sheetName,body=>{
+    selectColumns:({rows,rowNumbers,sheetName})=>canonical?canonicalColumns(rows):chooseSheet(sheetName,body=>{
      const map=make('div',null,{className:'mapping-fields'}),header=make('select',null),readHeader=()=>Number(header.value);
      const headLabel=make('label',l('제목 행','Header row'));headLabel.append(header);body.append(headLabel,map);
      const clean=v=>codeKey(v).normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');

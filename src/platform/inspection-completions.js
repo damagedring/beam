@@ -1,7 +1,7 @@
 // @ts-check
 
 import { createIndexedRecoveryStore } from './indexed-recovery.js';
-import { completionDatabase, expiredReturnJournal, isDeliveryState, writeCompletionDeliveries } from './completion-deliveries.js';
+import { completionDatabase, expiredReturnJournal, isDeliveryState, requiresDeliveryAdmission, writeCompletionDeliveries } from './completion-deliveries.js';
 import { completionRetentionMs, completionSummary, decodeInspectionCompletion, defaultInspectionWorkspace, encodeInspectionCompletion, isCompletionSummary, savedInventoryMethod } from './inspection-completion-record.js';
 
 export { completionRetentionMs };
@@ -291,11 +291,12 @@ export function createInspectionCompletionStore({
           listSummaries(records, scope, expired, entries => {
             const method = scope.workflow === 'inventory' ? savedInventoryMethod(entries) : null;
             if (method && method !== (scope.box === null ? 'whole' : 'box')) { finish('method-conflict'); return; }
-            writeCompletion(records, scope, completion, progress);
-            if (scope.workflow === 'outbound') {
-              writeDraftReceipts(records, scope, completion.drafts || []);
-            }
-            writeCompletionDeliveries(records,deliveries,enrolled=>finish(enrolled?'saved':'saved-without-delivery'));
+            writeCompletionDeliveries(records,deliveries,enrolled=>{
+              if(!enrolled&&requiresDeliveryAdmission(deliveries)){finish('delivery-full');return;}
+              writeCompletion(records, scope, completion, progress);
+              if (scope.workflow === 'outbound') writeDraftReceipts(records, scope, completion.drafts || []);
+              finish(enrolled?'saved':'saved-without-delivery');
+            });
           }, scope.groupId);
         });
       });

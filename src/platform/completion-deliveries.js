@@ -1,9 +1,13 @@
 // @ts-check
 import { createIndexedRecoveryStore } from './indexed-recovery.js';
 
-/** @typedef {'google' | 'onedrive' | 'organization'} DeliveryProvider */
+import { validOrganizationEvent } from './organization-history.js';
+
+/** @typedef {'google' | 'onedrive' | 'organization' | 'organization-drive'} DeliveryProvider */
 /** @typedef {'return' | 'outbound' | 'inventory'} DeliveryWorkflow */
-/** @typedef {{provider: DeliveryProvider, destination: string, generation: string}} DeliveryAuthority */
+/** @typedef {{fileId: string, revision: string}} OrganizationProfileIdentity */
+/** @typedef {{identity: OrganizationProfileIdentity, destination: string | null}} OrganizationAdmission */
+/** @typedef {{provider: DeliveryProvider, destination: string, generation: string, profile?: OrganizationProfileIdentity}} DeliveryAuthority */
 /** @typedef {{workspaceId: string, workflow: DeliveryWorkflow, runId: string, revision: string}} DeliveryOwner */
 /** @typedef {{kind: 'completion-delivery', version: 1, key: string, route: DeliveryAuthority, owner: DeliveryOwner, at: string, text: string, bytes: number}} DeliveryEntry */
 /** @typedef {{workspaceId: string, runId: string, receipt: string}} ReturnLocation */
@@ -25,6 +29,9 @@ export function completionDelivery(route, owner, at, text) {
   const key=JSON.stringify(['completion-delivery',route.provider,route.destination,at,owner.revision]);
   return {kind:'completion-delivery',version:1,key,route:{...route},owner:{...owner},at,text,bytes:bytes.encode(text).byteLength};
 }
+
+/** @param {DeliveryEntry[]} entries */
+export const requiresDeliveryAdmission = entries => entries.some(entry=>entry.route.provider==='organization-drive');
 
 /** @param {DeliveryEntry} value @param {DeliveryAuthority} authority @param {boolean} previous */
 function authorized(value, authority, previous) {
@@ -99,8 +106,18 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
       const key=returnKey(location);
       read(records.get(key),saved=>{
         if(saved?.hash===hash&&saved.outcome===confirmation.outcome){finish({enrolled:saved.enrolled===true,at:saved.at});return;}
+        const org=entries.find(entry=>entry.route.provider==='organization-drive');
+        if(org&&saved?.deliveryDestination===org.route.destination&&saved?.deliveryRevision){
+          const event={...JSON.parse(org.text),previousRevision:saved.deliveryRevision};
+          if(validOrganizationEvent(event,org.route.profile?.fileId)){
+            org.text=JSON.stringify(event);
+            org.bytes=bytes.encode(org.text).byteLength;
+          }
+        }
         writeCompletionDeliveries(records,entries,enrolled=>{
-          records.put({kind:'return-completion-journal',key,hash,...confirmation,enrolled});
+          if(!enrolled&&org){finish({enrolled:false,at:confirmation.at});return;}
+          records.put({kind:'return-completion-journal',key,hash,...confirmation,enrolled,
+            ...(org?{deliveryDestination:org.route.destination,deliveryRevision:org.owner.revision}:{})});
           finish({enrolled,at:confirmation.at});
         });
       });

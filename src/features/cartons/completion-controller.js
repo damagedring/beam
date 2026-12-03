@@ -103,7 +103,8 @@ export function createCartonCompletionController({
   const events=work.completionSnapshot(s.mode,s.group,s.box);
   const progress=work.scopeProgress(s.mode,s.group,s.box);
   const completion={id:'completion:'+events.at(-1)?.id,revision:crypto.randomUUID(),completedAt:new Date().toISOString(),outcome:hasDifference?'difference':'matched',events};
-  const {routes,onLocalOnly}=delivery?.capture()??{routes:[]};
+  const {routes,onLocalOnly}=delivery?.capture(s.source?.organizationAdmission)??{routes:[]};
+  const requiresAdmission=routes.some(route=>route.provider==='organization-drive');
   statusSave=s;onChange();
   try{
    let scope=loadedStatus&&matchesSelection(loadedStatus.selection)?loadedStatus.scope:null;
@@ -122,14 +123,18 @@ export function createCartonCompletionController({
    }
    let entries,deliveryUnavailable=false;
    try{entries=routes.length?delivery.prepare(routes,scope,completion):undefined;}
-   catch{deliveryUnavailable=true;}
+   catch(error){if(requiresAdmission)throw error;deliveryUnavailable=true;}
    let committed;
    try{committed=await completions.commit(scope,completion,progress,entries);}
    catch(error){
+    if(requiresAdmission&&error.name==='QuotaExceededError'){
+     delivery.queued(false,routes);return;
+    }
     if(!entries?.length||error.name!=='QuotaExceededError')throw error;
     deliveryUnavailable=true;
     committed=await completions.commit(scope,completion,progress);
    }
+   if(committed==='delivery-full'){delivery.queued(false,routes);return;}
    if(committed==='saved'||committed==='saved-without-delivery'){
     if(routes.length)delivery.queued(committed==='saved'&&!deliveryUnavailable,routes);
     else onLocalOnly?.();

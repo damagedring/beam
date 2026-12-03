@@ -100,19 +100,22 @@ function completeLocalInspection(outcome){
  const record={receipt:getState().receipt,batch:getState().currentBatch||'',signature:confirmationSignature(getState().receipt),at:new Date().toISOString(),outcome};
  const key=JSON.stringify([record.batch,record.receipt]);
  if(finishing.has(key))return false;
- const {routes,onLocalOnly}=delivery?.capture()??{routes:[]};
+ const active=getState(),reference=confirmationContext().reference.root;
+ const {routes,onLocalOnly}=delivery?.capture(MappingUI.referenceAdmission?.(active.data.raw))??{routes:[]};
+ const requiresAdmission=routes.some(route=>route.provider==='organization-drive');
  if(!routes.length){applyConfirmation(record);onLocalOnly?.();return true;}
- const active=getState(),store=selectedWorkStoreKey();
+ const store=selectedWorkStoreKey();
  const events=[...(readScanIndex(active.scans).byReceipt.get(record.receipt)||[]),
   ...(active.pending||[]).filter(event=>store&&event.holdForStore===store&&event.holdOrigin===record.receipt&&event.batch===active.currentBatch)];
  finishing.add(key);
  void (async()=>{
   let enrolled=false;
   try{
-   const saved=await delivery.persist(routes,record,events);
+   const saved=await delivery.persist(routes,record,events,reference);
    enrolled=saved.enrolled;record.at=saved.at;
   }catch{/* Local work remains usable when the delivery store is unavailable. */}
   finally{finishing.delete(key);}
+  if(requiresAdmission&&!enrolled){delivery.queued(false,routes);return;}
   if(isCurrentConfirmation(record))applyConfirmation(record);
   delivery.queued(enrolled,routes);
  })();

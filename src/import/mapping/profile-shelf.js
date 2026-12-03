@@ -3,7 +3,7 @@ export function attachProfileShelf({
  node, t, role, chooseProfile, fileMappingCount, savedConnections,
  editConnection, editName, editLocationRules, editReturnReportProfile,
  editDispatchProfile, editLabelPapers, download, runCombinedWorkbook,
- setStorageNote, localizers, statusNodes, refresh, getProfileOrigin, getActiveWorkbook,
+ setStorageNote, localizers, statusNodes, refresh, getProfileOrigin, getActiveWorkbook, organization=()=>null,
 }) {
   const shelf=document.getElementById('profileShelf'),details=document.getElementById('dataProfileDetails'),dialog=document.getElementById('dataDialog');
   if(!shelf||!details)return;
@@ -28,14 +28,14 @@ export function attachProfileShelf({
   const activeIndex=list=>list.findIndex(([id])=>id===getStore().active);
   function activate(index,focusDocument=false){
    const list=entries(),here=activeIndex(list),target=list[index];
-   if(!target||isBusy()||index===here)return;
+   if(organization()||!target||isBusy()||index===here)return;
    direction=Math.sign(index-here);
    if(chooseProfile(target[0])&&focusDocument)rail.querySelector('[aria-current="true"]')?.focus({preventScroll:true});
   }
   function slide(by,focusDocument=false){activate(activeIndex(entries())+by,focusDocument);}
   prev.onclick=()=>slide(-1);next.onclick=()=>slide(1);
   dialog.addEventListener('keydown',event=>{
-   if(event.defaultPrevented||event.isComposing||event.keyCode===229||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||isBusy()||entries().length<2)return;
+   if(organization()||event.defaultPrevented||event.isComposing||event.keyCode===229||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||isBusy()||entries().length<2)return;
    if(event.target?.closest?.('input, textarea, select, [contenteditable]'))return;
    const onDocument=rail.contains(document.activeElement);
    const move={ArrowLeft:-1,ArrowRight:1};
@@ -112,10 +112,20 @@ export function attachProfileShelf({
    retry.hidden=!getLastWorkbook()?.offer;retry.disabled=isBusy();
    retry.textContent=getLastWorkbook()?.offer?t('이 프로필로 다시 연결: ','Reconnect with this profile: ')+getLastWorkbook().file.name:'';
    title.textContent=t('사용 중인 파일','Active files');
-   paintSource('profile',profile.name,getProfileOrigin());
+   const shared=organization();
+   row.hidden=activeInfo.hidden=details.hidden=!!shared;
+   paintSource('profile',shared?shared.name:profile.name,shared?(shared.name?'drive':null):getProfileOrigin());
    const workbook=getActiveWorkbook();paintSource('raw',workbook?.name,workbook?.origin);
-   page.textContent=list.length>1?(index+1)+' / '+list.length:'';page.hidden=list.length===1;
-   const workbookLabel=t('RAW 또는 프로필 불러오기','Import workbook or profile');
+   page.textContent=list.length>1?(index+1)+' / '+list.length:'';page.hidden=!!shared||list.length===1;
+   const workbookLabel=shared?t('RAW 불러오기','Import workbook'):t('RAW 또는 프로필 불러오기','Import workbook or profile');
+   const fileTypes=document.getElementById('referenceFileTypes'), picker=document.getElementById('workbookFile');
+   if(shared){
+    picker.accept='.xlsx,.xlsm';picker.multiple=false;
+    const allowed=t('RAW 엑셀은 이 브라우저에서만 읽어요.','The RAW workbook is read on this browser.');
+    fileTypes.dataset.ko='RAW 엑셀은 이 브라우저에서만 읽어요.';
+    fileTypes.dataset.en='The RAW workbook is read on this browser.';
+    fileTypes.textContent=allowed;
+   }
    openWorkbook.setAttribute('aria-label',workbookLabel);openWorkbook.title=workbookLabel;
    openWorkbook.disabled=isBusy()||isImportBusy();
    row.dataset.count=String(Math.min(list.length,3));

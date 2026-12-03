@@ -1,0 +1,117 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createOrganizationDriveRouter } from '../server/organization-drive.mjs';
+import { createOrganizationDriveProvider, digest, organizationDriveError } from '../server/organization-drive-provider.mjs';
+import { historyStream } from '../src/platform/organization-history.js';
+import { binding, config, denied, event, organization, origin, profile, sibling, syntheticProvider, workerA, workerB } from './fixtures/organization-drive.mjs';
+
+const initial = '{"test":"profile"}';
+const rev = digest(initial);
+const base = origin + '/integrations/organization-drive/';
+const query = '?organization=' + organization;
+function call(router, route, {method = 'GET', cookie = '', generation, body} = {}) {
+  return router(new Request(base + route, {method, headers: {
+    Origin: origin, Cookie: cookie, ...(generation ? {'X-Beam-Organization-Session': generation} : {}),
+    ...(body ? {'Content-Type': 'application/json'} : {}),
+  }, ...(body ? {body: JSON.stringify(body)} : {})}));
+}
+async function start(router, cookie) {
+  const result = await call(router, 'start' + query, {method: 'POST', cookie});
+  assert.equal(result.status, 200);
+  const target = new URL((await result.json()).authorizeUrl);
+  assert.equal(target.origin, 'https://accounts.google.com');
+  assert.equal(target.searchParams.get('scope'), 'https://www.googleapis.com/auth/drive.file');
+  return {state: target.searchParams.get('state'), cookie: result.headers.get('set-cookie').split(';')[0]};
+}
+async function signIn(router, actor, previous) {
+  const transaction = await start(router, previous);
+  const result = await call(router, 'callback?state=' + transaction.state + '&code=' + actor, {cookie: transaction.cookie});
+  assert.equal(result.headers.get('location'), origin + '/beam/' + query + '&drive=connected');
+  const cookie = result.headers.getSetCookie().at(-1).split(';')[0];
+  const session = await (await call(router, 'session' + query, {cookie})).json();
+  return {cookie, generation: session.generation, session};
+}
+
+test('same-tab OAuth consumes state and replaces the browser account without expanding the grant', async () => {
+  const provider = syntheticProvider(initial);
+  const router = createOrganizationDriveRouter({...config, ...provider});
+  const tx = await start(router);
+  const bad = await call(router, 'callback?state=' + tx.state + '&error=access_denied', {cookie: tx.cookie});
+  assert.equal(bad.headers.get('location'), origin + '/beam/' + query + '&drive=cancelled');
+  const replay = await call(router, 'callback?state=' + tx.state + '&code=worker-a', {cookie: tx.cookie});
+  assert.match(replay.headers.get('location'), /drive=failed$/);
+  assert.equal(provider.calls.length, 0);
+  const first = await signIn(router, workerA.account);
+  const next = await signIn(router, workerB.account, first.cookie);
+  assert.equal(first.session.destination, binding(workerA));
+  assert.equal(next.session.destination, binding(workerB));
+  assert.equal((await call(router, 'session' + query, first)).status, 401);
+  assert.equal((await call(router, 'profile' + query, {...next, generation: first.generation})).status, 409);
+  const unknown = await start(router);
+  assert.match((await call(router, 'callback?state=' + unknown.state + '&code=unassigned', {cookie: unknown.cookie})).headers.get('location'), /drive=failed$/);
+});
+
+test('organization and Drive grants both scope worker writes and paginated manager history', async () => {
+  const provider = syntheticProvider(initial, [workerA, workerB, denied]);
+  const router = createOrganizationDriveRouter({...config, ...provider});
+  const worker = await signIn(router, workerA.account);
+  assert.deepEqual(await (await call(router, 'profile' + query, worker)).json(), {fileId: profile.fileId, revision: rev, text: initial});
+  assert.equal((await call(router, 'history' + query, worker)).status, 403);
+  assert.equal((await call(router, 'publish' + query, {...worker, method: 'POST',
+    body: {destination: binding(workerB), event: event('REF-1', rev)}})).status, 403);
+  assert.equal((await call(router, 'publish' + query, {...worker, method: 'POST',
+    body: {destination: binding(workerA), event: event('REF-1', rev)}})).status, 423);
+  const manager = await signIn(router, 'manager');
+  assert.equal((await call(router, 'publish' + query, {...manager, method: 'POST', body: {}})).status, 403);
+  const first = await (await call(router, 'history' + query, manager)).json();
+  assert.equal(first.next, 2);
+  assert.deepEqual(first.results.map(source => source.streamId), [workerA.fileId, workerB.fileId]);
+  const second = await (await call(router, 'history' + query + '&cursor=2', manager)).json();
+  assert.equal(second.complete, true);
+  assert.equal(second.results[0].issue, 'denied');
+  assert.ok(!provider.calls.some(call => call.id === sibling.fileId));
+  provider.seed(profile, initial, {capabilities: {canEdit: true}});
+  assert.equal((await call(router, 'profile' + query, worker)).status, 403);
+  provider.assignments.delete(workerA.account);
+  assert.equal((await call(router, 'session' + query, worker)).status, 403);
+});
+
+test('conditional mock preserves simultaneous devices and lost replies on the same stream', async () => {
+  const fixture = syntheticProvider(initial);
+  fixture.allowWrites();
+  const assignment = fixture.resolveAssignment(organization, workerA.account), token = 'synthetic-' + workerA.account;
+  const first = event('FIRST', rev), second = event('SECOND', rev), third = event('THIRD', rev);
+  let lost = false;
+  const provider = createOrganizationDriveProvider({request: fixture.request, async conditionalReplace(input) {
+    await fixture.conditionalReplace(input);
+    if (JSON.parse(input.text).events.some(row => row.id === third.id) && !lost) { lost = true; throw Error('lost reply'); }
+  }});
+  const publish = record => provider.append(token, assignment, record);
+  const contested = await Promise.allSettled([publish(first), publish(second)]);
+  assert.equal(contested.filter(result => result.status === 'fulfilled').length, 1);
+  await publish(contested[0].status === 'rejected' ? first : second);
+  await assert.rejects(publish(third), /lost reply/);
+  await publish(third);
+  assert.deepEqual(new Set(fixture.rows(workerA).map(row => row.id)), new Set([first.id, second.id, third.id]));
+  await assert.rejects(publish({...first, scanCount: 9}), /event-conflict/);
+  fixture.seed(workerA, JSON.stringify(historyStream(binding(workerA), fixture.rows(workerA))), {parents: ['moved']});
+  await assert.rejects(publish(event('MOVING', rev)), /denied/);
+});
+
+test('a reserved create verifies the established identity after a conflicting retry', async () => {
+  const fixture = syntheticProvider(initial);
+  const target = {...workerA, reserved: true};
+  fixture.files.delete(target.fileId);
+  const assignment = {...fixture.resolveAssignment(organization, workerA.account), worker: target};
+  const record = event('NEW', rev);
+  let created = 0;
+  const provider = createOrganizationDriveProvider({request: fixture.request, async createReserved({target, text}) {
+    created++;
+    fixture.seed(target, text);
+    throw organizationDriveError(409, 'lost create reply');
+  }});
+  assert.deepEqual(await provider.append('synthetic-' + workerA.account, assignment, record), {id: record.id, fileId: target.fileId});
+  await provider.append('synthetic-' + workerA.account, assignment, record);
+  assert.equal(created, 1);
+  assert.equal(fixture.rows(workerA).length, 1);
+});

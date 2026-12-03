@@ -32,6 +32,23 @@ export function createMappingUI({
   const confirmKinds=(savedKinds.length?savedKinds:selectedKinds).filter(k=>!resolvedKinds.has(k));
   return {reused,confirmKinds};
  }
+ let organizationMode=false, organizationProfile=null;
+ const admissions=new WeakMap();
+ const compatibility=()=>Error(t('조직 프로필과 자료 열이 일치하지 않아요. 관리자에게 확인해 주세요.','The workbook columns do not match the organization profile. Check with your administrator.'));
+ function setOrganizationProfile(value,enabled){
+  const saved=value&&validateStore(JSON.parse(value.text));
+  if(saved&&Object.keys(saved.profiles).length!==1)throw compatibility();
+  organizationMode=enabled;
+  organizationProfile=saved?{saved,name:saved.profiles[saved.active].name,
+   admission:Object.freeze({identity:Object.freeze({...value.identity}),destination:value.destination,generation:value.generation})}:null;
+  refresh();
+ }
+ function admitReference(raw,admission){if(raw&&admission)admissions.set(raw,admission);}
+ function referenceAdmission(raw){return admissions.get(raw);}
+ const organizationCartonProfile=()=>organizationMode?{
+  admission:organizationProfile?.admission,
+  mappings:organizationProfile?.saved.profiles[organizationProfile.saved.active].cartonMappings??{},
+ }:null;
  let driveProfiles=new Set(),activeWorkbook=null;const pairedOrigins=new WeakMap(),fileOrigins=new WeakMap();
  let db=blank(),storageNote='',busy=false,statusNodes=[],localizers=[],storageAvailable=null,profileImport=null,lastWorkbook=null,notifyProfile=null,lastProfileNotice='';
  function rememberFileOrigin(file,origin){if(file&&origin==='drive')fileOrigins.set(file,'drive');}
@@ -139,7 +156,9 @@ export function createMappingUI({
  async function begin(kind,sourceType,{onReview=null,canChangeProfile=false,autoProfile=false,pairedProfile=null}={}){
   if(busy)throw Error(t('다른 가져오기가 진행 중입니다.','Another import is in progress.'));
   if(kind!==null&&!kinds.includes(kind))throw Error('Invalid mapping kind');if(!['file','paste'].includes(sourceType))throw Error('Invalid mapping source');
-  busy=true;refresh();const sourceStore=pairedProfile||db,mode=sourceStore.active,staged=copy(sourceStore),profiles=staged.profiles[mode][sourceType],captured=new Map();
+  const canonical=organizationMode?organizationProfile:null;
+  if(organizationMode&&(!canonical||pairedProfile))throw compatibility();
+  busy=true;refresh();const sourceStore=canonical?.saved||pairedProfile||db,mode=sourceStore.active,staged=copy(sourceStore),profiles=staged.profiles[mode][sourceType],captured=new Map();
   const previous=sourceStore.profiles[mode];let finished=false,owner=mode,profileNote='';
   function remember(k,sheetName,preview,mapping){captured.set(k,{sheetName,header:preview[mapping.headerRow].slice(),headerRow:mapping.headerRow});return mapping;}
   function end(){if(finished)return;finished=true;busy=false;refresh();}
@@ -150,6 +169,7 @@ export function createMappingUI({
     // Optional roles not configured in an existing profile remain unselected.
     const {reused,confirmKinds}=resolveSavedSheets(sheets,selectedKinds,profiles);
     if(reused.length&&!confirmKinds.length)return reused;
+    if(canonical)throw compatibility();
     const occupied=new Set(reused.map(x=>x.sheetIndex));
     const candidates=sheets.filter(sheet=>!occupied.has(sheet.index));
     return review('sheet',()=>modal(t('시트 연결','Connect sheets'),body=>{
@@ -182,6 +202,7 @@ export function createMappingUI({
     const known=saved||fallback;
     let reconnect=null;
     if(known){reconnect=MappingCore.reconnectRows(known,preview);if(reconnect.ok&&(k!=='raw'||known.returnChannelReviewed===true||Object.hasOwn(reconnect.mapping.columns,'returnChannel'))){profiles[k]=MappingCore.makeProfile(k,sheetName,preview,reconnect.mapping);return remember(k,sheetName,preview,reconnect.mapping);}}
+    if(canonical)throw compatibility();
     const mapping=await review('columns',()=>modal(role(k)+' · '+t('열 연결','Column mapping'),body=>{
      if(sheetName)body.append(node('p',sheetName));if(k==='raw'&&reconnect?.ok)body.append(node('p',profileDiagnostic('MAP-CHANNEL','저장한 열은 연결했어요. B2B/B2C 구분 열만 확인해 주세요.','Saved columns are mapped. Review only the B2B/B2C category column.')));if(reconnect&&!reconnect.ok)body.append(node('p','[MAP-COLUMNS] '+reconnect.reason,{className:'mapping-error'}));if(!known)body.append(node('p',profileDiagnostic('MAP-NO-COLUMNS','이 자료에 저장된 열 연결이 없어요. 제목 행과 사용할 열을 한 번 선택해 주세요.','This role has no saved columns. Select a header row and map the columns once.')));
      if(!preview.length)throw Error(t('미리볼 행이 없습니다.','No rows to preview.'));
@@ -221,9 +242,12 @@ export function createMappingUI({
     profiles[k]=MappingCore.makeProfile(k,sheetName,preview,mapping);return remember(k,sheetName,preview,mapping);
    }
   };
-  return {hooks,prepareProfile(file,hasRaw){
+  return {hooks,admission:canonical?.admission,cartonMappings:previous.cartonMappings,assertAuthority(){
+   if(canonical&&(!organizationProfile||canonical.admission.generation!==organizationProfile.admission.generation||
+      canonical.admission.identity.fileId!==organizationProfile.admission.identity.fileId))throw compatibility();
+  },prepareProfile(file,hasRaw){
    if(finished)throw Error('Mapping transaction ended');
-   if(!autoProfile||sourceType!=='file'||!hasRaw||!captured.has('raw'))return;
+   if(canonical||!autoProfile||sourceType!=='file'||!hasRaw||!captured.has('raw'))return;
    const props=[...captured.keys()];
    const changedSchema=props.some(k=>previous.file[k]&&!sameConnection(previous.file[k],profiles[k]));
    if(changedSchema){
@@ -245,6 +269,7 @@ export function createMappingUI({
     profileNote=t('새 프로필 연결 완료','New profile connected');
    }
   },commit(original){if(finished)throw Error('Mapping transaction ended');
+   if(canonical){end();return;}
    if(pairedProfile||owner!==mode)forgetSources();
    if(pairedProfile)driveProfiles=new Set(pairedOrigins.get(pairedProfile)==='drive'?Object.keys(pairedProfile.profiles):[]);
    persist(staged,profileNote);
@@ -404,6 +429,10 @@ export function createMappingUI({
   return true;
  }
  function importProfile(f,{withWorkbook=false}={}){
+  if(organizationMode&&f){
+   storageNote=t('이 작업 공간은 관리자 프로필을 사용해요.','This workspace uses the administrator profile.');
+   refresh();return false;
+  }
   if(!f||busy)return false;
   return loadProfile(f,withWorkbook);
  }
@@ -435,6 +464,7 @@ export function createMappingUI({
   attachProfileShelf({
    document, performance, getStore:()=>db, isBusy:()=>busy, getLastWorkbook:()=>lastWorkbook, isImportBusy,
    node, t, role, chooseProfile, fileMappingCount, savedConnections,
+   organization:()=>organizationMode?{name:organizationProfile?.name}:null,
    getProfileOrigin:()=>driveProfiles.has(db.active)?'drive':'device',getActiveWorkbook:()=>{if(activeWorkbook?.isCurrent())return activeWorkbook;const name=readRawSource();return typeof name==='string'&&/\.xls[xm]$/iu.test(name)?{name,origin:'unknown'}:null;},
    editConnection, editName, editLocationRules, editReturnReportProfile,
    editDispatchProfile, editLabelPapers, download, runCombinedWorkbook,
@@ -442,5 +472,6 @@ export function createMappingUI({
   });
  }
 
- return {begin,init,refresh,importProfile,exampleConnection,editConnection,forgetSources,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,rememberWorkbook,rememberFileOrigin,referenceFileOrigin,setActiveWorkbook,offerWorkbookRetry,waitForProfileImport,isBusy:()=>busy};
+ return {begin,init,refresh,importProfile,setOrganizationProfile,referenceAdmission,admitReference,organizationCartonProfile,
+  organizationMode:()=>organizationMode,exampleConnection,editConnection,forgetSources,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,rememberWorkbook,rememberFileOrigin,referenceFileOrigin,setActiveWorkbook,offerWorkbookRetry,waitForProfileImport,isBusy:()=>busy};
 }
