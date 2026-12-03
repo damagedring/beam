@@ -1,3 +1,7 @@
+// Fixed ordering keeps mixed-script product lists independent of browser language.
+const productNameOrder=new Intl.Collator(['en','ko'],{numeric:true,sensitivity:'base'});
+export const compareProductNames=productNameOrder.compare;
+
 const brandHeaders=new Set(['brand','brandname','브랜드','브랜드명']);
 const headerKey=value=>String(value??'').normalize('NFKC').trim().toLowerCase().replace(/\s+/gu,'');
 

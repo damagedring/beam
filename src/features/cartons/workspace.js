@@ -12,8 +12,22 @@ import { createCartonWork } from './model.js';
 import { createOutboundDrafts, draftCarton, matchingDraftCarton } from './drafts.js';
 import { createOutboundReceipts } from './outbound-receipts.js';
 import { productIdentityMarkup } from '../../components/product-identity/view.js';
-import { scannedProductLabel } from '../../domain/product-identity.js';
+import { compareProductNames, scannedProductLabel } from '../../domain/product-identity.js';
 import { catalogCasePacks, codeKey, inventoryCandidates, matchCartonScan, cartonCaseOptions, cartonCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
+
+// The planned Map is stable for a given reference and scope. Scan counts are not.
+const inventoryDisplayOrder=new WeakMap();
+function inventoryResultPage(rows,planned,start,end){
+ if(!planned)return rows.slice(start,end);
+ let order=inventoryDisplayOrder.get(planned);
+ if(!order){
+  order=rows.slice(0,planned.size).map((row,i)=>({i,name:scannedProductLabel(row.name,row.conflict?null:row.brand).name}))
+   .sort((a,b)=>Number(!a.name)-Number(!b.name)||compareProductNames(a.name,b.name)).map(({i})=>i);
+  inventoryDisplayOrder.set(planned,order);
+ }
+ const page=order.slice(start,end).map(i=>rows[i]);
+ return page.concat(rows.slice(Math.max(start,planned.size),Math.max(end,planned.size)));
+}
 
 export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
@@ -468,7 +482,9 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   page=Math.min(page,Math.max(0,Math.ceil(rows.length/60)-1));
   $('cartonPage').textContent=(page+1)+' / '+Math.max(1,Math.ceil(rows.length/60));
   $('cartonPrev').disabled=page===0;$('cartonNext').disabled=(page+1)*60>=rows.length;
-  for(const r of rows.slice(page*60,page*60+60)){
+  const start=page*60,end=start+60;
+  const resultPage=outbound?rows.slice(start,end):inventoryResultPage(rows,box===null?group.totals:group.boxes.get(box),start,end);
+  for(const r of resultPage){
    const tr=make('tr'), state=r.unregistered||r.conflict?'warning':r.actual>r.expected?'excess':r.actual===r.expected?'ok':'progress';
    const status=make('td',l(...({ok:['일치','Match'],excess:['초과','Excess'],warning:r.conflict?['정보 충돌','Conflict']:['미확인','Unknown'],progress:['부족','Short']}[state])));
    status.className='carton-row-status';

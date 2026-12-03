@@ -1,15 +1,13 @@
 import { printStatusIcon, printWordmark } from './print-identity.js';
 import { productIdentityMarkup } from '../product-identity/view.js';
 import { encodeReceiptCode128 } from '../../domain/code128.js';
-import { scannedProductLabel } from '../../domain/product-identity.js';
+import { compareProductNames, scannedProductLabel } from '../../domain/product-identity.js';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isBlank=value=>value==null||value==='';
 const show=value=>isBlank(value)?'—':value;
 const signed=count=>count>0?'+'+count:String(count);
 const displayBrand=row=>row.status==='conflict'||row.status==='정보 충돌'?null:row.brand;
-// Explicit locales keep the report's order independent of the browser language.
-const reportProductOrder=new Intl.Collator(['en','ko'],{numeric:true,sensitivity:'base'});
 const printDate=new Intl.DateTimeFormat('en-GB',{year:'numeric',month:'short',day:'numeric'});
 const englishStatus=new Map([
  ['일치','Matched'],['부족','Short'],['초과','Excess'],['예정 외','Unexpected'],['정보 충돌','Data conflict'],['식별자 없음','Missing identifier'],
@@ -115,7 +113,7 @@ export function renderInspectionReport({rows=[],scans=[],...context}){
  }
  const shown=differencesOnly?rows.filter(row=>row.actual!==row.expected):rows;
  const sorted=shown.map(row=>({row,name:scannedProductLabel(row.name,displayBrand(row)).name}));
- sorted.sort((a,b)=>reportProductOrder.compare(a.name,b.name));
+ sorted.sort((a,b)=>compareProductNames(a.name,b.name));
  const body=sorted.map(({row:r})=>{
   const delta=r.actual-r.expected;
   const status=(englishStatus.get(r.status)||'Review')+(r.held?' · Held':'');
