@@ -23,8 +23,9 @@ for (const mode of ['returns', 'cartons']) {
         const started = performance.now();
         input.form.requestSubmit();
         durations.push(performance.now() - started);
-        const wanted = (carts ? ordinal + 1 : Math.floor(ordinal / codes.length) + 1).toLocaleString();
-        if (!quantity.textContent.startsWith(wanted + ' / ') || !identity.textContent.includes(carts ? 'Product ' + item : code)) {
+        const quantityScanned = (carts ? ordinal + 1 : Math.floor(ordinal / codes.length) + 1).toLocaleString();
+        const wanted = carts ? '정상 ' + quantityScanned + ' / ' : quantityScanned + ' / ';
+        if (!quantity.textContent.startsWith(wanted) || !identity.textContent.includes(carts ? 'Product ' + item : code)) {
           throw Error('Feedback mismatch at input ' + (ordinal + 1));
         }
         // Let layout, painting and asynchronous checkpoints progress between bursts.

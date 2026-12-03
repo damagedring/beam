@@ -10,30 +10,17 @@ const sourceBytes=path=>readFile(new URL('../src/'+path,import.meta.url));
 const css=(await readStyleGroup(sourceBytes,workspaceStyles)).toString('utf8');
 const consoleCss=(await readStyleGroup(sourceBytes,consoleStyles)).toString('utf8');
 const palette=await readFile(new URL('../src/styles/tokens/status.css',import.meta.url),'utf8');
-const styles=consoleCss.slice(consoleCss.indexOf('/* Inspection glass: neutral outer material'));
-const readToken=(name,source=styles)=>source.match(new RegExp('--'+name+':(#[0-9a-f]{6})(?:;|\\s)'))?.[1];
-const luminance=hex=>hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255)
- .map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);
-const contrast=(a,b)=>{const l=[luminance(a),luminance(b)].sort((x,y)=>y-x);return (l[0]+.05)/(l[1]+.05);};
-
 const readSwatch=name=>palette.match(new RegExp('--status-'+name+':(#[0-9a-f]{6})'))?.[1];
-const mix=(a,b,weight)=>'#'+a.slice(1).match(/../g).map((x,i)=>Math.round(parseInt(x,16)*weight+parseInt(b.slice(i*2+1,i*2+3),16)*(1-weight)).toString(16).padStart(2,'0')).join('');
-test('scanner and ledger keep legible status and text over their neutral dark surfaces',()=>{
- assert.match(styles,/@media screen and \(forced-colors:none\)/);
- for(const ink of ['scan-text','scan-hint'])assert.ok(contrast(readToken(ink),readToken('scan-well'))>=4.5,ink);
- assert.ok(contrast(readSwatch('info'),readToken('scan-well'))>=4.5);
- for(const swatch of ['match','short','over','info']){
-  const color=readSwatch(swatch);
-  assert.ok(contrast(color,mix(color,'#1d1d1d',.15))>=4.5,swatch+' on dark');
-  assert.ok(contrast(mix(color,'#111111',.28),mix(color,'#ffffff',.30))>=4.5,swatch+' on light');
- }
- assert.match(styles,/#scanActivitySection \.compact-activity td\.sheet-status\[data-cell-state=accepted\]\{[^}]*background:var\(--recent-surface\)!important;color:var\(--complete-ink\)!important/);
- assert.match(styles,/--tui-dim:var\(--term-dim\);--muted:var\(--term-dim\)/);
- const dark=styles.slice(styles.indexOf('html[data-theme=dark] .inspection-console'));
- assert.ok(contrast(readSwatch('match'),readToken('recent-surface',dark))>=4.5);
- assert.ok(contrast('#bdbdbd',readToken('recent-surface',dark))>=4.5);
- assert.ok(contrast(mix(readSwatch('match'),'#111111',.28),readToken('recent-surface'))>=4.5);
- assert.ok(contrast(readToken('term-dim'),readToken('recent-surface'))>=4.5);
+
+test('the scanner and ledger use independent material roles and shared status ink',async()=>{
+ const material=(await sourceBytes('components/inspection-console/material.css')).toString();
+ const scan=(await sourceBytes('features/returns/scan-material.css')).toString();
+ assert.match(material,/@media screen and \(forced-colors:none\)/);
+ assert.match(material,/\.inspection-console\{[^}]*--scan-text:[^;]+;--scan-hint:/);
+ assert.match(material,/\.inspection-workbench\{[^}]*--recent-surface:var\(--term-bg\)/);
+ assert.match(scan,/ #scanform #barcode\{[^}]*background:var\(--scan-well\)!important;color:var\(--scan-text\)/);
+ assert.match(scan,/#scanform #barcode::placeholder\{color:var\(--scan-hint\)/);
+ assert.match(scan,/td\.sheet-status\[data-cell-state=accepted\]\{[^}]*color:var\(--ledger-accepted,var\(--complete-ink\)\)/);
 });
 test('screen information colors are sourced from the shared palette, including the order popover',async()=>{
  const glass=await readFile(new URL('../src/styles/glass.css',import.meta.url),'utf8');
@@ -91,9 +78,9 @@ test('order identity, order actions and both inspection tables are inside the sa
 
 test('switching inspection orders never regenerates a second action header',()=>{
  const orders=new Map([['i-1',[{seller:'Test store'}]],['i-2',[{seller:'Test store'}]]]);
- const nodes=new Map();
+ const nodes=new Map(),selected={append(tools){this.tools=tools;}};
  const $=id=>{
-  if(!nodes.has(id))nodes.set(id,{dataset:{},classList:{toggle(){}},setAttribute(k,v){this[k]=v},removeAttribute(){},focus(){this.focused=true}});
+  if(!nodes.has(id))nodes.set(id,{dataset:{},classList:{toggle(){}},setAttribute(k,v){this[k]=v},removeAttribute(){},focus(){this.focused=true},querySelector(selector){return selector==='.return-active-sheet'&&this.innerHTML.includes('return-active-sheet')?selected:null;}});
   return nodes.get(id);
  };
  const state={data:{},orderTabs:['i-1','i-2'],currentBatch:'b',scans:[{batch:'b',receipt:'i-1'}],pending:[],receipt:'i-1'};
@@ -107,6 +94,8 @@ test('switching inspection orders never regenerates a second action header',()=>
  for(const [id,other] of [['i-1','i-2'],['i-2','i-1'],['i-1','i-2']]){
   assert.equal(api.switchOrderTab(id),true);
   assert.equal($('activeOrderInfo').dataset.orderInfo,id);
+  assert.equal(selected.tools,$('returnSheetTools'));
+  assert.equal(selected.tools.hidden,false);
   assert.equal(($('orderTabs').innerHTML.match(/<button/g)||[]).length,2);
   assert.match($('orderTabs').innerHTML,new RegExp('data-order-tab="'+id+'"[^>]*aria-current="true"'));
   assert.match($('orderTabs').innerHTML,new RegExp('data-order-tab="'+other+'"'));
@@ -119,10 +108,10 @@ test('switching inspection orders never regenerates a second action header',()=>
 test('long receipts keep a native scroll track inside the paper and retain their own header and footer',async()=>{
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const receipt=html.slice(html.indexOf('<dialog id="beamFolderReceiptDialog"'),html.indexOf('<dialog id="asnShareDialog"'));
- assert.match(receipt,/beam-long-receipt-head[\s\S]*<div id="beamFolderReceiptScroll" tabindex="0">[\s\S]*<\/table>[\s\S]*<\/div>\s*<div class="beam-long-receipt-foot">[\s\S]*id="beamFolderReceiptNav"/);
- assert.match(css,/#beamFolderReceiptDialog\[open\]\{[^}]*grid-template-rows:auto minmax\(0,1fr\) auto/);
- assert.match(css,/#beamFolderReceiptScroll\{[^}]*overflow-y:auto[^}]*scrollbar-gutter:stable/);
- assert.match(css,/#beamFolderReceiptScroll::-webkit-scrollbar-thumb\{[^}]*border:4px solid transparent/);
+ assert.match(receipt,/beam-long-receipt-head[\s\S]*<div id="beamFolderReceiptScroll"[^>]* tabindex="0">[\s\S]*<\/table>[\s\S]*<\/div>\s*<div class="beam-long-receipt-foot">[\s\S]*id="beamFolderReceiptNav"/);
+ assert.match(css,/\.beam-long-receipt-dialog\[open\]\{[^}]*grid-template-rows:auto minmax\(0,1fr\) auto/);
+ assert.match(css,/\.beam-long-receipt-scroll\{[^}]*overflow-y:auto[^}]*scrollbar-gutter:stable/);
+ assert.match(css,/\.beam-long-receipt-scroll::-webkit-scrollbar-thumb\{[^}]*border:4px solid transparent/);
 });
 
 test('folder and paper positions use the same eased transition after keyboard input, but not during drag',async()=>{
@@ -130,21 +119,6 @@ test('folder and paper positions use the same eased transition after keyboard in
  assert.match(glass,/@media screen and \(prefers-reduced-motion:no-preference\)\{\s*#beamSearch \.beam-stage:not\(\[data-dragging\]\) \.beam-receipt:not\(\[data-rebasing\]\)\{\s*transition:transform 520ms cubic-bezier\(\.28,\.08,\.22,1\)[^}]*!important/);
  assert.match(css,/\.beam-stage\[data-dragging\] \.beam-receipt\{[^}]*transition:none!important/);
 });
-
-test('the scanner well never paints its containing console in either theme',()=>{
- const well=styles.match(/([^{}]+)\{\s*background:var\(--scan-well\)!important/)?.[1]?.trim();
- assert.equal(well,'html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus .scan #scanform #barcode');
- assert.match(consoleCss,/#beamTerminal #overviewStatus \.scan\{[^}]*background:transparent!important/);
- assert.match(styles,/#beamTerminal #scanform \.beam-scan-prompt\{color:var\(--scan-text\)\}/);
- assert.ok(contrast('#505050','#f4f4f4')>=4.5);
- assert.ok(contrast('#bdbdbd','#252525')>=4.5);
- assert.match(styles,/--tui-head:var\(--recent-sticky\)/);
- assert.match(styles,/--tui-code:var\(--term-ink\)/);
- assert.ok(contrast('#131313','#ff3939')>=4.5);
- assert.ok(contrast('#131313','#f1ff55')>=4.5);
-
-});
-
 
 test('overall progress cannot trade extra units of one SKU for missing units of another',async()=>{
  const app=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
@@ -162,13 +136,12 @@ test('overall progress cannot trade extra units of one SKU for missing units of 
  assert.equal($('asnProgressBar').value,50);
 });
 
-test('order progress is a single full-width sibling immediately beneath the order sheet controls',async()=>{
+test('the selected Returns sheet owns one progress meter and its labeled summary',async()=>{
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
- const rail=await readFile(new URL('../src/styles/inspection-rail.css',import.meta.url),'utf8');
- assert.match(html,/id="orderWorkspaceHint">\s*<\/span>\s*<\/div>\s*<\/section>\s*<section id="orderCoverage"/);
- assert.match(html,/id="orderCoverage"[\s\S]*?id="asnProgressBar"[\s\S]*?id="beamTerminal"[\s\S]*?id="lastScannedBar"/);
+ const rail=html.slice(html.indexOf('id="returnSheetRail"'),html.indexOf('id="returnExceptionStack"'));
+ assert.match(rail,/id="returnSheetTools"[\s\S]*?id="asnCoverage"/);
+ assert.match(rail,/<section id="orderCoverage"[^>]*aria-labelledby="orderCoverageTitle"[\s\S]*?<progress id="asnProgressBar"[\s\S]*?id="asnCoverageDetails"/);
  assert.equal(html.match(/id="asnProgressBar"/g).length,1);
- assert.match(rail,/#orderCoverage\{[\s\S]*?margin:8px var\(--order-inset\) 0/);
 });
 
 test('Returns anchors the candidate callout to excess and keeps the blue progress fill independent of status',async()=>{

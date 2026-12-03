@@ -8,7 +8,7 @@ function fixture({ambiguous=false}={}){
  const $=id=>{
   if(!nodes.has(id))nodes.set(id,{
    value:'',style:{},dataset:{},classList:{toggle(){},remove(){},contains(){return false;}},
-   setAttribute(key,value){this[key]=value;},removeAttribute(key){delete this[key];},
+   setAttribute(key,value){this[key]=String(value);},getAttribute(key){return this[key]??null;},removeAttribute(key){delete this[key];},
    getBoundingClientRect(){return {left:10,bottom:30};},insertAdjacentHTML(){},focus(){},
   });
   return nodes.get(id);

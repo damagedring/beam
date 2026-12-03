@@ -24,6 +24,7 @@ jobs:
       - run: npm run check:maintenance
       - run: npx playwright install --with-deps chromium
       - run: npm run build && npm run test:unit && npm run test:flow
+        timeout-minutes: 15
       - id: visual
         run: npm run test:visual
       # Keep failures visible. Capture runner-native evidence only on review branches.

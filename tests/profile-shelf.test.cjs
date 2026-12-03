@@ -116,6 +116,13 @@ function importProfile(c,readBuffer){
  return c.api.importProfile({name:'profile.json',size:500,arrayBuffer:readBuffer});
 }
 const sampleProfileBytes=()=>new TextEncoder().encode(JSON.stringify({version:1,active:'sample',profiles:{sample}})).buffer;
+async function respondToProfileImport(document,choice){
+ await new Promise(setImmediate);
+ const modal=document.body.children.at(-1);
+ assert.ok(modal?.open);
+ assert.ok(modal.find(el=>el.textContent==='프로필 가져오기'));
+ modal.find(el=>el.textContent===choice).click();
+}
 async function assertSampleMapping(api) {
  const tx=await api.begin(null,'file');
  assert.deepEqual(JSON.parse(JSON.stringify(await tx.hooks.selectSheets({sheets:sampleFile.sheets}))),[{kind:'raw',sheetIndex:4}]);
@@ -124,16 +131,27 @@ async function assertSampleMapping(api) {
  assert.deepEqual(JSON.parse(JSON.stringify(mapping.columns)),{receipt:2,qty:0,sku:1});
  tx.abort();
 }
-test('combining an incoming workbook and asynchronous profile import waits for the selected profile',async()=>{
- const {details,read,c}=boot({work},'work');
+test('combining an incoming workbook and asynchronous profile import waits for the selected profile',{timeout:2000},async()=>{
+ const {document,read,c}=boot({work},'work');
  let release;const reading=importProfile(c,()=>new Promise(resolve=>{release=resolve;}));
  const ready=c.api.waitForProfileImport();
  assert.equal(read().active,'work');
  release(sampleProfileBytes());
+ await respondToProfileImport(document,'불러오기');
  assert.equal(await ready,true);await reading;
  assert.equal(read().active,'sample');await assertSampleMapping(c.api);
 });
-test('RAW chosen first can return to profiles and replay that exact workbook, never the old workbook',async()=>{
+test('cancelling the profile confirmation keeps the active profile and settles the importer',{timeout:2000},async()=>{
+ const {document,read,c}=boot({work},'work');
+ const reading=importProfile(c,async()=>sampleProfileBytes());
+ const ready=c.api.waitForProfileImport();
+ await respondToProfileImport(document,'취소');
+ assert.equal(await ready,false);
+ assert.equal(await reading,false);
+ assert.equal(read().active,'work');
+ assert.equal(c.api.isBusy(),false);
+});
+test('RAW chosen first can return to profiles and replay that exact workbook, never the old workbook',{timeout:2000},async()=>{
  const {details,shelf,read,c,document,retries}=boot({work},'work');
  c.api.rememberWorkbook({name:'example-a.xlsx'},true);
  c.api.rememberWorkbook(sampleFile,true);
@@ -144,7 +162,9 @@ test('RAW chosen first can return to profiles and replay that exact workbook, ne
  await assert.rejects(review,error=>error.name==='AbortError'&&error.changeProfile===true);
  tx.abort();c.api.offerWorkbookRetry();c.api.refresh();
  assert.equal(read().active,'work');
- await importProfile(c,async()=>sampleProfileBytes());
+ const reading=importProfile(c,async()=>sampleProfileBytes());
+ await respondToProfileImport(document,'불러오기');
+ assert.equal(await reading,true);
  const retry=byClass(shelf,'profile-workbook-button profile-retry-workbook');
  assert.equal(retry.hidden,false);assert.match(retry.textContent,/example-b\.xlsx/);
  assert.equal(retries.length,0);retry.click();

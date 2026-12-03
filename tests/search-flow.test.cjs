@@ -12,9 +12,10 @@ const active={element:null};
 class El {
  constructor(){this.dataset={};this.style={setProperty:(k,v)=>this.style[k]=v};this.children=[];this.first=new Object();this.events={};this.value='';this.hidden=false;this.isConnected=false;}
  querySelector(){return this.first;}
+ querySelectorAll(selector){return selector==='[data-beam-mode]'?this.children.filter(child=>child.dataset.beamMode):[];}
  setAttribute(k,v){this[k]=v;}
  removeAttribute(k){delete this[k];}
- addEventListener(k,f){this.events[k]=f;}
+ addEventListener(k,f){const previous=this.events[k];this.events[k]=previous?event=>{previous(event);f(event);}:f;}
  setPointerCapture(id){this.captured=id;}
  replaceChildren(){for(const c of this.children)c.isConnected=false;this.children=[];this.html='';}
  append(e){e.isConnected=true;this.children.push(e);}
@@ -24,7 +25,12 @@ class El {
  closest(selector){return this.className==='beam-receipt'&&(selector!=='[data-folder=true]'||this.dataset.folder==='true')?this:null;}
 }
 const el=new Map(),$=k=>{if(!el.has(k))el.set(k,new El());return el.get(k)};
-const modes=new El(),orderRows=new Map([
+for (const mode of ['b2b','b2c']) {
+ const button=new El();
+ button.dataset.beamMode=mode;
+ $('beamReturnChannels').append(button);
+}
+const modes=$('beamReturnChannels'),orderRows=new Map([
  ['A1',[{receipt:'A1',seller:'가상 성수점',qty:3,sku:'AS1',name:'Paper One',date:'2026-11-01',returnTracking:'1234-9999-0001'}]],
  ['B1',[{receipt:'B1',seller:'가상 성수북점',qty:2,sku:'BS1',name:'Paper Three',date:'2026-11-02',returnTracking:'1234-9999-0003'}]],
  ['A2',[{receipt:'A2',seller:'가상 성수점',qty:6,sku:'AS2',name:'Paper Two',date:'2026-11-04',returnTracking:'1234-9999-0002'}]],
@@ -37,7 +43,7 @@ const entered=[],deferred={},turns=[]; let reduced=true;
 let inspecting=false;
 const navigation={isInspection:()=>inspecting};
 El.prototype.firstElementChild={animate(frames,options){turns.push({frames,options});return {cancel(){}};}};
-const c=vm.createContext({$,navigation,attachReturnIntake:()=>({current:()=>false,update:()=>false}),returnProgressMarkers:{dismiss:()=>false},folderShellMarkup,placeFolderOnRibbon,productIdentityMarkup,mergeProductBrands,summarizeExpectedInventoryStatus,document:{addEventListener(){},querySelector:()=>modes,querySelectorAll:()=>[],createElement:()=>new El()},window:{matchMedia:()=>({matches:reduced})},uiIndex:()=>ix,isB2C:()=>false,asnStoreKey:id=>({A1:'a',A2:'a',B1:'b'})[id]||'',rawRows:id=>orderRows.get(id)||[],receiptDisplay:id=>'Ext-'+id,receiptBarcodeValue:id=>id,encodeReceiptCode128:()=>({runs:[2,1,2],modules:25}),esc:x=>String(x??'').replace(/[&<>"']/g,'X'),customerLookupKey:v=>v.trim().toLowerCase(),trackingMatches:(q,filter)=>[...orderRows.keys()].filter(id=>filter(id)&&q.replaceAll('-','')===orderRows.get(id)[0].returnTracking?.replaceAll('-','')),looksLikeTracking:q=>/^[0-9-]{10,}$/.test(q),Engine:{masterInfo:()=>({})},state:{data:{raw:[...orderRows.values()].flat()}},language:'ko',dataImportBusy:false,entered,performance,printL:(a)=>a});
+const c=vm.createContext({$,navigation,attachReturnIntake:()=>({current:()=>false,update:()=>false}),returnProgressMarkers:{dismiss:()=>false},folderShellMarkup,placeFolderOnRibbon,productIdentityMarkup,mergeProductBrands,summarizeExpectedInventoryStatus,document:{addEventListener(){},querySelector:()=>modes,querySelectorAll:()=>[],createElement:()=>new El()},window:{performance,matchMedia:()=>({matches:reduced})},uiIndex:()=>ix,isB2C:()=>false,asnStoreKey:id=>({A1:'a',A2:'a',B1:'b'})[id]||'',rawRows:id=>orderRows.get(id)||[],receiptDisplay:id=>'Ext-'+id,receiptBarcodeValue:id=>id,encodeReceiptCode128:()=>({runs:[2,1,2],modules:25}),esc:x=>String(x??'').replace(/[&<>"']/g,'X'),customerLookupKey:v=>v.trim().toLowerCase(),trackingMatches:(q,filter)=>[...orderRows.keys()].filter(id=>filter(id)&&q.replaceAll('-','')===orderRows.get(id)[0].returnTracking?.replaceAll('-','')),looksLikeTracking:q=>/^[0-9-]{10,}$/.test(q),Engine:{masterInfo:()=>({})},state:{data:{raw:[...orderRows.values()].flat()}},language:'ko',dataImportBusy:false,entered,performance,printL:(a)=>a});
 vm.runInContext(searchKeys+'\n'+slice('function beamPhoneUI()', 'function audit('),c);
 c.PhoneOrderUI={launchAt(){}};
 const beam={mode:'b2b',query:'',sku:'',picked:'',candidate:'',phase:'search',party:'',nodes:new Map(),motion:null,index:null,lookup:null,composing:false,skuComposing:false};
@@ -63,7 +69,8 @@ assert.equal(beam.nodes.get('A1').dataset.center,'true');
 assert.equal(beam.nodes.get('B1').dataset.center,'false');
 assert.match(beam.nodes.get('A1').innerHTML,/beam-file-caption.*가상 성수점.*주문 2건/);
 assert.match(beam.nodes.get('A1').innerHTML,/beam-file-paper.*beam-paper-top.*beam-paper-tear.*Code 128 · A1/);
-assert.match($('beamQuery').placeholder,/외부 주문 ID/);
+assert.equal($('beamQuery').placeholder,'매장명·송장·주문');
+assert.deepEqual($('beamReturnChannels').children.map(button=>button['aria-pressed']),['true','false']);
 type('beamQuery',' ００００１２３４ ');assert.equal(beam.candidate,'A1');assert.equal(beam.lookup.base.length,1);
 type('beamQuery','ext/007');assert.equal(beam.lookup.base.join(','),'A1,B1');
 type('beamQuery','EXT007');assert.equal(beam.lookup.base.length,0);
@@ -117,7 +124,8 @@ const readPose=axis=>{
  const folder=new El();
  placeFolderOnRibbon(folder,1,0,axis);
  const paper=beam.nodes.get('A2');
- for(const k of ['--ribbon-x','--ribbon-lift','--ribbon-z','--ribbon-zoom'])assert.equal(paper.style[k],folder.style[k]);
+ for(const k of ['--ribbon-x','--ribbon-lift','--ribbon-z'])assert.equal(paper.style[k],folder.style[k]);
+ assert.ok(Number(paper.style['--ribbon-zoom'])<Number(folder.style['--ribbon-zoom']));
  for(const k of ['--ribbon-pitch','--ribbon-yaw','--ribbon-roll']){
   const tilt=v=>Math.abs(Number.parseFloat(v));
   assert.ok(tilt(paper.style[k])>0&&tilt(paper.style[k])<tilt(folder.style[k]),k);
@@ -274,7 +282,7 @@ assert.equal(beam.phase,'party','Multiple orders keep the explicit folder step')
 $('beamStart').onclick();
 assert.equal(beam.phase,'asn');
 const beforeTouch=beam.candidate;
-const touch=(kind,x,y)=>reel.events[kind]({isPrimary:true,button:0,pointerId:12,pointerType:'touch',clientX:x,clientY:y});
+const touch=(kind,x,y,target=beam.nodes.get(beam.browseAnchor))=>reel.events[kind]({isPrimary:true,button:0,pointerId:12,pointerType:'touch',clientX:x,clientY:y,target});
 touch('pointerdown',100,100);touch('pointermove',103,155);touch('pointerup',103,155);
 assert.equal(beam.candidate,beforeTouch,'A vertical touch lets the page scroll instead of moving the reel');
 touch('pointerdown',100,100);touch('pointermove',43,103);touch('pointerup',43,103);
@@ -288,7 +296,9 @@ assert.equal($('beamFolderPage').textContent,'2 / 2');
 assert.match(beam.nodes.get('A1').innerHTML,/Ext-A2/);
 assert.equal(beam.nodes.get('A1').dataset.longPeek,'false','Phone pager does not expand the sheet or push the page down');
 touch('pointerdown',100,100);touch('pointermove',102,153);touch('pointerup',102,153);
-assert.equal($('beamFolderPage').textContent,'2 / 2','Vertical touch is not used to page the folder');
+assert.equal($('beamFolderPage').textContent,'1 / 2','Vertical touch pages the selected folder');
+touch('pointerdown',100,100,reel);touch('pointermove',102,153,reel);touch('pointerup',102,153,reel);
+assert.equal($('beamFolderPage').textContent,'1 / 2','Vertical touch outside the folder leaves the receipt selected');
 
 modes.onclick({target:{closest:()=>({dataset:{beamMode:'b2c'}})}});
 type('beamQuery','');
