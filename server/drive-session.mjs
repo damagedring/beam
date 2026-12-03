@@ -1,5 +1,5 @@
 import {createGoogleDriveRedirect} from './google-drive-redirect.mjs';
-import {defaultHistoryName,createHistoryWriter} from '../drive-export/history.mjs';
+import {defaultHistoryName,createHistoryWriter,verifyHistoryTarget} from '../drive-export/history.mjs';
 import {decodeInspectionLog,isNonce} from '../drive-export/core.mjs';
 
 const prefix='/integrations/google-drive/';
@@ -37,6 +37,10 @@ export function createDriveSessionRouter({origin,clientId,clientSecret,stateSecr
   writerFor?.release?.(key);
  }
  function prune(){for(const [key,item] of sessions)if(item.expiresAt<=now()&&!item.busy)removeSession(key);}
+ function destinationFor(session){
+  return session.target??=verifyHistoryTarget({accessToken:session.accessToken,folder:null,name:defaultHistoryName,request,
+   signal:AbortSignal.timeout(8_000)}).catch(error=>{session.target=null;throw error;});
+ }
  const login=createGoogleDriveRedirect({origin,clientId,clientSecret,stateSecret,now,request,popup:true,beginSession:async grant=>{
   prune();if(sessions.size>=cap)throw Error('capacity');
   const id=makeKey();sessions.set(id,{...grant,busy:false,closed:false,controller:null});
@@ -56,7 +60,13 @@ export function createDriveSessionRouter({origin,clientId,clientSecret,stateSecr
   if(route==='close.js'&&req.method==='GET')return plain('window.close();',200,{'Content-Type':'text/javascript; charset=utf-8'});
   const key=sessionId(req),session=sessions.get(key);
   const connected=!!session&&!session.closed&&session.expiresAt>now();
-  if(route==='status'&&req.method==='GET')return json({connected:connected&&url.searchParams.get('flow')===session.flow});
+  if(route==='status'&&req.method==='GET'){
+   if(!connected||url.searchParams.get('flow')!==session.flow)return json({connected:false});
+   try{
+    const destination=await destinationFor(session);
+    return session.closed||session.expiresAt<=now()?json({connected:false}):json({connected:true,destination:destination.key});
+   }catch{return json({connected:false});}
+  }
   if(['sync','disconnect'].includes(route)&&req.method==='POST'&&(!connected||req.headers.get('x-beam-drive-flow')!==session.flow))return json({},401);
   if(route==='disconnect'&&req.method==='POST'){
    if(session){session.closed=true;session.controller?.abort();removeSession(key);}
@@ -72,10 +82,12 @@ export function createDriveSessionRouter({origin,clientId,clientSecret,stateSecr
   try{
    const {job,packet}=await packetFrom(req);
    if(session.closed||session.expiresAt<=now())return json({},401);
+   const destination=await destinationFor(session);
+   if(session.closed||session.expiresAt<=now())return json({},401);
    session.writer=writer;
    session.controller=new AbortController();
    const signal=AbortSignal.any([session.controller.signal,AbortSignal.timeout(100_000)]);
-   const sync=writerFor?.(writer,{owner:key,expiresAt:session.expiresAt});
+   const sync=writerFor?.(writer,{owner:key,target:destination.key,expiresAt:session.expiresAt});
    if(!sync)throw Error('drive-unavailable');
    const result=await sync({accessToken:session.accessToken,packet,signal,folder:null,name:defaultHistoryName});
    if(session.closed)return json({},401);
@@ -83,7 +95,7 @@ export function createDriveSessionRouter({origin,clientId,clientSecret,stateSecr
   }catch(error){
    if(error.message==='expired'){removeSession(key);return json({},401);}
    if(error.message.startsWith('invalid-')||error instanceof SyntaxError)return json({},400);
-   const reason=['history-writer','history-conflict','history-size','local-lock-unavailable'].includes(error.message)?error.message:'retry';
+   const reason=['history-writer','history-conflict','history-size','history-creation-unavailable','history-replacement-unavailable','local-lock-unavailable'].includes(error.message)?error.message:'retry';
    return json({reason},409);
   }finally{session.controller=null;session.busy=false;}
  };
@@ -91,44 +103,57 @@ export function createDriveSessionRouter({origin,clientId,clientSecret,stateSecr
 
 // Reservation identifiers belong to the authorized session. Keep in-flight
 // locks alive until their writes settle, even when the session is released.
-export function createRuntimeWriters({now=Date.now,capacity=64,...config}={}){
- const owners=new Map();
+export function createRuntimeWriters({now=Date.now,capacity=64,settleMs=3_600_000,...config}={}){
+ const owners=new Map(),targets=new Map();
  function prune(){
-  for(const [owner,state] of owners){
-   if(!state.lock&&(state.closed||state.expiresAt<=now()))owners.delete(owner);
-  }
+  const at=now();
+  for(const [owner,state] of owners)if(state.closed||state.expiresAt<=at)owners.delete(owner);
+  for(const [target,state] of targets)if(!state.lock&&state.expiresAt<=at)targets.delete(target);
  }
- function writerFor(id,{owner,expiresAt}){
+ function writerFor(id,{owner,target,expiresAt}){
   prune();
-  if(!isNonce(id)||!owner||!Number.isFinite(expiresAt)||expiresAt<=now())throw Error('invalid-writer');
-  let state=owners.get(owner);
-  if(!state){
-   if(owners.size>=capacity)throw Error('capacity');
-   state={id,expiresAt,entries:new Map([['beam.history.writer.v1',id]]),closed:false,lock:null};
-   owners.set(owner,state);
+  if(!isNonce(id)||!owner||!target||!Number.isFinite(expiresAt)||expiresAt<=now())throw Error('invalid-writer');
+  const current=owners.get(owner);
+  if(current&&(current.id!==id||current.target!==target))throw Error('history-writer');
+  let shared=targets.get(target);
+  if(!shared){
+   if(targets.size>=capacity)throw Error('capacity');
+   shared={id,expiresAt,entries:new Map([['beam.history.writer.v1',id]]),lock:null};
+   targets.set(target,shared);
   }
-  if(state.id!==id||state.closed)throw Error('history-writer');
-  const entries=state.entries;
+  if(shared.id!==id)throw Error('history-writer');
+  const state=current??{id,target,expiresAt,closed:false};
+  owners.set(owner,state);
+  shared.expiresAt=Math.max(shared.expiresAt,expiresAt);
+  const entries=shared.entries;
   const storage={getItem:key=>entries.get(key)??null,setItem:(key,val)=>{
    if(entries.size>=256&&!entries.has(key))throw Error('capacity');
    entries.set(key,val);
   }};
   return createHistoryWriter({...config,storage,locks:{request(_name,{signal},job){
-   const previous=state.lock??Promise.resolve();
+   const previous=shared.lock??Promise.resolve();
    const next=previous.catch(()=>{}).then(()=>{
     signal.throwIfAborted();
     if(state.closed||state.expiresAt<=now())throw Error('expired');
     return job();
    });
-   state.lock=next;
-   const clear=()=>{if(state.lock===next)state.lock=null;prune();};
+   shared.lock=next;
+   const clear=()=>{
+    if(shared.lock===next)shared.lock=null;
+    if(entries.size>1)shared.expiresAt=Math.max(shared.expiresAt,now()+settleMs);
+    prune();
+   };
    next.then(clear,clear);
    return next;
   }}});
  }
  writerFor.release=owner=>{
   const state=owners.get(owner);
-  if(state){state.closed=true;prune();}
+  if(!state)return;
+  state.closed=true;
+  const shared=targets.get(state.target);
+  if(shared?.entries.size===1&&![...owners.values()].some(other=>!other.closed&&other.target===state.target))shared.expiresAt=now();
+  prune();
  };
  return writerFor;
 }

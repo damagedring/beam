@@ -29,7 +29,7 @@ import { attachHome } from './app/home.js';
 import { createMappingUI } from './import/mapping/ui.js';
 import { createWorkDelta } from './features/returns/work-delta.js';
 import { createOriginalOrderUI } from './features/returns/original-order-ui.js';
-import { attachDriveExport } from './app/drive-export.js'; import { cartonDriveLog, returnDriveLog } from './app/drive-completion-log.js';
+import { attachDriveExport } from './app/drive-export.js'; import { createCompletionDeliveryCoordinator } from './app/completion-delivery.js';
 import { attachOneDriveExport } from './app/onedrive-export.js';
 import { attachOrganization } from './app/organization.js';
 import { returnReportFields, validateReturnReportProfile, formatReturnReport } from "./domain/return-report.js";
@@ -251,13 +251,16 @@ const {workHasEntries, workReceiptGate, workAllowsReceipt, workContextWarning, w
  resetWorkView:()=>{lastBarcode='';orderSearchCache=null;historyPage=0;inspectionView.resetPage();}, changed, draw,
 });
 
+const completionDelivery=createCompletionDeliveryCoordinator({connections:()=>({drive:driveExport,oneDrive:oneDriveExport,organization}),
+ localWarning:()=>notice(beamL('검수를 완료했지만 동기화 대기열에 추가할 수 없어요.','Inspection finished, but could not be added to the sync queue.'),'warning'),
+});
 const {inspectionReportState, referenceFingerprintState, awaitReferenceFingerprint, confirmationContext,
  confirmationSignature, invalidateConfirmations, inspectionCompletion, isInspectionConfirmed, completionLabel,
- completionMark, completionState, completeLocalInspection, confirmMatchedInspection}=createReturnsCompletion({
+ completionMark, completionState, completeLocalInspection, confirmMatchedInspection, recoverDelivery}=createReturnsCompletion({
  getState:()=>state, setState:value=>{state=value;}, getLanguage:()=>language, getReadCache:()=>renderReadCache,
  selectedWorkStoreKey, readScanIndex, rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport,
  MappingUI, ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
- confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, onCompleted:(record,events)=>{if(organization.complete(()=>({workflow:'return',at:record.at,outcome:record.outcome,scanCount:events().length})))return;const makeLog=()=>returnDriveLog(record,events(),Engine);driveExport.queueCompletion(makeLog);oneDriveExport.queueCompletion(makeLog);},
+ confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, delivery:completionDelivery.returns(Engine),
 });
 
 const inspectionView=createInspectionView({
@@ -329,7 +332,7 @@ function draw(scanOnly=false){
  renderReadCache=new Map();
  try{
   invalidateConfirmations();
-  if(!scanOnly)drawWorkspaceContext();
+  if(!scanOnly){drawWorkspaceContext();if(workbenchReady)recoverDelivery();}
   const rows=reconcileView(state.data,state.receipt,state.scans);
   drawInspectionTotals(rows);
   if(!scanOnly)drawOrderWorkspace();
@@ -486,7 +489,7 @@ const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingL
  getIndex:Engine.getIndex,masterInfo:Engine.masterInfo,isEnglish:()=>language==='en',tr,esc,
 });
 const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',openLabels:printing.openLabels,
- openReport:printing.openReport,openDispatch:printing.openDispatch,onCompleted:(scope,record)=>{if(organization.complete(()=>({workflow:scope.workflow,at:record.completedAt,outcome:record.outcome,scanCount:record.events.length}),record.revision))return;const makeLog=()=>cartonDriveLog(scope,record);driveExport.queueCompletion(makeLog);oneDriveExport.queueCompletion(makeLog);},
+ openReport:printing.openReport,openDispatch:printing.openDispatch,delivery:completionDelivery.cartons,
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
  showHome:()=>beamShowHome(),notice:showImportNotice,
  renderActivity:entries=>activityMarkup(entries,true),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,unlockAudio:scanAudio.unlock,
@@ -783,7 +786,7 @@ browserRecovery=attachReturnsRecovery({
  uiConfirm,makeId,openUtilityDialog,
 });
 
-const driveExport=attachDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave, importReference:referenceImport.importReferenceFiles});
-const oneDriveExport=attachOneDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave});
+const driveExport=attachDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave, importReference:referenceImport.importReferenceFiles,delivery:completionDelivery.store,personal:completionDelivery.personal});
+const oneDriveExport=attachOneDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave,delivery:completionDelivery.store,personal:completionDelivery.personal});
 
-const organization=attachOrganization({$,document,window,l:beamL,closeFileMenu,notice,canSwitch:()=>document.body.dataset.beamView==='home'});
+const organization=attachOrganization({$,document,window,l:beamL,closeFileMenu,notice,canSwitch:()=>document.body.dataset.beamView==='home',delivery:completionDelivery.store});

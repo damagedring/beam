@@ -139,29 +139,26 @@ configuration-gated manual export remain unchanged. The isolated window shows
 the account and exact target folder before an explicit **이 폴더로 동기화 켜기**
 action. No inspection records cross that boundary beforehand. Closing the
 exporter, disconnecting, or expiry (at most one hour) ends the connection.
-Tokens, completed inspection data, and the queue are held in memory; only a
-random writer identifier is retained by the isolated origin.
+Tokens remain in memory with the isolated exporter. The Beam origin keeps a
+bounded IndexedDB outbox with the approved account/destination fingerprint,
+consent generation, stable completion ID and projected inspection record.
 
 After confirmation, newly completed Returns, Outbound, and Inventory checks
-append to one `Beam-inspection-history.json` in that folder. No previous
-local inspections, intake, RAW, customer-lookup rows, profile, names, or
-addresses are transferred. This is an inspection log, not a restore file.
-Turning auto-sync off keeps new connected-session completions pending for
-**지금 동기화**. Disconnecting drops the pending transfer queue, not Beam's
-local work or the existing OneDrive file. The history file is not created
-for a no-work check.
+use one `Beam-inspection-history.json` in that folder for sync. The projection
+contains the inspection identifier, timestamp, outcome and recorded counts.
+Turning auto-sync off keeps eligible completions pending for **지금 동기화**.
+Disconnecting ends authorization. Pending records can be retried after explicit
+reconnection to the same account, drive and folder. A no-work check does not
+create a file or update the last confirmed sync time.
 
-The exporter reads only by the exact name in the approved folder; any
-existing file must match the versioned Beam schema. Creation uses fail-on-
-conflict; update verifies the exact parent/item and rechecks the eTag before a
-conditional write. A browser lock serializes operations in one profile, and
-other profiles cannot write to a history created by a different writer ID.
-This pilot is not a multi-writer system. If a write response is lost, Beam
-pauses and retains the same job ID; a manual retry checks the existing log
-for that ID before resending. This is separate from local recovery.
-Existing same-name non-Beam files are not overwritten. The fixed filename
-does not yet support renaming. Personal still uses the assigned app folder;
-shared work folders are still administrator-configured, not selected by URL.
+The exporter reads the exact file in the approved folder, validates its schema
+and bounds the byte and entry counts. Creation uses fail-on-conflict. An
+update rechecks the exact parent, item and eTag before sending `If-Match` with
+the conditional write. Browser locking serializes operations in one profile.
+The writer marker pauses a different browser profile. On a conflict or lost
+response, the same event ID remains pending until an authorized retry checks
+the stored history. The small-file update API's commit-time condition under
+the configured narrow scopes remains a live verification requirement.
 
 The syncing exporter alone needs read access to Graph's preauthorized download
 host (currently `*.files.1drv.com` in personal mode or `*.sharepoint.com` in

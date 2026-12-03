@@ -1,4 +1,5 @@
 const maxBytes=50_000_000;
+const maxInspections=50_000;
 const format='beam-inspection-history';
 const nonce=/^[a-f0-9]{32}$/;
 const id=/^(?!\.{1,2}$)[A-Za-z0-9!._-]{1,240}$/;
@@ -39,7 +40,8 @@ async function readHistory(response,size){
  const bytes=new Uint8Array(total);let at=0;
  for(const part of parts){bytes.set(part,at);at+=part.length;}
  const previous=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
- if(!keys(previous,['format','version','writer','inspections'])||previous.format!==format||previous.version!==1||!isNonce(previous.writer)||!Array.isArray(previous.inspections))throw Error('history-conflict');
+ if(!keys(previous,['format','version','writer','inspections'])||previous.format!==format||previous.version!==1||
+  !isNonce(previous.writer)||!Array.isArray(previous.inspections)||previous.inspections.length>maxInspections)throw Error('history-conflict');
  const unique=new Set();
  for(const entry of previous.inspections){
   if(!keys(entry,['id','log'])||!isNonce(entry.id)||unique.has(entry.id)||!validateLog(entry.log))throw Error('history-conflict');
@@ -88,6 +90,7 @@ export function createOneDriveHistory({request=globalThis.fetch,storage=globalTh
     if(!itemMatches(current)||current.id!==file.id||current.eTag!==file.eTag||current.size!==file.size)throw Error('history-conflict');
    }else if(exact.status!==404)throw Error('history-unavailable');
    if(!log)return {id:null,changed:false};
+   if(history.inspections.length>=maxInspections)throw Error('history-size');
    history.inspections.push({id:job,log});
    const bytes=encoder.encode(JSON.stringify(history));
    if(bytes.byteLength>maxBytes)throw Error('history-size');

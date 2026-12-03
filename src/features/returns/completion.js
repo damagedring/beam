@@ -1,7 +1,9 @@
 export function createReturnsCompletion({getState, setState, getLanguage, getReadCache, selectedWorkStoreKey, readScanIndex,
  rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport, MappingUI,
  ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
- confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, onCompleted=()=>{}}) {
+ confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, delivery}) {
+const finishing = new Set();
+let recoveryProbe = null;
 function inspectionReportState(summaryOnly=false){
  const receipt=getState().receipt,batch=getState().currentBatch,key=selectedWorkStoreKey();
  const pending=(getState().pending||[]).filter(e=>receipt&&e.holdOrigin===receipt&&e.batch===batch&&key&&e.holdForStore===key);
@@ -96,18 +98,53 @@ function completeLocalInspection(outcome){
  const result=completionState();
  if(result.blocked||(outcome==='difference'?result.mode!=='report':result.mode!=='matched'))return false;
  const record={receipt:getState().receipt,batch:getState().currentBatch||'',signature:confirmationSignature(getState().receipt),at:new Date().toISOString(),outcome};
+ const key=JSON.stringify([record.batch,record.receipt]);
+ if(finishing.has(key))return false;
+ const {routes,onLocalOnly}=delivery?.capture()??{routes:[]};
+ if(!routes.length){applyConfirmation(record);onLocalOnly?.();return true;}
+ const active=getState(),store=selectedWorkStoreKey();
+ const events=[...(readScanIndex(active.scans).byReceipt.get(record.receipt)||[]),
+  ...(active.pending||[]).filter(event=>store&&event.holdForStore===store&&event.holdOrigin===record.receipt&&event.batch===active.currentBatch)];
+ finishing.add(key);
+ void (async()=>{
+  let enrolled=false;
+  try{
+   const saved=await delivery.persist(routes,record,events);
+   enrolled=saved.enrolled;record.at=saved.at;
+  }catch{/* Local work remains usable when the delivery store is unavailable. */}
+  finally{finishing.delete(key);}
+  if(isCurrentConfirmation(record))applyConfirmation(record);
+  delivery.queued(enrolled,routes);
+ })();
+ return true;
+}
+function isCurrentConfirmation(record){
+ const context=confirmationContext();
+ return !!context&&record.batch===context.batch&&record.receipt===getState().receipt&&record.signature===signatureInContext(record.receipt,context);
+}
+function applyConfirmation(record,recovered=false){
  setState({...getState(),confirmations:[...(getState().confirmations||[]).filter(c=>!(c.receipt===record.receipt&&c.batch===record.batch)),record]});
- audit(outcome==='difference'?'ASN 검수 완료 · 차이 기록':'ASN 정상 검수 확인',[],getState().receipt);
- changed();
- onCompleted(record,()=>{
-  const active=getState(),store=selectedWorkStoreKey();
-  return [...(readScanIndex(active.scans).byReceipt.get(record.receipt)||[]),...(active.pending||[]).filter(event=>store&&event.holdForStore===store&&event.holdOrigin===record.receipt&&event.batch===active.currentBatch)];
- });
- draw();focusBeamInput('barcode','receiptBarcode');return true;
+ if(!recovered)audit(record.outcome==='difference'?'ASN 검수 완료 · 차이 기록':'ASN 정상 검수 확인',[],record.receipt);
+ changed();draw();
+ if(!recovered)focusBeamInput('barcode','receiptBarcode');
+}
+function recoverDelivery(){
+ const active=getState(),receipt=active.receipt;
+ if(!delivery||!receipt||!active.scans.length||inspectionCompletion(receipt))return;
+ const context=confirmationContext();
+ if(!context)return;
+ if(recoveryProbe?.scans===active.scans&&recoveryProbe?.pending===active.pending&&recoveryProbe?.receipt===receipt&&
+    recoveryProbe?.reference===context.reference&&recoveryProbe?.batch===context.batch)return;
+ const record={receipt,batch:context.batch,signature:()=>signatureInContext(receipt,context)};
+ const probe={scans:active.scans,pending:active.pending,receipt,reference:context.reference,batch:context.batch};
+ recoveryProbe=probe;
+ void delivery.recover(record).then(saved=>{
+  if(saved&&recoveryProbe===probe&&isCurrentConfirmation(saved)&&!inspectionCompletion(receipt))applyConfirmation(saved,true);
+ }).catch(()=>{if(recoveryProbe===probe)recoveryProbe=null;});
 }
 function confirmMatchedInspection(){return completeLocalInspection('matched');}
 
  return {inspectionReportState, referenceFingerprintState, awaitReferenceFingerprint, confirmationContext,
   confirmationSignature, invalidateConfirmations, inspectionCompletion, isInspectionConfirmed, completionLabel,
-  completionMark, completionState, completeLocalInspection, confirmMatchedInspection};
+  completionMark, completionState, completeLocalInspection, confirmMatchedInspection, recoverDelivery};
 }

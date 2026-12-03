@@ -1,0 +1,131 @@
+// @ts-check
+import { createIndexedRecoveryStore } from './indexed-recovery.js';
+
+/** @typedef {'google' | 'onedrive' | 'organization'} DeliveryProvider */
+/** @typedef {'return' | 'outbound' | 'inventory'} DeliveryWorkflow */
+/** @typedef {{provider: DeliveryProvider, destination: string, generation: string}} DeliveryAuthority */
+/** @typedef {{workspaceId: string, workflow: DeliveryWorkflow, runId: string, revision: string}} DeliveryOwner */
+/** @typedef {{kind: 'completion-delivery', version: 1, key: string, route: DeliveryAuthority, owner: DeliveryOwner, at: string, text: string, bytes: number}} DeliveryEntry */
+/** @typedef {{workspaceId: string, runId: string, receipt: string}} ReturnLocation */
+/** @typedef {{receipt: string, batch: string, signature: string, at: string, outcome: string}} ReturnConfirmation */
+/** @typedef {{transact: <Result>(mode: 'readonly' | 'readwrite', run: (store: IDBObjectStore, finish: (value: Result) => void) => void) => Promise<Result>}} DeliveryStorage */
+
+export const completionDatabase = 'beam-inspection-completions';
+const budgetKey=JSON.stringify(['completion-delivery-budget']);
+const entryLimit=150;
+const byteLimit=50_000_000;
+const returnRetention=30*24*60*60*1000;
+const bytes = new TextEncoder();
+
+/** @template T @param {IDBRequest<T>} request @param {(result: T) => void} accept */
+const read = (request, accept) => { request.onsuccess = () => accept(request.result); };
+
+/** @param {DeliveryAuthority} route @param {DeliveryOwner} owner @param {string} at @param {string} text @returns {DeliveryEntry} */
+export function completionDelivery(route, owner, at, text) {
+  const key=JSON.stringify(['completion-delivery',route.provider,route.destination,at,owner.revision]);
+  return {kind:'completion-delivery',version:1,key,route:{...route},owner:{...owner},at,text,bytes:bytes.encode(text).byteLength};
+}
+
+/** @param {DeliveryEntry} value @param {DeliveryAuthority} authority @param {boolean} previous */
+function authorized(value, authority, previous) {
+  return value?.kind==='completion-delivery'&&value.version===1&&value.route?.provider===authority.provider&&
+    value.route.destination===authority.destination&&(previous||value.route.generation===authority.generation)&&
+    typeof value.text==='string'&&value.bytes>0&&value.bytes<=byteLimit&&
+    /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value.owner?.revision);
+}
+
+/**
+ * Enroll every captured destination with the local completion's transaction.
+ * A full outbox leaves existing work pending and reports the new enrollment failure.
+ * @param {IDBObjectStore} records @param {DeliveryEntry[]} entries @param {(enrolled: boolean) => void} finish
+ */
+export function writeCompletionDeliveries(records, entries, finish) {
+  if(!entries.length){finish(true);return;}
+  const additional=entries.reduce((total,entry)=>total+entry.bytes,0);
+  read(records.get(budgetKey),budget=>{
+    const count=budget?.count??0, previousBytes=budget?.bytes??0;
+    if(count+entries.length>entryLimit||previousBytes+additional>byteLimit){finish(false);return;}
+    for(const entry of entries)records.add(entry);
+    records.put({key:budgetKey,kind:'completion-delivery-budget',count:count+entries.length,bytes:previousBytes+additional});
+    finish(true);
+  });
+}
+
+/** @param {ReturnLocation} location */
+const returnKey = location => JSON.stringify(['return-completion-journal',location.workspaceId,location.runId,location.receipt]);
+
+/** @param {string} signature */
+export async function returnSignatureHash(signature) {
+  const digest=await crypto.subtle.digest('SHA-256',bytes.encode(signature));
+  return Array.from(new Uint8Array(digest),number=>number.toString(16).padStart(2,'0')).join('');
+}
+
+/** @param {DeliveryStorage} [store] */
+export function createCompletionDeliveryStore(store = createIndexedRecoveryStore(undefined,completionDatabase)) {
+  /** @param {DeliveryAuthority} authority @param {boolean} [previous] @returns {Promise<DeliveryEntry | null>} */
+  function next(authority, previous=false) {
+    const start=JSON.stringify(['completion-delivery',authority.provider,authority.destination]).slice(0,-1)+',';
+    return store.transact('readonly',(records,finish)=>{
+      const request=records.openCursor(IDBKeyRange.bound(start,start+'\uffff'));
+      request.onsuccess=()=>{
+        const cursor=request.result;
+        if(!cursor){finish(null);return;}
+        if(authorized(cursor.value,authority,previous)){finish(cursor.value);return;}
+        cursor.continue();
+      };
+    });
+  }
+
+  /** @param {DeliveryEntry} entry @returns {Promise<void>} */
+  function acknowledge(entry) {
+    return store.transact('readwrite',(records,finish)=>{
+      read(records.get(entry.key),current=>{
+        if(!current||current.kind!=='completion-delivery'){finish(undefined);return;}
+        read(records.get(budgetKey),budget=>{
+          records.delete(entry.key);
+          records.put({key:budgetKey,kind:'completion-delivery-budget',
+            count:Math.max(0,budget.count-1),bytes:Math.max(0,budget.bytes-current.bytes)});
+          finish(undefined);
+        });
+      });
+    });
+  }
+
+  /** @param {ReturnLocation} location @param {ReturnConfirmation} completion @param {DeliveryEntry[]} entries @returns {Promise<{enrolled: boolean, at: string}>} */
+  async function saveReturn(location, completion, entries) {
+    const {signature,...confirmation}=completion;
+    const hash=await returnSignatureHash(signature);
+    return store.transact('readwrite',(records,finish)=>{
+      const key=returnKey(location);
+      read(records.get(key),saved=>{
+        if(saved?.hash===hash&&saved.outcome===confirmation.outcome){finish({enrolled:saved.enrolled===true,at:saved.at});return;}
+        writeCompletionDeliveries(records,entries,enrolled=>{
+          records.put({kind:'return-completion-journal',key,hash,...confirmation,enrolled});
+          finish({enrolled,at:confirmation.at});
+        });
+      });
+    });
+  }
+
+  /** @param {ReturnLocation} location @param {() => string} signatureFor @returns {Promise<ReturnConfirmation | null>} */
+  async function recoverReturn(location, signatureFor) {
+    const saved=await store.transact('readonly',(records,finish)=>read(records.get(returnKey(location)),finish));
+    if(!saved||Date.parse(saved.at)<=Date.now()-returnRetention)return null;
+    const signature=signatureFor();
+    if(saved.hash!==await returnSignatureHash(signature))return null;
+    const {receipt,batch,at,outcome}=saved;
+    return {receipt,batch,at,outcome,signature};
+  }
+
+  return {next,acknowledge,saveReturn,recoverReturn};
+}
+
+/** @param {Record<string, unknown>} entry */
+export function isDeliveryState(entry) {
+  return ['completion-delivery','completion-delivery-budget','return-completion-journal'].includes(String(entry.kind));
+}
+
+/** @param {Record<string, unknown>} entry @param {number} now */
+export function expiredReturnJournal(entry,now) {
+  return entry.kind==='return-completion-journal'&&typeof entry.at==='string'&&Date.parse(entry.at)<=now-returnRetention;
+}

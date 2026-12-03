@@ -22,7 +22,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
   const file=new URL(route.request().url()).pathname.slice(1)||'index.html';
   if(file==='msal-browser.mjs')return route.fulfill({contentType:'text/javascript',body:`export class PublicClientApplication{
     async initialize(){}
-    async acquireTokenPopup({scopes}){return {scopes,account:{username:'test@example.test'},accessToken:'synthetic-token',expiresOn:new Date(Date.now()+3600000)};}
+    async acquireTokenPopup({scopes}){return {scopes,account:{username:'test@example.test',homeAccountId:'SYN-ACCOUNT'},accessToken:'synthetic-token',expiresOn:new Date(Date.now()+3600000)};}
    }`});
   if(!['index.html','core.mjs','history.mjs','export.mjs','export.css'].includes(file))return route.abort();
   let body=await fixture('onedrive-export',file);
@@ -34,7 +34,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
     .replace('https://graph.microsoft.com;','https://graph.microsoft.com https://*.files.1drv.com;');
   await route.fulfill({contentType,body});
  });
- let history=null,version=0;
+ let history=null,version=0,conflict=false;
  const parentReference={driveId:'SYN-DRIVE',id:'SYN-FOLDER'};
  const content=()=>JSON.stringify(history);
  const item=()=>({id:'SYN-HISTORY',name:'Beam-inspection-history.json',file:{},size:Buffer.byteLength(content()),eTag:'"rev-'+version+'"',parentReference,'@microsoft.graph.downloadUrl':storage});
@@ -51,6 +51,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
   if(req.method()==='GET')return history?result(item()):result({},404);
   const method=history?'update':'create';
   if(history)expect(req.headers()['if-match']).toBe(item().eTag);
+  if(conflict){conflict=false;return result({},412);}
   history=req.postDataJSON();version++;
   puts.push({url:req.url(),method,origin:req.headers().origin});
   return result(item(),method==='create'?201:200);
@@ -89,6 +90,12 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  await expect(page.locator('#beamCloudOneDriveSync')).toHaveText(/^마지막 동기화 \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
  await expect(page.locator('#beamOneDriveSyncStatus')).toHaveText('동기화 대기 중인 검수 이력이 있어요.');
  expect(puts.length).toBe(1);
+ const previousSync=await page.locator('#beamCloudOneDriveSync').getAttribute('datetime');
+ conflict=true;
+ await page.locator('#beamOneDriveSyncNow').click();
+ await expect(page.locator('#beamOneDriveSyncStatus')).toContainText('덮어쓰지 않았어요.');
+ await expect(page.locator('#beamCloudOneDriveSync')).toHaveAttribute('datetime',previousSync);
+ expect(puts).toHaveLength(1);
  await page.locator('#beamOneDriveSyncNow').click();
  await expect(page.locator('#beamOneDriveSyncStatus')).toHaveText('동기화 완료');
  expect(puts.length).toBe(2);

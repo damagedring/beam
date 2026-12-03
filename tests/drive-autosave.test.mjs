@@ -47,31 +47,34 @@ test('Google grant is session-only; upload stops on expiration, cancellation or 
 });
 
 test('main app sends nothing before opt-in and grant; stops unsent work when off',async()=>{
- const elements=new Map(),out=[],listeners={},port={postMessage:m=>out.push(m),start(){},close(){}};
+ const elements=new Map(),out=[],listeners={},pending=[],port={postMessage:m=>out.push(m),start(){},close(){}};
  const $=id=>{
   if(!elements.has(id))elements.set(id,{dataset:{},classList:{toggle(){}},toggleAttribute(){},parentElement:{},attrs:{},setAttribute(k,v){this.attrs[k]=v;},close(){},showModal(){},focus(){},addEventListener(){},removeAttribute(){}});
   return elements.get(id);
  };
- let nextJob=0;
+ const entry={owner:{revision:job},text:JSON.stringify(log)};
  const origin='https://export.example.test',popup={postMessage(){},close(){this.closed=true;}};
  const window={open:()=>popup,addEventListener(k,v){listeners[k]=v;},removeEventListener(k){delete listeners[k];}};
  const trigger=$('beamDriveExport'),sync=$('beamDriveAutosave');
  Object.assign(trigger.dataset,{exportOrigin:origin,autosave:'1'});
  const app=attachDriveExport({$,getState:()=>({data:{raw:[]}}),beamL:(_,e)=>e,closeFileMenu(){},prepareSave(){assert.fail('no raw snapshot');},
-  environment:{window,location:new URL('https://beam.example.test'),crypto:{getRandomValues:b=>b.fill(0x5a),randomUUID:()=>[job,nonce][nextJob++]},MessageChannel:class {port1=port;port2={};},setTimeout:()=>1,clearTimeout(){},setInterval:()=>2,clearInterval(){}}});
- app.queueCompletion(()=>assert.fail('off'));assert.deepEqual(out,[]);
+  delivery:{next:async()=>pending[0],acknowledge:async entry=>assert.equal(pending.shift(),entry)},
+  environment:{window,location:new URL('https://beam.example.test'),crypto:{getRandomValues:b=>b.fill(0x5a),randomUUID:()=>nonce},MessageChannel:class {port1=port;port2={};},setTimeout:()=>1,clearTimeout(){},setInterval:()=>2,clearInterval(){}}});
+ app.flush();assert.deepEqual(out,[]);assert.equal(app.authority(),null);
  trigger.onclick();
  await listeners.message({source:popup,origin,data:{type:'beam-drive/ready',nonce}});
- app.queueCompletion(()=>assert.fail('before authorization'));assert.equal(out.length,1);
- port.onmessage({data:{type:'beam-drive/sync-ready',nonce,name:'History.json',folder:null}});
+ app.flush();assert.equal(out.length,1);assert.equal(app.authority(),null);
+ port.onmessage({data:{type:'beam-drive/sync-ready',nonce,name:'History.json',folder:null,destination:'f'.repeat(64)}});
  assert.equal(sync.attrs['aria-checked'],'true');
  assert.equal($('beamCloudGoogleSync').hidden,true);
- app.queueCompletion(()=>log);app.queueCompletion(()=>log);
+ pending.push(entry,{...entry,owner:{revision:nonce}});app.flush();
+ await new Promise(setImmediate);
  assert.equal(out.length,2);assert.equal(out[1].type,'beam-drive/log');
  assert.equal($('beamCloudGoogleSync').hidden,true);
  sync.onclick();
  assert.equal(sync.attrs['aria-checked'],'false');
  port.onmessage({data:{type:'beam-drive/log-saved',nonce,job,id:'DRIVE-1'}});
+ await new Promise(setImmediate);
  assert.match($('beamCloudGoogleSync').textContent,/^Last synced \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
  assert.equal($('beamDriveSyncNote').textContent,'Inspection history is waiting to sync.');
  $('beamDriveConnect').onclick();
@@ -79,5 +82,5 @@ test('main app sends nothing before opt-in and grant; stops unsent work when off
  port.onmessage({data:{type:'beam-drive/log-saved',nonce,job,id:'DRIVE-1'}});
  assert.equal(out.length,3);assert.equal(sync.attrs['aria-checked'],'false');
  assert.equal($('beamCloudGoogleSync').hidden,true);
- app.queueCompletion(()=>assert.fail('after off'));
+ app.flush();assert.equal(app.authority(),null);assert.equal(pending.length,1);
 });

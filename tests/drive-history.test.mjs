@@ -4,7 +4,7 @@ import {createHistoryWriter,historyName} from '../drive-export/history.mjs';
 
 const at='2026-12-01T00:01:02.000Z';
 const packet=(job,order)=>({job:job.repeat(32),log:{format:'beam-inspection-log',version:1,workflow:'return',order,carton:null,at,outcome:'matched',scans:[{code:'001',quantity:2,at,unit:'each'}]}});
-function fixture(){
+function fixture({allowFirstCreate=true,replaceHistory}={}){
  const data=new Map(),calls=[],values=new Map();
  const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
  const locks={request:async(_,{signal},fn)=>{assert.equal(signal.aborted,false);return fn();}};
@@ -32,29 +32,61 @@ function fixture(){
   const [meta,history]=parts;
   const fileId=meta.id??path.split('/').at(-1);
   if(method==='POST'&&data.has(fileId))return Response.json({},{status:409});
-  data.set(fileId,{file:{...data.get(fileId)?.file,...meta,parents:meta.parents??data.get(fileId)?.file.parents??[root],trashed:false,size:String(JSON.stringify(history).length),capabilities:{canEdit:true}},history});
+  data.set(fileId,{file:{...data.get(fileId)?.file,...meta,parents:meta.parents??data.get(fileId)?.file.parents??[root],trashed:false,
+   size:String(JSON.stringify(history).length),version:'1',headRevisionId:'REV-1',capabilities:{canEdit:true}},history});
   const dropped=fail;fail=false;
   return Response.json(dropped?{}:{id:fileId,parents:data.get(fileId).file.parents},{status:dropped?503:200});
  };
- const sync=createHistoryWriter({request,storage,locks,random:()=> 'a'.repeat(32)});
+ const sync=createHistoryWriter({request,storage,locks,random:()=> 'a'.repeat(32),allowFirstCreate,
+  ...(replaceHistory?{replaceHistory:args=>replaceHistory(args,data)}:{})});
  return {data,calls,values,run:(args)=>sync({accessToken:'test',signal:new AbortController().signal,folder:null,name:'History.json',...args}),
   drop:()=>{fail=true;},hide:()=>{omitList=true;},account:id=>{root=id;},stream:source=>{media=source;}};
 }
 
-test('Drive writes each completion to the same tagged file and reconciles unconfirmed creation and update by ID',async()=>{
+test('Drive verifies a lost creation acknowledgment and retains new work without safe replacement',async()=>{
  const f=fixture();
  assert.deepEqual(await f.run({}),{id:null});
  f.drop();await assert.rejects(f.run({packet:packet('b','FIRST')}),/drive-unavailable/);
  f.hide();assert.deepEqual(await f.run({packet:packet('b','FIRST')}),{id:'BEAM-ID-1',appended:false});
- f.drop();await assert.rejects(f.run({packet:packet('c','SECOND')}),/drive-unavailable/);
- assert.deepEqual(await f.run({packet:packet('c','SECOND')}),{id:'BEAM-ID-1',appended:false});
- assert.deepEqual(await f.run({name:'Renamed.json'}),{id:'BEAM-ID-1',appended:false});
- assert.deepEqual(f.calls.filter(x=>x.method!=='GET').map(x=>x.method),['POST','PATCH','PATCH']);
- assert.deepEqual(f.data.get('BEAM-ID-1').history.inspections.map(e=>e.log.order),['FIRST','SECOND']);
- assert.equal(f.data.get('BEAM-ID-1').file.name,'Renamed.json');
+ await assert.rejects(f.run({packet:packet('c','SECOND')}),/history-replacement-unavailable/);
+ await assert.rejects(f.run({name:'Renamed.json'}),/history-conflict/);
+ assert.deepEqual(f.calls.filter(x=>x.method!=='GET').map(x=>x.method),['POST']);
+ assert.deepEqual(f.data.get('BEAM-ID-1').history.inspections.map(e=>e.log.order),['FIRST']);
+ assert.equal(f.data.get('BEAM-ID-1').file.name,'History.json');
  f.account('OTHER-ROOT');
  assert.deepEqual(await f.run({packet:packet('d','OTHER')}),{id:'BEAM-ID-2',appended:true});
- assert.equal(f.data.get('BEAM-ID-1').history.inspections.length,2);
+ assert.equal(f.data.get('BEAM-ID-1').history.inspections.length,1);
+});
+
+test('production Drive history keeps new work pending when first creation is unproven',async()=>{
+ const f=fixture({allowFirstCreate:false});
+ assert.deepEqual(await f.run({}),{id:null});
+ await assert.rejects(f.run({packet:packet('b','FIRST')}),/history-creation-unavailable/);
+ assert.equal(f.calls.some(call=>call.method!=='GET'||call.url.pathname.endsWith('/generateIds')),false);
+ assert.equal(f.data.size,0);
+});
+
+test('a conditional transport rejects a competing Drive revision and can reconcile the entire history',async()=>{
+ let race=true;
+ const draft=packet('d','EXTERNAL');
+ const f=fixture({replaceHistory:async({current,body},data)=>{
+  const prior=data.get(current.id);
+  if(race){
+   race=false;prior.file.headRevisionId='REV-2';prior.file.version='2';
+   prior.history.inspections.push({id:draft.job,log:draft.log});
+   prior.file.size=String(Buffer.byteLength(JSON.stringify(prior.history)));
+  }
+  if(current.headRevisionId!==prior.file.headRevisionId)throw Error('history-conflict');
+  prior.history=JSON.parse(new TextDecoder().decode(body));
+  prior.file.size=String(body.byteLength);
+  return {id:current.id,parent:current.parent};
+ }});
+ await f.run({packet:packet('b','FIRST')});
+ await assert.rejects(f.run({packet:packet('c','SECOND')}),/history-conflict/);
+ assert.deepEqual(f.data.get('BEAM-ID-1').history.inspections.map(e=>e.log.order),['FIRST','EXTERNAL']);
+ await f.run({packet:packet('c','SECOND')});
+ await f.run({packet:packet('c','SECOND')});
+ assert.deepEqual(f.data.get('BEAM-ID-1').history.inspections.map(e=>e.log.order),['FIRST','EXTERNAL','SECOND']);
 });
 
 test('Drive keeps a chosen folder exact and never overwrites another browser, an invalid file, or a namesake',async()=>{

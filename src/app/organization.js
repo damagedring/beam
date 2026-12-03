@@ -22,14 +22,14 @@ function folderAddress(value){
  }catch{return '';}
 }
 
-export function attachOrganization({$,document,window,l,closeFileMenu,notice,canSwitch}){
+export function attachOrganization({$,document,window,l,closeFileMenu,notice,canSwitch,delivery}){
  const launcher=$('beamOrganizationLauncher');
- if(launcher?.dataset.enabled!=='1')return {complete:()=>false};
+ if(launcher?.dataset.enabled!=='1')return {inOrganization:()=>false,authority:()=>null,flush(){}};
  const el=id=>$('beamOrganization'+id);
  const dialog=el('Dialog'),apiStatus=el('Status'),badge=el('Badge'),origin=window.location.origin;
  document.querySelector('body>header')?.after(badge);
  let user=null,selected=null,scope=null,active=null,invite='',busy=false;
- let requestSequence=0,failed=[],saveWarning='';
+ let requestSequence=0,pendingDelivery=false,saveWarning='';
  const incoming=new URL(window.location.href),fragment=new URLSearchParams(incoming.hash.slice(1));
  const queryInvite=incoming.searchParams.get('orgInvite'),fragmentInvite=fragment.get('orgInvite');
  let authResult=incoming.searchParams.get('orgAuth');
@@ -54,7 +54,7 @@ export function attachOrganization({$,document,window,l,closeFileMenu,notice,can
  const caption=value=>value.org+' / '+scopeName(value);
  const labelRole=value=>Object.hasOwn(roleNames,value)?l(...roleNames[value]):'';
  const signedForActive=()=>!active||user?.id===active.memberId;
- const retries=()=>failed.filter(item=>item.memberId===user?.id&&item.orgId===active?.orgId&&item.scopeId===active?.id);
+ const authority=()=>active&&active.memberId===user?.id&&!active.controller.signal.aborted?active.authority:null;
  function renderMode(){
   badge.hidden=!active;
   badge.textContent=active?l('조직 작업: ','Organization work: ')+caption(active)+
@@ -64,15 +64,16 @@ export function attachOrganization({$,document,window,l,closeFileMenu,notice,can
   el('Personal').hidden=!active;
   el('Personal').disabled=!!active&&(busy||!canSwitch());
   el('SwitchHint').hidden=!((active||scope?.canWork)&&!canSwitch());
-  el('Retry').hidden=!retries().length;
+  el('Retry').hidden=!authority()||!pendingDelivery;
   el('Retry').disabled=busy;
-  el('Activate').hidden=!scope?.canWork||!!active&&active.orgId===selected?.id&&active.id===scope.id;
+  el('Activate').hidden=!scope?.canWork||!!authority()&&active.orgId===selected?.id&&active.id===scope.id;
   el('Activate').disabled=busy||!canSwitch();
  }
- async function api(path,body){
+ async function api(path,body,signal){
+  const timeout=AbortSignal.timeout(15_000);
   const response=await window.fetch(path,{
    method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',
-   redirect:'error',signal:AbortSignal.timeout(15_000),
+   redirect:'error',signal:signal?AbortSignal.any([signal,timeout]):timeout,
    headers:body===undefined?{Accept:'application/json'}:{Accept:'application/json','Content-Type':'application/json'},
    ...(body===undefined?{}:{body:JSON.stringify(body)}),
   });
@@ -115,7 +116,7 @@ export function attachOrganization({$,document,window,l,closeFileMenu,notice,can
   dialog.setAttribute('aria-busy','true');
   controls();
   status(l('불러오는 중…','Loading…'));
-  try{await run();status(success);}
+  try{const result=await run();status(typeof success==='function'?success(result):success);}
   catch(error){
    if(error.status===401){
     user=null;showDetail(null);
@@ -234,10 +235,11 @@ export function attachOrganization({$,document,window,l,closeFileMenu,notice,can
    const session=await api('/api/org/session');
    const previous=user;
    user=session.user||null;
-   if(previous&&user&&previous.id!==user.id)failed=failed.filter(item=>item.memberId===user.id);
+   if(previous&&previous.id!==user?.id)active?.controller.abort();
    controls();
    if(user)await readOrganizations();
    else showDetail(null);
+   void refreshPending();
   });
  }
  function open(){
@@ -275,16 +277,20 @@ export function attachOrganization({$,document,window,l,closeFileMenu,notice,can
  };
  el('Activate').onclick=()=>{
   if(!canSwitch()||!scope?.canWork||!selected||!user)return;
-  active={id:scope.id,site:scope.site,brand:scope.brand,orgId:selected.id,org:selected.name,memberId:user.id};saveWarning='';
-  renderMode();dialog.close();
+  active?.controller.abort();
+  const owned=Object.freeze({provider:'organization',destination:JSON.stringify([origin,selected.id,scope.id,user.id]),generation:window.crypto.randomUUID()});
+  active={id:scope.id,site:scope.site,brand:scope.brand,orgId:selected.id,org:selected.name,memberId:user.id,authority:owned,controller:new AbortController()};
+  saveWarning='';pendingDelivery=false;
+  renderMode();dialog.close();void refreshPending();
  };
  el('Personal').onclick=()=>{
   if(!canSwitch())return;
-  active=null;renderMode();dialog.close();
+  active?.controller.abort();active=null;pendingDelivery=false;renderMode();dialog.close();
  };
  el('Logout').onclick=()=>{if(active&&!canSwitch())return;void task(async()=>{
+  active?.controller.abort();
   await api('/api/org/logout',{});
-  active=null;failed=[];user=null;showDetail(null);controls();renderMode();resetInviteOutput();
+  active=null;pendingDelivery=false;user=null;showDetail(null);controls();renderMode();resetInviteOutput();
  },l('조직 계정에서 로그아웃했어요.','Signed out of the organization account.'));};
  el('Ignore').onclick=()=>{invite='';rememberInvite();controls();};
  el('Accept').onclick=()=>void task(async()=>{
@@ -323,42 +329,58 @@ export function attachOrganization({$,document,window,l,closeFileMenu,notice,can
  if(invite||authResult)open();
  else renderMode();
 
- function reportSave(item,saved){
-  if(!active||active.orgId!==item.orgId||active.id!==item.scopeId||active.memberId!==item.memberId)return;
+ function reportSave(assignment,saved){
+  if(active!==assignment)return;
   const copy=saved?l('조직 이력에 검수 완료를 기록했어요.','Inspection completion recorded for the organization.'):
    l('조직에 보내지 못했어요. 완료 기록은 이 기기에 남아 있어요.','Could not send to the organization. The completion remains on this device.');
   saveWarning=saved?'':copy;renderMode();
   notice(copy,saved?'info':'warning');
   if(dialog.open)status(copy,saved?'info':'error');
  }
- async function send(item){
+ async function refreshPending(assignment=active){
+  if(!assignment||assignment!==active||!authority())return;
   try{
-   if(user?.id!==item.memberId)throw Error('organization-actor-expired');
-   await api(orgPath(item.orgId)+'/history',{scopeId:item.scopeId,eventId:item.eventId,actorId:item.memberId,log:item.log});
-   failed=failed.filter(x=>x!==item);reportSave(item,true);
-  }catch(error){
-   // Never redirect an organization write to a personal cloud account.
-   if((user?.id===item.memberId||active?.memberId===item.memberId)&&!failed.includes(item))failed=[...failed.slice(-19),item];
-   if(error.status===401&&user?.id===item.memberId){user=null;showDetail(null);controls();}
-   reportSave(item,false);
-  }
+   const entry=await delivery.next(assignment.authority,true);
+   if(assignment===active){pendingDelivery=!!entry;renderMode();}
+  }catch{/* Retry stays available after a known failure. */}
  }
- el('Retry').onclick=()=>{
-  const items=retries();
-  if(items.length)void task(async()=>{
-   for(const item of items)await send(item);
-   if(failed.some(item=>items.includes(item)))throw Error('organization-retry');
-  },l('조직 이력에 검수 완료를 기록했어요.','Inspection completion recorded for the organization.'));
- };
- return {complete(makeLog,revision){
-  if(!active)return false;
-  const org=active;
+ async function flush(manual=false){
+  const assignment=active;
+  const permitted=()=>assignment===active&&authority()&&!assignment.controller.signal.aborted;
+  if(!assignment||!permitted())return;
+  if(assignment.sending){if(!manual)assignment.wake=true;return;}
+  assignment.sending=true;
+  let sent=false;
   try{
-   const value=makeLog();
-   const log={workflow:value.workflow,at:value.at,outcome:value.outcome,scanCount:value.scanCount};
-   const eventId=typeof revision==='string'&&/^[a-f0-9-]{36}$/i.test(revision)?revision:window.crypto.randomUUID();
-   void send({orgId:org.orgId,scopeId:org.id,memberId:org.memberId,eventId,log});
-  }catch{reportSave({orgId:org.orgId,scopeId:org.id,memberId:org.memberId},false);}
-  return true;
+   while(permitted()){
+    const entry=await delivery.next(assignment.authority,manual);
+    if(!entry||!permitted())break;
+    const eventId=entry.owner.revision;
+    const result=await api(orgPath(assignment.orgId)+'/history',{
+     scopeId:assignment.id,eventId,actorId:assignment.memberId,log:JSON.parse(entry.text),
+    },assignment.controller.signal);
+    if(result?.eventId!==eventId)throw Error('organization-acknowledgment');
+    await delivery.acknowledge(entry);
+    sent=true;
+    reportSave(assignment,true);
+   }
+  }catch(error){
+   if(active===assignment){
+    pendingDelivery=true;
+    if(error.status===401&&user?.id===assignment.memberId){assignment.controller.abort();user=null;showDetail(null);controls();}
+    reportSave(assignment,false);
+   }
+   if(manual)throw error;
+  }finally{
+   assignment.sending=false;
+   void refreshPending(assignment);
+   if(assignment.wake&&permitted()){assignment.wake=false;void flush();}
+  }
+  return sent;
+ }
+ el('Retry').onclick=()=>void task(()=>flush(true),sent=>sent?l('조직 이력에 검수 완료를 기록했어요.','Inspection completion recorded for the organization.'):'');
+ return {inOrganization:()=>!!active,authority,flush:()=>void flush(),pausedNotice(){
+  const assignment=active;
+  return ()=>reportSave(assignment,false);
  }};
 }

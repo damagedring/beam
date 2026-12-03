@@ -10,7 +10,8 @@ test('closing the Google sign-in tab leaves the Beam tab able to sync',async({co
  const saved=[],popups=[];
  const routeApi=createDriveSessionRouter({origin,clientId:'123-example.apps.googleusercontent.com',clientSecret:'fake-secret',
   stateSecret:Buffer.alloc(32,42).toString('base64url'),
-  request:async()=>Response.json({access_token:'server-only',token_type:'Bearer',expires_in:900,scope:'https://www.googleapis.com/auth/drive.file'}),
+  request:async url=>new URL(url).pathname.endsWith('/about')?Response.json({user:{permissionId:'test-account'}}):
+   Response.json({access_token:'server-only',token_type:'Bearer',expires_in:900,scope:'https://www.googleapis.com/auth/drive.file'}),
   writerFor:()=>async ({packet})=>{if(packet)saved.push(packet);return {id:saved.length?'DEMO-FILE':null,appended:!!packet};}});
  page.on('popup',popup=>popups.push(popup));
  await context.route('https://accounts.google.com/**',async r=>{

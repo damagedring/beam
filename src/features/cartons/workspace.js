@@ -15,7 +15,7 @@ import { productIdentityMarkup } from '../../components/product-identity/view.js
 import { scannedProductLabel } from '../../domain/product-identity.js';
 import { catalogCasePacks, cartonSearch, codeKey, matchCartonScan, cartonCaseOptions, cartonCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
 
-export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,onCompleted}){
+export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
  const work=createCartonWork(),combinedStatus=new Map();
  const drafts=createOutboundDrafts(workspaceId,{
@@ -92,7 +92,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  };
  $('clearCompletionsLauncher').addEventListener('click',()=>{$('clearCompletionsStatus').textContent='';});
  const persistence=createCartonCompletionController({
-  completions,referenceIdentity,workspaceId,work,drafts,l,onCompleted,
+  completions,referenceIdentity,workspaceId,work,drafts,l,delivery,
   matchesSelection:s=>matchesSelection(s),warn:value=>warn(value),
   onSummaries:()=>receiptPicker.refreshCompletionMarks(),onChange:()=>render(),
   onRun(kind,source,run){

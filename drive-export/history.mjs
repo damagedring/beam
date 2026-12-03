@@ -2,7 +2,7 @@ import {draftByteLimit,isDriveId,isNonce,validInspectionLog} from './core.mjs';
 
 const base='https://www.googleapis.com',api='/drive/v3/files',upload='/upload'+api;
 const format='beam-inspection-history',tag='beamHistory',marker='v1',writerTag='beamWriter';
-const fields='id,name,parents,appProperties,mimeType,trashed,size,capabilities(canEdit)';
+const fields='id,name,parents,appProperties,mimeType,trashed,size,version,headRevisionId,capabilities(canEdit)';
 const maxInspections=50_000;
 export const defaultHistoryName='Beam-inspection-history.json';
 
@@ -50,7 +50,20 @@ export function historyName(value) {
  return stem+'.json';
 }
 
-export function createHistoryWriter({request=globalThis.fetch,storage=globalThis.localStorage,locks=globalThis.navigator?.locks,random=()=>crypto.randomUUID().replaceAll('-','')}={}){
+export async function verifyHistoryTarget({accessToken,folder,name,request=globalThis.fetch,signal}){
+ if(historyName(name)!==name||typeof accessToken!=='string'||!/^[\x21-\x7e]+$/.test(accessToken))throw Error('invalid-history-target');
+ const response=await request(base+'/drive/v3/about?fields=user(permissionId)',{
+  headers:{Authorization:'Bearer '+accessToken},cache:'no-store',credentials:'omit',mode:'cors',redirect:'error',referrerPolicy:'no-referrer',signal,
+ });
+ if(response.status===401)throw Error('expired');
+ if(!response.ok)throw Error('drive-unavailable');
+ const account=(await response.json()).user?.permissionId;
+ if(!isDriveId(account)||(folder&&(!isDriveId(folder.id)||folder.driveId&&!isDriveId(folder.driveId))))throw Error('invalid-history-target');
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([account,folder?.driveId??null,folder?.id??'root',name])));
+ return Object.freeze({account,key:Array.from(new Uint8Array(digest),number=>number.toString(16).padStart(2,'0')).join('')});
+}
+
+export function createHistoryWriter({request=globalThis.fetch,storage=globalThis.localStorage,locks=globalThis.navigator?.locks,random=()=>crypto.randomUUID().replaceAll('-',''),allowFirstCreate=false,replaceHistory}={}){
  return async function syncHistory({accessToken,packet,signal,folder,name}){
   if(!locks?.request||!storage)throw Error('local-lock-unavailable');
   if(historyName(name)!==name||typeof accessToken!=='string'||!/^[\x21-\x7e]+$/.test(accessToken))throw Error('invalid-history-target');
@@ -97,7 +110,7 @@ export function createHistoryWriter({request=globalThis.fetch,storage=globalThis
     storage.setItem(reservedKey,file.id);
     if(!fromReservation&&!folderId)storage.setItem(expectedParentKey,file.parents[0]);
     const size=Number(file.size);
-    if(!/^\d+$/.test(file.size)||size<1||size>draftByteLimit)throw Error('history-size');
+    if(typeof file.size!=='string'||!/^\d+$/.test(file.size)||size<1||size>draftByteLimit)throw Error('history-size');
     const response=await call(api+'/'+file.id,{...params,alt:'media'});
     if(response.status===401)throw Error('expired');
     if(!response.ok)throw Error('drive-unavailable');
@@ -106,7 +119,10 @@ export function createHistoryWriter({request=globalThis.fetch,storage=globalThis
    const recorded=packet&&entries.find(entry=>entry.id===packet.job);
    if(recorded&&JSON.stringify(recorded.log)!==JSON.stringify(packet.log))throw Error('history-conflict');
    if(file&&(!packet||recorded)&&file.name===name)return {id:file.id,appended:false};
+   if(file&&file.name!==name)throw Error('history-conflict');
    if(file&&fromReservation&&!expectedParent)throw Error('history-conflict');
+   if(file&&!replaceHistory)throw Error('history-replacement-unavailable');
+   if(!file&&!allowFirstCreate)throw Error('history-creation-unavailable');
    if(packet&&!recorded){
     if(entries.length>=maxInspections)throw Error('history-size');
     entries.push({id:packet.job,log:packet.log});
@@ -118,11 +134,18 @@ export function createHistoryWriter({request=globalThis.fetch,storage=globalThis
     storage.setItem(reservedKey,reserved);
    }
    const id=file?.id??reserved;
-   const metadata={name,...(file?{}:{id,...(folderId?{parents:[folderId]}:{}),mimeType:'application/json',appProperties:{[tag]:marker,[writerTag]:writer}})};
-   const path=upload+(file?'/'+id:'');
-   const method=file?'PATCH':'POST';
+   const metadata={name,id,...(folderId?{parents:[folderId]}:{}),mimeType:'application/json',appProperties:{[tag]:marker,[writerTag]:writer}};
+   const path=upload,method='POST';
    const body=new TextEncoder().encode(JSON.stringify({format,version:1,inspections:entries}));
    if(body.byteLength>draftByteLimit)throw Error('history-size');
+   // Capability is supplied by a transport that can bind the exact read revision at commit.
+   if(file){
+    const current={id:file.id,parent:file.parents[0],version:file.version,headRevisionId:file.headRevisionId};
+    if(!current.version||!current.headRevisionId)throw Error('history-conflict');
+    const replaced=await replaceHistory({current,body,signal,folder,name,accessToken});
+    if(replaced?.id!==file.id||replaced.parent!==current.parent)throw Error('drive-unavailable');
+    return {id:file.id,appended:true};
+   }
    let response;
    if(body.byteLength<=5_000_000){
     const boundary='beam_'+random();

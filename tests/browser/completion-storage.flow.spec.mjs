@@ -3,6 +3,113 @@ import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 import { chooseCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
 
+test('a deferred carton commit atomically keeps delivery under the original consent', async ({ beam: page }) => {
+  const evidence=await page.evaluate(async()=>{
+    const module=path=>import(new URL(path,document.baseURI));
+    const {createInspectionCompletionStore}=await module('platform/inspection-completions.js');
+    const {createCompletionDeliveryCoordinator}=await module('app/completion-delivery.js');
+    const {createCartonCompletionController}=await module('features/cartons/completion-controller.js');
+    const original={provider:'onedrive',destination:'personal-a/folder',generation:'consent-a'};
+    const newer={provider:'organization',destination:'organization-b/assignment/actor',generation:'consent-b'};
+    const reconnected={...original,generation:'reconnected'};
+    let org=false,visible=true,savedScope,taskEntered,releaseCommit;
+    const entered=new Promise(resolve=>{taskEntered=resolve;});
+    const released=new Promise(resolve=>{releaseCommit=resolve;});
+    const flushed=[];
+    const coordinator=createCompletionDeliveryCoordinator({connections:()=>({
+      drive:{authority:()=>null},oneDrive:{authority:()=>original,flush:()=>flushed.push('A')},
+      organization:{inOrganization:()=>org,authority:()=>newer,flush:()=>flushed.push('B')},
+    }),localWarning:()=>flushed.push('warning')});
+    const actual=createInspectionCompletionStore();
+    const completions={...actual,async commit(scope,record,progress,entries){
+      savedScope=scope;taskEntered();await released;
+      return actual.commit(scope,record,progress,entries);
+    }};
+    const source={};
+    const selection={source,mode:'inventory',group:{id:'LOCATION-A'},box:null,clearGeneration:0};
+    const events=[{id:'scan-a',value:'00123',at:Date.now(),unit:'each'}];
+    const controller=createCartonCompletionController({completions,workspaceId:'workspace-a',delivery:coordinator.cartons,
+      referenceIdentity:{reference:async()=>({referenceId:'reference-a',workbookId:'workbook-a'}),legacyScopes:async()=>[]},
+      work:{completionSnapshot:()=>events,scopeProgress:()=>({covered:1,excess:0,unverified:0}),reference:()=>source,
+        matchesCompletion:()=>true,finish(){}},
+      matchesSelection:()=>visible,onSummaries(){},onRead(){},onRun(){},onChange(){},warn:text=>flushed.push(text),l:(ko,en)=>en,
+    });
+    await controller.verify(selection);
+    const saving=controller.finish(selection,false);
+    await entered;
+    const preCommit=await coordinator.store.next(original);
+    org=true;visible=false;controller.invalidate();
+    releaseCommit();await saving;
+    const pending=await coordinator.store.next(original),local=await actual.readHistorical(savedScope);
+    return {preCommit,localRevision:local?.revision,owner:pending?.owner,log:JSON.parse(pending.text),flushed,
+      wrongOrganization:await coordinator.store.next(newer,true),revokedGeneration:await coordinator.store.next(reconnected),
+      manualSameScope:(await coordinator.store.next(reconnected,true))?.key===pending.key};
+  });
+  expect(evidence).toMatchObject({preCommit:null,flushed:[],wrongOrganization:null,revokedGeneration:null,manualSameScope:true,
+    owner:{workspaceId:'workspace-a',workflow:'inventory',revision:evidence.localRevision},
+    log:{order:'LOCATION-A',scans:[{code:'00123',quantity:1}]} });
+});
+
+test('Returns journal and 21 pending organization receipts survive reload with precise retry scope', async ({ beam: page }) => {
+  const original={provider:'organization',destination:'org-a/assignment-a/actor-a',generation:'original'};
+  const current={...original,generation:'new-consent'};
+  const location={workspaceId:'a',runId:'run-a',receipt:'receipt-a'};
+  const started=await page.evaluate(async({original,location})=>{
+    const {createCompletionDeliveryStore,completionDelivery}=await import(new URL('platform/completion-deliveries.js',document.baseURI));
+    const store=createCompletionDeliveryStore();
+    const at=new Date().toISOString();
+    const owner={workspaceId:location.workspaceId,runId:location.runId,workflow:'return'};
+    const record={receipt:location.receipt,batch:location.runId,at,outcome:'matched',signature:'confirmed-events'};
+    const entries=Array.from({length:21},(_,i)=>completionDelivery(original,
+      {...owner,revision:'10000000-1111-2222-3333-'+String(i).padStart(12,'0')},at,
+      JSON.stringify({workflow:'return',at,outcome:'matched',scanCount:i+1})));
+    const saved=await store.saveReturn(location,record,entries);
+    const replay=await store.saveReturn(location,{...record,at:new Date(Date.now()+1000).toISOString()},entries);
+    return {saved,replay,first:entries[0].owner.revision};
+  },{original,location});
+  expect(started.replay).toEqual(started.saved);
+  await page.reload();
+  const observed=await page.evaluate(async({current,location})=>{
+    const {createCompletionDeliveryStore}=await import(new URL('platform/completion-deliveries.js',document.baseURI));
+    const store=createCompletionDeliveryStore();
+    const recovered=await store.recoverReturn(location,()=>'confirmed-events');
+    const differentEvidence=await store.recoverReturn(location,()=>'changed-events');
+    const auto=await store.next(current),unrelated=await store.next({...current,destination:'org-a/assignment-b/actor-a'},true);
+    const revisions=[];
+    let entry;
+    while((entry=await store.next(current,true))){
+      revisions.push(entry.owner.revision);
+      await store.acknowledge(entry);
+      await store.acknowledge(entry);
+    }
+    return {recovered,differentEvidence,auto,unrelated,revisions};
+  },{current,location});
+  expect(observed).toMatchObject({recovered:{receipt:location.receipt,signature:'confirmed-events',at:started.saved.at},
+    differentEvidence:null,auto:null,unrelated:null});
+  expect(observed.revisions).toHaveLength(21);
+  expect(observed.revisions[0]).toBe(started.first);
+  expect(new Set(observed.revisions).size).toBe(21);
+});
+
+test('a full delivery queue applies backpressure and cannot evict an admitted receipt',async({beam:page})=>{
+  const result=await page.evaluate(async()=>{
+    const {createCompletionDeliveryStore,completionDelivery}=await import(new URL('platform/completion-deliveries.js',document.baseURI));
+    const store=createCompletionDeliveryStore();
+    const route={provider:'google',destination:'fictional-destination',generation:'consent'};
+    const location={workspaceId:'a',runId:'run-a',receipt:'receipt-a'};
+    const at=new Date().toISOString();
+    const record={receipt:location.receipt,batch:location.runId,at,outcome:'matched',signature:'first'};
+    const entry=i=>completionDelivery(route,{workspaceId:'a',runId:'run-a',workflow:'return',
+      revision:'10000000-1111-2222-3333-'+String(i).padStart(12,'0')},at,'{}');
+    const admitted=await store.saveReturn(location,record,Array.from({length:150},(_,i)=>entry(i)));
+    const rejected=await store.saveReturn(location,{...record,signature:'next'},[entry(150)]);
+    const first=await store.next(route);
+    return {admitted:admitted.enrolled,rejected:rejected.enrolled,oldest:first?.owner.revision,
+      keptLocal:(await store.recoverReturn(location,()=>'next'))?.signature};
+  });
+  expect(result).toEqual({admitted:true,rejected:false,oldest:'10000000-1111-2222-3333-000000000000',keptLocal:'next'});
+});
+
 test('legacy migration, saved summaries, and clear share one IndexedDB transaction boundary', async ({ beam: page }) => {
   const evidence = await page.evaluate(async () => {
     const module = path => import(new URL(path, document.baseURI));

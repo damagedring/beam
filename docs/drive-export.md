@@ -1,6 +1,6 @@
 # Optional Google Drive export and auto-save
 
-Beam's normal GitHub Pages build is local-only and never loads Google libraries or calls Google API endpoints. The manual workflow creates **one new work-only JSON file per explicit user request** in the selected Google account's My Drive root by default, or in one explicitly selected folder when Picker is configured. It doesn't replace a file, request broad Drive/list access, or make a browser download. It's a work snapshot, not a synchronization service. The separate, opt-in auto-save mode writes completed inspection logs during an authorized session. Employer or workspace policy still applies.
+Beam's normal GitHub Pages build is local-only and never loads Google libraries or calls Google API endpoints. The manual workflow creates **one new work-only JSON file per explicit user request** in the selected Google account's My Drive root by default, or in one explicitly selected folder when Picker is configured. It doesn't replace a file, request broad Drive/list access, or make a browser download. It's a work snapshot, not a synchronization service. The separate, opt-in preview captures delivery for newly completed inspections in an authorized session. Automatic file creation and replacement require a verified provider contract. Employer or workspace policy still applies.
 
 ## Deployment prerequisites
 
@@ -65,11 +65,10 @@ Validate actual Google Picker CSP requirements and workflow before production. T
 
 Set `BEAM_DRIVE_AUTOSAVE=1` when building **both** artifacts. In this preview, Settings → Reference Data → Cloud drives → Google Drive offers **Enable auto-sync**, with **Sync now** and the **Auto-sync** toggle available after connection. The previous one-shot work snapshot is not exposed in this mode; local work downloads and the flag-off manual exporter are unchanged.
 
-- The default name and My Drive require no extra inputs. Optionally edit the history filename or, if Picker is configured, select a writable folder (including an invited folder or Shared drive folder). Shared folder selection requires a separate confirmation; the resulting file inherits that folder's sharing rules. No fallback to My Drive, no migration of files from an earlier folder, and no modification of sharing permissions. Pick the folder again when reconnecting. A same-folder filename change applies to the same managed file on the next sync. Filename preferences and opaque writer/reserved file IDs can stay in this browser; OAuth credentials do not.
-- Access granted means the scoped session is connected, not that any data has been transferred. Only newly completed Returns, Outbound or Inventory inspections since connecting enter the queue. Each completion retains its timestamp and enters one tagged JSON file in the chosen folder. It is not a restore file and does not contain RAW, lookup rows, names, addresses or free-text notes. Files from the earlier per-completion pilot are untouched.
-- Auto-sync off queues eligible completions in memory; **Sync now** explicitly sends them. It checks the existing file without creating an empty file when no history is pending. If an upload response is lost, the same completion ID and reserved file ID are used to reconcile a retry. After connecting, **Return to Beam** requests focus on the original Beam tab without disconnecting. If the browser leaves the connector in front, use its tab switcher and leave the connector open. Disconnection, reload or expiry stops the link and discards the unsent queue; regular local inspection records are unaffected. No sync while the app is closed.
-- The preview is single-writer: the browser profile which establishes the history file updates it and uses Web Locks to serialize its tabs. Sharing grants others access to the file under Drive's rules, not simultaneous multi-device writes. In a shared folder use one designated Beam writer, not multiple Google accounts. Wrong-writer, ambiguous discovery, moved or invalid reserved files and the size ceiling stop synchronization rather than overwriting a different file. Never rename or adopt a file solely because its filename matches.
-- Before use with real work, test the selected account, intended folder and access in the deployed origins. Check two completions on the same file ID, a shared writable folder, a read-only rejection, loss of upload acknowledgement, reconnect and the target browsers. Keep the default Pages build off.
+- The default name and My Drive require no extra inputs. An optional filename and Picker-confirmed writable folder define a distinct destination. Reauthorize the same account and destination before manually retrying pending records. Existing file names, parent folders and sharing permissions stay as recorded.
+- The browser records the consent generation and the account/destination fingerprint at Finish. Disconnect, reload and expiry end the session. The exact pending projected completions remain in local IndexedDB. **Sync now** can revisit only history for the reauthorized destination. The queue holds up to 150 entries and 50 MB across configured transports. A failed enrollment is visible and the local completion remains available.
+- The current Drive API transport can check and recognize existing tagged history. New automatic creation and replacement stay pending until verified safety capabilities are available. This applies to both My Drive and selected folders. A matching confirmed event can be acknowledged after readback. A readiness check alone leaves the last confirmed sync time unchanged.
+- The Drive reader bounds bytes while streaming and confirms the metadata length, supported history shape and unique event IDs before interpreting a history. Unknown files, ambiguous lookup and mismatched writer IDs require review. The current separate flag-off manual exporter still creates a work snapshot on explicit request.
 
 ## Import a reference file from Google Drive (Picker-enabled pilot)
 
@@ -77,16 +76,15 @@ When Picker is configured and the scoped Drive session is connected, Reference D
 
 ## Optional hosted session preview
 
-The preview that uses a separate exporter tab remains unchanged. A separate
-same-origin server build lets the Google sign-in tab close after consent while
-the open Beam tab continues sending newly completed inspections. It is a
+The same-origin server build lets the Google sign-in tab close after consent while
+the open Beam tab keeps its connection and captures eligible completions. The
+automatic write holds described above also apply to the hosted transport. It is a
 My Drive-only pilot, not the Picker/Shared Drive build. The history filename is
 `Beam-inspection-history.json`. Server-side tokens are memory-only, use
 `drive.file` only, and expire after at most one hour; there is no refresh token
 or cookie carrying a Google token. No old inspections are sent. Close Beam
-itself and no further inspections can be submitted. Unsynced work is still
-subject to the existing local recovery behavior; do not rely on browser shutdown
-for a pending upload.
+itself and no further inspections can be submitted. Pending delivery remains in the original browser. Session-owned reservations expire
+and verified writes to the same target are serialized for the lifetime of the host.
 
 Build with `BEAM_DRIVE_SESSION=1 npm run build` and serve with
 `node server/index.mjs` behind HTTPS on a single trusted private instance.
@@ -100,4 +98,4 @@ server credentials. Keep the current Drive preview separately until validated.
 Start with a synthetic test account and empty destination. Existing history
 from the old exporter is not adopted or migrated; the same authorized Drive
 folder must not have competing writers. Verify a real consent flow, time expiry,
-and two completions after closing the sign-in tab on target browsers before use.
+and pending completion recovery after closing the sign-in tab on target browsers.

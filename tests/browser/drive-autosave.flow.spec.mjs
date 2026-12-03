@@ -1,14 +1,16 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
-import {chooseCarton, chooseOutboundCarton, enterScan, loadCartons, returnsInspection} from './beam-fixture.mjs';
+import {chooseOutboundCarton, enterScan, loadCartons, returnsInspection} from './beam-fixture.mjs';
 
 const app='https://beam.example.test',drive='https://drive.example.test',api='https://www.googleapis.com/upload/drive/v3/files';
 const fixture = (dir,file)=>readFile(new URL('../../'+dir+'/'+file,import.meta.url));
 
-for(const shared of [false,true])test('inspection sync uses one file in '+(shared?'an explicitly chosen Shared drive folder':'My Drive'),async({page,context})=>{
- const uploads=[],connections=[],errors=[];let saved=null,dropUpdate=true;
+for(const shared of [false,true])test('inspection sync retains pending work and reads one history in '+(shared?'an explicitly chosen Shared drive folder':'My Drive'),async({page,context})=>{
+ const uploads=[],connections=[],errors=[];let saved=null;
  const profile=await fixture('src/features/examples','cry-later-profile.json'), raw=await fixture('src/features/examples','cry-later-demo.xlsx');
  page.on('pageerror',e=>errors.push(e.message));
+ const writer='a'.repeat(32);
+ await context.addInitScript(({drive,writer})=>{if(location.origin===drive)localStorage.setItem('beam.history.writer.v1',writer);},{drive,writer});
  await context.route(app+'/**',async route=>{
   const path=new URL(route.request().url()).pathname;
   const file=path==='/'?'index.html':path.slice(1);
@@ -61,7 +63,7 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
    return result({id:'REFERENCE-RAW',name:'Cry-Later-Demo.xlsx',mimeType,size:String(raw.length),trashed:false,capabilities:{canDownload:true}});
   }
   if(url.pathname.endsWith('/SHARED-FOLDER'))return result({id:'SHARED-FOLDER',mimeType:'application/vnd.google-apps.folder',name:'공유 검수',driveId:'TEAM-DRIVE',trashed:false,capabilities:{canAddChildren:true}});
-  if(url.pathname.endsWith('/about')){expect(shared).toBe(false);return result({user:{permissionId:'ACCOUNT'}});}
+  if(url.pathname.endsWith('/about'))return result({user:{permissionId:'ACCOUNT'}});
   if(url.pathname.endsWith('/root'))return result({},404);
   if(url.pathname.endsWith('/generateIds'))return result({ids:['SYNTHETIC-1']});
   if(url.pathname==='/drive/v3/files'){
@@ -76,7 +78,6 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
   const body=JSON.parse(text.split('Content-Type: application/json\r\n\r\n')[1].split('\r\n--')[0]);
   saved={metadata:{...saved?.metadata,...meta,id:'SYNTHETIC-1',parents:meta.parents??saved?.metadata.parents??['ROOT'],trashed:false,size:String(JSON.stringify(body).length),capabilities:{canEdit:true}},body};
   uploads.push({method,body,origin:req.headers().origin});
-  if(method==='PATCH'&&dropUpdate){dropUpdate=false;return result({},503);}
   return result({id:'SYNTHETIC-1',parents:saved.metadata.parents});
  });
  const settings=async(open=true)=>{
@@ -125,74 +126,81 @@ for(const shared of [false,true])test('inspection sync uses one file in '+(share
  await expect(page.locator('#beamDriveLastSaved')).toBeHidden();
  await page.locator('#dataClose').click();
  await finishReturns();
- await expect.poll(()=>uploads.length).toBe(1);
- await expect(page.locator('#beamDriveResult')).toHaveAttribute('href','https://drive.google.com/open?id=SYNTHETIC-1');
- expect(uploads[0]).toMatchObject({method:'POST',origin:drive,body:{inspections:[{log:{workflow:'return',order:'TEST-1',outcome:'matched',scans:Array(3).fill({code:'0012345678901',quantity:1,unit:'each'})}}]}});
- expect(saved.metadata.name).toBe(shared?'검수 이력.json':'Beam-inspection-history.json');
- expect(saved.metadata.parents).toEqual([shared?'SHARED-FOLDER':'ROOT']);
- expect(JSON.stringify(uploads[0])).not.toContain('Fictional store');
+ await expect(page.locator('#beamDriveExportStatus')).toContainText('안전하게 만들 수 있는지 확인할 때까지');
+ await expect(page.locator('#orderTabs .asn-tab-mark')).toHaveCount(1);
+ expect(uploads).toHaveLength(0);
+ const getPending=()=>page.evaluate(async()=>{
+  const {createIndexedRecoveryStore}=await import(new URL('platform/indexed-recovery.js',document.baseURI));
+  return createIndexedRecoveryStore(undefined,'beam-inspection-completions').transact('readonly',(records,finish)=>{
+   const all=records.getAll();all.onsuccess=()=>finish(all.result.filter(row=>row.kind==='completion-delivery'));
+  });
+ });
+ const [pending]=await getPending();
+ expect(JSON.parse(pending.text)).toMatchObject({workflow:'return',order:'TEST-1',outcome:'matched',
+  scans:Array(3).fill({code:'0012345678901',quantity:1,unit:'each'})});
+ expect(pending.text).not.toContain('Fictional store');
+ const history={format:'beam-inspection-history',version:1,inspections:[
+  {id:pending.owner.revision.replaceAll('-',''),log:JSON.parse(pending.text)},
+ ]};
+ // Emulate a previously committed event whose acknowledgment did not arrive.
+ saved={metadata:{id:'SYNTHETIC-1',name:shared?'검수 이력.json':'Beam-inspection-history.json',
+  appProperties:{beamHistory:'v1',beamWriter:writer},parents:[shared?'SHARED-FOLDER':'ROOT'],
+  mimeType:'application/json',trashed:false,size:String(Buffer.byteLength(JSON.stringify(history))),capabilities:{canEdit:true}},body:history};
  await settings();
+ await page.locator('#beamDriveProceed').click();
+ await expect(page.locator('#beamDriveSyncNote')).toHaveText('동기화 완료');
+ await expect(page.locator('#beamDriveResult')).toHaveAttribute('href','https://drive.google.com/open?id=SYNTHETIC-1');
+ await expect.poll(getPending).toHaveLength(0);
  const timestamp=page.locator('#beamCloudGoogleSync');
  await expect(timestamp).toHaveText(/^마지막 동기화 \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
  const firstSync=await timestamp.getAttribute('datetime');
- expect(firstSync).toBeTruthy();
- await expect(page.locator('#beamDriveLastSaved')).toContainText('마지막 동기화');
  await page.locator('#beamDriveProceed').click();
  await expect(page.locator('#beamDriveSyncNote')).toHaveText('Drive에서 저장된 이력을 확인했어요.');
  await expect(timestamp).toHaveAttribute('datetime',firstSync);
- expect(uploads).toHaveLength(1);
  await page.locator('#beamDriveDismiss').click();
  await page.locator('#dataClose').click();
  await page.locator('#beamHomeBack').click();
  await loadCartons(page,'Outbound');
  await chooseOutboundCarton(page,'OUT-1','BOX-1');
  for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
- expect(uploads).toHaveLength(1);
- await page.locator('#cartonFinish').click();
- await expect.poll(()=>uploads.length).toBe(2);
- expect(uploads[1].body.inspections[1].log).toMatchObject({workflow:'outbound',order:'OUT-1',carton:'BOX-1',outcome:'matched'});
- await settings();
- await expect(page.locator('#beamDriveSyncNote')).toContainText('지금 동기화');
- await page.locator('#beamDriveProceed').click();
- await expect(page.locator('#beamDriveSyncNote')).toHaveText('동기화 완료');
- expect(uploads).toHaveLength(2);
- await page.locator('#beamDriveDismiss').click();
- await page.locator('#dataClose').click();
- await page.locator('#beamHomeBack').click();
- await loadCartons(page,'Inventory');
- await chooseCarton(page,'BOX-1');
- for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
  await page.locator('#cartonFinish').click();
  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
- await expect.poll(()=>uploads.length).toBe(3);
- expect(uploads[2].body.inspections[2].log).toMatchObject({workflow:'inventory',carton:'BOX-1',outcome:'matched'});
  await settings();
+ await expect(page.locator('#beamDriveSyncNote')).toContainText('갱신할 수 없어');
+ await expect.poll(getPending).toHaveLength(1);
+ expect(saved.body).toEqual(history);
+ expect(uploads).toHaveLength(0);
  await page.locator('#beamDriveAutosave').click();
  await expect(page.locator('#beamDriveAutosave')).toHaveAttribute('aria-checked','false');
- await expect(page.locator('#beamDriveAutosaveState')).toHaveText('OFF');
- await expect(page.locator('#beamDriveSetupStatus')).toHaveText('접근 허용 완료');
  await expect(page.locator('#beamDriveTarget')).toHaveText((shared?'공유 검수':'내 드라이브')+' / '+(shared?'검수 이력.json':'Beam-inspection-history.json'));
- await expect(page.locator('#beamDriveHistoryLink')).toHaveAttribute('href','https://drive.google.com/open?id=SYNTHETIC-1');
- expect(uploads.map(x=>x.method)).toEqual(['POST','PATCH','PATCH']);
  if(!shared){
   await page.locator('#beamDriveDismiss').click();
   await page.locator('#beamDriveImport').click();
   await expect(popup.locator('#import-reference')).toBeVisible();
   await popup.locator('#import-reference').click();
   await page.getByRole('dialog',{name:'프로필 가져오기'}).getByRole('button',{name:'불러오기',exact:true}).click();
-  await expect(page.locator('#beamRawAnnounce')).toHaveText(/기준 데이터 연결 완료|이전 기준 데이터를 사용해요/);
-  expect(uploads).toHaveLength(3);
+  await expect(page.locator('#beamRawAnnounce')).toHaveText(/기준 데이터 연결 완료|이전 기준 데이터를 사용해요|반품 유형이 확인되지 않은 오더는 검색에서 제외됐어요/);
+  expect(uploads).toHaveLength(0);
   await settings(false);
   for(const kind of ['profile','raw']){
    const pair=page.locator('[data-reference-kind='+kind+']');
    await expect(pair).toHaveAttribute('data-origin','drive');
    await expect(pair.locator('.reference-origin')).toHaveText('Google Drive');
   }
+  await page.locator('#dataClose').click();
+  if(!await page.locator('#beamQuery').isVisible()){
+   if(!await page.locator('#beamHome').isVisible())await page.locator('#beamHomeBack').click();
+   await page.getByRole('button',{name:/^Returns/}).click();
+  }
+  await enterScan(page.locator('#beamQuery'),'000-0018-718');
+  await expect(page.locator('#barcode')).toBeEnabled();
+  await expect(page.locator('#orderTabs [aria-current=true]')).toHaveCount(1);
+  expect(uploads).toHaveLength(0);
   await settings();
  }
  await page.locator('#beamDriveConnect').click();
  await expect.poll(()=>popup.isClosed()).toBe(true);
- expect(uploads).toHaveLength(3);
+ expect(uploads).toHaveLength(0);
  expect(connections).toEqual([drive]);
  expect(errors).toEqual([]);
 });

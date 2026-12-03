@@ -12,6 +12,6 @@
   "files": [
     "../src/platform/inspection-completion-record.js", "../src/platform/inspection-completions.js",
     "../src/features/cartons/draft-record.js", "../src/features/returns/intake-record.js",
-    "../src/platform/camera-session.js", "../src/platform/camera-decoder.js"
+    "../src/platform/completion-deliveries.js", "../src/platform/camera-session.js", "../src/platform/camera-decoder.js"
   ]
 }

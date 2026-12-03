@@ -55,7 +55,7 @@ export function createOneDriveExporter({settings,PublicClientApplication,redirec
   if(!safeId(folder?.id)||!folder.folder||!cleanLabel(folder.name)||!safeId(folder.parentReference?.driveId)||(config.kind==='work'&&(folder.id!==config.folderId||folder.parentReference.driveId!==config.driveId)))throw Error('destination-unverified');
   if(signal?.aborted||epoch!==previous)throw Error('cancelled');
   const destination=Object.freeze({kind:config.kind,account:account.username,label:config.kind==='work'?config.label+' / '+folder.name:'OneDrive / '+folder.name});
-  record={destination,token,kind:config.kind,driveId:folder.parentReference.driveId,folderId:folder.id,expiresAt:Math.min(Number(auth.expiresOn),now()+3_600_000)};
+  record={destination,token,kind:config.kind,accountId:account.homeAccountId,driveId:folder.parentReference.driveId,folderId:folder.id,expiresAt:Math.min(Number(auth.expiresOn),now()+3_600_000)};
   return destination;
  }
  async function saveConfirmed({destination,workText,signal}){
@@ -78,6 +78,15 @@ export function createOneDriveExporter({settings,PublicClientApplication,redirec
   if(!record||destination!==record.destination||!Number.isFinite(record.expiresAt)||record.expiresAt<=now())throw Error('expired');
   return record.expiresAt-now();
  }
+ async function syncIdentity(destination){
+  verifySync(destination);
+  const {accountId,driveId,folderId,kind}=record;
+  if(!safeId(accountId))throw Error('unexpected-account');
+  const scope=JSON.stringify([kind,config.clientId,config.tenant,accountId,driveId,folderId]);
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(scope));
+  verifySync(destination);
+  return Array.from(new Uint8Array(digest),number=>number.toString(16).padStart(2,'0')).join('');
+ }
  async function syncConfirmed({destination,job,text,signal}){
   verifySync(destination);
   if(syncing||signal?.aborted)throw Error('history-unavailable');
@@ -85,5 +94,5 @@ export function createOneDriveExporter({settings,PublicClientApplication,redirec
   try{const {token,kind,driveId,folderId}=record;return await (history||createOneDriveHistory({request}))({token,kind,driveId,folderId,job,text,signal});}
   finally{syncing=false;}
  }
- return Object.freeze({initialize,chooseDestination,saveConfirmed,verifySync,syncConfirmed,cancel});
+ return Object.freeze({initialize,chooseDestination,saveConfirmed,verifySync,syncIdentity,syncConfirmed,cancel});
 }

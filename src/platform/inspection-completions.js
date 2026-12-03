@@ -1,6 +1,7 @@
 // @ts-check
 
 import { createIndexedRecoveryStore } from './indexed-recovery.js';
+import { completionDatabase, expiredReturnJournal, isDeliveryState, writeCompletionDeliveries } from './completion-deliveries.js';
 import { completionRetentionMs, completionSummary, decodeInspectionCompletion, defaultInspectionWorkspace, encodeInspectionCompletion, isCompletionSummary, savedInventoryMethod } from './inspection-completion-record.js';
 
 export { completionRetentionMs };
@@ -48,7 +49,7 @@ const apply = (request, accept) => { request.onsuccess = () => accept(request.re
  * @returns {InspectionCompletionRepository & {read(key: string): Promise<unknown>}}
  */
 export function createInspectionCompletionStore({
-  store = /** @type {CompletionStorage} */ (createIndexedRecoveryStore(undefined, 'beam-inspection-completions')),
+  store = /** @type {CompletionStorage} */ (createIndexedRecoveryStore(undefined, completionDatabase)),
   now = Date.now,
   newId = () => crypto.randomUUID(),
   keyRange = (lower, upper) => IDBKeyRange.bound(lower, upper),
@@ -279,8 +280,8 @@ export function createInspectionCompletionStore({
     });
   }
 
-  /** @param {InspectionScope} scope @param {InspectionCompletion} completion @param {InspectionProgress} progress @returns {ReturnType<InspectionCompletionRepository['commit']>} */
-  function commit(scope, completion, progress) {
+  /** @param {InspectionScope} scope @param {InspectionCompletion} completion @param {InspectionProgress} progress @param {import('./completion-deliveries.js').DeliveryEntry[]} [deliveries] @returns {ReturnType<InspectionCompletionRepository['commit']>} */
+  function commit(scope, completion, progress, deliveries=[]) {
     return store.transact('readwrite', (records, finish) => {
       const expired = expirationCheck();
       apply(records.get(runKey(scope)), current => {
@@ -294,7 +295,7 @@ export function createInspectionCompletionStore({
             if (scope.workflow === 'outbound') {
               writeDraftReceipts(records, scope, completion.drafts || []);
             }
-            finish('saved');
+            writeCompletionDeliveries(records,deliveries,enrolled=>finish(enrolled?'saved':'saved-without-delivery'));
           }, scope.groupId);
         });
       });
@@ -375,7 +376,10 @@ export function createInspectionCompletionStore({
     resume, startNewRun, legacyKeys, inspect, summaries, readHistorical, commit, outboundDraftDisposition,
     associateFinishedDrafts, acknowledgeDraftCleanup,
     read: key => store.readCurrent(key, expirationCheck()),
-    prune: () => store.prune(expirationCheck()),
-    clear: () => store.prune(entry => entry.kind !== 'draft-receipt'),
+    prune: () => {
+      const expired=expirationCheck(),at=now();
+      return store.prune(entry=>expiredReturnJournal(entry,at)||expired(entry));
+    },
+    clear: () => store.prune(entry => entry.kind !== 'draft-receipt' && !isDeliveryState(entry)),
   };
 }

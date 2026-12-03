@@ -3,7 +3,7 @@ import { projectCartonCompletion } from './model.js';
 
 export function createCartonCompletionController({
  completions, referenceIdentity, workspaceId, work, drafts, matchesSelection,
- onSummaries, onRun, onRead, onChange, warn, l, onCompleted=()=>{},
+ onSummaries, onRun, onRead, onChange, warn, l, delivery,
 }){
  let statusCheck=null, statusSave=null, loadedStatus=null;
  let savedBySource=new WeakMap(),runsBySource=new WeakMap(),clearGeneration=0;
@@ -103,6 +103,7 @@ export function createCartonCompletionController({
   const events=work.completionSnapshot(s.mode,s.group,s.box);
   const progress=work.scopeProgress(s.mode,s.group,s.box);
   const completion={id:'completion:'+events.at(-1)?.id,revision:crypto.randomUUID(),completedAt:new Date().toISOString(),outcome:hasDifference?'difference':'matched',events};
+  const {routes,onLocalOnly}=delivery?.capture()??{routes:[]};
   statusSave=s;onChange();
   try{
    let scope=loadedStatus&&matchesSelection(loadedStatus.selection)?loadedStatus.scope:null;
@@ -119,9 +120,19 @@ export function createCartonCompletionController({
     if(!work.matchesCompletion(s.mode,s.group,s.box,events))return;
     completion.drafts=drafts.finishCheckpoints(s.group,s.box);
    }
-   const committed=await completions.commit(scope,completion,progress);
-   if(committed==='saved'){
-    onCompleted(scope,completion);
+   let entries,deliveryUnavailable=false;
+   try{entries=routes.length?delivery.prepare(routes,scope,completion):undefined;}
+   catch{deliveryUnavailable=true;}
+   let committed;
+   try{committed=await completions.commit(scope,completion,progress,entries);}
+   catch(error){
+    if(!entries?.length||error.name!=='QuotaExceededError')throw error;
+    deliveryUnavailable=true;
+    committed=await completions.commit(scope,completion,progress);
+   }
+   if(committed==='saved'||committed==='saved-without-delivery'){
+    if(routes.length)delivery.queued(committed==='saved'&&!deliveryUnavailable,routes);
+    else onLocalOnly?.();
     if(s.mode==='outbound')drafts.finishCommitted(s.group,s.box,completion.drafts);
     if(s.clearGeneration===clearGeneration&&s.source===work.reference(s.mode)&&runsBySource.get(s.source)?.generation===scope.generation){
      if(work.matchesCompletion(s.mode,s.group,s.box,events)){

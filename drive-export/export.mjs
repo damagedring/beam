@@ -1,4 +1,4 @@
-import {createHistoryWriter,defaultHistoryName,historyName} from './history.mjs';
+import {createHistoryWriter,defaultHistoryName,historyName,verifyHistoryTarget} from './history.mjs';
 import {createDriveAutosave} from './autosave.mjs';
 import {scope,ready,handoff,payload,complete,failed,uncertain,cancel,isNonce,pinnedOrigin,validMessage,decodeWorkPacket,createDriveWorkFile,verifyDriveFolder,readDriveReference} from './core.mjs';
 
@@ -55,20 +55,27 @@ async function onToken(response){
   autoTimer=setTimeout(()=>auto.end('expired'),Math.min(Number(response.expires_in)*1000,3_600_000));
   status.textContent='접근 허용 완료';
   if(folderFlow){folderToken=response.access_token;void chooseFolder();return;}
-  activateSync(null);return;
+  void activateSync(null,response.access_token);return;
  }
  if(connectOnly){finish('beam-drive/connected','접근 허용 완료. 아직 동기화하지 않았어요.');return;}
  if(folderFlow){folderToken=response.access_token;void chooseFolder();return;}
  void upload(response.access_token,null);
 }
-function activateSync(destination){
+async function activateSync(destination,accessToken){
+ const check=new AbortController();controller=check;writeFolder.disabled=true;
+ let identity;
+ try{
+  identity=await verifyHistoryTarget({accessToken,folder:destination,name:chosenName,
+   signal:AbortSignal.any([check.signal,AbortSignal.timeout(12_000)])});
+ }catch{if(!ended)fail('동기화할 Google 계정과 저장 위치를 확인하지 못했어요.');return;}
+ if(ended)return;
  auto.select({folder:destination,name:chosenName});
  folderConfirmation.hidden=true;historyOptions.hidden=true;destinations.hidden=true;folderToken='';
  status.textContent='자동 동기화 켜짐 · 다음 검수 완료부터 저장돼요.';
  authorize.hidden=true;returnButton.hidden=false;returnHelp.hidden=false;returnButton.focus();
  abortButton.textContent='연결 끊기';
  if(rememberedName!==chosenName)try{localStorage.setItem('beam.history.name.v1',chosenName);}catch{}
- port.postMessage({type:'beam-drive/sync-ready',nonce,name:chosenName,folder:destination?.name??null,referenceImport:!!referenceToken});
+ port.postMessage({type:'beam-drive/sync-ready',nonce,name:chosenName,folder:destination?.name??null,destination:identity.key,referenceImport:!!referenceToken});
 }
 async function upload(accessToken,destination){
  if(ended||uploading)return;
@@ -116,7 +123,7 @@ async function onPicked(response,p){
   writeFolder.textContent=auto?'이 폴더에서 동기화 켜기':'이 폴더에 저장';writeFolder.focus();
  }catch{fail('이 계정으로 선택한 폴더에 파일을 추가할 수 없어요. 폴더 초대 및 저장 권한을 확인하세요. 내 드라이브로 대신 저장하지 않았어요.');}
 }
-writeFolder.onclick=()=>{if(folder&&folderToken&&!ended&&!uploading){if(auto){activateSync(folder);return;}const token=folderToken;folderToken='';void upload(token,folder);}};
+writeFolder.onclick=()=>{if(folder&&folderToken&&!ended&&!uploading){if(auto){void activateSync(folder,folderToken);return;}const token=folderToken;folderToken='';void upload(token,folder);}};
 async function prepareAuthorization(){
  try{
   await waitForScript();if(ended)return;

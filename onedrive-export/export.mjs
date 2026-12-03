@@ -70,15 +70,18 @@ $('authorize').onclick=async ()=>{
   $('confirmation').hidden=false;$('save').disabled=false;$('status').textContent=auto?'접근 허용 완료. 계정과 폴더를 확인해 주세요.':'계정과 폴더를 확인한 다음 저장하세요.';$('save').focus();
  }catch{close('failed','이 계정의 저장 폴더를 확인하지 못했어요. 저장하지 않았어요.');}
 };
-$('save').onclick=()=>{
+$('save').onclick=async()=>{
  if(phase!=='named'||!destination)return;
  if(auto){
   try{
+   $('save').disabled=true;
+   const identity=await api.syncIdentity(destination);
+   if(phase!=='named')return;
    const remaining=api.verifySync(destination);
    clearTimeout(timer);timer=setTimeout(()=>close('expired','접근 허용 시간이 끝났어요.'),remaining);
    phase='synced';$('save').disabled=true;$('cancel').textContent='연결 끊기';
    $('status').textContent='접근 허용 완료 · 자동 동기화 켜짐';
-   port.postMessage({type:prefix+'sync-ready',nonce,label:destination.label});return;
+   port.postMessage({type:prefix+'sync-ready',nonce,label:destination.label,destination:identity});return;
   }catch{close('expired','접근 허용 시간이 끝났어요.');return;}
  }
  phase='requested';$('save').disabled=true;$('status').textContent='Beam에 검수 기록을 요청하는 중…';

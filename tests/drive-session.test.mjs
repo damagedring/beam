@@ -10,6 +10,7 @@ function fixture(){
  const route=createDriveSessionRouter({origin,clientId:'123-example.apps.googleusercontent.com',clientSecret:'test-secret',
   stateSecret:Buffer.alloc(32,22).toString('base64url'),now:()=>time,request:async(url)=>{
    exchanges.push(url);
+   if(new URL(url).pathname.endsWith('/about'))return Response.json({user:{permissionId:'test-account'}});
    return Response.json({access_token:'only-on-server',scope:'https://www.googleapis.com/auth/drive.file',token_type:'Bearer',expires_in:600});
   },writerFor:id=>async ({accessToken,packet})=>{
    assert.equal(id,writer);assert.equal(accessToken,'only-on-server');
@@ -33,7 +34,10 @@ test('Drive sync continues after the auth tab closes; replay is not another writ
  assert.match(callback.headers.getSetCookie()[1],/Secure; HttpOnly; SameSite=Strict/);
  assert.equal((await get('status?flow=another',sessionCookie)).status,200);
  assert.deepEqual(await (await get('status?flow=another',sessionCookie)).json(),{connected:false});
- assert.deepEqual(await (await get('status?flow='+state,sessionCookie)).json(),{connected:true});
+ const status=await (await get('status?flow='+state,sessionCookie)).json();
+ assert.equal(status.connected,true);
+ assert.match(status.destination,/^[a-f0-9]{64}$/);
+ assert.doesNotMatch(status.destination,/test-account/);
  assert.equal((await get('done?drive=connected')).status,200);
  assert.equal(await (await get('close.js')).text(),'window.close();');
  const log={format:'beam-inspection-log',version:1,workflow:'return',order:'test-order',carton:null,at,outcome:'matched',scans:[{code:'demo',quantity:1,at,unit:'each'}]};
@@ -51,30 +55,36 @@ test('Drive sync continues after the auth tab closes; replay is not another writ
  assert.equal((await post('sync',payload,sessionCookie)).status,401);
 });
 
-test('runtime writer capacity belongs to live sessions and retains an in-flight reservation until settled',async()=>{
+test('runtime writer serializes a verified destination across sessions and isolates other destinations',async()=>{
  let now=100,releaseRead,entered;
  const waiting=new Promise(resolve=>{releaseRead=resolve;});
  const started=new Promise(resolve=>{entered=resolve;});
  let count=0;
- const runtime=createRuntimeWriters({now:()=>now,capacity:1,request:async(url)=>{
+ const runtime=createRuntimeWriters({now:()=>now,capacity:2,request:async(url)=>{
   if(new URL(url).pathname.endsWith('/about')){
    if(++count===1){entered();await waiting;}
    return Response.json({user:{permissionId:'test-permission'}});
   }
   return Response.json({files:[]});
  }});
- const scope=(owner,expiresAt=200)=>({owner,expiresAt});
+ const scope=(owner,target='same-target',expiresAt=200)=>({owner,target,expiresAt});
  const run=sync=>sync({accessToken:'owned',signal:new AbortController().signal,name:'History.json'});
  const first=run(runtime(writer,scope('session-1')));
  await started;
  runtime.release('session-1');
- assert.throws(()=>runtime(writer,scope('session-2')),/capacity/);
+ const next=run(runtime(writer,scope('session-2')));
+ await new Promise(setImmediate);
+ assert.equal(count,1);
+ assert.deepEqual(await run(runtime('4'.repeat(32),scope('session-other','other-target'))),{id:null});
+ assert.equal(count,2);
+ assert.throws(()=>runtime(writer,scope('session-extra','third-target')),/capacity/);
  releaseRead();
  assert.deepEqual(await first,{id:null});
+ assert.deepEqual(await next,{id:null});
+ assert.equal(count,3);
  const second=runtime(writer,scope('session-2'));
  assert.throws(()=>runtime('4'.repeat(32),scope('session-2')),/history-writer/);
- assert.deepEqual(await run(second),{id:null});
  now=200;
- assert.deepEqual(await run(runtime(writer,scope('session-3',300))),{id:null});
+ assert.deepEqual(await run(runtime(writer,scope('session-3','third-target',300))),{id:null});
  await assert.rejects(run(second),/expired/);
 });
