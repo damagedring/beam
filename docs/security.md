@@ -9,3 +9,9 @@ Beam’s public site is static. Default runtime policy denies connections and fo
 - **Git:** the [November 2026 Git advisory](https://github.blog/open-source/git/git-security-vulnerabilities-announced-7/) covers build and source-control tools; keep self-managed Git clients and runners patched. The public browser app does not execute Git.
 
 Continue applying browser, operating-system and build-tool updates. This review did not assess corporate workstations or optional integrations in a live tenant.
+
+## Build variants and pending delivery
+
+The default Pages build keeps `connect-src 'none'`. It contains no enabled hosted Drive or organization client. A configured provider exporter uses an isolated HTTPS origin and a message channel bound to the exact window, origin and nonce. Provider access tokens stay in the exporter or the hosted session. A configured hosted Drive build allows its own origin. The organization build allows its own organization API and validates current actor and assignment membership on writes.
+
+Pending delivery records in browser IndexedDB contain only the approved completion projection, exact scope, consent generation and event identity. They can remain after disconnect, but require matching consent to send. Shared browser profiles can access local browser data. Google automatic creation and replacement remain pending while the existing Drive API transport lacks a verified safe write capability. The OneDrive conditional PUT path requires live verification under its configured narrow scopes. The local and synthetic suite covers consent, rejection, idempotent readback and response limits. The [provider guides](drive-export.md) describe the distinct deployment paths.

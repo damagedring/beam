@@ -189,7 +189,7 @@ function watchScanDock(form,space,signal){
   if(height)space.style.setProperty('--scan-dock-height',height+'px');
   const focused=form.contains(document.activeElement);
   const keyboard=focused&&viewport&&viewport.scale===1?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop):0;
-  form.style.setProperty('--scan-keyboard-inset',Math.round(keyboard)+'px');
+  space.style.setProperty('--scan-keyboard-inset',Math.round(keyboard)+'px');
  };
  const observer=new ResizeObserver(resize);
  observer.observe(form);
@@ -203,7 +203,7 @@ function watchScanDock(form,space,signal){
  signal.addEventListener('abort',()=>{
   observer.disconnect();
   cancelAnimationFrame(frame);
-  form.style.removeProperty('--scan-keyboard-inset');
+  space.style.removeProperty('--scan-keyboard-inset');
   space.style.removeProperty('--scan-dock-height');
  },{once:true});
 }

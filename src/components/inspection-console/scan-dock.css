@@ -1,0 +1,23 @@
+/* Reserved flow space tracks the fixed dock and the visible keyboard inset. */
+@media screen {
+ html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection]){
+  --scan-dock-height:56px;--scan-keyboard-inset:0px;--camera-align-space:0px;
+  --scan-dock-reserve:calc(var(--scan-dock-height) + 16px + env(safe-area-inset-bottom) + var(--scan-keyboard-inset));
+ }
+ html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection])::after{
+  content:"";display:block;height:calc(var(--scan-dock-reserve) + var(--camera-align-space,0px));
+ }
+ .inspection-workbench :is(button,summary,a,[tabindex="0"],tbody tr){scroll-margin-block-end:var(--scan-dock-reserve)}
+ html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm).inspection-scan-dock{
+  --inspection-action-radius:var(--beam-radius-pill);--scan-dock-gap:5px;position:fixed;z-index:30;inset:auto auto calc(7px + env(safe-area-inset-bottom) + var(--scan-keyboard-inset,0px)) 50%;transform:translateX(-50%);
+  box-sizing:border-box;width:min(570px,calc(100% - 22px));max-width:none;margin:0;padding:var(--scan-dock-gap);gap:var(--scan-dock-gap);align-items:center;
+  grid-template-columns:minmax(0,1fr) 54px var(--touch-target-size);border-radius:27px;background:var(--console-blend);box-shadow:0 4px 16px var(--console-cast);
+ }
+ html[data-theme] body #cartonInspection #cartonScanForm.inspection-scan-dock{grid-template-columns:minmax(0,1fr) auto auto}
+ #cartonScanForm .carton-scan-modes:not([hidden]){padding-inline:5px;margin:0}
+ #cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr)}
+ html[data-theme] body #cartonInspection .inspection-scan-dock :is(input,button),html[data-theme] body #beamTerminal #scanform :is(input,button){border-radius:var(--beam-radius-pill)!important;min-height:var(--touch-target-size)}
+ html[data-theme] body #beamTerminal #scanform #undo{width:var(--touch-target-size);height:var(--touch-target-size)}
+ html[data-theme] body .inspection-scan-dock :is(input,button):focus-visible{outline:2px solid var(--beam-focus,Highlight)!important;outline-offset:-2px}
+}
+@layer beam-control-geometry{@media screen{#cartonInspection #cartonScanForm :is(#cartonAdd,#cartonUndo,#cartonScanModes button){border-radius:var(--beam-radius-pill)!important}}}

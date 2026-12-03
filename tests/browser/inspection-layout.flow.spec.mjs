@@ -90,3 +90,50 @@ test('all five Cry Later scans remain above the bottom dock in the compact deskt
  const reset=page.locator('#reset');await expect(reset).toBeInViewport();
  expect((await reset.boundingBox()).y+(await reset.boundingBox()).height).toBeLessThan((await dock.boundingBox()).y);
 });
+
+test('Outbound recent status cells clear the fixed dock after ordinary scrolling in either theme',async({beam:page})=>{
+ await loadCartons(page,'Outbound');
+ await chooseOutboundCarton(page,'OUT-1','BOX-1');
+ const scanner=page.locator('#cartonScan');
+ for(let scan=0;scan<4;scan++)await enterScan(scanner,'0001234567890');
+ await enterScan(scanner,'fictional-unknown');
+ const ledger=page.locator('#cartonHistory .compact-activity tbody');
+ await expect(ledger.locator('tr')).toHaveCount(5);
+ for(const theme of ['light','dark']){
+  if(theme==='dark')await page.locator('#theme').click();
+  await page.evaluate(()=>window.scrollTo(0,document.scrollingElement.scrollHeight));
+  const cells=ledger.locator('td:is([data-cell-state=excess],[data-cell-state=unknown])');
+  await expect(cells).toHaveCount(2);
+  for(const cell of await cells.all()){
+   await expect(cell).toBeInViewport({ratio:.9});
+   expect(await cell.evaluate(el=>{
+    const rect=el.getBoundingClientRect(),dock=document.getElementById('cartonScanForm').getBoundingClientRect();
+    return rect.bottom<=dock.top&&el.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+   })).toBe(true);
+  }
+ }
+});
+
+for(const workflow of ['Returns','Outbound']){
+ test(workflow+' reserves the dock and emulated keyboard inset in the active scroll surface',async({beam:page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const returns=workflow==='Returns';
+  if(returns)await returnsInspection(page);
+  else{await loadCartons(page,'Outbound');await chooseOutboundCarton(page,'OUT-1','BOX-1');}
+  const scanner=page.locator(returns?'#barcode':'#cartonScan');
+  const crop=page.locator(returns?'#sheetWorkspace':'#cartonWorkspace');
+  const dock=page.locator(returns?'#scanform':'#cartonScanForm');
+  await scanner.focus();
+  const old=await crop.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height));
+  await page.evaluate(()=>{
+   Object.defineProperty(window.visualViewport,'height',{configurable:true,get:()=>520});
+   window.visualViewport.dispatchEvent(new Event('resize'));
+  });
+  const dockBounds=await dock.boundingBox();
+  expect(dockBounds.y+dockBounds.height).toBeCloseTo(513,0);
+  const reserved=await crop.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height));
+  expect(reserved-old).toBeCloseTo(324,0);
+  await scanner.blur();
+  await expect.poll(()=>crop.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height))).toBe(old);
+ });
+}

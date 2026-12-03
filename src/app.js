@@ -12,7 +12,9 @@ import { attachReturnsRecovery } from './app/browser-recovery.js';
 import { attachPrinting } from './app/printing.js';
 import { attachSettingsMenu } from './app/chrome.js';
 import { attachReturnsAllocation } from './features/returns/allocation.js';
-import { activityCellState as classifyActivity, activityMarkup as renderActivityMarkup } from './features/returns/activity-view.js';
+import { activityCellState as classifyActivity } from './features/returns/activity-view.js';
+import { attachReturnsActivityPanel } from './features/returns/activity-panel.js';
+import { attachReturnsDiscrepancy } from './features/returns/discrepancy-view.js';
 import { parseDelimited, identifierValue, quantityValue, excelDateValue, orderDateText } from './import/cell-values.js';
 import { createReferenceRowAdapter, headerKey, headerIndex } from './import/return-reference-rows.js';
 import { suggestExpectedProducts } from './features/returns/reference-suggestions.js';
@@ -93,7 +95,6 @@ function exactLegacyConfirmation(signature,receipt,context){
 }
 
 let uiIndexCache=null,renderReadCache=null,dataJsonCache=null;
-let historyPage=0;
 function customerLookupKey(value){return String(value??'').normalize('NFC').trim().replace(/\s+/gu,' ').toLowerCase();}
 
 function returnChannelFormValues(b2b,b2c){
@@ -233,6 +234,8 @@ const {allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey,
  getState:()=>state, setState:value=>{state=value;}, storeReceiptCandidates,
  tr, uiIndex, workAllowsReceipt:id=>workAllowsReceipt(id), workReceiptGate:()=>workReceiptGate(),
 });
+const closeDiscrepancyPreview=attachReturnsDiscrepancy({element:$,window,comparison:()=>reconcileView(state.data,state.receipt,state.scans),
+ unverified:wmsUnverifiedEntries,isEnglish:()=>language==='en',tr,esc,uiData});
 const {closeReceiptList, closeStoreList, receiptDisplay, receiptIdentityLabel, renderReceiptList, resetReceiptIndex}=attachReturnsSelection({
  $, document, window, Engine, assignReceipt, audit, changed, customerLookupKey, draw, esc, focusBeamInput,
  isB2C, getLanguage:()=>language, setLastBarcode:value=>{lastBarcode=value;}, looksLikeTracking,
@@ -248,7 +251,7 @@ const {workHasEntries, workReceiptGate, workAllowsReceipt, workContextWarning, w
  $, document, requestAnimationFrame, getState:()=>state, setState:value=>{state=value;},
  getLanguage:()=>language, isImportBusy:()=>dataImportBusy, isB2C, selectedWorkStoreKey, modeAllowsReceipt,
  asnStoreKey, notice, receiptDisplay, rawRows, makeId, closeStoreList, closeReceiptList, resolvedStoreName,
- resetWorkView:()=>{lastBarcode='';orderSearchCache=null;historyPage=0;inspectionView.resetPage();}, changed, draw,
+ resetWorkView:()=>{lastBarcode='';orderSearchCache=null;activity.setPage(0);inspectionView.resetPage();}, changed, draw,
 });
 
 const completionDelivery=createCompletionDeliveryCoordinator({connections:()=>({drive:driveExport,oneDrive:oneDriveExport,organization}),
@@ -275,12 +278,16 @@ const inspectionView=createInspectionView({
 const {drawWorkspaceContext,drawInspectionTotals,drawComparison}=inspectionView;
 const {latestSheetEvent,scanActivityRows,sheetEvents,syncSheetView,undoSheetEvent,legacyScanOutcomes}=createActivityProjection({
  $, Engine, allocationOptions, candidateReceipts, entryOutcome, eventInCurrentMode, excessAllocationSource,
- focusBeamInput, getHistoryPage:()=>historyPage, setHistoryPage:value=>{historyPage=value;}, inspectEntry,
+ focusBeamInput, getHistoryPage:()=>activity.page(), setHistoryPage:value=>activity.setPage(value), inspectEntry,
  resetComparisonPage:()=>inspectionView.resetPage(), getLanguage:()=>language, setLastBarcode:value=>{lastBarcode=value;},
  lastKey, latestScanEvent, matchesReference, matchesStore, mergeProductBrands, receiptDisplay, recentScanEvents,
  reconcileView, getReadCache:()=>renderReadCache, undoScan:event=>returnsScan.undo(event), scanHistoryPage,
  selectedWorkStoreKey, setUI, getState:()=>state, tr, getViewedSheetKey:()=>viewedSheetKey,
  setViewedSheetKey:value=>{viewedSheetKey=value;},
+});
+const activity=attachReturnsActivityPanel({element:$,getState:()=>state,getLanguage:()=>language,tr,esc,beamIcon,units:Engine.units,
+ scanActivityRows,sheetEvents,latestSheetEvent,undoSheetEvent,receiptDisplay,
+ comparison:()=>reconcileView(state.data,state.receipt,state.scans),openUtilityDialog,
 });
 
 
@@ -336,7 +343,7 @@ function draw(scanOnly=false){
   const rows=reconcileView(state.data,state.receipt,state.scans);
   drawInspectionTotals(rows);
   if(!scanOnly)drawOrderWorkspace();
-  drawComparison(rows);syncSheetView();drawLast(rows);drawScanActivity(rows);drawSkuQuest(rows);drawLastScanned(rows);
+  drawComparison(rows);syncSheetView();drawLast(rows);activity.drawRecent(rows);drawSkuQuest(rows);drawLastScanned(rows);
   drawAsnProgress();returnProgressMarkers.update(state.receipt,inspectionOverages(state.data,state.receipt,state.scans));updateConfirmButton();drawReturnMixHint(rows);drawAsnNavigation();
   if(!scanOnly){drawSuggestions();drawTargetLock();updateDataRows();PhoneOrderUI.sync();}
  }finally{renderReadCache=null;}
@@ -492,7 +499,7 @@ const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraft
  openReport:printing.openReport,openDispatch:printing.openDispatch,delivery:completionDelivery.cartons,
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
  showHome:()=>beamShowHome(),notice:showImportNotice,
- renderActivity:entries=>activityMarkup(entries,true),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,unlockAudio:scanAudio.unlock,
+ renderActivity:entries=>activity.markup(entries,true),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,unlockAudio:scanAudio.unlock,
  locationFor:outboundLocation,getProductCatalog:()=>state.data.sku, syncLocation:syncAvailabilitySetting,progressIcon:()=>beamIcon('warning')});
 inspectionInput.bindCartons(cartonWorkspace.input);
 const navigation = createNavigation(document, cartonWorkspace);
@@ -594,16 +601,6 @@ function updateConfirmButton(){
  if($('reportDialog').open)refreshReportDialog();
 }
 
-var discrepancyMode='',discrepancyPinned=false,discrepancyTimer=null,suppressPreviewFocus=false;
-function closeDiscrepancyPreview(returnFocus=false){const target=discrepancyMode+'Details';if(discrepancyTimer)clearTimeout(discrepancyTimer);discrepancyMode='';discrepancyPinned=false;$('discrepancyPopover').classList.toggle('hidden',true);for(const id of ['missingDetails','excessDetails','outsideDetails'])$(id).setAttribute('aria-expanded','false');if(returnFocus){suppressPreviewFocus=true;$(target).focus();suppressPreviewFocus=false;}}
-function showDiscrepancyPreview(mode,pin=false){$('discrepancyPopover').setAttribute('data-mode',mode);if(discrepancyTimer)clearTimeout(discrepancyTimer);discrepancyMode=mode;discrepancyPinned=pin;const button=$(mode+'Details'),rows=mode==='outside'?wmsUnverifiedEntries().map(x=>({name:x.name,brand:x.brand,sku:x.sku,barcode:x.barcode,actual:x.qty,expected:0,status:x.held?'보류':(language==='en'?'Unverified barcode':'미확인 바코드')})):reconcileView(state.data,state.receipt,state.scans).filter(r=>mode==='missing'?r.missing>0:mode==='outside'?r.unregistered&&r.actual>0:!r.unregistered&&r.excess>0);$('discrepancyTitle').textContent=mode==='outside'?(language==='en'?'Unverified barcode':'미확인 바코드'):tr(mode==='missing'?'부족 상품':'초과 상품');$('discrepancyProducts').innerHTML=rows.length?rows.map(r=>'<div class="discrepancy-product"><span>'+productIdentityMarkup(uiData(r.name),r.conflict?null:r.brand)+'</span><b>'+(r.actual-r.expected>0?'+':'')+(r.actual-r.expected)+'</b><small>'+esc([r.sku?'SKU '+r.sku:'',r.barcode?'Barcode '+r.barcode:'',(r.status==='예정 외'?(language==='en'?'Not on this ASN':'현재 ASN에 없음'):tr(r.status))].filter(Boolean).join(' · '))+'</small></div>').join(''):'<div class="discrepancy-empty">'+esc(tr('해당 상품이 없습니다.'))+'</div>';for(const id of ['missingDetails','excessDetails','outsideDetails'])$(id).setAttribute('aria-expanded',String(id===button.id));const panel=$('discrepancyPopover');panel.classList.toggle('hidden',false);const rect=button.getBoundingClientRect?.()||{left:12,bottom:80,top:40},vw=window.innerWidth||800,vh=window.innerHeight||600,width=Math.min(400,vw-24),height=Math.min(panel.offsetHeight||220,340,vh-24);panel.style.left=Math.max(12,Math.min(rect.left,vw-width-12))+'px';panel.style.top=Math.max(12,rect.bottom+8+height<=vh?rect.bottom+8:rect.top-height-8)+'px';}
-function scheduleDiscrepancyClose(){if(discrepancyPinned)return;if(discrepancyTimer)clearTimeout(discrepancyTimer);discrepancyTimer=setTimeout(()=>closeDiscrepancyPreview(),180);}
-for(const mode of ['missing','excess','outside']){const b=$(mode+'Details');b.onmouseenter=()=>{if(!discrepancyPinned)showDiscrepancyPreview(mode);};b.onmouseleave=scheduleDiscrepancyClose;b.onfocus=()=>{if(!suppressPreviewFocus)showDiscrepancyPreview(mode);};b.onclick=()=>{if(discrepancyMode===mode&&discrepancyPinned)closeDiscrepancyPreview();else showDiscrepancyPreview(mode,true);};b.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeDiscrepancyPreview();}};b.onblur=e=>{if(!e.relatedTarget?.closest?.('#discrepancyPopover'))scheduleDiscrepancyClose();};}
-$('discrepancyPopover').onmouseenter=()=>{if(discrepancyTimer)clearTimeout(discrepancyTimer);};$('discrepancyPopover').onmouseleave=scheduleDiscrepancyClose;$('discrepancyPopover').onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeDiscrepancyPreview(true);}};$('discrepancyClose').onclick=()=>closeDiscrepancyPreview(true);window.addEventListener('resize',()=>closeDiscrepancyPreview());
-
-var activityMinimized=false;
-// A sheet is a projection over shared persisted events, never a copy of them.
-
 function activityCellState(e,ledger=false){return classifyActivity(e,ledger,language,tr);}
 
 function syncAvailabilitySetting(){const on=cartonWorkspace.locationMode()??(state.availabilityEnabled===true);$('availabilityToggle').setAttribute('aria-checked',String(on));$('availabilityState').textContent=on?'ON':'OFF';}
@@ -616,34 +613,6 @@ function drawLastScanned(rows){
 
 
 peeks.bindQuest();
-
-function activityMarkup(events,compact=false){
- return renderActivityMarkup(events,compact,{language,historyPage,state,tr,esc,beamIcon,productIdentityMarkup});
-}
-
-function syncActivityVisibility(){
- const collapsed=!!activityMinimized,button=$('activityMinimize');
- $('scanActivityViewport').hidden=collapsed;$('recentActivityBar').hidden=collapsed;
- button.innerHTML=beamIcon(collapsed?'add':'minus');
- button.setAttribute('aria-expanded',String(!collapsed));
- const label=language==='en'?(collapsed?'Restore recent entries':'Minimize recent entries'):(collapsed?'최근 입력 복원':'최근 입력 최소화');
- button.setAttribute('aria-label',label);button.setAttribute('title',label);
-}
-function drawScanActivity(rows){
- syncActivityVisibility();
- $('scanActivity').innerHTML=activityMarkup(scanActivityRows(rows),true);
- $('scanActivityTitle').textContent=language==='en'?'Recent 5':'최근 입력 5건';$('recentActivityRef').textContent=state.receipt?'· '+(receiptDisplay(state.receipt)||state.receipt):'';const pending=sheetEvents(false,'pending'),units=pending.reduce((n,e)=>n+Engine.units(e),0);$('unassignedActivity').hidden=!units;$('unassignedActivity').textContent=(language==='en'?'Store unassigned ':'매장 미배정 ')+units+' EA';const unknownStore=pending.some(e=>!e.holdForStore&&!e.workStoreKey);if(unknownStore)$('unassignedActivity').textContent+=(language==='en'?' · Store unknown included':' · 매장 미지정 포함');
- const action=tr('입력 기록 펼치기');$('activityExpand').setAttribute('aria-label',action);$('activityExpand').setAttribute('title',action);
- if($('activityDialog').open)drawActivityHistory(rows);
-}
-function drawActivityHistory(rows){const scope=$('historyScope').value,total=sheetEvents(true,scope).length;const en=language==='en';$('activityDialogTitle').textContent=scope==='all'?(en?'This work sheet':'이 작업 전체'):scope==='pending'?(en?'Store unassigned entries':'매장 미배정 입력'):(en?'Order entries · ':'오더 입력 · ')+(receiptDisplay(state.receipt)||state.receipt||'—');if(scope==='pending'&&sheetEvents(true,'pending').some(e=>!e.holdForStore&&!e.workStoreKey))$('activityDialogTitle').textContent+=(en?' · Unknown store included':' · 매장 미지정 포함');$('historyScope').options[0].textContent=en?'Selected order':'선택 오더';$('historyScope').options[1].textContent=en?'Store unassigned':'매장 미배정';$('historyScope').options[2].textContent=en?'This work sheet':'이 작업 전체';$('historyScope').previousElementSibling.textContent=en?'History scope':'기록 범위';$('historyPendingUndo').hidden=scope!=='pending';$('historyPendingUndo').disabled=!latestSheetEvent('pending');$('historyPendingUndo').textContent=en?'Undo latest unassigned store input':'매장 미배정 최근 입력 취소';historyPage=Math.min(historyPage,Math.max(0,Math.ceil(total/200)-1));$('historyPager').hidden=total<=200;$('historyPrev').disabled=historyPage===0;$('historyNext').disabled=(historyPage+1)*200>=total;$('historyPageLabel').textContent=(total?(historyPage*200+1)+'–'+Math.min(total,(historyPage+1)*200):'0')+' / '+total;const viewport=$('activityHistoryViewport'),top=viewport.scrollTop||0,follow=(viewport.scrollHeight||0)-(viewport.clientHeight||0)-top<48;$('activityHistory').innerHTML=activityMarkup(scanActivityRows(rows,true));viewport.scrollTop=follow?(viewport.scrollHeight||0):top;}
-$('historyScope').onchange=()=>{historyPage=0;drawActivityHistory(reconcileView(state.data,state.receipt,state.scans));};
-$('historyPendingUndo').onclick=()=>undoSheetEvent('pending');
-$('unassignedActivity').onclick=()=>{$('historyScope').value='pending';historyPage=0;openUtilityDialog('activityDialog','unassignedActivity','activityClose');drawActivityHistory(reconcileView(state.data,state.receipt,state.scans));};
-$('activityMinimize').onclick=()=>{activityMinimized=!activityMinimized;syncActivityVisibility();};
-$('activityExpand').onclick=()=>{$('historyScope').value='all';historyPage=0;openUtilityDialog('activityDialog','activityExpand','activityClose');if(!$('activityDialog').open)return;$('activityExpand').setAttribute('aria-expanded','true');drawActivityHistory(reconcileView(state.data,state.receipt,state.scans));};
-$('activityDialog').onclose=()=>{$('activityExpand').setAttribute('aria-expanded','false');$('activityExpand').focus();};
-
 
 const settingsMenu=attachSettingsMenu({$,document,window});
 function closeFileMenu(returnFocus){settingsMenu.close(returnFocus);}
@@ -694,9 +663,6 @@ peeks.bindOrder();
 $('results').append($('resultPager'));
 $('resultPrev').onclick=()=>{inspectionView.previousPage();draw();$('results').querySelector('.tablewrap').scrollTop=0;};
 $('resultNext').onclick=()=>{inspectionView.nextPage();draw();$('results').querySelector('.tablewrap').scrollTop=0;};
-$('historyPrev').onclick=()=>{historyPage=Math.max(0,historyPage-1);drawActivityHistory(reconcileView(state.data,state.receipt,state.scans));$('activityHistoryViewport').scrollTop=0;};
-$('historyNext').onclick=()=>{historyPage++;drawActivityHistory(reconcileView(state.data,state.receipt,state.scans));$('activityHistoryViewport').scrollTop=0;};
-
 $('orderTabs').onclick=e=>{const tab=e.target.closest?.('[data-order-tab]');if(tab&&!tab.disabled&&tab.dataset.orderTab!==state.receipt)switchOrderTab(tab.dataset.orderTab);};
 $('orderTabs').onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const list=[...$('orderTabs').querySelectorAll('[data-order-tab]:not(:disabled)')],at=list.indexOf(e.target);if(at<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?list.length-1:(at+(e.key==='ArrowRight'?1:-1)+list.length)%list.length;list[n].focus();};
 const referenceImport=attachReferenceImport({

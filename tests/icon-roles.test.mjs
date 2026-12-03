@@ -5,7 +5,7 @@ import {activityCellState} from '../src/features/returns/activity-view.js';
 
 const read=(name)=>readFile(new URL('../dist/'+name,import.meta.url),'utf8');
 test('the functional icon family is local, complete and keeps control semantics',async()=>{
- const [html,js,activity,completion]=await Promise.all(['index.html','app.js','features/returns/activity-view.js','features/returns/completion.js'].map(read));
+ const [html,js,activity,completion,panel]=await Promise.all(['index.html','app.js','features/returns/activity-view.js','features/returns/completion.js','features/returns/activity-panel.js'].map(read));
  const definitions=[...html.matchAll(/<symbol id="beam-glyph-([\w-]+)" viewBox="0 0 24 24">/g)].map(m=>m[1]);
  assert.ok(definitions.length>=24);
  assert.equal(new Set(definitions).size,definitions.length);
@@ -13,7 +13,7 @@ test('the functional icon family is local, complete and keeps control semantics'
  const directRoles=[...html.matchAll(/<use\b[^>]*href="#beam-glyph-([\w-]+)"\/>/g)].map(m=>m[1]);
  assert.ok(directRoles.length>=35);
  for(const role of directRoles)assert.ok(roles.has(role),role);
- for(const role of [...(js+activity+completion).matchAll(/beamIcon\('([\w-]+)'\)/g)].map(m=>m[1]))assert.ok(roles.has(role),role);
+ for(const role of [...(js+activity+completion+panel).matchAll(/beamIcon\('([\w-]+)'\)/g)].map(m=>m[1]))assert.ok(roles.has(role),role);
  const button=(id)=>html.match(new RegExp('<button\\b[^>]*id="'+id+'"[^>]*>[\\s\\S]*?<\\/button>'))?.[0]??'';
  for(const id of ['workSidebarToggle','beamBack','theme','fileMenuButton','beamPrev','beamNext','receiptBarcode','receiptToggle','activeOrderInfo','asnShare','asnPrevious','asnNext','undo','activityMinimize','activityExpand','dataClose','addRaw']){
   assert.match(button(id),/aria-label="[^"]+"/,id);
@@ -25,7 +25,7 @@ test('the functional icon family is local, complete and keeps control semantics'
  assert.match(button('theme'),/beam-glyph-moon.*beam-glyph-sun/);
  assert.match(button('fileMenuButton'),/beam-glyph-header-settings/);
  assert.match(activity,/class="status-symbol.*beamIcon\('warning'\)/);
- assert.match(js,/beamIcon\(collapsed\?'add':'minus'\)/);
+ assert.match(panel,/beamIcon\(minimized\?'add':'minus'\)/);
  assert.match(completion,/role="img" aria-label="'\+label[^\n]+beamIcon\('check'\)/);
 });
 

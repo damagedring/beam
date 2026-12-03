@@ -1,3 +1,5 @@
+import { createMappingPreferences } from './profile-preferences.js';
+import { createMappingDialog } from './dialog.js';
 import { attachProfileShelf } from './profile-shelf.js';
 
 export function createMappingUI({
@@ -11,110 +13,6 @@ export function createMappingUI({
  uiConfirm, download, draw, readRawSource=()=>null,
 }) {
  const KEY='logistics-local-mapping-v1',kinds=['raw','sku','loc','phoneOrders'];
- // Mapping profiles are local operator inputs, not bundled warehouse presets.
- function validateLocationRules(r){
-  if(r===undefined)return {eligibleTypes:[],zoneSeparator:''};
-  if(!r||typeof r!=='object'||!Array.isArray(r.eligibleTypes)||r.eligibleTypes.length>100||
-   r.eligibleTypes.some(v=>typeof v!=='string'||!v.trim()||v.length>128||/[\r\n]/u.test(v))||
-   typeof r.zoneSeparator!=='string'||(r.zoneSeparator&&!/^[-/._:]$/.test(r.zoneSeparator)))throw Error('Invalid location rules');
-  return {eligibleTypes:[...new Set(r.eligibleTypes.map(locationTypeKey))],zoneSeparator:r.zoneSeparator};
- }
- function locationRules(){return db.profiles[db.active]?.locationRules||{eligibleTypes:[],zoneSeparator:''};}
- async function editLocationRules(){
-  if(busy)return;
-  const active=db.active,before=locationRules();
-  try{
-   const value=await modal(t('위치 표시 규칙','Location display rules'),body=>{
-    const typeLabel=node('label',t('피킹에 사용할 위치 유형 (한 줄에 하나)','Eligible picking location types (one per line)'));
-    const input=node('textarea',undefined,{value:before.eligibleTypes.join('\n'),rows:4});typeLabel.append(input);
-    const zoneLabel=node('label',t('Zone 열이 없을 때의 구분자 (선택)','Optional separator if no zone is mapped'));
-    const sep=node('select');for(const v of ['','-','/','.','_',':'])option(sep,v,v||t('사용 안 함','None'));sep.value=before.zoneSeparator;zoneLabel.append(sep);
-    body.append(typeLabel,zoneLabel,node('p',t('지정한 유형만 표시합니다. 비워두면 피킹 위치를 표시하지 않습니다. Zone 열이 연결되어 있으면 그 값을 우선합니다.','Only explicitly selected types are shown. Leave blank to hide picking locations. A mapped zone takes priority.'),{className:'small'}));
-    return ()=>validateLocationRules({eligibleTypes:input.value.split(/\r?\n/u).map(v=>v.trim()).filter(Boolean),zoneSeparator:sep.value});
-   },t('저장','Save'));
-   if(db.active!==active)return;
-   const next=copy(db);next.profiles[active].locationRules=value;persist(next);draw();
-  }catch(e){if(e.name!=='AbortError'){storageNote=e.message;refresh();}}
- }
- function labelPapers(){return db.profiles[db.active]?.labelPapers||[];}
- async function editLabelPapers(){
-  if(busy)return;
-  const active=db.active;
-  try{
-   const papers=await modal(t('라벨 용지','Label paper'),body=>{
-    body.append(node('p',t('A4는 항상 쓸 수 있어요. 라벨지 한 장의 가로·세로를 mm로 등록하세요.','A4 is always available. Add the width and height of one label in mm.'),{className:'small'}));
-    const list=node('div'),add=node('button',t('+ 용지 추가','+ Add paper'),{type:'button'});
-    const append=(paper={})=>{
-     if(list.childElementCount>=12)return;
-     const row=node('div',undefined,{className:'product-label-paper-row'});
-     const field=(caption,config)=>{const holder=node('label',caption),input=node('input',undefined,config);holder.append(input);row.append(holder);return input;};
-     const n=field(t('이름','Name'),{value:paper.name||'',maxLength:48});
-     field(t('가로 mm','Width mm'),{type:'number',min:25,max:500,step:0.1,value:paper.width||''});
-     field(t('세로 mm','Height mm'),{type:'number',min:25,max:500,step:0.1,value:paper.height||''});
-     const del=node('button',t('삭제','Remove'),{type:'button'});del.onclick=()=>{row.remove();add.disabled=false;add.focus();};
-     row.append(del);list.append(row);add.disabled=list.childElementCount>=12;return n;
-    };
-    labelPapers().forEach(append);add.onclick=()=>append()?.focus();body.append(list,add);
-    return ()=>validateLabelPapers([...list.children].map(row=>{const [name,width,height]=row.querySelectorAll('input');return {name:name.value,width:Number(width.value),height:Number(height.value)};}));
-   },t('저장','Save'));
-   if(db.active!==active)return;
-   const next=copy(db);next.profiles[active].labelPapers=papers;persist(next);refresh();
-  }catch(e){if(e.name!=='AbortError'){storageNote=e.message;refresh();}}
- }
- function returnReportProfile(){return validateReturnReportProfile(db.profiles[db.active]?.returnReport);}
- async function editReturnReportProfile(){
-  if(busy)return;
-  const active=db.active,previous=returnReportProfile();
-  try{
-   const value=await modal(t('반품 보고 메시지','Return report message'),body=>{
-    const labels={orderIds:t('내부·외부 주문 ID','Internal and external order IDs'),sku:'SKU',brand:t('브랜드','Brand')};
-    const options=node('div',undefined,{className:'dispatch-profile-options'});
-    const controls=returnReportFields.map(field=>{
-     const label=node('label'),input=node('input',undefined,{type:'checkbox',checked:previous.fields.includes(field)});
-     label.append(input,node('span',labels[field]));options.append(label);return [field,input];
-    });
-    body.append(node('p',t('복사할 보고 메시지에 추가할 항목을 고르세요.','Choose which details to add to the copied message.'),{className:'small'}),options);
-    return ()=>validateReturnReportProfile({fields:controls.filter(([,input])=>input.checked).map(([field])=>field)});
-   },t('저장','Save'));
-   if(db.active!==active)return;
-   const next=copy(db);next.profiles[active].returnReport=value;persist(next);
-  }catch(e){if(e.name!=='AbortError'){storageNote=e.message;refresh();}}
- }
- function dispatchProfile(){return {id:db.active,...validateDispatchProfile(db.profiles[db.active]?.dispatchProfile)};}
- function cartonProfile(workspaceId=defaultInspectionWorkspace){
-  if(workspaceId!==defaultInspectionWorkspace)return {id:db.active,mappings:cartonProfiles.mappings(workspaceId,db.active)};
-  const current=db.profiles[db.active];
-  const legacy=dispatchProfile().mapping;
-  return {id:db.active,mappings:{...(legacy?{outbound:legacy}:{}),...current?.cartonMappings}};
- }
- function saveCartonMapping(active,mode,mapping,workspaceId=defaultInspectionWorkspace){
-  if(db.active!==active||busy)return;
-  if(workspaceId!==defaultInspectionWorkspace){cartonProfiles.save(workspaceId,active,mode,mapping);return;}
-  const next=copy(db),profile=next.profiles[active];
-  profile.cartonMappings=validateCartonMappings({...profile.cartonMappings,[mode]:mapping});
-  if(mode==='outbound')profile.dispatchProfile=validateDispatchProfile({fields:dispatchProfile().fields,mapping:{sheet:mapping.sheet,headers:mapping.headers}});
-  persist(next);
- }
- async function editDispatchProfile(){
-  if(busy)return;
-  const previous=dispatchProfile();
-  try{
-   const value=await modal(t('출고 명세서','Shipment summary'),body=>{
-    const labels={internalId:t('내부 주문 식별자 · 바코드','Internal order ID and barcode'),externalId:t('외부 주문 식별자','External order ID'),
-      totalCartons:t('전체 박스 수','Total cartons'),store:t('도착 매장','Destination store'),
-      country:t('도착 국가','Destination country'),cartonLabels:t('박스 라벨 목록','Carton label list')};
-    const options=node('div',undefined,{className:'dispatch-profile-options'});
-    const controls=new Map(dispatchFields.map(key=>{
-     const label=node('label'),check=node('input',undefined,{type:'checkbox',checked:previous.fields.includes(key)});
-     label.append(check,node('span',labels[key]));options.append(label);return [key,check];
-    }));
-    body.append(options,node('p',t('목적지 열은 출고 기준 파일을 연결할 때 선택하면 이 프로필에 저장돼요.','Destination columns are saved in this profile when you connect the outbound workbook.'),{className:'small'}));
-    return ()=>validateDispatchProfile({fields:[...controls].filter(([,check])=>check.checked).map(([key])=>key),mapping:previous.mapping});
-   },t('저장','Save'));
-   if(db.active!==previous.id)return;
-   const next=copy(db);next.profiles[previous.id].dispatchProfile=value;persist(next);
-  }catch(e){if(e.name!=='AbortError'){storageNote=e.message;refresh();}}
- }
  const copy=x=>JSON.parse(JSON.stringify(x));
  const blank=()=>({version:1,active:'default',profiles:{default:{name:t('기본 프로필','Default profile'),file:{},paste:{}}}});
  const en=()=>isEnglish();
@@ -135,7 +33,7 @@ export function createMappingUI({
   return {reused,confirmKinds};
  }
  let driveProfiles=new Set(),activeWorkbook=null;const pairedOrigins=new WeakMap(),fileOrigins=new WeakMap();
- let db=blank(),storageNote='',busy=false,dialog=null,statusNodes=[],localizers=[],storageAvailable=null,profileImport=null,lastWorkbook=null,notifyProfile=null,lastProfileNotice='';
+ let db=blank(),storageNote='',busy=false,statusNodes=[],localizers=[],storageAvailable=null,profileImport=null,lastWorkbook=null,notifyProfile=null,lastProfileNotice='';
  function rememberFileOrigin(file,origin){if(file&&origin==='drive')fileOrigins.set(file,'drive');}
  function referenceFileOrigin(file){return fileOrigins.get(file)||'device';}
  function setActiveWorkbook(name,origin,isCurrent){activeWorkbook=name?{name,origin,isCurrent}:null;refresh();}
@@ -216,17 +114,14 @@ export function createMappingUI({
   try{return validateStore(parsed);}
   catch{throw Error(profileDiagnostic('PROFILE-FORMAT','이 파일에 유효한 데이터 연결 프로필이 없어요. 작업 백업과 별도인 프로필 JSON을 선택해 주세요.','No valid data connection profile. Select the profile JSON, not a work backup.'));}
  }
- function cancelled(){const e=Error(t('매핑을 취소했습니다. 기존 데이터와 프로필을 유지합니다.','Mapping cancelled. Existing data and profiles retained.'));e.name='AbortError';return e;}
- function modal(title,build,confirmLabel,canChangeProfile=false,profileName=db.profiles[db.active].name){return new Promise((resolve,reject)=>{
-  if(dialog){reject(Error('A mapping dialog is already open'));return;}
-  const focus=document.activeElement,d=node('dialog',undefined,{className:'mapping-dialog'});dialog=d;d.setAttribute('aria-labelledby','mappingDialogTitle');
-  const h=node('h2',title,{id:'mappingDialogTitle'}),note=node('p',t('현재 프로필 ','Current profile ')+profileName),body=node('div'),err=node('p','',{className:'mapping-error'}),actions=node('div',undefined,{className:'mapping-actions'}),cancel=node('button',t('취소','Cancel'),{type:'button'}),ok=node('button',confirmLabel||t('연결 확인','Confirm mapping'),{type:'button',className:'primary'});err.setAttribute('role','alert');
-  d.append(h,note,body,err,actions);actions.append(cancel,ok);let settled=false;
-  if(canChangeProfile){const useAnother=node('button',t('다른 프로필 사용','Use a different profile'),{type:'button'});useAnother.onclick=()=>{const e=cancelled();e.changeProfile=true;done(null,e);};actions.prepend(useAnother);}
-  function done(value,error){if(settled)return;settled=true;d.close();d.remove();dialog=null;if(focus?.isConnected)focus.focus({preventScroll:true});error?reject(error):resolve(value);}
-  let getValue;try{getValue=build(body);}catch(e){dialog=null;d.remove();reject(e);return;}ok.onclick=()=>{try{done(getValue());}catch(e){err.textContent=e.message;if(notifyProfile){err.classList.add('beam-notice-source');notifyProfile(e.message,'error',false);}}};cancel.onclick=()=>done(null,cancelled());d.addEventListener('cancel',e=>{e.preventDefault();done(null,cancelled());});d.addEventListener('close',()=>{if(!settled)done(null,cancelled());});document.body.append(d);d.showModal();(body.querySelector('select,input,button')||cancel).focus();
- });}
+ const modal=createMappingDialog({document,node,t,getProfileName:()=>db.profiles[db.active].name,getNotify:()=>notifyProfile});
  function option(select,value,label){select.append(node('option',label,{value:String(value)}));}
+ const {validateLocationRules,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,
+  editLocationRules,editLabelPapers,editReturnReportProfile,editDispatchProfile}=createMappingPreferences({
+  getStore:()=>db,isBusy:()=>busy,copy,modal,node,t,option,persist,refresh,draw,onError:message=>{storageNote=message;refresh();},
+  defaultInspectionWorkspace,cartonProfiles,validateCartonMappings,returnReportFields,validateReturnReportProfile,
+  dispatchFields,validateDispatchProfile,validateLabelPapers,locationTypeKey,
+ });
  function colLetter(i){let s='';for(i++;i;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s;}
  function sameConnection(a,b){
   return !!a&&!!b&&MappingCore.comparableHeader(a.sheetName)===MappingCore.comparableHeader(b.sheetName)&&

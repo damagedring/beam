@@ -34,6 +34,8 @@ test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: pag
   await page.evaluate(() => document.fonts.ready);
   await expect(page).toHaveScreenshot('outbound-receipts.png');
   await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
+  await expect(page.locator('.outbound-ticket-dialog')).toBeVisible();
+  await expect(page).toHaveScreenshot('outbound-expanded-receipt.png');
   await page.locator('.outbound-carton').filter({hasText:'BOX-1'}).first().click();
   await enterScan(page.locator('#cartonScan'), '0001234567890');
   await expect(page).toHaveScreenshot('outbound-inspection.png');
@@ -48,8 +50,15 @@ test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: pag
   await expect(page.locator('#cartonMeter')).toHaveCSS('color', await page.locator('#outboundOrderMeter').evaluate(m => getComputedStyle(m).color));
   await expect(page.locator('#cartonProgressMarkers button')).toHaveCount(1);
   await expect(page.locator('#cartonCount')).toContainText('초과 1 + 확인 필요 1');
+  const exposeExcess=async()=>{
+    await page.evaluate(()=>window.scrollTo(0,document.scrollingElement.scrollHeight));
+    await expect(page.locator('#cartonHistory td[data-cell-state=excess]')).toBeInViewport({ratio:.9});
+    await expect(page.locator('#cartonHistory td[data-cell-state=unknown]')).toBeInViewport({ratio:.9});
+  };
+  await exposeExcess();
   await expect(page).toHaveScreenshot('outbound-excess.png');
   await page.locator('#theme').click();
+  await exposeExcess();
   await expect(page).toHaveScreenshot('outbound-excess-dark.png');
 });
 

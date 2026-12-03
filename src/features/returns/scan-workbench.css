@@ -1,8 +1,6 @@
 /* Returns scanner, last-readout, recent activity, and comparison workbench. */
 @layer beam-console {
  @media screen and (forced-colors:none) {
-  :is(#scanActivitySection,#cartonWorkspace[data-mode=outbound] #cartonHistory) .compact-activity tr:has(>[data-cell-state=excess])>td{background:var(--inspection-input-error-fill)!important;color:white!important;box-shadow:none!important}
-  :is(#scanActivitySection,#cartonWorkspace[data-mode=outbound] #cartonHistory) .compact-activity tr:has(>[data-cell-state=excess]) :is(.secondary-code,small,.status-symbol,.excess-move-trigger){color:inherit!important}
   html[data-theme] #sheetWorkspace #beamTerminal :is(#scanbutton,#undo,#activityMinimize,#activityExpand,#reset,#asnPrevious,#asnNext){
    background:var(--term-side)!important;color:var(--console-control-ink,var(--term-ink))!important;
    border:0!important;border-radius:var(--inspection-action-radius,5px)!important;box-shadow:none!important;

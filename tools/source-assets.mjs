@@ -28,6 +28,7 @@ export const workspaceStyles = Object.freeze([
   'styles/work-sidebar.css',
   'components/folder-reel/material.css',
   'styles/role-icons.css',
+  'components/folder-reel/expanded-paper.css',
   'features/returns/folder-preview.css',
   'styles/workspace-notices.css',
   'styles/home.css',
@@ -42,6 +43,7 @@ export const workspaceStyles = Object.freeze([
 ]);
 
 export const consoleStyles = Object.freeze([
+  'components/inspection-console/ledger.css',
   'features/returns/scan-workbench.css',
   'features/returns/ledger-grid.css',
   'features/returns/terminal-surface.css',

@@ -9,28 +9,29 @@
 :is(#productLabelSearchStatus,#productLabelStatus){font-size:.9rem;margin:8px 0 0;overflow-wrap:anywhere}
 #productLabelPreview{max-height:min(46vh,260px);overflow:auto;padding:5px 0}
 .product-label-sample{width:max-content;max-width:100%}
-.product-label-probe{position:fixed;left:-200vw;top:0;visibility:hidden} .product-label-probe .product-label{font-family:var(--font-display)} .product-label-probe .product-label :is(.product-label-name,.product-label-barcode,.product-label-ref b){font-weight:700}
+.product-label-probe{position:fixed;left:-200vw;top:0;visibility:hidden}
+:is(.product-label-probe,.product-label-page){--label-document-font:var(--font-display);--label-document-weight:700}
 .product-label-paper-row{display:grid;grid-template-columns:minmax(90px,2fr) repeat(2,minmax(58px,1fr)) auto;gap:6px;align-items:end;margin-block:10px}
 .product-label-paper-row label{min-width:0;font-size:.83rem}
 .product-label-paper-row input{width:100%;box-sizing:border-box}
 .product-label-dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
-.product-label{display:flex;flex-direction:column;box-sizing:border-box;width:var(--label-w);height:var(--label-h);padding:3mm 4mm;gap:1mm;border:.18mm solid #b4b4b4;color:#000;background:#fff;font:8pt/1.15 var(--font-print);overflow-wrap:anywhere;justify-content:flex-start}
+.product-label{display:flex;flex-direction:column;box-sizing:border-box;width:var(--label-w);height:var(--label-h);padding:3mm 4mm;gap:1mm;border:.18mm solid #b4b4b4;color:#000;background:#fff;font:8pt/1.15 var(--label-document-font,var(--font-print));overflow-wrap:anywhere;justify-content:flex-start}
 .product-label-brand{align-self:flex-start;flex:none;--brand-badge-size:6.5pt;--brand-badge-padding:.28mm 1mm;--brand-badge-border:.16mm solid #777;--brand-badge-bg:#fff}
 .product-label:has(.product-label-brand){row-gap:.7mm}
 .product-label:has(.product-label-store,.product-label-stock){row-gap:.4mm;padding-block:2mm}
-.product-label-name{font-size:var(--label-name-size,13pt);font-weight:850;line-height:1.13;letter-spacing:-.02em;margin-bottom:.7mm}
+.product-label-name{font-size:var(--label-name-size,13pt);font-weight:var(--label-document-weight,850);line-height:1.13;letter-spacing:-.02em;margin-bottom:.7mm}
 .product-label-code svg{display:block;width:min(100%,var(--bars-ideal));height:var(--label-code-height,9mm)}
 .product-label-store{margin-block-start:auto;padding-block-start:.5mm;font-size:var(--label-name-size,13pt);font-weight:700;line-height:1.13}
 .product-label-stock{font-size:9pt;font-weight:700;line-height:1.15}.product-label-stock span{font:600 .8em var(--font-terminal)}
-.product-label-barcode{font-size:8pt;font-weight:750;letter-spacing:.04em}
+.product-label-barcode{font-size:8pt;font-weight:var(--label-document-weight,750);letter-spacing:.04em}
 .product-label-ref{display:grid;grid-template-columns:repeat(var(--label-ref-cols,1),minmax(0,1fr));gap:0 2mm;font-size:6.75pt;line-height:1.18}
-.product-label-ref b{font-weight:730}
+.product-label-ref b{font-weight:var(--label-document-weight,730)}
 #productLabelTrigger{white-space:nowrap}
 @media print{
  #printReport[data-paper="product-label"]{page:beam-product-label;margin:0!important}
  .product-label-page{display:grid;grid-template-columns:repeat(var(--label-cols),var(--label-w));align-content:start;box-sizing:border-box;width:var(--paper-w);padding:var(--paper-inset);break-after:page;break-inside:avoid}
  .product-label-page:last-child{break-after:auto}
- .product-label-page .product-label{font-family:var(--font-display)} .product-label-page .product-label :is(.product-label-name,.product-label-barcode,.product-label-ref b){font-weight:700} .product-label-page .product-label{break-inside:avoid}
+ .product-label-page .product-label{break-inside:avoid}
  .product-label-page[style*="--paper-inset:0mm"] .product-label{border-color:transparent}
 }
 

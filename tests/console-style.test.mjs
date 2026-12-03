@@ -166,7 +166,7 @@ test('Return sheet rail keeps order tools while the ASN list sits next to the pa
 test('the Returns action says finish inspection in both outcomes and requires review for discrepancies',async()=>{
  const src=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
  const dialog=src.slice(src.indexOf('function openDifferenceConfirm('),src.indexOf('function fingerprintReadinessMessage('));
- const button=src.slice(src.indexOf('function updateConfirmButton('),src.indexOf('var discrepancyMode='));
+ const button=src.slice(src.indexOf('function updateConfirmButton('),src.indexOf('function activityCellState('));
  const nodes=new Map(),calls=[],state={currentBatch:'one',receipt:'return-1'};
  const $=id=>{
   if(!nodes.has(id))nodes.set(id,{dataset:{},close(){calls.push('closed')},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}});

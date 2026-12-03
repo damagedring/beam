@@ -1,0 +1,7 @@
+/* Both inspection ledgers use the progress-marker warning for the recorded excess row. */
+@layer beam-console {
+ @media screen and (forced-colors:none) {
+  :is(#scanActivitySection,#cartonWorkspace[data-mode=outbound] #cartonHistory) .compact-activity tr:has(>[data-cell-state=excess])>td{background:var(--inspection-input-error-fill)!important;color:white!important;box-shadow:none!important}
+  :is(#scanActivitySection,#cartonWorkspace[data-mode=outbound] #cartonHistory) .compact-activity tr:has(>[data-cell-state=excess]) :is(.secondary-code,small,.status-symbol,.excess-move-trigger){color:inherit!important}
+ }
+}
