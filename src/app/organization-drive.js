@@ -8,11 +8,23 @@ const retryDelays = [2000, 5000, 15000, 30000];
 const sessionToken = value => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
 const errorCode = (status, reason) => Object.assign(Error(reason), {status});
 
-export function attachOrganizationDrive({$, document, window, l, closeFileMenu, openReference, canRedirect,
+function validDestination({destination, organization, workspace, workerFileId}) {
+  if (destination === null) return workerFileId === null;
+  if (typeof destination !== 'string' || destination.length > 1120) return false;
+  try {
+    const parts = JSON.parse(destination);
+    return Array.isArray(parts) && parts.length === 6 && parts.every(isDriveId) &&
+      parts[0] === organization && parts[1] === workspace && parts[5] === workerFileId &&
+      JSON.stringify(parts) === destination;
+  } catch { return false; }
+}
+
+export function attachOrganizationDrive({$, document, window, l, closeFileMenu, openReference, reconnectMode, reloadReference,
   applyProfile, delivery, notice}) {
   const panel = $('organizationDrive'), launcher = $('beamOrganizationLauncher');
   const connect = $('organizationDriveConnect'), status = $('organizationDriveStatus');
   const disconnect = $('organizationDriveDisconnect'), retry = $('organizationDriveRetry');
+  const reload = $('organizationDriveReload'), guidance = $('organizationDriveReconnectHint');
   const history = attachOrganizationHistory({$, document, l});
   const entry = new URL(window.location.href);
   let organization = entry.searchParams.get('organization');
@@ -46,7 +58,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       expired: l('조직에서 승인한 Google 계정으로 연결하세요.', 'Connect with the Google account approved for this organization.'),
       cancelled: l('Google 연결을 취소했어요.', 'Google connection cancelled.'),
       failed: l('Google 연결을 완료하지 못했어요.', 'Google connection did not finish.'),
-      unsafe: l('현재 작업을 유지했어요. 진행 중인 작업을 마친 후 새 작업 전에 연결하세요.', 'Your work is kept. Connect before starting a new inspection.'),
+      unsafe: l('현재 작업을 유지했어요.', 'Your work is kept.'),
       denied: l('이 계정이나 프로필에 대한 조직 권한을 확인할 수 없어요.', 'Organization access for this account or profile could not be verified.'),
       malformed: l('조직의 기준 프로필을 확인해 주세요.', 'Ask your administrator to check the organization profile.'),
       offline: l('오프라인 · 연결을 다시 확인할 때까지 이력이 대기해요.', 'Offline · publication waits until Beam can reconnect.'),
@@ -56,10 +68,29 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       held: l('공유 드라이브 기록을 확인할 수 없어 이력이 대기 중이에요.', 'History is queued. Shared Drive writes are on hold.'),
       problem: l('검수 이력 연결을 확인해 주세요. 대기 이력은 유지돼요.', 'Check the history connection. Pending inspections are kept.'),
     };
-    const last = lastSuccess && l('마지막 전송 ', 'Last published ') + new Date(lastSuccess).toLocaleTimeString(l('ko-KR', 'en-US'), {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+    const last = authority() && lastSuccess && l('마지막 전송 ', 'Last published ') +
+      new Date(lastSuccess).toLocaleString(l('ko-KR', 'en-US'), {
+        year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+      });
     const text = [states[phase], progress[publication], last].filter(Boolean).join(' · ');
     if (status.textContent !== text) status.textContent = text;
-    connect.hidden = !organization || !['expired', 'cancelled', 'failed', 'unsafe', 'denied'].includes(phase);
+    const needsConnection = organization && ['expired', 'cancelled', 'failed', 'unsafe', 'denied'].includes(phase);
+    const mode = needsConnection ? reconnectMode() : null;
+    const hints = {
+      reference: l('새로고침하면 이 탭에 불러온 기준 자료가 닫혀요. Google Drive에 연결한 뒤 원본 파일을 다시 불러오세요. 완료 기록과 전송 대기 이력은 브라우저에 유지돼요.',
+        'Reloading clears this tab’s loaded reference data. Load the original files again after connecting to Google Drive. Saved completions and queued history stay in this browser.'),
+      carton: l('현재 기준 자료와 스캔을 유지하고 있어요. 진행 중인 검수를 완료한 뒤 기준 데이터를 다시 열어 연결하세요.',
+        'Your scans and reference data are kept in this tab. Finish the open inspection, then reopen Reference Data to reconnect.'),
+      returns: l('현재 반품 작업은 이 탭에 유지돼요. 새로고침 전에 설정에서 전체 작업파일을 저장하고 다운로드를 확인하세요.',
+        'Your Returns work stays in this tab. Before reloading to reconnect, save the full work file from Settings and verify the download.'),
+      busy: l('자료를 불러오는 중이에요. 작업이 끝난 뒤 기준 데이터를 다시 열어 주세요.',
+        'Wait for the current import to finish, then reopen Reference Data.'),
+    };
+    guidance.textContent = hints[mode] ?? '';
+    guidance.hidden = !guidance.textContent;
+    connect.hidden = mode !== 'ready';
+    reload.hidden = mode !== 'reference';
+    reload.disabled = starting;
     connect.querySelector('button').disabled = starting;
     disconnect.hidden = !session;
     retry.hidden = !organization || !(pending || ['denied', 'malformed', 'offline', 'failed'].includes(phase));
@@ -146,8 +177,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       if (signal.aborted) return;
       if (next.organization !== organization || !isDriveId(next.workspace) || !isDriveId(next.profileFileId) ||
           typeof next.name !== 'string' || !sessionToken(next.generation) || typeof next.manager !== 'boolean' ||
-          !(next.destination === null && next.workerFileId === null ||
-            typeof next.destination === 'string' && next.destination.length <= 1120 && isDriveId(next.workerFileId))) throw errorCode(403, 'denied');
+          !validDestination(next)) throw errorCode(403, 'denied');
       attachSession(next);
       sessionVerified = true;
       const active = session;
@@ -167,6 +197,11 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
         if (revision !== Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('')) throw errorCode(422, 'malformed');
         try { applyProfile({identity, text, destination: active.destination, generation: active.generation}, true); }
         catch { throw errorCode(422, 'malformed'); }
+        if (active.destination) {
+          const confirmedAt = await delivery.lastOrganizationAcknowledgement(active.destination).catch(() => null);
+          if (signal.aborted || session !== active) return;
+          lastSuccess = Math.max(lastSuccess ?? 0, confirmedAt ?? 0) || null;
+        }
         linked = true;
         phase = 'linked';
         paint();
@@ -209,7 +244,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     if (draining) return;
     clearTimeout(timer);
     const active = session, route = authority();
-    const sameSession = () => session?.generation === active.generation && session?.destination === active.destination;
+    const sameSession = () => session === active && linked;
     draining = (async () => {
       while (dirty && sameSession() && !document.hidden) {
         dirty = false;
@@ -221,9 +256,10 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
         const result = await ask('publish', {session: active, body: {destination: route.destination, event}});
         if (!sameSession()) return;
         if (result.id !== event.id || result.fileId !== active.workerFileId) throw Error('unverified-acknowledgment');
-        await delivery.acknowledge(entry);
+        const confirmedAt = await delivery.acknowledge(entry, Date.now());
         if (!sameSession()) return;
-        lastSuccess = Date.now(); attempts = 0; dirty = true;
+        lastSuccess = Math.max(lastSuccess ?? 0, confirmedAt ?? 0) || null;
+        attempts = 0; dirty = true;
       }
     })().catch(error => {
       if (!sameSession()) return;
@@ -247,7 +283,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
   connect.onsubmit = async event => {
     event.preventDefault();
     if (starting) return;
-    if (!canRedirect()) {phase = 'unsafe'; paint(); return;}
+    if (reconnectMode() !== 'ready') {phase = 'unsafe'; paint(); return;}
     starting = true; paint();
     request?.abort();
     try {
@@ -259,7 +295,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
           target.searchParams.get('response_type') !== 'code' ||
           target.searchParams.get('scope') !== 'https://www.googleapis.com/auth/drive.file' ||
           !sessionToken(target.searchParams.get('state'))) throw Error('invalid-redirect');
-      if (!canRedirect()) {phase = 'unsafe'; return;}
+      if (reconnectMode() !== 'ready') {phase = 'unsafe'; return;}
       window.location.assign(target.href);
     } catch {
       phase = 'failed';
@@ -267,6 +303,15 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       starting = false; paint();
     }
   };
+  reload.onclick = () => {
+    if (reload.hidden || starting) return;
+    if (reconnectMode() !== 'reference') {phase = 'unsafe'; paint(); return;}
+    const target = new URL(window.location.href);
+    target.searchParams.set('organization', organization);
+    window.history.replaceState(null, '', target);
+    reloadReference();
+  };
+  $('dataDialog').addEventListener('toggle', () => {if ($('dataDialog').open) paint();});
   retry.onclick = () => { attempts = 0; void refresh(); };
   disconnect.onclick = async () => {
     const active = session;

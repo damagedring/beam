@@ -9,6 +9,7 @@ import { attachWorkSidebar } from './app/work-sidebar.js';
 import { attachReferencePanel, createReferenceDataApplier, dataDefinitions } from './app/reference-panel.js';
 import { createInspectionView } from './features/returns/inspection-view.js';
 import { attachReturnsRecovery } from './app/browser-recovery.js';
+import { hasRecoveryRecords } from './features/returns/recovery.js';
 import { attachPrinting } from './app/printing.js';
 import { attachSettingsMenu } from './app/chrome.js';
 import { attachReturnsAllocation } from './features/returns/allocation.js';
@@ -469,8 +470,6 @@ $('backup').onchange=async e=>{
   openRestoredWork();
  }
 };
-
-
 function showImportProgress(){showImportNotice(language==='en'?'Reading reference data…':'기준 자료 읽는 중…');}
 function applyCombinedWorkbook(parsed,source){
  const next={},kept=[];for(const kind of ['raw','sku','loc']){if(parsed[kind]?.length)next[kind]=parsed[kind];else kept.push(dataDefinitions[kind].title+(parsed[kind]?' · 빈 시트':' · 시트 없음'));}
@@ -679,12 +678,9 @@ function runCombinedWorkbook(...args){return referenceImport.runCombinedWorkbook
 MappingUI.init((message,tone,announce=false)=>showImportNotice(message,tone,announce));
 PhoneOrderUI.init({getContext:()=>({data:state.data.raw,raw:state.data.raw,catalog:state.data.sku,batch:state.currentBatch,b2c:isB2C(),receipt:state.receipt,store:JSON.stringify([state.store||'',state.storeSelection||null])}),getRows:rawRows,isEnglish:()=>language==='en',parseDelimited:Engine.parseDelimited,readWorkbook});
 {const button=$('phoneLookupLauncher'),dialog=$('phoneLookupSettings'),open=button.onclick;button.onclick=()=>{closeFileMenu(true);open();};dialog.addEventListener('close',()=>$('fileMenuButton').focus());}
-
-
 $('newWorkTab').onclick=()=>{if(switchWorkTab('',true))notice(language==='en'?'New work sheet opened.':'새 작업 시트를 열었어요.');};
 $('workTabs').onclick=e=>{const b=e.target.closest?.('[data-work-tab]');if(b)switchWorkTab(b.dataset.workTab);};
 syncSearchMode();
-
 /* Separate search state: nothing viewed or typed here is an inspection event. */
 const beam={mode:isB2C()?'b2c':'b2b',query:'',sku:'',picked:'',candidate:'',phase:'search',party:'',nodes:new Map(),motion:null,index:null,lookup:null,composing:false,skuComposing:false};
 const returnIntake=attachReturnIntake({store:createIntakeStore({workspaceId:defaultInspectionWorkspace}),document,isEnglish:()=>language==='en',scope:()=>({raw:state.data.raw,catalog:state.data.sku,profile:MappingUI.cartonProfile().id}),findWaybills:value=>trackingMatches(value,()=>true,true),lookupRows:rawRows,focus:focusBeamInput,refreshLookup:()=>beamRender(),allowed:id=>uiIndex().modeSets.b2c.has(id),isVisible:()=>!$('beamSearch').hidden});
@@ -733,13 +729,11 @@ function beamSaveState(){workSidebar.updateSave();}
 workbenchReady=true;
 
 beamRender();beamShowHome(false);beamSaveState();
-
 function openRestoredWork(){
  beam.mode=isB2C()?'b2c':'b2b';
  if(state.receipt){beamView(false);focusBeamInput('barcode');}
  else beamNewSearch(true);
 }
-
 function finishBrowserRecovery(next,clearLookup=true){
  if(clearLookup)PhoneOrderUI.clear();state=normalizedActiveWork({...next,pending:next.pending||[],store:next.store||'',sources:next.sources||{},audit:next.audit||[]});
  lastBarcode='';dirty=false;draw();setUI('saved','작업 복구 완료',false,false);openRestoredWork();
@@ -753,6 +747,12 @@ const driveExport=attachDriveExport({$, getState:()=>state, beamL, closeFileMenu
 const oneDriveExport=attachOneDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave,delivery:completionDelivery.store,personal:completionDelivery.personal});
 const organization=organizationDriveAvailable?attachOrganizationDrive({$,document,window,l:beamL,closeFileMenu,notice,
  openReference:launcher=>{if(!$('dataDialog').open)openUtilityDialog('dataDialog',launcher,'dataClose');},
- canRedirect:()=>!dataImportBusy&&!MappingUI.isBusy()&&!workHasEntries()&&cartonWorkspace.canLeave()&&
-  !Object.values(state.data).some(rows=>Array.isArray(rows)&&rows.length)&&!state.workSheets?.length,
+ reconnectMode(){
+  const carton=cartonWorkspace.reconnectState();
+  if(dataImportBusy||MappingUI.isBusy()||carton==='busy')return 'busy';
+  if(carton==='carton')return carton;
+  if(workHasEntries()||hasRecoveryRecords(state)||state.workSheets?.length)return 'returns';
+  return Object.values(state.data).some(rows=>Array.isArray(rows)&&rows.length)?'reference':carton;
+ },
+ reloadReference(){dirty=false;window.location.reload();},
  applyProfile:MappingUI.setOrganizationProfile,delivery:completionDelivery.store}):attachOrganization({$,document,window,l:beamL,closeFileMenu,notice,canSwitch:()=>document.body.dataset.beamView==='home',delivery:completionDelivery.store});

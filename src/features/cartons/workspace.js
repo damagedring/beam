@@ -725,7 +725,11 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    back:()=>{if(markers.dismiss())return true;if(loading)return false;back();return true;},
    scan:add,
   },
-  canLeave:()=>!loading&&!drafts.unsaved()&&!work.hasScans()&&!work.reference('outbound')&&!work.reference('inventory'),
+  reconnectState(){
+   if(loading||loadingDemand)return 'busy';
+   if(drafts.unsaved()||work.hasUnfinishedWork())return 'carton';
+   return combinedReference||outboundDemand.length||work.reference('outbound')||work.reference('inventory')?'reference':'ready';
+  },
   connectionContext:()=>['outbound','inventory'].map(kind=>work.reference(kind)),
   applyCombined({file,results,packs,productCatalog,outboundDemand:demand,admission},previous){
    combinedReference={file,packs,productCatalog};

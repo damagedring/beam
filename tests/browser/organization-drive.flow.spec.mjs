@@ -2,9 +2,9 @@ import {test, expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {createOrganizationDriveRouter} from '../../server/organization-drive.mjs';
-import {digest} from '../../server/organization-drive-provider.mjs';
+import {digest, organizationDriveError} from '../../server/organization-drive-provider.mjs';
 import {chooseCarton, chooseOutboundCarton, enterScan, openCartons} from './beam-fixture.mjs';
-import {config, denied, organization, origin, profile, sibling, syntheticProvider, workerA, workerB} from '../fixtures/organization-drive.mjs';
+import {binding, config, denied, organization, origin, profile, sibling, syntheticProvider, workerA, workerB} from '../fixtures/organization-drive.mjs';
 
 const enabled = process.env.BEAM_ORGANIZATION_DRIVE === '1';
 const entry = origin + '/beam/?organization=' + organization;
@@ -34,9 +34,9 @@ const profileDocument = name => {
 };
 
 async function syntheticBrowser(browser, router, actor, cancelFirst = false) {
-  const context = await browser.newContext({serviceWorkers: 'block', viewport: {width: 390, height: 844}});
-  const consents = [], errors = [], outside = [];
-  let cancel = cancelFirst;
+  const context = await browser.newContext({serviceWorkers: 'block', timezoneId: 'UTC', viewport: {width: 390, height: 844}});
+  const consents = [], errors = [], outside = [], requests = [];
+  let currentActor = actor, cancel = cancelFirst;
   const navigate = url => '<!doctype html><meta charset="utf-8"><script>location.replace(' + JSON.stringify(url) + ')</script>';
   await context.route('**/*', async route => {
     const source = route.request(), url = new URL(source.url());
@@ -44,12 +44,13 @@ async function syntheticBrowser(browser, router, actor, cancelFirst = false) {
       consents.push(url.searchParams.get('scope'));
       const callback = new URL(url.searchParams.get('redirect_uri'));
       callback.searchParams.set('state', url.searchParams.get('state'));
-      callback.searchParams.set(cancel ? 'error' : 'code', cancel ? 'access_denied' : actor);
+      callback.searchParams.set(cancel ? 'error' : 'code', cancel ? 'access_denied' : currentActor);
       cancel = false;
       return route.fulfill({contentType: 'text/html', body: navigate(callback.href)});
     }
     if (url.origin !== origin) {outside.push(url.origin); return route.abort();}
     if (url.pathname.startsWith(apiPrefix)) {
+      requests.push(url.pathname.slice(apiPrefix.length));
       const headers = await source.allHeaders(), body = source.postDataBuffer();
       const result = await router(new Request(url, {method: source.method(), headers, ...(body ? {body} : {})}));
       const output = Object.fromEntries(result.headers.entries());
@@ -78,7 +79,7 @@ async function syntheticBrowser(browser, router, actor, cancelFirst = false) {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(entry);
   await expect(page.locator('#dataDialog')).toBeVisible();
-  return {context, page, consents, errors, outside};
+  return {context, page, consents, errors, outside, requests, useActor: actor => {currentActor = actor;}};
 }
 
 async function connect(page) {
@@ -104,7 +105,11 @@ test('organization link connects in the same tab, pins profiles, publishes all w
   test.setTimeout(90_000);
   const version1 = profileDocument('Warehouse Mapping 1'), version2 = profileDocument('Warehouse Mapping 2');
   const fixture = syntheticProvider(version1, [workerA, workerB, denied]);
-  const router = createOrganizationDriveRouter({...config, ...fixture});
+  let failWrites = false;
+  const router = createOrganizationDriveRouter({...config, ...fixture, conditionalReplace(input) {
+    if (failWrites) throw organizationDriveError(503, 'unavailable');
+    return fixture.conditionalReplace(input);
+  }});
 
   const a = await syntheticBrowser(browser, router, workerA.account, true);
   await expect(status(a.page)).toContainText('조직에서 승인한');
@@ -112,6 +117,7 @@ test('organization link connects in the same tab, pins profiles, publishes all w
   await expect(status(a.page)).toHaveText('Google 연결을 취소했어요.');
   await connect(a.page);
   await expect(visibleProfile(a.page)).toHaveText('Warehouse Mapping 1');
+  await expect(status(a.page)).not.toContainText(/마지막 전송|전송 대기 중/);
   expect(a.context.pages()).toHaveLength(1);
   expect(a.consents).toEqual(Array(2).fill('https://www.googleapis.com/auth/drive.file'));
   await expect(a.page.locator('#dataProfileDetails')).toBeHidden();
@@ -130,14 +136,42 @@ test('organization link connects in the same tab, pins profiles, publishes all w
   await expect(a.page.locator('#confirmInspection')).toBeHidden();
   await showReference(a.page);
   await expect(status(a.page)).toContainText('공유 드라이브 기록을 확인할 수 없어');
+  await expect(status(a.page)).not.toContainText('마지막 전송');
   expect(fixture.rows(workerA)).toEqual([]);
   fixture.allowWrites();
+  failWrites = true;
+  await a.page.locator('#organizationDriveRetry').click();
+  await expect(status(a.page)).toContainText('검수 이력 연결을 확인해 주세요');
+  await expect(status(a.page)).not.toContainText('마지막 전송');
+  expect(fixture.rows(workerA)).toEqual([]);
+
+  failWrites = false;
+  await a.page.clock.setFixedTime(new Date('2026-12-03T05:06:07Z'));
   await a.page.reload();
-  await expect(status(a.page)).toContainText('마지막 전송');
+  await expect(status(a.page)).toContainText(/마지막 전송.*2026.*12.*03.*05:06:07/);
   expect(fixture.rows(workerA)).toHaveLength(1);
   expect(fixture.rows(workerA)[0]).toMatchObject({workflow: 'return', work: 'REF-WHOLESALE',
     profile: {fileId: profile.fileId, revision: digest(version1)}});
   expect(fixture.rows(workerA)[0]).not.toHaveProperty('scans');
+  const deliveryBeforeReload = a.requests.filter(route => route === 'publish').length;
+  await a.page.reload();
+  await expect(status(a.page)).toContainText(/마지막 전송.*2026.*12.*03.*05:06:07/);
+  const pending = await a.page.evaluate(async destination => {
+    const {createCompletionDeliveryStore} = await import(new URL('platform/completion-deliveries.js', document.baseURI));
+    return createCompletionDeliveryStore().next({provider: 'organization-drive', destination, generation: ''}, true);
+  }, binding(workerA));
+  expect(pending).toBeNull();
+  expect(a.requests.filter(route => route === 'publish')).toHaveLength(deliveryBeforeReload);
+
+  await a.context.clearCookies();
+  await a.page.reload();
+  await expect(status(a.page)).toContainText('조직에서 승인한');
+  await expect(status(a.page)).not.toContainText('마지막 전송');
+  a.useActor(workerB.account);
+  await connect(a.page);
+  await expect(visibleProfile(a.page)).toHaveText('Warehouse Mapping 2');
+  await expect(status(a.page)).not.toContainText(/마지막 전송|전송 대기 중/);
+  expect(a.requests.filter(route => route === 'publish')).toHaveLength(deliveryBeforeReload);
 
   const b = await syntheticBrowser(browser, router, workerB.account);
   await connect(b.page);
@@ -158,8 +192,9 @@ test('organization link connects in the same tab, pins profiles, publishes all w
   await b.page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await showReference(b.page);
   await expect(status(b.page)).toContainText('조직 권한을 확인할 수 없어요');
-  await b.page.locator('#organizationDriveConnect button').click();
-  await expect(status(b.page)).toContainText('현재 작업을 유지했어요');
+  await expect(b.page.locator('#organizationDriveConnect button')).toBeHidden();
+  await expect(b.page.locator('#organizationDriveReload')).toBeHidden();
+  await expect(b.page.locator('#organizationDriveReconnectHint')).toContainText('현재 기준 자료와 스캔을 유지');
   expect(b.consents).toHaveLength(1);
   fixture.assignments.set(workerB.account, workerAssignment);
   await b.page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -230,4 +265,76 @@ test('organization outbox capacity preserves existing entries and permits the sa
   expect(evidence).toMatchObject({filled: {enrolled: true}, full: {enrolled: false},
     blockedRecovery: null, wrongAccount: null, oldest: 'aaaabbbb-1111-2222-3333-000000000000',
     admitted: {enrolled: true}, recovered: {signature: 'second'}});
+});
+
+test('expired organization connection can reload clean references while unfinished Inventory stays in the tab', async ({browser}) => {
+  test.skip(!enabled, 'Run after building the Shared Drive variant');
+  const fixture = syntheticProvider(profileDocument('Warehouse Mapping'));
+  let now = Date.now();
+  const router = createOrganizationDriveRouter({...config, ...fixture, now: () => now});
+  const {context, page, consents, errors, outside} = await syntheticBrowser(browser, router, workerA.account);
+  const reload = page.locator('#organizationDriveReload');
+  const button = page.locator('#organizationDriveConnect button');
+  const hint = page.locator('#organizationDriveReconnectHint');
+  const loadRaw = async () => {
+    await page.locator('#workbookFile').setInputFiles(files('reference-original.xlsx'));
+    await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+  };
+  const expire = async () => {
+    now += 3_601_000;
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await showReference(page);
+    await expect(status(page)).toContainText('조직에서 승인한');
+  };
+
+  await connect(page);
+  await expect(visibleProfile(page)).toHaveText('Warehouse Mapping');
+  await loadRaw();
+  await expire();
+  await expect(hint).toContainText('이 탭에 불러온 기준 자료가 닫혀요');
+  await expect(page.locator('[data-reference-kind=raw] strong')).toHaveText('reference-original.xlsx');
+  await expect(button).toBeHidden();
+  await reload.click();
+  await expect(button).toBeVisible();
+  await expect(reload).toBeHidden();
+  await expect(page.locator('[data-reference-kind=raw] strong')).toHaveText('불러온 파일 없음');
+  expect(consents).toHaveLength(1);
+  await connect(page);
+  await expect(visibleProfile(page)).toHaveText('Warehouse Mapping');
+  expect(consents).toHaveLength(2);
+
+  await loadRaw();
+  await page.locator('#beamHomeBack').click();
+  await cartons(page, 'Inventory');
+  await chooseCarton(page, 'LOC-1');
+  await enterScan(page.locator('#cartonScan'), '0001234567890');
+  await expect(page.locator('#cartonCount')).toContainText('1 / 5');
+  await expire();
+  await expect(button).toBeHidden();
+  await expect(reload).toBeHidden();
+  await expect(hint).toContainText('현재 기준 자료와 스캔을 유지');
+  expect(consents).toHaveLength(2);
+  await page.locator('#dataClose').click();
+  await expect(page.locator('#cartonSource')).toHaveText('cartons.xlsx');
+  await expect(page.locator('#cartonCount')).toContainText('1 / 5');
+
+  for (let i = 0; i < 4; i++) await enterScan(page.locator('#cartonScan'), '0001234567890');
+  await page.locator('#cartonFinish').click();
+  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
+  await showReference(page);
+  await expect(reload).toBeVisible();
+  await reload.click();
+  await expect(button).toBeVisible();
+  await connect(page);
+  await expect(visibleProfile(page)).toHaveText('Warehouse Mapping');
+  expect(consents).toHaveLength(3);
+  await page.locator('#dataClose').click();
+  await cartons(page, 'Inventory');
+  await chooseCarton(page, 'LOC-1');
+  await expect(page.locator('#cartonCount')).toContainText('5 / 5');
+  await expect(page.locator('#cartonScan')).toBeDisabled();
+  expect(context.pages()).toHaveLength(1);
+  expect(errors).toEqual([]);
+  expect(outside).toEqual([]);
+  await context.close();
 });

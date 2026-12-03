@@ -341,6 +341,8 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   return {
     connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, completionSnapshot, draftSnapshot, draftCheckpoint, outboundDrafts, restoreDraft, moveDraft, matchesCompletion, restoreCompletion, clearSavedCompletions, outboundOrderProgress,
     reference: mode => sources.get(mode)?.reference,
+    hasUnfinishedWork: () => [...sources.values()].some(source => [...source.jobs.values()].some(job =>
+      [...job.scopes].some(([box, scope]) => !job.done.has(box) && (scope.events.length || scope.innerOpen)))),
     hasJobs: mode => !!sources.get(mode)?.jobs.size,
     hasScans: mode => [...sources].some(([kind,source]) => (!mode||kind===mode)&& [...source.jobs.values()].some(work => work.events.some(event => !work.done.has(event.box) && !work.reviewed.has(event.box)))),
     finish: (mode, group, box) => job(mode, group)?.done.add(box),

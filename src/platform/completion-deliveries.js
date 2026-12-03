@@ -16,6 +16,14 @@ import { validOrganizationEvent } from './organization-history.js';
 
 export const completionDatabase = 'beam-inspection-completions';
 const budgetKey=JSON.stringify(['completion-delivery-budget']);
+/** @param {string} destination */
+const acknowledgementKey = destination => JSON.stringify(['organization-drive-last-ack', destination]);
+/** @param {unknown} value @returns {value is number} */
+const validAcknowledgementTime = value => typeof value === 'number' &&
+  Number.isSafeInteger(value) && value > 0 && value <= 8.64e15;
+/** @param {{kind?: string, at?: number} | undefined} record */
+const acknowledgementTime = record =>
+  record?.kind === 'organization-drive-last-ack' && validAcknowledgementTime(record.at) ? record.at : null;
 const entryLimit=150;
 const byteLimit=50_000_000;
 const returnRetention=30*24*60*60*1000;
@@ -83,16 +91,35 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
     });
   }
 
-  /** @param {DeliveryEntry} entry @returns {Promise<void>} */
-  function acknowledge(entry) {
+  /** @param {string} destination @returns {Promise<number | null>} */
+  function lastOrganizationAcknowledgement(destination) {
+    return store.transact('readonly', (records, finish) =>
+      read(records.get(acknowledgementKey(destination)), record => finish(acknowledgementTime(record))));
+  }
+
+  /** @param {DeliveryEntry} entry @param {number} [confirmedAt] @returns {Promise<number | null>} */
+  function acknowledge(entry, confirmedAt) {
+    const key = entry.route.provider === 'organization-drive' && validAcknowledgementTime(confirmedAt)
+      ? acknowledgementKey(entry.route.destination) : null;
     return store.transact('readwrite',(records,finish)=>{
       read(records.get(entry.key),current=>{
-        if(!current||current.kind!=='completion-delivery'){finish(undefined);return;}
+        if(!current||current.kind!=='completion-delivery'){
+          if(key)read(records.get(key), record => finish(acknowledgementTime(record)));
+          else finish(null);
+          return;
+        }
+        if(key&&!authorized(current,entry.route,true)){finish(null);return;}
         read(records.get(budgetKey),budget=>{
           records.delete(entry.key);
           records.put({key:budgetKey,kind:'completion-delivery-budget',
             count:Math.max(0,budget.count-1),bytes:Math.max(0,budget.bytes-current.bytes)});
-          finish(undefined);
+          if(!key||confirmedAt===undefined){finish(null);return;}
+          // The destination already contains the organization, worker, drive and file IDs.
+          read(records.get(key), record => {
+            const at = Math.max(confirmedAt, acknowledgementTime(record) ?? 0);
+            records.put({key, kind:'organization-drive-last-ack', at});
+            finish(at);
+          });
         });
       });
     });
@@ -134,12 +161,12 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
     return {receipt,batch,at,outcome,signature};
   }
 
-  return {next,acknowledge,saveReturn,recoverReturn};
+  return {next,acknowledge,lastOrganizationAcknowledgement,saveReturn,recoverReturn};
 }
 
 /** @param {Record<string, unknown>} entry */
 export function isDeliveryState(entry) {
-  return ['completion-delivery','completion-delivery-budget','return-completion-journal'].includes(String(entry.kind));
+  return ['completion-delivery','completion-delivery-budget','return-completion-journal','organization-drive-last-ack'].includes(String(entry.kind));
 }
 
 /** @param {Record<string, unknown>} entry @param {number} now */
