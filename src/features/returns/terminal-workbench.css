@@ -175,23 +175,26 @@
  #beamTerminal #lastScannedPicking .picking-zone-group{
   border:0;border-radius:4px;
  }
- html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench{
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench,#cartonWorkspace[data-mode=inventory] #cartonInspection .carton-console{
   background:var(--term-bg);border:0;gap:0;margin-block-start:6px;border-radius:12px;overflow:clip;
  }
- html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(#scanActivitySection,#results){
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(#scanActivitySection,#results),#cartonWorkspace[data-mode=inventory] #cartonInspection .carton-console :is(.carton-history,.carton-comparison){
   background:transparent!important;
  }
+ #cartonWorkspace[data-mode=inventory] #cartonInspection .carton-console :is(.carton-history,.carton-comparison){border:0}
+ #cartonWorkspace[data-mode=inventory] #cartonInspection .carton-console th{position:sticky;top:0;z-index:1;background:var(--console-sticky-head)}
  @media(min-width:1061px){
-  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results{
+  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results,#cartonWorkspace[data-mode=inventory] #cartonInspection .carton-console .carton-comparison{
    border-inline-start:1px solid var(--term-rule)!important;
   }
  }
  @media(max-width:1060px){
-  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results{
+  #cartonWorkspace[data-mode=inventory] #cartonInspection .carton-console{grid-template-columns:minmax(0,1fr)}
+  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results,#cartonWorkspace[data-mode=inventory] #cartonInspection .carton-console .carton-comparison{
    border-top:1px solid var(--term-rule)!important;
   }
  }
- html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(#scanActivitySection .scan-activity-head,#results>summary){
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(#scanActivitySection .scan-activity-head,#results>summary),#cartonWorkspace[data-mode=inventory] #cartonInspection .carton-console :is(summary,h4){
   border-bottom-color:var(--term-rule)!important;
  }
  #beamTerminal .inspection-workbench :is(.tablebar,#scanActivityViewport,.tablewrap){
