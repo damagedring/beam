@@ -94,7 +94,7 @@ test('Drive keeps a chosen folder exact and never overwrites another browser, an
  f.data.set('NAMESAKE',{file:{name:'History.json',parents:[folder.id],appProperties:{},trashed:false}});
  await f.run({packet:packet('c','SHARED'),folder});
  assert.deepEqual(f.data.get('BEAM-ID-1').file.parents,['SHARED-FOLDER']);
- assert.equal(f.calls[0].url.searchParams.get('driveId'),'TEAM-DRIVE');
+ assert.equal(f.calls.find(call=>call.url.pathname==='/drive/v3/files').url.searchParams.get('driveId'),'TEAM-DRIVE');
  assert.equal(f.calls.at(-1).url.searchParams.get('supportsAllDrives'),'true');
  assert.equal(f.calls.at(-1).init.headers['X-Goog-Drive-Resource-Keys'],'SHARED-FOLDER/RESOURCE-KEY');
  assert.equal(f.data.get('NAMESAKE').file.name,'History.json');
@@ -107,6 +107,28 @@ test('Drive keeps a chosen folder exact and never overwrites another browser, an
  assert.equal(f.calls.filter(x=>x.method!=='GET').length,1);
  assert.equal(historyName('  검사 이력.JSON  '),'검사 이력.json');
  assert.equal(historyName('../another.json'),'');
+});
+
+test('a tagged replacement with the same writer and event cannot displace a pinned file',async()=>{
+ const f=fixture(),first=packet('b','FIRST');
+ await f.run({packet:first});
+ assert.deepEqual(await f.run({packet:first}),{id:'BEAM-ID-1',appended:false});
+ const moved=f.data.get('BEAM-ID-1');
+ f.data.delete('BEAM-ID-1');
+ f.data.set('REPLACEMENT',{...moved,file:{...moved.file,id:'REPLACEMENT'}});
+ const requests=f.calls.length;
+ await assert.rejects(f.run({packet:first}),/history-conflict/);
+ assert.equal(f.calls.slice(requests).some(call=>call.url.searchParams.get('alt')==='media'),false);
+ assert.ok([...f.values].some(([key,value])=>key.includes('reserved.v2.')&&value==='BEAM-ID-1'));
+});
+
+test('a known shared-folder legacy pin remains binding in an account-scoped reservation',async()=>{
+ const f=fixture(),first=packet('b','FIRST'),folder={id:'FOLDER',driveId:'TEAM',name:'Fictional folder'};
+ await f.run({packet:first,folder});
+ for(const key of f.values.keys())if(key.includes('reserved.v2.'))f.values.delete(key);
+ f.values.set('beam.history.reserved.v1.FOLDER','OTHER-PINNED-FILE');
+ await assert.rejects(f.run({packet:first,folder}),/history-conflict/);
+ assert.equal(f.values.get('beam.history.reserved.v1.FOLDER'),'OTHER-PINNED-FILE');
 });
 
 test('Drive cancels a remote body as soon as it exceeds the declared history bytes',async()=>{

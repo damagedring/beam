@@ -86,17 +86,19 @@ export function createHistoryWriter({request=globalThis.fetch,storage=globalThis
    // My Drive's root is not a Picker-granted file. Use the documented root
    // alias for listing and keep reservation IDs isolated by the Drive account.
    const root=folderId??'root';
-   const account=folderId?null:(await checked(await call('/drive/v3/about',{fields:'user(permissionId)'}))).user?.permissionId;
-   if(!isDriveId(root)||(!folderId&&!isDriveId(account)))throw Error('invalid-history-target');
-   const reservedKey='beam.history.reserved.v1.'+(folderId??'root:'+account);
+   const account=(await checked(await call('/drive/v3/about',{fields:'user(permissionId)'}))).user?.permissionId;
+   if(!isDriveId(root)||!isDriveId(account))throw Error('invalid-history-target');
+   const reservedKey='beam.history.reserved.v2.'+JSON.stringify([account,folder?.driveId??null,root]);
+   const legacyKey='beam.history.reserved.v1.'+(folderId??'root:'+account);
    const expectedParentKey=reservedKey+'.parent';
-   const expectedParent=folderId??storage.getItem(expectedParentKey);
+   const expectedParent=folderId??storage.getItem(expectedParentKey)??storage.getItem(legacyKey+'.parent');
    const list=await checked(await call(api,{...params,q:`'${root}' in parents and trashed = false and appProperties has { key='${tag}' and value='${marker}' }`,
     fields:'nextPageToken,incompleteSearch,files('+fields+')',pageSize:'2',
     ...(folder?.driveId?{corpora:'drive',driveId:folder.driveId,includeItemsFromAllDrives:'true'}:{corpora:'user'}),
    }));
    if(!Array.isArray(list.files)||list.files.length>1||list.nextPageToken||list.incompleteSearch)throw Error('history-conflict');
-   let file=list.files[0],reserved=storage.getItem(reservedKey),fromReservation=false;
+   let file=list.files[0],reserved=storage.getItem(reservedKey)??storage.getItem(legacyKey),fromReservation=false;
+   if(file&&isDriveId(reserved)&&file.id!==reserved)throw Error('history-conflict');
    // Search can lag a successful create. Resolve the reserved ID directly before retrying it.
    if(!file&&isDriveId(reserved)){
     const response=await call(api+'/'+reserved,{...params,fields});
