@@ -52,9 +52,9 @@ async function attachReference(page, profile, data) {
     await (await chooser).setFiles(file);
   };
   if (profile) {
-    page.once('dialog', prompt => prompt.accept());
     await upload(profile);
-    await expect(dialog.getByRole('button', { name: 'Intake fixture' })).toHaveAttribute('aria-current', 'true');
+    await page.getByRole('dialog', { name: '프로필 가져오기' }).getByRole('button', { name: '불러오기', exact: true }).click();
+    await expect(dialog.locator('[data-reference-kind=profile] strong')).toHaveText('Intake fixture');
   }
   await upload(data);
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');

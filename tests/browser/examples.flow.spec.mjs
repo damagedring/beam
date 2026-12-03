@@ -440,7 +440,7 @@ test('unloaded Returns location data keeps the English heading and note aligned'
     const [label,empty,recent]=await Promise.all([title.boundingBox(),note.boundingBox(),page.locator('#lastScanned .last-scanned-label').boundingBox()]);
     expect(Math.abs(label.x-empty.x)).toBeLessThan(2);
     expect(label.y+label.height).toBeLessThanOrEqual(empty.y);
-    if(width>760)expect(Math.abs(label.y-recent.y)).toBeLessThan(3);
+    if(width>760)expect(Math.min(label.y+label.height,recent.y+recent.height)).toBeGreaterThan(Math.max(label.y,recent.y));
   }
 });
 

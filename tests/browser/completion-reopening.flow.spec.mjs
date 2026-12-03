@@ -176,8 +176,12 @@ test.describe('touch Outbound progress disclosure', () => {
     const carton = page.locator('#cartonMeter');
     await expect(details).not.toHaveAttribute('open');
     expect(await summary.evaluate(element => getComputedStyle(element, '::after').content)).toBe('none');
-    await expect(page.locator('#cartonAdd')).toHaveCSS('border-radius', '5px');
-    await expect(page.locator('#cartonUndo')).toHaveCSS('border-radius', '5px');
+    const dock = page.locator('#cartonScanForm');
+    await expect(dock).toHaveCSS('position', 'fixed');
+    for (const control of ['#cartonAdd', '#cartonUndo']) {
+      await expect(dock.locator(control)).toHaveCSS('border-radius', '999px');
+      expect((await dock.locator(control).boundingBox()).height).toBeGreaterThanOrEqual(44);
+    }
     await expect(total).toBeHidden();
     await expect(carton).toBeVisible();
     await summary.tap();

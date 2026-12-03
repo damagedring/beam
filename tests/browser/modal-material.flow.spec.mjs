@@ -1,7 +1,27 @@
 import {expect} from '@playwright/test';
-import {chooseCarton,chooseOutboundCarton,loadCartons,returnsInspection,test} from './beam-fixture.mjs';
+import {chooseCarton,chooseOutboundCarton,enterScan,loadCartons,returnsInspection,test} from './beam-fixture.mjs';
 
 const backdrop=dialog=>dialog.evaluate(element=>getComputedStyle(element,'::backdrop').backdropFilter);
+const contrast=(locator,pseudo=null)=>locator.evaluate((element,pseudo)=>{
+ const canvas=document.createElement('canvas');
+ canvas.width=canvas.height=1;
+ const context=canvas.getContext('2d');
+ const paint=color=>{context.fillStyle=color;context.fillRect(0,0,1,1);};
+ const luminance=()=>Array.from(context.getImageData(0,0,1,1).data.slice(0,3),value=>{
+  const channel=value/255;
+  return channel<=.04045?channel/12.92:((channel+.055)/1.055)**2.4;
+ }).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);
+ const layers=[];
+ for(let node=element;node;node=node.parentElement)layers.unshift(getComputedStyle(node).backgroundColor);
+ paint('white');
+ for(const layer of layers)paint(layer);
+ const background=luminance();
+ const style=getComputedStyle(element,pseudo);
+ context.globalAlpha=Number(style.opacity);
+ paint(style.color);
+ const ink=luminance();
+ return (Math.max(ink,background)+.05)/(Math.min(ink,background)+.05);
+},pseudo);
 async function openReference(page){
  await page.locator('#fileMenuButton').click();
  await page.locator('#dataLauncher').click();
@@ -58,6 +78,8 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits
  const consolePane=stack.locator(':scope > .inspection-glass-head'),ledger=stack.locator(':scope > .inspection-workbench');
  const scan=page.locator(returns?'#barcode':'#cartonScan');
  await expect(scan).toBeEnabled();
+ if(workflow!=='Inventory')await enterScan(scan,returns?'0012345678901':'0001234567890');
+ const accepted=ledger.locator('td[data-cell-state=accepted]').first();
  await expect(stack.locator('.inspection-scan-dock')).toHaveCSS('position','fixed');
  await expect(scan).toHaveCSS('border-radius','999px');
  for(const theme of ['light','dark']){
@@ -75,9 +97,27 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits
   const [glassBox,ledgerBox]=await Promise.all([consolePane.boundingBox(),ledger.boundingBox()]);
   expect(ledgerBox.y-(glassBox.y+glassBox.height)).toBeGreaterThanOrEqual(5);
   await expect(scan).toHaveCSS('background-image','none');
+  expect(await contrast(scan)).toBeGreaterThanOrEqual(4.5);
+  expect(await contrast(scan,'::placeholder')).toBeGreaterThanOrEqual(4.5);
+  expect(await contrast(ledger)).toBeGreaterThanOrEqual(4.5);
+  if(workflow!=='Inventory')expect(await contrast(accepted)).toBeGreaterThanOrEqual(4.5);
  }
  const cdp=await page.context().newCDPSession(page);
  await cdp.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
  await expect(consolePane).toHaveCSS('background-image','none');
  await expect(ledger).toHaveCSS('background-image','none');
+ expect(await contrast(scan)).toBeGreaterThanOrEqual(4.5);
+ const submit=page.locator(returns?'#scanbutton':'#cartonAdd');
+ if(workflow!=='Inventory'){
+  await scan.press('Tab');
+  await expect(submit).toBeFocused();
+  await expect(submit).toHaveCSS('outline-style',/^(solid|auto)$/);
+  expect(await submit.evaluate(el=>parseFloat(getComputedStyle(el).outlineWidth))).toBeGreaterThanOrEqual(1);
+ }
+ await page.emulateMedia({forcedColors:'active'});
+ if(workflow!=='Inventory'){
+  await expect(submit).toHaveCSS('outline-style',/^(solid|auto)$/);
+  expect(await submit.evaluate(el=>parseFloat(getComputedStyle(el).outlineWidth))).toBeGreaterThanOrEqual(1);
+  expect(await contrast(scan)).toBeGreaterThanOrEqual(4.5);
+ }
 });

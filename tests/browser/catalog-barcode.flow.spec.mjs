@@ -3,6 +3,8 @@ import { chooseOutboundCarton, enterScan, openCartons, openReturnsFixtureOrder, 
 import { zip } from '../fixtures/scan-workload.mjs';
 
 const barcode = '0012345678901';
+const confirmProfile = page => page.getByRole('dialog', {name: '프로필 가져오기'})
+  .getByRole('button', {name: '불러오기', exact: true}).click();
 
 function referenceSheets() {
   return [
@@ -70,9 +72,9 @@ test('normal reference import resolves a missing piece barcode for Returns and O
     await reference.getByRole('button', {name: 'RAW 또는 프로필 불러오기'}).click();
     await (await chooser).setFiles(file);
   };
-  page.once('dialog', dialog => dialog.accept());
   await upload(profile);
-  await expect(reference.getByRole('button',{name:'Catalog fixture'})).toHaveAttribute('aria-current','true');
+  await confirmProfile(page);
+  await expect(reference.locator('[data-reference-kind=profile] strong')).toHaveText('Catalog fixture');
   await upload(workbook);
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await openReturnsFixtureOrder(page);
@@ -116,9 +118,9 @@ test('order demand labels incomplete picking across cartons, not carton inspecti
     await reference.getByRole('button',{name:'RAW 또는 프로필 불러오기'}).click();
     await (await chooser).setFiles(file);
   };
-  page.once('dialog',dialog=>dialog.accept());
   await upload(profile);
-  await expect(reference.getByRole('button',{name:'Catalog fixture'})).toHaveAttribute('aria-current','true');
+  await confirmProfile(page);
+  await expect(reference.locator('[data-reference-kind=profile] strong')).toHaveText('Catalog fixture');
   await upload(picking(0));
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await page.locator('#beamHomeBack').click();
@@ -127,10 +129,15 @@ test('order demand labels incomplete picking across cartons, not carton inspecti
   const orderDetails=page.locator('#cartonOrderDetails');
   await expect(orderDetails).not.toContainText('피킹 미완료 자료');
   await page.locator('#cartonBack').click();
+  await page.getByRole('button',{name:'Settings'}).click();
+  await page.locator('#dataLauncher').click();
+  await reference.locator('#dataManualDetails summary').click();
+  const demand=reference.getByRole('button',{name:'출고 주문 자료 연결'});
   const chooser=page.waitForEvent('filechooser');
-  await page.getByRole('button',{name:'출고 주문 자료 연결'}).click();
+  await demand.click();
   await (await chooser).setFiles(references([demandSheet])[1]);
-  await expect(page.getByRole('button',{name:'출고 주문 자료 연결'})).toBeEnabled();
+  await expect(demand).toBeEnabled();
+  await reference.locator('#dataClose').click();
   await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
   await expect(orderDetails).toContainText('피킹 미완료 자료');
   await expect(page.locator('#cartonCount')).toContainText('정상 0 / 전체 예정 40');
@@ -181,9 +188,9 @@ test('an unfinished carton reopens without RAW and uses updated quantities on re
     await (await chooser).setFiles(file);
   };
   let ref=await openReference();
-  page.once('dialog',d=>d.accept());
   await upload(ref,profile);
-  await expect(ref.getByRole('button',{name:'Catalog fixture'})).toHaveAttribute('aria-current','true');
+  await confirmProfile(page);
+  await expect(ref.locator('[data-reference-kind=profile] strong')).toHaveText('Catalog fixture');
   await upload(ref,source(3));
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await page.locator('#beamHomeBack').click();

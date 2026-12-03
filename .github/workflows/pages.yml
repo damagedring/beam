@@ -23,10 +23,15 @@ jobs:
       - run: npm ci
       - run: npm run check:maintenance
       - run: npx playwright install --with-deps chromium
-      - run: npm run build && npm run test:unit && npm run test:flow
+      - id: build
+        run: npm run build
+        timeout-minutes: 5
+      - run: npm run test:unit && npm run test:flow
         timeout-minutes: 15
       - id: visual
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: npm run test:visual
+        timeout-minutes: 10
       # Keep failures visible. Capture runner-native evidence only on review branches.
       - if: failure() && steps.visual.outcome == 'failure' && (github.event_name == 'pull_request' || github.ref != 'refs/heads/main')
         run: npm run test:visual -- --update-snapshots=all --output=test-results/visual-candidate

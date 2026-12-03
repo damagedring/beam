@@ -100,8 +100,7 @@ async function enterInspection(page, value) {
   const query = page.locator('#beamQuery');
   await query.fill(value);
   await query.press('Enter');
-  await page.getByRole('button', { name: '파일 열기', exact: true }).click();
-  await page.getByRole('button', { name: '선택한 주문 검수 시작' }).click();
+  await expect(page.locator('#orderTabs [aria-current=true]')).toHaveCount(1);
   await expect(page.locator('#barcode')).toBeFocused();
 }
 
