@@ -5,8 +5,10 @@ import {enterScan,returnsInspection} from './beam-fixture.mjs';
 const enabled=process.env.BEAM_DRIVE_SESSION==='1';
 const origin='https://beam-session.example.test',prefix='/integrations/google-drive/';
 
-test('closing the Google sign-in tab leaves the Beam tab able to sync',async({context,page})=>{
+for(const language of ['ko','en'])test(`closing Google sign-in keeps the hosted connection and discloses the write hold (${language})`,async({context,page})=>{
  test.skip(!enabled,'requires the Drive session build');
+ await context.addInitScript(({language,origin})=>{if(location.origin===origin)localStorage.setItem('returns-app-language',language);},{language,origin});
+ const english=language==='en';
  const saved=[],popups=[];
  const routeApi=createDriveSessionRouter({origin,clientId:'123-example.apps.googleusercontent.com',clientSecret:'fake-secret',
   stateSecret:Buffer.alloc(32,42).toString('base64url'),
@@ -42,12 +44,14 @@ test('closing the Google sign-in tab leaves the Beam tab able to sync',async({co
  await returnsInspection(page,{singleOrder:true});
  const settings=async()=>{await page.locator('#fileMenuButton').click();await page.locator('#dataLauncher').click();};
  await settings();await page.locator('#beamDriveExport').click();
- await expect(page.locator('#beamDriveSetupStatus')).toContainText('Beam 서버를 거쳐');
+ const hold=english?'Automatic Drive writes are on hold. New inspection completions stay queued in this browser.':'Drive 자동 쓰기는 보류 중이에요. 새 검수 완료 기록은 이 브라우저의 대기열에 남아요.';
+ await expect(page.locator('#beamDriveSetupStatus')).toContainText(english?'through its server':'Beam 서버를 거쳐');
+ await expect(page.locator('#beamDriveSetupStatus')).toContainText(hold);
  await page.locator('#beamDriveConnect').click();
- await expect(page.locator('#beamDriveExport')).toHaveAttribute('aria-label','Google Drive 설정');
+ await expect(page.locator('#beamDriveExport')).toHaveAttribute('aria-label',english?'Google Drive settings':'Google Drive 설정');
  await expect.poll(()=>popups.length).toBe(1);
  await expect.poll(()=>popups[0].isClosed()).toBe(true,{timeout:10000});
- await expect(page.locator('#beamDriveExportStatus')).toContainText('자동 동기화 켜짐');
+ await expect(page.locator('#beamDriveExportStatus')).toHaveText(hold);
  await expect(page.locator('#beamCloudGoogleSync')).toBeHidden();
  await page.locator('#dataClose').click();
  for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
@@ -58,6 +62,6 @@ test('closing the Google sign-in tab leaves the Beam tab able to sync',async({co
  const last=await stamp.getAttribute('datetime');
  await page.locator('#beamDriveExport').click();
  await page.locator('#beamDriveProceed').click();
- await expect(page.locator('#beamDriveSyncNote')).toHaveText('Drive에서 저장된 이력을 확인했어요.');
+ await expect(page.locator('#beamDriveSyncNote')).toHaveText(english?'Verified saved history in Drive.':'Drive에서 저장된 이력을 확인했어요.');
  await expect(stamp).toHaveAttribute('datetime',last);
 });

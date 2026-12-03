@@ -22,6 +22,9 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
  const cloud=$('beamCloudGoogle'),cloudSync=$('beamCloudGoogleSync');
  if(origin){cloud.hidden=false;$('beamCloudDriveSettings').hidden=false;}
  const report=(ko,en)=>{status.textContent=beamL(ko,en);status.parentElement.hidden=false;};
+ const queued=['Drive 자동 쓰기는 보류 중이에요. 새 검수 완료 기록은 이 브라우저의 대기열에 남아요.',
+  'Automatic Drive writes are on hold. New inspection completions stay queued in this browser.'];
+ const reportReady=()=>report(...queued);
  const sync=$('beamDriveAutosave'),syncNote=$('beamDriveSyncNote');
  const importDrive=$('beamDriveImport');
  const canSync=!!origin&&trigger.dataset.autosave==='1';
@@ -64,13 +67,15 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
   if(authorized)label(connect,'연결 끊기','Disconnect');
   else if(serverSync&&active)label(connect,'연결 취소','Cancel connection');
   else label(connect,'자동 동기화 켜기','Enable auto-sync');
-  setup.textContent=authorized?beamL('접근 허용 완료','Access granted'):active?(serverSync?beamL('Google 로그인만 마치면 이 탭에서 동기화돼요.','Finish signing in to sync from this tab.'):beamL('별도 창에서 Google 계정과 저장 위치를 선택해 주세요.','Choose your Google account and destination in the other window.')):(serverSync?beamL('새 검수 이력은 Beam 서버를 거쳐 내 드라이브의 파일 하나에 저장돼요. 기준 데이터와 기존 이력은 보내지 않아요.','New completions pass through the Beam server to one file in My Drive. Reference files and earlier inspections are not sent.'):beamL('Google Drive를 연결하면 검수 이력을 파일 하나에 모을 수 있어요.','Connect Drive to keep completed inspections in one file.'));
+  if(authorized)setup.textContent=beamL('접근 허용 완료','Access granted');
+  else if(active)setup.textContent=serverSync?beamL('Google 로그인을 마쳐 연결을 확인해 주세요.','Finish signing in to verify the connection.'):beamL('별도 창에서 Google 계정과 저장 위치를 선택해 주세요.','Choose your Google account and destination in the other window.');
+  else setup.textContent=(serverSync?beamL('Beam 서버를 거쳐 내 드라이브의 검수 이력을 확인할 수 있어요.','Beam can check inspection history in My Drive through its server.')+' ':'')+beamL(...queued);
   target.hidden=!authorized;historyLink.hidden=!authorized||!active?.id;
   if(authorized){
    target.textContent=(active.folder||beamL('내 드라이브','My Drive'))+' / '+active.name;
    if(active.id)historyLink.href='https://drive.google.com/open?id='+encodeURIComponent(active.id);
   }
-  syncNote.textContent=active?.notice??(authorized?beamL('다음 검수 완료부터 저장돼요.','Starts with your next completed inspection.'):'');
+  syncNote.textContent=active?.notice??(authorized?beamL(...queued):'');
   renderLastSync($('beamDriveLastSaved'),active?.lastSavedAt,beamL);
  }
  dismiss.onclick=()=>consent.close();
@@ -190,7 +195,7 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
  function launch(connectOnly,automatic=false){
   if(serverSync){
    consent.close();
-   if(automatic)beginServerSync({window,crypto,setTimeout,clearTimeout,report,syncControls,authorize,pause,saved,getSession:()=>session,setSession:value=>{session=value;}});
+   if(automatic)beginServerSync({window,crypto,setTimeout,clearTimeout,report,reportReady,syncControls,authorize,pause,saved,getSession:()=>session,setSession:value=>{session=value;}});
    return;
   }
   consent.close();if(!origin||trigger.disabled||(!automatic&&!connectOnly&&!getState().data.raw.length))return;
@@ -234,7 +239,7 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
      if(type==='beam-drive/sync-ready'&&!active.authorized&&typeof message.name==='string'&&message.name.length<=125&&
        (message.folder===null||(typeof message.folder==='string'&&message.folder.length<=4096))&&authorize(active,message.destination)){
       active.name=message.name;active.folder=message.folder;active.referenceImport=message.referenceImport===true;clearTimeout(timer);syncControls();
-      report('자동 동기화 켜짐 · 다음 검수 완료부터 저장돼요.','Auto-sync on · Starts with your next completed inspection.');
+      reportReady();
      }else if(active.referenceJob&&active.referenceJob.job===message.job&&['beam-drive/reference-file','beam-drive/reference-files','beam-drive/reference-cancel','beam-drive/reference-failed'].includes(type)){
       const pending=active.referenceJob;active.referenceJob=null;clearTimeout(active.referenceDeadline);syncControls();
       if(type==='beam-drive/reference-cancel'){report('파일 선택을 취소했어요.','File selection cancelled.');return;}

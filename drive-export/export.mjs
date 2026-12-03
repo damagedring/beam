@@ -15,6 +15,7 @@ const destinations=document.getElementById('destination-choices'),folderConfirma
 const nameInput=document.getElementById('history-name'),historyOptions=document.getElementById('history-options');
 const returnButton=document.getElementById('return-to-beam'),returnHelp=document.getElementById('return-help');
 const importReference=document.getElementById('import-reference');
+const queued='Drive 자동 쓰기는 보류 중이에요. 새 검수 완료 기록은 Beam의 대기열에 남아요.';
 let focusBeam=null,referenceToken='',referenceJob=null,referenceMaxFiles=1,referenceController=null,referencePicker=null;
 let chosenName='',rememberedName='',auto=null,autoTimer=null,connectOnly=false,openerWindow=window.opener,port=null,packet=null,client=null,ended=false,uploading=false,controller=null,initialTimer=null,folderFlow=false,folderToken='',folder=null,pickerWindow=null;
 function release(closePort=true){
@@ -71,7 +72,7 @@ async function activateSync(destination,accessToken){
  if(ended)return;
  auto.select({folder:destination,name:chosenName});
  folderConfirmation.hidden=true;historyOptions.hidden=true;destinations.hidden=true;folderToken='';
- status.textContent='자동 동기화 켜짐 · 다음 검수 완료부터 저장돼요.';
+ status.textContent=queued;
  authorize.hidden=true;returnButton.hidden=false;returnHelp.hidden=false;returnButton.focus();
  abortButton.textContent='연결 끊기';
  if(rememberedName!==chosenName)try{localStorage.setItem('beam.history.name.v1',chosenName);}catch{}
@@ -119,8 +120,8 @@ async function onPicked(response,p){
  try{
   const writable=await verifyDriveFolder({accessToken:folderToken,id:selected[p.Document.ID],resourceKey:selected.resourceKey||'',signal:controller.signal});
   if(ended)return;folder=writable;folderName.textContent=folder.name;
-  folderConfirmation.hidden=false;status.textContent=auto?'이 폴더를 동기화 위치로 사용할까요?':'정확한 저장 위치를 확인한 다음 저장을 눌러 주세요.';
-  writeFolder.textContent=auto?'이 폴더에서 동기화 켜기':'이 폴더에 저장';writeFolder.focus();
+  folderConfirmation.hidden=false;status.textContent=auto?'이 폴더를 검수 이력 확인 위치로 사용할까요?':'정확한 저장 위치를 확인한 다음 저장을 눌러 주세요.';
+  writeFolder.textContent=auto?'이 폴더 연결':'이 폴더에 저장';writeFolder.focus();
  }catch{fail('이 계정으로 선택한 폴더에 파일을 추가할 수 없어요. 폴더 초대 및 저장 권한을 확인하세요. 내 드라이브로 대신 저장하지 않았어요.');}
 }
 writeFolder.onclick=()=>{if(folder&&folderToken&&!ended&&!uploading){if(auto){void activateSync(folder,folderToken);return;}const token=folderToken;folderToken='';void upload(token,folder);}};
@@ -135,7 +136,7 @@ async function prepareAuthorization(){
   });
   if(auto){
    document.getElementById('title').textContent='검수 이력 자동 동기화';
-   document.getElementById('manual-description').textContent='Google 계정을 선택하면 다음 검수 완료부터 이력을 파일 하나에 자동으로 모아요. 기존 이력이나 RAW는 보내지 않아요.';
+   document.getElementById('manual-description').textContent=queued+' Google 계정을 연결하면 이미 저장된 이력을 확인할 수 있어요.';
    status.textContent='기본 저장 위치: 내 드라이브';
    historyOptions.append(destinations);
    try{rememberedName=historyName(localStorage.getItem('beam.history.name.v1'));}catch{}
@@ -175,7 +176,8 @@ function acceptHandoff(event){
    auto=createDriveAutosave({
     nonce,save:args=>createHistoryWriter()(args),
     send:message=>{
-     status.textContent=message.type==='beam-drive/sync-paused'?'동기화가 멈췄어요. Beam 설정을 확인해 주세요.':message.id?'동기화 완료':'동기화할 새 검수 이력이 없어요.';
+     status.textContent=['history-creation-unavailable','history-replacement-unavailable'].includes(message.reason)?queued:
+      message.type==='beam-drive/sync-paused'?'동기화가 멈췄어요. Beam 설정을 확인해 주세요.':message.id?'Drive에서 저장된 이력을 확인했어요.':'동기화할 새 검수 이력이 없어요.';
      if(message.id){result.href='https://drive.google.com/open?id='+encodeURIComponent(message.id);result.hidden=false;}
      port.postMessage(message);
     },

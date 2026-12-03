@@ -63,7 +63,7 @@ Validate actual Google Picker CSP requirements and workflow before production. T
 
 ## Inspection history sync (opt-in preview)
 
-Set `BEAM_DRIVE_AUTOSAVE=1` when building **both** artifacts. In this preview, Settings → Reference Data → Cloud drives → Google Drive offers **Enable auto-sync**, with **Sync now** and the **Auto-sync** toggle available after connection. The previous one-shot work snapshot is not exposed in this mode; local work downloads and the flag-off manual exporter are unchanged.
+Set `BEAM_DRIVE_AUTOSAVE=1` when building **both** artifacts. In this preview, **Enable auto-sync** in Settings → Reference Data → Cloud drives → Google Drive authorizes local queuing for new completions. Automatic Drive writes are on hold. **Sync now** can check the connected history, and the **Auto-sync** toggle controls when Beam attempts that check. Local work downloads remain available. Explicit one-shot Drive snapshots use the separate flag-off manual workflow.
 
 - The default name and My Drive require no extra inputs. An optional filename and Picker-confirmed writable folder define a distinct destination. Reauthorize the same account and destination before manually retrying pending records. Existing file names, parent folders and sharing permissions stay as recorded.
 - The browser records the consent generation and the account/destination fingerprint at Finish. Disconnect, reload and expiry end the session. The exact pending projected completions remain in local IndexedDB. **Sync now** can revisit only history for the reauthorized destination. The queue holds up to 150 entries and 50 MB across configured transports. A failed enrollment is visible and the local completion remains available.

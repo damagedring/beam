@@ -101,6 +101,7 @@ for(const shared of [false,true])test('inspection sync retains pending work and 
  if(!shared)await popup.setViewportSize({width:390,height:844});
  await expect(popup.getByRole('button',{name:'Beam으로 돌아가기'})).toBeHidden();
  await expect(popup.locator('#authorize')).toBeEnabled();
+ await expect(popup.locator('#manual-description')).toContainText('Drive 자동 쓰기는 보류 중이에요. 새 검수 완료 기록은 Beam의 대기열에 남아요.');
  await expect(popup.locator('#status')).toContainText('기본 저장 위치: 내 드라이브');
  await expect(popup.locator('#history-name')).toBeHidden();
  if(shared){await popup.getByText('파일 이름과 위치 설정',{exact:true}).click();await popup.locator('#history-name').fill('검수 이력');}
@@ -113,6 +114,8 @@ for(const shared of [false,true])test('inspection sync retains pending work and 
   await popup.locator('#write-folder').click();
  }
  await expect(page.locator('#beamDriveAutosave')).toHaveAttribute('aria-checked','true');
+ await expect(page.locator('#beamDriveExportStatus')).toContainText('새 검수 완료 기록은 이 브라우저의 대기열에 남아요.');
+ await expect(popup.locator('#status')).toContainText('Drive 자동 쓰기는 보류 중이에요.');
  const back=popup.getByRole('button',{name:'Beam으로 돌아가기'});
  await expect(back).toBeVisible();
  await expect(popup.getByRole('button',{name:'Google 계정 선택하고 켜기'})).toBeHidden();

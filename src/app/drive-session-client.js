@@ -1,5 +1,5 @@
 export const driveSessionAvailable=true;
-export function beginServerSync({window,crypto,setTimeout,clearTimeout,report,syncControls,authorize,pause,saved,getSession,setSession}){
+export function beginServerSync({window,crypto,setTimeout,clearTimeout,report,reportReady,syncControls,authorize,pause,saved,getSession,setSession}){
   const path='/integrations/google-drive/';
   const popup=window.open('about:blank','_blank','popup,width=480,height=620');
   if(!popup){report('Google 로그인 창이 차단됐어요.','The Google sign-in window was blocked.');return;}
@@ -56,7 +56,7 @@ export function beginServerSync({window,crypto,setTimeout,clearTimeout,report,sy
       if(closed||getSession()!==active)return;
       if(data.connected===true&&authorize(active,data.destination)){
        syncControls();try{popup.close();}catch{}
-       report('자동 동기화 켜짐 · Google 로그인 탭은 닫아도 돼요.','Auto-sync on · You can close the Google sign-in tab.');return;
+       reportReady();return;
       }
      }catch{}
      if(Date.now()>=expiry){
