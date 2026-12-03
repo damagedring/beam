@@ -1,12 +1,12 @@
 /* Shared inspection hierarchy: count, sheet rail, actions, identity, scan and ledger. */
 @media screen {
- html[data-theme] body:has(#sheetWorkspace:not([hidden]),#cartonWorkspace[data-mode=outbound][data-stage=inspection]:not([hidden]))>header>.header-identity{
+ html[data-theme] body:has(#sheetWorkspace:not([hidden]),#cartonWorkspace[data-stage=inspection]:not([hidden]))>header>.header-identity{
   display:block;align-self:center;min-inline-size:0
  }
  .inspection-top-count{justify-content:center;text-align:center;font:720 clamp(12px,1.25vw,16px)/1.3 var(--font-inspection);font-variant-numeric:tabular-nums}
  .inspection-top-count>strong{display:none;overflow-wrap:anywhere}
  body:has(#sheetWorkspace:not([hidden])) #asnCoverageQuantity,
- body:has(#cartonWorkspace[data-mode=outbound][data-stage=inspection]:not([hidden])) #cartonHeaderCount{display:block}
+ body:has(#cartonWorkspace[data-stage=inspection]:not([hidden])) #cartonHeaderCount{display:block}
  #returnSheetTools #asnCoverage{min-inline-size:3ch;text-align:end;font-variant-numeric:tabular-nums;margin-inline-end:3px}
  #inspectionOrderSurface #orderCoverage{
   position:relative;margin:8px 0 0;padding:0;border:0
@@ -40,42 +40,42 @@
  #beamTerminal #reset:not(:disabled){margin-inline-start:auto;--console-control-ink:var(--scan-reset-ink,var(--inspection-notice-danger))}
  html[data-theme=light] #beamTerminal{--scan-reset-ink:color-mix(in srgb,var(--inspection-notice-danger) 75%,#000)}
 
- #cartonWorkspace[data-mode=outbound][data-stage=inspection]{max-width:none;margin-block:12px}
- #cartonWorkspace[data-mode=outbound][data-stage=inspection] .carton-top,
- #cartonWorkspace[data-mode=outbound] #cartonInspection .beam-term-bar{display:none!important}
+ #cartonWorkspace[data-stage=inspection]{max-width:none;margin-block:12px}
+ #cartonWorkspace[data-stage=inspection] .carton-top,
+ #cartonWorkspace[data-stage=inspection] #cartonInspection .beam-term-bar{display:none!important}
  #cartonWorkspace[data-mode=outbound][data-stage=inspection] #cartonOrder{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);align-items:center;gap:3px 10px;padding:0 var(--sheet-pad);background:var(--sheet-rail);border-radius:inherit}
- #cartonWorkspace[data-mode=outbound][data-stage=inspection] #cartonGroupTitle{margin:0;padding:12px;background:var(--sheet-paper);border-radius:var(--sheet-joint) var(--sheet-joint) 0 0;font:750 13px/1.2 var(--font-inspection)}
- #cartonWorkspace[data-mode=outbound][data-stage=inspection] #cartonOrderMeta{justify-content:space-between;align-items:center;flex-wrap:nowrap;margin:0;padding:3px 0;background:none}
- #cartonWorkspace[data-mode=outbound][data-stage=inspection] #cartonOrderDetails{grid-column:1/-1;font-size:12px;padding-block:3px;margin:0}
- #cartonWorkspace[data-mode=outbound] .carton-coverage :is(.beam-coverage-head,#cartonCoverageDetails){position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
- #cartonWorkspace[data-mode=outbound] #cartonInspection .carton-coverage{border:0;padding:0}
- #cartonWorkspace[data-mode=outbound] #cartonInspection .carton-sheet-head{
+ #cartonWorkspace[data-stage=inspection] #cartonGroupTitle{margin:0;padding:12px;background:var(--sheet-paper);border-radius:var(--sheet-joint) var(--sheet-joint) 0 0;font:750 13px/1.2 var(--font-inspection)}
+ #cartonWorkspace[data-stage=inspection] #cartonOrderMeta{justify-content:space-between;align-items:center;flex-wrap:nowrap;margin:0;padding:3px 0;background:none}
+ #cartonWorkspace[data-stage=inspection] #cartonOrderDetails{grid-column:1/-1;font-size:12px;padding-block:3px;margin:0}
+ #cartonWorkspace[data-stage=inspection] .carton-coverage .beam-coverage-head,#cartonWorkspace[data-mode=outbound] #cartonCoverageDetails{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+ #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-coverage{border:0;padding:0}
+ #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-sheet-head{
   align-items:start;margin:10px var(--sheet-pad) 4px
  }
- #cartonWorkspace[data-mode=outbound] #outboundInspectionTitle{
+ #cartonWorkspace[data-stage=inspection] #cartonInspectionTitle{
   font:780 clamp(26px,4.2vw,52px)/1.06 var(--font-ui);letter-spacing:-.048em;word-break:keep-all
  }
- #cartonWorkspace[data-mode=outbound] #cartonInspection #cartonCurrent{font:670 clamp(13px,1.7vw,19px)/1.25 var(--font-terminal);margin-block:6px 0}
- #cartonWorkspace[data-mode=outbound] #cartonInspection .carton-action-strip{margin-inline:var(--sheet-pad)}
- #cartonWorkspace[data-mode=outbound] #cartonInspection .carton-sheet-tools{margin:0 0 0 auto}
- #cartonWorkspace[data-mode=outbound] #cartonInspection .carton-overview{
+ #cartonWorkspace[data-stage=inspection] #cartonInspection #cartonCurrent{font:670 clamp(13px,1.7vw,19px)/1.25 var(--font-terminal);margin-block:6px 0}
+ #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-action-strip{margin-inline:var(--sheet-pad)}
+ #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-sheet-tools{margin:0 0 0 auto}
+ #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-overview{
   grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:clamp(12px,2.2vw,28px);align-items:center;padding-inline:var(--sheet-pad)
  }
- #cartonWorkspace[data-mode=outbound] #cartonInspection .carton-last-item{padding-inline:0}
- #cartonWorkspace[data-mode=outbound] #cartonInspection .carton-scan-label{
+ #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-last-item{padding-inline:0}
+ #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-scan-label{
   position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)
  }
- #cartonWorkspace[data-mode=outbound] #cartonInspection .carton-coverage{margin-inline:var(--sheet-pad)}
+ #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-coverage{margin-inline:var(--sheet-pad)}
  @media(min-width:761px){
-  html[data-theme] body:has(#sheetWorkspace:not([hidden]),#cartonWorkspace[data-mode=outbound][data-stage=inspection]:not([hidden]))>header>.header-identity{
+  html[data-theme] body:has(#sheetWorkspace:not([hidden]),#cartonWorkspace[data-stage=inspection]:not([hidden]))>header>.header-identity{
    position:absolute;inset-inline:26% 26%;inset-block-start:50%;transform:translateY(-50%);pointer-events:none
   }
  }
  @media(max-width:760px){
-  html[data-theme] body:has(#sheetWorkspace:not([hidden]),#cartonWorkspace[data-mode=outbound][data-stage=inspection]:not([hidden]))>header>.header-identity{grid-area:3/1/4/-1}
+  html[data-theme] body:has(#sheetWorkspace:not([hidden]),#cartonWorkspace[data-stage=inspection]:not([hidden]))>header>.header-identity{grid-area:3/1/4/-1}
   #beamTerminal .beam-term-bar:has(>button:not([hidden])){display:flex;justify-content:flex-end}
   .inspection-action-row,.carton-action-strip{flex-wrap:wrap;align-items:start}
   html[data-theme] body #sheetWorkspace #inspectionOrderSurface #orderWorkspace #activeOrderSheet{margin-inline-start:auto}
-  #cartonWorkspace[data-mode=outbound] #cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr)}
+  #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr)}
  }
 }

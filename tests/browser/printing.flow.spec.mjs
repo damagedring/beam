@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { chooseCarton, chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 async function interceptPrint(page) {
   await page.evaluate(() => {
@@ -214,4 +214,62 @@ test('balanced return differences omit matching items and retain whole-order pro
   await page.locator('#asnShare').click();
   await page.locator('#evidence').click();
   await expect(report.locator('.pr-return-tracking dd')).toHaveText('0000-6128-8402');
+});
+
+for (const { query, scope, expected } of [
+  { query: 'LOC-1', scope: 'Whole location', expected: 5 },
+  { query: 'BOX-1', scope: 'Carton: BOX-1', expected: 3 },
+]) {
+  test('UX-31 Inventory prints only the active scope: ' + scope, async ({ beam: page }, info) => {
+    await loadCartons(page, 'Inventory');
+    const button = page.locator('#cartonReport');
+    await expect(button).toBeHidden();
+    await chooseCarton(page, query);
+    await enterScan(page.locator('#cartonScan'), '0001234567890');
+    await expect(page.locator('#cartonHeaderCount')).toContainText('1 / ' + expected);
+    await interceptPrint(page);
+    await button.click();
+    await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
+
+    const report = page.locator('#printReport');
+    await expect(report.locator('h1')).toHaveText('Inventory Inspection Report');
+    await expect(report.locator('.pr-label-party')).toHaveText('LOC-1');
+    await expect(report.locator('.pr-label-work')).toHaveText(scope);
+    await expect(report.locator('.pr-checked dd')).toHaveText('1 / ' + expected);
+    await expect(report.locator('.pr-external-value')).toHaveCount(0);
+    await expect(report.locator('[aria-label="Code 128 · LOC-1"]')).toHaveCount(1);
+    await expect(report.locator('.pr-calendar-selected')).not.toBeEmpty();
+    await page.pdf({ path: info.outputPath('inventory.pdf'), preferCSSPageSize: true, printBackground: true });
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('afterprint'));
+      window.dispatchEvent(new Event('beforeprint'));
+    });
+    await expect(report.locator('.pr-label-work')).toHaveText(scope);
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  });
+}
+
+test('Inventory uses the shared inspection surfaces at phone and desktop widths', async ({ beam: page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loadCartons(page, 'Inventory');
+  await chooseCarton(page, 'LOC-1');
+  await enterScan(page.locator('#cartonScan'), '0001234567890');
+  const panel = page.locator('#cartonInspection');
+  const workbench = panel.locator('.inspection-workbench');
+  await expect(panel).toHaveClass(/carton-scan-first/);
+  await expect(panel.locator('#cartonInspectionTitle')).toHaveText('LOC-1');
+  await expect(panel.locator('.inspection-glass-head')).toBeVisible();
+  await expect(panel.locator('.beam-term-bar')).toBeHidden();
+  await expect(panel.locator('.inspection-scan-dock')).toHaveCSS('position','fixed');
+  await expect(panel.locator('#cartonScan')).toHaveCSS('border-radius','999px');
+  await expect(workbench).toHaveCSS('color-scheme','light');
+  await expect(page.locator('#cartonScopes button[aria-pressed=true]')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('inventory-phone.png') });
+  await page.setViewportSize({ width: 1440, height: 760 });
+  await page.locator('#theme').click();
+  await expect(panel).not.toHaveClass(/carton-scan-first/);
+  await expect(workbench).toHaveCSS('color-scheme','dark');
+  await expect(panel.locator('#cartonReport')).toBeVisible();
+  await expect(panel.locator('#cartonScanCase')).toBeHidden();
+  await page.screenshot({ path: info.outputPath('inventory-desktop.png') });
 });

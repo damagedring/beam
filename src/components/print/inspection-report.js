@@ -64,7 +64,7 @@ export function renderInspectionHeader({mode,orderId,externalId='',party='',part
  const barcode=orderBarcode(orderId,mode==='inventory'?'Location':'Internal Order No.',true);
  const identity=reportIdentity({title,party,partyLabel,work,quantities});
  const tracking=mode==='return'&&returnTracking.length?'<dl class="pr-identity-band pr-return-tracking"><div><dt>Return Tracking No.</dt><dd>'+escape(returnTracking.join(' · '))+'</dd></div></dl>':'';
- const metadata='<div class="pr-meta"><div class="pr-identifiers">'+externalMarkup(externalId)+(barcode.compact?barcode.markup+tracking:'')+'</div><div class="pr-meta-side">'+calendarMarkup(dayOf(inspectionAt))+(barcode.compact?progress:'')+'</div></div>'+
+ const metadata='<div class="pr-meta"><div class="pr-identifiers">'+(mode==='inventory'?'':externalMarkup(externalId))+(barcode.compact?barcode.markup+tracking:'')+'</div><div class="pr-meta-side">'+calendarMarkup(dayOf(inspectionAt))+(barcode.compact?progress:'')+'</div></div>'+
   (barcode.compact?'':barcode.markup+tracking+progress);
  return {markup:'<div class="pr-label pr-receipt">'+identity+metadata+'</div>',paper:barcode.paper,title};
 }
