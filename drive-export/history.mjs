@@ -3,7 +3,45 @@ import {draftByteLimit,isDriveId,isNonce,validInspectionLog} from './core.mjs';
 const base='https://www.googleapis.com',api='/drive/v3/files',upload='/upload'+api;
 const format='beam-inspection-history',tag='beamHistory',marker='v1',writerTag='beamWriter';
 const fields='id,name,parents,appProperties,mimeType,trashed,size,capabilities(canEdit)';
+const maxInspections=50_000;
 export const defaultHistoryName='Beam-inspection-history.json';
+
+const hasKeys=(object,keys)=>object&&typeof object==='object'&&!Array.isArray(object)&&
+ Object.keys(object).length===keys.length&&keys.every(key=>Object.hasOwn(object,key));
+
+async function readHistory(response,expected,signal){
+ if(!response.body)throw Error('history-conflict');
+ const reader=response.body.getReader();
+ const decoder=new TextDecoder('utf-8',{fatal:true});
+ const chunks=[];
+ let total=0;
+ try{
+  for(;;){
+   signal?.throwIfAborted();
+   const {done,value}=await reader.read();
+   if(done)break;
+   total+=value.byteLength;
+   if(total>draftByteLimit)throw Error('history-size');
+   if(total>expected)throw Error('history-conflict');
+   chunks.push(decoder.decode(value,{stream:true}));
+  }
+  if(total!==expected)throw Error('history-conflict');
+  chunks.push(decoder.decode());
+  const history=JSON.parse(chunks.join(''));
+  if(!hasKeys(history,['format','version','inspections'])||history.format!==format||history.version!==1||
+    !Array.isArray(history.inspections)||history.inspections.length>maxInspections)throw Error('history-conflict');
+  const ids=new Set();
+  for(const entry of history.inspections){
+   if(!hasKeys(entry,['id','log'])||!isNonce(entry.id)||ids.has(entry.id)||!validInspectionLog(entry.log))throw Error('history-conflict');
+   ids.add(entry.id);
+  }
+  return history.inspections;
+ }catch(error){
+  void reader.cancel().catch(()=>{});
+  if(error instanceof SyntaxError||error instanceof TypeError)throw Error('history-conflict');
+  throw error;
+ }finally{reader.releaseLock();}
+}
 
 export function historyName(value) {
  const valueText=typeof value==='string'?value.trim():'';
@@ -58,23 +96,21 @@ export function createHistoryWriter({request=globalThis.fetch,storage=globalThis
    if(file){
     storage.setItem(reservedKey,file.id);
     if(!fromReservation&&!folderId)storage.setItem(expectedParentKey,file.parents[0]);
-    if(!/^\d+$/.test(file.size)||Number(file.size)>draftByteLimit)throw Error('history-size');
+    const size=Number(file.size);
+    if(!/^\d+$/.test(file.size)||size<1||size>draftByteLimit)throw Error('history-size');
     const response=await call(api+'/'+file.id,{...params,alt:'media'});
     if(response.status===401)throw Error('expired');
     if(!response.ok)throw Error('drive-unavailable');
-    const body=await response.text();
-    if(new TextEncoder().encode(body).byteLength>draftByteLimit)throw Error('history-size');
-    const history=JSON.parse(body);
-    if(history?.format!==format||history.version!==1||!Array.isArray(history.inspections)||
-      history.inspections.some(entry=>!isNonce(entry?.id)||!validInspectionLog(entry?.log))||
-      new Set(history.inspections.map(entry=>entry.id)).size!==history.inspections.length)throw Error('history-conflict');
-    entries=history.inspections;
+    entries=await readHistory(response,size,signal);
    }
    const recorded=packet&&entries.find(entry=>entry.id===packet.job);
    if(recorded&&JSON.stringify(recorded.log)!==JSON.stringify(packet.log))throw Error('history-conflict');
    if(file&&(!packet||recorded)&&file.name===name)return {id:file.id,appended:false};
    if(file&&fromReservation&&!expectedParent)throw Error('history-conflict');
-   if(packet&&!recorded)entries.push({id:packet.job,log:packet.log});
+   if(packet&&!recorded){
+    if(entries.length>=maxInspections)throw Error('history-size');
+    entries.push({id:packet.job,log:packet.log});
+   }
    if(!file&&!isDriveId(reserved)){
     const ids=await checked(await call(api+'/generateIds',{count:'1',space:'drive'}));
     reserved=ids.ids?.[0];

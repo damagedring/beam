@@ -32,7 +32,11 @@ async function packetFrom(request){
 export function createDriveSessionRouter({origin,clientId,clientSecret,stateSecret,now=Date.now,request=globalThis.fetch,writerFor,cap=32}){
  // Tokens exist in this process only. This opt-in preview does not refresh or persist credentials.
  const sessions=new Map();
- function prune(){for(const [key,item] of sessions)if(item.expiresAt<=now()&&!item.busy)sessions.delete(key);}
+ function removeSession(key){
+  sessions.delete(key);
+  writerFor?.release?.(key);
+ }
+ function prune(){for(const [key,item] of sessions)if(item.expiresAt<=now()&&!item.busy)removeSession(key);}
  const login=createGoogleDriveRedirect({origin,clientId,clientSecret,stateSecret,now,request,popup:true,beginSession:async grant=>{
   prune();if(sessions.size>=cap)throw Error('capacity');
   const id=makeKey();sessions.set(id,{...grant,busy:false,closed:false,controller:null});
@@ -55,7 +59,7 @@ export function createDriveSessionRouter({origin,clientId,clientSecret,stateSecr
   if(route==='status'&&req.method==='GET')return json({connected:connected&&url.searchParams.get('flow')===session.flow});
   if(['sync','disconnect'].includes(route)&&req.method==='POST'&&(!connected||req.headers.get('x-beam-drive-flow')!==session.flow))return json({},401);
   if(route==='disconnect'&&req.method==='POST'){
-   if(session){session.closed=true;session.controller?.abort();sessions.delete(key);}
+   if(session){session.closed=true;session.controller?.abort();removeSession(key);}
    return plain(null,204,{'Set-Cookie':cookie('',0)});
   }
   if(route!=='sync'||req.method!=='POST')return json({},404);
@@ -63,19 +67,21 @@ export function createDriveSessionRouter({origin,clientId,clientSecret,stateSecr
   if(session.busy)return json({reason:'retry'},409);
   const writer=req.headers.get('x-beam-drive-writer');
   if(!isNonce(writer))return json({},400);
+  if(session.writer&&session.writer!==writer)return json({reason:'history-writer'},409);
   session.busy=true;
   try{
    const {job,packet}=await packetFrom(req);
    if(session.closed||session.expiresAt<=now())return json({},401);
+   session.writer=writer;
    session.controller=new AbortController();
    const signal=AbortSignal.any([session.controller.signal,AbortSignal.timeout(100_000)]);
-   const sync=writerFor?writerFor(writer):null;
+   const sync=writerFor?.(writer,{owner:key,expiresAt:session.expiresAt});
    if(!sync)throw Error('drive-unavailable');
    const result=await sync({accessToken:session.accessToken,packet,signal,folder:null,name:defaultHistoryName});
    if(session.closed)return json({},401);
    return json({job,id:result.id,appended:result.appended===true});
   }catch(error){
-   if(error.message==='expired'){sessions.delete(key);return json({},401);}
+   if(error.message==='expired'){removeSession(key);return json({},401);}
    if(error.message.startsWith('invalid-')||error instanceof SyntaxError)return json({},400);
    const reason=['history-writer','history-conflict','history-size','local-lock-unavailable'].includes(error.message)?error.message:'retry';
    return json({reason},409);
@@ -83,27 +89,46 @@ export function createDriveSessionRouter({origin,clientId,clientSecret,stateSecr
  };
 }
 
-// Storage holds only provider reservation identifiers and expected parents.
-// Same-writer operations in this process are serialized, including across tabs.
-export function createRuntimeWriters(config={}){
- const stores=new Map(),locks=new Map();
- return id=>{
-  if(!stores.has(id)){
-   if(stores.size>=64)throw Error('capacity');
-   stores.set(id,new Map([['beam.history.writer.v1',id]]));
+// Reservation identifiers belong to the authorized session. Keep in-flight
+// locks alive until their writes settle, even when the session is released.
+export function createRuntimeWriters({now=Date.now,capacity=64,...config}={}){
+ const owners=new Map();
+ function prune(){
+  for(const [owner,state] of owners){
+   if(!state.lock&&(state.closed||state.expiresAt<=now()))owners.delete(owner);
   }
-  const entries=stores.get(id);
+ }
+ function writerFor(id,{owner,expiresAt}){
+  prune();
+  if(!isNonce(id)||!owner||!Number.isFinite(expiresAt)||expiresAt<=now())throw Error('invalid-writer');
+  let state=owners.get(owner);
+  if(!state){
+   if(owners.size>=capacity)throw Error('capacity');
+   state={id,expiresAt,entries:new Map([['beam.history.writer.v1',id]]),closed:false,lock:null};
+   owners.set(owner,state);
+  }
+  if(state.id!==id||state.closed)throw Error('history-writer');
+  const entries=state.entries;
   const storage={getItem:key=>entries.get(key)??null,setItem:(key,val)=>{
    if(entries.size>=256&&!entries.has(key))throw Error('capacity');
    entries.set(key,val);
   }};
   return createHistoryWriter({...config,storage,locks:{request(_name,{signal},job){
-   const previous=locks.get(id)??Promise.resolve();
-   const next=previous.catch(()=>{}).then(()=>{signal.throwIfAborted();return job();});
-   locks.set(id,next);
-   const clear=()=>{if(locks.get(id)===next)locks.delete(id);};
+   const previous=state.lock??Promise.resolve();
+   const next=previous.catch(()=>{}).then(()=>{
+    signal.throwIfAborted();
+    if(state.closed||state.expiresAt<=now())throw Error('expired');
+    return job();
+   });
+   state.lock=next;
+   const clear=()=>{if(state.lock===next)state.lock=null;prune();};
    next.then(clear,clear);
    return next;
   }}});
+ }
+ writerFor.release=owner=>{
+  const state=owners.get(owner);
+  if(state){state.closed=true;prune();}
  };
+ return writerFor;
 }

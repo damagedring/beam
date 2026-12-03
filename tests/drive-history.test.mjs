@@ -8,7 +8,7 @@ function fixture(){
  const data=new Map(),calls=[],values=new Map();
  const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
  const locks={request:async(_,{signal},fn)=>{assert.equal(signal.aborted,false);return fn();}};
- let fail=false,omitList=false,root='MY-ROOT',id=0;
+ let fail=false,omitList=false,root='MY-ROOT',id=0,media;
  const request=async(input,init)=>{
   const url=new URL(input),method=init.method||'GET',path=url.pathname;
   calls.push({url,method,init});
@@ -25,6 +25,7 @@ function fixture(){
   }
   if(method==='GET'){
    const entry=data.get(path.split('/').at(-1));
+   if(entry&&url.searchParams.has('alt')&&media)return media();
    return entry?Response.json(url.searchParams.has('alt')?entry.history:entry.file):Response.json({}, {status:404});
   }
   const parts=(await init.body.text()).split(/Content-Type: application\/json(?:; charset=UTF-8)?\r\n\r\n/).slice(1).map(part=>JSON.parse(part.split('\r\n--')[0]));
@@ -37,7 +38,7 @@ function fixture(){
  };
  const sync=createHistoryWriter({request,storage,locks,random:()=> 'a'.repeat(32)});
  return {data,calls,values,run:(args)=>sync({accessToken:'test',signal:new AbortController().signal,folder:null,name:'History.json',...args}),
-  drop:()=>{fail=true;},hide:()=>{omitList=true;},account:id=>{root=id;}};
+  drop:()=>{fail=true;},hide:()=>{omitList=true;},account:id=>{root=id;},stream:source=>{media=source;}};
 }
 
 test('Drive writes each completion to the same tagged file and reconciles unconfirmed creation and update by ID',async()=>{
@@ -74,4 +75,19 @@ test('Drive keeps a chosen folder exact and never overwrites another browser, an
  assert.equal(f.calls.filter(x=>x.method!=='GET').length,1);
  assert.equal(historyName('  검사 이력.JSON  '),'검사 이력.json');
  assert.equal(historyName('../another.json'),'');
+});
+
+test('Drive cancels a remote body as soon as it exceeds the declared history bytes',async()=>{
+ const f=fixture();
+ await f.run({packet:packet('c','FIRST')});
+ f.data.get('BEAM-ID-1').file.size='1';
+ let reads=0,cancelled=false;
+ f.stream(()=>new Response(new ReadableStream({
+  pull(controller){reads++;controller.enqueue(new Uint8Array(128));},
+  cancel(){cancelled=true;},
+ },{highWaterMark:0})));
+ await assert.rejects(f.run({packet:packet('d','SECOND')}),/history-conflict/);
+ assert.equal(reads,1);
+ assert.equal(cancelled,true);
+ assert.equal(f.calls.filter(call=>call.method!=='GET').length,1);
 });
