@@ -43,10 +43,6 @@
 .dispatch-profile-options{display:grid;gap:5px;margin-bottom:10px}
 #mappingBody .dispatch-profile-options label,.dispatch-profile-options label{display:flex;align-items:center;flex-direction:row;gap:10px;min-height:40px}
 .dispatch-profile-options input[type=checkbox]{width:18px;height:18px;min-height:0;flex:0 0 auto}
-.carton-coverage:not(.beam-coverage){display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:8px 10px;margin-bottom:10px;border-radius:7px;background:var(--surface-canvas)}
-.carton-coverage:not(.beam-coverage) .beam-coverage-head,.carton-coverage:not(.beam-coverage) .beam-progress-track{grid-column:1/-1}
-.carton-coverage:not(.beam-coverage) .beam-coverage-head{display:flex;justify-content:space-between;gap:8px;font-size:.79rem}
-.carton-coverage:not(.beam-coverage) #cartonCount{font-weight:inherit}
 #cartonCoverageDetails{grid-column:1/-1}
 @media screen{
  #cartonInspection .beam-coverage:not([hidden]){

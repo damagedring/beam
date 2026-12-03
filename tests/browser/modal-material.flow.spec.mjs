@@ -121,3 +121,26 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits
   expect(await contrast(scan)).toBeGreaterThanOrEqual(4.5);
  }
 });
+
+test('Inventory uses the common progress track and ledger at desktop and touch widths', async ({ beam: page }) => {
+ const shared='#cartonInspection .inspection-workbench';
+ await loadCartons(page,'Inventory');
+ await chooseCarton(page,'BOX-1');
+ await enterScan(page.locator('#cartonScan'),'0001234567890');
+ const meter=page.locator('#cartonInspection .beam-coverage #cartonMeter');
+ await expect(meter).toHaveAttribute('value','1');
+ await expect(meter).toHaveAttribute('max','3');
+ await expect(meter).toHaveCSS('height','7px');
+ await expect(page.locator(shared+' th').first()).toHaveCSS('position','sticky');
+ await expect(page.locator(shared+' .carton-history')).toHaveCSS('border-top-width','0px');
+ await expect(page.locator(shared+' .carton-comparison')).toHaveCSS('border-left-width','1px');
+ await page.setViewportSize({width:390,height:844});
+ await expect(page.locator(shared+' .carton-comparison')).toHaveCSS('border-left-width','0px');
+ await expect(page.locator(shared+' .carton-comparison')).toHaveCSS('border-top-width','1px');
+ await page.locator('#theme').click();
+ await expect(page.locator(shared+' th').first()).toHaveCSS('background-color','rgb(33, 33, 33)');
+ const scan=page.locator('#cartonScan');
+ for(let i=0;i<3;i++)await enterScan(scan,'0001234567890');
+ await expect(meter).toHaveAttribute('data-phase','excess');
+ await expect(page.locator('#cartonCoverageDetails')).toContainText('1개 초과');
+});

@@ -396,7 +396,6 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   $('outboundOrderCoverage').hidden=!outbound||!ready;
   $('outboundOrderBreakdown').hidden=verifying;
   $('cartonPercent').hidden=!outbound;
-   $('cartonMeter').closest('.carton-coverage').classList.toggle('beam-coverage',outbound);
   if(!ready||!outbound)markers.update(null,{events:[],expected:0});
   if(!ready)return;
   const rows=rowList(),p=inspectionCoverage(rows);
