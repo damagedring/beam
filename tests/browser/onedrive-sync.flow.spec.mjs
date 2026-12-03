@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
-import {chooseCarton,chooseOutboundCarton,enterScan,loadCartons,returnsInspection} from './beam-fixture.mjs';
+import {chooseInventoryScope,chooseOutboundCarton,enterScan,loadCartons,returnsInspection} from './beam-fixture.mjs';
 
 const app='https://beam.example.test',one='https://one.example.test';
 const graph='https://graph.microsoft.com/v1.0',storage='https://sample.files.1drv.com/fixture';
@@ -105,7 +105,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  await page.locator('#dataClose').click();
  await page.locator('#beamHomeBack').click();
  await loadCartons(page,'Inventory');
- await chooseCarton(page,'BOX-1');
+ await chooseInventoryScope(page, 'LOC-1', 'BOX-1');
  for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
  await page.locator('#cartonFinish').click();
  await expect.poll(()=>puts.length).toBe(3);

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
-import { chooseCarton, chooseOutboundCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
+import { chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
 
 const barcode = '0001234567890';
 
@@ -28,12 +28,12 @@ for (const { first, second, quantity } of [
 ]) {
   test(`Inventory reopens ${second} with the saved method from ${first}`, async ({ beam: page }) => {
     await loadCartons(page, 'Inventory');
-    await chooseCarton(page, first);
+    await chooseInventoryScope(page, 'LOC-1', first==='BOX-1'?first:'');
     await scanAndFinish(page, quantity);
 
     await page.reload();
     await loadCartons(page, 'Inventory');
-    await chooseCarton(page, second);
+    await chooseInventoryScope(page, 'LOC-1', second==='BOX-1'?second:'');
 
     await expect(page.locator('#cartonFeedback')).toContainText('실사 방식');
     await expect(page.locator('#cartonScan')).toBeDisabled();
@@ -76,8 +76,8 @@ test('two Inventory tabs keep both local ledgers and save only one counting meth
   await other.goto(page.url());
   await loadCartons(page, 'Inventory');
   await loadCartons(other, 'Inventory');
-  await chooseCarton(page, 'LOC-1');
-  await chooseCarton(other, 'BOX-1');
+  await chooseInventoryScope(page, 'LOC-1');
+  await chooseInventoryScope(other, 'LOC-1', 'BOX-1');
 
   for (let i = 0; i < 5; i++) await enterScan(page.locator('#cartonScan'), barcode);
   for (let i = 0; i < 3; i++) await enterScan(other.locator('#cartonScan'), barcode);
@@ -109,9 +109,9 @@ test('clearing a migrated legacy inspection preserves open scans and removes the
     await store.write(legacy, null);
   }, entry);
   await loadCartons(page, 'Inventory');
-  await chooseCarton(page, 'BOX-1');
+  await chooseInventoryScope(page, 'LOC-1', 'BOX-1');
   await expect(page.locator('#cartonFeedback')).toContainText('실사 방식');
-  await page.locator('#cartonScopes button').first().click();
+  await chooseInventoryScope(page, 'LOC-1');
   await expect(page.locator('#cartonCount')).toContainText('5 / 5');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
 
@@ -123,7 +123,7 @@ test('clearing a migrated legacy inspection preserves open scans and removes the
 
   await page.reload();
   await loadCartons(page, 'Inventory');
-  await chooseCarton(page, 'BOX-1');
+  await chooseInventoryScope(page, 'LOC-1', 'BOX-1');
   await expect(page.locator('#cartonScan')).toBeEnabled();
   await expect(page.locator('#cartonCount')).toContainText('0 / 3');
   await scanAndFinish(page, 3);

@@ -3,7 +3,7 @@ import { buffer } from 'node:stream/consumers';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
-import { zip } from '../fixtures/scan-workload.mjs';
+import { annexMapping, chooseReferenceFile, combinedWorkbook, expectImported, mapConfirm, mapWorkbook, referenceSettings } from './reference-fixture.mjs';
 
 const originalMapping = {
   '주문 식별자': 'A · Intake ID',
@@ -18,60 +18,14 @@ const originalMapping = {
   '고객명 · 조회용 (선택)': 'J · Recipient',
 };
 
-const annexMapping = {
-  '예정 수량': 'A · Annex units',
-  매장명: 'B · Annex shop',
-  '주문 식별자': 'C · Annex key',
-  '상품 코드': 'D · Annex code',
-  상품명: 'E · Annex title',
-  '상품 바코드': 'F · Annex barcode',
-  '반송장번호 (선택)': 'G · Annex waybill',
-};
-
 const wholesaleBarcode = '0012345678901';
 const wholesaleTracking = '0011-2233-4455';
 const searchStatus = page => page.locator('#beamSearchStatus');
-const columnDialog = page => page.getByRole('dialog', { name: 'Return ASN · 열 연결' });
-const mapConfirm = dialog => dialog.getByRole('button', { name: '연결 확인' });
-
-async function referenceSettings(page) {
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: '기준 데이터', exact: true }).click();
-  return page.getByRole('dialog', { name: '기준 데이터' });
-}
-
-async function chooseReferenceFile(page, settings, file) {
-  const chooser = page.waitForEvent('filechooser');
-  await settings.getByRole('button', { name: 'RAW 또는 프로필 불러오기' }).click();
-  await (await chooser).setFiles(file);
-}
-
 async function chooseWorkbook(page, name, mode = 'replace') {
   const settings = await referenceSettings(page);
   await settings.getByRole('combobox', { name: '예정 자료 적용' }).selectOption(mode);
   const path = fileURLToPath(new URL('../fixtures/reference-' + name + '.xlsx', import.meta.url));
   await chooseReferenceFile(page, settings, path);
-}
-
-async function mapWorkbook(page, sheet, fields) {
-  const sheets = page.getByRole('dialog', { name: '시트 연결' });
-  const role = sheets.getByRole('combobox', { name: 'Return ASN' });
-  await expect(role).toBeFocused();
-  await role.selectOption({ label: sheet });
-  await mapConfirm(sheets).click();
-  const columns = columnDialog(page);
-  const header = columns.getByRole('combobox', { name: '헤더 행' });
-  await expect(header).toBeFocused();
-  await header.selectOption('1');
-  for (const [name, label] of Object.entries(fields)) {
-    await columns.getByRole('combobox', { name, exact: true }).selectOption({ label });
-  }
-  return columns;
-}
-
-async function expectImported(page) {
-  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
-  await expect(page.locator('dialog[open]')).toHaveCount(0);
 }
 
 async function importOriginal(page) {
@@ -463,7 +417,7 @@ test('combined import reports an invalid picking refresh without losing the prev
   await current.press('Enter');
 
   const settings = await referenceSettings(page);
-  await chooseReferenceFile(page,settings,invalidPickingWorkbook());
+  await chooseReferenceFile(page,settings,combinedWorkbook());
   const columns=await mapWorkbook(page,'Fictional Annex',annexMapping);
   await mapConfirm(columns).click();
   await expect(page.locator('#beamRawAnnounce')).toHaveText('출고는 이전 기준 데이터를 사용해요.');
@@ -472,7 +426,7 @@ test('combined import reports an invalid picking refresh without losing the prev
 
   await page.locator('#beamHomeBack').click();
   await openCartons(page,'Outbound');
-  await expect(page.locator('#cartonSource')).toHaveText('이 작업의 시트에서 읽을 수 없는 값이 있어요. · 이전 기준 파일 사용 중: cartons.xlsx');
+  await expect(page.locator('#cartonSource')).toHaveText('이 작업의 시트에서 읽을 수 없는 값이 있어요. · 이전 기준 파일 사용 중');
   await expect(page.locator('#cartonMapButton')).toBeVisible();
   await chooseOutboundCarton(page,'OUT-1','BOX-1');
   await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 3');
@@ -480,19 +434,19 @@ test('combined import reports an invalid picking refresh without losing the prev
 
 test('the same invalid picking sheet without a previous source never enables outbound search', async ({beam: page}) => {
   await page.getByRole('button',{name:/Returns/}).click();
-  await chooseReferenceFile(page,await referenceSettings(page),invalidPickingWorkbook());
+  await chooseReferenceFile(page,await referenceSettings(page),combinedWorkbook());
   await mapConfirm(await mapWorkbook(page,'Fictional Annex',annexMapping)).click();
   await expectImported(page);
 
   await page.locator('#beamHomeBack').click();
   await openCartons(page,'Outbound');
   await expect(page.locator('#cartonSource')).toHaveText('이 작업의 시트에서 읽을 수 없는 값이 있어요.');
-  await expect(page.locator('#cartonSearchButton')).toBeDisabled();
+  await expect(page.locator('#cartonQuery')).toBeDisabled();
   await expect(page.locator('#cartonMapButton')).toBeVisible();
 });
 
 test('combined RAW manual carton mapping reads its own SKU pack size and restores completed FULL scans', async ({beam: page}) => {
-  const workbook=invalidPickingWorkbook({
+  const workbook=combinedWorkbook({
     pickingName:'Custom Picking Export',
     picking:[
       ['Order ID','Carton Label ID','Product Barcode','SKU','Product Name','Picked Units','Destination Store','Verification Unit','Units per Case','Case Barcode'],
@@ -665,28 +619,3 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await expect(boxCount).toHaveText('작은 박스 2개 · FULL 2 + 낱개 묶음 0');
 
 });
-
-function invalidPickingWorkbook({pickingName="Picking Results",picking,catalog}={}) {
-  const spreadsheet='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-  const relationship='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-  const sheets=[
-    ['Fictional Annex', [
-      ['Synthetic combined import'],
-      ['Annex units','Annex shop','Annex key','Annex code','Annex title','Annex barcode','Annex waybill'],
-      ['2','Gamma Annex','ANNEX-1','SKU-A','Fictional article','0001234567890','1234567890'],
-    ]],
-    [pickingName, picking??[
-      ['Order ID','Carton Label ID','Product Barcode','SKU','Product Name','Picked Units','Destination Store'],
-      ['NEW-ORDER','NEW-CARTON','0001234567890','SKU-A','Fictional article','not a quantity','Gamma Annex'],
-    ]],
-  ];
-  if(catalog)sheets.push(['Product Catalog',catalog]);
-  const sheetXml=rows=>`<worksheet xmlns="${spreadsheet}"><sheetData>${rows.map((values,i)=>
-    `<row r="${i+1}">${values.map((value,j)=>`<c r="${String.fromCharCode(65+j)}${i+1}" t="inlineStr"><is><t>${value}</t></is></c>`).join('')}</row>`
-  ).join('')}</sheetData></worksheet>`;
-  return {name:catalog?'synthetic-case-reference.xlsx':'synthetic-partial-refresh.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:zip({
-    'xl/workbook.xml':`<workbook xmlns="${spreadsheet}" xmlns:r="${relationship}"><sheets>${sheets.map(([name],i)=>`<sheet name="${name}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`,
-    'xl/_rels/workbook.xml.rels':`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${relationship}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}</Relationships>`,
-    ...Object.fromEntries(sheets.map(([,rows],i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(rows)])),
-  })};
-}

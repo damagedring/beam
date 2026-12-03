@@ -16,7 +16,7 @@ test('Cry Later B2B labels target a single carton directly across different orde
     await query.press('Enter');
     if(await query.isVisible()) await query.press('Enter');
     await expect(page.locator('#cartonCurrent')).toHaveText(label);
-    await expect(page.locator('#cartonScopes button')).toHaveCount(0);
+    await expect(page.locator('#cartonSheet .inspection-sheet-tab')).toHaveCount(0);
     await page.locator('#cartonBack').click();
     if(!await query.isVisible()) await page.locator('#cartonBack').click();
   }

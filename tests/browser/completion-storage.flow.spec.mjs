@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
-import { chooseCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
+import { chooseInventoryScope, enterScan, loadCartons, test } from './beam-fixture.mjs';
 
 test('a deferred carton commit atomically keeps delivery under the original consent', async ({ beam: page }) => {
   const evidence=await page.evaluate(async()=>{
@@ -228,11 +228,11 @@ test('overlapping legacy Location methods are preserved and opened read-only', a
     for (const entry of legacy) await store.write(entry, null);
   }, entries);
   await loadCartons(page, 'Inventory');
-  await chooseCarton(page, 'BOX-1');
+  await chooseInventoryScope(page, 'LOC-1', 'BOX-1');
   await expect(page.locator('#cartonFeedback')).toContainText('읽기 전용');
   await expect(page.locator('#cartonScan')).toBeDisabled();
   await expect(page.locator('#cartonCount')).toContainText('0 / 3');
-  await page.locator('#cartonScopes button').first().click();
+  await chooseInventoryScope(page, 'LOC-1');
   await expect(page.locator('#cartonFeedback')).toContainText('충돌');
   await expect(page.locator('#cartonCount')).toContainText('0 / 5');
   const preserved = await page.evaluate(async keys => {
@@ -245,7 +245,7 @@ test('overlapping legacy Location methods are preserved and opened read-only', a
 
 test('a rejected Finish keeps its scans and can be retried without a duplicate result', async ({ beam: page }) => {
   await loadCartons(page, 'Inventory');
-  await chooseCarton(page, 'BOX-1');
+  await chooseInventoryScope(page, 'LOC-1', 'BOX-1');
   const scan = page.locator('#cartonScan');
   for (let i = 0; i < 3; i++) await enterScan(scan, '0001234567890');
   await page.evaluate(() => {
@@ -268,7 +268,7 @@ test('a rejected Finish keeps its scans and can be retried without a duplicate r
   await expect(scan).toBeDisabled();
   await page.reload();
   await loadCartons(page, 'Inventory');
-  await chooseCarton(page, 'BOX-1');
+  await chooseInventoryScope(page, 'LOC-1', 'BOX-1');
   await expect(page.locator('#cartonCount')).toContainText('3 / 3');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
 });

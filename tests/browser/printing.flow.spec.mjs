@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseCarton, chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 async function interceptPrint(page) {
   await page.evaluate(() => {
@@ -216,15 +216,15 @@ test('balanced return differences omit matching items and retain whole-order pro
   await expect(report.locator('.pr-return-tracking dd')).toHaveText('0000-6128-8402');
 });
 
-for (const { query, scope, expected } of [
-  { query: 'LOC-1', scope: 'Whole location', expected: 5 },
-  { query: 'BOX-1', scope: 'Carton: BOX-1', expected: 3 },
+for (const { carton, scope, expected } of [
+  { carton: '', scope: 'Whole location', expected: 5 },
+  { carton: 'BOX-1', scope: 'Carton: BOX-1', expected: 3 },
 ]) {
   test('UX-31 Inventory prints only the active scope: ' + scope, async ({ beam: page }, info) => {
     await loadCartons(page, 'Inventory');
     const button = page.locator('#cartonReport');
     await expect(button).toBeHidden();
-    await chooseCarton(page, query);
+    await chooseInventoryScope(page, 'LOC-1', carton);
     await enterScan(page.locator('#cartonScan'), '0001234567890');
     await expect(page.locator('#cartonHeaderCount')).toContainText('1 / ' + expected);
     await interceptPrint(page);
@@ -252,7 +252,7 @@ for (const { query, scope, expected } of [
 test('Inventory uses the shared inspection surfaces at phone and desktop widths', async ({ beam: page }, info) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await loadCartons(page, 'Inventory');
-  await chooseCarton(page, 'LOC-1');
+  await chooseInventoryScope(page, 'LOC-1');
   await enterScan(page.locator('#cartonScan'), '0001234567890');
   const panel = page.locator('#cartonInspection');
   const workbench = panel.locator('.inspection-workbench');
@@ -263,7 +263,9 @@ test('Inventory uses the shared inspection surfaces at phone and desktop widths'
   await expect(panel.locator('.inspection-scan-dock')).toHaveCSS('position','fixed');
   await expect(panel.locator('#cartonScan')).toHaveCSS('border-radius','999px');
   await expect(workbench).toHaveCSS('color-scheme','light');
-  await expect(page.locator('#cartonScopes button[aria-pressed=true]')).toBeVisible();
+  await expect(panel.locator('#cartonCurrent')).toHaveText('Location 전체');
+  await expect(panel.locator('#cartonCurrent')).toBeVisible();
+  await expect(page.locator('#cartonSheet .inspection-sheet-tab')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   const dock = panel.locator('.inspection-scan-dock');
   const narrow = await dock.boundingBox();
@@ -288,16 +290,16 @@ test('Inventory uses the shared inspection surfaces at phone and desktop widths'
 
 test('Inventory print does not export an alternate count or outdated scan results', async ({ beam: page }) => {
   await loadCartons(page, 'Inventory');
-  await chooseCarton(page, 'LOC-1');
+  await chooseInventoryScope(page, 'LOC-1');
   const button = page.locator('#cartonReport');
   const scan = page.locator('#cartonScan');
   await enterScan(scan, '0001234567890');
-  await page.locator('#cartonScopes').getByRole('button', { name: 'BOX-1', exact: true }).click();
+  await chooseInventoryScope(page, 'LOC-1', 'BOX-1');
   await expect(button).toBeDisabled();
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
   await expect(page.locator('#printReport')).toBeEmpty();
 
-  await page.locator('#cartonScopes button').first().click();
+  await chooseInventoryScope(page, 'LOC-1');
   await expect(button).toBeEnabled();
   await interceptPrint(page);
   await page.evaluate(() => {

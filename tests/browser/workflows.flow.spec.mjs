@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseCarton, chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 test('UX-05/06/08/09/10/11 Returns tracking, scanner routing, frozen verdicts and undo', async ({ beam: page }) => {
   await returnsInspection(page, { singleOrder: true });
@@ -41,7 +41,7 @@ test('UX-17/18/19/21/22 Outbound tracks each carton and uses mapped identity for
   await expect(page.locator('#cartonInspection')).toBeHidden();
   await chooseOutboundCarton(page,'OUT-1','BOX-1');
   await expect(page.locator('#cartonCurrent')).toHaveText('BOX-1');
-  await expect(page.locator('#cartonScopes button')).toHaveCount(0);
+  await expect(page.locator('#cartonSheet .inspection-sheet-tab')).toHaveCount(0);
   await expect(page.locator('#availabilityToggle')).toHaveAttribute('aria-checked','true');
   await page.locator('#cartonScan').blur();
   // Feed one keyboard wedge burst within a frame independent of runner load.
@@ -60,7 +60,7 @@ test('UX-17/18/19/21/22 Outbound tracks each carton and uses mapped identity for
   await expect(page.locator('#cartonLabelTrigger')).toBeFocused();
   await page.locator('#cartonBack').click();
   await expect(page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]')).toBeFocused();
-  await chooseCarton(page, 'BOX-2');
+  await chooseOutboundCarton(page, 'OUT-1', 'BOX-2');
   await expect(page.locator('#cartonCount')).toContainText('정상 0 / 전체 예정 2');
   await page.locator('#beamHomeBack').click();
   await openCartons(page, 'Outbound');
@@ -70,15 +70,15 @@ test('UX-17/18/19/21/22 Outbound tracks each carton and uses mapped identity for
 
 test('UX-20 Inventory disallows a second counting method until its first scan is undone', async ({ beam: page }) => {
   await loadCartons(page, 'Inventory');
-  await chooseCarton(page, 'LOC-1');
+  await chooseInventoryScope(page, 'LOC-1');
   const scan = page.locator('#cartonScan');
   await enterScan(scan, '0001234567890');
   await expect(page.locator('#cartonCount')).toContainText('1 / 5');
-  await page.locator('#cartonScopes').getByRole('button', { name: 'BOX-1' }).click();
+  await chooseInventoryScope(page, 'LOC-1', 'BOX-1');
   await expect(scan).toBeDisabled();
-  await page.locator('#cartonScopes button').first().click();
+  await chooseInventoryScope(page, 'LOC-1');
   await page.locator('#cartonUndo').click();
-  await page.locator('#cartonScopes').getByRole('button', { name: 'BOX-1' }).click();
+  await chooseInventoryScope(page, 'LOC-1', 'BOX-1');
   await expect(scan).toBeEnabled();
   await expect(page.locator('#cartonCount')).toContainText('0 / 3');
 });

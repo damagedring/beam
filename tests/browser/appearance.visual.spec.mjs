@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseCarton, enterScan, loadCartons, loadReturnsFixture, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
+import { enterScan, loadCartons, loadReturnsFixture, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
 
 async function loadReturnsAppearance(page) {
   await loadReturnsFixture(page);

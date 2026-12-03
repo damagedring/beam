@@ -233,6 +233,26 @@ export function matchCartonScan(group,box,input,actual=0,unit='each',caseUnitsOv
  if(!qty)return {status:'case-size'};
  return {status:quantityOutcome(actual,r.expected,qty),...(unit==='case'?{qty}:{}),...(catalogDefault?{catalogDefault}:{}),key:r.key,value,name:r.name,sku:r.sku,barcode:r.barcode,...(r.brand?{brand:r.brand}:{}),expected:r.expected,coverageEligible:barcodes.get(r.barcode)!==null};
 }
+// Inventory selects a location before it can select a carton. Keep keys as text
+// and let exact keys win over prefixes without joining cartons across locations.
+export function inventoryCandidates(index,locationQuery,boxQuery){
+ const location=codeKey(locationQuery),box=codeKey(boxQuery);
+ const includes=(key,value)=>key.toLowerCase().includes(value.toLowerCase());
+ const exact=index.groups.get(location);
+ const locations=exact?[exact]:location?[...index.groups.values()].filter(g=>includes(g.id,location)):null;
+ const cartons=new Map(),groups=[];
+ for(const group of locations??index.groups.values()){
+  const labels=box?(group.boxes.has(box)?[box]:[...group.boxes.keys()].filter(key=>key&&includes(key,box))):[null];
+  if(!labels.length)continue;
+  cartons.set(group,labels);
+  groups.push(group);
+  if(groups.length===50)break;
+ }
+ const group=locations?.length===1?groups[0]:null;
+ const selection=group&&(!box||cartons.get(group)[0]===box)?{group,box:box||null}:null;
+ return {groups,cartons,selection};
+}
+
 export function cartonSearch(index,query){
  const value=codeKey(query).toLocaleLowerCase();
  if(!value)return [];

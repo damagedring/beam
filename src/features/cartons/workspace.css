@@ -1,7 +1,6 @@
 /* Box verification shares surface, typography and status tokens with the console. */
 #cartonWorkspace[hidden],#cartonSheet[hidden],#cartonInspection[hidden]{display:none!important}
 #cartonWorkspace{max-width:1110px;margin:clamp(12px,4vw,48px) auto;padding:0 clamp(14px,3vw,24px) 36px;line-height:1.35}
-#cartonWorkspace h1{font-size:clamp(28px,5vw,49px);letter-spacing:-.05em;margin:0}
 #cartonWorkspace :is(h2,h3){margin:0;overflow-wrap:anywhere}
 #cartonWorkspace #cartonGroupTitle{margin-top:22px;font-size:clamp(18px,3vw,30px)}
 .carton-top,.carton-sheet-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -9,10 +8,8 @@
 .carton-action-row{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px}
 .carton-action-row input{flex:1 1 160px;width:auto;min-width:0;font-size:16px}
 #cartonWorkspace button{min-height:44px}
-#cartonResults,.carton-sheet-tools{display:flex;flex-wrap:wrap;gap:7px}
+.carton-sheet-tools{display:flex;flex-wrap:wrap;gap:7px}
 #cartonWorkspace .carton-sheet-tools{max-width:100%;margin-inline-start:auto;justify-content:flex-end}
-#cartonResults{max-height:160px;overflow:auto;margin-top:8px}
-#cartonResults button{display:flex;align-items:baseline;gap:8px;text-align:left;max-width:100%;overflow-wrap:anywhere}
 #cartonOrder,#cartonInspection{padding:clamp(12px,2.2vw,23px);min-width:0}
 #cartonOrder:has(+ #cartonInspection:not([hidden])){padding-block-end:0}
 #cartonCount,#cartonLast{font-weight:790;overflow-wrap:anywhere}
@@ -31,16 +28,9 @@
 
 #cartonWorkspace [hidden]{display:none!important}
 #cartonWorkspace #cartonFind{max-width:720px;margin:clamp(16px,4vh,44px) auto 0}
-#cartonWorkspace #cartonQuery{border-radius:999px;padding-inline:18px}
 #cartonSearchNote,#cartonOrderDetails{color:var(--muted);margin:10px 0 16px;overflow-wrap:anywhere}
-#cartonWorkspace[data-mode=outbound] #cartonResults{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));max-height:45dvh;gap:10px;padding:4px 0 12px}
-#cartonWorkspace[data-mode=outbound] #cartonResults button{display:grid;justify-items:start;gap:4px;padding:13px 16px;min-height:96px;border-radius:8px;background:var(--surface-panel);box-shadow:0 3px 12px #0001;border:0}
-#cartonResults button strong{font-size:1rem}
-#cartonResults button small,.carton-result-id{color:var(--muted)}
-.carton-result-destination{font-size:.86rem}
 #cartonOrderMeta{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 #cartonWorkspace #cartonAdd{padding-inline:18px}
-#cartonWorkspace #cartonResults button:focus-visible{outline:0;box-shadow:inset 0 -3px var(--ink),0 2px 12px #0002}
 .carton-overview,.carton-console{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:12px;align-items:start}
 .carton-overview{align-items:center}
 .carton-last-item .last-scanned-label{color:var(--muted);font-size:.76rem}
@@ -76,18 +66,21 @@
  #cartonWorkspace[data-stage=search][data-referenced=true] .carton-top{
   gap:6px;margin-block-end:8px;min-height:38px;color:var(--muted);font-size:12px
  }
- #cartonWorkspace .carton-source-actions{display:flex;gap:6px;flex-wrap:wrap}
- #cartonWorkspace #cartonSearchForm{max-width:520px;margin-inline:auto;flex-wrap:nowrap;gap:8px;isolation:isolate}
- #cartonWorkspace .carton-search-field{position:relative;flex:1 1 160px;min-width:0}
- #cartonWorkspace .carton-search-field #cartonQuery{width:100%}
- #cartonWorkspace[data-mode=outbound] #cartonSearchForm{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:8px;width:min(100%,350px)}
- #cartonWorkspace[data-mode=outbound] .carton-search-icon{z-index:1;inset-inline-start:12px;top:50%;translate:0 -50%;width:17px;height:17px}
- #cartonWorkspace #cartonQuery{
-  min-height:50px;padding-inline:44px 18px;border:0;border-radius:999px;
+ #cartonWorkspace .carton-source-actions{display:flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto}
+ #cartonWorkspace #cartonSearchForm{display:grid;margin-inline:auto;gap:8px;isolation:isolate}
+ #cartonWorkspace .carton-search-control{display:grid;gap:5px;min-width:0}
+ #cartonWorkspace .carton-search-control label{padding-inline:12px;font:650 12px/1.25 var(--font-ui)}
+ #cartonWorkspace[data-mode=inventory] #cartonSearchForm{grid-template-columns:minmax(0,2.25fr) minmax(0,1fr);--carton-find-width:660px}
+ #cartonWorkspace[data-mode=inventory] :is(.beam-search-join,.carton-search-icon),#cartonWorkspace[data-mode=outbound] .beam-return-search-icon,#cartonSource:empty{display:none}
+ @media(max-width:680px){#cartonWorkspace[data-mode=inventory] #cartonSearchForm{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+ #cartonWorkspace[data-mode=outbound] #cartonSearchForm{grid-template-columns:max-content minmax(0,1fr);align-items:center;width:min(100%,350px)}
+ #cartonWorkspace .carton-search-control input{
+  width:100%;min-height:50px;padding-inline:14px;border:0;border-radius:999px;
   background:var(--satin-body,var(--surface-panel));box-shadow:0 5px 16px -9px var(--satin-depth,transparent)
  }
- #cartonWorkspace #cartonSearchButton{min-height:50px;border-radius:999px;padding-inline:17px}
- #cartonWorkspace .carton-search-icon{position:absolute;inset-inline-start:17px;top:17px;width:16px;height:16px;pointer-events:none}
+ #cartonWorkspace #cartonQuery{padding-inline:36px 9px}
+ #cartonWorkspace[data-mode=outbound] #cartonQuery{padding-inline:44px 18px}
+ #cartonWorkspace[data-mode=outbound] .carton-search-icon{position:absolute;z-index:1;inset-inline-start:12px;top:50%;translate:0 -50%;width:17px;height:17px;pointer-events:none}
  #cartonWorkspace #cartonSearchNote{text-align:center;padding-inline:14px}
 }
 /* The same inspection console tokens, scan well and recent table as Returns. */
@@ -220,7 +213,6 @@
 
 @media screen and (max-width:760px){
  #cartonWorkspace[data-stage=inspection] .carton-top{margin-bottom:7px}
- #cartonWorkspace[data-stage=inspection] #cartonSource{margin:0;font-size:.6875rem;color:var(--term-dim,var(--muted))}
  #cartonWorkspace[data-mode=outbound] #cartonOrderMeta{padding-block:2px}
  #cartonWorkspace[data-mode=outbound] #cartonGroupTitle{margin-block-start:8px;font-size:.875rem;font-weight:650;overflow-wrap:anywhere}
  #cartonWorkspace[data-mode=outbound] #cartonOrderDetails{margin-block-start:2px;font-size:.75rem;overflow-wrap:anywhere}

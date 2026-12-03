@@ -1,0 +1,244 @@
+import { expect } from '@playwright/test';
+import { chooseInventoryScope, chooseOutboundCarton, enterScan, openCartons, test } from './beam-fixture.mjs';
+import { annexMapping, chooseReferenceFile, combinedWorkbook, expectImported, mapConfirm, mapWorkbook, referenceSettings } from './reference-fixture.mjs';
+
+const operationWorkbook=combinedWorkbook({
+  name:'operational-overlap-raw.xlsx',
+  picking:[
+    ['Order ID','Carton Label ID','Product Barcode','SKU','Product Name','Picked Units','Destination Store'],
+    ['OUT-OVERLAP','0007','0001234567890','SKU-A','Fictional jacket','3','Gamma Annex'],
+  ],
+  inventory:[
+    ['Location','Carton ID','Product Barcode','SKU','Product Name','Quantity'],
+    ['ZONE-01','0007','0001234567890','SKU-A','Fictional jacket','1'],
+    ['ZONE-01','0007','0001234567891','SKU-B','Fictional scarf','2'],
+    ['ZONE-01','0008','0001234567892','SKU-C','Fictional vest','4'],
+    ['ZONE-01','7','0001234567892','SKU-C','Fictional vest','6'],
+    ['ZONE-02','0007','0001234567890','SKU-A','Fictional jacket','5'],
+    ['ZONE-02','0099','0001234567892','SKU-C','Fictional vest','8'],
+  ],
+});
+
+async function importOperationWorkbook(page) {
+  await page.getByRole('button',{name:/Returns/}).click();
+  await chooseReferenceFile(page,await referenceSettings(page),operationWorkbook);
+  await mapConfirm(await mapWorkbook(page,'Fictional Annex',annexMapping)).click();
+  await expectImported(page);
+}
+
+test('UX-02 RAW name is present in Reference Data and absent at operational depths', async ({beam:page}) => {
+  await importOperationWorkbook(page);
+  const noFilename=async()=>expect(page.getByText(operationWorkbook.name,{exact:false}).filter({visible:true})).toHaveCount(0);
+  const settings=await referenceSettings(page);
+  await expect(settings.locator('[data-reference-kind=raw] strong')).toHaveText(operationWorkbook.name);
+  await settings.getByRole('button',{name:'닫기',exact:true}).click();
+  await noFilename();
+
+  const query=page.locator('#beamQuery');
+  await query.fill('Gamma Annex');
+  await expect(page.getByRole('button',{name:/Gamma Annex · 주문 1/})).toBeVisible();
+  await noFilename();
+  await query.fill('1234567890');
+  await query.press('Enter');
+  await expect(page.locator('#barcode')).toBeEnabled();
+  await noFilename();
+
+  await page.locator('#beamHomeBack').click();
+  await openCartons(page,'Outbound');
+  await expect(page.locator('#cartonSource')).toBeEmpty();
+  await noFilename();
+  const outbound=page.locator('#cartonQuery');
+  await outbound.fill('OUT-OVERLAP');
+  await outbound.press('Enter');
+  await expect(page.locator('.outbound-ticket-dialog')).toBeVisible();
+  await noFilename();
+  await page.keyboard.press('Escape');
+  await chooseOutboundCarton(page,'OUT-OVERLAP','0007');
+  await expect(page.locator('#cartonCurrent')).toBeVisible();
+  await noFilename();
+
+  await page.locator('#beamHomeBack').click();
+  await openCartons(page,'Inventory');
+  await expect(page.locator('#cartonSource')).toBeEmpty();
+  await noFilename();
+  await outbound.fill('ZONE-01');
+  await page.locator('#cartonBoxQuery').fill('0007');
+  await expect(page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]')).toContainText('0007');
+  await noFilename();
+  await chooseInventoryScope(page,'ZONE-01','0007');
+  await expect(page.locator('#cartonCurrent')).toBeVisible();
+  await noFilename();
+
+  await page.locator('#beamHomeBack').click();
+  const homeChoice=page.locator('.beam-home-word[aria-current=true]');
+  await homeChoice.press('ArrowRight');
+  await homeChoice.press('ArrowRight');
+  await expect(homeChoice).toHaveAttribute('id','beamHomeInbound');
+  await homeChoice.press('Enter');
+  await expect(page.locator('#beamHome')).toBeVisible();
+  await expect(page.locator('#beamHomeInboundHint')).toHaveText('준비 중');
+  await noFilename();
+});
+
+test('UX-05/06/07/17/18/20 Inventory selects exact scopes and keeps separate count work', async ({beam:page},info) => {
+  await page.setViewportSize({width:1120,height:760});
+  await importOperationWorkbook(page);
+  await page.locator('#beamHomeBack').click();
+  await openCartons(page,'Inventory');
+  const query=page.getByRole('searchbox',{name:'Location',exact:true});
+  const carton=page.getByRole('searchbox',{name:'박스 라벨',exact:true});
+  const result=page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]');
+  const inspection=page.locator('#cartonInspection');
+  const title=page.locator('#cartonInspectionTitle');
+  const scope=page.locator('#cartonCurrent');
+  const count=page.locator('#cartonCount');
+  const scan=page.locator('#cartonScan');
+  const back=page.getByRole('button',{name:'재고 검색으로 돌아가기'});
+  const heading=/location (실사|verification)/i;
+
+  await expect(query).toHaveAttribute('placeholder','Location');
+  await expect(carton).toHaveAttribute('placeholder','박스 라벨 (선택)');
+  await expect(page.locator('#cartonFind').getByText(heading)).toHaveCount(0);
+  await expect(page.locator('#cartonTitle')).toHaveText('재고 검색');
+  await carton.fill('0007');
+  await carton.press('Enter');
+  await expect(result).toBeFocused();
+  await expect(inspection).toBeHidden();
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(inspection).toBeHidden();
+  await expect(page.locator('#outboundReceiptHost')).toHaveAttribute('data-phase','order');
+
+  await query.fill('ZONE-');
+  await carton.fill('0099');
+  await carton.press('Enter');
+  await expect(inspection).toBeHidden();
+  await expect(result).toHaveAccessibleName(/ZONE-02.*0099/);
+
+  await query.fill('ZONE-01');
+  await carton.fill('0099');
+  await carton.press('Enter');
+  await expect(inspection).toBeHidden();
+  await expect(page.locator('#outboundReceiptHost')).toBeHidden();
+  await expect(page.locator('#cartonSearchNote')).toContainText('일치하는 박스가 없어요');
+
+  await carton.fill('000');
+  await carton.press('Enter');
+  await expect(inspection).toBeHidden();
+  await expect(result).toHaveAccessibleName(/ZONE-01.*0007/);
+  await result.press('ArrowDown');
+  await expect(result).toHaveAccessibleName(/ZONE-01.*0008/);
+
+  await carton.fill('0007');
+  await expect(result).toHaveAccessibleName(/ZONE-01.*0007/);
+  await expect(result).toContainText('3 EA');
+  await expect(page.locator('#cartonSearchNote')).toHaveText('일치하는 박스 1개');
+  await expect(page.locator('#beamNoticeStrip')).not.toContainText('일치하는 박스가 없어요');
+  await expect(page.locator('#cartonFind').getByText(heading)).toHaveCount(0);
+  expect(await carton.evaluate(node=>node.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true})))).toBe(false);
+  await expect(inspection).toBeHidden();
+  await carton.blur();
+  await page.evaluate(()=>document.fonts.ready);
+  await page.screenshot({path:info.outputPath('inventory-desktop-light-search.png')});
+  await page.locator('#theme').click();
+  await page.screenshot({path:info.outputPath('inventory-desktop-dark-search.png')});
+  await carton.press('Enter');
+  await expect(title).toBeVisible();
+  await expect(title).toHaveText('ZONE-01');
+  await expect(scope).toBeVisible();
+  await expect(scope).toHaveText('0007');
+  await expect(page.locator('#cartonSheet .inspection-sheet-tab')).toHaveCount(0);
+  await expect(query).toBeHidden();
+  await expect(count).toContainText('0 / 3');
+  await enterScan(scan,'0001234567890');
+  await expect(count).toContainText('1 / 3');
+  await expect(title).toBeVisible();
+  await expect(scope).toBeVisible();
+  await expect(page.locator('#cartonHistory tbody tr')).toHaveCount(1);
+  await page.screenshot({path:info.outputPath('inventory-desktop-dark-inspection.png')});
+  await page.locator('#theme').click();
+  await page.screenshot({path:info.outputPath('inventory-desktop-light-inspection.png')});
+
+  await back.click();
+  await expect(result).toBeFocused();
+  await expect(query).toHaveValue('ZONE-01');
+  await expect(carton).toHaveValue('0007');
+  await chooseInventoryScope(page,'ZONE-02','0007');
+  await expect(count).toContainText('0 / 5');
+  await expect(title).toHaveText('ZONE-02');
+  await enterScan(scan,'0001234567890');
+  await expect(count).toContainText('1 / 5');
+  await chooseInventoryScope(page,'ZONE-01','7');
+  await expect(count).toContainText('0 / 6');
+  await back.click();
+  await query.fill('ZONE-01');
+  await carton.clear();
+  await expect(result.locator('.beam-file-position')).toHaveText('1 / 1');
+  await result.press('ArrowDown');
+  await expect(result).toHaveAccessibleName(/ZONE-01.*Location 전체/);
+  await query.press('Enter');
+  await expect(count).toContainText('1 / 13');
+  await expect(scan).toBeDisabled();
+  await chooseInventoryScope(page,'ZONE-01','0007');
+  await expect(count).toContainText('1 / 3');
+  await page.locator('#cartonUndo').click();
+  await expect(count).toContainText('0 / 3');
+  await chooseInventoryScope(page,'ZONE-02','0007');
+  await expect(count).toContainText('1 / 5');
+});
+
+test.describe('Inventory touch layout', () => {
+  test.use({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+
+  test('UX-26/28 Inventory search and inspection show the same scope in both themes', async ({beam:page},info) => {
+    await importOperationWorkbook(page);
+    await page.locator('#beamHomeBack').tap();
+    await openCartons(page,'Inventory');
+    const query=page.getByRole('searchbox',{name:'Location',exact:true});
+    const carton=page.getByRole('searchbox',{name:'박스 라벨',exact:true});
+    const receipt=page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]');
+    const title=page.locator('#cartonInspectionTitle');
+    const scope=page.locator('#cartonCurrent');
+    const theme=page.locator('#theme');
+    await expect(query).not.toBeFocused();
+    await expect(carton).not.toBeFocused();
+    await expect(page.locator('#cartonFind').getByText(/location (실사|verification)/i)).toHaveCount(0);
+    await query.tap();
+    await expect(query).toBeFocused();
+    await query.fill('ZONE-02');
+    await carton.fill('0007');
+    await carton.blur();
+    await expect(receipt).toContainText('5 EA');
+    const primary=await query.boundingBox(),secondary=await carton.boundingBox();
+    expect(primary.y).toBe(secondary.y);
+    expect(primary.x+primary.width).toBeLessThan(secondary.x);
+    expect(primary.width).toBeGreaterThan(secondary.width);
+    expect(secondary.x+secondary.width).toBeLessThanOrEqual(390);
+    await expect(query).toHaveCSS('padding-inline-start','36px');
+    await expect(query).toHaveCSS('border-radius','999px');
+    await expect(carton).toHaveCSS('border-radius','999px');
+    await page.evaluate(()=>document.fonts.ready);
+    await page.screenshot({path:info.outputPath('inventory-phone-light-search.png')});
+    await theme.tap();
+    await page.screenshot({path:info.outputPath('inventory-phone-dark-search.png')});
+    await page.getByRole('button',{name:'이 박스 검수',exact:true}).tap();
+    await expect(page.locator('#cartonScan')).not.toBeFocused();
+    await expect(title).toBeInViewport();
+    await expect(title).toHaveText('ZONE-02');
+    await expect(scope).toBeInViewport();
+    await expect(scope).toHaveText('0007');
+    await enterScan(page.locator('#cartonScan'),'0001234567890');
+    await expect(title).toBeInViewport();
+    await expect(scope).toBeInViewport();
+    await expect(page.locator('#cartonCount')).toContainText('1 / 5');
+    await expect(page.locator('#cartonSheet .inspection-sheet-tab')).toHaveCount(0);
+    await page.screenshot({path:info.outputPath('inventory-phone-dark-inspection.png')});
+    await theme.tap();
+    await page.screenshot({path:info.outputPath('inventory-phone-light-inspection.png')});
+    await page.getByRole('button',{name:'재고 검색으로 돌아가기'}).tap();
+    await expect(query).not.toBeFocused();
+    await expect(carton).not.toBeFocused();
+    await expect(receipt).toBeVisible();
+  });
+});

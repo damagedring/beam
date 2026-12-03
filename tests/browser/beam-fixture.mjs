@@ -67,13 +67,18 @@ export async function loadCartons(page, workflow, workbook) {
   await page.locator('#cartonImportApply').click();
   await expect(dialog.locator('.mapping-fields')).toBeVisible();
   await page.locator('#cartonImportApply').click();
-  await expect(page.locator('#cartonSource')).toHaveText(workbook?.name || 'cartons.xlsx', { timeout: 60_000 });
+  await expect(page.locator('#cartonQuery')).toBeEnabled({ timeout: 60_000 });
 }
 
-export async function chooseCarton(page, query) {
-  await page.locator('#cartonQuery').fill(query);
-  await page.locator('#cartonQuery').press('Enter');
-  await expect(page.locator('#cartonGroupTitle')).toBeVisible();
+export async function chooseInventoryScope(page, location, carton = '') {
+  const query = page.locator('#cartonQuery');
+  const label = page.locator('#cartonBoxQuery');
+  if (await page.locator('#cartonInspection').isVisible()) await page.locator('#cartonBack').click();
+  await query.fill(location);
+  await label.fill(carton);
+  await (carton ? label : query).press('Enter');
+  await expect(page.locator('#cartonInspectionTitle')).toHaveText(location);
+  await expect(page.locator('#cartonCurrent')).toHaveText(carton || 'Location 전체');
 }
 
 export async function chooseOutboundCarton(page, orderId, label) {

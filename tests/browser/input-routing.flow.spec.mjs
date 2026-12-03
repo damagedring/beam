@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseCarton, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { chooseInventoryScope, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 async function wedge(page, value) {
   await page.keyboard.type(value);
@@ -59,7 +59,7 @@ test('UX-08 Inventory scanner leaves the editable search field and ignored burst
   await expect(query).toHaveValue(code);
   await expect(entries).toHaveCount(0);
 
-  await chooseCarton(page, 'LOC-1');
+  await chooseInventoryScope(page, 'LOC-1');
   await expect(query).toBeHidden();
   await field.blur();
   await expectIgnoredBursts(page, code, entries);

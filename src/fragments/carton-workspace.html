@@ -1,6 +1,6 @@
 <main id="cartonWorkspace" aria-labelledby="cartonTitle" tabindex="-1" hidden inert>
  <header class="carton-top">
-  <div><h1 id="cartonTitle"></h1><p id="cartonSource"></p></div>
+  <h1 id="cartonTitle" class="beam-sr" tabindex="-1"></h1><p id="cartonSource"></p>
   <div class="carton-source-actions"><button id="cartonMapButton" type="button" data-ko="시트·열 연결" data-en="Link sheet and columns" hidden>시트·열 연결</button><button id="cartonFileButton" type="button" data-ko="기준 파일 연결" data-en="Connect workbook">기준 파일 연결</button></div>
   <input id="cartonFile" aria-label="Workbook" type="file" accept=".xlsx,.xlsm" hidden>
  </header>
@@ -10,20 +10,26 @@
   <button type="button" data-outbound-kind="single" aria-pressed="true" data-ko="단일 오더" data-en="Single order">단일 오더</button>
   <button type="button" data-outbound-kind="das" aria-pressed="false">DAS</button>
  </div>
- <div class="carton-search-field">
-<svg class="beam-search-join" viewBox="32 0 34 44" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use href="#beam-shape-join"/></svg>
-  <svg class="carton-search-icon beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-search"/></svg>
-  <input id="cartonQuery" type="search" aria-label="Order, location, or carton" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+ <div class="carton-search-control">
+  <label for="cartonQuery" id="cartonLocationLabel" hidden>Location</label>
+  <div class="beam-return-search-field">
+   <svg class="beam-search-join" viewBox="32 0 34 44" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use href="#beam-shape-join"/></svg>
+   <svg class="carton-search-icon beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-search"/></svg>
+   <span class="beam-return-search-icon" aria-hidden="true"><svg class="beam-ui-icon" viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-search"/></svg></span>
+   <input id="cartonQuery" type="search" autocomplete="off" autocapitalize="off" enterkeyhint="search" spellcheck="false">
+  </div>
  </div>
-  <button id="cartonSearchButton" type="submit" data-ko="검색" data-en="Search">검색</button>
+ <div class="carton-search-control" id="cartonBoxField" hidden>
+  <label for="cartonBoxQuery" data-ko="박스 라벨" data-en="Carton label">박스 라벨</label>
+  <input id="cartonBoxQuery" type="search" autocomplete="off" autocapitalize="off" enterkeyhint="search" spellcheck="false" placeholder="박스 라벨 (선택)">
+ </div>
+ <button id="cartonSearchButton" type="submit" hidden>Search</button>
  </form>
  <p id="cartonSearchNote" role="status" hidden></p>
  <details id="outboundDrafts" hidden><summary data-ko="미완료 검수" data-en="Unfinished inspections">미완료 검수</summary><div id="outboundDraftList" class="carton-action-row"></div></details>
- <div id="cartonResults"></div>
  <div id="outboundReceiptHost" hidden></div>
  </div>
  <div id="cartonSheet" class="inspection-sheet" hidden>
- <div id="cartonScopes" class="inspection-sheet-tabs" role="group" aria-label="Inspection scope"></div>
  <section id="cartonOrder" aria-labelledby="cartonGroupTitle" hidden>
   <h2 id="cartonGroupTitle" tabindex="-1"></h2>
   <div id="cartonOrderMeta" hidden>
@@ -59,7 +65,7 @@
    </div>
   </div>
   <header class="carton-sheet-head">
-   <div><h2 id="cartonInspectionTitle"></h2><h3 id="cartonCurrent"></h3><small id="cartonVerificationPlan" hidden></small></div>
+   <div><h2 id="cartonInspectionTitle" tabindex="-1"></h2><h3 id="cartonCurrent"></h3><small id="cartonVerificationPlan" hidden></small></div>
   </header>
   <div class="beam-term-bar"><strong data-ko="검수 콘솔" data-en="INSPECTION CONSOLE">검수 콘솔</strong></div>
   <div class="carton-overview" data-scan-preview>

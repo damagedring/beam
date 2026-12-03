@@ -1,5 +1,5 @@
 import {expect} from '@playwright/test';
-import {chooseCarton,chooseOutboundCarton,enterScan,loadCartons,returnsInspection,test} from './beam-fixture.mjs';
+import {chooseInventoryScope,chooseOutboundCarton,enterScan,loadCartons,returnsInspection,test} from './beam-fixture.mjs';
 
 const backdrop=dialog=>dialog.evaluate(element=>getComputedStyle(element,'::backdrop').backdropFilter);
 const contrast=(locator,pseudo=null)=>locator.evaluate((element,pseudo)=>{
@@ -72,7 +72,7 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits
  else{
   await loadCartons(page,workflow);
   if(workflow==='Outbound')await chooseOutboundCarton(page,'OUT-1','BOX-1');
-  else await chooseCarton(page,'LOC-1');
+  else await chooseInventoryScope(page,'LOC-1');
  }
  const stack=page.locator(returns?'#beamTerminal':'#cartonInspection');
  const consolePane=stack.locator(':scope > .inspection-glass-head'),ledger=stack.locator(':scope > .inspection-workbench');

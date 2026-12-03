@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseCarton, loadCartons, test } from './beam-fixture.mjs';
+import { loadCartons, test } from './beam-fixture.mjs';
 import { cartonWorkload, codes, returnWorkload } from '../fixtures/scan-workload.mjs';
 
 const windowSize = 200;
@@ -49,7 +49,10 @@ for (const mode of ['returns', 'cartons']) {
     const carts = mode === 'cartons';
     if (carts) {
       await loadCartons(page, 'Outbound', cartonWorkload());
-      await chooseCarton(page, 'BOX-0');
+      const query = page.locator('#cartonQuery');
+      await query.fill('BOX-0');
+      await query.press('Enter');
+      await expect(page.locator('#cartonScan')).toBeEnabled();
     } else {
       await page.locator('#backup').setInputFiles(returnWorkload());
       await expect(page.locator('#barcode')).toBeEnabled({ timeout: 60_000 });

@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {createOrganizationDriveRouter} from '../../server/organization-drive.mjs';
 import {digest, organizationDriveError} from '../../server/organization-drive-provider.mjs';
-import {chooseCarton, chooseOutboundCarton, enterScan, openCartons} from './beam-fixture.mjs';
+import {chooseInventoryScope, chooseOutboundCarton, enterScan, openCartons} from './beam-fixture.mjs';
 import {binding, config, denied, organization, origin, profile, sibling, syntheticProvider, workerA, workerB} from '../fixtures/organization-drive.mjs';
 
 const enabled = process.env.BEAM_ORGANIZATION_DRIVE === '1';
@@ -96,7 +96,7 @@ async function showReference(page) {
 async function cartons(page, mode) {
   await openCartons(page, mode);
   await page.locator('#cartonFile').setInputFiles(files('cartons.xlsx'));
-  await expect(page.locator('#cartonSource')).toHaveText('cartons.xlsx', {timeout: 30_000});
+  await expect(page.locator('#cartonQuery')).toBeEnabled({timeout: 30_000});
   await expect(page.locator('#cartonImportDialog')).toBeHidden();
 }
 
@@ -184,7 +184,7 @@ test('organization link connects in the same tab, pins profiles, publishes all w
   await expect.poll(() => fixture.rows(workerB).length).toBe(1);
   await b.page.locator('#beamHomeBack').click();
   await cartons(b.page, 'Inventory');
-  await chooseCarton(b.page, 'LOC-1');
+  await chooseInventoryScope(b.page, 'LOC-1');
   for (let i = 0; i < 5; i++) await enterScan(b.page.locator('#cartonScan'), '0001234567890');
 
   const workerAssignment = fixture.assignments.get(workerB.account);
@@ -306,7 +306,7 @@ test('expired organization connection can reload clean references while unfinish
   await loadRaw();
   await page.locator('#beamHomeBack').click();
   await cartons(page, 'Inventory');
-  await chooseCarton(page, 'LOC-1');
+  await chooseInventoryScope(page, 'LOC-1');
   await enterScan(page.locator('#cartonScan'), '0001234567890');
   await expect(page.locator('#cartonCount')).toContainText('1 / 5');
   await expire();
@@ -315,7 +315,7 @@ test('expired organization connection can reload clean references while unfinish
   await expect(hint).toContainText('현재 기준 자료와 스캔을 유지');
   expect(consents).toHaveLength(2);
   await page.locator('#dataClose').click();
-  await expect(page.locator('#cartonSource')).toHaveText('cartons.xlsx');
+  await expect(page.locator('#cartonInspectionTitle')).toHaveText('LOC-1');
   await expect(page.locator('#cartonCount')).toContainText('1 / 5');
 
   for (let i = 0; i < 4; i++) await enterScan(page.locator('#cartonScan'), '0001234567890');
@@ -330,7 +330,7 @@ test('expired organization connection can reload clean references while unfinish
   expect(consents).toHaveLength(3);
   await page.locator('#dataClose').click();
   await cartons(page, 'Inventory');
-  await chooseCarton(page, 'LOC-1');
+  await chooseInventoryScope(page, 'LOC-1');
   await expect(page.locator('#cartonCount')).toContainText('5 / 5');
   await expect(page.locator('#cartonScan')).toBeDisabled();
   expect(context.pages()).toHaveLength(1);

@@ -468,7 +468,7 @@ test('UX-35/36 DAS groups assigned orders, restores its selected receipt, and ke
   const slip=page.getByRole('button',{name:/^CL-SHIP-B2C-0002 BOX 01 ·/});
   await slip.click();
   await expect(page.locator('#cartonCurrent')).toHaveText('CL-SHIP-B2C-0002 BOX 01');
-  await expect(page.locator('#cartonScopes button')).toHaveCount(0);
+  await expect(page.locator('#cartonSheet .inspection-sheet-tab')).toHaveCount(0);
   await expect(page.locator('#cartonOrderDetails')).toContainText('DAS · CL-DAS-0001');
   const code=await page.locator('#cartonRows .primary-code').first().innerText();
   await enterScan(page.locator('#cartonScan'),code);
