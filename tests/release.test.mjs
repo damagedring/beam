@@ -26,6 +26,15 @@ const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js',
   ...Array.from({ length: 35 }, (_, index) => `landing/media/cast-${String(index + 1).padStart(2, '0')}.webp`)].sort();
 const read=(name)=>readFile(new URL(name,dist),'utf8');
 
+test('the packaged favicon and installed app use the Home symbol', async () => {
+  const html = await read('index.html');
+  const symbol = /<path id="beam-symbol-shape" d="([^"]+)"/.exec(html)?.[1];
+  assert.ok(symbol);
+  assert.match(html, /rel="icon"[^>]*href="\.\/assets\/beam-app\.svg"/);
+  assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest"/);
+  assert.ok((await read('assets/beam-app.svg')).includes(`d="${symbol}"`));
+});
+
 test('static distribution allowlist, syntax and all relative module targets', async () => {
   const entries=await readdir(dist,{recursive:true,withFileTypes:true});
   assert.ok(entries.every(entry=>entry.isDirectory()||entry.isFile()));
@@ -90,10 +99,10 @@ test('no runtime network submissions, private branding, or external resource lin
 });
 
 test('the static entry point exposes the packaged Beam release version', async () => {
-  const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const { version, beamReleaseLabel } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   const html = await read('index.html');
   assert.ok(html.includes(`<meta name="beam-version" content="${version}">`));
-  assert.ok(html.includes(`<title>Beam ${version.split('.').slice(0, 2).join('.')}</title>`));
+  assert.ok(html.includes(`<title>Beam ${beamReleaseLabel ?? version.split('.').slice(0, 2).join('.')}</title>`));
 });
 
 test('style URL changes with the deployed CSS bytes', async () => {

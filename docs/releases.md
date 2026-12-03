@@ -1,0 +1,12 @@
+# Beam Pages releases
+
+The [Pages link](https://damagedring.github.io/beam/) serves the latest public build. Earlier entries record what was published at that address; they do not have separate live URLs. Dates are the original deployment dates in Korea Standard Time, not the dates when release labels were assigned.
+
+The final 0.14 build uses the title **Beam 0.14** and the packaged version **0.14.0**. The table records verified Pages deployments.
+
+| Release | Deployed source | Changes | Pages date (KST) |
+| --- | --- | --- | --- |
+| 0.13 | [d189faf](https://github.com/damagedring/beam/tree/d189fafed508a6e5cc670663be012fff50aac515) | Original 0.13 release | 2026-11-27 |
+| 0.13 (maintenance) | [5d9b9a0](https://github.com/damagedring/beam/tree/5d9b9a00ebea4d1175a0242ce2f1f31d211b1ffd) | Subsequent 0.13 maintenance build | 2026-11-30 |
+| 0.14a | [29bf857](https://github.com/damagedring/beam/tree/29bf8576aa308de5a083fdca780dfe57a0554aec) | Branding and inspection PDF update, originally labeled 0.13 | 2026-12-01 |
+| 0.14b | [f078b9a](https://github.com/damagedring/beam/tree/f078b9a6a6cae82eeb4ce15558dd68049a24ea7e) | Unscanned barcode labels in product-name order | 2026-12-02 |
