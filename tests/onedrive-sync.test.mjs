@@ -9,8 +9,8 @@ const args={token:'fake-token',kind:'personal',driveId:'TEST-DRIVE',folderId:'TE
 const response=(payload,status=200)=>new Response(JSON.stringify(payload),{status});
 function fixture({existing=null,tagChanged=false,host=storageHost,failedResponse=false}={}){
  const calls=[],stored=new Map([['beam.onedrive.writer.v1',writer]]);
- let snapshot=existing,version=1,drop=failedResponse;
- const item=()=>({id:'HISTORY-ID',file:{},eTag:'"version-'+version+'"',name,size:Buffer.byteLength(JSON.stringify(snapshot)),parentReference:{driveId:'TEST-DRIVE',id:'TEST-FOLDER'},'@microsoft.graph.downloadUrl':host});
+ let snapshot=existing,version=1,drop=failedResponse,id='HISTORY-ID';
+ const item=()=>({id,file:{},eTag:'"version-'+version+'"',name,size:Buffer.byteLength(JSON.stringify(snapshot)),parentReference:{driveId:'TEST-DRIVE',id:'TEST-FOLDER'},'@microsoft.graph.downloadUrl':host});
  const requests=async(url,options)=>{
   calls.push({url,options});const path=new URL(url).pathname;
   if(options.method==='GET'){
@@ -28,7 +28,7 @@ function fixture({existing=null,tagChanged=false,host=storageHost,failedResponse
   return response(item(),status);
  };
  const sync=createOneDriveHistory({storage:{getItem:key=>stored.get(key),setItem:(k,v)=>stored.set(k,v)},locks:{request:async(name,_options,fn)=>{assert.equal(name,'beam-onedrive-history');return fn();}},request:requests});
- return {sync,calls,history:()=>snapshot};
+ return {sync,calls,history:()=>snapshot,replaceId:value=>{id=value;},remove:()=>{snapshot=null;}};
 }
 
 test('append completed inspections to a single pinned item and never authenticate content-host requests',async()=>{
@@ -49,6 +49,18 @@ test('a lost create response is verified by event ID on manual retry, not writte
  await assert.rejects(f.sync(args),/upload-unconfirmed/);
  assert.deepEqual(await f.sync(args),{id:'HISTORY-ID',changed:false});
  assert.equal(f.calls.filter(entry=>entry.options.method==='PUT').length,1);
+});
+
+test('a previously pinned item cannot be replaced by copied content or silently recreated',async()=>{
+ const f=fixture();
+ await f.sync(args);
+ const before=f.calls.length;
+ f.replaceId('OTHER-ITEM');
+ await assert.rejects(f.sync(args),/history-conflict/);
+ assert.equal(f.calls.slice(before).some(call=>call.url===storageHost),false);
+ f.remove();
+ await assert.rejects(f.sync({...args,job:later}),/history-conflict/);
+ assert.equal(f.calls.filter(call=>call.options.method==='PUT').length,1);
 });
 
 test('reject unrelated files, unexpected content hosts, other browser, revision change and privacy-bearing input',async()=>{

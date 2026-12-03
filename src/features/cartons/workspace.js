@@ -38,15 +38,20 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  document.addEventListener('visibilitychange',()=>{if(document.hidden)void drafts.flush();});
  window.addEventListener('pagehide',()=>void drafts.flush());
  const markers=attachProgressMarkers(document,isEnglish,progressIcon,{track:'cartonProgressTrack',markers:'cartonProgressMarkers',note:'cartonProgressNote'});
+ function writeQuantity(element,value){
+  if(element.textContent===value.quantity&&!!element.firstElementChild===!!value.quantityBadge)return;
+  if(!value.quantityBadge){element.textContent=value.quantity;return;}
+  const {before,text,after}=value.quantityBadge,badge=document.createElement('span');
+  badge.className='carton-excess-badge';badge.textContent=text;
+  element.replaceChildren(before,badge,after);
+ }
  function writeCoverage(ids,p,options){
-  const [quantity,percent,meter,details]=ids.map($),value=coverageReadout(p,isEnglish(),{...options,inlineExcess:true});
-  quantity.textContent=value.quantity;percent.textContent=value.percent;
+  const [quantity,percent,meter,details,mirror]=ids.map($),value=coverageReadout(p,isEnglish(),{...options,inlineExcess:true});
+  writeQuantity(quantity,value);
+  if(mirror)writeQuantity(mirror,value);
+  if(percent.textContent!==value.percent)percent.textContent=value.percent;
   meter.max=100;meter.value=value.fill;meter.dataset.phase=p.phase;
-  details.textContent=value.details;
-  if(value.quantityBadge){
-   const {before,text,after}=value.quantityBadge,badge=document.createElement('span');
-   badge.className='carton-excess-badge';badge.textContent=text;quantity.replaceChildren(before,badge,after);
-  }
+  if(details.textContent!==value.details)details.textContent=value.details;
   meter.setAttribute('aria-valuetext',[value.quantity,value.percent,value.details].filter(Boolean).join(' · '));
  }
  function showOutboundOverage(rows=[]){
@@ -64,8 +69,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    percent:expected?(actual>expected?Math.max(101,Math.floor(actual/expected*100)):Math.floor(covered/expected*100)):null};
   writeCoverage(['outboundOrderQuantity','outboundOrderPercent','outboundOrderMeter','outboundOrderDetails'],order,{unverified});
   const unknown=rows.reduce((total,r)=>total+(r.unregistered||r.conflict?r.actual:0),0);
-  writeCoverage(['cartonCount','cartonPercent','cartonMeter','cartonCoverageDetails'],boxCoverage,{unverified:unknown,locked:locked()});
-  $('cartonHeaderCount').replaceChildren(...Array.from($('cartonCount').childNodes, node=>node.cloneNode(true)));
+  writeCoverage(['cartonCount','cartonPercent','cartonMeter','cartonCoverageDetails','cartonHeaderCount'],boxCoverage,{unverified:unknown,locked:locked()});
   markers.update(scopeKey(),{events:work.outboundOverages(group,box),expected:boxCoverage.expected});
  }
  let lastSweep=-Infinity;

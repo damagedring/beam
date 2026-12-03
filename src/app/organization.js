@@ -24,7 +24,7 @@ function folderAddress(value){
 
 export function attachOrganization({$,document,window,l,closeFileMenu,notice,canSwitch,delivery}){
  const launcher=$('beamOrganizationLauncher');
- if(launcher?.dataset.enabled!=='1')return {inOrganization:()=>false,authority:()=>null,flush(){}};
+ if(launcher?.dataset.enabled!=='1')return {inOrganization:()=>false,authority:()=>null,flush(){},pausedNotice:()=>()=>{}};
  const el=id=>$('beamOrganization'+id);
  const dialog=el('Dialog'),apiStatus=el('Status'),badge=el('Badge'),origin=window.location.origin;
  document.querySelector('body>header')?.after(badge);

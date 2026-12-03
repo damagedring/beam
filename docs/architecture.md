@@ -40,3 +40,9 @@ Only the captured provider, account, destination and consent generation can send
 `platform/camera-session.js` owns the acquired stream, decoder and scheduled callbacks for one scan session. `platform/camera-scan.js` binds the session to the visible inspection and shares dock geometry with both workflows. Frames are decoded locally by `platform/camera-decoder.js`. Scope changes and page exit close the session and dispose its resources. Pending permissions and decoder loads can return after closure, at which point the closed session releases their results.
 
 `features/returns/activity-panel.js` owns recent and historical activity controls. `features/returns/discrepancy-view.js` owns the related preview and focus. The mapping import controller coordinates the transaction. `import/mapping/dialog.js` owns dialog lifetime, and `import/mapping/profile-preferences.js` owns profile-specific display and output settings.
+
+## Performance checks
+
+`npm run test:perf` exercises the same 60,000-row synthetic fixtures for Returns and Outbound. It checks identity and quantity at every scan, times synchronous submission separately from a rendering opportunity and records long tasks, retained heap, DOM counters and receipt navigation. The scan thresholds leave room for browser scheduling and cold startup while checking each 200-input window. Two animation callbacks allow a rendering opportunity. Physical display and scanner latency require device measurement.
+
+The history case exercises one append through the bounded OneDrive reader at 100, 10,000 and 30,000 entries. It checks one media read, the conditional write, exact append order and unchanged existing content. The 30,000-entry case includes parsing and re-encoding roughly 8.7 MB and uses a 350 ms local processing budget. Provider and network latency have separate lifetimes. One replacement represents one confirmed event in the current transport.

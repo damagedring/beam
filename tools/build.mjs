@@ -58,7 +58,7 @@ const exampleBytes = Buffer.from(
 );
 const jsSources=new Map(await Promise.all(files.filter(name=>name.endsWith('.js')).map(async name=>[
   name, name===exampleModule ? exampleBytes : name===organizationModule&&!organizationEnabled ?
-    Buffer.from('export const attachOrganization = () => ({ inOrganization: () => false, authority: () => null, flush() {} });\n') : name===driveSessionModule&&!driveSessionEnabled ?
+    Buffer.from('export const attachOrganization = () => ({ inOrganization: () => false, authority: () => null, flush() {}, pausedNotice: () => () => {} });\n') : name===driveSessionModule&&!driveSessionEnabled ?
     Buffer.from('export const driveSessionAvailable = false; export const beginServerSync = () => {};\n') : await readSource(name),
 ])));
 validateModuleGraph(jsSources);

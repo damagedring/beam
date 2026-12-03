@@ -25,29 +25,35 @@ function downloadUrl(value,kind){
  if(parsed.protocol!=='https:'||parsed.port||parsed.username||parsed.password||parsed.hash||!family.test(parsed.hostname))throw Error('history-conflict');
  return parsed.href;
 }
-async function readHistory(response,size){
+async function readHistory(response,size,job){
  if(!response.ok||!response.body||!count(size)||size>maxBytes)throw Error('history-conflict');
- const reader=response.body.getReader(),parts=[];
+ const reader=response.body.getReader(),parts=[],decoder=new TextDecoder('utf-8',{fatal:true});
  let total=0;
  try{
   for(;;){
    const chunk=await reader.read();if(chunk.done)break;
-   total+=chunk.value.length;if(total>size){await reader.cancel();throw Error('history-conflict');}
-   parts.push(chunk.value);
+   total+=chunk.value.byteLength;
+   if(total>size)throw Error('history-conflict');
+   parts.push(decoder.decode(chunk.value,{stream:true}));
   }
+  parts.push(decoder.decode());
+ }catch(error){
+  void reader.cancel().catch(()=>{});
+  if(error instanceof TypeError)throw Error('history-conflict');
+  throw error;
  }finally{reader.releaseLock();}
  if(total!==size)throw Error('history-conflict');
- const bytes=new Uint8Array(total);let at=0;
- for(const part of parts){bytes.set(part,at);at+=part.length;}
- const previous=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+ let previous;
+ try{previous=JSON.parse(parts.join(''));}catch{throw Error('history-conflict');}
  if(!keys(previous,['format','version','writer','inspections'])||previous.format!==format||previous.version!==1||
   !isNonce(previous.writer)||!Array.isArray(previous.inspections)||previous.inspections.length>maxInspections)throw Error('history-conflict');
- const unique=new Set();
+ const unique=new Set();let recorded;
  for(const entry of previous.inspections){
   if(!keys(entry,['id','log'])||!isNonce(entry.id)||unique.has(entry.id)||!validateLog(entry.log))throw Error('history-conflict');
   unique.add(entry.id);
+  if(entry.id===job)recorded=entry;
  }
- return previous;
+ return {history:previous,recorded};
 }
 export function createOneDriveHistory({request=globalThis.fetch,storage=globalThis.localStorage,locks=globalThis.navigator?.locks,random=()=>crypto.randomUUID().replaceAll('-','')}={}){
  return async ({token,kind,driveId,folderId,job,text,signal})=>{
@@ -62,6 +68,8 @@ export function createOneDriveHistory({request=globalThis.fetch,storage=globalTh
    if(!isNonce(writer)){writer=random();if(!isNonce(writer))throw Error('local-lock-unavailable');storage.setItem(key,writer);}
    const graph='https://graph.microsoft.com/v1.0/drives/'+pathPart(driveId)+'/items/';
    const folder=graph+pathPart(folderId)+':/'+fileName+':';
+   const pinKey='beam.onedrive.history.'+JSON.stringify([kind,driveId,folderId]);
+   const pinned=storage.getItem(pinKey);
    const headers={Authorization:'Bearer '+token};
    const itemMatches=item=>isId(item?.id)&&item.name===fileName&&item.file&&item.parentReference?.driveId===driveId&&item.parentReference.id===folderId;
    const read=async url=>{
@@ -73,12 +81,14 @@ export function createOneDriveHistory({request=globalThis.fetch,storage=globalTh
    let file,history={format,version:1,writer,inspections:[]};
    if(exact.ok){
     file=await exact.json();
-    if(!itemMatches(file)||typeof file.eTag!=='string'||!tag.test(file.eTag)||!count(file.size)||file.size>maxBytes)throw Error('history-conflict');
+    if(!itemMatches(file)||(pinned&&file.id!==pinned)||typeof file.eTag!=='string'||!tag.test(file.eTag)||!count(file.size)||file.size>maxBytes)throw Error('history-conflict');
     const previous=await request(downloadUrl(file['@microsoft.graph.downloadUrl'],kind),{...safeFetch,method:'GET',signal});
-    history=await readHistory(previous,file.size);
+    const parsed=await readHistory(previous,file.size,log?job:null);
+    history=parsed.history;
     if(!log)return {id:file.id,changed:false};
     if(history.writer!==writer)throw Error('history-writer');
-    const stored=history.inspections.find(entry=>entry.id===job);
+    storage.setItem(pinKey,file.id);
+    const stored=parsed.recorded;
     if(stored){
      if(JSON.stringify(stored.log)!==JSON.stringify(log))throw Error('history-conflict');
      return {id:file.id,changed:false};
@@ -89,6 +99,7 @@ export function createOneDriveHistory({request=globalThis.fetch,storage=globalTh
     const current=await recheck.json();
     if(!itemMatches(current)||current.id!==file.id||current.eTag!==file.eTag||current.size!==file.size)throw Error('history-conflict');
    }else if(exact.status!==404)throw Error('history-unavailable');
+   else if(pinned)throw Error('history-conflict');
    if(!log)return {id:null,changed:false};
    if(history.inspections.length>=maxInspections)throw Error('history-size');
    history.inspections.push({id:job,log});
@@ -101,6 +112,7 @@ export function createOneDriveHistory({request=globalThis.fetch,storage=globalTh
    if(response.status!==(file?200:201))throw Error('upload-unconfirmed');
    const item=await response.json();
    if(!itemMatches(item)||(file&&item.id!==file.id)||item.size!==bytes.byteLength)throw Error('upload-unconfirmed');
+   storage.setItem(pinKey,item.id);
    return {id:item.id,changed:true};
   });
  };

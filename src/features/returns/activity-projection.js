@@ -4,12 +4,28 @@ export function createActivityProjection({ $, Engine, allocationOptions, candida
  matchesStore, mergeProductBrands, receiptDisplay, recentScanEvents, reconcileView,
  getReadCache, undoScan, scanHistoryPage, selectedWorkStoreKey, setUI, getState, tr,
  getViewedSheetKey, setViewedSheetKey }) {
-function pendingInSelectedStore(e){if(!eventInCurrentMode(e))return false;const key=selectedWorkStoreKey(),eventKey=e.holdForStore||e.workStoreKey||'';return !eventKey||!!key&&eventKey===key;}
-function sheetEvents(all=false,scope='order'){
- const events=[...getState().scans,...(getState().pending||[])].filter(e=>e.batch===getState().currentBatch);
- if(scope==='all')return events;
- if(scope==='pending'||!getState().receipt)return events.filter(e=>!e.receipt&&pendingInSelectedStore(e));
- return events.filter(e=>e.receipt===getState().receipt);
+function sheetEvents(_all=false,scope='order'){
+ const cache=getReadCache(),key='sheet-events:'+scope;
+ if(cache?.has(key))return cache.get(key);
+ const {scans,pending,currentBatch,receipt}=getState();
+ let events=cache?.get('sheet-events:batch');
+ if(!events){
+  events=[...scans,...(pending||[])].filter(event=>event.batch===currentBatch);
+  cache?.set('sheet-events:batch',events);
+ }
+ let selected=events;
+ if(scope!=='all'){
+  if(scope==='pending'||!receipt){
+   const store=selectedWorkStoreKey();
+   selected=events.filter(event=>{
+    if(event.receipt||!eventInCurrentMode(event))return false;
+    const owner=event.holdForStore||event.workStoreKey||'';
+    return !owner||owner===store;
+   });
+  }else selected=events.filter(event=>event.receipt===receipt);
+ }
+ cache?.set(key,selected);
+ return selected;
 }
 function latestSheetEvent(scope='order'){
  const cacheKey='latest-sheet-event:'+scope;
