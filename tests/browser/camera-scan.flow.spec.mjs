@@ -114,6 +114,34 @@ test('opening Returns camera from a scrolled inspection brings its frame into vi
   expect(await page.locator('#sheetWorkspace').evaluate(el=>el.style.getPropertyValue('--camera-align-space'))).toBe('');
 });
 
+for(const workflow of ['Returns','Outbound']){
+ test(`${workflow} shows permission progress and denial from a scrolled dock`,async({beam:page})=>{
+  const returns=workflow==='Returns';
+  if(returns)await openReturns(page);
+  else{await loadCartons(page,workflow);await chooseOutboundCarton(page,'OUT-1','BOX-1');}
+  await page.setViewportSize({width:390,height:640});
+  await page.evaluate(()=>{
+   window.scrollTo(0,document.scrollingElement.scrollHeight);
+   navigator.mediaDevices.getUserMedia=()=>new Promise((_,reject)=>{
+    window.denyCamera=()=>reject(new DOMException('Denied','NotAllowedError'));
+   });
+  });
+  expect(await page.evaluate(()=>window.scrollY)).toBeGreaterThan(100);
+  const dock=page.locator(returns?'#scanform':'#cartonScanForm');
+  const preview=page.locator(returns?'#beamTerminal [data-scan-preview]':'#cartonInspection [data-scan-preview]');
+  const status=preview.locator('.beam-camera-state');
+  await dock.locator('.beam-camera-toggle').click();
+  await expect(status).toContainText('후면 카메라 여는 중');
+  await expect(status).toBeInViewport();
+  await expect(preview.locator('video')).toBeInViewport();
+  await page.evaluate(()=>window.denyCamera());
+  await expect(status).toContainText('카메라 권한이 필요해요');
+  await expect(status).toBeInViewport();
+  await expect(preview.locator('video')).toBeHidden();
+  await expect(dock.locator('input')).toBeEnabled();
+ });
+}
+
 test('a permission result from a closed camera releases only its own stream', async ({ beam: page }) => {
   await mockCamera(page, '0012345678901');
   await openReturns(page);

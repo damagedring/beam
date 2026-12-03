@@ -32,7 +32,7 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
  const prompt=form.querySelector('.beam-scan-prompt');if(prompt)entry.append(prompt);
  const video=viewport.firstElementChild,recorded=viewport.querySelector('.beam-camera-recorded'),flip=viewport.querySelector('.beam-camera-flip'),close=viewport.lastElementChild,status=section.lastElementChild;
  viewport.id=field.id+'-camera-window';toggle.setAttribute('aria-controls',viewport.id);
- let session=null,errorLabel=null,viewLifetime;
+ let session=null,errorLabel=null,errorScope=null,viewLifetime;
  const active=()=>viewLifetime&&!viewLifetime.signal.aborted&&small.matches&&!document.hidden&&!field.disabled&&!field.closest('[hidden],[inert]')&&!document.querySelector('dialog[open]')&&scope();
  function owns(run){
   if(session!==run)return false;
@@ -46,6 +46,10 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
   if(section.hidden===!!available)section.hidden=!available;
   if(toggle.hidden===!!available)toggle.hidden=!available;
   if(session&&available!==session.scope)stop();
+  if(errorLabel&&available!==errorScope){
+   errorLabel=null;errorScope=null;
+   space?.style.removeProperty('--camera-align-space');
+  }
   toggle.setAttribute('aria-expanded',String(!!session));
   label.textContent=session?l('카메라 끄기','Turn off camera'):l('카메라 스캔','Scan with camera');
   flip.setAttribute('aria-label',session?.facing==='user'?l('후면 카메라로 전환','Switch to rear camera'):l('전면 카메라로 전환','Switch to front camera'));
@@ -66,20 +70,22 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
  function release(){stop();}
  function fail(run,error){
   if(run&&!owns(run))return;
+  errorScope=active();
   errorLabel=error?.name==='NotAllowedError'?
    ['카메라 권한이 필요해요. Safari에서 이 페이지를 직접 열거나 수기로 입력해 주세요.','Allow camera access, open this page directly in Safari, or enter the barcode.']:
    ['카메라를 사용할 수 없어요. 다시 시도하거나 바코드를 직접 입력해 주세요.','Camera unavailable. Try again or enter the barcode.'];
   stop();
+  if(errorScope&&focusFrame())alignViewport(status);
  }
- function alignViewport(){
+ function alignViewport(target){
   const scroll=document.scrollingElement;
   if(scroll&&space){
    // Short inspections need extra scroll room to place the viewfinder near the visible top.
-   const inset=parseFloat(getComputedStyle(viewport).scrollMarginBlockStart)||0;
-   const lack=viewport.getBoundingClientRect().top-inset-(scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop);
+   const inset=parseFloat(getComputedStyle(target).scrollMarginBlockStart)||0;
+   const lack=target.getBoundingClientRect().top-inset-(scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop);
    if(lack>0)space.style.setProperty('--camera-align-space',Math.ceil(lack+2)+'px');
   }
-  viewport.scrollIntoView({block:'start',behavior:'instant'});
+  target.scrollIntoView({block:'start',behavior:'instant'});
  }
  function confirm(run){
   if(!owns(run))return;
@@ -91,7 +97,7 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
  async function start(facing='environment',select=createCameraScanGate(),align=true){
   const selected=active();
   if(!selected)return;
-  errorLabel=null;
+  errorLabel=null;errorScope=null;
   if(!globalThis.isSecureContext||!navigator.mediaDevices?.getUserMedia){fail(null,{name:'NotAllowedError'});return;}
   releaseActiveCamera?.();
   unlockAudio?.();
@@ -100,6 +106,7 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
   releaseActiveCamera=release;
   refresh();viewport.hidden=false;
   message(facing==='user'?['전면 카메라 여는 중…','Opening the front camera…']:['후면 카메라 여는 중…','Opening the rear camera…']);
+  if(align&&focusFrame())alignViewport(viewport);
   try{
    const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}}});
    owns(run);
@@ -114,7 +121,6 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
    flip.hidden=false;close.hidden=!focusFrame();
    if(focusFrame())message(['같은 바코드는 잠깐 뗐다가 다시 비춰 주세요.','Move the same barcode away briefly before scanning again.']);
    else message(['바코드를 가이드 안에 맞춰 주세요. 같은 상품은 바코드를 잠깐 뗐다가 다시 비춰 주세요.','Align the barcode inside the guide. Move it away briefly before scanning the same code again.']);
-   if(align&&focusFrame())alignViewport();
    const tick=()=>{
     if(!owns(run))return;
     try{
