@@ -91,28 +91,19 @@
  }
 }
 @media screen{
- #overviewStatus #overviewPutaway{grid-column:4;grid-row:1;align-self:start;min-width:0;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-panel);color:var(--ink)}
- #overviewPutaway .putaway-label{display:flex;align-items:center;gap:5px;font-size:11px;line-height:1.25}
- #overviewPutaway .putaway-label svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;flex:none}
- #overviewPutaway .last-scanned-picking{border-top:1px solid var(--line);margin-top:5px;padding-top:5px;max-height:102px}
- #overviewPutaway .picking-zone-group{margin:0 0 4px}
  #overviewPutaway .picking-note{margin:2px 0;font-size:11px}
  #rows .comparison-held{display:block;font-size:10px;margin-top:2px}
 }
-@media screen and (max-width:1200px){#overviewStatus #overviewPutaway{grid-column:2;grid-row:2}#overviewStatus #asnPosition{grid-column:2;grid-row:4}}
+@media screen and (max-width:1200px){#overviewStatus #asnPosition{grid-column:2;grid-row:4}}
 @media screen{
  /* Last item and putaway travel together; the order counter has its own row. */
  #overviewStatus #scanReadout{grid-column:3 / 5;grid-row:1;display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:14px;min-width:0}
  #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(136px,36%)}
  #overviewStatus #scanReadout #lastScanned{grid-area:auto;min-width:0;margin:0}
  #overviewStatus #scanReadout #overviewPutaway{grid-area:auto;align-self:start;min-width:0;max-width:100%;margin:0;padding:0 0 0 12px;border-radius:0;background:transparent;border-left:1px solid var(--line)!important}
- #scanReadout .putaway-label{font:500 11px/16px var(--font-ui);color:var(--muted);margin:0 0 8px}
- #scanReadout .putaway-label svg{width:14px;height:14px}
  #scanReadout .last-scanned-label{line-height:16px}
  #scanReadout #lastScannedPicking{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;max-height:144px;overflow:auto;margin:0;padding:0;border:0}
  #scanReadout #lastScannedPicking .picking-zone-group{display:grid;justify-content:stretch;justify-items:start;gap:4px;flex:none;margin:0;padding:9px 10px;border-radius:5px;text-align:left;background:var(--surface-panel);border:1px solid var(--line);color:var(--ink)}
- #scanReadout #lastScannedPicking .picking-zone-group strong{color:var(--ink);font-size:24px;line-height:1.1}
- #scanReadout #lastScannedPicking .picking-loc{color:var(--muted);font-size:11px}
  #scanReadout #lastScannedPicking .picking-note{flex:none;margin:0}
  #overviewStatus{--asn-nav-size:52px;grid-template-columns:var(--asn-nav-size) minmax(0,1fr) var(--asn-nav-size)}
  #overviewStatus>.overview-arrow{width:var(--asn-nav-size);height:var(--asn-nav-size);min-width:var(--asn-nav-size);min-height:var(--asn-nav-size);justify-self:center;transform:none}
@@ -129,7 +120,7 @@
   #overviewStatus{--asn-nav-size:44px}
   #overviewStatus>.overview-arrow svg{width:24px;height:24px}
   #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:minmax(0,1fr)}
-  #overviewStatus #scanReadout #overviewPutaway{padding:8px 0 0;border-left:0!important;border-top:1px solid var(--line)!important}
+  #overviewStatus #scanReadout #overviewPutaway{border-left:0!important}
   #scanform{gap:6px}
  }
  /* Recent entries inherit the current-order pane's terminal rhythm. */
@@ -173,7 +164,6 @@
  }
 }
 @media screen{
- #overviewStatus #scanReadout #overviewPutaway{display:block;min-height:0;height:auto}
  #scanActivitySection #scanActivityViewport{background:var(--tui-surface)!important}
  #scanActivitySection #scanActivity .compact-activity .sheet-row:last-child>td:not(.sheet-status){background:transparent!important}
  #scanActivitySection #scanActivity .compact-activity .sheet-row:last-child:hover>td:not(.sheet-status){background:var(--tui-selected)!important}

@@ -399,7 +399,18 @@ test('Returns Location switch gates picking locations in the detail and comparis
   await expect(comparison).toContainText('피킹 위치');
   const tile=putaway.locator('.picking-zone-group').first();
   await expect(tile.locator('.picking-loc').first()).toBeVisible();
-  await expect(putaway.locator('#putawayLabel')).toHaveText('Suggested Location');
+  await expect(putaway).not.toContainText('Suggested Location');
+  const route=putaway.locator('.picking-route');
+  await expect(route.locator('.picking-route-pack')).toHaveText('[10 / FULL]');
+  await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*6/);
+  const expectHorizontalRack=async()=>{
+    const [pack,arrow,rack]=await Promise.all([route.locator('.picking-route-pack').boundingBox(),route.locator('svg').boundingBox(),tile.boundingBox()]);
+    expect(pack.x+pack.width).toBeLessThan(arrow.x);
+    expect(arrow.x+arrow.width).toBeLessThan(rack.x);
+    expect(Math.abs(arrow.y+arrow.height/2-rack.y-rack.height/2)).toBeLessThan(2);
+    expect(Math.abs(rack.width-rack.height)).toBeLessThan(1);
+  };
+  await expectHorizontalRack();
   const heading=page.locator('#lastScanned .last-scanned-label');
   await expect(heading).toHaveText('Last Scanned');
   const brand=page.locator('#lastScannedBrand');
@@ -407,8 +418,6 @@ test('Returns Location switch gates picking locations in the detail and comparis
   const [caption, badge]=await Promise.all([heading.boundingBox(),brand.boundingBox()]);
   expect(badge.x).toBeGreaterThan(caption.x+caption.width);
   expect(Math.abs(caption.y+caption.height/2-badge.y-badge.height/2)).toBeLessThan(2);
-  const [a,b]=await Promise.all([heading.boundingBox(),putaway.locator('.putaway-label').boundingBox()]);
-  expect(Math.abs(a.y-b.y)).toBeLessThan(4);
   await expect(tile).toHaveCSS('background-color','rgb(21, 21, 21)');
   await expect(tile.locator('strong')).toHaveCSS('color','rgb(255, 255, 255)');
   if(process.env.BEAM_LOCATION_CAPTURE)await page.screenshot({path:process.env.BEAM_LOCATION_CAPTURE+'-light.png'});
@@ -417,30 +426,27 @@ test('Returns Location switch gates picking locations in the detail and comparis
   await expect(tile.locator('.picking-loc').first()).toHaveCSS('color','rgb(21, 21, 21)');
   await page.setViewportSize({width:390,height:844});
   await expect(tile).toBeVisible();
-  const [mobileLabel,mobileTile]=await Promise.all([putaway.locator('.putaway-label').boundingBox(),tile.boundingBox()]);
-  expect(mobileLabel.y+mobileLabel.height).toBeLessThanOrEqual(mobileTile.y);
-  expect(mobileTile.width).toBeGreaterThanOrEqual(140);
+  await expectHorizontalRack();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
   if(process.env.BEAM_LOCATION_CAPTURE)await page.screenshot({path:process.env.BEAM_LOCATION_CAPTURE+'-phone-dark.png'});
   await toggle.click();
   await expectOff();
 });
 
-test('unloaded Returns location data keeps the English heading and note aligned', async ({beam:page})=>{
+test('unloaded Returns location data keeps its warning without a title or route', async ({beam:page})=>{
   await returnsInspection(page,{singleOrder:true});
   await enterScan(page.locator('#barcode'),'0012345678901');
   const toggle=page.locator('#availabilityToggle');
   await toggle.click();
-  const title=page.locator('#putawayLabel'),note=page.locator('#lastScannedPicking .picking-note');
-  await expect(title).toHaveText('Suggested Location');
-  await expect(title).toHaveAttribute('lang','en');
+  const putaway=page.locator('#overviewPutaway'),note=putaway.locator('.picking-note');
+  await expect(putaway).not.toContainText('Suggested Location');
+  await expect(putaway.locator('.picking-route')).toHaveCount(0);
   await expect(note).toHaveText('위치 자료를 불러오세요');
   for(const width of [1440,390]){
     await page.setViewportSize({width,height:860});
-    const [label,empty,recent]=await Promise.all([title.boundingBox(),note.boundingBox(),page.locator('#lastScanned .last-scanned-label').boundingBox()]);
-    expect(Math.abs(label.x-empty.x)).toBeLessThan(2);
-    expect(label.y+label.height).toBeLessThanOrEqual(empty.y);
-    if(width>760)expect(Math.min(label.y+label.height,recent.y+recent.height)).toBeGreaterThan(Math.max(label.y,recent.y));
+    await expect(note).toBeVisible();
+    const [panel,empty]=await Promise.all([putaway.boundingBox(),note.boundingBox()]);
+    expect(Math.abs(panel.x-empty.x)).toBeLessThan(2);
   }
 });
 

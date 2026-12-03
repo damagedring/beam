@@ -4,7 +4,7 @@
  #beamTerminal #overviewStatus .receipt-title{display:none}
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .scan{grid-column:1;grid-row:1;width:100%;min-width:0;max-width:none;margin:0;padding:0!important;background:transparent!important;border-radius:0}
  html[data-theme] #sheetWorkspace #beamTerminal .scan>label,
- #beamTerminal :is(.last-scanned-label,.putaway-label){margin:0;padding:0;color:var(--term-dim);font:650 11px/1.3 var(--font-terminal)}
+ #beamTerminal .last-scanned-label{margin:0;padding:0;color:var(--term-dim);font:650 11px/1.3 var(--font-ui)}
  html[data-theme] #sheetWorkspace #beamTerminal #scanform #barcode{
   background:var(--term-field)!important;color:var(--term-ink);border:1px solid var(--term-edge)!important;border-radius:0!important;
   padding-inline:27px 7px!important;font:560 13px/1.2 var(--font-terminal);min-height:44px;height:44px;caret-color:var(--term-focus)
@@ -15,15 +15,11 @@
  #beamTerminal #scanform :is(#scanbutton,#undo):not(:disabled):hover{filter:brightness(.91)}
  #beamTerminal #scanform #undo svg{width:16px;height:16px}
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus #scanReadout{grid-column:2;grid-row:1;gap:6px;min-width:0;border-left:1px solid var(--term-rule);padding-left:12px;min-height:55px;box-sizing:border-box}
- #beamTerminal #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(115px,33%)}
+ #beamTerminal #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(228px,auto)}
  #beamTerminal #lastScanned{padding:0 7px;border-radius:0!important;min-height:0}
  #beamTerminal #lastScannedName{font-size:clamp(17px,2vw,25px);line-height:var(--inspection-display-leading);letter-spacing:var(--inspection-display-tracking)}
  #beamTerminal #lastScannedProgress{font:700 14px/1.25 var(--font-terminal);white-space:nowrap}
  #beamTerminal #lastScanned .last-scanned-codes{font:500 11px/1.4 var(--font-terminal);color:var(--term-dim)}
- #beamTerminal #overviewStatus #scanReadout #overviewPutaway{padding:4px 0 4px 8px}
- #beamTerminal #lastScannedPicking .picking-zone-group{background:var(--term-side);border:1px solid var(--term-rule);border-radius:0;padding:4px 6px}
- #beamTerminal #lastScannedPicking .picking-zone-group strong{font:720 16px/1.15 var(--font-terminal)}
- #beamTerminal #lastScannedPicking .picking-loc{font-size:10px;color:var(--term-dim)}
  #beamTerminal #overviewStatus .asn-progress-row{display:contents}
  #beamTerminal #overviewStatus #asnPosition{grid-column:2;grid-row:2;font:600 11px/1.4 var(--font-terminal);color:var(--term-dim)}
 
@@ -64,7 +60,6 @@
   html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus #scanReadout{grid-column:1/-1;grid-row:2;padding:6px 0 0;border-left:0;border-top:1px solid var(--term-rule)}
   #beamTerminal #overviewStatus #asnPosition{grid-row:3}
   #beamTerminal #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:1fr}
-  #beamTerminal #overviewStatus #scanReadout #overviewPutaway{padding:5px 0 0}
   #beamTerminal .beam-term-bar{padding-inline:8px}
  }
 }
@@ -171,9 +166,6 @@
  html[data-theme] #sheetWorkspace #beamTerminal :is(#asnPrevious,#asnNext){
   border:0!important;border-radius:5px!important;background:var(--term-side)!important;
   color:var(--term-ink)!important;box-shadow:none!important;
- }
- #beamTerminal #lastScannedPicking .picking-zone-group{
-  border:0;border-radius:4px;
  }
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench,#cartonWorkspace[data-mode=inventory] #cartonInspection .carton-console{
   background:var(--term-bg);border:0;gap:0;margin-block-start:6px;border-radius:12px;overflow:clip;
