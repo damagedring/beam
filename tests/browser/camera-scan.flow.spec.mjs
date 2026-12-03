@@ -96,6 +96,75 @@ test('Returns reads a Code 128 inline and stops its camera when the user leaves'
   await expect.poll(() => page.evaluate(() => window.cameraMock.stopped)).toBe(true);
 });
 
+test('opening Returns camera from a scrolled inspection brings its frame into view', async ({ beam: page }, info) => {
+  await mockCamera(page, '0012345678901');
+  await openReturns(page);
+  await page.setViewportSize({width:390,height:640});
+  await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  await page.getByRole('button', { name: '카메라 스캔', exact: true }).click();
+  const frame=page.locator('#barcode-camera-window');
+  await expect(frame.locator('.beam-camera-close')).toBeVisible();
+  await expect.poll(async () => (await frame.boundingBox()).y).toBeCloseTo(6,0);
+  await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 1 / 전체 예정 3');
+  await page.screenshot({path:info.outputPath('returns-scrolled-camera.png')});
+  await frame.locator('.beam-camera-close').click();
+  await expect(frame).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.cameraMock.stops)).toBe(1);
+  expect(await page.locator('#sheetWorkspace').evaluate(el=>el.style.getPropertyValue('--camera-align-space'))).toBe('');
+});
+
+test('a permission result from a closed camera releases only its own stream', async ({ beam: page }) => {
+  await mockCamera(page, '0012345678901');
+  await openReturns(page);
+  await page.evaluate(() => {
+    const getMedia=navigator.mediaDevices.getUserMedia;
+    const pending=window.cameraMock.pending=[];
+    navigator.mediaDevices.getUserMedia=constraints=>new Promise((resolve,reject)=>{
+      pending.push(()=>{void getMedia(constraints).then(resolve,reject);});
+    });
+  });
+  const toggle=page.locator('#scanform .beam-camera-toggle');
+  await toggle.click();
+  await expect.poll(() => page.evaluate(() => window.cameraMock.pending.length)).toBe(1);
+  await page.keyboard.press('Escape');
+  await toggle.click();
+  await expect.poll(() => page.evaluate(() => window.cameraMock.pending.length)).toBe(2);
+  await page.evaluate(() => window.cameraMock.pending[1]());
+  await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 1 / 전체 예정 3');
+  await page.evaluate(() => window.cameraMock.pending[0]());
+  await expect.poll(() => page.evaluate(() => window.cameraMock.stops)).toBe(1);
+  await expect(page.locator('#barcode-camera-window video')).toBeVisible();
+  await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 1 / 전체 예정 3');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => window.cameraMock.stops)).toBe(2);
+});
+
+test('pagehide disposes a camera waiting for the decoder and pageshow attaches a clean view', async ({ beam: page }) => {
+  await mockCamera(page, '0012345678901');
+  await openReturns(page);
+  let allowDecoder;
+  const decoderReady=new Promise(resolve=>{allowDecoder=resolve;});
+  await page.route('**/camera-zxing.js?*', async route => {await decoderReady;await route.continue();});
+  const decoderRequested=page.waitForRequest('**/camera-zxing.js?*');
+  const toggle=page.locator('#scanform .beam-camera-toggle');
+  await toggle.click();
+  await decoderRequested;
+  const transition=type=>page.evaluate(type=>window.dispatchEvent(new PageTransitionEvent(type,{persisted:true})),type);
+  await transition('pagehide');
+  await expect.poll(() => page.evaluate(() => window.cameraMock.stops)).toBe(1);
+  const response=page.waitForResponse('**/camera-zxing.js?*');
+  allowDecoder();
+  await response;
+  await expect(page.locator('#barcode-camera-window video')).toBeHidden();
+  await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 0 / 전체 예정 3');
+  await transition('pageshow');
+  await toggle.click();
+  await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 1 / 전체 예정 3');
+  await transition('pagehide');
+  await expect.poll(() => page.evaluate(() => window.cameraMock.stops)).toBe(2);
+});
+
 test('camera switch releases the rear stream and keeps the held-label gate', async ({ beam: page }) => {
   await mockCamera(page, '0001234567890');
   await loadCartons(page, 'Outbound');

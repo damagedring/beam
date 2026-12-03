@@ -493,7 +493,12 @@ const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraft
  locationFor:outboundLocation,getProductCatalog:()=>state.data.sku, syncLocation:syncAvailabilitySetting,progressIcon:()=>beamIcon('warning')});
 inspectionInput.bindCartons(cartonWorkspace.input);
 const navigation = createNavigation(document, cartonWorkspace);
-attachMobileCamera({field:$('barcode'),l:beamL,unlockAudio:scanAudio.unlock,scope:()=>navigation.isInspection()&&!dataImportBusy&&$('fileMenuPanel').hidden&&state.receipt?JSON.stringify([state.currentBatch,state.receipt]):null,submit:barcode=>returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'})});
+attachMobileCamera({
+ field:$('barcode'),l:beamL,unlockAudio:scanAudio.unlock,focusFrame:()=>true,
+ scope:()=>navigation.isInspection()&&!dataImportBusy&&$('fileMenuPanel').hidden&&state.receipt
+  ?JSON.stringify([viewedSheetKey,state.currentBatch,state.receipt]):null,
+ submit:barcode=>returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'}),
+});
 
 exampleWorkbook=attachExampleWorkbook({
  $,getState:()=>state,isDirty:()=>dirty,isImportBusy:()=>dataImportBusy,isEnglish:()=>language==='en',

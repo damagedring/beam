@@ -80,7 +80,10 @@
  }
 }
 @media screen {
- html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection])::after{content:"";display:block;height:calc(var(--scan-dock-height,56px) + 16px + env(safe-area-inset-bottom))}
+ html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection])::after{
+  content:"";display:block;
+  height:calc(var(--scan-dock-height,56px) + 16px + env(safe-area-inset-bottom) + var(--camera-align-space,0px));
+ }
  html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm).inspection-scan-dock{
   --inspection-action-radius:var(--beam-radius-pill);position:fixed;z-index:30;inset:auto auto calc(7px + env(safe-area-inset-bottom) + var(--scan-keyboard-inset,0px)) 50%;transform:translateX(-50%);
   box-sizing:border-box;width:min(570px,calc(100% - 22px));max-width:none;margin:0;padding:5px;gap:5px;align-items:center;

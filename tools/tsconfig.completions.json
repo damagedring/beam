@@ -5,8 +5,13 @@
     "strict": true,
     "noEmit": true,
     "target": "ES2022",
+    "module": "ES2022",
     "lib": ["ES2022", "DOM"],
     "types": []
   },
-  "files": ["../src/platform/inspection-completion-record.js", "../src/platform/inspection-completions.js", "../src/features/cartons/draft-record.js", "../src/features/returns/intake-record.js"]
+  "files": [
+    "../src/platform/inspection-completion-record.js", "../src/platform/inspection-completions.js",
+    "../src/features/cartons/draft-record.js", "../src/features/returns/intake-record.js",
+    "../src/platform/camera-session.js", "../src/platform/camera-decoder.js"
+  ]
 }
