@@ -20,50 +20,47 @@
 @media screen {
  html[data-theme] body #physicalReturnsLaunch:not([hidden]){position:fixed;z-index:30;inset-inline-end:calc(14px + env(safe-area-inset-right));inset-block-end:calc(14px + env(safe-area-inset-bottom));display:grid;place-items:center;inline-size:52px;block-size:52px;min-inline-size:0;min-block-size:var(--touch-target-size);padding:0;border-radius:50%;touch-action:manipulation}
  #physicalReturns{width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;overflow:auto}
- #physicalReturns :is(form,.physical-actions):not([hidden]){display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-block:12px}
- #physicalReturns :is(form label,.physical-row label){display:grid;gap:4px;flex:1 1 124px;min-width:0}
- #physicalReturns :is(input,select,button,summary){min-height:var(--touch-target-size);max-width:100%;box-sizing:border-box}
- #physicalReturns input{width:100%;min-width:0}
+ :is(#physicalReturns,#physicalActive) :is(form,.physical-actions):not([hidden]){display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-block:12px}
+ :is(#physicalReturns,#physicalActive) :is(form label,.physical-row label){display:grid;gap:4px;flex:1 1 124px;min-width:0}
+ :is(#physicalReturns,#physicalActive) :is(input,select,button,summary){min-height:var(--touch-target-size);max-width:100%;box-sizing:border-box}
+ :is(#physicalReturns,#physicalActive) input{width:100%;min-width:0}
  #physicalReturns .physical-identity{display:flex;flex-wrap:wrap;align-items:center;gap:5px 14px;overflow-wrap:anywhere}
- #physicalReturns details{margin-block:10px}
- #physicalReturns summary{cursor:pointer;align-content:center}
- #physicalReturns :is(.physical-row,#physicalSaved button){padding-block:8px;border-block-start:1px solid var(--beam-rule)}
- #physicalReturns .physical-row form{margin-block:4px 0}
+ :is(#physicalReturns,#physicalActive) details{margin-block:10px}
+ :is(#physicalReturns,#physicalActive) summary{cursor:pointer;align-content:center}
+ :is(#physicalReturns,#physicalActive) :is(.physical-row,#physicalSaved button){padding-block:8px;border-block-start:1px solid var(--beam-rule)}
+ #physicalActive .physical-row form{margin-block:4px 0}
  #physicalReturns :is(.physical-row strong,#physicalStoreOptions button){overflow-wrap:anywhere;text-align:start;white-space:normal}
  #physicalReturns :is(#physicalSaved,#physicalStoreOptions):not([hidden]){display:grid;gap:4px}
  #physicalNotice{min-height:1.5em;margin-block:8px}
 }
 @media screen {
- #physicalReturns[data-inspecting]{width:min(960px,calc(100% - 24px));max-height:calc(100dvh - 24px);overscroll-behavior:contain}
- #physicalReturns .physical-console-head{padding:10px 12px 14px;background:var(--console-blend);color:var(--term-ink)}
- #physicalReturns .physical-sheet-rail{display:flex;align-items:stretch;gap:6px;margin:0 0 12px}
+ #physicalActive{width:min(1400px,calc(100% - 48px));margin:12px auto 24px;padding:0;min-width:0}
+ #physicalActive .physical-console-head{padding:10px 12px 14px;background:var(--console-blend);color:var(--term-ink)}
+ #physicalActive .physical-sheet-rail{display:flex;align-items:stretch;gap:6px;margin:0 0 12px}
  #physicalSheets{flex:1;min-width:0;padding-inline:7px}
- #physicalReturns :is(#physicalAddGrade,#physicalFinish,#physicalReopen){flex:none;align-self:center;border-radius:var(--beam-radius-pill)}
- #physicalReturns .physical-waybill-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:0 0 12px}
- #physicalReturns .physical-waybill-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-block-start:3px}
- #physicalReturns .beam-inspect-identity{min-width:0;margin:0;padding:0;overflow-wrap:anywhere}
+ #physicalActive :is(#physicalAddGrade,#physicalFinish,#physicalReopen){flex:none;align-self:center;border-radius:var(--beam-radius-pill)}
+ #physicalActive .physical-waybill-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:0 0 12px}
+ #physicalActive .physical-waybill-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-block-start:3px}
+ #physicalActive .beam-inspect-identity{min-width:0;margin:0;padding:0;overflow-wrap:anywhere}
  #physicalStoreName,#physicalLastProduct{font:650 clamp(17px,3vw,23px)/1.2 var(--font-ui)}
  #physicalWaybillName,#physicalLastCode{font:500 12px/1.4 var(--font-terminal);overflow-wrap:anywhere;color:var(--term-dim)}
  #physicalTotal{font-variant-numeric:tabular-nums;font-weight:650}
- #physicalReturns .physical-workbench{grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);background:var(--term-edge);margin:10px 0 0;gap:1px}
- #physicalReturns .physical-ledger{background:var(--term-bg);margin:0;min-width:0;color:var(--term-ink)}
- #physicalReturns .physical-ledger :is(h3,summary){margin:0;padding:9px 12px;background:var(--term-head);border-block-end:1px solid var(--term-rule);font:650 12px/1.4 var(--font-terminal)}
- #physicalReturns :is(#physicalRecent,#physicalRows){margin:0;padding:0 12px;list-style:none}
- #physicalReturns :is(#physicalRecent li,.physical-row){padding:7px 0;border-block-end:1px solid var(--term-rule);border-block-start:0;overflow-wrap:anywhere;font:500 12px/1.45 var(--font-terminal)}
- #physicalReturns .physical-ledger label:has(input[type=number]){flex:0 1 94px}
- #physicalReturns .physical-dock-zone{position:sticky;inset-block-end:0;z-index:1}
+ #physicalActive .physical-workbench{grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);background:var(--term-edge);margin:10px 0 0;gap:1px}
+ #physicalActive .physical-ledger{background:var(--term-bg);margin:0;min-width:0;color:var(--term-ink)}
+ #physicalActive .physical-ledger :is(h3,summary){margin:0;padding:9px 12px;background:var(--term-head);border-block-end:1px solid var(--term-rule);font:650 12px/1.4 var(--font-terminal)}
+ #physicalActive :is(#physicalRecent,#physicalRows){margin:0;padding:0 12px;list-style:none}
+ #physicalActive :is(#physicalRecent li,.physical-row){padding:7px 0;border-block-end:1px solid var(--term-rule);border-block-start:0;overflow-wrap:anywhere;font:500 12px/1.45 var(--font-terminal)}
+ #physicalActive .physical-ledger label:has(input[type=number]){flex:0 1 94px}
+ #physicalActive .physical-dock-zone{--scan-dock-background:transparent;--scan-dock-shadow:none}
  #physicalDockStatus #physicalNotice:empty{display:none}
  #physicalDockStatus #physicalNotice{margin:0;padding:4px 10px 0;min-height:0}
- #physicalReturns #physicalScanForm:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:5px;width:min(570px,100%);margin:4px auto 0;padding:5px;box-sizing:border-box;border-radius:var(--beam-radius-pill);background:var(--console-blend);box-shadow:0 4px 16px var(--console-cast)}
+ #physicalActive #physicalScanForm:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:5px;width:min(570px,100%);margin:4px auto 0;padding:5px;box-sizing:border-box;border-radius:var(--beam-radius-pill);background:var(--console-blend);box-shadow:0 4px 16px var(--console-cast)}
  #physicalScanForm :is(input,button){border-radius:var(--beam-radius-pill);font-family:var(--font-terminal)}
  #physicalScanForm input{--satin-body:var(--scan-well);background:var(--scan-well);color:var(--scan-text);font-size:16px}
  #physicalScanForm input::placeholder{color:var(--scan-hint)}
  #physicalUndo{width:var(--touch-target-size);padding:0;display:grid;place-items:center}
  @media(max-width:600px),(hover:none) and (pointer:coarse){
-  #physicalReturns[open][data-inspecting]{--physical-view-top:0px;--physical-view-height:100dvh;position:fixed;inset:var(--physical-view-top) 0 auto;margin:0;display:grid;grid-template-rows:auto minmax(0,1fr);width:100%;max-width:none;height:var(--physical-view-height);max-height:none;overflow:hidden;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
-  #physicalActive:not([hidden]){display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0}
-  #physicalReturns .physical-scroll{min-height:0;overflow:auto;overscroll-behavior:contain}
-  #physicalReturns .physical-dock-zone{position:relative;inset:auto;max-height:45dvh;overflow:auto}
-  #physicalReturns .physical-workbench{grid-template-columns:minmax(0,1fr)}
+  #physicalActive{width:calc(100% - 14px)}
+  #physicalActive .physical-workbench{grid-template-columns:minmax(0,1fr)}
  }
 }

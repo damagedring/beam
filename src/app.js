@@ -690,7 +690,7 @@ const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWork
  looksLikeTracking, mergeProductBrands, navigation, openUtilityDialog,
  PhoneOrderUI, placeFolderOnRibbon, productIdentityMarkup, rawRows,
  receiptBarcodeValue, receiptDisplay, returnIntake, summarizeExpectedInventoryStatus,
- updatePhysicalReturns:attachPhysicalReturns({$,document,window,l:beamL,getState:()=>state,Engine,trackingMatches,openUtilityDialog,audio:scanAudio}),
+ updatePhysicalReturns:attachPhysicalReturns({$,document,window,l:beamL,getState:()=>state,Engine,trackingMatches,openUtilityDialog,navigation,audio:scanAudio}),
  trackingMatches, uiIndex,
 });
 function beamView(search,animate=false){return returnsView(search,animate);}
@@ -704,7 +704,7 @@ const {beamKnownJobs,beamKnownAsns,beamNewSearch,beamInspectionEscape,enterInspe
 });
 function beamEnter(){return enterInspection();}
 const beamHome=attachHome({$, document, window, performance, matchMedia, ResizeObserver:globalThis.ResizeObserver, navigation,
- onBack:()=>beamNewSearch(), onReturns:()=>beamView(true)});
+ onBack:()=>{if(navigation.isPhysical()){if(navigation.show('search')!==false)$('physicalReturnsLaunch').focus({preventScroll:true});}else beamNewSearch();}, onReturns:()=>beamView(true)});
 function beamShowHome(focus=true){return beamHome.showHome(focus);}
 
 document.addEventListener('keydown',beamInspectionEscape,true);

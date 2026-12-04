@@ -1,16 +1,18 @@
+import { watchScanDock } from '../../platform/camera-scan.js';
 import { appendPhysicalEvents, newPhysicalCount, physicalCountKey, physicalExportRows, physicalGrade, physicalGradeSheets, physicalReturnOrderLines, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
 import { createPhysicalCountStore } from './physical-count-store.js';
 
-export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, audio }) {
+export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, navigation, audio }) {
   const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
   if (!dialog || !launch) return () => {};
+  const screen = $('physicalActive');
   const records = createPhysicalCountStore(), input = $('physicalScan'), grade = $('physicalGrade'), choice = $('physicalImportChoice');
   let active = null, busy = false, draining = false, composingStore = false;
   let selectedStore = '', selectedGrade = '', knownStores = [], storeButtons = [];
   const queue = [];
   const notice = message => { $('physicalNotice').textContent = message; };
   const node = (tag, value) => { const e = document.createElement(tag); if (value != null) e.textContent = value; return e; };
-  const focus = e => { if (dialog.open) e.focus({ preventScroll: true }); };
+  const focus = e => { if (dialog.open || navigation.isPhysical()) e.focus({ preventScroll: true }); };
   async function run(action, { allowPending = false } = {}) {
     if (busy || draining) { notice(l('스캔을 저장하고 있어요. 잠시 뒤 다시 눌러 주세요.', 'Saving scans. Try again in a moment.')); return; }
     if (queue.length && !allowPending) { await drain(); if (queue.length) return; }
@@ -117,22 +119,29 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       selectedGrade = code; editGrade(false); notice(''); render(); focusScan();
     });
   };
-  // Match the visible phone viewport when the browser chrome or keyboard changes it.
-  const viewport = window.visualViewport;
-  let viewportLifetime;
-  function fitMobileViewport() {
-    if (!dialog.open || !active) return;
-    const exact = viewport?.scale === 1;
-    dialog.style.setProperty('--physical-view-top', exact ? Math.round(viewport.offsetTop)+'px' : '0px');
-    dialog.style.setProperty('--physical-view-height', exact ? Math.round(viewport.height)+'px' : '100dvh');
+  const dockLifetime = new window.AbortController();
+  watchScanDock(screen.querySelector('.physical-dock-zone'),screen,dockLifetime.signal);
+  window.addEventListener('pagehide',event=>{if(!event.persisted)dockLifetime.abort();});
+  navigation.protectPhysical(() => !active || mayLeave());
+  function openInspection() {
+    navigation.show('physical');
+    dialog.close();
+    window.scrollTo(0,0);
+    $('physicalImport').open = false;
+    $('physicalReview').open = true;
+    render();
+    focus(active.finishedAt ? $('physicalReopen') : gradeAdd);
+  }
+  function returnToSetup(message) {
+    next(message);
+    navigation.show('search');
+    openUtilityDialog('physicalReturns','physicalReturnsLaunch','physicalWaybill');
+    void renderHistory().catch(()=>notice(l('저장된 기록을 열지 못했어요.','Could not load saved work.')));
   }
   function render() {
     $('physicalStoreGate').hidden = !!active || !!selectedStore;
     $('physicalWaybillGate').hidden = !!active || !selectedStore;
     $('physicalSelectedStore').textContent = selectedStore;
-    $('physicalActive').hidden = !active;
-    dialog.toggleAttribute('data-inspecting', !!active);
-    fitMobileViewport();
     $('physicalHistory').hidden = $('physicalExport').hidden = !!active;
     const statusArea = $(active ? 'physicalDockStatus' : 'physicalGateStatus');
     if ($('physicalNotice').parentNode !== statusArea) statusArea.append($('physicalRetry'), $('physicalNotice'));
@@ -151,6 +160,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       node('li', [e.sku || e.code, e.grade || l('등급 미확인','Grade not confirmed'), '× '+e.qty].join(' · '))));
     $('physicalTotal').textContent = l('실물 ', 'Counted ') + total.toLocaleString() + l('개', ' units');
     $('physicalScanForm').hidden = finished;
+    screen.dataset.complete = String(finished);
     $('physicalFinish').hidden = finished;
     $('physicalFinish').disabled = !total;
     $('physicalUndo').hidden = finished;
@@ -223,7 +233,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     $('physicalSaved').replaceChildren(...list.map(r => {
       const b = node('button', [r.store, r.waybill, r.finishedAt ? l('완료','Finished') : l('작업 중','In progress')].join(' · '));
       b.type = 'button';
-      b.onclick = () => { if (!mayLeave()) return; void run(async () => { active = await records.read(r.key); selectedStore = active?.store ?? ''; selectedGrade = ''; editGrade(false); input.value = ''; notice(''); render(); if (active?.finishedAt) focus($('physicalReopen')); else focus(gradeAdd); }); };
+      b.onclick = () => { if (!mayLeave()) return; void run(async () => { active = await records.read(r.key); selectedStore = active?.store ?? ''; selectedGrade = ''; editGrade(false); input.value = ''; notice(''); if(active)openInspection(); else render(); }); };
       return b;
     }));
   }
@@ -283,9 +293,6 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     next('',false);
     waybill.value = incoming;
     openUtilityDialog('physicalReturns', 'physicalReturnsLaunch', 'physicalStore');
-    viewportLifetime?.abort();
-    viewportLifetime = new window.AbortController();
-    for (const event of ['resize','scroll']) viewport?.addEventListener(event,fitMobileViewport,{signal:viewportLifetime.signal});
     void run(async () => { await renderHistory(); });
   };
   function mayLeave() {
@@ -295,7 +302,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   }
   $('physicalClose').onclick = () => { if (mayLeave()) dialog.close(); };
   dialog.oncancel = e => { if (!mayLeave()) e.preventDefault(); };
-  dialog.onclose = () => { viewportLifetime?.abort(); launch.focus({ preventScroll: true }); };
+  dialog.onclose = () => { if (!navigation.isPhysical() && !dialog.open) launch.focus({ preventScroll: true }); };
   $('physicalWaybillForm').onsubmit = e => {
     e.preventDefault();
     const number = physicalWaybill(waybill.value), store = selectedStore;
@@ -309,7 +316,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       if (!previous && !store) { notice(l('매장명을 입력해 주세요.', 'Enter the store name.')); focus(storeField); return; }
       if (previous) active = previous; else if (!await save(newPhysicalCount(number,store),null)) return;
       selectedStore = active.store;
-      selectedGrade = ''; editGrade(false); notice(''); render(); focus(active.finishedAt ? $('physicalReopen') : gradeAdd);
+      selectedGrade = ''; editGrade(false); notice(''); openInspection();
     });
   };
   async function drain() {
@@ -367,7 +374,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       if (await save(nextRecord)) { $('physicalImport').open = false; render(); }
     });
   };
-  $('physicalPause').onclick = () => { if (mayLeave()) next(l('기록을 이 기기에 저장했어요.', 'Saved on this device.')); };
+  $('physicalPause').onclick = () => { if (mayLeave()) returnToSetup(l('기록을 이 기기에 저장했어요.', 'Saved on this device.')); };
   $('physicalUndo').onclick = () => { void run(async () => {
     const event = active?.events.findLast(e => !e.source);
     if (!event || active.finishedAt) return;
@@ -381,7 +388,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if (!total || review) { notice(l('완료 전에 목록의 SKU와 등급을 확인해 주세요.', 'Confirm the SKU and grade in the list before finishing.')); return; }
     if (input.value.trim()) { notice(l('입력란에 남은 제품부터 기록해 주세요.', 'Record the product still in the input first.')); focus(input); return; }
     if (await save({ ...active, finishedAt: new Date().toISOString() })) {
-      next(l('완료했어요. 다음 반송장을 스캔하세요.', 'Finished. Scan the next waybill.')); await renderHistory();
+      returnToSetup(l('완료했어요. 다음 반송장을 스캔하세요.', 'Finished. Scan the next waybill.'));
     }
   }); };
   $('physicalReopen').onclick = () => { void run(async () => {
@@ -402,5 +409,9 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       ? l('반품 사유 코드 열이 연결되지 않아 기본 검수 양식으로 내보냈어요.', 'Exported the count summary because the return reason code column is not mapped.')
       : l('완료된 반송장 기록만 내보냈어요.', 'Exported finished counts only.'));
   }); };
+  screen.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||event.isComposing||event.defaultPrevented||event.target.tagName==='SELECT'||document.querySelector('dialog[open]'))return;
+    event.preventDefault(); if(navigation.show('search')!==false)launch.focus({preventScroll:true});
+  });
   return (mode, phase) => { launch.hidden = mode !== 'b2b' || phase !== 'search'; };
 }

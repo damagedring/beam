@@ -1,6 +1,6 @@
 export function attachHome({$, document, window, performance, matchMedia, ResizeObserver, navigation, onBack, onReturns}) {
 function beamShowHome(focus=true){
- navigation.show('home');
+ if(navigation.show('home')===false)return;
  beamCenterHome(beamHomeAt,focus);
  if(focus)window.scrollTo(0,0);
 }

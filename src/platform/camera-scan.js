@@ -181,7 +181,7 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
  return {refresh,dispose(){detachView();pageLifetime.abort();}};
 }
 
-function watchScanDock(form,space,signal){
+export function watchScanDock(form,space,signal){
  const viewport=window.visualViewport;
  let frame=0;
  const resize=()=>{
