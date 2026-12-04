@@ -37,12 +37,21 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(844);
   const field = page.locator('#physicalScan');
+  const status = page.locator('#physicalNotice');
+  const dock = page.locator('.physical-dock-zone');
+  const dockBefore = await field.boundingBox();
   for (let i=0;i<3;i++) {
     await enterScan(field,'ITEM-1');
     await expect(page.locator('#physicalTotal')).toContainText(String(i+1));
   }
+  await expect(status).toBeEmpty();
+  await expect(status).toBeHidden();
+  await expect(dock).toHaveCSS('background-image', 'none');
+  await expect(dock).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect((await field.boundingBox()).y).toBeCloseTo(dockBefore.y);
   await enterScan(field,'PACK-1');
-  await expect(page.locator('#physicalNotice')).toContainText('포장재');
+  await expect(status).toBeVisible();
+  await expect(status).toContainText('포장재');
   await addGrade(page, '002-D', 'NON_SELLABLE');
   await enterScan(field,'ITEM-1');
   await expect(page.locator('#physicalTotal')).toContainText('4');

@@ -310,7 +310,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
         }
         if (!await save(appendPhysicalEvents(active, [entry.event]))) break;
         queue.shift();
-        notice(entry.event.sku ? l('기록했어요.', 'Recorded.') : l('기록했어요. 목록에서 SKU를 확인해 주세요.', 'Recorded. Confirm the SKU in the list.'));
+        notice(entry.event.sku ? '' : l('목록에서 SKU를 확인해 주세요.', 'Confirm the SKU in the list.'));
         audio.play(entry.event.sku ? 'accepted' : 'review');
       }
     } catch {
