@@ -98,5 +98,6 @@ test('saved return work reads 0.14-style split sheets without applying them and 
     ['','SKU-A','0007','NON_SELLABLE','DP','1'],['','SKU-X','0007','NON_SELLABLE','DP','1'],
   ]);
   expect(order.slice(1).every(r=>r[2][1]==='inlineStr'&&r[5][1]==='n'&&r[6][0]==='')).toBe(true);
-  expect(trace[3].slice(0,4).map(c=>c[0])).toEqual(['third','ASN-C','ASN-A','']);
+  expect(trace[3].slice(0,3).map(c=>c[0])).toEqual(['','','third']);
+  expect(trace[3].slice(7).map(c=>c[0])).toEqual(['ASN-C','ASN-A','0022']);
 });

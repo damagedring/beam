@@ -68,7 +68,7 @@ export function reviewReturnWork(selection, decisions = new Map(), {requireStore
       line.qty=sum(line.qty,g.qty);
       if(line.barcode!==barcode)line.barcode='';
       totals.set(k,line);
-      trace.push([e.batch,e.observedAsn,e.assignedAsn,e.box,e.waybill,e.at,sku,returnReasonCode,g.qty]);
+      trace.push([waybill,e.box,e.batch,e.at,sku,returnReasonCode,g.qty,e.observedAsn,e.assignedAsn,e.waybill]);
     }
   }
   return { lines:[...totals.values()], trace, accepted, observed, included, excluded, unresolved };

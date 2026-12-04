@@ -5,11 +5,12 @@ function cartonBindings(cartons, observations) {
   const byScan=new Map(observations.map(event=>[event.id,event]));
   const ids=new Set(), assigned=new Map();
   return cartons.map(carton=>{
-    const id=label(carton.id), sku=label(carton.labeledSku);
+    const id=label(carton.id), sku=label(carton.labeledSku), waybill=label(carton.waybill), outerBox=label(carton.outerBox);
     if(!id||ids.has(id)||!sku||carton.markedQty!=null&&!positive(carton.markedQty)||
        typeof carton.confirmed!=='boolean'||!Array.isArray(carton.entries)||!carton.entries.length) {
       throw Error('Invalid inner carton observation');
     }
+    if(carton.confirmed&&!waybill&&!outerBox)throw Error('Record a physical waybill or outer box number');
     ids.add(id);
     const entries=carton.entries.map(({id,qty})=>{
       const event=byScan.get(id), total=(assigned.get(id)||0)+qty;
@@ -17,7 +18,7 @@ function cartonBindings(cartons, observations) {
       assigned.set(id,total);
       return {event,qty};
     });
-    return {id, label:label(carton.label), outerBox:label(carton.outerBox), sku, markedQty:carton.markedQty??null, confirmed:carton.confirmed, entries};
+    return {id, label:label(carton.label), waybill, outerBox, sku, markedQty:carton.markedQty??null, confirmed:carton.confirmed, entries};
   });
 }
 
@@ -33,24 +34,21 @@ export function innerCartonMixRows(cartons, observations, accepted, reference = 
   }
   for(const box of cartonBindings(cartons,observations)) {
     if(!box.confirmed)throw Error('Confirm the physical contents of each inner carton before export');
-    const inBox=new Map(), origin=new Set();
+    const inBox=new Map();
     for(const {event,qty} of box.entries) {
       const sku=accepted.get(event.id);
       if(!sku)throw Error('Review each scan attached to the inner carton before export');
-      if(event.observedAsn)origin.add(event.observedAsn);
-      const item=inBox.get(sku)??{qty:0,assigned:new Set()};
-      item.qty+=qty;
-      if(!Number.isSafeInteger(item.qty))throw Error('Invalid inner carton quantity');
-      if(event.assignedAsn)item.assigned.add(event.assignedAsn);
-      inBox.set(sku,item);
+      const actual=(inBox.get(sku)??0)+qty;
+      if(!Number.isSafeInteger(actual))throw Error('Invalid inner carton quantity');
+      inBox.set(sku,actual);
     }
-    const actual=inBox.get(box.sku)?.qty??0;
-    for(const [sku,item] of inBox){
+    const actual=inBox.get(box.sku)??0;
+    for(const [sku,qty] of inBox){
       if(sku===box.sku)continue;
-      // Known membership in the same selected work is not proof of physical position or assignment.
-      const other=origin.size===1?[...(matches.get(sku)??[])].filter(asn=>!origin.has(asn)):[];
-      rows.push([box.outerBox,box.label||box.id,box.sku,box.markedQty??null,actual,sku,item.qty,
-        [...origin].join(' / '),[...item.assigned].join(' / '),other.join(' / ')]);
+      // Actual tracking is entered on the carton, never filled from an ASN.
+      // SKU membership in the selected reference is informational only.
+      const registered=[...(matches.get(sku)??[])].sort();
+      rows.push([box.waybill,box.outerBox,box.label||box.id,box.sku,box.markedQty,actual,sku,qty,registered.join(' / ')]);
     }
   }
   return rows;

@@ -89,17 +89,17 @@ export function returnOrderWorkbook(lines, layout, trace, english=false, mix=[])
   }
   const sheet={name:'Return Orders',header,
     rows:lines.map(line=>header.map((_,i)=>line[byIndex.get(i)]??'')),numeric:new Set([columns.qty])};
-  const sourceHeader=english?['Work ID','Observed ASN','Assigned ASN','Box label','ASN waybill','Scan time','SKU','Return Reason Code','Actual Units']:
-    ['작업 ID','발견 구간 ASN','배정 ASN','발견 박스','기존 ASN 반송장','스캔 시각','SKU','반품 사유 내부 코드','실물 수량'];
+  const sourceHeader=english?['Physical return waybill','Outer box','Work ID','Scan time','SKU','Return Reason Code','Actual Units','Original inspection ASN','Assigned ASN','Original ASN waybill']:
+    ['실물 반송장번호','겉박스번호','작업 ID','스캔 시각','SKU','반품 사유 내부 코드','실물 수량','당시 검수 ASN','배정 ASN','기존 ASN 반송장번호'];
   const sheets=[sheet];
-  if(trace?.length)sheets.push({name:'Scan Evidence',header:sourceHeader,rows:trace,numeric:new Set([8])});
+  if(trace?.length)sheets.push({name:'Scan Evidence',header:sourceHeader,rows:trace,numeric:new Set([6])});
   if(mix.length)sheets.push({
     name:english?'Inner Carton Mix':'소박스 혼입',
-    header:english?['Outer box','Inner carton','Labeled SKU','Marked quantity','Actual labeled SKU quantity','Mixed-in SKU',
-      'Mixed-in quantity','Found in ASN range','Assigned ASN','Other ASN listing this SKU']:
-      ['겉박스','소박스','표기 SKU','표기 수량','표기 SKU 실물 수량','혼입 SKU',
-      '혼입 수량','발견 구간 ASN','배정 ASN','이 SKU가 등록된 다른 ASN'],
-    rows:mix,numeric:new Set([3,4,6]),
+    header:english?['Physical return waybill','Outer box','Inner carton','Labeled SKU','Marked quantity','Actual labeled SKU quantity','Mixed-in SKU',
+      'Mixed-in quantity','ASNs listing the mixed-in SKU']:
+      ['실물 반송장번호','겉박스번호','소박스 표기','표기 SKU','표기 수량','표기 SKU 실물 수량','혼입 SKU',
+      '혼입 수량','혼입 SKU 등록 ASN (참고)'],
+    rows:mix,numeric:new Set([4,5,7]),
   });
   return workbook(sheets);
 }
