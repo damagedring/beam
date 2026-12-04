@@ -105,3 +105,22 @@ test('imports only a deliberately chosen matching inspection, dedupes retries an
   await openReturnsFixtureOrder(page);
   await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(2);
 });
+
+test('the B2B physical count entry is a bottom-right icon and returns focus after closing', async ({ beam: page }) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:/Returns/}).click();
+  const fab = page.getByRole('button',{name:'실물 기준 반품 검수 시작'});
+  await expect(fab).toBeVisible();
+  await expect(fab).toHaveText('');
+  const rect = await fab.boundingBox();
+  expect(rect.width).toBe(52);
+  expect(rect.height).toBe(52);
+  expect(390 - rect.x - rect.width).toBeCloseTo(14);
+  expect(844 - rect.y - rect.height).toBeCloseTo(14);
+  await fab.click();
+  await expect(page.locator('#physicalReturns')).toBeVisible();
+  await page.locator('#physicalClose').click();
+  await expect(fab).toBeFocused();
+  await page.getByRole('button',{name:'B2C',exact:true}).click();
+  await expect(fab).toBeHidden();
+});

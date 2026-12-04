@@ -18,7 +18,7 @@
  #returnIntakeLog ol{margin:0;padding-inline-start:28px;line-height:1.7}
 }
 @media screen {
- #physicalReturnsLaunch:not([hidden]){min-height:var(--touch-target-size)}
+ html[data-theme] body #physicalReturnsLaunch:not([hidden]){position:fixed;z-index:30;inset-inline-end:calc(14px + env(safe-area-inset-right));inset-block-end:calc(14px + env(safe-area-inset-bottom));display:grid;place-items:center;inline-size:52px;block-size:52px;min-inline-size:0;min-block-size:var(--touch-target-size);padding:0;border-radius:50%;touch-action:manipulation}
  #physicalReturns{width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;overflow:auto}
  #physicalReturns :is(form,.physical-actions){display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-block:12px}
  #physicalReturns :is(form label,.physical-row label){display:grid;gap:4px;flex:1 1 124px;min-width:0}
