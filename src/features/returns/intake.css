@@ -58,8 +58,11 @@
  #physicalScanForm input{--satin-body:var(--scan-well);background:var(--scan-well);color:var(--scan-text);font-size:16px}
  #physicalScanForm input::placeholder{color:var(--scan-hint)}
  #physicalUndo{width:var(--touch-target-size);padding:0;display:grid;place-items:center}
- @media(max-width:600px){
-  #physicalReturns[data-inspecting]{width:calc(100% - 12px);max-height:calc(100dvh - 12px - env(safe-area-inset-bottom));padding:10px}
+ @media(max-width:600px),(hover:none) and (pointer:coarse){
+  #physicalReturns[open][data-inspecting]{--physical-view-top:0px;--physical-view-height:100dvh;position:fixed;inset:var(--physical-view-top) 0 auto;margin:0;display:grid;grid-template-rows:auto minmax(0,1fr);width:100%;max-width:none;height:var(--physical-view-height);max-height:none;overflow:hidden;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  #physicalActive:not([hidden]){display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0}
+  #physicalReturns .physical-scroll{min-height:0;overflow:auto;overscroll-behavior:contain}
+  #physicalReturns .physical-dock-zone{position:relative;inset:auto;max-height:45dvh;overflow:auto}
   #physicalReturns .physical-workbench{grid-template-columns:minmax(0,1fr)}
   #physicalReturns .physical-overview{column-gap:8px}
  }

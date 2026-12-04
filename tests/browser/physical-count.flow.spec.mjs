@@ -159,3 +159,42 @@ test('the B2B physical count entry is a bottom-right icon and returns focus afte
   await page.getByRole('button',{name:'B2C',exact:true}).click();
   await expect(fab).toBeHidden();
 });
+
+test('physical Returns mobile scan dock stays on screen while a long ledger scrolls', async ({ beam: page }, testInfo) => {
+  await page.setViewportSize({width:390,height:620});
+  await importFixture(page);
+  await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalStore').fill('Fictional');
+  await page.getByRole('button',{name:'Fictional store',exact:true}).click();
+  await page.locator('#physicalWaybill').fill(waybill);
+  await page.getByRole('button',{name:'검수 시작',exact:true}).click();
+  const dock = page.locator('#physicalScanForm');
+  const scroller = page.locator('#physicalActive .physical-scroll');
+  const outline = async () => {
+    const rect = await dock.boundingBox();
+    expect(rect.y + rect.height).toBeGreaterThanOrEqual(600); expect(rect.y + rect.height).toBeLessThanOrEqual(620);
+    return rect.y + rect.height;
+  };
+  const initialBottom = await outline();
+  expect((await page.locator("#physicalReturns").boundingBox()).width).toBe(390);
+  expect(await scroller.evaluate(e => e.scrollTop)).toBe(0);
+  await addGrade(page, '01', 'SELLABLE');
+  const field = page.locator('#physicalScan');
+  for (let i=0;i<8;i++) {
+    await enterScan(field,'UNLISTED-'+i);
+    await expect(page.locator('#physicalTotal')).toContainText(`실물 ${i+1}개`);
+  }
+  await scroller.evaluate(e => {e.scrollTop=e.scrollHeight;});
+  expect(await scroller.evaluate(e => e.scrollTop)).toBeGreaterThan(0);
+  expect(await outline()).toBeCloseTo(initialBottom,0);
+  await page.screenshot({path:testInfo.outputPath('mobile-scrolled.png')});
+  await page.locator('#physicalUndo').click();
+  await expect(page.locator('#physicalTotal')).toHaveText('실물 7개');
+  await page.setViewportSize({width:390,height:420});
+  await expect.poll(async () => {
+    const rect = await dock.boundingBox();
+    return rect.y + rect.height;
+  }).toBeLessThanOrEqual(420);
+  await expect(field).toBeInViewport();
+  await page.screenshot({path:testInfo.outputPath('mobile-short-viewport.png')});
+});

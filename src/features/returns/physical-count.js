@@ -103,12 +103,22 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       selectedGrade = code; editGrade(false); notice(''); render(); focusScan();
     });
   };
+  // Match the visible phone viewport when the browser chrome or keyboard changes it.
+  const viewport = window.visualViewport;
+  let viewportLifetime;
+  function fitMobileViewport() {
+    if (!dialog.open || !active) return;
+    const exact = viewport?.scale === 1;
+    dialog.style.setProperty('--physical-view-top', exact ? Math.round(viewport.offsetTop)+'px' : '0px');
+    dialog.style.setProperty('--physical-view-height', exact ? Math.round(viewport.height)+'px' : '100dvh');
+  }
   function render() {
     $('physicalStoreGate').hidden = !!active || !!selectedStore;
     $('physicalWaybillGate').hidden = !!active || !selectedStore;
     $('physicalSelectedStore').textContent = selectedStore;
     $('physicalActive').hidden = !active;
     dialog.toggleAttribute('data-inspecting', !!active);
+    fitMobileViewport();
     $('physicalHistory').hidden = $('physicalExport').hidden = !!active;
     const statusArea = $(active ? 'physicalDockStatus' : 'physicalGateStatus');
     if ($('physicalNotice').parentNode !== statusArea) statusArea.append($('physicalRetry'), $('physicalNotice'));
@@ -259,6 +269,9 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     next('',false);
     waybill.value = incoming;
     openUtilityDialog('physicalReturns', 'physicalReturnsLaunch', 'physicalStore');
+    viewportLifetime?.abort();
+    viewportLifetime = new window.AbortController();
+    for (const event of ['resize','scroll']) viewport?.addEventListener(event,fitMobileViewport,{signal:viewportLifetime.signal});
     void run(async () => { await renderHistory(); });
   };
   function mayLeave() {
@@ -268,7 +281,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   }
   $('physicalClose').onclick = () => { if (mayLeave()) dialog.close(); };
   dialog.oncancel = e => { if (!mayLeave()) e.preventDefault(); };
-  dialog.onclose = () => { launch.focus({ preventScroll: true }); };
+  dialog.onclose = () => { viewportLifetime?.abort(); launch.focus({ preventScroll: true }); };
   $('physicalWaybillForm').onsubmit = e => {
     e.preventDefault();
     const number = physicalWaybill(waybill.value), store = selectedStore;
