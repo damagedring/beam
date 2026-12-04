@@ -137,3 +137,39 @@ for(const workflow of ['Returns','Outbound']){
   await expect.poll(()=>crop.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height))).toBe(old);
  });
 }
+
+test('Returns scan dock stays at the viewport bottom during animated entry and when reopening a saved inspection',async({beam:page})=>{
+ await page.setViewportSize({width:390,height:620});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const form=page.locator('#scanform');
+ const root=page.locator('#sheetWorkspace');
+ const expectDock=async()=>{
+  await expect(form).toHaveCSS('position','fixed');
+  const rect=await form.boundingBox();
+  expect(rect.y+rect.height).toBeCloseTo(613,0);
+ };
+ // Freeze the real running transition so even its first frame must keep the dock fixed.
+ await page.evaluate(()=>{
+  document.querySelector('#sheetWorkspace').addEventListener('animationstart',event=>{
+   if(event.target.id!=='sheetWorkspace')return;
+   const animation=event.target.getAnimations().find(a=>a.animationName===event.animationName);
+   animation.pause();animation.currentTime=30;
+  });
+ });
+ await returnsInspection(page);
+ await expect.poll(()=>root.evaluate(e=>e.getAnimations().some(a=>a.playState==='paused'))).toBe(true);
+ await expectDock();
+ await page.evaluate(()=>window.scrollTo(0,150));
+ await expectDock();
+ await root.evaluate(e=>e.getAnimations({subtree:true}).forEach(a=>a.finish()));
+ const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#save').evaluate(e=>e.click())]);
+ const saved=await download.path();
+ await page.reload();
+ await page.locator('#backup').setInputFiles(saved);
+ await expect(root).toBeVisible();
+ await expectDock();
+ await page.locator('#beamBack').click();
+ await enterScan(page.locator('#beamQuery'),'1111-2222-3333');
+ await expect(root).toBeVisible();
+ await expectDock();
+});
