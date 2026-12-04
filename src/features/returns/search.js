@@ -323,7 +323,7 @@ function beamRender(animate=false){
  const q=$('beamQuery'),qLabel=beam.mode==='b2c'?beamL('고객명 / 반송장번호 / 외부 주문 ID','Customer / return tracking / external order ID'):beamL('매장명 / 반송장번호 / 외부 주문 ID','Store / return tracking / external order ID');
  q.placeholder=beam.mode==='b2c'?beamL('고객명·송장·주문','Customer · tracking · ID'):beamL('매장명·송장·주문','Store · tracking · ID');
  $('beamQueryLabel').textContent=qLabel;
- for(const b of $('beamReturnChannels').querySelectorAll('[data-beam-mode]'))b.setAttribute('aria-pressed',String(beam.mode===b.dataset.beamMode));updatePhysicalReturns?.(beam.mode);if(returnIntake.update(beam.mode==='b2c'))return;
+ for(const b of $('beamReturnChannels').querySelectorAll('[data-beam-mode]'))b.setAttribute('aria-pressed',String(beam.mode===b.dataset.beamMode));if(returnIntake.update(beam.mode==='b2c'))return;
  const lookup=beamQueryMatches(),{base}=lookup;
  const narrowing=!!lookup.q&&base.length>1;
  $('beamNarrow').hidden=!narrowing;
@@ -335,6 +335,7 @@ function beamRender(animate=false){
  let selectedGroup=groups.byKey.get(beam.party);
  if(beam.phase!=='search'&&!selectedGroup){beamResetSelection();selectedGroup=null;}
  const phase=beam.phase,fold=phase!=='search',partyMode=phase==='party',asnMode=phase==='asn';
+ updatePhysicalReturns?.(beam.mode,phase);
  const folders=!asnMode;
  const browse=folders?groups.reps:selectedGroup.ids;
  const chosen=selectedGroup&&groups.byId.get(beam.picked)===selectedGroup?beam.picked:selectedGroup?.rep;

@@ -243,5 +243,5 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     dialog.append(a); a.click(); a.remove(); window.setTimeout(() => window.URL.revokeObjectURL(url), 30000);
     notice(l('완료된 반송장 기록만 내보냈어요.', 'Exported finished counts only.'));
   }); };
-  return mode => { launch.hidden = mode !== 'b2b'; };
+  return (mode, phase) => { launch.hidden = mode !== 'b2b' || phase !== 'search'; };
 }
