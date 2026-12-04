@@ -237,3 +237,44 @@ test('physical Returns mobile scan dock stays on screen while a long ledger scro
   await expect(field).toBeInViewport();
   await page.screenshot({path:testInfo.outputPath('mobile-short-viewport.png')});
 });
+
+test.describe('touch viewport',()=>{
+  test.use({viewport:{width:393,height:760},isMobile:true,hasTouch:true});
+  test('physical Returns setup stays inside a shrunken or panned viewport',async({beam:page},testInfo)=>{
+    await importFixture(page);
+    const dialog=page.locator('#physicalReturns');
+    const close=page.locator('#physicalClose');
+    const resize=rect=>page.evaluate(rect=>{
+      for(const [key,value] of Object.entries(rect)){
+        Object.defineProperty(window.visualViewport,key,{configurable:true,get:()=>value});
+      }
+      window.visualViewport.dispatchEvent(new Event('resize'));
+      window.visualViewport.dispatchEvent(new Event('scroll'));
+    },rect);
+    const assertVisibleBounds=async(x,y,width,height)=>{
+      await expect.poll(async()=>{
+        const rect=await dialog.boundingBox(), button=await close.boundingBox();
+        return rect.x>=x+10 && rect.x+rect.width<=x+width-10 && rect.y>=y+10 &&
+          rect.y+rect.height<=y+height-10 && button.x+button.width<=x+width-10;
+      }).toBe(true);
+    };
+    await resize({offsetLeft:19,offsetTop:38,width:307,height:385,scale:1.24});
+    await page.locator('#physicalReturnsLaunch').click();
+    await assertVisibleBounds(19,38,307,385);
+    await expect(page.locator('#physicalReturnsTitle')).toBeFocused();
+    await expect(page.locator('#physicalStore')).toHaveCSS('font-size','16px');
+    await page.locator('#physicalStore').fill('Fictional');
+    await page.getByRole('button',{name:'Fictional store',exact:true}).click();
+    await expect(page.locator('#physicalWaybill')).toBeFocused();
+    await expect(page.locator('#physicalWaybill')).toHaveCSS('font-size','16px');
+    await resize({offsetLeft:7,offsetTop:75,width:370,height:280,scale:1});
+    await assertVisibleBounds(7,75,370,280);
+    await page.screenshot({path:testInfo.outputPath('visible-viewport-setup.png')});
+    await close.click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#physicalReturnsLaunch')).toBeFocused();
+    await resize({offsetLeft:0,offsetTop:0,width:393,height:760,scale:1});
+    await page.locator('#physicalReturnsLaunch').click();
+    await assertVisibleBounds(0,0,393,760);
+  });
+});

@@ -123,6 +123,22 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   watchScanDock(screen.querySelector('.physical-dock-zone'),screen,dockLifetime.signal);
   window.addEventListener('pagehide',event=>{if(!event.persisted)dockLifetime.abort();});
   navigation.protectPhysical(() => !active || mayLeave());
+  const viewport = window.visualViewport;
+  function fitSetup() {
+    if (!dialog.open || !viewport?.width || !viewport.height) return;
+    // iOS can pan or shrink the visible viewport without changing 100vw.
+    dialog.style.setProperty('--physical-setup-width',viewport.width+'px');
+    dialog.style.setProperty('--physical-setup-height',viewport.height+'px');
+    dialog.style.setProperty('--physical-setup-x',(viewport.offsetLeft+viewport.width/2)+'px');
+    dialog.style.setProperty('--physical-setup-y',(viewport.offsetTop+viewport.height/2)+'px');
+  }
+  for (const event of ['resize','scroll']) viewport?.addEventListener(event,fitSetup,{signal:dockLifetime.signal});
+  function openSetup(field) {
+    const coarse = window.matchMedia('(hover:none) and (pointer:coarse)').matches;
+    openUtilityDialog('physicalReturns','physicalReturnsLaunch',coarse?'physicalReturnsTitle':field);
+    fitSetup();
+  }
+
   function openInspection() {
     navigation.show('physical');
     dialog.close();
@@ -135,7 +151,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   function returnToSetup(message) {
     next(message);
     navigation.show('search');
-    openUtilityDialog('physicalReturns','physicalReturnsLaunch','physicalWaybill');
+    openSetup('physicalWaybill');
     void renderHistory().catch(()=>notice(l('저장된 기록을 열지 못했어요.','Could not load saved work.')));
   }
   function render() {
@@ -292,7 +308,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     knownStores = [...new Set([...Engine.getIndex(getState().data).stores.values()].map(s => s.name).filter(Boolean))];
     next('',false);
     waybill.value = incoming;
-    openUtilityDialog('physicalReturns', 'physicalReturnsLaunch', 'physicalStore');
+    openSetup('physicalStore');
     void run(async () => { await renderHistory(); });
   };
   function mayLeave() {

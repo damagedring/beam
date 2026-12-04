@@ -32,8 +32,10 @@
  #physicalReturns :is(.physical-row strong,#physicalStoreOptions button){overflow-wrap:anywhere;text-align:start;white-space:normal}
  #physicalReturns :is(#physicalSaved,#physicalStoreOptions):not([hidden]){display:grid;gap:4px}
  #physicalNotice{min-height:1.5em;margin-block:8px}
-}
-@media screen {
+ @media(max-width:720px),(hover:none) and (pointer:coarse){
+  #physicalReturns{--physical-setup-width:100vw;--physical-setup-height:100dvh;--physical-setup-x:50%;--physical-setup-y:50%;position:fixed;inset:auto;left:var(--physical-setup-x);top:var(--physical-setup-y);transform:translate(-50%,-50%);margin:0;width:min(600px,calc(var(--physical-setup-width) - 24px));max-height:calc(var(--physical-setup-height) - 24px);overflow-x:hidden;overscroll-behavior:contain;scroll-padding:12px}
+  #physicalReturns :is(#physicalStore,#physicalWaybill){font-size:max(16px,1rem)}
+ }
  #physicalActive{width:min(1400px,calc(100% - 48px));margin:12px auto 24px;padding:0;min-width:0}
  #physicalActive .physical-console-head{padding:10px 12px 14px;background:var(--console-blend);color:var(--term-ink)}
  #physicalActive .physical-sheet-rail{display:flex;align-items:stretch;gap:6px;margin:0 0 12px}
