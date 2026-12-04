@@ -433,6 +433,9 @@ export async function readWorkbook(
       flushRows();
       if (!dataRows) headerOnlyKinds.push(kind);
       if (kind === "raw") {
+        Object.defineProperty(records, "returnOrderLayout", {
+          value: { header: Array.from(headerRow, value => value == null ? "" : String(value)), columns: { ...mapping.columns } },
+        });
         Object.defineProperty(records, "phoneRecords", {
           value: phoneRecords,
           enumerable: false,

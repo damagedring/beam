@@ -151,11 +151,16 @@ test('Cry Later mapped return reason codes support the documented ASN-free grade
     const workbook = createWorkbookSource(new File([new Uint8Array(bytes)],'return-counts.xlsx'));
     const reader = await workbook.openRead({language:'ko',MetadataParser:DOMParser});
     const sheet = await reader.xml('xl/worksheets/sheet1.xml');
-    return [...sheet.getElementsByTagNameNS('*','row')].slice(1).map(row => [...row.children].map(cell => cell.textContent));
+    return [...sheet.getElementsByTagNameNS('*','row')].map(row => [...row.children].map(cell => cell.textContent));
   },bytes);
-  expect(rows).toEqual([
-    ['Cry Later 홍대','00012345678901234567','CL-IM-06-02','A','2'],
-    ['Cry Later 홍대','00012345678901234567','CL-IM-06-02','DP','1'],
+  const [columns,...lines]=rows;
+  expect(columns).toEqual(['Return Order ID','Return Reference','Channel Code','Return Tracking','Request Date','SKU','Scan Code',
+    'Product Name','Expected Units','Store','Store Code','Account','Area','Notes','Customer Name','Customer Phone','Original Order ID',
+    'Original Line','Brand','Carton LPN','Demo Tag ID','Return Reason','Return Reason Code','Expected Inventory Status','Return Condition Notes']);
+  const field=(row,name)=>row[columns.indexOf(name)];
+  expect(lines.map(row=>['Store','Store Code','Return Tracking','SKU','Return Reason Code','Expected Units','Return Order ID'].map(name=>field(row,name)))).toEqual([
+    ['Cry Later 홍대','SEO-HD','00012345678901234567','CL-IM-06-02','A','2',''],
+    ['Cry Later 홍대','SEO-HD','00012345678901234567','CL-IM-06-02','DP','1',''],
   ]);
 });
 

@@ -1,4 +1,4 @@
-// A minimal single-sheet OOXML export. Identifiers and operator text are strings, never formulas.
+// Minimal OOXML for return counts and ASN preparation. Identifiers and operator text are strings, never formulas.
 const xml = value => String(value).replace(/_x[0-9a-f]{4}_/gi, match => '_x005F_' + match.slice(1))
   .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
   .replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
@@ -33,20 +33,63 @@ function zip(files) {
   e.setUint32(12, size, true); e.setUint32(16, offset, true);
   return new Blob([...local, ...central, end], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
+const columnLetter = index => {
+  let label='';
+  for(let n=index+1;n>0;n=Math.floor((n-1)/26))label=String.fromCharCode(65+(n-1)%26)+label;
+  return label;
+};
+
+function workbook(sheets) {
+  const parts={}, slots=[], links=[], overrides=[];
+  sheets.forEach(({name,header,rows,numeric},index)=>{
+    if (rows.length>1_048_575 || header.length>16_384) throw Error('Worksheet size limit exceeded');
+    const id=index+1, path='worksheets/sheet'+id+'.xml';
+    slots.push('<sheet name="'+name+'" sheetId="'+id+'" r:id="rId'+id+'"/>');
+    links.push('<Relationship Id="rId'+id+'" Type="'+office+'/worksheet" Target="'+path+'"/>');
+    overrides.push('<Override PartName="/xl/'+path+'" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>');
+    const letters=header.map((_,i)=>columnLetter(i));
+    const sheet=[header,...rows].map((row,i)=>'<row r="'+(i+1)+'">'+row.map((value,j)=>{
+      const ref=letters[j]+(i+1);
+      if(i&&numeric.has(j)){
+        if(!Number.isSafeInteger(value)||value<1)throw Error('Invalid exported quantity');
+        return '<c r="'+ref+'" t="n"><v>'+value+'</v></c>';
+      }
+      return '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xml(value??'')+'</t></is></c>';
+    }).join('')+'</row>').join('');
+    parts['xl/'+path]=doc('<worksheet xmlns="'+spreadsheet+'"><cols><col min="1" max="'+header.length+'" width="22" customWidth="1"/></cols><sheetData>'+sheet+'</sheetData></worksheet>');
+  });
+  return zip({
+    '[Content_Types].xml':doc('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+overrides.join('')+'</Types>'),
+    '_rels/.rels':relationship('officeDocument','xl/workbook.xml'),
+    'xl/workbook.xml':doc('<workbook xmlns="'+spreadsheet+'" xmlns:r="'+office+'"><sheets>'+slots.join('')+'</sheets></workbook>'),
+    'xl/_rels/workbook.xml.rels':doc('<Relationships xmlns="'+relations+'">'+links.join('')+'</Relationships>'),
+    ...parts,
+  });
+}
+
 export function physicalReturnsWorkbook(rows, english = false) {
-  if (rows.length > 1_048_575) throw Error('Worksheet row limit exceeded');
   const header = english ? ['Store', 'Return Waybill', 'SKU', 'Product Grade', 'Actual Quantity'] :
     ['매장명', '반송장번호', 'SKU', '제품등급', '실물수량'];
-  const sheet = [header, ...rows].map((row, i) => '<row r="'+(i+1)+'">' + row.map((value, j) => {
-    const ref = String.fromCharCode(65+j)+(i+1);
-    return j === 4 && i ? '<c r="'+ref+'" t="n"><v>'+value+'</v></c>' :
-      '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
-  }).join('') + '</row>').join('');
-  return zip({
-    '[Content_Types].xml': doc('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'),
-    '_rels/.rels': relationship('officeDocument','xl/workbook.xml'),
-    'xl/workbook.xml': doc('<workbook xmlns="'+spreadsheet+'" xmlns:r="'+office+'"><sheets><sheet name="Returns" sheetId="1" r:id="rId1"/></sheets></workbook>'),
-    'xl/_rels/workbook.xml.rels': relationship('worksheet','worksheets/sheet1.xml'),
-    'xl/worksheets/sheet1.xml': doc('<worksheet xmlns="'+spreadsheet+'"><cols><col min="1" max="3" width="24" customWidth="1"/><col min="4" max="5" width="16" customWidth="1"/></cols><sheetData>'+sheet+'</sheetData></worksheet>'),
-  });
+  return workbook([{name:'Returns',header,rows,numeric:new Set([4])}]);
+}
+
+export function returnOrderWorkbook(lines, layout, trace, english=false) {
+  const columns=layout?.columns,header=layout?.header;
+  if(!Array.isArray(header)||!columns||!['sku','qty','returnReasonCode'].every(k=>Number.isInteger(columns[k]))) {
+    throw Error(english?'Connect a Return Orders template with SKU, quantity and return reason code.':'SKU·수량·반품 사유 내부 코드 열이 연결된 Return Orders 자료를 불러와 주세요.');
+  }
+  const allowed=['store','storeCode','waybill','sku','barcode','returnReason','returnReasonCode','expectedInventoryStatus','qty'];
+  const byIndex=new Map();
+  for(const role of allowed) {
+    const i=role==='store'?(columns.seller??columns.company):columns[role==='waybill'?'returnTracking':role];
+    if(i===undefined)continue;
+    if(!Number.isInteger(i)||i<0||i>=header.length||!header[i]||byIndex.has(i))throw Error('Invalid Return Orders column mapping');
+    byIndex.set(i,role);
+  }
+  const sheet={name:'Return Orders',header,
+    rows:lines.map(line=>header.map((_,i)=>line[byIndex.get(i)]??'')),numeric:new Set([columns.qty])};
+  if(!trace?.length)return workbook([sheet]);
+  const sourceHeader=english?['Work ID','Observed ASN','Assigned ASN','Box label','ASN waybill','Scan time','SKU','Return Reason Code','Actual Units']:
+    ['작업 ID','발견 구간 ASN','배정 ASN','발견 박스','기존 ASN 반송장','스캔 시각','SKU','반품 사유 내부 코드','실물 수량'];
+  return workbook([sheet,{name:'Scan Evidence',header:sourceHeader,rows:trace,numeric:new Set([8])}]);
 }

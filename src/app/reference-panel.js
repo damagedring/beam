@@ -17,6 +17,8 @@ function prepareOrderAddition(next,state){
  const conflicts=new Set(next.raw.map(r=>String(r.receipt).normalize('NFC').trim()).filter(id=>existing.has(id)));
  if(conflicts.size)throw Error(isEnglish()?'Existing order keys overlap. Nothing was added; use Replace only if intended.':'기존 오더 키가 겹칩니다. 추가하지 않았습니다. 교체가 필요한 경우 적용 방식을 확인하세요.');
  const names=MappingCore.checkedCustomerNames(next.raw.customerNames,next.raw),oldNames=MappingCore.checkedCustomerNames(state.customerNames,state.data.raw),merged=[...state.data.raw,...next.raw],combined=Object.assign(Object.create(null),oldNames,names);
+ const layout=next.raw.returnOrderLayout;
+ if(layout&&JSON.stringify(state.data.raw.returnOrderLayout)===JSON.stringify(layout))Object.defineProperty(merged,'returnOrderLayout',{value:layout});
  Object.defineProperty(merged,'customerNames',{value:combined,enumerable:false,configurable:true});return {...next,raw:merged};
 }
 function replaceData(next,source){
@@ -30,7 +32,10 @@ function replaceData(next,source){
  const locStats=next.loc?.importSummary;
  const getRawIndex=data=>getIndex(data).rawByReceipt;
  let updated={...state.data,...next};
- if(next.raw)updated=protectReturnRefresh(state,updated,isEnglish(),getRawIndex);
+ if(next.raw){
+  updated=protectReturnRefresh(state,updated,isEnglish(),getRawIndex);
+  if(updated.raw!==next.raw&&next.raw.returnOrderLayout)Object.defineProperty(updated.raw,'returnOrderLayout',{value:next.raw.returnOrderLayout});
+ }
  const names=Object.hasOwn(next,'raw')?next.raw.customerNames:state.customerNames;
  const customerNames=MappingCore.checkedCustomerNames(names,updated.raw);
  validateSession({...state,data:updated,customerNames});

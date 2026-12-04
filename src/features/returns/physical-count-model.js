@@ -60,6 +60,28 @@ export function physicalExportRows(records) {
   });
 }
 
+export function physicalReturnOrderLines(records, index) {
+  const unique = values => { const keys=[...new Set(values.filter(Boolean))];return keys.length===1?keys[0]:''; };
+  const storeCodes=new Map(), reasons=new Map();
+  for(const row of index.raw){
+    if(row.returnReasonCode&&row.returnReason){
+      const values=reasons.get(row.returnReasonCode)??new Set();values.add(row.returnReason);reasons.set(row.returnReasonCode,values);
+    }
+    const store=row.seller||row.company;
+    if(!store||!row.storeCode)continue;
+    const codes=storeCodes.get(store)??new Set();codes.add(row.storeCode);storeCodes.set(store,codes);
+  }
+  return records.flatMap(r=>{
+    if(!r.finishedAt)return [];
+    const status=new Map(physicalGradeSheets(r).map(sheet=>[sheet.code,sheet.condition]));
+    return physicalExportRows([r]).map(([store,waybill,sku,returnReasonCode,qty])=>({
+      store,storeCode:unique([...(storeCodes.get(store)??[])]),waybill,sku,returnReasonCode,qty,
+      expectedInventoryStatus:status.get(returnReasonCode)||'',returnReason:unique([...(reasons.get(returnReasonCode)??[])]),
+      barcode:unique((index.skuBySku.get(sku)??[]).map(row=>row.barcode)),
+    }));
+  });
+}
+
 const storeKey = value => String(value ?? '').normalize('NFKC').toLocaleLowerCase().replace(/\s+/gu,'');
 export function suggestedPhysicalStores(stores, value) {
   const key = storeKey(value), initials = beamInitialKey(value, true);

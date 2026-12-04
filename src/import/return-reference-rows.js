@@ -107,6 +107,7 @@ export function createReferenceRowAdapter(phoneOrders) {
     if (kind === 'raw') {
       checkQuantities(records);
       Object.defineProperties(records, {
+        returnOrderLayout: { value: {header:Array.from(rows[index],headerKey),columns:{...columns}} },
         customerNames: { value: Object.fromEntries(Object.entries(customerNames).map(([id, names]) => [id, [...names]])), configurable: true },
         phoneRecords: { value: phoneRecords, configurable: true },
       });

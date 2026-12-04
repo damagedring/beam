@@ -1,4 +1,4 @@
-import { appendPhysicalEvents, newPhysicalCount, physicalCountKey, physicalExportRows, physicalGrade, physicalGradeSheets, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
+import { appendPhysicalEvents, newPhysicalCount, physicalCountKey, physicalExportRows, physicalGrade, physicalGradeSheets, physicalReturnOrderLines, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
 import { createPhysicalCountStore } from './physical-count-store.js';
 
 export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, audio }) {
@@ -388,13 +388,19 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if (active?.finishedAt && await save({ ...active, finishedAt: null })) { notice(''); render(); await renderHistory(); focusScan(); }
   }, { allowPending: true }); };
   $('physicalExport').onclick = () => { void run(async () => {
-    const rows = physicalExportRows(await records.list());
+    const saved = await records.list(), rows = physicalExportRows(saved);
     if (!rows.length) { notice(l('완료된 검수가 없어요.', 'No finished counts.')); return; }
-    const { physicalReturnsWorkbook } = await import('../../export/physical-returns-xlsx.js');
-    const url = window.URL.createObjectURL(physicalReturnsWorkbook(rows,l('ko','en') === 'en'));
+    const { physicalReturnsWorkbook, returnOrderWorkbook } = await import('../../export/physical-returns-xlsx.js');
+    const data = getState().data, layout = data.raw.returnOrderLayout, english = l('ko','en')==='en';
+    const ordered = layout && ['sku','qty','returnReasonCode'].every(role=>Number.isInteger(layout.columns[role]));
+    const blob = ordered ? returnOrderWorkbook(physicalReturnOrderLines(saved, Engine.getIndex(data)),layout,null,english)
+      : physicalReturnsWorkbook(rows,english);
+    const url = window.URL.createObjectURL(blob);
     const a = node('a'); a.href = url; a.download = 'beam-return-counts-'+new Date().toISOString().slice(0,10)+'.xlsx';
     dialog.append(a); a.click(); a.remove(); window.setTimeout(() => window.URL.revokeObjectURL(url), 30000);
-    notice(l('완료된 반송장 기록만 내보냈어요.', 'Exported finished counts only.'));
+    notice(layout&&!ordered
+      ? l('반품 사유 코드 열이 연결되지 않아 기본 검수 양식으로 내보냈어요.', 'Exported the count summary because the return reason code column is not mapped.')
+      : l('완료된 반송장 기록만 내보냈어요.', 'Exported finished counts only.'));
   }); };
   return (mode, phase) => { launch.hidden = mode !== 'b2b' || phase !== 'search'; };
 }
