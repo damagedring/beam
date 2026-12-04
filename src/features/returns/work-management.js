@@ -1,4 +1,5 @@
 import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
+import { innerCartonMixRows, validateInnerCartons } from './inner-carton-mix.js';
 import { returnOrderWorkbook } from '../../export/physical-returns-xlsx.js';
 
 const text = (v,limit=160) => {
@@ -28,11 +29,13 @@ export function selectReturnWork(parts, batches) {
     }
   }
   if (found.size!==selection.size) throw Error('One or more selected work sheets are missing');
-  return { batches:[...found.keys()], observations:structuredClone([...events.values()]) };
+  const reference=new Map();
+  for(const p of found.values())for(const value of p.reference??[])reference.set(JSON.stringify([value.asn,value.sku]),value);
+  return { batches:[...found.keys()], observations:structuredClone([...events.values()]), reference:structuredClone([...reference.values()]) };
 }
 
 export function reviewReturnWork(selection, decisions = new Map(), {requireStoreCode=false,storeCodes=new Map()}={}) {
-  const totals=new Map(), trace=[], unresolved=[];
+  const totals=new Map(), accepted=new Map(), trace=[], unresolved=[];
   let included=0, excluded=0, observed=0;
   for (const e of selection.observations) {
     observed=sum(observed,e.qty);
@@ -54,7 +57,7 @@ export function reviewReturnWork(selection, decisions = new Map(), {requireStore
       split=sum(split,g.qty);gradeConditions.set(code,g.condition);
     }
     if(split!==e.qty) throw Error('Physical grade quantities must total the saved scan quantity');
-    included=sum(included,e.qty);
+    included=sum(included,e.qty);accepted.set(e.id,sku);
     for (const g of groups) {
       const returnReasonCode=text(g.code,40), expectedInventoryStatus=g.condition;
       const k=JSON.stringify([storeCode,store,waybill,sku,returnReasonCode,expectedInventoryStatus]);
@@ -68,13 +71,14 @@ export function reviewReturnWork(selection, decisions = new Map(), {requireStore
       trace.push([e.batch,e.observedAsn,e.assignedAsn,e.box,e.waybill,e.at,sku,returnReasonCode,g.qty]);
     }
   }
-  return { lines:[...totals.values()], trace, observed, included, excluded, unresolved };
+  return { lines:[...totals.values()], trace, accepted, observed, included, excluded, unresolved };
 }
 
-export function exportReturnWork(selection, decisions, layout, english=false, storeCodes=new Map()) {
+export function exportReturnWork(selection, decisions, layout, english=false, {storeCodes=new Map(),innerCartons=[]}={}) {
   const result=reviewReturnWork(selection,decisions,{requireStoreCode:Number.isInteger(layout?.columns?.storeCode),storeCodes});
   if(result.unresolved.length||!result.lines.length)throw Error('Review all physical observations before export');
-  return returnOrderWorkbook(result.lines,layout,result.trace,english);
+  const mix=innerCartonMixRows(innerCartons,selection.observations,result.accepted,selection.reference);
+  return returnOrderWorkbook(result.lines,layout,result.trace,english,mix);
 }
 
 export function createReturnWorkStore(workspaceId, db=createIndexedRecoveryStore(undefined,'beam-return-work-management')) {
@@ -98,11 +102,12 @@ export function createReturnWorkStore(workspaceId, db=createIndexedRecoveryStore
         };
       });
     },
-    save({id,name,selection,decisions=new Map()},expected=null,now=new Date().toISOString()) {
+    save({id,name,selection,decisions=new Map(),innerCartons=[]},expected=null,now=new Date().toISOString()) {
       if(!text(id)||!text(name)||!Number.isFinite(Date.parse(now)))throw Error('Invalid return work identity');
       reviewReturnWork(selection,decisions);
+      validateInnerCartons(innerCartons,selection.observations);
       return db.write({key:keyFor(workspaceId,id),workspaceId,version:1,id,name:text(name),revision:(expected??0)+1,
-        updatedAt:now,selection:structuredClone(selection),decisions:structuredClone(decisions)},expected);
+        updatedAt:now,selection:structuredClone(selection),decisions:structuredClone(decisions),innerCartons:structuredClone(innerCartons)},expected);
     },
   };
 }

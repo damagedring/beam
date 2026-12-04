@@ -51,7 +51,8 @@ function workbook(sheets) {
     const sheet=[header,...rows].map((row,i)=>'<row r="'+(i+1)+'">'+row.map((value,j)=>{
       const ref=letters[j]+(i+1);
       if(i&&numeric.has(j)){
-        if(!Number.isSafeInteger(value)||value<1)throw Error('Invalid exported quantity');
+        if(value==null)return '<c r="'+ref+'"/>';
+        if(!Number.isSafeInteger(value)||value<0)throw Error('Invalid exported quantity');
         return '<c r="'+ref+'" t="n"><v>'+value+'</v></c>';
       }
       return '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xml(value??'')+'</t></is></c>';
@@ -73,7 +74,7 @@ export function physicalReturnsWorkbook(rows, english = false) {
   return workbook([{name:'Returns',header,rows,numeric:new Set([4])}]);
 }
 
-export function returnOrderWorkbook(lines, layout, trace, english=false) {
+export function returnOrderWorkbook(lines, layout, trace, english=false, mix=[]) {
   const columns=layout?.columns,header=layout?.header;
   if(!Array.isArray(header)||!columns||!['sku','qty','returnReasonCode'].every(k=>Number.isInteger(columns[k]))) {
     throw Error(english?'Connect a Return Orders template with SKU, quantity and return reason code.':'SKU·수량·반품 사유 내부 코드 열이 연결된 Return Orders 자료를 불러와 주세요.');
@@ -88,8 +89,17 @@ export function returnOrderWorkbook(lines, layout, trace, english=false) {
   }
   const sheet={name:'Return Orders',header,
     rows:lines.map(line=>header.map((_,i)=>line[byIndex.get(i)]??'')),numeric:new Set([columns.qty])};
-  if(!trace?.length)return workbook([sheet]);
   const sourceHeader=english?['Work ID','Observed ASN','Assigned ASN','Box label','ASN waybill','Scan time','SKU','Return Reason Code','Actual Units']:
     ['작업 ID','발견 구간 ASN','배정 ASN','발견 박스','기존 ASN 반송장','스캔 시각','SKU','반품 사유 내부 코드','실물 수량'];
-  return workbook([sheet,{name:'Scan Evidence',header:sourceHeader,rows:trace,numeric:new Set([8])}]);
+  const sheets=[sheet];
+  if(trace?.length)sheets.push({name:'Scan Evidence',header:sourceHeader,rows:trace,numeric:new Set([8])});
+  if(mix.length)sheets.push({
+    name:english?'Inner Carton Mix':'소박스 혼입',
+    header:english?['Outer box','Inner carton','Labeled SKU','Marked quantity','Actual labeled SKU quantity','Mixed-in SKU',
+      'Mixed-in quantity','Found in ASN range','Assigned ASN','Other ASN listing this SKU']:
+      ['겉박스','소박스','표기 SKU','표기 수량','표기 SKU 실물 수량','혼입 SKU',
+      '혼입 수량','발견 구간 ASN','배정 ASN','이 SKU가 등록된 다른 ASN'],
+    rows:mix,numeric:new Set([3,4,6]),
+  });
+  return workbook(sheets);
 }

@@ -55,10 +55,14 @@ export function savedReturnWork(state, validateSheets) {
   validateReturnsWorkSession(state, { preserveIndex:true });
   validateSheets(state);
   const ix = getIndex(state.data);
-  return [state,...(state.workSheets ?? [])].map(w=>{
+  const parts=[state,...(state.workSheets ?? [])].map(w=>{
     if (w!==state) validateReturnsWorkSession({...w,version:1,data:{raw:[],sku:[],loc:[]}},{preserveIndex:true});
     return extractPart(w,state.data,ix,state.savedAt);
   }).filter(Boolean);
+  const scanned=new Set(parts.flatMap(part=>part.observations.map(event=>event.sku).filter(Boolean)));
+  for(const part of parts)part.reference=part.asns.flatMap(asn=>
+    unique((ix.rawByReceipt.get(asn)??[]).map(row=>row.sku)).filter(sku=>scanned.has(sku)).map(sku=>({asn,sku})));
+  return parts;
 }
 
 export function createReturnWorkReader({ workDelta, recoveryScope }) {
