@@ -134,6 +134,14 @@
  </section>
  <section id="physicalActive" class="inspection-console" hidden>
   <div class="physical-scroll">
+  <div class="physical-waybill-header">
+   <div class="beam-inspect-identity">
+    <div class="beam-inspect-party"><strong id="physicalStoreName"></strong></div>
+    <div class="physical-waybill-meta"><span id="physicalWaybillName"></span><output id="physicalTotal"></output></div>
+   </div>
+   <button id="physicalFinish" class="primary" type="button" data-ko="이 반송장 검수 완료" data-en="Finish this waybill">이 반송장 검수 완료</button>
+   <button id="physicalReopen" type="button" data-ko="완료 기록 수정" data-en="Edit completed count" hidden>완료 기록 수정</button>
+  </div>
   <div class="inspection-glass-head inspection-sheet physical-console-head">
    <nav class="physical-sheet-rail" aria-label="제품 등급 시트">
     <div id="physicalSheets" class="inspection-sheet-tabs" role="group" aria-label="제품 등급 시트" data-ko-label="제품 등급 시트" data-en-label="Product grade sheets"></div>
@@ -144,10 +152,7 @@
     <label><span data-ko="내부 등급 코드" data-en="Internal grade code">내부 등급 코드</span><input id="physicalGrade" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
     <button type="submit" data-ko="시트 추가" data-en="Add sheet">시트 추가</button>
    </form>
-   <div class="physical-overview">
-    <div class="beam-inspect-identity"><div class="beam-inspect-party"><strong id="physicalStoreName"></strong></div><span id="physicalWaybillName"></span><output id="physicalTotal"></output></div>
-    <section id="physicalLast" class="last-scanned" hidden><div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span></div><strong id="physicalLastProduct"></strong><div class="last-scanned-codes" id="physicalLastCode"></div></section>
-   </div>
+   <section id="physicalLast" class="last-scanned" hidden><div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span></div><strong id="physicalLastProduct"></strong><div class="last-scanned-codes" id="physicalLastCode"></div></section>
   </div>
   <div class="inspection-workbench physical-workbench">
    <section class="physical-ledger" aria-labelledby="physicalRecentTitle">
@@ -167,8 +172,6 @@
   </div>
   <div class="physical-actions">
    <button id="physicalPause" type="button" data-ko="다른 반송장" data-en="Another waybill">다른 반송장</button>
-   <button id="physicalFinish" class="primary" type="button" data-ko="이 반송장 검수 완료" data-en="Finish this waybill">이 반송장 검수 완료</button>
-   <button id="physicalReopen" type="button" data-ko="완료 기록 수정" data-en="Edit completed count" hidden>완료 기록 수정</button>
   </div>
   </div>
   <div class="physical-dock-zone">

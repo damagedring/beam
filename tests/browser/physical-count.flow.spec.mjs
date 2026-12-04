@@ -57,6 +57,12 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await expect(page.locator('#physicalTotal')).toContainText('4');
   await expect(page.locator('#physicalRows')).toContainText(sku);
   await expect(page.locator('#physicalRows')).toContainText('002-D · × 1');
+  const waybillHeader = page.locator('.physical-waybill-header');
+  await expect(waybillHeader).toContainText('Test & Store');
+  await expect(waybillHeader).toContainText(waybill);
+  await expect(waybillHeader.locator('#physicalFinish')).toBeEnabled();
+  expect((await waybillHeader.boundingBox()).y + (await waybillHeader.boundingBox()).height)
+    .toBeLessThanOrEqual((await page.locator('#physicalSheets').boundingBox()).y);
   await page.screenshot({path:testInfo.outputPath('phone.png')});
   await page.setViewportSize({width:320,height:568});
   await expect(field).toBeInViewport();
@@ -76,7 +82,7 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await expect(page.locator('#physicalRows')).toContainText('001-A · × 3');
   await expect(page.locator('#physicalRows .physical-row > strong')).not.toContainText('002-D');
   await expect(page.locator('#physicalLastProduct')).toHaveText('Jacket');
-  await page.locator('#physicalSheets button[data-grade=""]').click();
+  await expect(page.locator('#physicalSheets [aria-pressed=true]')).toHaveAttribute('data-grade','001-A');
   await page.setViewportSize({ width:1440, height:900 });
   await page.screenshot({path:testInfo.outputPath('desktop.png')});
   await page.locator('#physicalFinish').click();
