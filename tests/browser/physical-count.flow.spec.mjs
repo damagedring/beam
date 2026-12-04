@@ -1,0 +1,107 @@
+import { expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { test, enterScan, openReturnsFixtureOrder } from './beam-fixture.mjs';
+
+const waybill = '00012345678901234567';
+const sku = '0000456';
+async function importFixture(page) {
+  const raw = [{ receipt: 'TEST-1', seller: 'Fictional store', returnTracking: '1111-2222-3333', barcode: 'ITEM-1', sku, name: 'Jacket', qty: 4, expectedInventoryStatus:'SELLABLE' }];
+  const catalog = [{ sku, barcode: 'ITEM-1', name: 'Jacket' }, { sku: 'PACK', barcode: 'PACK-1', name: 'Packaging', intakeItemType: 'PACKAGING' }];
+  await page.locator('#backup').setInputFiles({ name:'fictional-work.json', mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:catalog,loc:[]},scans:[]})) });
+  await expect(page.locator('#beamQuery')).toBeVisible();
+}
+test('physical Returns keeps counted grades and full XLSX identifiers independent of any ASN', async ({ beam: page }, testInfo) => {
+  await importFixture(page);
+  await page.setViewportSize({ width:390, height:844 });
+  await enterScan(page.locator('#beamQuery'), waybill);
+  await page.locator('#physicalReturnsLaunch').click();
+  const dialog = page.locator('#physicalReturns');
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#physicalWaybill')).toHaveValue(waybill);
+  await page.locator('#physicalStore').fill('Test & Store');
+  await page.locator('#physicalWaybillForm button').click();
+  await page.locator('#physicalGrade').fill('가용');
+  const field = page.locator('#physicalScan');
+  for (let i=0;i<3;i++) {
+    await enterScan(field,'ITEM-1');
+    await expect(page.locator('#physicalTotal')).toContainText(String(i+1));
+  }
+  await enterScan(field,'PACK-1');
+  await expect(page.locator('#physicalNotice')).toContainText('포장재');
+  await page.locator('#physicalGrade').fill('불용');
+  await enterScan(field,'ITEM-1');
+  await expect(page.locator('#physicalTotal')).toContainText('4');
+  await expect(page.locator('#physicalRows')).toContainText(sku);
+  await expect(page.locator('#physicalRows')).toContainText('불용 · × 1');
+  await page.screenshot({path:testInfo.outputPath('phone.png')});
+  await page.locator('#physicalClose').click();
+  await page.reload();
+  await importFixture(page);
+  await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalWaybill').fill(waybill);
+  await page.locator('#physicalWaybillForm button').click();
+  await expect(page.locator('#physicalTotal')).toContainText('4');
+  await page.setViewportSize({ width:1440, height:900 });
+  await page.screenshot({path:testInfo.outputPath('desktop.png')});
+  await page.locator('#physicalFinish').click();
+  await expect(page.locator('#physicalWaybill')).toBeFocused();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#physicalExport').click()]);
+  const bytes = [...await readFile(await download.path())];
+  const contents = await page.evaluate(async bytes => {
+    const { createWorkbookSource } = await import(new URL('import/workbook-source.js',document.baseURI));
+    const source = createWorkbookSource(new File([new Uint8Array(bytes)],'return-counts.xlsx'));
+    const reader = await source.openRead({language:'en',MetadataParser:DOMParser});
+    const sheet = await reader.xml('xl/worksheets/sheet1.xml');
+    return [...sheet.getElementsByTagNameNS('*','row')].map(row => [...row.children].map(cell => cell.textContent));
+  },bytes);
+  expect(contents).toEqual([
+    ['매장명','반송장번호','SKU','제품등급','실물수량'],
+    ['Test & Store',waybill,sku,'가용','3'],
+    ['Test & Store',waybill,sku,'불용','1'],
+  ]);
+  const xml = Buffer.from(bytes).toString();
+  expect(xml).toContain('<c r="E2" t="n"><v>3</v></c>');
+  expect(xml).toContain('<c r="B2" t="inlineStr">');
+  expect(xml).toContain('<c r="C2" t="inlineStr">');
+  await page.locator('#physicalClose').click();
+  await openReturnsFixtureOrder(page);
+  await expect(page.locator('#barcode')).toBeEnabled();
+});
+
+test('imports only a deliberately chosen matching inspection, dedupes retries and requires grade review', async ({ beam: page }) => {
+  await importFixture(page);
+  await openReturnsFixtureOrder(page);
+  for (let n=0;n<2;n++) await enterScan(page.locator('#barcode'),'ITEM-1');
+  await expect(page.locator('#scanActivity')).toContainText(sku);
+  await page.locator('#beamHomeBack').press('Space');
+  await page.getByRole('button',{name:/Returns/}).press('Space');
+  const query = page.locator('#beamQuery');
+  await expect(query).toBeVisible();
+  await query.fill('1111-2222-3333');
+  await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalStore').fill('Fictional store');
+  await page.locator('#physicalWaybillForm button').click();
+  await page.locator('#physicalImport summary').click();
+  for (let n=0;n<2;n++) {
+    await page.locator('#physicalImportChoice').selectOption('TEST-1');
+    await page.locator('#physicalImportSubmit').click();
+    if (!n) {
+      await expect(page.locator('#physicalTotal')).toContainText('2');
+      await page.locator('#physicalImport summary').click();
+    } else await expect(page.locator('#physicalNotice')).toContainText('새로 가져올 스캔이 없어요');
+  }
+  await page.locator('#physicalFinish').click();
+  await expect(page.locator('#physicalNotice')).toContainText('SKU와 등급');
+  const row = page.locator('#physicalRows .physical-row');
+  await row.locator('summary').click();
+  await row.getByLabel('제품 등급').fill('불용');
+  await row.getByLabel('수정할 수량').fill('1');
+  await row.getByRole('button',{name:'수정 저장'}).click();
+  await expect(page.locator('#physicalRows')).toContainText('불용 · × 1');
+  await expect(page.locator('#physicalRows')).toContainText('등급 미확인 · × 1');
+  await expect(page.locator('#physicalTotal')).toContainText('2');
+  await page.locator('#physicalClose').click();
+  await openReturnsFixtureOrder(page);
+  await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(2);
+});

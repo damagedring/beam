@@ -1,0 +1,50 @@
+import { intakeItemType, intakeWaybill } from './intake-model.js';
+
+export const physicalGrade = value => String(value ?? '').trim().slice(0, 40);
+export const physicalWaybill = value => {
+  const raw = String(value ?? '').trim();
+  return raw.length <= 80 && /^[\p{L}\p{N}][\p{L}\p{N} -]*$/u.test(raw) ? intakeWaybill(raw) : '';
+};
+export const physicalCountKey = waybill => 'physical-return-v1:' + waybill;
+export function newPhysicalCount(waybill, store) {
+  return { key: physicalCountKey(waybill), version: 1, revision: 0, waybill, store, events: [], finishedAt: null };
+}
+export function physicalProduct(code, index) {
+  const candidates = [...(index.skuByBarcode.get(code) ?? []), ...(index.skuBySku.get(code) ?? [])];
+  const types = new Set(candidates.map(row => intakeItemType(row.intakeItemType)).filter(Boolean));
+  const skus = new Set(candidates.map(row => row.sku).filter(Boolean));
+  if (types.size === 1 && types.has('packaging') && skus.size <= 1) return { packaging: true, sku: '' };
+  return { packaging: false, sku: skus.size === 1 && types.size <= 1 ? [...skus][0] : '' };
+}
+export function appendPhysicalEvents(record, entries) {
+  const source = new Set(record.events.map(e => e.source).filter(Boolean));
+  const added = [];
+  for (const e of entries) {
+    if (e.source && source.has(e.source)) continue;
+    if (e.source) source.add(e.source);
+    added.push(e);
+  }
+  return added.length ? { ...record, events: [...record.events, ...added] } : record;
+}
+export function summarizePhysicalCount(record) {
+  const groups = new Map();
+  let total = 0, review = 0;
+  for (const e of record.events) {
+    total += e.qty;
+    const key = JSON.stringify([e.sku, e.grade, e.sku ? '' : e.code]);
+    if (!e.sku || !e.grade) review += e.qty;
+    const row = groups.get(key) ?? { sku: e.sku, grade: e.grade, code: e.code, qty: 0, ids: [] };
+    row.qty += e.qty;
+    row.ids.push(e.id);
+    groups.set(key, row);
+  }
+  return { rows: [...groups.values()], total, review };
+}
+export function physicalExportRows(records) {
+  return records.flatMap(r => {
+    if (!r.finishedAt) return [];
+    const { rows, review } = summarizePhysicalCount(r);
+    if (review || !rows.length) throw Error('Incomplete physical return');
+    return rows.map(e => [r.store, r.waybill, e.sku, e.grade, e.qty]);
+  });
+}

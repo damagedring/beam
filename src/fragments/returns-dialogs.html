@@ -114,3 +114,45 @@
 <button id="historyNext" type="button">다음</button>
 </div>
 </dialog>
+<dialog id="physicalReturns" aria-labelledby="physicalReturnsTitle">
+ <div class="dialog-heading">
+  <h2 id="physicalReturnsTitle" data-ko="실물 기준 반품 검수" data-en="Physical return count">실물 기준 반품 검수</h2>
+  <button id="physicalClose" type="button" aria-label="닫기" data-en-label="Close" data-ko-label="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button>
+ </div>
+ <form id="physicalWaybillForm">
+  <label><span data-ko="반송장번호" data-en="Return waybill">반송장번호</span><input id="physicalWaybill" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+  <label><span data-ko="매장명" data-en="Store">매장명</span><input id="physicalStore" list="physicalStores" maxlength="120" autocomplete="off"><datalist id="physicalStores"></datalist></label>
+  <button class="primary" type="submit" data-ko="기록 열기" data-en="Open count">기록 열기</button>
+ </form>
+ <section id="physicalActive" hidden>
+  <div class="physical-identity"><strong id="physicalStoreName"></strong><span id="physicalWaybillName"></span><output id="physicalTotal"></output></div>
+  <form id="physicalScanForm">
+   <label><span data-ko="제품 등급" data-en="Product grade">제품 등급</span><input id="physicalGrade" list="physicalGrades" maxlength="40" autocomplete="off" required><datalist id="physicalGrades"><option value="가용"><option value="불용"></datalist></label>
+   <label><span data-ko="제품 바코드 / SKU" data-en="Barcode / SKU">제품 바코드 / SKU</span><input id="physicalScan" maxlength="160" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" required></label>
+   <button id="physicalScanSubmit" type="submit" data-ko="기록" data-en="Record">기록</button>
+  </form>
+  <details id="physicalImport" hidden>
+   <summary data-ko="이미 찍은 검수 가져오기" data-en="Bring in earlier scans">이미 찍은 검수 가져오기</summary>
+   <p data-ko="이 반송장에 해당하는 검수만 선택하세요. 가져온 제품의 등급은 실물 기준으로 확인해야 해요." data-en="Select the inspection for this waybill. Confirm grades based on the physical products.">이 반송장에 해당하는 검수만 선택하세요. 가져온 제품의 등급은 실물 기준으로 확인해야 해요.</p>
+   <select id="physicalImportChoice" aria-label="기존 검수" data-ko-label="기존 검수" data-en-label="Earlier inspection"></select>
+   <button id="physicalImportSubmit" type="button" data-ko="선택한 기록 가져오기" data-en="Import selected scans">선택한 기록 가져오기</button>
+  </details>
+  <details id="physicalReview" open>
+   <summary data-ko="기록한 제품" data-en="Counted products">기록한 제품</summary>
+   <div id="physicalRows"></div>
+  </details>
+  <div class="physical-actions">
+   <button id="physicalPause" type="button" data-ko="다른 반송장" data-en="Another waybill">다른 반송장</button>
+   <button id="physicalUndo" type="button" data-ko="마지막 스캔 되돌리기" data-en="Undo last scan">마지막 스캔 되돌리기</button>
+   <button id="physicalFinish" class="primary" type="button" data-ko="이 반송장 검수 완료" data-en="Finish this waybill">이 반송장 검수 완료</button>
+   <button id="physicalReopen" type="button" data-ko="완료 기록 수정" data-en="Edit completed count" hidden>완료 기록 수정</button>
+  </div>
+ </section>
+ <button id="physicalRetry" type="button" data-ko="기록 다시 시도" data-en="Retry saving" hidden>기록 다시 시도</button>
+ <p id="physicalNotice" role="status" aria-live="polite"></p>
+ <details id="physicalHistory">
+  <summary data-ko="저장된 반송장" data-en="Saved waybills">저장된 반송장</summary>
+  <div id="physicalSaved"></div>
+ </details>
+ <button id="physicalExport" class="primary" type="button" data-ko="ASN 작성용 XLSX" data-en="Download ASN workbook">ASN 작성용 XLSX</button>
+</dialog>

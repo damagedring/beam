@@ -44,6 +44,7 @@ import { createPrintSession } from './platform/print.js';
 import { createNavigation } from './app/navigation.js';
 import { attachMobileQuantities } from './features/returns/quantities.js';
 import { attachReturnIntake } from './features/returns/intake.js';
+import { attachPhysicalReturns } from './features/returns/physical-count.js';
 import { createIntakeStore } from './features/returns/intake-store.js';
 import { attachProgressMarkers, coverageReadout } from './components/inspection-progress/view.js';
 import { createReturnsScanCommands } from './features/returns/scan-commands.js';
@@ -653,8 +654,6 @@ $('receiptBarcodeDialog').addEventListener('close',()=>{
  if(navigation.isInspection()&&!$('receiptBarcode').disabled)$('receiptBarcode').focus({preventScroll:true});
 });
 
-
-
 peeks.bindOrder();
 
 $('results').append($('resultPager'));
@@ -691,6 +690,7 @@ const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWork
  looksLikeTracking, mergeProductBrands, navigation, openUtilityDialog,
  PhoneOrderUI, placeFolderOnRibbon, productIdentityMarkup, rawRows,
  receiptBarcodeValue, receiptDisplay, returnIntake, summarizeExpectedInventoryStatus,
+ updatePhysicalReturns:attachPhysicalReturns({$,document,window,l:beamL,getState:()=>state,Engine,trackingMatches,openUtilityDialog,audio:scanAudio}),
  trackingMatches, uiIndex,
 });
 function beamView(search,animate=false){return returnsView(search,animate);}

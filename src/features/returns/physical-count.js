@@ -1,0 +1,247 @@
+import { appendPhysicalEvents, newPhysicalCount, physicalCountKey, physicalExportRows, physicalGrade, physicalProduct, physicalWaybill, summarizePhysicalCount } from './physical-count-model.js';
+import { createPhysicalCountStore } from './physical-count-store.js';
+
+export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, audio }) {
+  const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
+  if (!dialog || !launch) return () => {};
+  const records = createPhysicalCountStore(), input = $('physicalScan'), grade = $('physicalGrade'), choice = $('physicalImportChoice');
+  let active = null, busy = false, draining = false;
+  const queue = [];
+  const notice = message => { $('physicalNotice').textContent = message; };
+  const node = (tag, value) => { const e = document.createElement(tag); if (value != null) e.textContent = value; return e; };
+  const focus = e => { if (dialog.open) e.focus({ preventScroll: true }); };
+  async function run(action, { allowPending = false } = {}) {
+    if (busy || draining) { notice(l('스캔을 저장하고 있어요. 잠시 뒤 다시 눌러 주세요.', 'Saving scans. Try again in a moment.')); return; }
+    if (queue.length && !allowPending) { await drain(); if (queue.length) return; }
+    busy = true;
+    // Keep the scan input focused during writes. The pending value stays until saved.
+    try { await action(); } catch { notice(l('기록을 처리하지 못했어요. 입력은 남아 있어요. 다시 시도해 주세요.', 'Could not process the record. Your input was kept; try again.')); }
+    finally { busy = false; if (queue.length) void drain(); }
+  }
+  async function save(next, expected = active?.revision ?? null) {
+    if (await records.save(next, expected)) {
+      active = { ...next, revision: (expected ?? 0) + 1 };
+      return true;
+    }
+    active = await records.read(next.key);
+    render();
+    notice(l('다른 탭에서 기록이 바뀌었어요. 불러온 기록을 확인한 뒤 다시 시도하세요.', 'Another tab changed this count. Check the refreshed record, then retry.'));
+    return false;
+  }
+  function candidates() {
+    const { scans, currentBatch } = getState();
+    const matching = new Set(trackingMatches(active.waybill, () => true, true));
+    const map = new Map();
+    for (const e of scans) {
+      if (!e.id || e.batch !== currentBatch || !matching.has(e.receipt) || e.holdForStore) continue;
+      const group = map.get(e.receipt) ?? [];
+      group.push(e); map.set(e.receipt, group);
+    }
+    return map;
+  }
+  function render() {
+    $('physicalWaybillForm').hidden = !!active;
+    $('physicalActive').hidden = !active;
+    if (!active) return;
+    const { rows, total, review } = summarizePhysicalCount(active);
+    const finished = !!active.finishedAt;
+    $('physicalStoreName').textContent = active.store;
+    $('physicalWaybillName').textContent = active.waybill;
+    $('physicalTotal').textContent = l('실물 ', 'Counted ') + total.toLocaleString() + l('개', ' units');
+    $('physicalScanForm').hidden = finished;
+    $('physicalFinish').hidden = finished;
+    $('physicalFinish').disabled = !total;
+    $('physicalUndo').hidden = finished;
+    $('physicalUndo').disabled = !active.events.some(e => !e.source);
+    $('physicalReopen').hidden = !finished;
+    if (!finished && review && !queue.length) notice(l('확인할 제품이 있어요: ', 'Units to review: ') + review);
+    const imports = finished ? new Map() : candidates();
+    const old = choice.value;
+    choice.replaceChildren(node('option', l('기존 검수 선택', 'Select earlier inspection')), ...[...imports].map(([id, entries]) => {
+      const label = Engine.getIndex(getState().data).rawByReceipt.get(id)?.[0]?.seller;
+      const option = node('option', [label, id, entries.reduce((n, e) => n + Engine.units(e), 0)].filter(Boolean).join(' · '));
+      option.value = id; return option;
+    }));
+    choice.options[0].value = '';
+    if (imports.has(old)) choice.value = old;
+    $('physicalImport').hidden = !imports.size;
+    $('physicalRows').replaceChildren(...rows.slice().reverse().map(row => rowView(row, finished)));
+  }
+  function rowView(row, finished) {
+    const container = node('div'), rowTitle = node('strong', [row.sku || row.code, row.grade || l('등급 미확인', 'Grade not confirmed'), '× '+row.qty].join(' · '));
+    container.className = 'physical-row';
+    container.append(rowTitle);
+    if (finished) return container;
+    const edit = node('details'), form = node('form');
+    edit.append(node('summary', l('수정', 'Edit')), form);
+    const field = (label, value, limit) => {
+      const wrapper = node('label'), control = node('input');
+      control.value = value; control.required = true; control.maxLength = limit; control.autocomplete = 'off';
+      wrapper.append(node('span',label),control); form.append(wrapper); return control;
+    };
+    const sku = field('SKU', row.sku, 160), rowGrade = field(l('제품 등급', 'Product grade'), row.grade, 40);
+    const qty = row.qty > 1 ? field(l('수정할 수량','Units to correct'), String(row.qty), 9) : null;
+    if (qty) { qty.type = 'number'; qty.min = '1'; qty.max = String(row.qty); qty.step = '1'; }
+    rowGrade.setAttribute('list', 'physicalGrades');
+    const apply = node('button', l('수정 저장', 'Save correction')); form.append(apply);
+    form.onsubmit = e => {
+      e.preventDefault();
+      const nextSku = sku.value.trim(), nextGrade = physicalGrade(rowGrade.value);
+      const amount = qty ? Number(qty.value) : 1;
+      if (!nextSku || !nextGrade || !Number.isSafeInteger(amount) || amount < 1 || amount > row.qty) return;
+      void run(async () => {
+        if (!active || active.finishedAt) return;
+        const ids = new Set(row.ids);
+        let remaining = amount;
+        const events = active.events.flatMap(e => {
+          if (!ids.has(e.id) || !remaining) return [e];
+          const applied = Math.min(e.qty, remaining);
+          remaining -= applied;
+          const updated = { ...e, sku: nextSku, grade: nextGrade, qty: applied };
+          return applied === e.qty ? [updated] : [updated, { ...e, id: window.crypto.randomUUID(), qty: e.qty - applied }];
+        });
+        if (await save({ ...active, events })) {
+          notice(l('수정했어요.', 'Correction saved.')); render(); focus(input);
+        }
+      });
+    };
+    container.append(edit);
+    return container;
+  }
+  async function renderHistory() {
+    const list = (await records.list()).sort((a, b) => String(b.events.at(-1)?.at ?? '').localeCompare(String(a.events.at(-1)?.at ?? '')));
+    const finished = list.filter(r => r.finishedAt).length;
+    $('physicalExport').disabled = !finished;
+    $('physicalSaved').replaceChildren(...list.map(r => {
+      const b = node('button', [r.store, r.waybill, r.finishedAt ? l('완료','Finished') : l('작업 중','In progress')].join(' · '));
+      b.type = 'button';
+      b.onclick = () => { if (!mayLeave()) return; void run(async () => { active = await records.read(r.key); grade.value = ''; input.value = ''; notice(''); render(); focus(active?.finishedAt ? $('physicalReopen') : grade); }); };
+      return b;
+    }));
+  }
+  function next(message) {
+    active = null; waybill.value = ''; input.value = ''; grade.value = ''; storeField.value = '';
+    notice(message); render(); focus(waybill);
+  }
+  launch.onclick = () => {
+    if (dialog.open) return;
+    const raw = $('beamQuery').value;
+    const exact = trackingMatches(raw, () => true, true);
+    const incoming = exact.length || /^[0-9]/.test(raw.trim()) ? physicalWaybill(raw) : '';
+    next('');
+    waybill.value = incoming;
+    const stores = [...new Set([...Engine.getIndex(getState().data).stores.values()].map(s => s.name).filter(Boolean))].sort();
+    $('physicalStores').replaceChildren(...stores.map(name => { const o = node('option'); o.value = name; return o; }));
+    openUtilityDialog('physicalReturns', 'physicalReturnsLaunch', incoming ? 'physicalStore' : 'physicalWaybill');
+    void run(async () => { await renderHistory(); });
+  };
+  function mayLeave() {
+    if (!busy && !draining && !queue.length && !input.value.trim()) return true;
+    notice(l('스캔 입력을 기록한 뒤 이동해 주세요.', 'Save the pending scan before leaving.'));
+    return false;
+  }
+  $('physicalClose').onclick = () => { if (mayLeave()) dialog.close(); };
+  dialog.oncancel = e => { if (!mayLeave()) e.preventDefault(); };
+  dialog.onclose = () => { launch.focus({ preventScroll: true }); };
+  $('physicalWaybillForm').onsubmit = e => {
+    e.preventDefault();
+    const number = physicalWaybill(waybill.value), store = storeField.value.trim();
+    if (!number) { notice(l('반송장번호를 확인해 주세요.', 'Check the return waybill.')); focus(waybill); return; }
+    void run(async () => {
+      const previous = await records.read(physicalCountKey(number));
+      if (previous && store && previous.store !== store) {
+        notice(l('이 반송장은 다른 매장으로 이미 기록되어 있어요. 저장된 기록을 확인해 주세요.', 'This waybill is already recorded under another store. Check the saved record.'));
+        return;
+      }
+      if (!previous && !store) { notice(l('매장명을 입력해 주세요.', 'Enter the store name.')); focus(storeField); return; }
+      if (previous) active = previous; else if (!await save(newPhysicalCount(number,store),null)) return;
+      notice(''); render(); focus(active.finishedAt ? $('physicalReopen') : grade);
+    });
+  };
+  async function drain() {
+    if (draining || busy || !queue.length) return;
+    draining = true;
+    try {
+      while (queue.length) {
+        const entry = queue[0];
+        if (active?.key !== entry.key || active.finishedAt) {
+          notice(l('다른 탭에서 이 반송장을 완료했어요. 대기 중 입력이 있어요.', 'This waybill was finished in another tab. Scans remain pending.'));
+          break;
+        }
+        if (!await save(appendPhysicalEvents(active, [entry.event]))) break;
+        queue.shift();
+        notice(entry.event.sku ? l('기록했어요.', 'Recorded.') : l('기록했어요. 목록에서 SKU를 확인해 주세요.', 'Recorded. Confirm the SKU in the list.'));
+        audio.play(entry.event.sku ? 'accepted' : 'review');
+      }
+    } catch {
+      audio.play('review');
+      notice(l('스캔을 저장하지 못했어요. 기록을 눌러 다시 시도하세요.', 'Could not save a scan. Press Record to retry.'));
+    } finally {
+      draining = false;
+      $('physicalRetry').hidden = !queue.length;
+      render();
+    }
+  }
+  $('physicalRetry').onclick = () => { void drain(); };
+  $('physicalScanForm').onsubmit = e => {
+    e.preventDefault();
+    if (!active || active.finishedAt) return;
+    const code = input.value.trim(), g = physicalGrade(grade.value);
+    if (!code || !g) return;
+    if (physicalWaybill(code) === active.waybill) { notice(l('반송장이 아닌 제품을 스캔해 주세요.', 'Scan the product, not the waybill.')); input.value=''; return; }
+    audio.unlock();
+    const product = physicalProduct(code, Engine.getIndex(getState().data));
+    input.value = '';
+    if (product.packaging) { notice(l('포장재는 건너뛰었어요.', 'Packaging skipped.')); focus(input); return; }
+    queue.push({ key: active.key, event: { id: window.crypto.randomUUID(), code, sku: product.sku, grade: g, qty: 1, at: new Date().toISOString() } });
+    focus(input);
+    void drain();
+  };
+  grade.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && physicalGrade(grade.value)) { e.preventDefault(); focus(input); } });
+  $('physicalImportSubmit').onclick = () => {
+    if (!active || active.finishedAt || !choice.value) return;
+    const selected = candidates().get(choice.value) || [];
+    const index = Engine.getIndex(getState().data);
+    const items = selected.flatMap(e => {
+      const code = Engine.eventCode(e), qty = Engine.units(e);
+      if (!code || !Number.isSafeInteger(qty) || qty < 1) return [];
+      const product = physicalProduct(code,index);
+      return product.packaging ? [] : [{ id: window.crypto.randomUUID(), source: e.id, code, sku: product.sku, qty, grade: '', at: e.at }];
+    });
+    void run(async () => {
+      const nextRecord = appendPhysicalEvents(active,items);
+      if (nextRecord === active) { notice(l('새로 가져올 스캔이 없어요.', 'No new scans to import.')); return; }
+      if (await save(nextRecord)) { $('physicalImport').open = false; render(); }
+    });
+  };
+  $('physicalPause').onclick = () => { if (mayLeave()) next(l('기록을 이 기기에 저장했어요.', 'Saved on this device.')); };
+  $('physicalUndo').onclick = () => { void run(async () => {
+    const event = active?.events.findLast(e => !e.source);
+    if (!event || active.finishedAt) return;
+    if (await save({ ...active, events: active.events.filter(e => e.id !== event.id) })) {
+      notice(l('마지막 스캔을 되돌렸어요.', 'Last scan undone.')); render(); focus(input);
+    }
+  }); };
+  $('physicalFinish').onclick = () => { void run(async () => {
+    if (!active || active.finishedAt) return;
+    const { total, review } = summarizePhysicalCount(active);
+    if (!total || review) { notice(l('완료 전에 목록의 SKU와 등급을 확인해 주세요.', 'Confirm the SKU and grade in the list before finishing.')); return; }
+    if (input.value.trim()) { notice(l('입력란에 남은 제품부터 기록해 주세요.', 'Record the product still in the input first.')); focus(input); return; }
+    if (await save({ ...active, finishedAt: new Date().toISOString() })) {
+      next(l('완료했어요. 다음 반송장을 스캔하세요.', 'Finished. Scan the next waybill.')); await renderHistory();
+    }
+  }); };
+  $('physicalReopen').onclick = () => { void run(async () => {
+    if (active?.finishedAt && await save({ ...active, finishedAt: null })) { notice(''); render(); await renderHistory(); focus(grade); }
+  }, { allowPending: true }); };
+  $('physicalExport').onclick = () => { void run(async () => {
+    const rows = physicalExportRows(await records.list());
+    if (!rows.length) { notice(l('완료된 검수가 없어요.', 'No finished counts.')); return; }
+    const { physicalReturnsWorkbook } = await import('../../export/physical-returns-xlsx.js');
+    const url = window.URL.createObjectURL(physicalReturnsWorkbook(rows,l('ko','en') === 'en'));
+    const a = node('a'); a.href = url; a.download = 'beam-return-counts-'+new Date().toISOString().slice(0,10)+'.xlsx';
+    dialog.append(a); a.click(); a.remove(); window.setTimeout(() => window.URL.revokeObjectURL(url), 30000);
+    notice(l('완료된 반송장 기록만 내보냈어요.', 'Exported finished counts only.'));
+  }); };
+  return mode => { launch.hidden = mode !== 'b2b'; };
+}
