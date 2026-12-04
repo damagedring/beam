@@ -11,6 +11,14 @@ async function importFixture(page) {
     buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:catalog,loc:[]},scans:[]})) });
   await expect(page.locator('#beamQuery')).toBeVisible();
 }
+async function addGrade(page, code, condition) {
+  await page.locator('#physicalAddGrade').click();
+  await page.locator('#physicalCondition').selectOption(condition);
+  await page.locator('#physicalGrade').fill(code);
+  await page.locator('#physicalGradeForm button').click();
+  await expect(page.locator('#physicalSheets [aria-pressed=true]')).toContainText(code);
+  await expect(page.locator('#physicalScan')).toBeFocused();
+}
 test('physical Returns keeps counted grades and full XLSX identifiers independent of any ASN', async ({ beam: page }, testInfo) => {
   await importFixture(page);
   await page.setViewportSize({ width:390, height:844 });
@@ -22,7 +30,12 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await page.locator('#physicalStore').fill('Test & Store');
   await page.getByRole('button',{name:'이 매장명 사용: Test & Store'}).click();
   await page.locator('#physicalWaybillForm').getByRole('button',{name:'검수 시작',exact:true}).click();
-  await page.locator('#physicalGrade').fill('가용');
+  await expect(page.locator('#physicalScan')).toBeDisabled();
+  await addGrade(page, '001-A', 'SELLABLE');
+  const bounds = await dialog.boundingBox();
+  expect(bounds.width).toBeGreaterThan(360);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(844);
   const field = page.locator('#physicalScan');
   for (let i=0;i<3;i++) {
     await enterScan(field,'ITEM-1');
@@ -30,12 +43,17 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   }
   await enterScan(field,'PACK-1');
   await expect(page.locator('#physicalNotice')).toContainText('포장재');
-  await page.locator('#physicalGrade').fill('불용');
+  await addGrade(page, '002-D', 'NON_SELLABLE');
   await enterScan(field,'ITEM-1');
   await expect(page.locator('#physicalTotal')).toContainText('4');
   await expect(page.locator('#physicalRows')).toContainText(sku);
-  await expect(page.locator('#physicalRows')).toContainText('불용 · × 1');
+  await expect(page.locator('#physicalRows')).toContainText('002-D · × 1');
   await page.screenshot({path:testInfo.outputPath('phone.png')});
+  await page.setViewportSize({width:320,height:568});
+  await expect(field).toBeInViewport();
+  expect(await dialog.evaluate(d => d.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate(d => d.clientWidth));
+  await page.evaluate(() => document.documentElement.dataset.theme = 'dark');
+  await page.screenshot({path:testInfo.outputPath('small-dark.png')});
   await page.locator('#physicalClose').click();
   await page.reload();
   await importFixture(page);
@@ -45,6 +63,11 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await page.locator('#physicalWaybill').fill(waybill);
   await page.locator('#physicalWaybillForm').getByRole('button',{name:'검수 시작',exact:true}).click();
   await expect(page.locator('#physicalTotal')).toContainText('4');
+  await page.locator('#physicalSheets button[data-grade="001-A"]').click();
+  await expect(page.locator('#physicalRows')).toContainText('001-A · × 3');
+  await expect(page.locator('#physicalRows .physical-row > strong')).not.toContainText('002-D');
+  await expect(page.locator('#physicalLastProduct')).toHaveText('Jacket');
+  await page.locator('#physicalSheets button[data-grade=""]').click();
   await page.setViewportSize({ width:1440, height:900 });
   await page.screenshot({path:testInfo.outputPath('desktop.png')});
   await page.locator('#physicalFinish').click();
@@ -60,8 +83,8 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   },bytes);
   expect(contents).toEqual([
     ['매장명','반송장번호','SKU','제품등급','실물수량'],
-    ['Test & Store',waybill,sku,'가용','3'],
-    ['Test & Store',waybill,sku,'불용','1'],
+    ['Test & Store',waybill,sku,'001-A','3'],
+    ['Test & Store',waybill,sku,'002-D','1'],
   ]);
   const xml = Buffer.from(bytes).toString();
   expect(xml).toContain('<c r="E2" t="n"><v>3</v></c>');
@@ -103,12 +126,14 @@ test('imports only a deliberately chosen matching inspection, dedupes retries an
   }
   await page.locator('#physicalFinish').click();
   await expect(page.locator('#physicalNotice')).toContainText('SKU와 등급');
+  await addGrade(page, '002-D', 'NON_SELLABLE');
+  await page.locator('#physicalSheets button[data-grade=""]').click();
   const row = page.locator('#physicalRows .physical-row');
   await row.locator('summary').click();
-  await row.getByLabel('제품 등급').fill('불용');
+  await row.getByLabel('제품 등급').selectOption('002-D');
   await row.getByLabel('수정할 수량').fill('1');
   await row.getByRole('button',{name:'수정 저장'}).click();
-  await expect(page.locator('#physicalRows')).toContainText('불용 · × 1');
+  await expect(page.locator('#physicalRows')).toContainText('002-D · × 1');
   await expect(page.locator('#physicalRows')).toContainText('등급 미확인 · × 1');
   await expect(page.locator('#physicalTotal')).toContainText('2');
   await page.locator('#physicalClose').click();

@@ -1,6 +1,14 @@
 import { beamInitialKey } from '../../domain/search-keys.js';
 import { intakeItemType, intakeWaybill } from './intake-model.js';
 
+// Codes are local labels for actual condition; the sender's ASN is never used to assign them.
+export function physicalGradeSheets(record) {
+  const sheets = new Map((record.gradeSheets ?? []).map(sheet => [sheet.code, sheet]));
+  for (const event of record.events) {
+    if (event.grade && !sheets.has(event.grade)) sheets.set(event.grade, {code:event.grade, condition:''});
+  }
+  return [...sheets.values()];
+}
 export const physicalGrade = value => String(value ?? '').trim().slice(0, 40);
 export const physicalWaybill = value => {
   const raw = String(value ?? '').trim();
@@ -15,7 +23,9 @@ export function physicalProduct(code, index) {
   const types = new Set(candidates.map(row => intakeItemType(row.intakeItemType)).filter(Boolean));
   const skus = new Set(candidates.map(row => row.sku).filter(Boolean));
   if (types.size === 1 && types.has('packaging') && skus.size <= 1) return { packaging: true, sku: '' };
-  return { packaging: false, sku: skus.size === 1 && types.size <= 1 ? [...skus][0] : '' };
+  const sku = skus.size === 1 && types.size <= 1 ? [...skus][0] : '';
+  const name = sku && candidates.find(row => row.name)?.name;
+  return { packaging: false, sku, ...(name ? {name} : {}) };
 }
 export function appendPhysicalEvents(record, entries) {
   const source = new Set(record.events.map(e => e.source).filter(Boolean));
