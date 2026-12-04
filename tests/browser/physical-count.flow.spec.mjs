@@ -20,6 +20,7 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await expect(dialog).toBeVisible();
   await expect(page.locator('#physicalWaybill')).toHaveValue(waybill);
   await page.locator('#physicalStore').fill('Test & Store');
+  await page.getByRole('button',{name:'이 매장명 사용: Test & Store'}).click();
   await page.locator('#physicalWaybillForm button').click();
   await page.locator('#physicalGrade').fill('가용');
   const field = page.locator('#physicalScan');
@@ -39,6 +40,8 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await page.reload();
   await importFixture(page);
   await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalStore').fill('Test');
+  await page.getByRole('button',{name:'Test & Store',exact:true}).click();
   await page.locator('#physicalWaybill').fill(waybill);
   await page.locator('#physicalWaybillForm button').click();
   await expect(page.locator('#physicalTotal')).toContainText('4');
@@ -69,7 +72,7 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await expect(page.locator('#barcode')).toBeEnabled();
 });
 
-test('imports only a deliberately chosen matching inspection, dedupes retries and requires grade review', async ({ beam: page }) => {
+test('imports only a deliberately chosen matching inspection, dedupes retries and requires grade review', async ({ beam: page }, testInfo) => {
   await importFixture(page);
   await openReturnsFixtureOrder(page);
   for (let n=0;n<2;n++) await enterScan(page.locator('#barcode'),'ITEM-1');
@@ -80,7 +83,14 @@ test('imports only a deliberately chosen matching inspection, dedupes retries an
   await expect(query).toBeVisible();
   await query.fill('1111-2222-3333');
   await page.locator('#physicalReturnsLaunch').click();
-  await page.locator('#physicalStore').fill('Fictional store');
+  await expect(page.locator('#physicalStore')).toBeFocused();
+  await page.locator('#physicalStore').fill('Fic');
+  const suggested = page.locator('#physicalStoreOptions').getByRole('button',{name:'Fictional store',exact:true});
+  await expect(suggested).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('store-suggestions.png')});
+  expect((await suggested.boundingBox()).y).toBeGreaterThan((await page.locator('#physicalStore').boundingBox()).y);
+  await suggested.click();
+  await expect(page.locator('#physicalWaybill')).toBeFocused();
   await page.locator('#physicalWaybillForm button').click();
   await page.locator('#physicalImport summary').click();
   for (let n=0;n<2;n++) {

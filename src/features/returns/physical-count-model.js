@@ -1,3 +1,4 @@
+import { beamInitialKey } from '../../domain/search-keys.js';
 import { intakeItemType, intakeWaybill } from './intake-model.js';
 
 export const physicalGrade = value => String(value ?? '').trim().slice(0, 40);
@@ -47,4 +48,15 @@ export function physicalExportRows(records) {
     if (review || !rows.length) throw Error('Incomplete physical return');
     return rows.map(e => [r.store, r.waybill, e.sku, e.grade, e.qty]);
   });
+}
+
+const storeKey = value => String(value ?? '').normalize('NFKC').toLocaleLowerCase().replace(/\s+/gu,'');
+export function suggestedPhysicalStores(stores, value) {
+  const key = storeKey(value), initials = beamInitialKey(value, true);
+  if (!key) return [];
+  return stores.map(name => {
+    const candidate = storeKey(name);
+    return { name, rank: candidate === key ? 0 : candidate.startsWith(key) ? 1 :
+      candidate.includes(key) || initials && beamInitialKey(name).includes(initials) ? 2 : 3 };
+  }).filter(x => x.rank < 3).sort((a,b) => a.rank-b.rank || a.name.localeCompare(b.name,'ko')).slice(0,8).map(x => x.name);
 }

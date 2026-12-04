@@ -1,11 +1,12 @@
-import { appendPhysicalEvents, newPhysicalCount, physicalCountKey, physicalExportRows, physicalGrade, physicalProduct, physicalWaybill, summarizePhysicalCount } from './physical-count-model.js';
+import { appendPhysicalEvents, newPhysicalCount, physicalCountKey, physicalExportRows, physicalGrade, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
 import { createPhysicalCountStore } from './physical-count-store.js';
 
 export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, audio }) {
   const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
   if (!dialog || !launch) return () => {};
   const records = createPhysicalCountStore(), input = $('physicalScan'), grade = $('physicalGrade'), choice = $('physicalImportChoice');
-  let active = null, busy = false, draining = false;
+  let active = null, busy = false, draining = false, composingStore = false;
+  let selectedStore = '', knownStores = [], storeButtons = [];
   const queue = [];
   const notice = message => { $('physicalNotice').textContent = message; };
   const node = (tag, value) => { const e = document.createElement(tag); if (value != null) e.textContent = value; return e; };
@@ -40,7 +41,9 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     return map;
   }
   function render() {
-    $('physicalWaybillForm').hidden = !!active;
+    $('physicalStoreGate').hidden = !!active || !!selectedStore;
+    $('physicalWaybillGate').hidden = !!active || !selectedStore;
+    $('physicalSelectedStore').textContent = selectedStore;
     $('physicalActive').hidden = !active;
     if (!active) return;
     const { rows, total, review } = summarizePhysicalCount(active);
@@ -110,29 +113,73 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   }
   async function renderHistory() {
     const list = (await records.list()).sort((a, b) => String(b.events.at(-1)?.at ?? '').localeCompare(String(a.events.at(-1)?.at ?? '')));
+    knownStores = [...new Set([...knownStores, ...list.map(r => r.store)])];
+    if (!selectedStore && !active && storeField.value && !composingStore && document.activeElement === storeField) renderStores();
     const finished = list.filter(r => r.finishedAt).length;
     $('physicalExport').disabled = !finished;
     $('physicalSaved').replaceChildren(...list.map(r => {
       const b = node('button', [r.store, r.waybill, r.finishedAt ? l('완료','Finished') : l('작업 중','In progress')].join(' · '));
       b.type = 'button';
-      b.onclick = () => { if (!mayLeave()) return; void run(async () => { active = await records.read(r.key); grade.value = ''; input.value = ''; notice(''); render(); focus(active?.finishedAt ? $('physicalReopen') : grade); }); };
+      b.onclick = () => { if (!mayLeave()) return; void run(async () => { active = await records.read(r.key); selectedStore = active?.store ?? ''; grade.value = ''; input.value = ''; notice(''); render(); focus(active?.finishedAt ? $('physicalReopen') : grade); }); };
       return b;
     }));
   }
-  function next(message) {
-    active = null; waybill.value = ''; input.value = ''; grade.value = ''; storeField.value = '';
-    notice(message); render(); focus(waybill);
+  function selectStore(name) {
+    if (!name) return;
+    selectedStore = name; storeField.value = name;
+    notice(''); render(); focus(waybill);
+  }
+  function renderStores() {
+    const query = storeField.value.trim(), list = $('physicalStoreOptions');
+    const choices = suggestedPhysicalStores(knownStores,query);
+    storeButtons = choices.map(name => {
+      const button = node('button',name); button.type = 'button'; button.onclick = () => selectStore(name);
+      return button;
+    });
+    if (query && !choices.some(name => name.localeCompare(query,'ko',{ sensitivity:'base' }) === 0)) {
+      const add = node('button',l('이 매장명 사용: ', 'Use this store: ')+query);
+      add.type = 'button'; add.onclick = () => selectStore(query); storeButtons.push(add);
+    }
+    list.replaceChildren(...storeButtons); list.hidden = !storeButtons.length;
+  }
+  storeField.oninput = () => { if (!composingStore) renderStores(); };
+  storeField.oncompositionstart = () => { composingStore = true; };
+  storeField.oncompositionend = () => { composingStore = false; renderStores(); };
+  storeField.onkeydown = e => {
+    if (!e.isComposing && !composingStore && e.key === 'ArrowDown' && storeButtons.length) { e.preventDefault(); focus(storeButtons[0]); }
+  };
+  $('physicalStoreOptions').onkeydown = e => {
+    const at = storeButtons.indexOf(e.target);
+    if (at < 0 || !['ArrowDown','ArrowUp'].includes(e.key)) return;
+    e.preventDefault();
+    focus(e.key === 'ArrowUp' ? storeButtons[at-1] ?? storeField : storeButtons[at+1] ?? storeButtons[at]);
+  };
+  $('physicalStoreForm').onsubmit = e => {
+    e.preventDefault();
+    if (composingStore) return;
+    const query = storeField.value.trim(), choices = suggestedPhysicalStores(knownStores,query);
+    if (!query) return;
+    if (!choices.length) selectStore(query);
+    else if (choices.length === 1 || choices[0].localeCompare(query,'ko',{ sensitivity:'base' }) === 0) selectStore(choices[0]);
+    else focus(storeButtons[0]);
+  };
+  $('physicalChangeStore').onclick = () => {
+    selectedStore = ''; storeField.value = ''; notice(''); renderStores(); render(); focus(storeField);
+  };
+  function next(message, keepStore = true) {
+    active = null; waybill.value = ''; input.value = ''; grade.value = '';
+    if (!keepStore) { selectedStore = ''; storeField.value = ''; renderStores(); }
+    notice(message); render(); focus(selectedStore ? waybill : storeField);
   }
   launch.onclick = () => {
     if (dialog.open) return;
     const raw = $('beamQuery').value;
     const exact = trackingMatches(raw, () => true, true);
     const incoming = exact.length || /^[0-9]/.test(raw.trim()) ? physicalWaybill(raw) : '';
-    next('');
+    knownStores = [...new Set([...Engine.getIndex(getState().data).stores.values()].map(s => s.name).filter(Boolean))];
+    next('',false);
     waybill.value = incoming;
-    const stores = [...new Set([...Engine.getIndex(getState().data).stores.values()].map(s => s.name).filter(Boolean))].sort();
-    $('physicalStores').replaceChildren(...stores.map(name => { const o = node('option'); o.value = name; return o; }));
-    openUtilityDialog('physicalReturns', 'physicalReturnsLaunch', incoming ? 'physicalStore' : 'physicalWaybill');
+    openUtilityDialog('physicalReturns', 'physicalReturnsLaunch', 'physicalStore');
     void run(async () => { await renderHistory(); });
   };
   function mayLeave() {
@@ -145,7 +192,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   dialog.onclose = () => { launch.focus({ preventScroll: true }); };
   $('physicalWaybillForm').onsubmit = e => {
     e.preventDefault();
-    const number = physicalWaybill(waybill.value), store = storeField.value.trim();
+    const number = physicalWaybill(waybill.value), store = selectedStore;
     if (!number) { notice(l('반송장번호를 확인해 주세요.', 'Check the return waybill.')); focus(waybill); return; }
     void run(async () => {
       const previous = await records.read(physicalCountKey(number));
@@ -155,6 +202,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       }
       if (!previous && !store) { notice(l('매장명을 입력해 주세요.', 'Enter the store name.')); focus(storeField); return; }
       if (previous) active = previous; else if (!await save(newPhysicalCount(number,store),null)) return;
+      selectedStore = active.store;
       notice(''); render(); focus(active.finishedAt ? $('physicalReopen') : grade);
     });
   };

@@ -119,11 +119,19 @@
   <h2 id="physicalReturnsTitle" data-ko="실물 기준 반품 검수" data-en="Physical return count">실물 기준 반품 검수</h2>
   <button id="physicalClose" type="button" aria-label="닫기" data-en-label="Close" data-ko-label="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button>
  </div>
- <form id="physicalWaybillForm">
-  <label><span data-ko="반송장번호" data-en="Return waybill">반송장번호</span><input id="physicalWaybill" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-  <label><span data-ko="매장명" data-en="Store">매장명</span><input id="physicalStore" list="physicalStores" maxlength="120" autocomplete="off"><datalist id="physicalStores"></datalist></label>
-  <button class="primary" type="submit" data-ko="기록 열기" data-en="Open count">기록 열기</button>
- </form>
+ <section id="physicalStoreGate" aria-label="매장 선택" data-ko-label="매장 선택" data-en-label="Select store">
+  <form id="physicalStoreForm">
+   <label><span data-ko="매장 검색" data-en="Search stores">매장 검색</span><input id="physicalStore" type="search" maxlength="120" autocomplete="off" required aria-controls="physicalStoreOptions"></label>
+  </form>
+  <div id="physicalStoreOptions" aria-label="추천 매장" data-ko-label="추천 매장" data-en-label="Suggested stores" hidden></div>
+ </section>
+ <section id="physicalWaybillGate" hidden>
+  <div class="physical-identity"><strong id="physicalSelectedStore"></strong><button id="physicalChangeStore" type="button" data-ko="매장 변경" data-en="Change store">매장 변경</button></div>
+  <form id="physicalWaybillForm">
+   <label><span data-ko="반송장번호" data-en="Return waybill">반송장번호</span><input id="physicalWaybill" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" required></label>
+   <button class="primary" type="submit" data-ko="기록 열기" data-en="Open count">기록 열기</button>
+  </form>
+ </section>
  <section id="physicalActive" hidden>
   <div class="physical-identity"><strong id="physicalStoreName"></strong><span id="physicalWaybillName"></span><output id="physicalTotal"></output></div>
   <form id="physicalScanForm">

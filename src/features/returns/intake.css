@@ -30,7 +30,7 @@
  #physicalReturns summary{cursor:pointer;align-content:center}
  #physicalReturns :is(.physical-row,#physicalSaved button){padding-block:8px;border-block-start:1px solid var(--beam-rule)}
  #physicalReturns .physical-row form{margin-block:4px 0}
- #physicalReturns .physical-row strong{overflow-wrap:anywhere}
- #physicalSaved{display:grid;gap:4px}
+ #physicalReturns :is(.physical-row strong,#physicalStoreOptions button){overflow-wrap:anywhere;text-align:start;white-space:normal}
+ #physicalReturns :is(#physicalSaved,#physicalStoreOptions):not([hidden]){display:grid;gap:4px}
  #physicalNotice{min-height:1.5em;margin-block:8px}
 }
