@@ -149,7 +149,7 @@
    </nav>
    <form id="physicalGradeForm" hidden>
     <label><span data-ko="제품 상태" data-en="Product condition">제품 상태</span><select id="physicalCondition"><option value="SELLABLE" data-ko="가용" data-en="Sellable">가용</option><option value="NON_SELLABLE" data-ko="불용" data-en="Non-sellable">불용</option></select></label>
-    <label><span data-ko="내부 등급 코드" data-en="Internal grade code">내부 등급 코드</span><input id="physicalGrade" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+    <label><span data-ko="내부 등급 코드" data-en="Internal grade code">내부 등급 코드</span><input id="physicalGrade" list="physicalGradeCodes" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" required><datalist id="physicalGradeCodes"></datalist></label>
     <button type="submit" data-ko="시트 추가" data-en="Add sheet">시트 추가</button>
    </form>
    <section id="physicalLast" class="last-scanned" hidden><div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span></div><strong id="physicalLastProduct"></strong><div class="last-scanned-codes" id="physicalLastCode"></div></section>

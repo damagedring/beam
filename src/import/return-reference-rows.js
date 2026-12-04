@@ -5,7 +5,7 @@ import { identifierValue, quantityValue, rawReturnDay } from './cell-values.js';
 import { MappingCore, returnChannelExact, returnChannelKey, returnChannelValues } from './mapping/profiles.js';
 
 const text = value => String(value ?? '').trim();
-const identifiers = new Set(['receipt', 'external', 'barcode', 'sku', 'returnTracking', 'originalTracking']);
+const identifiers = new Set(['receipt', 'external', 'barcode', 'sku', 'returnTracking', 'originalTracking', 'returnReasonCode', 'storeCode']);
 export const headerKey = value => value == null ? '' : String(value);
 export const headerIndex = (_kind, _rows, mapping) => Number.isInteger(mapping?.headerRow) ? mapping.headerRow : -1;
 
@@ -75,11 +75,14 @@ export function createReferenceRowAdapter(phoneOrders) {
           (customerNames[receipt] ??= new Set()).add(customerName);
         }
         const expectedInventoryStatus = normalizeExpectedInventoryStatus(get('expectedInventoryStatus'));
-        const date = get('date');
+        const date = get('date'), returnReason = get('returnReason'), returnReasonCode = get('returnReasonCode'), storeCode = get('storeCode');
         records.push({
           receipt, barcode, sku, name,
           ...(intakeItemType ? { intakeItemType } : {}),
           ...(expectedInventoryStatus ? { expectedInventoryStatus } : {}),
+          ...(returnReason ? { returnReason } : {}),
+          ...(returnReasonCode ? { returnReasonCode } : {}),
+          ...(storeCode ? { storeCode } : {}),
           ...(brand ? { brand } : {}),
           qty, seller: get('seller') || get('company'), company: get('company'), address: get('address'),
           external: get('external'), returnTracking: get('returnTracking'), memo: get('memo'),

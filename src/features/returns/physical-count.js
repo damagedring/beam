@@ -86,6 +86,20 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   gradeAdd.onclick = () => {
     if (input.value.trim()) { notice(l('입력 중인 제품부터 스캔해 주세요.', 'Record the pending product first.')); focus(input); return; }
     const open = gradeForm.hidden;
+    if (open) {
+      const labels = new Map();
+      for (const row of getState().data.raw) {
+        const code = row.returnReasonCode;
+        if (!code || code !== physicalGrade(code)) continue;
+        if (!labels.has(code)) {
+          if (labels.size >= 50) continue;
+          labels.set(code, row.returnReason || '');
+        } else if (labels.get(code) !== row.returnReason) labels.set(code, '');
+      }
+      $('physicalGradeCodes').replaceChildren(...[...labels].sort().map(([code, label]) => {
+        const option = node('option'); option.value = code; option.label = label; return option;
+      }));
+    }
     editGrade(open); focus(open ? grade : gradeAdd);
   };
   gradeForm.onsubmit = event => {

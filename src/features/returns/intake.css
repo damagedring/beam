@@ -38,10 +38,9 @@
  #physicalReturns .physical-console-head{padding:10px 12px 14px;background:var(--console-blend);color:var(--term-ink)}
  #physicalReturns .physical-sheet-rail{display:flex;align-items:stretch;gap:6px;margin:0 0 12px}
  #physicalSheets{flex:1;min-width:0;padding-inline:7px}
- #physicalAddGrade{flex:none;align-self:center;border-radius:var(--beam-radius-pill)}
+ #physicalReturns :is(#physicalAddGrade,#physicalFinish,#physicalReopen){flex:none;align-self:center;border-radius:var(--beam-radius-pill)}
  #physicalReturns .physical-waybill-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:0 0 12px}
  #physicalReturns .physical-waybill-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-block-start:3px}
- #physicalReturns .physical-waybill-header button{flex:none;border-radius:var(--beam-radius-pill)}
  #physicalReturns .beam-inspect-identity{min-width:0;margin:0;padding:0;overflow-wrap:anywhere}
  #physicalStoreName,#physicalLastProduct{font:650 clamp(17px,3vw,23px)/1.2 var(--font-ui)}
  #physicalWaybillName,#physicalLastCode{font:500 12px/1.4 var(--font-terminal);overflow-wrap:anywhere;color:var(--term-dim)}

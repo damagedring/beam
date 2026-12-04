@@ -119,7 +119,7 @@ test('Cry Later downloads preserve the supplied files and reconnect in the norma
   await scanCryLaterOrder(page, { tracking: '0003-0001-7001', code: 'CLB00602', progress: /1\s*\/\s*6/ });
 });
 
-test('Cry Later existing profile supports the documented ASN-free grade exercise', async ({ beam: page }) => {
+test('Cry Later mapped return reason codes support the documented ASN-free grade exercise', async ({ beam: page }) => {
   const reference = await openReference(page);
   await chooseReference(page, reference, new URL('../../src/features/examples/cry-later-profile.json', import.meta.url).pathname);
   await confirmProfileImport(page);
@@ -131,9 +131,11 @@ test('Cry Later existing profile supports the documented ASN-free grade exercise
   await page.getByRole('button',{name:'Cry Later 홍대',exact:true}).click();
   await page.locator('#physicalWaybill').fill('00012345678901234567');
   await page.getByRole('button',{name:'검수 시작',exact:true}).click();
-  for (const [code, count, total] of [['SELLABLE',2,2],['NON_SELLABLE',1,3]]) {
+  for (const [code, condition, reason, count, total] of [['A','SELLABLE','STOCK_ROTATION',2,2],['DP','NON_SELLABLE','DISPLAY_SAMPLE_RETURN',1,3]]) {
     await page.locator('#physicalAddGrade').click();
-    await page.locator('#physicalCondition').selectOption(code);
+    await expect(page.locator('#physicalGradeCodes option[value="'+code+'"]')).toHaveAttribute('label',reason);
+    await expect(page.locator('#physicalGrade')).toHaveValue('');
+    await page.locator('#physicalCondition').selectOption(condition);
     await page.locator('#physicalGrade').fill(code);
     await page.locator('#physicalGradeForm button').click();
     for (let i=0;i<count;i++) await enterScan(page.locator('#physicalScan'),'CLB00602');
@@ -152,8 +154,8 @@ test('Cry Later existing profile supports the documented ASN-free grade exercise
     return [...sheet.getElementsByTagNameNS('*','row')].slice(1).map(row => [...row.children].map(cell => cell.textContent));
   },bytes);
   expect(rows).toEqual([
-    ['Cry Later 홍대','00012345678901234567','CL-IM-06-02','SELLABLE','2'],
-    ['Cry Later 홍대','00012345678901234567','CL-IM-06-02','NON_SELLABLE','1'],
+    ['Cry Later 홍대','00012345678901234567','CL-IM-06-02','A','2'],
+    ['Cry Later 홍대','00012345678901234567','CL-IM-06-02','DP','1'],
   ]);
 });
 

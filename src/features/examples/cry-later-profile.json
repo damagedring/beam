@@ -25,7 +25,10 @@
             "memo": "Notes",
             "customerName": "Customer Name",
             "customerPhone": "Customer Phone",
-            "expectedInventoryStatus": "Expected Inventory Status"
+            "expectedInventoryStatus": "Expected Inventory Status",
+            "returnReason": "Return Reason",
+            "returnReasonCode": "Return Reason Code",
+            "storeCode": "Store Code"
           },
           "signature": [
             "Account",
@@ -46,11 +49,13 @@
             "Return Condition Notes",
             "Return Order ID",
             "Return Reason",
+            "Return Reason Code",
             "Return Reference",
             "Return Tracking",
             "SKU",
             "Scan Code",
-            "Store"
+            "Store",
+            "Store Code"
           ],
           "returnChannelReviewed": true,
           "returnChannelValues": {
