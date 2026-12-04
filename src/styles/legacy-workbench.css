@@ -25,7 +25,7 @@
    --glass-scrim:#0000001d;
   }
   @supports (backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px)){
-   body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect),input[type=button],input[type=submit],#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]):not(:where(#fileMenuPanel *)){
+   body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect),input[type=button],input[type=submit],#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]):not(:where(#fileMenuPanel *,#workFolderDialog *,#beamWorkFolder)){
     background:var(--glass-rest,var(--glass-control))!important;
     color:var(--glass-ink)!important;
     border-color:transparent!important;
@@ -38,7 +38,7 @@
    body :is(button,input[type=button],input[type=submit]):not(:disabled):hover{--glass-rest:var(--glass-hover)}
    body :is(button,input[type=button],input[type=submit]):not(:disabled):active{--glass-rest:var(--glass-selected)}
 
-   body :is(dialog[open],#fileMenuPanel,#receiptList,#storeList,#beamSidebar,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){
+   body :is(dialog[open]:not(#workFolderDialog),#fileMenuPanel,#receiptList,#storeList,#beamSidebar,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){
     background:var(--glass-pane)!important;
     color:var(--glass-ink)!important;
     -webkit-backdrop-filter:var(--glass-lens)!important;
@@ -104,7 +104,7 @@
    --signature-edge:#c6bfb7!important;--signature:#bfb9b1!important;--term-focus:#c4bdb6!important;
   }
   /* No solid brand tint on any action. Receipts remain paper; quantities remain readouts. */
-  body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen),input[type=button],input[type=submit]):not([hidden]):not(:where(#fileMenuPanel *)){
+  body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen),input[type=button],input[type=submit]):not([hidden]):not(:where(#fileMenuPanel *,#workFolderDialog *,#beamWorkFolder)){
    background:var(--frost-surface-grain) var(--control-frost,var(--frost-control))!important;
    color:var(--frost-ink)!important;
    border-color:var(--frost-control-edge)!important;
@@ -142,7 +142,7 @@
   /* Fallback material keeps the scrim and leaves strong diffusion to the pane.
      The satin layer adds a lighter scene blur when supported. */
   body dialog::backdrop{background:var(--frost-scrim)!important;backdrop-filter:none!important}
-  body :is(dialog[open],#fileMenuPanel,#receiptList,#storeList,#beamSidebar,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){
+  body :is(dialog[open]:not(#workFolderDialog),#fileMenuPanel,#receiptList,#storeList,#beamSidebar,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){
    color:var(--frost-ink)!important;
    background:var(--frost-surface-grain) var(--frost-pane)!important;
    -webkit-backdrop-filter:blur(38px) saturate(.76)!important;

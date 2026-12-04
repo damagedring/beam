@@ -30,6 +30,7 @@ import { attachReturnsSearch } from './features/returns/search.js';
 import { createReturnsView } from './features/returns/view-navigation.js';
 import { attachHome } from './app/home.js';
 import { createMappingUI } from './import/mapping/ui.js';
+import { attachReturnWorkFolders } from './features/returns/work-folder-controller.js';
 import { createWorkDelta } from './features/returns/work-delta.js';
 import { createOriginalOrderUI } from './features/returns/original-order-ui.js';
 import { attachDriveExport } from './app/drive-export.js'; import { createCompletionDeliveryCoordinator } from './app/completion-delivery.js';
@@ -71,7 +72,6 @@ import { defaultInspectionWorkspace } from './platform/inspection-completion-rec
 const ReferenceFingerprint = createReferenceFingerprint({
  currentData: () => state.data,
  getIndex,
- // Refresh confirmation state without replacing drafts or moving focus.
  refresh: () => { invalidateConfirmations(); updateConfirmButton(); },
 });
 
@@ -440,7 +440,7 @@ function checkedWorkJSONSize(value,limit){return checkWorkJSONSize(value,limit,l
 /* v1.10 work-only backup. Reference and customer commitments bind local content;
    they are not signatures, access controls, anonymization or proof of authorship. */
 const WorkDelta=createWorkDelta({getState:()=>state, isEnglish:()=>language==='en', workFields, Engine, MappingCore, ReferenceFingerprint, awaitReferenceFingerprint, checkedWorkJSONSize});
-
+attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download});
 $('save').onclick=async()=>{
  try{
   const work={...state,savedAt:new Date().toISOString()};WorkDelta.validateWorkSheets(work);checkedWorkJSONSize(work);download('반품검수-작업-'+date()+'.json',JSON.stringify(work,null,2),'application/json');setUI('saved','다운로드 요청됨',false,false);notice('작업파일 다운로드를 확인하세요.');

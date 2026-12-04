@@ -1,0 +1,197 @@
+import { readFinishedCounts } from './work-folder-sources.js';
+import { createReturnWorkReader } from './work-management-source.js';
+import { createReturnWorkStore, selectReturnWork, reviewReturnWork, exportReturnWork } from './work-management.js';
+import { createWorkFolderView, matchFolderText } from './work-folder-view.js';
+
+const labelFor=(p,l)=>p.stores.join(' · ') || l('매장 미기재','Store not recorded');
+const recordMeta=p=>[...p.waybills,...p.asns,p.scanUnits+' Units'].join(' · ');
+const normalizeCode=value=>/^[\p{L}\p{N}_.-]{1,40}$/u.test(value.trim()) ? value.trim() : '';
+
+export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download}) {
+  const dialog=$('workFolderDialog'), launcher=$('beamWorkFolder');
+  const view=createWorkFolderView({document,l,dialog});
+  const {body,el,input,row,button,page,folder,receipt,status}=view;
+  const reader=createReturnWorkReader({workDelta});
+  const repo=createReturnWorkStore(workspaceId);
+  let active=null, imported=[], parts=[], index=0, busy=false;
+  $('workFolderClose').onclick=()=>{if(!busy)dialog.close();};
+  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+  dialog.addEventListener('close',()=>{active=null; imported=[]; parts=[]; launcher.focus({preventScroll:true});});
+  function error(message) { status.textContent=message; }
+  async function run(action) {
+    if(busy)return;
+    busy=true; body.inert=true;
+    try{await action();}
+    catch{error(l('작업폴더를 열거나 저장하지 못했어요. 최신 기록인지 확인하고 다시 시도해 주세요.','Could not open or save the folder. Check your latest records and try again.'));}
+    finally{busy=false; body.inert=false;}
+  }
+  function currentParts() {
+    const state=getState();
+    return state.scans.length || state.pending?.length || state.workSheets?.length ? reader.fromState(state) : [];
+  }
+  function folderParts() {
+    if(!active)return [];
+    return active.selection.batches.map(batch=>{
+      const events=active.selection.observations.filter(e=>e.batch===batch);
+      const distinct=xs=>[...new Set(xs.filter(Boolean))];
+      return {batch,observations:events,stores:distinct(events.map(e=>e.store)),waybills:distinct(events.map(e=>e.physicalWaybill||e.waybill)),
+        asns:distinct(events.map(e=>e.assignedAsn||e.observedAsn)),scanUnits:events.reduce((a,e)=>a+e.qty,0)};
+    }).filter(p=>p.observations.length);
+  }
+  async function directory() {
+    const records=await repo.list();
+    if(!dialog.open)return;
+    active=null;
+    page(l('작업폴더','Work folders'));
+    const search=input(l('폴더 이름으로 검색','Search folder names'));
+    const list=el('div','','work-folder-list');
+    function filter() {
+      const visible=records.filter(r=>matchFolderText(r.name,search.value));
+      list.replaceChildren(...visible.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(record=>
+        row(record.name,new Date(record.updatedAt).toLocaleString(),()=>void run(async()=>{
+          active=await repo.read(record.id);
+          if(active)detail();
+        }))));
+      if(!visible.length)list.append(el('p',search.value ? l('검색 결과가 없어요.','No matching folders.') : l('아직 작업폴더가 없어요.','No work folders yet.')));
+    }
+    search.oninput=filter; filter();
+    body.append(search,list,button(l('＋ 새 작업폴더','＋ New folder'),()=>picker(true),'work-folder-primary'));
+  }
+  launcher.onclick=()=>{
+    if(dialog.open)return;
+    dialog.showModal();
+    void run(directory);
+  };
+  function picker(create) {
+    page(create?l('새 작업폴더','New folder'):l('기록 추가','Add records'),create?()=>void run(directory):detail);
+    const name=input(l('폴더 이름','Folder name')); name.maxLength=160;
+    const search=input(l('매장 · 반송장 · ASN 검색','Search store, tracking, or ASN'));
+    const list=el('div','','work-folder-list'),file=el('input');
+    file.type='file';file.accept='.json,application/json';file.hidden=true;
+    const selected=new Set(), existing=new Set(active?.selection.batches);
+    const save=button(create?l('폴더 만들기','Create folder'):l('기록 담기','Add selected records'),()=>void run(async()=>{
+      const entries=selectReturnWork(parts,[...selected]);
+      const current=active?.selection;
+      const selection=current ? {...entries,batches:[...current.batches,...entries.batches],
+        observations:[...new Map([...current.observations,...entries.observations].map(e=>[e.id,e])).values()],
+        reference:[...(current.reference??[]),...entries.reference]}:entries;
+      if(current){
+        const prior=new Map(current.observations.map(e=>[e.id,e]));
+        if(entries.observations.some(e=>prior.has(e.id)&&JSON.stringify(prior.get(e.id))!==JSON.stringify(e))){
+          error(l('같은 스캔의 서로 다른 버전이 있어요. 원본 기록을 확인해 주세요.','Conflicting versions of one scan. Check the original work files.'));return;
+        }
+      }
+      const decisions=new Map(active?.decisions);
+      for(const e of entries.observations)if(e.physicalGrade)decisions.set(e.id,{waybill:e.physicalWaybill,grades:[e.physicalGrade]});
+      const draft={...(active??{}),decisions,id:active?.id??window.crypto.randomUUID(),name:create?name.value.trim():active.name,selection};
+      if(await persist(draft,active?.revision??null))detail();
+    }),'work-folder-primary');
+    const sync=()=>{save.disabled=!selected.size || (create&&!name.value.trim());};
+    const paint=()=>{
+      list.replaceChildren(...parts.filter(p=>matchFolderText([labelFor(p,l),recordMeta(p)].join(' '),search.value)).map(p=>{
+        const line=el('label','','work-folder-choice'),check=el('input');
+        check.type='checkbox';check.checked=existing.has(p.batch)||selected.has(p.batch);check.disabled=existing.has(p.batch);
+        check.onchange=()=>{if(check.checked)selected.add(p.batch);else selected.delete(p.batch);sync();};
+        line.append(check,el('span',labelFor(p,l)),el('small',recordMeta(p)));return line;
+      }));
+      if(!list.children.length)list.append(el('p',l('담을 기록이 없어요. 저장한 작업파일을 불러올 수 있어요.','No records to add. You can import a saved Beam work file.')));
+      sync();
+    };
+    let physical=[];
+    const loadParts=()=>{parts=[...new Map([...currentParts(),...physical,...imported].map(p=>[p.batch,p])).values()];paint();};
+    file.onchange=async()=>{
+      const chosen=file.files[0];file.value='';if(!chosen)return;
+      await run(async()=>{
+        let next;
+        try{next=await reader.fromFile(chosen);}
+        catch{error(l('작업파일을 읽지 못했어요. 기록 전용 파일이면 기존 기준 데이터를 먼저 연결해 주세요.','Could not read the work file. For records-only backups, load the original reference data first.'));return;}
+        const known=new Map(parts.map(p=>[p.batch,p.observations]));
+        if(next.some(p=>known.has(p.batch)&&JSON.stringify(p.observations)!==JSON.stringify(known.get(p.batch)))){
+          error(l('이미 읽은 기록과 내용이 달라요. 원본 작업파일을 확인해 주세요.','An imported record conflicts with a record already loaded. Check the original files.'));return;
+        }
+        imported.push(...next);loadParts();status.textContent=l('원본은 그대로 두고 기록을 읽었어요.','Read records without changing the originals.');
+      });
+    };
+    if(create)body.append(name);
+    search.oninput=paint;name.oninput=sync;
+    body.append(search,button(l('0.14 작업파일 불러오기','Import a 0.14 work file'),()=>file.click(),'work-folder-tertiary'),file,list,save);
+    void run(async()=>{
+      physical=await readFinishedCounts(getState().data);
+      loadParts();
+    });
+  }
+  async function persist(draft,revision) {
+    if(!await repo.save(draft,revision)){
+      error(l('다른 창에서 이 폴더를 변경했어요. 닫고 다시 열어 주세요.','This folder changed in another tab. Close and reopen it.'));return false;
+    }
+    active=await repo.read(draft.id);return true;
+  }
+  function detail() {
+    page(active.name,()=>void run(directory));
+    const records=folderParts(), list=el('div','','work-folder-list');
+    if(records.length)body.append(folder(records[0],records.length));
+    body.append(el('p',l('담긴 검수 기록','Inspection records')+' · '+records.length));
+    list.append(...records.map((p,i)=>row(labelFor(p,l),recordMeta(p),()=>{index=i;peek();})));
+    body.append(list,button(l('＋ 기록 추가','＋ Add records'),()=>picker(false),'work-folder-tertiary'),
+      button(l('합산 확인','Review totals'),review,'work-folder-primary'));
+  }
+  function peek() {
+    const records=folderParts(), part=records[index];
+    page(l('검수 기록','Inspection record'),detail);
+    const paper=receipt(part), sums=new Map();
+    for(const e of part.observations) {const sku=e.sku||e.code;sums.set(sku,(sums.get(sku)??0)+e.qty);}
+    for(const [sku,qty] of sums)paper.append(el('span',sku+' · '+qty));
+    body.append(paper);
+    const nav=el('nav','','work-folder-nav'), step=delta=>{index=(index+delta+records.length)%records.length;peek();};
+    if(records.length>1){
+      nav.append(button(l('‹ 이전 기록','‹ Previous'),()=>step(-1)),el('span',index+1+' / '+records.length),button(l('다음 기록 ›','Next ›'),()=>step(1)));
+      let start=null;
+      paper.ontouchstart=e=>{start=e.touches[0]?.clientX??null;};
+      paper.ontouchend=e=>{const dx=start===null?0:e.changedTouches[0].clientX-start;if(Math.abs(dx)>48)step(dx<0?1:-1);start=null;};
+      body.append(nav);
+    }
+  }
+  function review() {
+    page(l('합산 확인','Review totals'),detail);
+    const {selection,decisions}=active, layout=getState().data.raw.returnOrderLayout;
+    const readyLayout=layout&&['sku','qty','returnReasonCode'].every(role=>Number.isInteger(layout.columns[role]));
+    const result=reviewReturnWork(selection,decisions,{requireStoreCode:Number.isInteger(layout?.columns?.storeCode)});
+    body.append(el('p',l('확정 수량','Reviewed units')+' · '+result.included+' / '+result.observed+' Units'));
+    for(const pending of result.unresolved) {
+      const e=selection.observations.find(item=>item.id===pending.id);
+      const form=el('form','','work-folder-review');
+      const title=el('strong',[e.sku||e.code,e.store,e.qty+' Units'].filter(Boolean).join(' · '));
+      const previous=decisions.get(e.id), sku=input('SKU'), code=input(l('내부 등급 코드','Internal grade code'));
+      sku.value=previous?.sku||e.sku||'';sku.required=true;sku.maxLength=160;
+      code.value=previous?.grades?.[0]?.code||'';code.required=true;code.maxLength=40;
+      const condition=el('select');condition.setAttribute('aria-label',l('실물 상태','Physical condition'));
+      condition.append(new Option(l('실물 상태 선택','Select physical condition'),''),new Option(l('가용','Sellable'),'SELLABLE'),new Option(l('불용','Non-sellable'),'NON_SELLABLE'));
+      condition.value=previous?.grades?.[0]?.condition||'';condition.required=true;
+      const store=input(l('매장명','Store')), storeCode=input(l('매장 코드','Store code')), waybill=input(l('실제 반송장번호','Observed tracking number'));
+      store.value=previous?.store??e.store;storeCode.value=previous?.storeCode??e.storeCode;waybill.value=previous?.waybill??e.physicalWaybill??'';
+      const applies=el('button',l('이 기록 확인','Confirm record')); applies.type='submit';
+      form.append(title,sku,store,storeCode,waybill,code,condition,applies);
+      form.onsubmit=event=>{event.preventDefault();void run(async()=>{
+        const grade=normalizeCode(code.value);
+        if(!grade||(!store.value.trim()&&!storeCode.value.trim())||(Number.isInteger(layout?.columns?.storeCode)&&!storeCode.value.trim())){
+          error(l('매장 정보와 등급 코드를 확인해 주세요.','Check the store information and grade code.'));return;
+        }
+        const updated=new Map(decisions);
+        updated.set(e.id,{include:true,sku:sku.value.trim(),store:store.value.trim(),storeCode:storeCode.value.trim(),
+          waybill:waybill.value.trim(),grades:[{qty:e.qty,code:grade,condition:condition.value}]});
+        if(await persist({...active,decisions:updated},active.revision))review();
+      });};
+      body.append(form);
+    }
+    if(result.lines.length){
+      const rows=el('ul','','work-folder-totals');rows.append(...result.lines.map(line=>el('li',[line.sku,line.returnReasonCode,line.qty+' Units'].join(' · '))));body.append(rows);
+    }
+    if(!readyLayout)body.append(el('p',l('기존과 같은 열 순서로 저장하려면 Return Orders가 있는 기준 데이터를 연결해 주세요.','Link reference data containing Return Orders to export in the original column order.')));
+    const out=button(l('XLSX 저장','Save XLSX'),()=>void run(async()=>{
+      const blob=exportReturnWork(selection,decisions,layout,l('ko','en')==='en',{innerCartons:active.innerCartons});
+      download('Return-Orders.xlsx',blob,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      status.textContent=l('XLSX 다운로드를 확인해 주세요.','Check your XLSX download.');
+    }),'work-folder-primary');
+    out.disabled=!readyLayout||result.unresolved.length>0||!result.lines.length;body.append(out);
+  }
+}

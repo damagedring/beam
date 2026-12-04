@@ -1,35 +1,35 @@
 /* Shared folder material; each workflow still owns sleeve and paper heights. */
 @media screen {
- :is(#beamSearch,#outboundReceiptHost) .beam-file{
+ :is(#beamSearch,#outboundReceiptHost,#workFolderDialog) .beam-file{
   --file-back:#adaca943;--file-front:linear-gradient(155deg,#fff9,#e7e6e34a 56%,#fdfcfbf0);
   --file-edge:#fff9;--file-paper:#fff;--file-shadow:#25221f22;
   position:relative;display:block;isolation:isolate;width:100%;text-align:start;cursor:pointer;
  }
- html[data-theme=dark] :is(#beamSearch,#outboundReceiptHost) .beam-file{
+ html[data-theme=dark] :is(#beamSearch,#outboundReceiptHost,#workFolderDialog) .beam-file{
   --file-back:#b0aaa844;--file-front:linear-gradient(155deg,#aaa5a35c,#73706c50 56%,#42403fe0);
   --file-edge:#f5f3ef4f;--file-shadow:#0007;
  }
- :is(#beamSearch,#outboundReceiptHost) :is(.beam-file-back,.beam-file-sheet,.beam-file-paper,.beam-file-glass,.beam-file-window){position:absolute;display:block}
- :is(#beamSearch,#outboundReceiptHost) .beam-file-back{
+ :is(#beamSearch,#outboundReceiptHost,#workFolderDialog) :is(.beam-file-back,.beam-file-sheet,.beam-file-paper,.beam-file-glass,.beam-file-window){position:absolute;display:block}
+ :is(#beamSearch,#outboundReceiptHost,#workFolderDialog) .beam-file-back{
   inset:var(--file-back-top,17%) 8% 4%;border-radius:18px 18px 13px 13px;background:var(--file-back);
   clip-path:polygon(0 0,42% 0,52% 13%,100% 13%,100% 100%,0 100%)
  }
- :is(#beamSearch,#outboundReceiptHost) .beam-file-sheet{
+ :is(#beamSearch,#outboundReceiptHost,#workFolderDialog) .beam-file-sheet{
   inset:var(--file-sheet-top,16%) 22% 13%;border-radius:8px;background:var(--file-paper);box-shadow:0 2px 7px var(--file-shadow)
  }
- :is(#beamSearch,#outboundReceiptHost) .beam-file-sheet-left{transform:translateX(-26%) rotate(-17deg)}
- :is(#beamSearch,#outboundReceiptHost) .beam-file-sheet-right{transform:translateX(24%) rotate(15deg)}
- :is(#beamSearch,#outboundReceiptHost) .beam-file-window{overflow:hidden;pointer-events:none;border-radius:12px}
- :is(#beamSearch,#outboundReceiptHost) .beam-file-paper{inset:0 0 auto;filter:drop-shadow(0 3px 9px var(--file-shadow))}
- :is(#beamSearch,#outboundReceiptHost) .beam-file-glass{
+ :is(#beamSearch,#outboundReceiptHost,#workFolderDialog) .beam-file-sheet-left{transform:translateX(-26%) rotate(-17deg)}
+ :is(#beamSearch,#outboundReceiptHost,#workFolderDialog) .beam-file-sheet-right{transform:translateX(24%) rotate(15deg)}
+ :is(#beamSearch,#outboundReceiptHost,#workFolderDialog) .beam-file-window{overflow:hidden;pointer-events:none;border-radius:12px}
+ :is(#beamSearch,#outboundReceiptHost,#workFolderDialog) .beam-file-paper{inset:0 0 auto;filter:drop-shadow(0 3px 9px var(--file-shadow))}
+ :is(#beamSearch,#outboundReceiptHost,#workFolderDialog) .beam-file-glass{
   inset:var(--file-front-top,49%) 2% 0;background:var(--file-front);color:var(--beam-type);
   border-radius:17px 17px 15px 15px;clip-path:polygon(0 0,45% 0,54% 19%,100% 19%,100% 100%,0 100%);
   box-shadow:inset 0 1px var(--file-edge);
   -webkit-backdrop-filter:blur(14px) saturate(.72);backdrop-filter:blur(14px) saturate(.72)
  }
- :is(#beamSearch,#outboundReceiptHost) :is(.beam-file-position,.beam-file-arrow){position:absolute;inset-block-end:10px}
- :is(#beamSearch,#outboundReceiptHost) .beam-file-position{inset-inline-start:12px;font:670 11px/1 var(--font-terminal);font-variant-numeric:tabular-nums}
- :is(#beamSearch,#outboundReceiptHost) .beam-file-arrow{inset-inline-end:12px;font-size:17px;line-height:1}
+ :is(#beamSearch,#outboundReceiptHost,#workFolderDialog) :is(.beam-file-position,.beam-file-arrow){position:absolute;inset-block-end:10px}
+ :is(#beamSearch,#outboundReceiptHost,#workFolderDialog) .beam-file-position{inset-inline-start:12px;font:670 11px/1 var(--font-terminal);font-variant-numeric:tabular-nums}
+ :is(#beamSearch,#outboundReceiptHost,#workFolderDialog) .beam-file-arrow{inset-inline-end:12px;font-size:17px;line-height:1}
  #beamSearch .beam-stage .beam-receipt[data-folder=true]{
   display:grid;justify-items:center;align-content:center;gap:12px;
   width:clamp(172px,19vw,250px);height:auto;color:var(--beam-type)!important;overflow:visible

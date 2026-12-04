@@ -10,10 +10,13 @@ test('home exposes exactly the intended four text labels, three modes open enabl
  const home=html.slice(html.indexOf('<main id="beamHome"'),html.indexOf('<main id="cartonWorkspace"'));
  assert.match(home,/<main id="beamHome".*?>/);
  assert.deepEqual([...home.matchAll(/class="beam-home-en" lang="en">([^<]+)<\/span> <span class="beam-home-ko" lang="ko">([^<]+)/g)].map(([,en,ko])=>[en,ko]),[['Inbound','입고'],['Outbound','출고'],['Inventory','재고관리'],['Returns','반품']]);
- assert.equal([...home.matchAll(/<button\b/g)].length,4);
+ const choices=home.slice(home.indexOf('<ul'),home.indexOf('</ul>')+5);
+ assert.equal([...choices.matchAll(/<button\b/g)].length,4);
+ assert.equal([...home.matchAll(/id="beamWorkFolder"/g)].length,1);
+ assert.match(home,/<button[^>]*id="beamWorkFolder"[^>]*aria-controls="workFolderDialog"[^>]*><img[^>]*>/);
  assert.equal([...home.matchAll(/aria-controls="beamSearch"/g)].length,1);
  assert.equal([...home.matchAll(/>준비 중<\/small>/g)].length,1);
- assert.doesNotMatch(home,/<img|<svg|style=/);
+ assert.doesNotMatch(choices,/<img|<svg|style=/);
 });
 test('home ↔ returns toggles inert regions and does not write inspection or recovery state',()=>{
  const mark={};
@@ -57,8 +60,10 @@ test('home labels avoid the global glass finish and have independently padded, u
   readStyleGroup(path=>readFile(new URL('../src/'+path,import.meta.url)),workspaceStyles).then(bytes=>bytes.toString('utf8')),
   readFile(new URL('../src/styles/touch-reels.css',import.meta.url),'utf8'),
  ]);
- const glassFinishes=glass.split('button:not(.beam-receipt,#workSidebarToggle,.metric,.beam-home-word,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect),input[type=button],input[type=submit]');
- assert.equal(glassFinishes.length,3,'satin finish and reduced-transparency fallback exclude bare home labels');
+ const glassFinishes=[...glass.matchAll(/button:not\(([^)]*)\),input\[type=button\],input\[type=submit\]/g)]
+   .filter(([,selectors])=>selectors.includes('.beam-home-word'));
+ assert.equal(glassFinishes.length,2,'satin finish and reduced-transparency fallback exclude bare home labels');
+ assert.ok(glassFinishes.every(([,selectors])=>selectors.includes('#beamWorkFolder')),'the folder is a bare icon');
  const homeFinish=workspace.match(/#beamHome \.beam-home-word:not\(\[hidden\]\)\{([^}]+)/)?.[1]??'';
  for(const declaration of ['background:none','border-radius:0','box-shadow:none','-webkit-backdrop-filter:none','backdrop-filter:none']){
   assert.ok(homeFinish.includes(declaration+'!important'),declaration);
