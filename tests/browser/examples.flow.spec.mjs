@@ -119,6 +119,44 @@ test('Cry Later downloads preserve the supplied files and reconnect in the norma
   await scanCryLaterOrder(page, { tracking: '0003-0001-7001', code: 'CLB00602', progress: /1\s*\/\s*6/ });
 });
 
+test('Cry Later existing profile supports the documented ASN-free grade exercise', async ({ beam: page }) => {
+  const reference = await openReference(page);
+  await chooseReference(page, reference, new URL('../../src/features/examples/cry-later-profile.json', import.meta.url).pathname);
+  await confirmProfileImport(page);
+  await chooseReference(page, reference, new URL('../../src/features/examples/cry-later-demo.xlsx', import.meta.url).pathname);
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+  await page.setViewportSize({width:390,height:720});
+  await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalStore').fill('홍대');
+  await page.getByRole('button',{name:'Cry Later 홍대',exact:true}).click();
+  await page.locator('#physicalWaybill').fill('00012345678901234567');
+  await page.getByRole('button',{name:'검수 시작',exact:true}).click();
+  for (const [code, count, total] of [['SELLABLE',2,2],['NON_SELLABLE',1,3]]) {
+    await page.locator('#physicalAddGrade').click();
+    await page.locator('#physicalCondition').selectOption(code);
+    await page.locator('#physicalGrade').fill(code);
+    await page.locator('#physicalGradeForm button').click();
+    for (let i=0;i<count;i++) await enterScan(page.locator('#physicalScan'),'CLB00602');
+    await expect(page.locator('#physicalTotal')).toHaveText('실물 '+total+'개');
+    await expect(page.locator('#physicalRows .physical-row > strong')).toHaveText('CL-IM-06-02 · '+code+' · × '+count);
+  }
+  await page.locator('#physicalFinish').click();
+  const saved = page.waitForEvent('download');
+  await page.locator('#physicalExport').click();
+  const bytes = [...await readFile(await (await saved).path())];
+  const rows = await page.evaluate(async bytes => {
+    const {createWorkbookSource} = await import(new URL('import/workbook-source.js',document.baseURI));
+    const workbook = createWorkbookSource(new File([new Uint8Array(bytes)],'return-counts.xlsx'));
+    const reader = await workbook.openRead({language:'ko',MetadataParser:DOMParser});
+    const sheet = await reader.xml('xl/worksheets/sheet1.xml');
+    return [...sheet.getElementsByTagNameNS('*','row')].slice(1).map(row => [...row.children].map(cell => cell.textContent));
+  },bytes);
+  expect(rows).toEqual([
+    ['Cry Later 홍대','00012345678901234567','CL-IM-06-02','SELLABLE','2'],
+    ['Cry Later 홍대','00012345678901234567','CL-IM-06-02','NON_SELLABLE','1'],
+  ]);
+});
+
 test('reference-imported Cry Later logs B2C units from SKU Item Type and skips packaging', async ({ beam: page }) => {
   const reference=await openReference(page);
   await chooseReference(page,reference,new URL('../../src/features/examples/cry-later-profile.json',import.meta.url).pathname);
