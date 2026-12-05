@@ -633,9 +633,8 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(!index||stage!=='search')return;
   if(mode==='outbound'){
    const result=outboundCandidates(index,query);
-   const id=codeKey(query);
    if(result.exact&&result.carton)select(result.exact,result.carton);
-   else if(result.exact&&(result.exact.id===id||result.exact.external===id))receiptPicker.openCartons(result.exact,{expand:true});
+   else if(result.openOrder)receiptPicker.openCartons(result.exact,{expand:true});
    else if(result.groups.length||!query.trim()) receiptPicker.focus();
    else renderSearch();
    return;

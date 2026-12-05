@@ -1,5 +1,7 @@
 import { bindFolderSwipes, bindReceiptPaging, phoneFolderReel } from '../../components/folder-reel/touch.js';
 import { returnTrackingDisplayValues } from '../../domain/search-keys.js';
+import { referenceKey as beamCode } from '../../domain/reference-search.js';
+import { matchingReturnCodes, matchingReturnDescriptions, returnOrderClues } from '../../domain/return-order-search.js';
 
 export function attachReturnsSearch({
  $, document, window, performance, beam, beamL, getState, getLanguage, isImportBusy,
@@ -10,7 +12,6 @@ export function attachReturnsSearch({
  receiptBarcodeValue, receiptDisplay, returnIntake, summarizeExpectedInventoryStatus,
  trackingMatches, uiIndex, updatePhysicalReturns,
 }) {
-const beamCode=x=>String(x??'').normalize('NFKC').trim().toUpperCase();
 function beamIndex(){
  const ix=uiIndex();
  if(beam.index?.ix===ix)return beam.index;
@@ -59,13 +60,16 @@ function beamQueryMatches(){
   const tracking=trackingMatches(q,id=>kind.has(id),true);
   const external=[...(bi.externalByKey.get(beamCode(q))||[])].filter(id=>kind.has(id));
   // Keep both candidates if a waybill and an external order ID share a value.
-  const codeMatches=[...new Set([...tracking,...external])];
+  const clues=returnOrderClues(ix.core);
+  const codes=[...matchingReturnCodes(clues,q)].filter(id=>kind.has(id));
+  const codeMatches=[...new Set([...tracking,...external,...codes])];
   if(codeMatches.length===1&&tracking.length===1)uniqueTrackingId=tracking[0];
   if(codeMatches.length)base=codeMatches.sort((a,b)=>bi.positions[mode].get(a)-bi.positions[mode].get(b));
   else if(looksLikeTracking(q))base=[];
   else if(initialQuery)base=bi.timeline[mode].filter(id=>(bi.names[mode].get(id)||[]).some(([, , initials])=>initials.startsWith(initialQuery)));
   else {
    const ranked=[],compact=k.replace(/\s+/gu,''),tokens=k.split(/\s+/u);
+   const descriptions=matchingReturnDescriptions(clues,q);
    for(const id of bi.timeline[mode]){
     let rank=0;
     for(const [name,joined] of bi.names[mode].get(id)||[]){
@@ -73,7 +77,7 @@ function beamQueryMatches(){
      rank=Math.max(rank,name===k?4:name.startsWith(k)?3:h.includes(compact)?2:tokens.every(t=>h.includes(t))?1:0);
      if(rank===4)break;
     }
-    if(rank)ranked.push([id,rank]);
+    if(rank||descriptions.has(id))ranked.push([id,rank]);
    }
    base=ranked.sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
   }

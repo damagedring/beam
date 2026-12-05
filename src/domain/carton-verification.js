@@ -253,33 +253,7 @@ export function inventoryCandidates(index,locationQuery,boxQuery){
  return {groups,cartons,selection};
 }
 
-export function cartonSearch(index,query){
- const value=codeKey(query).toLocaleLowerCase();
- if(!value)return [];
- const selected=[];
- for(const g of index.groups.values()){
-  if(![g.id,g.external,g.das||'',...g.stores].some(x=>x.toLocaleLowerCase().includes(value))&&![...g.boxes.keys()].some(x=>x&&x.toLocaleLowerCase().includes(value)))continue;
-  selected.push(g);if(selected.length>=50)break;
- }
- return selected;
-}
-
-// Only exact identifiers resolve a result automatically. A repeated carton
-// label narrows the list but cannot choose which order owns the scan.
-export function outboundCandidates(index,query){
- const value=codeKey(query);
- const batch=index.dasBatches?.get(value);
- if(batch)return {groups:batch,exact:null,carton:''};
- const order=index.groups.get(value);
- if(order)return {groups:[order],exact:order,carton:''};
- const cartonOrders=index.boxes.get(value);
- if(cartonOrders){
-  const groups=[...cartonOrders].map(id=>index.groups.get(id));
-  return {groups:groups.slice(0,50),exact:groups.length===1?groups[0]:null,carton:value};
- }
- const matches=cartonSearch(index,value);
- return {groups:matches,exact:matches.length===1?matches[0]:null,carton:''};
-}
+export { cartonSearch, outboundCandidates } from './outbound-order-search.js';
 
 // Search projections share the original orders and carton scopes; changing search
 // mode never creates a new inspection identity or combines item quantities.
