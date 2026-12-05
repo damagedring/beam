@@ -1,10 +1,11 @@
 import { readFinishedCounts } from './work-folder-sources.js';
 import { createReturnWorkReader } from './work-management-source.js';
 import { createReturnWorkStore, selectReturnWork, reviewReturnWork, exportReturnWork } from './work-management.js';
+import { refreshLinkedReturnWork } from './work-folder-live.js';
 import { createWorkFolderView, matchFolderText } from './work-folder-view.js';
 
 const labelFor=(p,l)=>p.link?.label || p.stores.join(' · ') || l('매장 미기재','Store not recorded');
-const recordMeta=p=>[p.link?.mode,...p.waybills,...p.asns,p.scanUnits?p.scanUnits+' Units':''].filter(Boolean).join(' · ');
+const recordMeta=p=>[p.retainedLabel,p.link?.mode,...p.waybills,...p.asns,p.scanUnits?p.scanUnits+' Units':''].filter(Boolean).join(' · ');
 const normalizeCode=value=>/^[\p{L}\p{N}_.-]{1,40}$/u.test(value.trim()) ? value.trim() : '';
 
 export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,beforeShortcut,newWork}) {
@@ -47,10 +48,13 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
   function folderParts() {
     if(!active)return [];
     const links=new Map(active.selection.workLinks??[]), live=new Map(workList.list().map(job=>[job.batch,job]));
+    const latest=new Map(links.size ? currentParts().map(part=>[part.batch,part]) : []);
     return active.selection.batches.map(batch=>{
-      const events=active.selection.observations.filter(e=>e.batch===batch);
+      const source=links.get(batch)?.mode==='B2B'&&latest.get(batch)?.link?.mode==='B2B' ? latest.get(batch) : null;
+      const events=source?.observations??active.selection.observations.filter(e=>e.batch===batch);
       const distinct=xs=>[...new Set(xs.filter(Boolean))];
-      return {batch,link:live.get(batch)??links.get(batch),observations:events,stores:distinct(events.map(e=>e.store)),waybills:distinct(events.map(e=>e.physicalWaybill||e.waybill)),
+      const retainedLabel=!source&&links.get(batch)?.mode==='B2B'?l('보관본','Saved snapshot'):'';
+      return {batch,retainedLabel,link:links.has(batch) ? live.get(batch)??links.get(batch) : null,observations:events,stores:distinct(events.map(e=>e.store)),waybills:distinct(events.map(e=>e.physicalWaybill||e.waybill)),
         asns:distinct(events.map(e=>e.assignedAsn||e.observedAsn)),scanUnits:events.reduce((a,e)=>a+e.qty,0)};
     }).filter(p=>p.observations.length||p.link);
   }
@@ -221,8 +225,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       check.onchange=()=>{if(check.checked)selectedBatches.add(p.batch);else selectedBatches.delete(p.batch);sync();};
       return {group,check,batch:p.batch};
     });
-    const storedSelectedObservations=()=>active.selection.observations.some(event=>selectedBatches.has(event.batch));
-    const confirm=button(l('합산 확인','Review totals'),review,'work-folder-primary');
+    const confirm=button(l('합산 확인','Review totals'),()=>void run(review),'work-folder-primary');
     const hint=el('small',l('합산할 B2B 반품 검수 기록을 선택해 주세요.','Select B2B return inspection records to review totals.'));
     hint.id='workFolderTotalsHint';
     confirm.setAttribute('aria-describedby',hint.id);
@@ -233,7 +236,8 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       master.indeterminate=count>0 && count<items.length;
       master.disabled=!items.length;
       tally.textContent=l(count+' / '+items.length+'건',count+' / '+items.length+' records');
-      const canReview=storedSelectedObservations();
+      const canReview=records.some(part=>selectedBatches.has(part.batch)&&part.observations.length)||
+        active.selection.observations.some(event=>selectedBatches.has(event.batch));
       confirm.disabled=!canReview;hint.hidden=canReview;
     };
     master.onchange=()=>{selectedBatches=new Set(master.checked?records.map(p=>p.batch):[]);sync();};
@@ -249,7 +253,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     for(const e of part.observations) {const sku=e.sku||e.code;sums.set(sku,(sums.get(sku)??0)+e.qty);}
     for(const [sku,qty] of sums)paper.append(el('span',sku+' · '+qty));
     body.append(paper);
-    const live=workList.list().find(job=>job.batch===part.batch);
+    const live=part.link&&workList.list().find(job=>job.batch===part.batch);
     const nav=el('nav','','work-folder-nav'), step=delta=>{index=(index+delta+records.length)%records.length;peek();};
     if(records.length>1){
       nav.append(button(l('‹ 이전 기록','‹ Previous'),()=>step(-1)),el('span',index+1+' / '+records.length),button(l('다음 기록 ›','Next ›'),()=>step(1)));
@@ -260,7 +264,21 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     }
     if(live)liveActions(live);
   }
-  function review() {
+  async function refresh() {
+    if(!active.selection.workLinks?.length)return 'unchanged';
+    const update=refreshLinkedReturnWork(active,currentParts(),selectedBatches);
+    if(!update)return 'unchanged';
+    if(update.cartonConflict){
+      detail();
+      error(l('소박스 혼입 기록에 연결된 스캔이 바뀌었어요. 해당 기록을 확인하거나 선택 해제한 뒤 다시 시도해 주세요.','A scan linked to inner-carton evidence changed. Check that record or deselect it and try again.'));
+      return 'blocked';
+    }
+    return await persist(update.draft,active.revision) ? 'updated' : 'blocked';
+  }
+  async function review() {
+    if(await refresh()!=='blocked')renderReview();
+  }
+  function renderReview() {
     page(l('합산 확인','Review totals'),detail);
     const {selection:stored,decisions}=active, layout=getState().data.raw.returnOrderLayout;
     const batches=stored.batches.filter(batch=>selectedBatches.has(batch));
@@ -289,6 +307,8 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       const applies=el('button',l('이 기록 확인','Confirm record')); applies.type='submit';
       form.append(title,sku,store,storeCode,waybill,code,condition,applies);
       form.onsubmit=event=>{event.preventDefault();void run(async()=>{
+        const freshness=await refresh();
+        if(freshness!=='unchanged'){if(freshness==='updated')renderReview();return;}
         const grade=normalizeCode(code.value);
         if(!grade||(!store.value.trim()&&!storeCode.value.trim())||(Number.isInteger(layout?.columns?.storeCode)&&!storeCode.value.trim())){
           error(l('매장 정보와 등급 코드를 확인해 주세요.','Check the store information and grade code.'));return;
@@ -296,7 +316,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
         const updated=new Map(decisions);
         updated.set(e.id,{include:true,sku:sku.value.trim(),store:store.value.trim(),storeCode:storeCode.value.trim(),
           waybill:waybill.value.trim(),grades:[{qty:e.qty,code:grade,condition:condition.value}]});
-        if(await persist({...active,decisions:updated},active.revision))review();
+        if(await persist({...active,decisions:updated},active.revision))renderReview();
       });};
       body.append(form);
     }
@@ -306,6 +326,8 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     if(!readyLayout)body.append(el('p',l('기존과 같은 열 순서로 저장하려면 Return Orders가 있는 기준 데이터를 연결해 주세요.','Link reference data containing Return Orders to export in the original column order.')));
     if(splitCarton)body.append(el('p',l('같은 소박스에 속한 검수 기록을 모두 선택해야 저장할 수 있어요.','Select every record from the same inner carton to save.')));
     const out=button(l('XLSX 저장','Save XLSX'),()=>void run(async()=>{
+      const freshness=await refresh();
+      if(freshness!=='unchanged'){if(freshness==='updated')renderReview();return;}
       const blob=exportReturnWork(selection,decisions,layout,l('ko','en')==='en',{innerCartons});
       download('Return-Orders.xlsx',blob,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       status.textContent=l('XLSX 다운로드를 확인해 주세요.','Check your XLSX download.');

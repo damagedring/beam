@@ -196,3 +196,76 @@ test('home folders file the work list without replacing live batches or losing t
   await dlg.getByRole('button',{name:/미분류 작업 0/}).click();
   await expect(dlg.getByText('미분류 작업이 없어요.')).toBeVisible();
 });
+
+test('a linked folder exports new same-SKU scans and removes undone scans from XLSX',async({beam:page},info)=>{
+  const dlg=page.locator('#workFolderDialog'),home=page.locator('#beamWorkFolder');
+  await page.locator('#beamHomeReturns').click();
+  await page.getByRole('button',{name:'Settings'}).click();
+  await page.locator('#helpLauncher').click();
+  const help=page.getByRole('dialog',{name:'도움말 · 예제'});
+  page.once('dialog',message=>message.accept());
+  await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
+  await expect(help.getByRole('status')).toContainText('예제를 불러왔습니다');
+  await help.getByRole('button',{name:'닫기',exact:true}).click();
+  const search=page.locator('#beamQuery');
+  await search.fill('0003-0001-7001');await search.press('Enter');
+  const barcode=page.locator('#barcode');
+  await barcode.fill('CLB00602');await barcode.press('Enter');
+  await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*6/);
+  await page.locator('#beamHomeBack').click();await home.click();
+  await dlg.getByRole('button',{name:/미분류 작업 1/}).click();
+  await dlg.getByRole('checkbox').first().check();
+  await dlg.getByRole('button',{name:'폴더에 담기'}).click();
+  await dlg.getByRole('button',{name:'＋ 새 작업폴더'}).click();
+  await dlg.getByRole('textbox',{name:'폴더 이름',exact:true}).fill('가상 작업');
+  await dlg.getByRole('button',{name:'폴더 만들기'}).click();
+  await dlg.getByRole('button',{name:/작업 1/}).click();
+  await dlg.getByRole('button',{name:/작업 열기/}).click();
+  await barcode.fill('CLB00602');await barcode.press('Enter');
+  await expect(page.locator('#lastScannedProgress')).toHaveText(/2\s*\/\s*6/);
+  await page.locator('#beamHomeBack').click();await home.click();
+  await dlg.getByRole('button',{name:/가상 작업/}).click();
+  await dlg.getByRole('button',{name:'합산 확인'}).click();
+
+  async function confirmOne(){
+    const form=dlg.locator('form').first();
+    await form.getByRole('textbox',{name:'내부 등급 코드'}).fill('A');
+    await form.getByRole('combobox',{name:'실물 상태'}).selectOption('SELLABLE');
+    await form.getByRole('button',{name:'이 기록 확인'}).click();
+  }
+  async function checkWorkbook(units){
+    await expect(dlg.getByText('확정 수량 · '+units+' / '+units+' Units')).toBeVisible();
+    const pending=page.waitForEvent('download');
+    await dlg.getByRole('button',{name:'XLSX 저장'}).click();
+    const file=await pending;
+    await file.saveAs(info.outputPath('live-folder-'+units+'.xlsx'));
+    const xlsx=(await buffer(await file.createReadStream())).toString('utf8');
+    expect(xlsx).toContain('CL-IM-06-02');
+    expect(xlsx).toContain('<c r="I2" t="n"><v>'+units+'</v></c>');
+    expect(xlsx.match(/>CL-IM-06-02<[/]t>/g)).toHaveLength(units+1);
+  }
+  await confirmOne();await confirmOne();
+  await checkWorkbook(2);
+  await dlg.screenshot({path:info.outputPath('latest-review-phone.png')});
+  await dlg.locator('[data-folder-back]').click();
+  await dlg.getByRole('button',{name:/작업 1/}).click();
+  await dlg.getByRole('button',{name:/작업 열기/}).click();
+  await page.locator('#undo').click();
+  await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*6/);
+  await page.locator('#beamHomeBack').click();await home.click();
+  await dlg.getByRole('button',{name:/가상 작업/}).click();
+  await dlg.getByRole('button',{name:'합산 확인'}).click();
+  await expect(dlg.locator('form')).toHaveCount(0);
+  await checkWorkbook(1);
+  await dlg.locator('[data-folder-back]').click();
+  await dlg.getByRole('button',{name:/작업 1/}).click();
+  await dlg.getByRole('button',{name:/작업 열기/}).click();
+  await page.locator('#undo').click();
+  await page.locator('#beamHomeBack').click();await home.click();
+  await dlg.getByRole('button',{name:/가상 작업/}).click();
+  await dlg.getByRole('button',{name:'합산 확인'}).click();
+  await expect(dlg.getByText('확정 수량 · 0 / 0 Units')).toBeVisible();
+  await expect(dlg.getByRole('button',{name:'XLSX 저장'})).toBeDisabled();
+  await dlg.locator('[data-folder-back]').click();
+  await expect(dlg.getByRole('button',{name:'합산 확인'})).toBeDisabled();
+});
