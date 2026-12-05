@@ -15,18 +15,22 @@ async function importRows(page,raw=rows){
 }
 test('Enter opens a unique waybill directly, without mixing saved stores or losing their scans',async({beam:page})=>{
  await importRows(page);
- const query=page.locator('#beamQuery'),tabs=page.locator('#workTabs [data-work-tab]'),orders=page.locator('#orderTabs [data-order-tab]');
+ const query=page.locator('#beamQuery'),tabs=page.locator('#workTabs [data-work-tab]'),orders=page.locator('#orderTabs [data-order-tab] .order-key');
+ const progress=page.locator('#orderTabs [aria-current=true] .sheet-progress-percent');
  await enterScan(query,'010023456789');
  await expect(page.locator('#barcode')).toBeFocused();
  await expect(orders).toHaveText(['EXT-A']);
+ await expect(progress).toHaveText('0%');
  await enterScan(page.locator('#barcode'),'0012345678901');
  await page.locator('#beamBack').click();
  await enterScan(query,'0200-2345-6789');
  await expect(orders).toHaveText(['EXT-B']);
+ await expect(progress).toHaveText('0%');
  await expect(tabs).toHaveCount(1);
  await page.locator('#beamBack').click();
  await enterScan(query,'0100-2345-6789');
  await expect(orders).toHaveText(['EXT-A']);
+ await expect(progress).toHaveText('33%');
  await expect(tabs).toHaveCount(1);
  await expect(page.locator('#scanActivitySection [data-cell-state]')).toHaveCount(1);
 });

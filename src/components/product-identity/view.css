@@ -23,7 +23,7 @@
  }
 }
 @media screen and (forced-colors:none){
- .inspection-console .scan-folder .scan-brand-badge:not([hidden]){
+ .inspection-console .scan-folder:not(.store-unregistered) .scan-brand-badge:not([hidden]){
   background:white!important;color:rgb(23 23 23)!important;padding:2px 6px;
  }
 }

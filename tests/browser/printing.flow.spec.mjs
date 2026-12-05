@@ -257,7 +257,7 @@ test('Inventory uses the shared inspection surfaces at phone and desktop widths'
   const panel = page.locator('#cartonInspection');
   const workbench = panel.locator('.inspection-workbench');
   await expect(panel).toHaveClass(/carton-scan-first/);
-  await expect(panel.locator('#cartonInspectionTitle')).toHaveText('LOC-1');
+  await expect(page.locator('#cartonWorkspace > .inspection-party-head #cartonInspectionTitle')).toHaveText('LOC-1');
   await expect(panel.locator('.inspection-glass-head')).toBeVisible();
   await expect(panel.locator('.beam-term-bar')).toBeHidden();
   await expect(panel.locator('.inspection-scan-dock')).toHaveCSS('position','fixed');

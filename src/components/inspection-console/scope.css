@@ -12,7 +12,8 @@
   --scope-progress:color-mix(in srgb,var(--status-info) 68%,dimgray);
  }
  html[data-theme=dark] :is(.inspection-scope-capsule,.inspection-sheet-tabs){
-  --scope-progress:color-mix(in srgb,var(--status-info) 31%,rgb(22 22 22));
+  /* Quantize the dark fill so a solid band is not dithered as a gradient. */
+  --scope-progress:rgb(65 90 94);
  }
  .inspection-scope-capsule,
  html[data-theme] body .inspection-sheet-tabs .return-active-sheet>button.inspection-sheet-tab,
