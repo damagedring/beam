@@ -14,6 +14,8 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
   const reader=createReturnWorkReader({workDelta});
   const repo=createReturnWorkStore(workspaceId);
   let active=null, imported=[], parts=[], index=0, busy=false;
+  let selectedBatches=new Set();
+  const selectFolder=()=>{selectedBatches=new Set(active?.selection.batches);};
   $('workFolderClose').onclick=()=>{if(!busy)dialog.close();};
   dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
   dialog.addEventListener('close',()=>{active=null; imported=[]; parts=[]; launcher.focus({preventScroll:true});});
@@ -50,7 +52,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       list.replaceChildren(...visible.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(record=>
         row(record.name,new Date(record.updatedAt).toLocaleString(),()=>void run(async()=>{
           active=await repo.read(record.id);
-          if(active)detail();
+          if(active){selectFolder();detail();}
         }))));
       if(!visible.length)list.append(el('p',search.value ? l('검색 결과가 없어요.','No matching folders.') : l('아직 작업폴더가 없어요.','No work folders yet.')));
     }
@@ -84,7 +86,11 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       const decisions=new Map(active?.decisions);
       for(const e of entries.observations)if(e.physicalGrade)decisions.set(e.id,{waybill:e.physicalWaybill,grades:[e.physicalGrade]});
       const draft={...(active??{}),decisions,id:active?.id??window.crypto.randomUUID(),name:create?name.value.trim():active.name,selection};
-      if(await persist(draft,active?.revision??null))detail();
+      const allSelected=!current || current.batches.every(batch=>selectedBatches.has(batch));
+      if(await persist(draft,active?.revision??null)){
+        if(allSelected)selectFolder();
+        detail();
+      }
     }),'work-folder-primary');
     const sync=()=>{save.disabled=!selected.size || (create&&!name.value.trim());};
     const paint=()=>{
@@ -130,11 +136,34 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     page(active.name,()=>void run(directory));
     const records=folderParts(), list=el('div','','work-folder-list');
     if(records.length)body.append(folder(records[0],records.length));
-    body.append(el('p',l('담긴 검수 기록','Inspection records')+' · '+records.length));
-    list.append(...records.map((p,i)=>row(labelFor(p,l),recordMeta(p),()=>{index=i;peek();})));
-    body.append(list,button(l('＋ 기록 추가','＋ Add records'),()=>picker(false),'work-folder-tertiary'),
-      button(l('합산 확인','Review totals'),review,'work-folder-primary'));
+    const master=el('input'); master.type='checkbox';
+    const selectAll=el('label','','work-folder-select-all');
+    const tally=el('small');
+    selectAll.append(master,el('span',l('전체 선택','Select all')),tally);
+    const items=records.map((p,i)=>{
+      const group=el('div','','work-folder-select-row'), hit=el('label'), check=el('input');
+      check.type='checkbox';check.setAttribute('aria-label',[labelFor(p,l),recordMeta(p)].join(' · '));
+      hit.append(check);
+      group.append(hit,row(labelFor(p,l),recordMeta(p),()=>{index=i;peek();}));
+      check.onchange=()=>{if(check.checked)selectedBatches.add(p.batch);else selectedBatches.delete(p.batch);sync();};
+      return {group,check,batch:p.batch};
+    });
+    const confirm=button(l('합산 확인','Review totals'),review,'work-folder-primary');
+    const sync=()=>{
+      for(const {check,batch} of items) check.checked=selectedBatches.has(batch);
+      const count=items.filter(({check})=>check.checked).length;
+      master.checked=items.length>0 && count===items.length;
+      master.indeterminate=count>0 && count<items.length;
+      master.disabled=!items.length;
+      tally.textContent=l(count+' / '+items.length+'건',count+' / '+items.length+' records');
+      confirm.disabled=!count;
+    };
+    master.onchange=()=>{selectedBatches=new Set(master.checked?records.map(p=>p.batch):[]);sync();};
+    list.append(...items.map(({group})=>group));
+    body.append(selectAll,list,button(l('＋ 기록 추가','＋ Add records'),()=>picker(false),'work-folder-tertiary'),confirm);
+    sync();
   }
+
   function peek() {
     const records=folderParts(), part=records[index];
     page(l('검수 기록','Inspection record'),detail);
@@ -153,7 +182,15 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
   }
   function review() {
     page(l('합산 확인','Review totals'),detail);
-    const {selection,decisions}=active, layout=getState().data.raw.returnOrderLayout;
+    const {selection:stored,decisions}=active, layout=getState().data.raw.returnOrderLayout;
+    const batches=stored.batches.filter(batch=>selectedBatches.has(batch));
+    const observations=stored.observations.filter(event=>selectedBatches.has(event.batch));
+    const asns=new Set(observations.flatMap(event=>[event.observedAsn,event.assignedAsn]).filter(Boolean));
+    const selection=batches.length===stored.batches.length?stored:
+      {batches,observations,reference:(stored.reference??[]).filter(entry=>asns.has(entry.asn))};
+    const selectedIds=new Set(observations.map(event=>event.id));
+    const innerCartons=(active.innerCartons??[]).filter(carton=>carton.entries.some(e=>selectedIds.has(e.id)));
+    const splitCarton=innerCartons.some(carton=>carton.entries.some(e=>!selectedIds.has(e.id)));
     const readyLayout=layout&&['sku','qty','returnReasonCode'].every(role=>Number.isInteger(layout.columns[role]));
     const result=reviewReturnWork(selection,decisions,{requireStoreCode:Number.isInteger(layout?.columns?.storeCode)});
     body.append(el('p',l('확정 수량','Reviewed units')+' · '+result.included+' / '+result.observed+' Units'));
@@ -187,11 +224,12 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       const rows=el('ul','','work-folder-totals');rows.append(...result.lines.map(line=>el('li',[line.sku,line.returnReasonCode,line.qty+' Units'].join(' · '))));body.append(rows);
     }
     if(!readyLayout)body.append(el('p',l('기존과 같은 열 순서로 저장하려면 Return Orders가 있는 기준 데이터를 연결해 주세요.','Link reference data containing Return Orders to export in the original column order.')));
+    if(splitCarton)body.append(el('p',l('같은 소박스에 속한 검수 기록을 모두 선택해야 저장할 수 있어요.','Select every record from the same inner carton to save.')));
     const out=button(l('XLSX 저장','Save XLSX'),()=>void run(async()=>{
-      const blob=exportReturnWork(selection,decisions,layout,l('ko','en')==='en',{innerCartons:active.innerCartons});
+      const blob=exportReturnWork(selection,decisions,layout,l('ko','en')==='en',{innerCartons});
       download('Return-Orders.xlsx',blob,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       status.textContent=l('XLSX 다운로드를 확인해 주세요.','Check your XLSX download.');
     }),'work-folder-primary');
-    out.disabled=!readyLayout||result.unresolved.length>0||!result.lines.length;body.append(out);
+    out.disabled=splitCarton||!readyLayout||result.unresolved.length>0||!result.lines.length;body.append(out);
   }
 }

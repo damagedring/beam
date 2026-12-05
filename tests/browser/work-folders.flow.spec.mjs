@@ -27,11 +27,24 @@ test('mobile work folders import without replacing live work and persist distinc
   await dlg.getByRole('checkbox').last().check();
   await dlg.getByRole('button',{name:'폴더 만들기'}).click();
   await expect(dlg.getByRole('heading')).toHaveText('성수점 반품');
+  const all=dlg.getByRole('checkbox',{name:/전체 선택/});
+  const first=dlg.getByRole('checkbox',{name:/ASN-B/});
+  await expect(all).toBeChecked();
+  await expect(all).toHaveAccessibleName(/전체 선택 2 \/ 2건/);
+  await all.uncheck();
+  await expect(dlg.getByRole('button',{name:'합산 확인'})).toBeDisabled();
+  await first.check();
+  await expect(all).toHaveJSProperty('indeterminate',true);
+  await expect(all).toHaveAccessibleName(/전체 선택 1 \/ 2건/);
   await dlg.getByRole('button',{name:/Fiction Store/}).first().click();
   await expect(dlg.getByText('1 / 2',{exact:true})).toBeVisible();
   await dlg.getByRole('button',{name:/다음 기록/}).click();
   await expect(dlg.getByText('ASN-D',{exact:true})).toBeVisible();
   await dlg.locator('[data-folder-back]').click();
+  await expect(first).toBeChecked();
+  await expect(all).toHaveJSProperty('indeterminate',true);
+  await all.click();
+  await expect(all).toBeChecked();
   await dlg.getByRole('button',{name:'합산 확인'}).click();
   await expect(dlg.getByRole('button',{name:'XLSX 저장'})).toBeDisabled();
   for(let i=0;i<2;i++){
@@ -86,4 +99,35 @@ test('mobile work folders import without replacing live work and persist distinc
   expect(xlsx).toContain('ASN-B');
   expect(xlsx).toContain('ASN-D');
 
+  await dlg.locator('[data-folder-back]').click();
+  await dlg.getByRole('checkbox',{name:/ASN-D/}).uncheck();
+  await dlg.getByRole('button',{name:'합산 확인'}).click();
+  await expect(dlg.getByText('확정 수량 · 1 / 1 Units')).toBeVisible();
+  const narrowed=page.waitForEvent('download');
+  await dlg.getByRole('button',{name:'XLSX 저장'}).click();
+  const subset=(await buffer(await (await narrowed).createReadStream())).toString('utf8');
+  expect(subset).toContain('ASN-B');
+  expect(subset).not.toContain('ASN-D');
+  expect(subset).toMatch(/t="n"><v>1<\/v>/);
+
+  await dlg.locator('[data-folder-back]').click();
+  await dlg.locator('[data-folder-back]').click();
+  await dlg.getByRole('button',{name:'＋ 새 작업폴더'}).click();
+  await dlg.getByRole('textbox',{name:'폴더 이름',exact:true}).fill('다른 폴더');
+  await dlg.locator('input[type=file]').setInputFiles({name:'different-014.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({
+    ...backup, currentBatch:'E',receipt:'ASN-E',scans:scans('physical-E','E','ASN-E'),workSheets:[],confirmations:[],
+    data:{...backup.data,raw:[{...backup.data.raw[0],receipt:'ASN-E',returnTracking:'000E'}]},
+  }))});
+  await dlg.getByRole('checkbox',{name:/ASN-E/}).check();
+  await dlg.getByRole('button',{name:'폴더 만들기'}).click();
+  await expect(dlg.getByRole('heading')).toHaveText('다른 폴더');
+  await all.uncheck();
+  await all.check();
+  await expect(dlg.getByRole('checkbox',{name:/ASN-E/})).toBeChecked();
+  await expect(dlg.getByRole('checkbox',{name:/ASN-B|ASN-D/})).toHaveCount(0);
+  await expect(all).toHaveAccessibleName(/전체 선택 1 \/ 1건/);
+  await dlg.locator('[data-folder-back]').click();
+  await dlg.getByRole('button',{name:/성수점 반품/}).click();
+  await expect(all).toHaveAccessibleName(/전체 선택 2 \/ 2건/);
+  await expect(first).toBeChecked();
 });

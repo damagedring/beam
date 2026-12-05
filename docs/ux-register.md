@@ -102,5 +102,6 @@ Confirmed inner-carton observations can link already counted scan units to a phy
 
 ### Return work folders
 - The Home folder opens a searchable local list. New folders and Add records copy the selected Returns records without replacing the active inspection, reopening completion, or changing scans.
+- Folder detail starts with all of its records selected. The bulk checkbox and individual checkboxes only affect that folder visit and scope review and XLSX without changing saved records. Linked inner-carton evidence must stay together.
 - Review real scanned quantities before exporting. The same SKU can occur in different events. Conflicting revisions must be checked rather than silently merged. The linked Return Orders template controls column order.
 - The maintenance CSS budget adds only the new folder and modal stylesheet. Existing per-file, token, and screenshot checks remain active.
