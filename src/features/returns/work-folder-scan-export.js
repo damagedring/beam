@@ -1,6 +1,7 @@
 import { workFolderScanWorkbook } from '../../export/physical-returns-xlsx.js';
 
-import {externalOrderId} from './work-folder-reference.js';
+import { externalOrderId } from './work-folder-reference.js';
+import { reviewReturnWork } from './work-management.js';
 
 // An older saved folder may lack captured external IDs. Match only the same
 // stored ASN and store in the current RAW; a missing ID is never the ASN itself.
@@ -26,19 +27,42 @@ export function summarizeWorkOrderIds(selection, byReceipt) {
   return {works:[...grouped.values()],externalByScan};
 }
 
-export function exportWorkFolderScans(selection, decisions, result, scope, cartons, layout, english) {
+// The export reads the connected product master. Do not change the saved scan
+// or override a manually reviewed SKU (including graded physical records).
+export function projectDraftCatalog(selection, decisions, {skuByBarcode,skuBySku,catalogBarcodes}) {
+  const matchByCode=new Map();
+  function match(code) {
+    const hits=skuByBarcode.get(code)??[], candidates=new Set(hits.map(row=>row.sku).filter(Boolean));
+    if(hits.length){
+      if(skuBySku.has(code))candidates.add(code);
+      return candidates.size===1&&hits.every(row=>row.sku) ? {sku:[...candidates][0],barcode:code} : {sku:'',barcode:code};
+    }
+    if(skuBySku.has(code))return {sku:code,barcode:catalogBarcodes.get(code)??''};
+    return null;
+  }
+  return {...selection,observations:selection.observations.map(scan=>{
+    if(decisions.get(scan.id)?.sku||scan.physicalGrade&&scan.sku)return scan;
+    if(!matchByCode.has(scan.code))matchByCode.set(scan.code,match(scan.code));
+    const identity=matchByCode.get(scan.code);
+    return identity ? {...scan,...identity} : scan;
+  })};
+}
+
+export function exportWorkFolderScans(source, decisions, scope, cartons, {layout,english,index}) {
+  const selection=projectDraftCatalog(source,decisions,index);
+  const result=reviewReturnWork(selection,decisions,{requireStoreCode:Number.isInteger(layout?.columns?.storeCode)});
   const unresolved=new Set(result.unresolved.map(row=>row.id));
   const totals=new Map(), evidence=[], mix=[];
   const workNumbers=new Map(scope.works.map(work=>[work.batch,work.number]));
   const evidenceById=new Map();
-  for(const e of selection.observations){
+  for(const [i,e] of selection.observations.entries()){
     const d=decisions.get(e.id), excluded=e.packaging||d?.include===false;
     const state=excluded?'Excluded':unresolved.has(e.id)?'Unreviewed':'Reviewed';
     const sku=result.accepted.get(e.id)??e.sku??'';
     const barcode=sku===e.sku?e.barcode:'';
     const [observedId,assignedId]=scope.externalByScan.get(e.id);
     const row=[workNumbers.get(e.batch), observedId, assignedId, e.physicalWaybill || d?.waybill || '', e.box,
-      e.at, e.id, e.sourceScanId, e.code, sku, e.qty, state, e.observedAsn, e.assignedAsn, e.waybill];
+      e.at, e.id, e.sourceScanId, e.code, sku, e.qty, state, e.observedAsn, e.assignedAsn, e.waybill, source.observations[i].sku];
     evidence.push(row);
     evidenceById.set(e.id,{e,row});
     if(state!=='Unreviewed')continue;

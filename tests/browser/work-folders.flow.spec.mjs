@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { buffer } from 'node:stream/consumers';
 import { test } from './beam-fixture.mjs';
+import { annexMapping, chooseReferenceFile, combinedWorkbook, expectImported, mapConfirm, mapWorkbook, referenceSettings } from './reference-fixture.mjs';
 
 test.use({viewport:{width:390,height:820},isMobile:true,hasTouch:true});
 
@@ -412,4 +413,60 @@ test('scan totals saves hundreds of unreviewed SKU rows without entries or losin
   await button('ASN 작성용 상세 검토').click();
   await expect(dlg.locator('form')).toHaveCount(1);
   await expect(button('XLSX 저장')).toBeDisabled();
+});
+
+test('draft totals use the connected master and retain the operator-mapped Return Orders headers',async({beam:page})=>{
+  const rawCode='0001234567890', masterSku='CATALOG-SKU';
+  await page.locator('#beamHomeReturns').click();
+  await chooseReferenceFile(page,await referenceSettings(page),combinedWorkbook({
+    catalog:[
+      ['Product Barcode','SKU','Product Name'],
+      [rawCode,masterSku,'Catalog article'],
+    ],
+  }));
+  await page.getByRole('combobox',{name:'SKU Master'}).selectOption({label:'Product Catalog'});
+  await mapConfirm(await mapWorkbook(page,'Fictional Annex',annexMapping)).click();
+  const master=page.getByRole('dialog',{name:'SKU Master · 열 연결'});
+  await master.getByRole('combobox',{name:'헤더 행'}).selectOption('0');
+  for(const [field,label] of [['상품 바코드','A · Product Barcode'],['상품 코드','B · SKU'],['상품명','C · Product Name']]){
+    await master.getByRole('combobox',{name:field,exact:true}).selectOption({label});
+  }
+  await mapConfirm(master).click();
+  await expectImported(page);
+  await page.locator('#beamHomeBack').click();
+  const dlg=page.locator('#workFolderDialog'),button=name=>dlg.getByRole('button',{name,exact:true});
+  await page.locator('#beamWorkFolder').click();
+  await button('＋ 새 작업폴더').click();
+  await dlg.getByRole('textbox',{name:'폴더 이름',exact:true}).fill('상품마스터 대조');
+  const [prior,repeat,unresolved]=['old','repeat','unknown'].map((id,i)=>({
+    ...scans(id,'B','ASN-B')[0],barcode:i===2?'UNKNOWN-MASTER':rawCode,qty:i===0?2:1,
+  }));
+  const doc={...backup,workSheets:[],scans:[prior,repeat,unresolved],data:{raw:[
+    {...backup.data.raw[0],barcode:rawCode,sku:'ARCHIVED-SKU'},],sku:[],loc:[]}};
+  await dlg.locator('input[type=file]').setInputFiles({name:'before-master.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});
+  await dlg.getByRole('checkbox',{name:/ASN-B/}).check();
+  await button('폴더 만들기').click();
+  await button('합산 확인').click();
+  const pending=page.waitForEvent('download');
+  await button('스캔 합산 XLSX 저장').click();
+  const bytes=[...await buffer(await (await pending).createReadStream())];
+  const {rows,skusAfter}=await page.evaluate(async bytes=>{
+    const load=path=>import(new URL(path,document.baseURI));
+    const {createWorkbookSource}=await load('import/workbook-source.js');
+    const book=await createWorkbookSource(new File([new Uint8Array(bytes)],'draft.xlsx')).openRead({MetadataParser:DOMParser,language:'en'});
+    const rows=await Promise.all([1,3].map(async n=>[...(await book.xml('xl/worksheets/sheet'+n+'.xml')).getElementsByTagNameNS('*','row')]
+      .map(row=>[...row.children].map(cell=>cell.textContent))));
+    const {createReturnWorkStore}=await load('features/returns/work-management.js');
+    const {defaultInspectionWorkspace}=await load('platform/inspection-completion-record.js');
+    const store=createReturnWorkStore(defaultInspectionWorkspace);
+    const [entry]=await store.list();
+    return {rows,skusAfter:(await store.read(entry.id)).selection.observations.map(e=>e.sku)};
+  },bytes);
+  const [totals,evidence]=rows;
+  expect(totals[0]).toEqual(['Annex units','Annex shop','Annex key','Annex code','Annex title','Annex barcode','Annex waybill']);
+  expect(totals.slice(1).map(row=>[row[0],row[3],row[5]])).toEqual([['3',masterSku,rawCode],['1','','']]);
+  expect(evidence.slice(1).map(row=>[row[8],row[9],row[10],row[15]])).toEqual([
+    [rawCode,masterSku,'2','ARCHIVED-SKU'],[rawCode,masterSku,'1','ARCHIVED-SKU'],['UNKNOWN-MASTER','','1',''],
+  ]);
+  expect(skusAfter).toEqual(['ARCHIVED-SKU','ARCHIVED-SKU','']);
 });

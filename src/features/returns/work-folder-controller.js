@@ -375,12 +375,11 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     const innerCartons=pinInnerCartonReferences(active.innerCartons??[],stored.reference)
       .filter(carton=>carton.entries.some(e=>selectedById.has(e.id)));
     const splitCarton=innerCartons.some(carton=>carton.entries.some(e=>!selectedById.has(e.id)));
-    const result=reviewReturnWork(selection,decisions,{requireStoreCode:Number.isInteger(layout?.columns?.storeCode)});
-    return {selection,decisions,layout,selectedById,innerCartons,splitCarton,result};
+    return {selection,decisions,layout,selectedById,innerCartons,splitCarton};
   }
   function renderTotals() {
     page(l('합산 확인','Review totals'),detail);
-    const {selection,decisions,layout,innerCartons,splitCarton,result}=selectedTotals();
+    const {selection,decisions,layout,innerCartons,splitCarton}=selectedTotals();
     const scope=summarizeWorkOrderIds(selection,getIndex(getState().data).rawByReceipt);
     const list=el('div','','work-folder-list');
     list.setAttribute('role','list');
@@ -400,7 +399,8 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       if(stored?.revision!==active.revision){
         error(l('다른 창에서 이 폴더를 변경했어요. 닫고 다시 열어 주세요.','This folder changed in another tab. Close and reopen it.'));return;
       }
-      const blob=exportWorkFolderScans(selection,decisions,result,scope,innerCartons,layout,l('ko','en')==='en');
+      const blob=exportWorkFolderScans(selection,decisions,scope,innerCartons,
+        {layout,english:l('ko','en')==='en',index:getIndex(getState().data)});
       download('Return-Scan-Totals.xlsx',blob,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       status.textContent=l('XLSX 다운로드를 확인해 주세요.','Check your XLSX download.');
     }),'work-folder-primary');
@@ -410,7 +410,8 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
   }
   function renderReview(offset=0) {
     page(l('ASN 작성용 상세 검토','Review for ASN preparation'),renderTotals);
-    const {selection,decisions,layout,selectedById,innerCartons,splitCarton,result}=selectedTotals();
+    const {selection,decisions,layout,selectedById,innerCartons,splitCarton}=selectedTotals();
+    const result=reviewReturnWork(selection,decisions,{requireStoreCode:Number.isInteger(layout?.columns?.storeCode)});
     const readyLayout=layout&&['sku','qty','returnReasonCode'].every(role=>Number.isInteger(layout.columns[role]));
     body.append(el('p',l('확정 수량','Reviewed units')+' · '+result.included+' / '+result.observed+' Units'));
     const pendingCount=result.unresolved.length, position=Math.min(offset,Math.max(0,pendingCount-1));
