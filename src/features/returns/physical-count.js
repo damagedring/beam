@@ -1,4 +1,4 @@
-import { watchScanDock } from '../../platform/camera-scan.js';
+import { attachMobileCamera, watchScanDock } from '../../platform/camera-scan.js';
 import { appendPhysicalEvents, newPhysicalCount, physicalCountKey, physicalExportRows, physicalGrade, physicalGradeSheets, physicalReturnOrderLines, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
 import { createPhysicalCountStore } from './physical-count-store.js';
 
@@ -133,6 +133,23 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     dialog.style.setProperty('--physical-setup-y',(viewport.offsetTop+viewport.height/2)+'px');
   }
   for (const event of ['resize','scroll']) viewport?.addEventListener(event,fitSetup,{signal:dockLifetime.signal});
+  attachMobileCamera({
+    field:waybill,setupDialog:dialog,oneShot:true,l,
+    scope:()=>dialog.open&&!active?selectedStore:null,
+    submit(value){
+      const number=physicalWaybill(value);
+      if(!number||busy)return false;
+      waybill.value=number;
+      notice('');
+      return true;
+    },
+  });
+
+  attachMobileCamera({
+    field:input,manageDock:false,focusFrame:()=>true,l,unlockAudio:audio.unlock,
+    scope:()=>navigation.isPhysical()&&active&&!active.finishedAt&&selectedGrade ? JSON.stringify([active.key,selectedGrade]) : null,
+    submit:code=>!queue.length&&!busy&&submitProduct(code,false),
+  });
   function openSetup(field) {
     const coarse = window.matchMedia('(hover:none) and (pointer:coarse)').matches;
     openUtilityDialog('physicalReturns','physicalReturnsLaunch',coarse?'physicalReturnsTitle':field);
@@ -174,8 +191,16 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     $('physicalLast').hidden = !last;
     $('physicalLastProduct').textContent = last ? physicalProduct(last.code, Engine.getIndex(getState().data)).name || last.sku || last.code : '';
     $('physicalLastCode').textContent = last ? [last.sku, last.grade, '× '+last.qty].filter(Boolean).join(' · ') : '';
-    $('physicalRecent').replaceChildren(...events.slice(-5).reverse().map(e =>
-      node('li', [e.sku || e.code, e.grade || l('등급 미확인','Grade not confirmed'), '× '+e.qty].join(' · '))));
+    const index = Engine.getIndex(getState().data);
+    const clock = new Intl.DateTimeFormat(l('ko-KR','en'),{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+    $('physicalRecent').replaceChildren(...events.slice(-5).reverse().map(e=>{
+      const tr=node('tr'), code=node('td',e.code);
+      if(e.sku && e.sku!==e.code)code.append(node('small',e.sku));
+      const stamp=Number.isFinite(Date.parse(e.at))?clock.format(new Date(e.at)):'';
+      tr.append(code,node('td',physicalProduct(e.code,index).name || e.sku || '—'),
+        node('td',String(e.qty)),node('td',stamp),node('td',e.grade||'—'));
+      return tr;
+    }));
     $('physicalTotal').textContent = l('실물 ', 'Counted ') + total.toLocaleString() + l('개', ' units');
     $('physicalScanForm').hidden = finished;
     screen.dataset.complete = String(finished);
@@ -362,19 +387,23 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     }
   }
   $('physicalRetry').onclick = () => { void drain(); };
-  $('physicalScanForm').onsubmit = e => {
-    e.preventDefault();
-    if (!active || active.finishedAt) return;
-    const code = input.value.trim(), g = selectedGrade;
-    if (!code || !g) return;
-    if (physicalWaybill(code) === active.waybill) { notice(l('반송장이 아닌 제품을 스캔해 주세요.', 'Scan the product, not the waybill.')); input.value=''; return; }
+  function submitProduct(value,focusField) {
+    if (!active || active.finishedAt || !selectedGrade) return false;
+    const code=value.trim();
+    if(!code || code.length>input.maxLength) return false;
+    input.value = '';
+    if (physicalWaybill(code) === active.waybill) { notice(l('반송장이 아닌 제품을 스캔해 주세요.', 'Scan the product, not the waybill.')); return false; }
     audio.unlock();
     const product = physicalProduct(code, Engine.getIndex(getState().data));
-    input.value = '';
-    if (product.packaging) { notice(l('포장재는 건너뛰었어요.', 'Packaging skipped.')); focus(input); return; }
-    queue.push({ key: active.key, event: { id: window.crypto.randomUUID(), code, sku: product.sku, grade: g, qty: 1, at: new Date().toISOString() } });
-    focus(input);
+    if (focusField) focus(input);
+    if (product.packaging) { notice(l('포장재는 건너뛰었어요.', 'Packaging skipped.')); return false; }
+    queue.push({ key: active.key, event: { id: window.crypto.randomUUID(), code, sku: product.sku, grade: selectedGrade, qty: 1, at: new Date().toISOString() } });
     void drain();
+    return true;
+  }
+  $('physicalScanForm').onsubmit = event => {
+    event.preventDefault();
+    submitProduct(input.value,true);
   };
   $('physicalImportSubmit').onclick = () => {
     if (!active || active.finishedAt || !choice.value) return;

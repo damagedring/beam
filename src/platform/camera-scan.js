@@ -17,7 +17,7 @@ export function createCameraScanGate(){
 }
 let releaseActiveCamera;
 
-export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()=>false,l}){
+export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()=>false,setupDialog=null,oneShot=false,manageDock=true,l}){
  const form=field.form,small=matchMedia('(max-width: 760px)');
  const section=document.createElement('section');
  section.className='beam-camera';
@@ -33,7 +33,8 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
  const video=viewport.firstElementChild,recorded=viewport.querySelector('.beam-camera-recorded'),flip=viewport.querySelector('.beam-camera-flip'),close=viewport.lastElementChild,status=section.lastElementChild;
  viewport.id=field.id+'-camera-window';toggle.setAttribute('aria-controls',viewport.id);
  let session=null,errorLabel=null,errorScope=null,viewLifetime;
- const active=()=>viewLifetime&&!viewLifetime.signal.aborted&&small.matches&&!document.hidden&&!field.disabled&&!field.closest('[hidden],[inert]')&&!document.querySelector('dialog[open]')&&scope();
+ const cameraSurfaceOpen=()=>[...document.querySelectorAll('dialog[open]')].every(dialog=>dialog===setupDialog);
+ const active=()=>viewLifetime&&!viewLifetime.signal.aborted&&small.matches&&!document.hidden&&!field.disabled&&!field.closest('[hidden],[inert]')&&cameraSurfaceOpen()&&scope();
  function owns(run){
   if(session!==run)return false;
   if(active()===run.scope)return true;
@@ -119,14 +120,18 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
    owns(run);
    if(!run.useDecoder(decoder))return;
    flip.hidden=false;close.hidden=!focusFrame();
-   if(focusFrame())message(['같은 바코드는 잠깐 뗐다가 다시 비춰 주세요.','Move the same barcode away briefly before scanning again.']);
+   if(oneShot)message(['반송장 바코드를 가이드 안에 맞춰 주세요.','Align the return waybill barcode inside the guide.']);
+   else if(focusFrame())message(['같은 바코드는 잠깐 뗐다가 다시 비춰 주세요.','Move the same barcode away briefly before scanning again.']);
    else message(['바코드를 가이드 안에 맞춰 주세요. 같은 상품은 바코드를 잠깐 뗐다가 다시 비춰 주세요.','Align the barcode inside the guide. Move it away briefly before scanning the same code again.']);
    const tick=()=>{
     if(!owns(run))return;
     try{
-     if(!field.value){
+     if(oneShot||!field.value){
       const code=run.select(run.read(video).trim(),performance.now());
-      if(code&&code.length<=256&&!/[\x00-\x1f\x7f]/.test(code)&&submit(code))confirm(run);
+      if(code&&code.length<=256&&!/[\x00-\x1f\x7f]/.test(code)&&submit(code)){
+       confirm(run);
+       if(oneShot){closeCamera();return;}
+      }
      }
     }catch(error){fail(run,error);return;}
     run.schedule('frame',tick,160);
@@ -164,7 +169,7 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
   observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','inert','disabled','open','data-beam-view']});
   observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
-  if(space)watchScanDock(form,space,signal);
+  if(space&&manageDock)watchScanDock(form,space,signal);
   refresh();
  }
  function detachView(){

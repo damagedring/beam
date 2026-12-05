@@ -3,12 +3,12 @@
 /* The preview follows the form; its launcher occupies the input's trailing edge. */
 .beam-scan-entry{position:relative;display:grid;grid-template-columns:minmax(0,1fr);min-inline-size:0}
 #scanform .beam-scan-entry{grid-area:1/1}
-#scanform .beam-scan-entry .beam-scan-prompt{position:absolute;inset-inline-start:0;inset-block-start:50%;transform:translateY(-50%)}
+:is(#scanform,#physicalScanForm) .beam-scan-entry .beam-scan-prompt{position:absolute;inset-inline-start:0;inset-block-start:50%;transform:translateY(-50%)}
 .beam-scan-entry>input{inline-size:100%;min-inline-size:0}
-html[data-theme] body :is(#sheetWorkspace #beamTerminal #scanform,#cartonWorkspace #cartonInspection #cartonScanForm) .beam-scan-entry:has(.beam-camera-toggle:not([hidden]))>input{
+html[data-theme] body :is(#sheetWorkspace #beamTerminal #scanform,#cartonWorkspace #cartonInspection #cartonScanForm,#physicalReturns #physicalWaybillForm,#physicalActive #physicalScanForm) .beam-scan-entry:has(.beam-camera-toggle:not([hidden]))>input{
  min-block-size:44px;height:44px;padding-inline-end:48px!important
 }
-html[data-theme] body :is(#sheetWorkspace #beamTerminal #scanform,#cartonWorkspace #cartonInspection #cartonScanForm) .beam-camera-toggle:not([hidden]){
+html[data-theme] body :is(#sheetWorkspace #beamTerminal #scanform,#cartonWorkspace #cartonInspection #cartonScanForm,#physicalReturns #physicalWaybillForm,#physicalActive #physicalScanForm) .beam-camera-toggle:not([hidden]){
  position:absolute;z-index:3;inset-inline-end:0;inset-block-start:50%;transform:translateY(-50%);
  display:grid;place-items:center;inline-size:44px;block-size:44px;min-inline-size:44px;min-block-size:44px;
  padding:0;margin:0;border:0!important;border-radius:50%;box-shadow:none!important;background:none!important;

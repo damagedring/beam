@@ -244,3 +244,52 @@ test('mobile Outbound docks scanning and aligns the inline camera once', async (
   await expect(page.locator('#cartonInspection')).not.toHaveClass(/carton-scan-first/);
   expect((await coverage.boundingBox()).y).toBeLessThan((await form.boundingBox()).y);
 });
+
+test('physical Returns scans the waybill after store selection without starting inspection or leaving the camera on', async ({beam:page})=>{
+  await openReturns(page);
+  await page.locator('#beamBack').click();
+  const waybill='00012345678901234567';
+  await mockCamera(page,waybill);
+  await page.locator('#physicalReturnsLaunch').click();
+  const setup=page.locator('#physicalReturns');
+  const camera=setup.getByRole('button',{name:'카메라 스캔',exact:true});
+  await expect(camera).toBeHidden();
+  await setup.locator('#physicalStore').fill('Fictional');
+  await setup.getByRole('button',{name:'Fictional store',exact:true}).click();
+  const field=setup.locator('#physicalWaybill');
+  const assertInline=async(input,toggle)=>{
+    const [f,c]=await Promise.all([input.boundingBox(),toggle.boundingBox()]);
+    expect(c.x+c.width).toBeCloseTo(f.x+f.width,0);
+    expect(c.y+c.height/2).toBeCloseTo(f.y+f.height/2,0);
+  };
+  await assertInline(field,camera);
+  await expect(field).toBeFocused();
+  // A waybill carried in from the search screen can be replaced by an explicit scan.
+  await field.fill('001122');
+  await camera.click();
+  await expect(field).toHaveValue(waybill);
+  await expect(setup.locator('video')).toBeHidden();
+  await expect.poll(()=>page.evaluate(()=>window.cameraMock.stops)).toBe(1);
+  await expect(setup).toBeVisible();
+  await expect(page.locator('#physicalActive')).toBeHidden();
+  await setup.getByRole('button',{name:'검수 시작',exact:true}).click();
+  await expect(page.locator('#physicalWaybillName')).toHaveText(waybill);
+  await expect(setup).toBeHidden();
+  const console=page.locator('#physicalActive');
+  const productCamera=console.getByRole('button',{name:'카메라 스캔',exact:true});
+  await expect(productCamera).toBeHidden();
+  await console.locator('#physicalAddGrade').click();
+  await console.locator('#physicalGrade').fill('A');
+  await console.locator('#physicalGradeForm').getByRole('button',{name:'시트 추가'}).click();
+  await expect(productCamera).toBeVisible();
+  await assertInline(console.locator('#physicalScan'),productCamera);
+  await mockCamera(page,'ITEM-1');
+  await productCamera.click();
+  await expect(console.locator('#physicalTotal')).toHaveText('실물 1개');
+  await expect(console.locator('#physicalRecent tr')).toHaveCount(1);
+  await expect(console.locator('#physicalRecent tr')).toContainText('ITEM-1');
+  await expect(console.locator('#physicalReview')).toContainText('A · × 1');
+  await page.locator('#beamBack').click();
+  await expect(console).toBeHidden();
+  await expect.poll(()=>page.evaluate(()=>window.cameraMock.stops)).toBe(1);
+});
