@@ -39,6 +39,9 @@
  }
  #physicalActive{width:min(1400px,calc(100% - 48px));margin:12px auto 24px;padding:0;min-width:0}
  #physicalActive .physical-console-head{padding:14px var(--sheet-pad);background:var(--sheet-paper);color:var(--sheet-ink)}
+ #physicalActive .physical-last-context:has(#physicalPutaway:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:8px 14px;align-items:start;max-inline-size:min(100%,760px)}
+ #physicalActive .physical-last-context:has(#physicalPutaway:not([hidden])) #physicalLast{min-width:0;overflow-wrap:anywhere}
+ #physicalActive #physicalPutaway:not([hidden]){width:min(100%,240px);max-width:clamp(148px,56vw,240px)}
  #physicalActive .physical-sheet-rail{display:flex;align-items:stretch;gap:6px;margin:0;padding-inline-end:7px;background:var(--sheet-rail);border-radius:var(--sheet-radius) var(--sheet-radius) 0 0}
  #physicalSheets{flex:1;min-width:0;padding-inline:7px}
  #physicalActive :is(#physicalAddGrade,#physicalFinish,#physicalReopen){flex:none;align-self:center;border-radius:var(--beam-radius-pill)}

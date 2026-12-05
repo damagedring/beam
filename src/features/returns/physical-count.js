@@ -2,7 +2,7 @@ import { attachMobileCamera, watchScanDock } from '../../platform/camera-scan.js
 import { appendPhysicalEvents, newPhysicalCount, physicalCountKey, physicalExportRows, physicalGrade, physicalGradeSheets, physicalReturnOrderLines, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
 import { createPhysicalCountStore } from './physical-count-store.js';
 
-export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, navigation, audio }) {
+export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, navigation, audio, drawPhysicalPickingLocation }) {
   const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
   if (!dialog || !launch) return () => {};
   const screen = $('physicalActive');
@@ -174,6 +174,9 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     openSetup('physicalWaybill');
     void renderHistory().catch(()=>notice(l('저장된 기록을 열지 못했어요.','Could not load saved work.')));
   }
+  function renderLastLocation(last = active?.events.findLast(e => !selectedGrade || e.grade === selectedGrade)) {
+    drawPhysicalPickingLocation(last ? {sku:last.sku,barcode:last.code === last.sku ? '' : last.code} : null);
+  }
   function render() {
     const waybillStep = !active && !!selectedStore;
     $('physicalStoreGate').hidden = !!active || waybillStep;
@@ -193,6 +196,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const events = active.events.filter(e => !selectedGrade || e.grade === selectedGrade);
     const last = events.at(-1);
     $('physicalLast').hidden = !last;
+    renderLastLocation(last);
     $('physicalLastProduct').textContent = last ? physicalProduct(last.code, Engine.getIndex(getState().data)).name || last.sku || last.code : '';
     $('physicalLastCode').textContent = last ? [last.sku, last.grade, '× '+last.qty].filter(Boolean).join(' · ') : '';
     const index = Engine.getIndex(getState().data);
@@ -470,5 +474,8 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if(event.key!=='Escape'||event.isComposing||event.defaultPrevented||event.target.tagName==='SELECT'||document.querySelector('dialog[open]'))return;
     event.preventDefault(); if(navigation.show('search')!==false)launch.focus({preventScroll:true});
   });
-  return (mode, phase) => { launch.hidden = mode !== 'b2b' || phase !== 'search'; };
+  return (mode, phase) => {
+    launch.hidden = mode !== 'b2b' || phase !== 'search';
+    if (navigation.isPhysical()) renderLastLocation();
+  };
 }

@@ -60,36 +60,36 @@
  #beamTerminal #scanform #undo{--beam-icon-size:44px}
 }
 @media screen{
- #beamTerminal #overviewStatus #scanReadout #overviewPutaway:not([hidden]){
+ :is(#beamTerminal #overviewStatus #scanReadout #overviewPutaway,#physicalActive #physicalPutaway):not([hidden]){
   --location-fill:rgb(21 21 21);--location-ink:white;display:grid;grid-template-columns:minmax(0,1fr);align-self:start;justify-self:start;gap:4px;inline-size:100%;padding:0;
   border:0!important;background:none;box-shadow:none;
  }
- html[data-theme=dark] #beamTerminal #overviewStatus #scanReadout #overviewPutaway{--location-fill:white;--location-ink:rgb(21 21 21)}
- #beamTerminal #overviewPutaway #lastScannedPicking{padding:0;margin:0;border:0}
- #beamTerminal #overviewPutaway #lastScannedPicking .picking-zone-group{
+ html[data-theme=dark] :is(#beamTerminal #overviewStatus #scanReadout #overviewPutaway,#physicalActive #physicalPutaway){--location-fill:white;--location-ink:rgb(21 21 21)}
+ :is(#beamTerminal #overviewPutaway #lastScannedPicking,#physicalActive #physicalPutaway #physicalLastPicking){padding:0;margin:0;border:0}
+ :is(#beamTerminal #overviewPutaway #lastScannedPicking,#physicalActive #physicalPutaway #physicalLastPicking) .picking-zone-group{
   gap:5px;min-block-size:82px;place-content:center;justify-items:center;padding:9px 7px;background:var(--location-fill);color:var(--location-ink);border:0;border-radius:10px;text-align:center;
  }
- #beamTerminal #overviewPutaway #lastScannedPicking .picking-zone-group strong{
+ :is(#beamTerminal #overviewPutaway #lastScannedPicking,#physicalActive #physicalPutaway #physicalLastPicking) .picking-zone-group strong{
   color:inherit;font:760 clamp(24px,3vw,38px)/1 var(--font-ui);letter-spacing:-.035em;text-wrap:balance;
  }
- #beamTerminal #overviewPutaway .picking-route{
+ :is(#beamTerminal #overviewPutaway,#physicalActive #physicalPutaway) .picking-route{
   display:grid;grid-template-columns:max-content 24px minmax(0,1fr);align-items:center;gap:clamp(6px,1vw,12px);width:min(100%,240px)
  }
- #beamTerminal #overviewPutaway .picking-route-pack{
+ :is(#beamTerminal #overviewPutaway,#physicalActive #physicalPutaway) .picking-route-pack{
   font:750 clamp(11px,1.15vw,16px)/1.1 var(--font-ui);white-space:nowrap;color:var(--term-ink)
  }
- #beamTerminal #overviewPutaway .picking-route>svg{display:block;width:100%;height:auto;fill:currentColor;color:var(--term-ink)}
- #beamTerminal #overviewPutaway #lastScannedPicking .picking-zone-single{
+ :is(#beamTerminal #overviewPutaway,#physicalActive #physicalPutaway) .picking-route>svg{display:block;width:100%;height:auto;fill:currentColor;color:var(--term-ink)}
+ :is(#beamTerminal #overviewPutaway #lastScannedPicking,#physicalActive #physicalPutaway #physicalLastPicking) .picking-zone-single{
   box-sizing:border-box;inline-size:min(100%,112px);min-block-size:0;aspect-ratio:1;
   border-radius:12px;align-self:start;overflow-wrap:anywhere
  }
- #beamTerminal #overviewPutaway #lastScannedPicking .picking-zone-single strong{
+ :is(#beamTerminal #overviewPutaway #lastScannedPicking,#physicalActive #physicalPutaway #physicalLastPicking) .picking-zone-single strong{
   font-size:clamp(29px,3.3vw,46px)
  }
  @media(forced-colors:active){
-  #beamTerminal #overviewPutaway #lastScannedPicking .picking-zone-group{outline:1px solid CanvasText;outline-offset:-1px}
+  :is(#beamTerminal #overviewPutaway #lastScannedPicking,#physicalActive #physicalPutaway #physicalLastPicking) .picking-zone-group{outline:1px solid CanvasText;outline-offset:-1px}
  }
- #beamTerminal #overviewPutaway .picking-loc{color:inherit;background:none;border:0;padding:0;font:600 12px/1.3 var(--font-terminal)}
+ :is(#beamTerminal #overviewPutaway,#physicalActive #physicalPutaway) .picking-loc{color:inherit;background:none;border:0;padding:0;font:600 12px/1.3 var(--font-terminal)}
  #beamTerminal :is(.sheet-code,.sheet-time,.sheet-qty,#scanform #barcode,#results td.num,.picking-loc){
   font-variant-numeric:tabular-nums slashed-zero;letter-spacing:.005em;
  }
@@ -150,7 +150,7 @@
   translate:-50% 0;border-inline:5px solid transparent;border-block-start:5px solid var(--warning-bg);
  }
  #returnMixHint[hidden]{display:none!important}
- @media(max-width:760px){#beamTerminal #overviewPutaway #lastScannedPicking .picking-zone-single{inline-size:min(100%,86px)}}
+ @media(max-width:760px){:is(#beamTerminal #overviewPutaway #lastScannedPicking,#physicalActive #physicalPutaway #physicalLastPicking) .picking-zone-single{inline-size:min(100%,86px)}}
  @media(forced-colors:active){#returnMixHint{border:1px solid CanvasText}}
 }
 @media print{#returnMixHint{display:none!important}}

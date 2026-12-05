@@ -489,7 +489,7 @@ const { drawOverviewTracking, trackingMatches, trackingOrders, trackingNotFound 
  $,document,getState:()=>state,getIndex:Engine.getIndex,workReceiptGate,isEnglish:()=>language==='en',isB2C,noticeStrips,
 });
 let exampleWorkbook;
-const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingLocation } = createPickingLocationView({
+const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingLocation, drawPhysicalPickingLocation } = createPickingLocationView({
  $,document,getState:()=>state,getLocationRules:raw=>exampleWorkbook?.getLocationRules(raw)??MappingUI.locationRules(),
  getIndex:Engine.getIndex,masterInfo:Engine.masterInfo,isEnglish:()=>language==='en',tr,esc,
 });
@@ -690,7 +690,7 @@ const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWork
  looksLikeTracking, mergeProductBrands, navigation, openUtilityDialog,
  PhoneOrderUI, placeFolderOnRibbon, productIdentityMarkup, rawRows,
  receiptBarcodeValue, receiptDisplay, returnIntake, summarizeExpectedInventoryStatus,
- updatePhysicalReturns:attachPhysicalReturns({$,document,window,l:beamL,getState:()=>state,Engine,trackingMatches,openUtilityDialog,navigation,audio:scanAudio}),
+ updatePhysicalReturns:attachPhysicalReturns({$,document,window,l:beamL,getState:()=>state,Engine,trackingMatches,openUtilityDialog,navigation,audio:scanAudio,drawPhysicalPickingLocation}),
  trackingMatches, uiIndex,
 });
 function beamView(search,animate=false){return returnsView(search,animate);}

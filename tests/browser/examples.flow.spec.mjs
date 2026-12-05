@@ -628,3 +628,47 @@ for(const automatic of [false,true])test(automatic?'single original order links 
  await expect(page.locator('#returnOriginalBarcode')).toBeFocused();
  await expect(page.locator('#returnOriginalBarcode')).toHaveText('원주문 찾기');
 });
+
+test('blind Returns uses the same rack card beside Last Scanned without an ASN', async ({beam:page},testInfo)=>{
+  const help=await openHelp(page);
+  await help.getByRole('button',{name:demoButtonName}).click();
+  await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+  await help.getByRole('button',{name:'닫기',exact:true}).click();
+  await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalStore').fill('홍대');
+  await page.getByRole('button',{name:'Cry Later 홍대',exact:true}).click();
+  await page.locator('#physicalWaybill').fill('09912233445566');
+  await page.getByRole('button',{name:'검수 시작',exact:true}).click();
+  const aside=page.locator('#physicalPutaway'),toggle=page.locator('#availabilityToggle'),field=page.locator('#physicalScan');
+  await expect(toggle).toHaveAttribute('aria-checked','false');
+  await enterScan(field,'CLB00602');
+  await expect(page.locator('#physicalRecent tr')).toHaveCount(1);
+  await expect(aside).toBeHidden();
+  await toggle.click();
+  const tile=aside.locator('.picking-zone-single');
+  await expect(tile).toBeVisible();
+  await expect(aside.locator('.picking-route-pack')).toHaveText('[10 / FULL]');
+  await expect(aside).not.toContainText('Suggested Location');
+  await expect(tile).toHaveCSS('background-color','rgb(21, 21, 21)');
+  await page.screenshot({path:testInfo.outputPath('blind-rack-desktop.png')});
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#theme').click();
+  await expect(tile).toHaveCSS('background-color','rgb(255, 255, 255)');
+  const [heading,rack,arrow]=await Promise.all([
+    page.locator('#physicalLast .last-scanned-label').boundingBox(),tile.boundingBox(),aside.locator('svg').boundingBox(),
+  ]);
+  expect(rack.x).toBeGreaterThan(heading.x);
+  expect(Math.abs(rack.y-heading.y)).toBeLessThan(20);
+  expect(arrow.x+arrow.width).toBeLessThan(rack.x);
+  expect(Math.abs(rack.width-rack.height)).toBeLessThan(1);
+  expect(rack.x+rack.width).toBeLessThanOrEqual(390);
+  await page.screenshot({path:testInfo.outputPath('blind-rack-phone.png')});
+  await enterScan(field,'UNKNOWN-FIXTURE');
+  await expect(aside.locator('.picking-note')).toContainText('SKU');
+  await expect(tile).toHaveCount(0);
+  await page.locator('#physicalUndo').click();
+  await expect(tile).toBeVisible();
+  await toggle.click();
+  await expect(aside).toBeHidden();
+  await expect(page.locator('#physicalRecent tr')).toHaveCount(1);
+});

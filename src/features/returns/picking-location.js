@@ -59,8 +59,14 @@ function appendRackRoute(node,pack){
  route.append(label,arrow);node.append(route);return route;
 }
 function drawPickingLocation(last){
- const node=$('lastScannedPicking'),card=$('overviewPutaway');node.replaceChildren();card.hidden=getState().availabilityEnabled!==true||!last;if(card.hidden)return;
- const info=pickingLocationInfo(last);
+ drawLocationCard(last,$('overviewPutaway'),$('lastScannedPicking'),pickingLocationInfo);
+}
+function drawPhysicalPickingLocation(last){
+ drawLocationCard(last,$('physicalPutaway'),$('physicalLastPicking'),pickingLocationData);
+}
+function drawLocationCard(last,card,node,describe){
+ node.replaceChildren();card.hidden=getState().availabilityEnabled!==true||!last;if(card.hidden)return;
+ const info=describe(last);
  if(info.reason){const note=document.createElement('p');note.className='picking-note';note.textContent=info.reason==='NEW LOCATION'?(isEnglish()?'New location':'신규 위치'):tr(info.reason);node.append(note);return;}
  const single=info.groups.length===1&&info.groups[0].locs.length===1&&!!info.groups[0].zone&&!info.missingType;
  const pack=single?catalogCasePacks(getIndex(getState().data).skuBySku.get(last.sku)).get(last.sku):null;
@@ -79,5 +85,5 @@ function drawPickingLocation(last){
 }
 
 
- return { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingLocation };
+ return { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingLocation, drawPhysicalPickingLocation };
 }
