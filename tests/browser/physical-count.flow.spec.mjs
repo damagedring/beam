@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { test, enterScan, openReturnsFixtureOrder } from './beam-fixture.mjs';
+import { test, enterScan, openReturnsFixtureOrder, seedOtherPhysicalCounts } from './beam-fixture.mjs';
 
 const waybill = '00012345678901234567';
 const sku = '0000456';
@@ -21,6 +21,7 @@ async function addGrade(page, code, condition) {
 }
 test('physical Returns keeps counted grades and full XLSX identifiers independent of any ASN', async ({ beam: page }, testInfo) => {
   await importFixture(page);
+  await seedOtherPhysicalCounts(page, 'Test & Store', sku);
   await page.setViewportSize({ width:390, height:844 });
   await enterScan(page.locator('#beamQuery'), waybill);
   await page.locator('#physicalReturnsLaunch').click();
@@ -29,14 +30,15 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await expect(dialog).toBeVisible();
   await expect(page.locator('#physicalWaybill')).toHaveValue(waybill);
   await page.locator('#physicalStore').fill('Test & Store');
-  await page.getByRole('button',{name:'이 매장명 사용: Test & Store'}).click();
+  await page.getByRole('button',{name:'Test & Store',exact:true}).click();
+  await expect(page.locator('#physicalExport')).toBeDisabled();
   await page.locator('#physicalWaybillForm').getByRole('button',{name:'검수 시작',exact:true}).click();
   await expect(dialog).toBeHidden();
   await expect(inspection).toBeVisible();
   await expect(page.locator('#beamSearch')).toBeHidden();
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.locator('#beamBack')).toBeVisible();
-  await expect(page.locator('#physicalScan')).toBeDisabled();
+  await expect(page.locator('#physicalScan')).toBeEditable();
   await addGrade(page, '001-A', 'SELLABLE');
   const bounds = await inspection.boundingBox();
   expect(bounds.width).toBeGreaterThan(360);
@@ -285,3 +287,40 @@ test.describe('touch viewport',()=>{
     await assertVisibleBounds(0,0,393,760);
   });
 });
+
+for (const mobile of [false, true]) {
+  test.describe(mobile ? 'touch viewport' : 'desktop viewport', () => {
+    test.use(mobile ? { viewport:{width:390,height:844}, isMobile:true, hasTouch:true } : {});
+    test('can type and record a product before choosing a grade', async ({beam:page}) => {
+      await importFixture(page);
+      await page.locator('#physicalReturnsLaunch').click();
+      await page.locator('#physicalStore').fill('Fic');
+      await page.getByRole('button',{name:'Fictional store',exact:true}).click();
+      await page.locator('#physicalWaybill').fill(waybill);
+      await page.locator('#physicalWaybillForm button[type=submit]').click();
+      const input = page.locator('#physicalScan');
+      await expect(input).toBeInViewport();
+      await expect(input).toBeEditable();
+      if (mobile) await input.tap(); else await input.click();
+      await expect(input).toBeFocused();
+      await page.keyboard.type('ITEM-1');
+      await expect(input).toHaveValue('ITEM-1');
+      if (mobile) await page.locator('#physicalScanSubmit').tap(); else await page.keyboard.press('Enter');
+      await expect(page.locator('#physicalRecent tr')).toHaveCount(1);
+      await expect(page.locator('#physicalLastProduct')).toHaveText('Jacket');
+      await expect(page.locator('#physicalRows')).toContainText('등급 미확인');
+      await page.locator('#physicalFinish').click();
+      await expect(page.locator('#physicalActive')).toBeVisible();
+      await expect(page.locator('#physicalNotice')).toContainText('등급');
+      await addGrade(page,'001-A','SELLABLE');
+      await page.locator('#physicalSheets button[data-grade=""]').click();
+      const row=page.locator('#physicalRows .physical-row');
+      await row.locator('summary').click();
+      await row.locator('select').selectOption('001-A');
+      await row.getByRole('button',{name:'수정 저장'}).click();
+      await expect(row).toContainText('001-A · × 1');
+      await page.locator('#physicalFinish').click();
+      await expect(page.locator('#physicalActive')).toBeHidden();
+    });
+  });
+}

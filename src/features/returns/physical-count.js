@@ -10,6 +10,9 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   let active = null, busy = false, draining = false, composingStore = false;
   let selectedStore = '', selectedGrade = '', knownStores = [], storeButtons = [];
   const queue = [];
+  let savedCounts = [];
+  const finishedForStore = (counts, store) => store ? counts.filter(r => r.store === store && r.finishedAt) : [];
+  const renderExport = () => { $('physicalExport').disabled = !finishedForStore(savedCounts, selectedStore).length; };
   const notice = message => { $('physicalNotice').textContent = message; };
   const node = (tag, value) => { const e = document.createElement(tag); if (value != null) e.textContent = value; return e; };
   const focus = e => { if (dialog.open || navigation.isPhysical()) e.focus({ preventScroll: true }); };
@@ -50,7 +53,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   }
   const conditionLabel = value => value === 'SELLABLE' ? l('가용', 'Sellable') :
     value === 'NON_SELLABLE' ? l('불용', 'Non-sellable') : '';
-  function focusScan() { focus(selectedGrade ? input : gradeAdd); }
+  function focusScan() { focus(input); }
   function renderSheets(finished) {
     const sheets = physicalGradeSheets(active);
     if (!sheets.some(sheet => sheet.code === selectedGrade)) selectedGrade = '';
@@ -67,7 +70,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       button.onclick = () => {
         if (input.value.trim()) { notice(l('입력 중인 제품부터 스캔해 주세요.', 'Record the pending product first.')); focus(input); return; }
         selectedGrade = code; notice(''); render();
-        if (code && !finished) focus(input);
+        if (!finished) focusScan();
         else focus([...$('physicalSheets').children].find(b => b.dataset.grade === code));
       };
       return button;
@@ -75,7 +78,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     keepSelectedGradeVisible();
     gradeAdd.hidden = finished;
     if (finished) editGrade(false);
-    input.disabled = $('physicalScanSubmit').disabled = !selectedGrade;
+    input.disabled = $('physicalScanSubmit').disabled = finished;
   }
   function keepSelectedGradeVisible() {
     const rail = $('physicalSheets'), tab = rail.querySelector('[aria-pressed=true]');
@@ -147,7 +150,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
 
   attachMobileCamera({
     field:input,manageDock:false,focusFrame:()=>true,l,unlockAudio:audio.unlock,
-    scope:()=>navigation.isPhysical()&&active&&!active.finishedAt&&selectedGrade ? JSON.stringify([active.key,selectedGrade]) : null,
+    scope:()=>navigation.isPhysical()&&active&&!active.finishedAt ? JSON.stringify([active.key,selectedGrade]) : null,
     submit:code=>!queue.length&&!busy&&submitProduct(code,false),
   });
   function openSetup(field) {
@@ -163,7 +166,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     $('physicalImport').open = false;
     $('physicalReview').open = true;
     render();
-    focus(active.finishedAt ? $('physicalReopen') : gradeAdd);
+    focus(active.finishedAt ? $('physicalReopen') : input);
   }
   function returnToSetup(message) {
     next(message);
@@ -177,7 +180,8 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     $('physicalWaybillGate').hidden = !waybillStep;
     $('physicalSelectedStore').textContent = selectedStore;
     $('physicalHistory').hidden = $('physicalExport').hidden = !waybillStep;
-    if (!waybillStep) $('physicalHistory').open = false;
+    if (waybillStep) renderExport();
+    else $('physicalHistory').open = false;
     const statusArea = $(active ? 'physicalDockStatus' : 'physicalGateStatus');
     if ($('physicalNotice').parentNode !== statusArea) statusArea.append($('physicalRetry'), $('physicalNotice'));
     if (!active) return;
@@ -271,8 +275,8 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const list = (await records.list()).sort((a, b) => String(b.events.at(-1)?.at ?? '').localeCompare(String(a.events.at(-1)?.at ?? '')));
     knownStores = [...new Set([...knownStores, ...list.map(r => r.store)])];
     if (!selectedStore && !active && storeField.value && !composingStore && document.activeElement === storeField) renderStores();
-    const finished = list.filter(r => r.finishedAt).length;
-    $('physicalExport').disabled = !finished;
+    savedCounts = list;
+    renderExport();
     $('physicalSaved').replaceChildren(...list.map(r => {
       const b = node('button', [r.store, r.waybill, r.finishedAt ? l('완료','Finished') : l('작업 중','In progress')].join(' · '));
       b.type = 'button';
@@ -374,8 +378,10 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
         }
         if (!await save(appendPhysicalEvents(active, [entry.event]))) break;
         queue.shift();
-        notice(entry.event.sku ? '' : l('목록에서 SKU를 확인해 주세요.', 'Confirm the SKU in the list.'));
-        audio.play(entry.event.sku ? 'accepted' : 'review');
+        const {sku,grade} = entry.event;
+        notice(!sku ? l('목록에서 SKU를 확인해 주세요.', 'Confirm the SKU in the list.')
+          : !grade ? l('기록했어요. 목록에서 제품 등급을 선택해 주세요.', 'Recorded. Choose a product grade in the list.') : '');
+        audio.play(sku ? 'accepted' : 'review');
       }
     } catch {
       audio.play('review');
@@ -388,7 +394,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   }
   $('physicalRetry').onclick = () => { void drain(); };
   function submitProduct(value,focusField) {
-    if (!active || active.finishedAt || !selectedGrade) return false;
+    if (!active || active.finishedAt) return false;
     const code=value.trim();
     if(!code || code.length>input.maxLength) return false;
     input.value = '';
@@ -442,19 +448,23 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if (active?.finishedAt && await save({ ...active, finishedAt: null })) { notice(''); render(); await renderHistory(); focusScan(); }
   }, { allowPending: true }); };
   $('physicalExport').onclick = () => { void run(async () => {
-    const saved = await records.list(), rows = physicalExportRows(saved);
-    if (!rows.length) { notice(l('완료된 검수가 없어요.', 'No finished counts.')); return; }
+    const store = selectedStore;
+    const saved = finishedForStore(await records.list(), store);
+    if (!dialog.open || selectedStore !== store || active) return;
+    const rows = physicalExportRows(saved);
+    if (!rows.length) { notice(l('이 매장의 완료된 검수가 없어요.', 'No finished counts for this store.')); return; }
     const { physicalReturnsWorkbook, returnOrderWorkbook } = await import('../../export/physical-returns-xlsx.js');
     const data = getState().data, layout = data.raw.returnOrderLayout, english = l('ko','en')==='en';
     const ordered = layout && ['sku','qty','returnReasonCode'].every(role=>Number.isInteger(layout.columns[role]));
     const blob = ordered ? returnOrderWorkbook(physicalReturnOrderLines(saved, Engine.getIndex(data)),layout,null,english)
       : physicalReturnsWorkbook(rows,english);
+    if (!dialog.open || selectedStore !== store || active) return;
     const url = window.URL.createObjectURL(blob);
     const a = node('a'); a.href = url; a.download = 'beam-return-counts-'+new Date().toISOString().slice(0,10)+'.xlsx';
     dialog.append(a); a.click(); a.remove(); window.setTimeout(() => window.URL.revokeObjectURL(url), 30000);
     notice(layout&&!ordered
       ? l('반품 사유 코드 열이 연결되지 않아 기본 검수 양식으로 내보냈어요.', 'Exported the count summary because the return reason code column is not mapped.')
-      : l('완료된 반송장 기록만 내보냈어요.', 'Exported finished counts only.'));
+      : l('선택한 매장의 완료 기록만 내보냈어요.', 'Exported finished counts for the selected store only.'));
   }); };
   screen.addEventListener('keydown',event=>{
     if(event.key!=='Escape'||event.isComposing||event.defaultPrevented||event.target.tagName==='SELECT'||document.querySelector('dialog[open]'))return;

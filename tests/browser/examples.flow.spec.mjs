@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { buffer } from 'node:stream/consumers';
-import { chooseOutboundCarton, enterScan, openCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { chooseOutboundCarton, enterScan, openCartons, returnsInspection, seedOtherPhysicalCounts, test } from './beam-fixture.mjs';
 
 const demoAsset = '**/features/examples/cry-later-assets.js?*';
 const demoButtonName = 'Cry Later 예제 체험';
@@ -125,6 +125,7 @@ test('Cry Later mapped return reason codes support the documented ASN-free grade
   await confirmProfileImport(page);
   await chooseReference(page, reference, new URL('../../src/features/examples/cry-later-demo.xlsx', import.meta.url).pathname);
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+  await seedOtherPhysicalCounts(page, 'Cry Later 홍대', 'CL-IM-06-02');
   await page.setViewportSize({width:390,height:720});
   await page.locator('#physicalReturnsLaunch').click();
   await page.locator('#physicalStore').fill('홍대');

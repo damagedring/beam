@@ -277,7 +277,7 @@ test('physical Returns scans the waybill after store selection without starting 
   await expect(setup).toBeHidden();
   const console=page.locator('#physicalActive');
   const productCamera=console.getByRole('button',{name:'카메라 스캔',exact:true});
-  await expect(productCamera).toBeHidden();
+  await expect(productCamera).toBeVisible();
   await console.locator('#physicalAddGrade').click();
   await console.locator('#physicalGrade').fill('A');
   await console.locator('#physicalGradeForm').getByRole('button',{name:'시트 추가'}).click();

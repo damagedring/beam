@@ -89,3 +89,17 @@ export async function chooseOutboundCarton(page, orderId, label) {
   await receipt.locator('.outbound-carton').filter({hasText:label}).click();
   await expect(page.locator('#cartonCurrent')).toHaveText(label);
 }
+
+export async function seedOtherPhysicalCounts(page, store, sku) {
+  await page.evaluate(async ({store,sku}) => {
+    const base = new URL(document.baseURI);
+    const {createPhysicalCountStore} = await import(new URL('features/returns/physical-count-store.js',base));
+    const {newPhysicalCount} = await import(new URL('features/returns/physical-count-model.js',base));
+    const records = createPhysicalCountStore(), at = '2026-04-20T02:30:00Z';
+    for (const [name,waybill,finishedAt] of [[store+' Annex','089991',at],[store,'089992',null]]) {
+      const record = newPhysicalCount(waybill,name);
+      if (!await records.save({...record,finishedAt,gradeSheets:[{code:'A',condition:'SELLABLE'}],
+        events:[{id:waybill,sku,grade:'A',code:sku,qty:99,at}]}, null)) throw Error('Could not seed physical return');
+    }
+  }, {store,sku});
+}
