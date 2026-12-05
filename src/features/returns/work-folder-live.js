@@ -2,6 +2,16 @@ import { pinInnerCartonReferences, validateInnerCartons } from './inner-carton-m
 import { selectReturnWork } from './work-management.js';
 
 import { referenceAfterRefresh } from './work-folder-reference.js';
+function retainExternalIds(before,event){
+  if(!before)return event;
+  const next={...event};
+  for(const key of ['observed','assigned']){
+    const field=key+'ExternalId';
+    if(!next[field]&&before[field]&&before[key+'Asn']===event[key+'Asn'])next[field]=before[field];
+  }
+  return next;
+}
+const scanFacts=({observedExternalId,assignedExternalId,...scan})=>scan;
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 
 export function refreshLinkedReturnWork(folder, current, selected) {
@@ -15,7 +25,9 @@ export function refreshLinkedReturnWork(folder, current, selected) {
   for(const batch of stored.batches){
     if(!selected.has(batch)||links.get(batch)?.mode!=='B2B'||!sources.has(batch))continue;
     const live=sources.get(batch);
-    if(!same(old.get(batch)??[],live.observations))next.set(batch,live);
+    const byId=new Map((old.get(batch)??[]).map(e=>[e.id,e]));
+    const observations=live.observations.map(event=>retainExternalIds(byId.get(event.id),event));
+    if(!same(old.get(batch)??[],observations))next.set(batch,{...live,observations});
   }
   if(!next.size)return null;
   const parts=stored.batches.map(batch=>{
@@ -25,7 +37,7 @@ export function refreshLinkedReturnWork(folder, current, selected) {
   const selection={...selectReturnWork(parts,stored.batches),...referenceAfterRefresh(stored,next),workLinks:stored.workLinks};
   const original=new Map(stored.observations.map(event=>[event.id,event]));
   const updated=new Map(selection.observations.map(event=>[event.id,event]));
-  const changed=id=>!same(original.get(id),updated.get(id));
+  const changed=id=>!updated.has(id)||!same(scanFacts(original.get(id)),scanFacts(updated.get(id)));
   const innerCartons=pinInnerCartonReferences(folder.innerCartons??[],stored.reference);
   if(innerCartons.some(carton=>carton.entries.some(({id})=>changed(id))))return {cartonConflict:true};
   validateInnerCartons(innerCartons,selection.observations);

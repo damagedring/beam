@@ -1,4 +1,5 @@
 import { eventCode, getIndex, masterInfo, units } from '../../domain/reconcile.js';
+import { externalOrderId } from './work-folder-reference.js';
 import { intakeItemType } from './intake-model.js';
 import { validateReturnsWorkSession } from './work-session-codec.js';
 
@@ -18,7 +19,7 @@ function observedOrigins(sheet) {
   return origins;
 }
 
-function extractPart(sheet, data, ix, savedAt) {
+function extractPart(sheet, data, ix, savedAt, external) {
   if (sheet.searchMode === 'b2c') return null;
   const batch = text(sheet.currentBatch), observations = [], origins = observedOrigins(sheet);
   const physicalRows = [...sheet.scans.map(e => [e, false]), ...(sheet.pending ?? []).map(e => [e, true])];
@@ -36,6 +37,8 @@ function extractPart(sheet, data, ix, savedAt) {
     observations.push({
       id:e.id, at:e.at, batch, code, sku, barcode:one(catalog.map(r=>r.barcode)), qty:units(e), pending,
       packaging, observedAsn:observed, assignedAsn:assigned, box:text(e.boxLabel),
+      ...(external(observed)?{observedExternalId:external(observed)}:{}),
+      ...(external(assigned)?{assignedExternalId:external(assigned)}:{}),
       store:one(order.map(r=>r.seller||r.company)) || text(sheet.storeSelection?.name || sheet.store),
       storeCode:one(order.map(r=>r.storeCode)),
       waybill:observed ? one(order.map(r=>r.returnTracking)) : '',
@@ -54,10 +57,15 @@ function extractPart(sheet, data, ix, savedAt) {
 export function savedReturnWork(state, validateSheets) {
   validateReturnsWorkSession(state, { preserveIndex:true });
   validateSheets(state);
-  const ix = getIndex(state.data);
+  const ix = getIndex(state.data), externalByReceipt=new Map();
+  const external=asn=>{
+    if(!asn)return '';
+    if(!externalByReceipt.has(asn))externalByReceipt.set(asn,externalOrderId(ix.rawByReceipt.get(asn)??[]));
+    return externalByReceipt.get(asn);
+  };
   const parts=[state,...(state.workSheets ?? [])].map(w=>{
     if (w!==state) validateReturnsWorkSession({...w,version:1,data:{raw:[],sku:[],loc:[]}},{preserveIndex:true});
-    return extractPart(w,state.data,ix,state.savedAt);
+    return extractPart(w,state.data,ix,state.savedAt,external);
   }).filter(Boolean);
   const scanned=new Set(parts.flatMap(part=>part.observations.map(event=>event.sku).filter(Boolean)));
   for(const part of parts)part.reference=part.asns.flatMap(asn=>

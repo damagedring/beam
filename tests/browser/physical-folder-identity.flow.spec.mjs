@@ -72,6 +72,7 @@ test('a finished split count files and exports without duplicating its selected 
   await source.uncheck();
   await create.click();
   await dlg.getByRole('button',{name:'합산 확인'}).click();
+  await dlg.getByRole('button',{name:'ASN 작성용 상세 검토'}).click();
   await expect(dlg.getByText('확정 수량 · 4 / 4 Units')).toBeVisible();
   await expect(dlg.getByText('SKU-1 · A · 3 Units')).toBeVisible();
   await expect(dlg.getByText('SKU-1 · D · 1 Units')).toBeVisible();

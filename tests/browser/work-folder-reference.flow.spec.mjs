@@ -54,6 +54,7 @@ test('moving older carton evidence preserves its comparison in a downloaded fold
   await expect(modal.getByRole('heading')).toHaveText('이동 대상 폴더');
   await check(/ASN-UNRELATED/).uncheck();
   await button('합산 확인').click();
+  await button('ASN 작성용 상세 검토').click();
   await expect(modal.getByText('확정 수량 · 14 / 14 Units')).toBeVisible();
   const download=page.waitForEvent('download');
   await button('XLSX 저장').click();

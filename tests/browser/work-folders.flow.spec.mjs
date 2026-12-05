@@ -46,6 +46,7 @@ test('mobile work folders import without replacing live work and persist distinc
   await all.click();
   await expect(all).toBeChecked();
   await dlg.getByRole('button',{name:'합산 확인'}).click();
+  await dlg.getByRole('button',{name:'ASN 작성용 상세 검토'}).click();
   await expect(dlg.getByRole('button',{name:'XLSX 저장'})).toBeDisabled();
   for(let i=0;i<2;i++){
     const form=dlg.locator('form').first();
@@ -88,6 +89,7 @@ test('mobile work folders import without replacing live work and persist distinc
   await folder.click();
   await dlg.getByRole('button',{name:/성수점 반품/}).click();
   await dlg.getByRole('button',{name:'합산 확인'}).click();
+  await dlg.getByRole('button',{name:'ASN 작성용 상세 검토'}).click();
   const pending=page.waitForEvent('download');
   await dlg.getByRole('button',{name:'XLSX 저장'}).click();
   const download=await pending;
@@ -100,8 +102,10 @@ test('mobile work folders import without replacing live work and persist distinc
   expect(xlsx).toContain('ASN-D');
 
   await dlg.locator('[data-folder-back]').click();
+  await dlg.locator('[data-folder-back]').click();
   await dlg.getByRole('checkbox',{name:/ASN-D/}).uncheck();
   await dlg.getByRole('button',{name:'합산 확인'}).click();
+  await dlg.getByRole('button',{name:'ASN 작성용 상세 검토'}).click();
   await expect(dlg.getByText('확정 수량 · 1 / 1 Units')).toBeVisible();
   const narrowed=page.waitForEvent('download');
   await dlg.getByRole('button',{name:'XLSX 저장'}).click();
@@ -110,6 +114,7 @@ test('mobile work folders import without replacing live work and persist distinc
   expect(subset).not.toContain('ASN-D');
   expect(subset).toMatch(/t="n"><v>1<\/v>/);
 
+  await dlg.locator('[data-folder-back]').click();
   await dlg.locator('[data-folder-back]').click();
   await dlg.locator('[data-folder-back]').click();
   await dlg.getByRole('button',{name:'＋ 새 작업폴더'}).click();
@@ -226,6 +231,7 @@ test('a linked folder exports new same-SKU scans and removes undone scans from X
   await page.locator('#beamHomeBack').click();await home.click();
   await dlg.getByRole('button',{name:/가상 작업/}).click();
   await dlg.getByRole('button',{name:'합산 확인'}).click();
+  await dlg.getByRole('button',{name:'ASN 작성용 상세 검토'}).click();
 
   async function confirmOne(){
     const form=dlg.locator('form').first();
@@ -248,6 +254,7 @@ test('a linked folder exports new same-SKU scans and removes undone scans from X
   await checkWorkbook(2);
   await dlg.screenshot({path:info.outputPath('latest-review-phone.png')});
   await dlg.locator('[data-folder-back]').click();
+  await dlg.locator('[data-folder-back]').click();
   await dlg.getByRole('button',{name:/작업 1/}).click();
   await dlg.getByRole('button',{name:/작업 열기/}).click();
   await page.locator('#undo').click();
@@ -255,8 +262,10 @@ test('a linked folder exports new same-SKU scans and removes undone scans from X
   await page.locator('#beamHomeBack').click();await home.click();
   await dlg.getByRole('button',{name:/가상 작업/}).click();
   await dlg.getByRole('button',{name:'합산 확인'}).click();
+  await dlg.getByRole('button',{name:'ASN 작성용 상세 검토'}).click();
   await expect(dlg.locator('form')).toHaveCount(0);
   await checkWorkbook(1);
+  await dlg.locator('[data-folder-back]').click();
   await dlg.locator('[data-folder-back]').click();
   await dlg.getByRole('button',{name:'기록 이동'}).click();
   await dlg.getByRole('checkbox',{name:/전체 선택/}).check();
@@ -271,8 +280,10 @@ test('a linked folder exports new same-SKU scans and removes undone scans from X
   await page.locator('#beamHomeBack').click();await home.click();
   await dlg.getByRole('button',{name:/가상 작업 이동/}).click();
   await dlg.getByRole('button',{name:'합산 확인'}).click();
+  await dlg.getByRole('button',{name:'ASN 작성용 상세 검토'}).click();
   await expect(dlg.getByText('확정 수량 · 0 / 0 Units')).toBeVisible();
   await expect(dlg.getByRole('button',{name:'XLSX 저장'})).toBeDisabled();
+  await dlg.locator('[data-folder-back]').click();
   await dlg.locator('[data-folder-back]').click();
   await expect(dlg.getByRole('button',{name:'합산 확인'})).toBeDisabled();
 });
@@ -296,11 +307,13 @@ test('moves only explicitly selected records between folders and through Unfiled
   await check(/ASN-B/).check();await check(/ASN-D/).check();
   await button('폴더 만들기').click();
   await button('합산 확인').click();
+  await button('ASN 작성용 상세 검토').click();
   const form=dlg.locator('form').first();
   await form.getByRole('textbox',{name:'내부 등급 코드'}).fill('A');
   await form.getByRole('combobox',{name:'실물 상태'}).selectOption('SELLABLE');
   await form.getByRole('button',{name:'이 기록 확인'}).click();
   await expect(dlg.getByText('확정 수량 · 1 / 2 Units')).toBeVisible();
+  await back();
   await back();
   await move(/ASN-B/);
   await dlg.screenshot({path:info.outputPath('move-destination.png')});
@@ -310,8 +323,10 @@ test('moves only explicitly selected records between folders and through Unfiled
   await expect(dlg.getByRole('heading')).toHaveText('확인한 반품');
   await expect(check(/ASN-D/)).toHaveCount(0);
   await button('합산 확인').click();
+  await button('ASN 작성용 상세 검토').click();
   await expect(dlg.getByText('확정 수량 · 1 / 1 Units')).toBeVisible();
   await expect(dlg.locator('form')).toHaveCount(0);
+  await back();
   await back();
   await move(/ASN-B/);
   await button(/미분류 작업/).click();
@@ -329,6 +344,7 @@ test('moves only explicitly selected records between folders and through Unfiled
   await expect(check(/ASN-B/)).toBeChecked();
   await expect(check(/ASN-D/)).toBeChecked();
   await button('합산 확인').click();
+  await button('ASN 작성용 상세 검토').click();
   await expect(dlg.getByText('확정 수량 · 1 / 2 Units')).toBeVisible();
   const state=await page.evaluate(async()=>{
     const {createReturnWorkStore}=await import(new URL('features/returns/work-management.js',document.baseURI));
@@ -346,4 +362,54 @@ test('moves only explicitly selected records between folders and through Unfiled
   expect(state.staleMove).toBe(false);
   expect(state.retainedBefore).toEqual(state.retainedAfter);
   expect(state.events).toEqual(['physical-B','physical-D']);
+});
+
+test('scan totals saves hundreds of unreviewed SKU rows without entries or losing scans',async({beam:page},info)=>{
+  const dlg=page.locator('#workFolderDialog');
+  const orderB='00000000000000001', orderD='00000000000000002';
+  const catalog=Array.from({length:301},(_,i)=>({sku:'DRAFT-SKU-'+i,barcode:'DRAFT-CODE-'+i}));
+  const raw=catalog.flatMap(item=>['B','D'].map(key=>({...backup.data.raw[key==='B'?0:1],
+    ...item,external:key==='B'?orderB:orderD})));
+  const entries=key=>catalog.map(({barcode},i)=>({id:key+'-'+i,barcode,kind:'barcode',at,
+    receipt:'ASN-'+key,batch:key,qty:1}));
+  const large={...backup,data:{...backup.data,raw,sku:catalog},scans:entries('B'),
+    pending:[{id:'B-unknown',barcode:'UNKNOWN-DRAFT',kind:'barcode',at,batch:'B',qty:1,holdOrigin:'ASN-B'}],
+    workSheets:[{...backup.workSheets[0],scans:entries('D')}]};
+  const button=name=>dlg.getByRole('button',{name,exact:true});
+  await page.locator('#beamWorkFolder').click();
+  await button('＋ 새 작업폴더').click();
+  await dlg.getByRole('textbox',{name:'폴더 이름',exact:true}).fill('다품목 작업');
+  await dlg.locator('input[type=file]').setInputFiles({name:'large.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(large))});
+  await dlg.getByRole('checkbox',{name:/ASN-B/}).check();
+  await dlg.getByRole('checkbox',{name:/ASN-D/}).check();
+  await button('폴더 만들기').click();
+  await button('합산 확인').click();
+  await expect(dlg.getByRole('listitem')).toHaveCount(2);
+  await expect(dlg.getByRole('listitem').nth(0)).toContainText(orderB);
+  await expect(dlg.getByRole('listitem').nth(1)).toContainText(orderD);
+  await expect(dlg.locator('input,form')).toHaveCount(0);
+  await expect(button('스캔 합산 XLSX 저장')).toBeVisible();
+  await dlg.screenshot({path:info.outputPath('draft-totals-phone.png')});
+  const pending=page.waitForEvent('download');
+  await button('스캔 합산 XLSX 저장').click();
+  const file=await pending;
+  expect(file.suggestedFilename()).toBe('Return-Scan-Totals.xlsx');
+  const bytes=[...await buffer(await file.createReadStream())];
+  const sheets=await page.evaluate(async bytes=>{
+    const {createWorkbookSource}=await import(new URL('import/workbook-source.js',document.baseURI));
+    const book=await createWorkbookSource(new File([new Uint8Array(bytes)],'draft.xlsx')).openRead({MetadataParser:DOMParser,language:'en'});
+    return Promise.all([1,2,3].map(async n=>{
+      const sheet=await book.xml('xl/worksheets/sheet'+n+'.xml');
+      return [...sheet.getElementsByTagNameNS('*','row')].map(row=>[...row.children].map(cell=>cell.textContent));
+    }));
+  },bytes);
+  const [totals,orders,evidence]=sheets;
+  expect(totals.slice(1).reduce((sum,row)=>sum+Number(row[7]),0)).toBe(603);
+  expect(totals.slice(1).find(row=>row[8]==='UNKNOWN-DRAFT')).toMatchObject({3:'',5:'',7:'1'});
+  expect(orders.slice(1)).toEqual([['1',orderB],['2',orderD]]);
+  expect(evidence).toHaveLength(604);
+  expect(evidence.slice(1).filter(row=>row[9]==='DRAFT-SKU-0')).toHaveLength(2);
+  await button('ASN 작성용 상세 검토').click();
+  await expect(dlg.locator('form')).toHaveCount(1);
+  await expect(button('XLSX 저장')).toBeDisabled();
 });

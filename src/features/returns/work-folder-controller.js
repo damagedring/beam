@@ -1,3 +1,5 @@
+import { getIndex } from '../../domain/reconcile.js';
+import { exportWorkFolderScans, summarizeWorkOrderIds } from './work-folder-scan-export.js';
 import { bindReceiptPaging } from '../../components/folder-reel/touch.js';
 import { readFinishedCounts } from './work-folder-sources.js';
 import { createReturnWorkReader } from './work-management-source.js';
@@ -364,20 +366,62 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     return await persist(update.draft,active.revision) ? 'updated' : 'blocked';
   }
   async function review() {
-    if(await refresh()!=='blocked')renderReview();
+    if(await refresh()!=='blocked')renderTotals();
   }
-  function renderReview() {
-    page(l('합산 확인','Review totals'),detail);
+  function selectedTotals() {
     const {selection:stored,decisions}=active, layout=getState().data.raw.returnOrderLayout;
     const selection=selectFolderSubset(stored,selectedBatches);
     const selectedById=new Map(selection.observations.map(event=>[event.id,event]));
     const innerCartons=pinInnerCartonReferences(active.innerCartons??[],stored.reference)
       .filter(carton=>carton.entries.some(e=>selectedById.has(e.id)));
     const splitCarton=innerCartons.some(carton=>carton.entries.some(e=>!selectedById.has(e.id)));
-    const readyLayout=layout&&['sku','qty','returnReasonCode'].every(role=>Number.isInteger(layout.columns[role]));
     const result=reviewReturnWork(selection,decisions,{requireStoreCode:Number.isInteger(layout?.columns?.storeCode)});
+    return {selection,decisions,layout,selectedById,innerCartons,splitCarton,result};
+  }
+  function renderTotals() {
+    page(l('합산 확인','Review totals'),detail);
+    const {selection,decisions,layout,innerCartons,splitCarton,result}=selectedTotals();
+    const scope=summarizeWorkOrderIds(selection,getIndex(getState().data).rawByReceipt);
+    const list=el('div','','work-folder-list');
+    list.setAttribute('role','list');
+    for(const {number,ids} of scope.works){
+      const item=el('div','','work-folder-row-copy work-folder-order');
+      item.setAttribute('role','listitem');
+      item.append(el('strong',l('작업 ','Work ')+number),
+        el('small',[...ids].sort().join(' · ')||l('외부 오더 식별자 없음','No external order ID')));
+      list.append(item);
+    }
+    body.append(el('p',l('외부 오더 식별자','External order IDs')),list);
+    if(splitCarton)body.append(el('p',l('같은 소박스에 속한 검수 기록을 모두 선택해야 저장할 수 있어요.','Select every record from the same inner carton to save.')));
+    const save=button(l('스캔 합산 XLSX 저장','Save scan totals XLSX'),()=>void run(async()=>{
+      const freshness=await refresh();
+      if(freshness!=='unchanged'){if(freshness==='updated')renderTotals();return;}
+      const stored=await repo.read(active.id);
+      if(stored?.revision!==active.revision){
+        error(l('다른 창에서 이 폴더를 변경했어요. 닫고 다시 열어 주세요.','This folder changed in another tab. Close and reopen it.'));return;
+      }
+      const blob=exportWorkFolderScans(selection,decisions,result,scope,innerCartons,layout,l('ko','en')==='en');
+      download('Return-Scan-Totals.xlsx',blob,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      status.textContent=l('XLSX 다운로드를 확인해 주세요.','Check your XLSX download.');
+    }),'work-folder-primary');
+    save.disabled=splitCarton||!selection.observations.length;
+    body.append(save,el('p',l('기록된 스캔을 저장해요. 미확인 SKU나 등급은 확정하지 않아요.','Saves recorded scans without confirming unknown SKUs or grades.')),
+      button(l('ASN 작성용 상세 검토','Review for ASN preparation'),()=>renderReview(),'work-folder-tertiary'));
+  }
+  function renderReview(offset=0) {
+    page(l('ASN 작성용 상세 검토','Review for ASN preparation'),renderTotals);
+    const {selection,decisions,layout,selectedById,innerCartons,splitCarton,result}=selectedTotals();
+    const readyLayout=layout&&['sku','qty','returnReasonCode'].every(role=>Number.isInteger(layout.columns[role]));
     body.append(el('p',l('확정 수량','Reviewed units')+' · '+result.included+' / '+result.observed+' Units'));
-    for(const pending of result.unresolved) {
+    const pendingCount=result.unresolved.length, position=Math.min(offset,Math.max(0,pendingCount-1));
+    if(pendingCount>1){
+      const nav=el('nav','','work-folder-nav');
+      const prev=button(l('‹ 이전','‹ Previous'),()=>renderReview(position-1));
+      const next=button(l('다음 ›','Next ›'),()=>renderReview(position+1));
+      prev.disabled=!position;next.disabled=position+1>=pendingCount;
+      nav.append(prev,el('small',(position+1)+' / '+pendingCount),next);body.append(nav);
+    }
+    for(const pending of result.unresolved.slice(position,position+1)) {
       const e=selectedById.get(pending.id);
       const form=el('form','','work-folder-review');
       const title=el('strong',[e.sku||e.code,e.store,e.qty+' Units'].filter(Boolean).join(' · '));
@@ -407,12 +451,15 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
         const updated=new Map(decisions);
         updated.set(e.id,{include:true,sku:sku.value.trim(),store:store.value.trim(),storeCode:storeCode.value.trim(),
           waybill:waybill.value.trim(),grades:[{qty:e.qty,code:grade,condition:condition.value}]});
-        if(await persist({...active,decisions:updated},active.revision))renderReview();
+        if(await persist({...active,decisions:updated},active.revision))renderReview(position);
       });};
       body.append(form);
     }
     if(result.lines.length){
-      const rows=el('ul','','work-folder-totals');rows.append(...result.lines.map(line=>el('li',[line.sku,line.returnReasonCode,line.qty+' Units'].join(' · '))));body.append(rows);
+      const rows=el('ul','','work-folder-totals');
+      for(const line of result.lines.slice(0,20))rows.append(el('li',[line.sku,line.returnReasonCode,line.qty+' Units'].join(' · ')));
+      body.append(rows);
+      if(result.lines.length>20)body.append(el('p',l('나머지 확인 항목은 XLSX에 포함돼요.','The remaining reviewed lines are included in the XLSX.')));
     }
     if(!readyLayout)body.append(el('p',l('기존과 같은 열 순서로 저장하려면 Return Orders가 있는 기준 데이터를 연결해 주세요.','Link reference data containing Return Orders to export in the original column order.')));
     if(splitCarton)body.append(el('p',l('같은 소박스에 속한 검수 기록을 모두 선택해야 저장할 수 있어요.','Select every record from the same inner carton to save.')));

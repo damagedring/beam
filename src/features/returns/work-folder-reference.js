@@ -84,3 +84,14 @@ export function selectFolderSubset(selection, selected) {
     workLinks:(selection.workLinks??[]).filter(([batch])=>selected.has(batch)),
     ...referenceFields(snapshots)};
 }
+
+export const workOrderFields=['observedExternalId','assignedExternalId'];
+
+export function externalOrderId(rows) {
+  const ids=new Set();
+  for(const row of rows){
+    const id=typeof row.external==='string'?row.external.trim():'';
+    if(id&&id.length<=1024&&!/[\u0000-\u001f]/u.test(id))ids.add(id);
+  }
+  return ids.size===1 ? [...ids][0] : '';
+}

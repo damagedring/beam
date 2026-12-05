@@ -57,6 +57,7 @@ html[data-theme=dark] #workFolderDialog .work-folder-primary {background:rgb(239
 #workFolderDialog .work-folder-nav {display:flex;justify-content:space-between;align-items:center;gap:9px;}
 #workFolderDialog .work-folder-review {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border-block-end:1px solid rgb(136 136 136 / 0.4);padding-block:12px;}
 #workFolderDialog .work-folder-review strong {grid-column:1/-1;overflow-wrap:anywhere;}
+#workFolderDialog .work-folder-order {padding-block:10px;border-block-end:1px solid color-mix(in srgb,currentColor 14%,transparent);overflow-wrap:anywhere;}
 #workFolderDialog .work-folder-totals {margin:0;padding-inline-start:20px;font-size:13px;}
 @media(prefers-reduced-transparency:reduce) { #workFolderDialog { --folder-glass:var(--surface-panel); } }
 @media(max-width:720px) {

@@ -74,9 +74,9 @@ export function physicalReturnsWorkbook(rows, english = false) {
   return workbook([{name:'Returns',header,rows,numeric:new Set([4])}]);
 }
 
-export function returnOrderWorkbook(lines, layout, trace, english=false, mix=[]) {
+function returnOrderSheet(lines, layout, english, name, draft=false) {
   const columns=layout?.columns,header=layout?.header;
-  if(!Array.isArray(header)||!columns||!['sku','qty','returnReasonCode'].every(k=>Number.isInteger(columns[k]))) {
+  if(!Array.isArray(header)||!columns||!(draft?['sku','qty']:['sku','qty','returnReasonCode']).every(k=>Number.isInteger(columns[k]))) {
     throw Error(english?'Connect a Return Orders template with SKU, quantity and return reason code.':'SKU·수량·반품 사유 내부 코드 열이 연결된 Return Orders 자료를 불러와 주세요.');
   }
   const allowed=['store','storeCode','waybill','sku','barcode','returnReason','returnReasonCode','expectedInventoryStatus','qty'];
@@ -87,8 +87,16 @@ export function returnOrderWorkbook(lines, layout, trace, english=false, mix=[])
     if(!Number.isInteger(i)||i<0||i>=header.length||!header[i]||byIndex.has(i))throw Error('Invalid Return Orders column mapping');
     byIndex.set(i,role);
   }
-  const sheet={name:'Return Orders',header,
-    rows:lines.map(line=>header.map((_,i)=>line[byIndex.get(i)]??'')),numeric:new Set([columns.qty])};
+  const rows=lines.map(line=>header.map((_,i)=>line[byIndex.get(i)]??''));
+  if(draft){
+    rows.forEach((row,i)=>row.push(lines[i].scannedCode??''));
+    return {name,header:[...header,english?'Scanned Code (unknown SKU)':'입력값 (SKU 미확인)'],rows,numeric:new Set([columns.qty])};
+  }
+  return {name,header,rows,numeric:new Set([columns.qty])};
+}
+
+export function returnOrderWorkbook(lines, layout, trace, english=false, mix=[]) {
+  const sheet=returnOrderSheet(lines,layout,english,'Return Orders');
   const sourceHeader=english?['Physical return waybill','Outer box','Work ID','Scan time','SKU','Return Reason Code','Actual Units','Original inspection ASN','Assigned ASN','Original ASN waybill']:
     ['실물 반송장번호','겉박스번호','작업 ID','스캔 시각','SKU','반품 사유 내부 코드','실물 수량','당시 검수 ASN','배정 ASN','기존 ASN 반송장번호'];
   const sheets=[sheet];
@@ -101,5 +109,23 @@ export function returnOrderWorkbook(lines, layout, trace, english=false, mix=[])
       '혼입 수량','혼입 SKU 등록 ASN (참고)'],
     rows:mix,numeric:new Set([4,5,7]),
   });
+  return workbook(sheets);
+}
+
+
+export function workFolderScanWorkbook({lines,layout,workRows,evidence,mix,english}) {
+  const name='Scan Totals - Draft';
+  const fallback={header:['Store','Store Code','Return Waybill','SKU','Barcode','Return Reason Code','Grading Status','Actual Quantity'],
+    columns:{seller:0,storeCode:1,returnTracking:2,sku:3,barcode:4,returnReasonCode:5,expectedInventoryStatus:6,qty:7}};
+  const sheets=[returnOrderSheet(lines,Number.isInteger(layout?.columns?.sku)&&Number.isInteger(layout?.columns?.qty)?layout:fallback,english,name,true),
+    {name:'Work Orders',header:english?['Work','External Order ID']:['작업','외부 오더 식별자'],rows:workRows,numeric:new Set([0])},
+    {name:'Scan Evidence',header:english?['Work','Observed External Order ID','Assigned External Order ID','Physical Return Waybill',
+      'Outer Box','Scan Time','Scan ID','Source Scan ID','Scanned Code','SKU','Actual Units','Review State','Original ASN','Assigned ASN','Original ASN Waybill']:
+      ['작업','당시 외부 오더 식별자','배정 외부 오더 식별자','실물 반송장번호','겉박스번호','스캔 시각','스캔 ID','원본 스캔 ID','입력값','SKU',
+        '실물 수량','확인 상태','당시 ASN','배정 ASN','기존 ASN 반송장번호'],rows:evidence,numeric:new Set([0,10])}];
+  if(mix.length)sheets.push({name:english?'Inner Carton Evidence':'소박스 기록',
+    header:english?['Work','Physical Return Waybill','Outer Box','Inner Carton','Marked SKU','Marked Quantity','Scan ID','Scanned Code','SKU','Actual Units','Record Status']:
+      ['작업','실물 반송장번호','겉박스번호','소박스 표기','표기 SKU','표기 수량','스캔 ID','입력값','SKU','실물 수량','기록 상태'],
+    rows:mix,numeric:new Set([0,5,9])});
   return workbook(sheets);
 }
