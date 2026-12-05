@@ -20,7 +20,7 @@ async function checkLayout(page, info, name) {
     expect(mark.x + mark.width).toBeLessThanOrEqual(toolbar.x);
     expect(Math.abs(mark.y + mark.height / 2 - toolbar.y - toolbar.height / 2)).toBeLessThan(1);
     await expect(page.locator('#workSidebarToggle')).toBeHidden();
-    await expect(page.locator('#beamSidebar')).toBeHidden();
+    await expect(page.locator('#workFolderDialog')).toBeHidden();
   }
   await page.screenshot({path: info.outputPath(`${name}.png`), fullPage: true});
 }
@@ -76,9 +76,10 @@ test('coarse-pointer global controls stay reachable in home, search and Returns 
   await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
   await page.locator('#fileMenuButton').tap();
   await page.locator('#workSidebarToggle').tap();
-  await expect(page.locator('#beamSidebar')).toBeVisible();
+  await expect(page.locator('#workFolderDialog h2')).toHaveText('미분류 작업');
+  await page.locator('#workFolderClose').tap();
   await page.locator('#beamHomeBack').tap();
-  await checkLayout(page, info, 'home-return-from-open-sidebar');
+  await checkLayout(page, info, 'home-return-from-unfiled-work');
   await page.reload();
   await expect(page.locator('#beamRecoverDraft')).toBeVisible();
   await checkLayout(page, info, 'home-recovery');

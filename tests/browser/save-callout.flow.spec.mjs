@@ -28,12 +28,12 @@ function measureWorkspace(page) {
   }));
 }
 
-test('UX-42 Dirty work stays out of the header and saves from the sidebar', async ({ beam: page }) => {
-  const sidebar = page.locator('#beamSidebar'), button = sidebar.locator('#beamSaveHint');
+test('UX-42 Dirty work stays out of the header and saves from unfiled work', async ({ beam: page }) => {
+  const folders = page.locator('#workFolderDialog'), button = folders.locator('#beamSaveHint');
   const toggle = page.locator('#workSidebarToggle');
   await expect(page.locator('body > header #beamSaveHint')).toHaveCount(0);
   await expect(toggle).toBeHidden();
-  await expect(sidebar).toBeHidden();
+  await expect(folders).toBeHidden();
   const scan = await openInspection(page);
   const before = await measureWorkspace(page);
   await enterScan(scan, '0012345678901');
@@ -50,16 +50,18 @@ test('UX-42 Dirty work stays out of the header and saves from the sidebar', asyn
   await button.press('Enter');
   await expectWorkDownload(await download);
   await expect(button).toBeHidden();
-  await expect(scan).toBeFocused();
+  await expect(folders.locator('h2')).toBeFocused();
+  await folders.getByRole('button',{name:'닫기',exact:true}).click();
+  await expect(page.locator('#fileMenuButton')).toBeFocused();
 });
 
-test.describe('narrow touch sidebar save', () => {
+test.describe('narrow touch unfiled work save', () => {
   test.use({ isMobile: true, hasTouch: true, userAgent: devices['iPhone 13'].userAgent, viewport: { width: 390, height: 760 } });
 
-  test('UX-42 Save is tappable inside the sidebar at narrow widths and clears on download', async ({ beam: page }) => {
+  test('UX-42 Save is tappable inside unfiled work at narrow widths and clears on download', async ({ beam: page }) => {
     const scan = await openInspection(page);
     await enterScan(scan, '0012345678901');
-    const sidebar = page.locator('#beamSidebar'), button = sidebar.locator('#beamSaveHint');
+    const folders = page.locator('#workFolderDialog'), button = folders.locator('#beamSaveHint');
     await expect(button).toBeHidden();
     await page.locator('#fileMenuButton').tap();
     await page.locator('#workSidebarToggle').tap();

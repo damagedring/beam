@@ -62,3 +62,5 @@ html[data-theme=dark] #workFolderDialog .work-folder-primary {background:rgb(239
 @media(max-width:720px) {
   #workFolderDialog {margin:auto auto max(12px,env(safe-area-inset-bottom));}
 }
+
+#workFolderDialog #beamSaveHint:not([hidden]){width:100%;min-height:44px}

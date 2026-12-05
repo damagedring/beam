@@ -32,8 +32,8 @@ export function createWorkFolderView({document,l,dialog}) {
   }
   function receipt(part) {
     const paper=el('article','','work-folder-paper');
-    paper.append(el('small','RETURN INSPECTION'),el('strong',part.stores.join(' · ') || l('매장 미기재','Store not recorded')));
-    for (const value of [part.waybills.join(' · '),part.asns.join(' · '),part.scanUnits+' Units']) if(value)paper.append(el('span',value));
+    paper.append(el('small','RETURN INSPECTION'),el('strong',part.link?.label || part.stores.join(' · ') || l('매장 미기재','Store not recorded')));
+    for (const value of [part.waybills.join(' · '),part.asns.join(' · '),part.scanUnits?part.scanUnits+' Units':part.link?.mode]) if(value)paper.append(el('span',value));
     return paper;
   }
   function folder(part,count) {

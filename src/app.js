@@ -5,7 +5,7 @@ import { createReturnsNavigation } from './features/returns/navigation-controlle
 import { createReturnsPeeks } from './features/returns/peeks.js';
 import { attachReturnsSelection } from './features/returns/selection.js';
 import { attachExampleWorkbook } from './app/example-workbook.js';
-import { attachWorkSidebar } from './app/work-sidebar.js';
+import { attachWorkList } from './app/work-list.js';
 import { attachReferencePanel, createReferenceDataApplier, dataDefinitions } from './app/reference-panel.js';
 import { createInspectionView } from './features/returns/inspection-view.js';
 import { attachReturnsRecovery } from './app/browser-recovery.js';
@@ -350,7 +350,6 @@ function draw(scanOnly=false){
  if(workbenchReady){
   beamSaveState();
   if(!navigation.isInspection())beamRender();
-  if(!scanOnly&&!$('beamSidebar').hidden)beamDrawJobs();
  }
 }
 function locationMarkup(r){if(state.availabilityEnabled!==true||!r)return '';const info=pickingLocationData(r);if(info.reason)return esc(tr(info.reason));return info.groups.map(({zone,locs})=>`<div class="loc-entry">${zone?`<span class="loc-zone"><span class="loc-zone-label">${esc(tr('구역'))}</span> ${esc(zone)}</span>`:''}${locs.map(full=>`<span class="loc-full">${esc(language==='en'?'Picking location':'피킹 위치')} ${esc(full)}</span>`).join('')}</div>`).join('')+(info.missingType?'<small>'+esc(language==='en'?'Some location types need verification':'일부 위치 유형 확인 필요')+'</small>':'');}
@@ -440,7 +439,6 @@ function checkedWorkJSONSize(value,limit){return checkWorkJSONSize(value,limit,l
 /* v1.10 work-only backup. Reference and customer commitments bind local content;
    they are not signatures, access controls, anonymization or proof of authorship. */
 const WorkDelta=createWorkDelta({getState:()=>state, isEnglish:()=>language==='en', workFields, Engine, MappingCore, ReferenceFingerprint, awaitReferenceFingerprint, checkedWorkJSONSize});
-attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download});
 $('save').onclick=async()=>{
  try{
   const work={...state,savedAt:new Date().toISOString()};WorkDelta.validateWorkSheets(work);checkedWorkJSONSize(work);download('반품검수-작업-'+date()+'.json',JSON.stringify(work,null,2),'application/json');setUI('saved','다운로드 요청됨',false,false);notice('작업파일 다운로드를 확인하세요.');
@@ -694,7 +692,7 @@ const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWork
  trackingMatches, uiIndex,
 });
 function beamView(search,animate=false){return returnsView(search,animate);}
-const returnsView=createReturnsView({$, navigation, returnIntake, beamRender, beamDrawJobs, window, matchMedia, focusBeamInput});
+const returnsView=createReturnsView({$, navigation, returnIntake, beamRender, window, matchMedia, focusBeamInput});
 
 const {beamKnownJobs,beamKnownAsns,beamNewSearch,beamInspectionEscape,enterInspection}=createReturnsNavigation({
  $, document, navigation, beam, beamL, beamResetSelection, beamView, getState:()=>state,
@@ -719,13 +717,13 @@ $('scanSound').checked=scanAudio.enabled();
 $('scanSound').onchange=()=>scanAudio.setEnabled($('scanSound').checked);
 $('beamConnect').onclick=()=>$('dataLauncher').click();
 $('beamStart').onclick=beamAdvance;
-const workSidebar=attachWorkSidebar({
- $,document,window,getStorage:()=>localStorage,getState:()=>state,isImportBusy:()=>dataImportBusy,isDirty:()=>dirty,
- beamKnownJobs,beamKnownAsns,workLabel,navigation,receiptDisplay,beamIcon,beamL,closeFileMenu,closeOrderInfo,
- beamNewSearch,beamView,switchWorkTab,switchOrderTab,notice,focusBeamInput,
+const workList=attachWorkList({
+ $,window,getState:()=>state,isImportBusy:()=>dataImportBusy,isDirty:()=>dirty,beamKnownJobs,beamKnownAsns,workLabel,
+ navigation,receiptDisplay,beamL,beamView,switchWorkTab,switchOrderTab,notice,focusBeamInput,
 });
-function beamDrawJobs(){workSidebar.drawJobs();}
-function beamSaveState(){workSidebar.updateSave();}
+attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download,workList,
+ beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
+function beamSaveState(){workList.updateSave();}
 workbenchReady=true;
 
 beamRender();beamShowHome(false);beamSaveState();

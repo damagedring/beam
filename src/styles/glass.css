@@ -28,29 +28,29 @@
  @media screen and (forced-colors:none) and (prefers-reduced-transparency:no-preference){
   html[data-theme=light]{--scroll-hi:#72727245;--scroll-lo:#7272722b;--scroll-over:#50505091;--scroll-press:#3d3d3dc0}
   html[data-theme=dark]{--scroll-hi:#fff4;--scroll-lo:#fff1;--scroll-over:#ffffff8c;--scroll-press:#ffffffb8}
-  body :is(dialog,#beamSidebar,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList){
+  body :is(dialog,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList){
    scrollbar-width:thin!important;scrollbar-color:var(--scroll-hi) transparent!important;
   }
-  body :is(dialog,#beamSidebar,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList):hover{
+  body :is(dialog,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList):hover{
    scrollbar-color:var(--scroll-over) transparent!important;
   }
   @supports selector(::-webkit-scrollbar){
-   body :is(dialog,#beamSidebar,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList),
-   body :is(dialog,#beamSidebar,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList):hover{
+   body :is(dialog,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList),
+   body :is(dialog,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList):hover{
     scrollbar-width:auto!important;scrollbar-color:auto!important;
    }
-   body :is(dialog,#beamSidebar,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList)::-webkit-scrollbar{width:12px;height:12px}
-   body :is(dialog,#beamSidebar,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList)::-webkit-scrollbar-track,
-   body :is(dialog,#beamSidebar,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList)::-webkit-scrollbar-corner{background:transparent}
-   body :is(dialog,#beamSidebar,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList)::-webkit-scrollbar-thumb{
+   body :is(dialog,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList)::-webkit-scrollbar{width:12px;height:12px}
+   body :is(dialog,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList)::-webkit-scrollbar-track,
+   body :is(dialog,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList)::-webkit-scrollbar-corner{background:transparent}
+   body :is(dialog,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList)::-webkit-scrollbar-thumb{
     border:4px solid transparent;border-radius:999px;
     background:linear-gradient(120deg,var(--scroll-hi),var(--scroll-lo)) padding-box;
     min-height:32px;min-width:32px;
    }
-   body :is(dialog,#beamSidebar,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList)::-webkit-scrollbar-thumb:hover{
+   body :is(dialog,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList)::-webkit-scrollbar-thumb:hover{
     background:var(--scroll-over) padding-box;
    }
-   body :is(dialog,#beamSidebar,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList)::-webkit-scrollbar-thumb:active{
+   body :is(dialog,#fileMenuPanel,#orderInfoPopover,#discrepancyPopover,#questPeek,#receiptList,#storeList,#activityHistoryViewport,#orderInfoList,#questPeekList)::-webkit-scrollbar-thumb:active{
     background:var(--scroll-press) padding-box;
    }
   }
@@ -109,7 +109,7 @@
    body button:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],[aria-current=true],[aria-current=page],[aria-expanded=true],.active,.selected):not(:disabled),
    body :is(button,input[type=button],input[type=submit]):not(:disabled):active{--satin-state:var(--satin-selected)}
 
-   body :is(dialog[open],#fileMenuPanel,#receiptList,#storeList,#beamSidebar,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){
+   body :is(dialog[open],#fileMenuPanel,#receiptList,#storeList,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){
     background:
      radial-gradient(ellipse 88% 60% at 24% 0%,var(--satin-spatial-light),transparent 80%),
      linear-gradient(180deg,transparent 43%,var(--satin-lowlight)),
@@ -125,7 +125,7 @@
    }
    body dialog[open]{--beam-pane-veil:color-mix(in srgb,var(--satin-veil) 91%,var(--surface-panel));--beam-pane-rim:inset 0 0 0 1px var(--satin-spatial-light),inset 0 1px 0 var(--satin-spatial-light)}
    /* Controls belong to the pane rather than creating another blur root. */
-   body :is(dialog[open],#fileMenuPanel,#beamSidebar,#receiptList,#storeList,#discrepancyPopover,#orderInfoPopover,#questPeek) button:not(.beam-receipt,#workSidebarToggle,.metric){
+   body :is(dialog[open],#fileMenuPanel,#receiptList,#storeList,#discrepancyPopover,#orderInfoPopover,#questPeek) button:not(.beam-receipt,#workSidebarToggle,.metric){
     -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
    }
    body #fileMenuPanel>button:not([hidden]){
@@ -145,7 +145,7 @@
        colours and keyboard focus treatments remain in the cascade. */
     html[data-theme] body :is(
      button:not(.beam-receipt,#workSidebarToggle,.metric,.beam-home-word,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect,#beamWorkFolder),input[type=button],input[type=submit],
-     #beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery,dialog[open],#fileMenuPanel,#receiptList,#storeList,#beamSidebar,
+     #beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery,dialog[open],#fileMenuPanel,#receiptList,#storeList,
      #discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty,
      #fileMenuPanel>button,dialog[open] :is(select,input:not([type]),input[type=text],input[type=search],input[type=number],textarea)
     ):not([hidden],:where(#fileMenuPanel)){
@@ -248,29 +248,6 @@
    #dataDialog .profile-document[aria-current="true"] {text-decoration:underline}
    #dataDialog .profile-shelf :is(.profile-document,.profile-shelf-arrow):focus-visible {outline:1px solid Highlight!important}
   }
- }
-}
-
-/* The work rail owns its material and flat list. Other glass controls retain their pills. */
-@layer beam-workrail {
- @media screen {
-  html[data-theme] body>header .beam-header-nav>button#workSidebarToggle{border-radius:8px!important}
-  html[data-theme] body #beamSidebar button{border-radius:8px!important}
- }
- @media screen and (forced-colors:none){
-  html[data-theme] body>#beamSidebar{background:var(--work-paper)!important;box-shadow:0 15px 36px #17151220!important}
-  html[data-theme] body>#beamSidebar::before{background:none!important}
-  @supports ((backdrop-filter:blur(24px)) or (-webkit-backdrop-filter:blur(24px))){
-   html[data-theme] body>#beamSidebar{background:var(--work-glass)!important;-webkit-backdrop-filter:blur(24px)!important;backdrop-filter:blur(24px)!important}
-  }
-  html[data-theme] body #beamSidebar button{
-   color:var(--work-ink)!important;background:transparent!important;border:0!important;box-shadow:none!important;
-   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
-  }
-  html[data-theme] body #beamSidebar button:hover{background:var(--work-hover)!important}
-  html[data-theme] body #beamSidebar button[aria-current=true]{background:var(--work-wash)!important}
-
-  @media(prefers-reduced-transparency:reduce){html[data-theme] body>#beamSidebar{background:var(--work-paper)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
  }
 }
 

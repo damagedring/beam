@@ -97,7 +97,7 @@ export function createReturnWorkStore(workspaceId, db=createIndexedRecoveryStore
         cursor.onsuccess=()=>{
           if(!cursor.result){finish(records);return;}
           const r=cursor.result.value;
-          if(valid(r,r?.id))records.push({id:r.id,name:r.name,revision:r.revision,updatedAt:r.updatedAt});
+          if(valid(r,r?.id))records.push({id:r.id,name:r.name,revision:r.revision,updatedAt:r.updatedAt,batches:r.selection.batches??[]});
           cursor.result.continue();
         };
       });

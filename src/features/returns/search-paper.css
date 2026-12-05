@@ -125,27 +125,6 @@
   #beamSearchStatus,#beamRailLabel{color:var(--beam-type)}
   .beam-wordmark-anchor{display:contents}
   body>header #saved{position:absolute!important;clip-path:inset(50%);inset:auto;width:1px;height:1px;overflow:hidden;margin:0;padding:0!important}
-  #beamSaveHint[hidden],#beamSidebar[hidden]{display:none!important}
-  body{--beam-rail-width:232px}
-  body[data-beam-rail-open="true"]{display:grid!important;grid-template-columns:var(--beam-rail-width) minmax(0,1fr);align-content:start}
-  body[data-beam-rail-open="true"]{grid-template-rows:auto}
-  body[data-beam-rail-open="true"]>#beamNoticeSlot{grid-area:1/1/2/-1}
-  body[data-beam-rail-open="true"]>header{grid-area:2/1/3/-1}
-  body[data-beam-rail-open="true"]>:is(#beamSearch,#sheetWorkspace){grid-area:3/2;min-width:0}
-  body[data-beam-rail-open="true"]>#beamSidebar{grid-area:3/1}
-  #beamSidebar{
-    align-self:start;position:sticky;top:0;z-index:4;width:auto;max-width:none;height:auto;
-    max-height:100dvh;min-height:calc(100svh - 62px);overflow:auto;overscroll-behavior:contain;
-    margin:0;padding:18px 14px;animation:none;border:0;border-inline-end:1px solid var(--beam-rule);
-    color:var(--beam-type);background:var(--beam-canvas);
-  }
-  .beam-drawer-head{margin-bottom:12px}.beam-drawer-head h2{font-size:19px;letter-spacing:-.04em}
-  #beamSidebarClose{min-width:34px;min-height:34px;padding:0!important;font-size:20px;line-height:1}
-  #beamNewWork{background:#D7FEFF!important;color:#234b50!important;border:0!important}
-  #beamJobs .beam-job button[aria-current="true"]{background:#D7FEFF!important;color:#234b50!important;border:0!important}
-  #beamJobs>p{margin:4px 2px;font-size:12px;color:var(--beam-muted)}
-  #beamJobs .beam-job button{min-width:0}
-  #beamSidebar:not([hidden])~#beamSearch .beam-stage{--beam-step:clamp(118px,12vw,182px)}
   .beam-inspect-identity{margin:0 0 10px;padding-inline:clamp(16px,2.1vw,32px)}
   .beam-inspect-identity #beamWorkName{padding:0;margin-bottom:0}
   .beam-inspect-identity #overviewTracking{margin:6px 0 0;gap:6px 10px;font-size:clamp(12px,1.5vw,15px);font-weight:630}
@@ -204,15 +183,6 @@
   #receiptBarcodeDialog .beam-ticket-code-plate{width:100%;min-width:max-content;aspect-ratio:78 / 34}
   #receiptBarcodeDialog .beam-ticket-code-plate svg{height:clamp(78px,15vw,128px)}
   #receiptBarcodeDialog .beam-ticket .beam-id{max-width:23ch;white-space:normal;overflow-wrap:anywhere}
-  @media(max-width:760px){
-    body{--beam-rail-width:auto}
-    body[data-beam-rail-open="true"]{grid-template-columns:minmax(0,1fr)}
-    body[data-beam-rail-open="true"]>#beamSidebar{grid-area:3/1;position:static;min-height:0;max-height:min(36svh,235px);padding:10px 12px;border-inline-end:0;border-bottom:1px solid var(--beam-rule)}
-    body[data-beam-rail-open="true"]>:is(#beamSearch,#sheetWorkspace){grid-area:4/1}
-    .beam-drawer-head{margin:0 0 6px}
-    #beamNewWork{width:auto;margin-bottom:4px}
-    #beamSidebar:not([hidden])~#beamSearch .beam-stage{--beam-step:clamp(120px,36vw,171px)}
-  }
   @media(max-width:385px){
     #beamSearch .beam-ticket{padding:12px}
     #beamSearch[data-has-receipts="true"] .beam-stage::after{inset-inline:0}
@@ -235,7 +205,7 @@
   html[data-theme] .quest-item[data-phase="complete"] :is(.quest-name,.quest-symbol,.quest-count small){color:var(--complete-ink)}
 }
 @media (prefers-reduced-transparency:reduce){#beamSearch .beam-stage::after,html[data-theme] body dialog[open],.beam-empty{backdrop-filter:none!important}html[data-theme] body dialog[open]{background:var(--beam-paper)!important}}
-@media print{#beamSidebar,.beam-inspect-identity{display:none!important}body[data-beam-rail-open="true"]{display:block!important}}
+@media print{.beam-inspect-identity{display:none!important}}
 @media screen {
   #receiptBarcodeDialog{inset:0;margin:auto;height:max-content}
   #receiptBarcodeDialog .barcode-dialog-head,#receiptBarcodeTicket{flex:0 0 auto}

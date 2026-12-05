@@ -38,7 +38,7 @@
    body :is(button,input[type=button],input[type=submit]):not(:disabled):hover{--glass-rest:var(--glass-hover)}
    body :is(button,input[type=button],input[type=submit]):not(:disabled):active{--glass-rest:var(--glass-selected)}
 
-   body :is(dialog[open]:not(#workFolderDialog),#fileMenuPanel,#receiptList,#storeList,#beamSidebar,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){
+   body :is(dialog[open]:not(#workFolderDialog),#fileMenuPanel,#receiptList,#storeList,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){
     background:var(--glass-pane)!important;
     color:var(--glass-ink)!important;
     -webkit-backdrop-filter:var(--glass-lens)!important;
@@ -122,7 +122,7 @@
    --control-frost:var(--frost-selected);
    box-shadow:inset 0 1px 4px var(--frost-depth),inset 0 0 0 1px var(--frost-control-edge)!important;
   }
-  body button:is(.order-switch-tab,.receipt-option,.store-option,.beam-job-btn):is([aria-selected=true],[aria-current=true],[aria-current=page]){
+  body button:is(.order-switch-tab,.receipt-option,.store-option):is([aria-selected=true],[aria-current=true],[aria-current=page]){
    --control-frost:var(--frost-selected);
   }
   body button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen):not(:disabled):active{--control-frost:var(--frost-selected)}
@@ -142,7 +142,7 @@
   /* Fallback material keeps the scrim and leaves strong diffusion to the pane.
      The satin layer adds a lighter scene blur when supported. */
   body dialog::backdrop{background:var(--frost-scrim)!important;backdrop-filter:none!important}
-  body :is(dialog[open]:not(#workFolderDialog),#fileMenuPanel,#receiptList,#storeList,#beamSidebar,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){
+  body :is(dialog[open]:not(#workFolderDialog),#fileMenuPanel,#receiptList,#storeList,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){
    color:var(--frost-ink)!important;
    background:var(--frost-surface-grain) var(--frost-pane)!important;
    -webkit-backdrop-filter:blur(38px) saturate(.76)!important;
@@ -163,7 +163,6 @@
   body button:is(.primary,#beamStart,#beamConnect,#confirmInspection,#confirmDifferenceAccept,#print,#openWorkbook):hover:not(:disabled){
    --control-frost:color-mix(in srgb,var(--frost-primary) 80%,var(--frost-ink) 8%);
   }
-  body #beamSidebar::before{background:none!important}
   body dialog[open] :is(.mapping-controls,.workbook-import,.data-groups>section,.report-actions){
    background-color:transparent!important;
   }
@@ -174,7 +173,7 @@
   }
   @media(prefers-reduced-transparency:reduce){
    html[data-theme]{--frost-pane:var(--frost-solid);--frost-control:var(--frost-solid);--frost-primary:var(--frost-solid-selected);--frost-hover:var(--frost-solid-selected);--frost-selected:var(--frost-solid-selected);--frost-surface-grain:none}
-   body :is(button,input,dialog[open],#fileMenuPanel,#receiptList,#beamSidebar,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){backdrop-filter:none!important}
+   body :is(button,input,dialog[open],#fileMenuPanel,#receiptList,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){backdrop-filter:none!important}
   }
  }
 }

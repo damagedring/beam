@@ -60,7 +60,7 @@
  #sheetWorkspace #orderWorkspace #activeOrderSheet .receipt-entry{background:transparent!important}
  #sheetWorkspace #orderWorkspace #activeOrderSheet.is-order-active{border-color:var(--beam-focus)!important}
  #sheetWorkspace #orderWorkspace .order-sheet{overflow:hidden}
- #beamSidebar,#dataDialog,#confirmDifferenceDialog,#asnShareDialog{background:var(--beam-paper);color:var(--beam-type)}
+ #dataDialog,#confirmDifferenceDialog,#asnShareDialog{background:var(--beam-paper);color:var(--beam-type)}
  #dataDialog,#confirmDifferenceDialog,#asnShareDialog{border-radius:var(--beam-radius-paper)}
  @media(min-width:761px){
   #beamSearch:has(#beamNarrow:not([hidden])) .beam-find{width:min(100%,536px);grid-template-columns:minmax(0,350px) minmax(0,174px)}
@@ -111,7 +111,7 @@
  }
  html[data-theme="dark"] #sheetWorkspace #orderWorkspace #activeOrderSheet.is-order-active{background:#303030!important}
  html[data-theme="dark"] #beamSearch[data-rail="true"] .beam-stage::before{opacity:.72}
- html[data-theme="dark"] :is(#beamSidebar,#dataDialog,#confirmDifferenceDialog,#asnShareDialog,#receiptBarcodeDialog,#activityDialog,#helpDialog){
+ html[data-theme="dark"] :is(#dataDialog,#confirmDifferenceDialog,#asnShareDialog,#receiptBarcodeDialog,#activityDialog,#helpDialog){
   background:var(--beam-paper);color:var(--beam-type);border-color:transparent;
  }
 

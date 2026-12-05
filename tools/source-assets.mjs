@@ -25,7 +25,6 @@ export const workspaceStyles = Object.freeze([
   'features/returns/inspection-controls.css',
   'features/returns/receipt-navigation.css',
   'styles/surface-palette.css',
-  'styles/work-sidebar.css',
   'components/folder-reel/material.css',
   'styles/role-icons.css',
   'components/folder-reel/expanded-paper.css',

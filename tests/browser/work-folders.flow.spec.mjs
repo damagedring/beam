@@ -131,3 +131,68 @@ test('mobile work folders import without replacing live work and persist distinc
   await expect(all).toHaveAccessibleName(/전체 선택 2 \/ 2건/);
   await expect(first).toBeChecked();
 });
+
+test('home folders file the work list without replacing live batches or losing the ASN entry',async({beam:page},info)=>{
+  const dlg=page.locator('#workFolderDialog'), shortcut=page.locator('#workSidebarToggle');
+  const data={...backup, workSheets:[...backup.workSheets,{workNumber:3,currentBatch:'E',searchMode:'b2b',
+    receipt:'ASN-E',scans:[],pending:[],audit:[]},{workNumber:4,currentBatch:'C',searchMode:'b2c',receipt:'CUSTOMER-C',
+    scans:scans('physical-C','C','CUSTOMER-C'),pending:[],audit:[]}],data:{...backup.data,raw:[
+    ...backup.data.raw.map(row=>({...row,returnChannel:'b2b'})),{receipt:'ASN-E',returnChannel:'b2b',seller:'Empty yet',barcode:'0001',sku:'SKU-A',qty:2},
+    {receipt:'CUSTOMER-C',returnChannel:'b2c',barcode:'0001',sku:'SKU-A',qty:2},
+  ]}};
+  await page.locator('#backup').setInputFiles({name:'work-list.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+  await expect(page.locator('#sheetWorkspace')).toBeVisible();
+  await page.locator('#fileMenuButton').click();
+  await shortcut.click();
+  await expect(dlg.getByRole('heading')).toHaveText('미분류 작업');
+  await expect(dlg.getByRole('checkbox')).toHaveCount(4);
+  await dlg.getByRole('textbox',{name:'작업 이름 · ASN 검색'}).fill('ASN-D');
+  await expect(dlg.getByRole('checkbox')).toHaveCount(1);
+  await dlg.getByRole('button',{name:/작업 2/}).click();
+  await dlg.getByRole('button',{name:/ASN-D/}).click();
+  await expect(dlg).toBeHidden();
+  await expect(page.getByRole('main',{name:'선택 오더 검수: ASN-D'})).toBeVisible();
+  await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*8/);
+  await page.locator('#beamHomeBack').click();
+
+  const home=page.locator('#beamWorkFolder');
+  await home.click();
+  await dlg.getByRole('button',{name:/미분류 작업 4/}).click();
+  await expect(dlg.getByRole('checkbox')).toHaveCount(4);
+  await dlg.screenshot({path:info.outputPath('unfiled-phone.png')});
+  await dlg.getByRole('checkbox',{name:/작업 1/}).check();
+  await dlg.getByRole('checkbox',{name:/작업 3/}).check();
+  await dlg.getByRole('checkbox',{name:/작업 4/}).check();
+  await dlg.getByRole('button',{name:'폴더에 담기'}).click();
+  await dlg.getByRole('button',{name:'＋ 새 작업폴더'}).click();
+  await dlg.getByRole('textbox',{name:'폴더 이름',exact:true}).fill('분류한 반품');
+  await expect(dlg.getByRole('checkbox',{name:/작업 1/})).toBeChecked();
+  await expect(dlg.getByRole('checkbox',{name:/작업 3/})).toBeChecked();
+  await dlg.getByRole('button',{name:'폴더 만들기'}).click();
+  await expect(dlg.getByRole('heading')).toHaveText('분류한 반품');
+  await expect(dlg.getByRole('checkbox',{name:/작업 1/})).toBeChecked();
+  await expect(dlg.getByRole('checkbox',{name:/작업 3/})).toBeChecked();
+  const all=dlg.getByRole('checkbox',{name:/전체 선택/});
+  await all.uncheck();
+  await dlg.getByRole('checkbox',{name:/작업 4/}).check();
+  await expect(dlg.getByRole('button',{name:'합산 확인'})).toBeDisabled();
+  await all.click();
+  await dlg.locator('[data-folder-back]').click();
+  await dlg.getByRole('button',{name:/미분류 작업 1/}).click();
+  await expect(dlg.getByRole('checkbox',{name:/작업 2/})).toBeVisible();
+  await expect(dlg.getByRole('checkbox',{name:/작업 1|작업 3/})).toHaveCount(0);
+  await dlg.getByRole('checkbox',{name:/작업 2/}).check();
+  await dlg.getByRole('button',{name:'폴더에 담기'}).click();
+  await dlg.getByRole('button',{name:/분류한 반품/}).click();
+  await dlg.getByRole('button',{name:'기록 담기'}).click();
+  await expect(dlg.getByRole('checkbox',{name:/작업 2/})).toBeChecked();
+  await dlg.getByRole('button',{name:/작업 1/}).click();
+  await dlg.getByRole('button',{name:/ASN-B/}).click();
+  await expect(dlg).toBeHidden();
+  await expect(page.getByRole('main',{name:'선택 오더 검수: ASN-B'})).toBeVisible();
+  await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*8/);
+  await page.locator('#beamHomeBack').click();
+  await home.click();
+  await dlg.getByRole('button',{name:/미분류 작업 0/}).click();
+  await expect(dlg.getByText('미분류 작업이 없어요.')).toBeVisible();
+});
