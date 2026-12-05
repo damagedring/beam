@@ -155,10 +155,12 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     void renderHistory().catch(()=>notice(l('저장된 기록을 열지 못했어요.','Could not load saved work.')));
   }
   function render() {
-    $('physicalStoreGate').hidden = !!active || !!selectedStore;
-    $('physicalWaybillGate').hidden = !!active || !selectedStore;
+    const waybillStep = !active && !!selectedStore;
+    $('physicalStoreGate').hidden = !!active || waybillStep;
+    $('physicalWaybillGate').hidden = !waybillStep;
     $('physicalSelectedStore').textContent = selectedStore;
-    $('physicalHistory').hidden = $('physicalExport').hidden = !!active;
+    $('physicalHistory').hidden = $('physicalExport').hidden = !waybillStep;
+    if (!waybillStep) $('physicalHistory').open = false;
     const statusArea = $(active ? 'physicalDockStatus' : 'physicalGateStatus');
     if ($('physicalNotice').parentNode !== statusArea) statusArea.append($('physicalRetry'), $('physicalNotice'));
     if (!active) return;

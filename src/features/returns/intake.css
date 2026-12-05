@@ -54,7 +54,7 @@
  #physicalActive :is(#physicalRecent li,.physical-row){padding:7px 0;border-block-end:1px solid var(--term-rule);border-block-start:0;overflow-wrap:anywhere;font:500 12px/1.45 var(--font-terminal)}
  #physicalActive .physical-ledger label:has(input[type=number]){flex:0 1 94px}
  #physicalActive .physical-dock-zone{--scan-dock-background:transparent;--scan-dock-shadow:none}
- #physicalDockStatus #physicalNotice:empty{display:none}
+ :is(#physicalDockStatus,#physicalGateStatus) #physicalNotice:empty{display:none}
  #physicalDockStatus #physicalNotice{margin:0;padding:4px 10px 0;min-height:0}
  #physicalActive #physicalScanForm:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:5px;width:min(570px,100%);margin:4px auto 0;padding:5px;box-sizing:border-box;border-radius:var(--beam-radius-pill);background:var(--console-blend);box-shadow:0 4px 16px var(--console-cast)}
  #physicalScanForm :is(input,button){border-radius:var(--beam-radius-pill);font-family:var(--font-terminal)}

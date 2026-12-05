@@ -136,11 +136,11 @@
  <button id="physicalRetry" type="button" data-ko="기록 다시 시도" data-en="Retry saving" hidden>기록 다시 시도</button>
  <p id="physicalNotice" role="status" aria-live="polite"></p>
  </div>
- <details id="physicalHistory">
+ <details id="physicalHistory" hidden>
   <summary data-ko="저장된 반송장" data-en="Saved waybills">저장된 반송장</summary>
   <div id="physicalSaved"></div>
  </details>
- <button id="physicalExport" class="primary" type="button" data-ko="ASN 작성용 XLSX" data-en="Download ASN workbook">ASN 작성용 XLSX</button>
+ <button id="physicalExport" class="primary" hidden type="button" data-ko="ASN 작성용 XLSX" data-en="Download ASN workbook">ASN 작성용 XLSX</button>
 </dialog>
 <main id="physicalActive" class="inspection-console" aria-labelledby="physicalStoreName" hidden inert>
   <div class="physical-scroll">
