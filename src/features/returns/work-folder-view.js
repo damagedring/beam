@@ -14,6 +14,14 @@ export function createWorkFolderView({document,l,dialog}) {
   function button(label,action,cls='') {
     const b=el('button',label,cls); b.type='button'; b.onclick=action; return b;
   }
+  function moveRecordsButton(action) {
+    const label=l('기록 이동','Move records');
+    const control=button('',action,'work-folder-tertiary work-folder-move');
+    control.setAttribute('aria-label',label);
+    control.title=label;
+    control.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11V7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1"/><path d="M2 14h12m-3-3 3 3-3 3"/></svg>';
+    return control;
+  }
   function page(label,goBack) {
     title.textContent=label; back.hidden=!goBack; back.onclick=goBack ?? null;
     back.setAttribute('aria-label',l('뒤로','Back')); close.setAttribute('aria-label',l('닫기','Close'));
@@ -43,5 +51,5 @@ export function createWorkFolderView({document,l,dialog}) {
     n.querySelector('.beam-file-paper').append(receipt(part)); return n;
   }
   const folderRow=(name,sub,action)=>row(name,sub,action,true);
-  return {body,el,input,row,folderRow,button,page,receipt,folder,status};
+  return {body,el,input,row,folderRow,button,moveRecordsButton,page,receipt,folder,status};
 }

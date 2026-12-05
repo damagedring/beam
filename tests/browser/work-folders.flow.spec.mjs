@@ -296,7 +296,13 @@ test('moves only explicitly selected records between folders and through Unfiled
   const check=name=>dlg.getByRole('checkbox',{name});
   const back=()=>dlg.locator('[data-folder-back]').click();
   const move=async label=>{
-    await button('기록 이동').click();
+    const control=button('기록 이동');
+    await expect(control).toHaveText('');
+    await expect(control.locator('svg[aria-hidden=true]')).toBeVisible();
+    const bounds=await control.boundingBox();
+    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    await control.tap();
     await expect(button('옮길 곳 선택')).toBeDisabled();
     await check(label).check();
     await button('옮길 곳 선택').click();

@@ -17,7 +17,7 @@ const normalizeCode=value=>/^[\p{L}\p{N}_.-]{1,40}$/u.test(value.trim()) ? value
 export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,beforeShortcut,newWork,physicalWorkspace=()=>workspaceId}) {
   const dialog=$('workFolderDialog'), launcher=$('beamWorkFolder');
   const view=createWorkFolderView({document,l,dialog});
-  const {body,el,input,row,button,page:showPage,folder,receipt,folderRow,status}=view;
+  const {body,el,input,row,button,moveRecordsButton,page:showPage,folder,receipt,folderRow,status}=view;
   const saveArea=$('workFolderSaveArea');
   function page(title,back,unfiled=false){saveArea.hidden=!unfiled;showPage(title,back);}
   let returnFocus=launcher, afterClose=null;
@@ -274,7 +274,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     if(moving){body.append(move);sync();return;}
     const actions=el('div','','work-folder-nav');
     if(!fromInbox)actions.append(button(l('＋ 기록 추가','＋ Add records'),()=>picker(false),'work-folder-tertiary'));
-    if(records.length)actions.append(button(l('기록 이동','Move records'),()=>showDetails(true,new Set()),'work-folder-tertiary'));
+    if(records.length)actions.append(moveRecordsButton(()=>showDetails(true,new Set())));
     if(actions.children.length)body.append(actions);
     body.append(hint,confirm);
     sync();
