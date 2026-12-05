@@ -29,7 +29,7 @@ export function summarizeWorkOrderIds(selection, byReceipt) {
 
 // The export reads the connected product master. Do not change the saved scan
 // or override a manually reviewed SKU (including graded physical records).
-export function projectDraftCatalog(selection, decisions, {skuByBarcode,skuBySku,catalogBarcodes}) {
+export function projectDraftCatalog(selection, decisions, {sku:catalog,skuByBarcode,skuBySku,catalogBarcodes}) {
   const matchByCode=new Map();
   function match(code) {
     const hits=skuByBarcode.get(code)??[], candidates=new Set(hits.map(row=>row.sku).filter(Boolean));
@@ -44,7 +44,8 @@ export function projectDraftCatalog(selection, decisions, {skuByBarcode,skuBySku
     if(decisions.get(scan.id)?.sku||scan.physicalGrade&&scan.sku)return scan;
     if(!matchByCode.has(scan.code))matchByCode.set(scan.code,match(scan.code));
     const identity=matchByCode.get(scan.code);
-    return identity ? {...scan,...identity} : scan;
+    // With a master connected, an old SKU is evidence, not a current match.
+    return identity ? {...scan,...identity} : catalog.length ? {...scan,sku:''} : scan;
   })};
 }
 

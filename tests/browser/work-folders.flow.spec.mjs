@@ -442,7 +442,7 @@ test('draft totals use the connected master and retain the operator-mapped Retur
     ...scans(id,'B','ASN-B')[0],barcode:i===2?'UNKNOWN-MASTER':rawCode,qty:i===0?2:1,
   }));
   const doc={...backup,workSheets:[],scans:[prior,repeat,unresolved],data:{raw:[
-    {...backup.data.raw[0],barcode:rawCode,sku:'ARCHIVED-SKU'},],sku:[],loc:[]}};
+    {...backup.data.raw[0],barcode:rawCode,sku:'ARCHIVED-SKU'}, {...backup.data.raw[0],barcode:'UNKNOWN-MASTER',sku:'UNMATCHED-OLD-SKU'}],sku:[],loc:[]}};
   await dlg.locator('input[type=file]').setInputFiles({name:'before-master.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});
   await dlg.getByRole('checkbox',{name:/ASN-B/}).check();
   await button('폴더 만들기').click();
@@ -466,7 +466,7 @@ test('draft totals use the connected master and retain the operator-mapped Retur
   expect(totals[0]).toEqual(['Annex units','Annex shop','Annex key','Annex code','Annex title','Annex barcode','Annex waybill']);
   expect(totals.slice(1).map(row=>[row[0],row[3],row[5]])).toEqual([['3',masterSku,rawCode],['1','','']]);
   expect(evidence.slice(1).map(row=>[row[8],row[9],row[10],row[15]])).toEqual([
-    [rawCode,masterSku,'2','ARCHIVED-SKU'],[rawCode,masterSku,'1','ARCHIVED-SKU'],['UNKNOWN-MASTER','','1',''],
+    [rawCode,masterSku,'2','ARCHIVED-SKU'],[rawCode,masterSku,'1','ARCHIVED-SKU'],['UNKNOWN-MASTER','','1','UNMATCHED-OLD-SKU'],
   ]);
-  expect(skusAfter).toEqual(['ARCHIVED-SKU','ARCHIVED-SKU','']);
+  expect(skusAfter).toEqual(['ARCHIVED-SKU','ARCHIVED-SKU','UNMATCHED-OLD-SKU']);
 });
