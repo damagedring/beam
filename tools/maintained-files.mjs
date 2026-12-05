@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-export const maxPhysicalLines = 799;
+import { physicalLineCount } from './size-review.mjs';
 
 const licensedInputs = new Set([
   'src/assets/OFL-Geist.txt',
@@ -18,21 +18,7 @@ const binaryInputs = [
   [/^tests\/browser\/snapshots\/(?:darwin-arm64|linux-x64)\/appearance\.visual\.spec\.mjs\/[\w-]+\.png$/, '\x89PNG\r\n\x1a\n'],
 ];
 
-export function physicalLineCount(text) {
-  if (text.length === 0) return 0;
-  const newlineCount = (text.match(/\r\n|\n|\r/g) ?? []).length;
-  return newlineCount + Number(!/[\r\n]$/.test(text));
-}
-
-export function checkPhysicalSize(path, text) {
-  const lines = physicalLineCount(text);
-  if (lines > maxPhysicalLines) {
-    throw Error(`${path}: ${lines} physical lines exceed the maximum of ${maxPhysicalLines}`);
-  }
-  return lines;
-}
-
-export async function maintainedFiles(root, { enforce = false } = {}) {
+export async function maintainedFiles(root) {
   const names = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
     cwd: root, encoding: 'utf8',
   }).split('\0').filter(Boolean);
@@ -63,7 +49,7 @@ export async function maintainedFiles(root, { enforce = false } = {}) {
     }
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     if (text.includes('\0')) throw Error(`${name}: add the binary input to the inventory`);
-    inventory.push({ name, lines: enforce ? checkPhysicalSize(name, text) : physicalLineCount(text) });
+    inventory.push({ name, lines: physicalLineCount(text) });
   }
   return inventory;
 }

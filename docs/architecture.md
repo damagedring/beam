@@ -46,3 +46,9 @@ Only the captured provider, account, destination and consent generation can send
 `npm run test:perf` exercises the same 60,000-row synthetic fixtures for Returns and Outbound. It checks identity and quantity at every scan, times synchronous submission separately from a rendering opportunity and records long tasks, retained heap, DOM counters and receipt navigation. The scan thresholds leave room for browser scheduling and cold startup while checking each 200-input window. Two animation callbacks allow a rendering opportunity. Physical display and scanner latency require device measurement.
 
 The history case exercises one append through the bounded OneDrive reader at 100, 10,000 and 30,000 entries. It checks one media read, the conditional write, exact append order and unchanged existing content. The 30,000-entry case includes parsing and re-encoding roughly 8.7 MB and uses a 350 ms local processing budget. Provider and network latency have separate lifetimes. One replacement represents one confirmed event in the current transport.
+
+## Reviewing module size
+
+Aim for about 200 lines per cohesive implementation module. Above 300, check cohesion; at 500, record responsibilities and extraction options in the work review; at 800, retain only a documented, reviewer-approved exception with the owner, rationale, alternatives, risks and next review trigger. Review tests, CSS, markup, translations and schemas by type rather than counting them like imperative logic. Keep generated and vendored files in a separate integrity inventory. Do not compress code or split one responsibility merely to change a number.
+
+Maintenance reports bands and changed-file deltas without failing on line count alone. Dependency, build, integrity, type, behavior and reviewed visual checks still apply.

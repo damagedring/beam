@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkPhysicalSize, physicalLineCount } from '../tools/maintained-files.mjs';
+import { physicalLineCount, sizeBand } from '../tools/size-review.mjs';
 import { validateModuleGraph } from '../tools/module-graph.mjs';
 
-test('check counts blank and final unterminated lines and rejects the 800-line boundary', () => {
+test('line counts inform owner review but never reject a file by size alone', () => {
   assert.equal(physicalLineCount(''), 0);
   assert.equal(physicalLineCount('// comment\r\n\r\nbody'), 3);
-  const file = '// line\n'.repeat(798) + '// final line';
-  assert.equal(checkPhysicalSize('sample.js', file), 799);
-  assert.throws(() => checkPhysicalSize('sample.js', file + '\n\n'), /800 physical lines/);
-  assert.throws(() => checkPhysicalSize('sample.js', file + '\nlast'), /800 physical lines/);
+  assert.equal(sizeBand(200, 'sample.js'), 'target');
+  assert.equal(sizeBand(300, 'sample.js'), 'above-target');
+  assert.equal(sizeBand(301, 'sample.js'), 'review-cohesion');
+  assert.equal(sizeBand(500, 'sample.js'), 'structural-review');
+  assert.equal(sizeBand(800, 'sample.js'), 'document-approved-exception');
+  assert.equal(sizeBand(1200, 'tests/sample.test.mjs'), 'type-aware');
 });
 
 test('module validation rejects indirect cycles and shared modules depending on a feature', () => {
