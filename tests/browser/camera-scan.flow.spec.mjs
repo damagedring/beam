@@ -283,6 +283,7 @@ test('physical Returns scans the waybill after store selection without starting 
   await console.locator('#physicalGradeForm').getByRole('button',{name:'시트 추가'}).click();
   await expect(productCamera).toBeVisible();
   await assertInline(console.locator('#physicalScan'),productCamera);
+  await expect(productCamera).toHaveCSS('color','rgb(188, 188, 188)');
   await mockCamera(page,'ITEM-1');
   await productCamera.click();
   await expect(console.locator('#physicalTotal')).toHaveText('실물 1개');
