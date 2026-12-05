@@ -1,3 +1,5 @@
+import { paintScanIdentity } from '../../components/product-identity/view.js';
+import { scannedProductLabel } from '../../domain/product-identity.js';
 import { attachMobileCamera, watchScanDock } from '../../platform/camera-scan.js';
 import { appendPhysicalEvents, correctPhysicalAllocations, newPhysicalCount, physicalExportRows, physicalGrade, physicalGradeSheets, physicalReturnOrderLines, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
 import { createPhysicalCountStore, scopedPhysicalCountKey } from './physical-count-store.js';
@@ -213,15 +215,26 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const last = events.at(-1);
     $('physicalLast').hidden = !last;
     renderLastLocation(last);
-    $('physicalLastProduct').textContent = last ? physicalProduct(last.code, Engine.getIndex(getState().data)).name || last.sku || last.code : '';
-    $('physicalLastCode').textContent = last ? [last.sku, last.grade, '× '+last.qty].filter(Boolean).join(' · ') : '';
-    const index = Engine.getIndex(getState().data);
+    const index=Engine.getIndex(getState().data);
+    const itemFor=e=>{
+      const original=physicalProduct(e.code,index);
+      return e.sku&&e.sku!==original.sku ? physicalProduct(e.code,index,e.sku) : original;
+    };
+    const item=last ? itemFor(last) : null;
+    if(last?.sku)item.sku=last.sku;
+    paintScanIdentity({name:$('physicalLastProduct'),badge:$('physicalLastBrand'),sku:$('physicalLastSku'),barcode:$('physicalLastBarcode')},
+      item,{barcodeLabel:l('상품 바코드','Barcode'),fallback:l('상품 정보 확인 필요','Product information unavailable')});
+    $('physicalLastGrade').textContent=last ? [last.grade,'× '+last.qty].filter(Boolean).join(' · ') : '';
+    $('physicalLast').title=last ? l('마지막 입력: ','Last input: ')+last.code : '';
     const clock = new Intl.DateTimeFormat(l('ko-KR','en'),{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
     $('physicalRecent').replaceChildren(...events.slice(-5).reverse().map(e=>{
       const tr=node('tr'), code=node('td',e.code);
       if(e.sku && e.sku!==e.code)code.append(node('small',e.sku));
       const stamp=Number.isFinite(Date.parse(e.at))?clock.format(new Date(e.at)):'';
-      tr.append(code,node('td',physicalProduct(e.code,index).name || e.sku || '—'),
+      const item=itemFor(e), product=node('td');
+      const name=scannedProductLabel(item.name,item.brand).name||e.sku||'—';
+      product.title=name;product.append(node('span',name));
+      tr.append(code,product,
         node('td',String(e.qty)),node('td',stamp),node('td',e.grade||'—'));
       return tr;
     }));

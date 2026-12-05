@@ -35,6 +35,7 @@
  #physicalWaybillName,#physicalLastCode{font:500 12px/1.4 var(--font-terminal);overflow-wrap:anywhere;color:var(--term-dim)}
  #physicalActive .physical-workbench{margin-inline:var(--sheet-pad)}
  #physicalActive #physicalRows{margin:0;padding:0 9px}
+ #physicalRecent td:nth-child(2)>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
  #physicalRecent small{display:block;color:var(--term-dim)}
  #physicalRecentLedger col:nth-child(-n+2){width:23%}
  #physicalRecentLedger col:nth-child(3){width:12%}

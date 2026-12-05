@@ -1,3 +1,4 @@
+import { mergeProductBrands } from '../../domain/product-identity.js';
 import { beamInitialKey } from '../../domain/search-keys.js';
 import { intakeItemType, intakeWaybill } from './intake-model.js';
 
@@ -18,14 +19,24 @@ export const physicalCountKey = waybill => 'physical-return-v1:' + waybill;
 export function newPhysicalCount(waybill, store) {
   return { key: physicalCountKey(waybill), version: 1, revision: 0, waybill, store, events: [], finishedAt: null };
 }
-export function physicalProduct(code, index) {
-  const candidates = [...(index.skuByBarcode.get(code) ?? []), ...(index.skuBySku.get(code) ?? [])];
-  const types = new Set(candidates.map(row => intakeItemType(row.intakeItemType)).filter(Boolean));
-  const skus = new Set(candidates.map(row => row.sku).filter(Boolean));
-  if (types.size === 1 && types.has('packaging') && skus.size <= 1) return { packaging: true, sku: '' };
-  const sku = skus.size === 1 && types.size <= 1 ? [...skus][0] : '';
-  const name = sku && candidates.find(row => row.name)?.name;
-  return { packaging: false, sku, ...(name ? {name} : {}) };
+export function physicalProduct(code, index, correctedSku='') {
+  const lookup=(barcodes,skus)=>correctedSku ? skus?.get(correctedSku)??[] :
+    [...(barcodes?.get(code)??[]),...(skus?.get(code)??[])];
+  const catalog=lookup(index.skuByBarcode,index.skuBySku);
+  const raw=lookup(index.rawByBarcode,index.rawBySku);
+  const candidates=catalog.length?catalog:raw;
+  const types=new Set(candidates.map(row=>intakeItemType(row.intakeItemType)).filter(Boolean));
+  const skus=new Set(candidates.map(row=>row.sku).filter(Boolean));
+  if(types.size===1&&types.has('packaging')&&skus.size<=1)return {packaging:true,sku:''};
+  const sku=skus.size===1&&types.size<=1?[...skus][0]:'';
+  if(!sku)return {packaging:false,sku:''};
+  const one=(rows,key)=>{const values=new Set(rows.map(row=>row[key]).filter(Boolean));return values.size===1?[...values][0]:'';};
+  const sameRaw=raw.filter(row=>row.sku===sku);
+  const name=one(candidates,'name')||(!candidates.some(row=>row.name)&&one(sameRaw,'name'));
+  const barcode=one(candidates,'barcode')||(!candidates.some(row=>row.barcode)&&one(sameRaw,'barcode'));
+  const brand=mergeProductBrands(candidates.map(row=>row.brand));
+  const mappedBrand=brand===''?mergeProductBrands(sameRaw.map(row=>row.brand)):brand;
+  return {packaging:false,sku,...(name?{name}:{}),...(barcode?{barcode}:{}),...(mappedBrand?{brand:mappedBrand}:{})};
 }
 export function appendPhysicalEvents(record, entries) {
   const source = new Set(record.events.map(e => e.source).filter(Boolean));

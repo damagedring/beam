@@ -672,3 +672,34 @@ test('blind Returns uses the same rack card beside Last Scanned without an ASN',
   await expect(aside).toBeHidden();
   await expect(page.locator('#physicalRecent tr')).toHaveCount(1);
 });
+
+test('blind Returns displays catalog identity for both Cry Later scan codes and a manual SKU',async({beam:page},info)=>{
+  const reference=await openReference(page);
+  await chooseReference(page,reference,new URL('../../src/features/examples/cry-later-profile.json',import.meta.url).pathname);
+  await confirmProfileImport(page);
+  await chooseReference(page,reference,new URL('../../src/features/examples/cry-later-demo.xlsx',import.meta.url).pathname);
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalStore').fill('한남');
+  await page.getByRole('button',{name:'Cry Later 한남',exact:true}).click();
+  await page.locator('#physicalWaybill').fill('1234');
+  await page.getByRole('button',{name:'검수 시작',exact:true}).click();
+  const scan=page.locator('#physicalScan');
+  for(const [value,brand,name,sku,barcode] of [
+    ['CLB00101','Sick Owens','Longline Button Coat','CL-RO-01-01','CLB00101'],
+    ['CLB01101','Dust Archive Faction','Foldline Jacket','CL-PAF-11-01','CLB01101'],
+    ['CL-PAF-11-01','Dust Archive Faction','Foldline Jacket','CL-PAF-11-01','CLB01101'],
+  ]){
+    await enterScan(scan,value);
+    await expect(page.locator('#physicalLastBrand')).toHaveText(brand);
+    await expect(page.locator('#physicalLastProduct')).toContainText(name);
+    await expect(page.locator('#physicalLastSku')).toHaveText('SKU · '+sku);
+    await expect(page.locator('#physicalLastBarcode')).toHaveText('상품 바코드 · '+barcode);
+  }
+  await page.screenshot({path:info.outputPath('blind-cry-later-last-scanned.png')});
+  await enterScan(scan,'CLB1101');
+  await expect(page.locator('#physicalLastProduct')).toHaveText('상품 정보 확인 필요');
+  await expect(page.locator('#physicalLastBrand')).toBeHidden();
+  await expect(page.locator('#physicalRecent tr').first()).toContainText('CLB1101');
+});

@@ -173,7 +173,11 @@
     <button type="submit" data-ko="시트 추가" data-en="Add sheet">시트 추가</button>
    </form>
    <div class="physical-last-context">
-   <section id="physicalLast" class="last-scanned" hidden><div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span></div><strong id="physicalLastProduct"></strong><div class="last-scanned-codes" id="physicalLastCode"></div></section>
+   <section id="physicalLast" class="last-scanned" aria-live="polite" aria-atomic="true" hidden>
+    <div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span><span id="physicalLastBrand" class="scan-brand-badge" hidden></span></div>
+    <div class="scan-product-identity"><strong id="physicalLastProduct"></strong></div>
+    <div class="last-scanned-codes" id="physicalLastCode"><span id="physicalLastSku"></span><span id="physicalLastBarcode"></span><span id="physicalLastGrade"></span></div>
+   </section>
     <aside id="physicalPutaway" hidden><section id="physicalLastPicking" class="last-scanned-picking" data-ko-label="피킹 위치 안내" data-en-label="Picking location guidance" aria-label="피킹 위치 안내"></section></aside>
    </div>
   </div>

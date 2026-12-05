@@ -22,3 +22,13 @@ test('import retries deduplicate by event, not by SKU, and do not count unreview
   const reviewed = {...record,finishedAt:'now',events:[{...prior,grade:'가용'},{...other,grade:'불용'}]};
   assert.deepEqual(physicalExportRows([reviewed]),[['Store','0123456','0000123','가용',3],['Store','0123456','0000123','불용',1]]);
 });
+
+test('physical product identity can use Return Orders without catalog and does not guess conflicting matches',()=>{
+  const record={sku:'SKU-01',barcode:'000123',name:'Example coat',brand:'Example'};
+  const index={skuByBarcode:new Map(),skuBySku:new Map(),rawByBarcode:new Map([['000123',[record]]]),
+    rawBySku:new Map([['SKU-01',[record]]])};
+  assert.deepEqual(physicalProduct('000123',index),{...record,packaging:false});
+  assert.deepEqual(physicalProduct('SKU-01',index),{...record,packaging:false});
+  index.rawByBarcode.get('000123').push({...record,sku:'SKU-02'});
+  assert.deepEqual(physicalProduct('000123',index),{sku:'',packaging:false});
+});
