@@ -40,7 +40,7 @@
 }
 /* Legacy focus suppression does not apply to the keyboard-operated work folder. */
 @media screen and (forced-colors:none){
- html[data-theme] body :focus:not(:where(#beamWorkFolder,#workFolderDialog *)){outline:none!important}
+ html[data-theme] body :focus:not(:where(#beamWorkFolder,#workFolderActions *,#workFolderDialog *)){outline:none!important}
 }
 
 @layer beam-work-navigation {

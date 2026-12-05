@@ -8,31 +8,29 @@ import { unfiledReturnWorkId } from './work-folder-move.js';
 import { combineFolderReferences, selectFolderSubset } from './work-folder-reference.js';
 import { pinInnerCartonReferences } from './inner-carton-mix.js';
 import { refreshLinkedReturnWork } from './work-folder-live.js';
-import { createWorkFolderView, matchFolderText } from './work-folder-view.js';
+import { bindWorkFolderSurface, createWorkFolderView, matchFolderText } from './work-folder-view.js';
 
 const labelFor=(p,l)=>p.link?.label || p.stores.join(' · ') || l('매장 미기재','Store not recorded');
 const recordMeta=p=>[p.retainedLabel,p.link?.mode,...p.waybills,...p.asns,p.scanUnits?p.scanUnits+' Units':''].filter(Boolean).join(' · ');
 const normalizeCode=value=>/^[\p{L}\p{N}_.-]{1,40}$/u.test(value.trim()) ? value.trim() : '';
 
-export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,beforeShortcut,newWork,physicalWorkspace=()=>workspaceId}) {
+export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId}) {
   const dialog=$('workFolderDialog'), launcher=$('beamWorkFolder');
   const view=createWorkFolderView({document,l,dialog});
   const {body,el,input,row,button,moveRecordsButton,page:showPage,folder,receipt,folderRow,status}=view;
   const saveArea=$('workFolderSaveArea');
   function page(title,back,unfiled=false){saveArea.hidden=!unfiled;showPage(title,back);}
-  let returnFocus=launcher, afterClose=null;
+  let afterClose=null;
   const reader=createReturnWorkReader({workDelta});
   const repo=createReturnWorkStore(workspaceId);
   let active=null, imported=[], parts=[], index=0, busy=false;
   let selectedBatches=new Set();
   const selectFolder=()=>{selectedBatches=new Set(active?.selection.batches);};
-  $('workFolderClose').onclick=()=>{if(!busy)dialog.close();};
-  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
-  dialog.addEventListener('close',()=>{
-    active=null; imported=[]; parts=[];
-    const next=afterClose;afterClose=null;
-    if(next)next();else returnFocus.focus({preventScroll:true});
-  });
+  const surface=bindWorkFolderSurface({$,document,window,navigation,showHome,dialog,launcher,l,isBusy:()=>busy,
+    loadDirectory:(focusSearch=false)=>void run(()=>directory(null,focusSearch)),onClose:()=>{
+      active=null;imported=[];parts=[];
+      const next=afterClose;afterClose=null;return next;
+    }});
   function error(message) { status.textContent=message; }
   async function run(action) {
     if(busy)return;
@@ -82,7 +80,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       return;
     }
     afterClose=workList.focus;
-    dialog.close();
+    surface.close();
   }
   function liveActions(job){
     body.append(button(l('작업 열기','Open work'),()=>reopen(job),'work-folder-primary'));
@@ -119,10 +117,10 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     };
     search.oninput=paint;paint();
     body.append(search,list,file,button(l('＋ 새 작업','＋ New work'),()=>{
-      afterClose=newWork;dialog.close();
+      afterClose=newWork;surface.close();
     },'work-folder-tertiary'));
   }
-  async function directory(preset=null) {
+  async function directory(preset=null,focusSearch=false) {
     const records=await repo.list();
     if(!dialog.open)return;
     active=null;
@@ -146,15 +144,9 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     }
     search.oninput=filter; filter();
     body.append(search,list,button(l('＋ 새 작업폴더','＋ New folder'),()=>picker(true,preset),'work-folder-primary'));
+    if(focusSearch)search.focus({preventScroll:true});
   }
-  function show(action,opener){
-    if(dialog.open)return;
-    returnFocus=opener;
-    dialog.showModal();
-    void run(action);
-  }
-  launcher.onclick=()=>show(directory,launcher);
-  $('workSidebarToggle').onclick=()=>{beforeShortcut();show(()=>inbox(),$('fileMenuButton'));};
+  $('workSidebarToggle').onclick=()=>{beforeShortcut();surface.showShortcut(() => void run(inbox),$('fileMenuButton'));};
   function picker(create,preset=null) {
     page(create?l('새 작업폴더','New folder'):l('기록 추가','Add records'),preset?()=>void run(()=>directory(preset)):create?()=>void run(directory):detail);
     const name=input(l('폴더 이름','Folder name')); name.maxLength=160;
@@ -298,6 +290,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     };
     search.oninput=render;render();
     body.append(search,list,button(l('＋ 새 작업폴더','＋ New folder'),()=>confirmMove(null,chosen,search.value),'work-folder-tertiary'));
+    if(focusSearch)search.focus({preventScroll:true});
   }
   function confirmMove(target,chosen,query) {
     page(l('기록 이동','Move records'),()=>void run(()=>moveDestination(chosen,query)));

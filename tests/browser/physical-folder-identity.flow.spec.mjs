@@ -1,5 +1,5 @@
 import {expect} from '@playwright/test';
-import {test} from './beam-fixture.mjs';
+import {openWorkFolderManager, test} from './beam-fixture.mjs';
 
 const tracking='1111-2222-3333';
 const waybill='111122223333';
@@ -60,7 +60,7 @@ test('a finished split count files and exports without duplicating its selected 
   await page.locator('#beamHomeBack').click();
 
   const dlg=page.locator('#workFolderDialog');
-  await page.locator('#beamWorkFolder').click();
+  await openWorkFolderManager(page);
   await dlg.getByRole('button',{name:'＋ 새 작업폴더'}).click();
   await dlg.getByRole('textbox',{name:'폴더 이름',exact:true}).fill('실물 등급 분할');
   const source=dlg.getByRole('checkbox',{name:/ASN-1/});

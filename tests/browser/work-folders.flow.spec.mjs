@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { buffer } from 'node:stream/consumers';
-import { test } from './beam-fixture.mjs';
+import { openWorkFolderManager, test } from './beam-fixture.mjs';
 import { annexMapping, chooseReferenceFile, combinedWorkbook, expectImported, mapConfirm, mapWorkbook, referenceSettings } from './reference-fixture.mjs';
 
 test.use({viewport:{width:390,height:820},isMobile:true,hasTouch:true});
@@ -20,7 +20,7 @@ test('mobile work folders import without replacing live work and persist distinc
   const folder=page.getByRole('button',{name:'작업폴더'});
   await expect(folder.locator('img')).toBeVisible();
   expect(await folder.locator('img').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
-  await folder.click();
+  await openWorkFolderManager(page);
   await dlg.getByRole('button',{name:'＋ 새 작업폴더'}).click();
   await dlg.getByRole('textbox',{name:'폴더 이름',exact:true}).fill('성수점 반품');
   await dlg.locator('input[type=file]').setInputFiles({name:'saved-014.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
@@ -64,10 +64,10 @@ test('mobile work folders import without replacing live work and persist distinc
     return (await repo.read(r.id)).selection.observations.map(e=>e.id);
   });
   expect(rows).toEqual(['physical-B','physical-D']);
-  await dlg.getByRole('button',{name:'닫기'}).click();
+  await dlg.getByRole('button',{name:'홈으로 돌아가기',exact:true}).click();
   await expect(folder).toBeFocused();
   await page.reload();
-  await folder.click();
+  await openWorkFolderManager(page);
   await dlg.getByRole('textbox',{name:'폴더 이름으로 검색'}).fill('한남');
   await expect(dlg.getByText('검색 결과가 없어요.')).toBeVisible();
   await dlg.getByRole('textbox',{name:'폴더 이름으로 검색'}).fill('성수');
@@ -75,7 +75,7 @@ test('mobile work folders import without replacing live work and persist distinc
   await dlg.screenshot({path:test.info().outputPath('folder-directory.png')});
   await dlg.getByRole('button',{name:/성수점 반품/}).click();
   await dlg.screenshot({path:test.info().outputPath('folder-detail.png')});
-  await dlg.getByRole('button',{name:'닫기'}).click();
+  await dlg.getByRole('button',{name:'홈으로 돌아가기',exact:true}).click();
   await page.locator('#beamHomeReturns').click();
   await expect(page.locator('#beamQuery')).toBeVisible();
   await expect(page.locator('#beamQuery')).toHaveValue('');
@@ -87,7 +87,7 @@ test('mobile work folders import without replacing live work and persist distinc
   await expect(help.getByRole('status')).toContainText('예제를 불러왔습니다');
   await help.getByRole('button',{name:'닫기',exact:true}).click();
   await page.locator('#beamHomeBack').click();
-  await folder.click();
+  await openWorkFolderManager(page);
   await dlg.getByRole('button',{name:/성수점 반품/}).click();
   await dlg.getByRole('button',{name:'합산 확인'}).click();
   await dlg.getByRole('button',{name:'ASN 작성용 상세 검토'}).click();
@@ -161,8 +161,7 @@ test('home folders file the work list without replacing live batches or losing t
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*8/);
   await page.locator('#beamHomeBack').click();
 
-  const home=page.locator('#beamWorkFolder');
-  await home.click();
+  await openWorkFolderManager(page);
   await dlg.getByRole('button',{name:/미분류 작업 4/}).click();
   await expect(dlg.getByRole('checkbox')).toHaveCount(4);
   await dlg.screenshot({path:info.outputPath('unfiled-phone.png')});
@@ -198,13 +197,13 @@ test('home folders file the work list without replacing live batches or losing t
   await expect(page.getByRole('main',{name:'선택 오더 검수: ASN-B'})).toBeVisible();
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*8/);
   await page.locator('#beamHomeBack').click();
-  await home.click();
+  await openWorkFolderManager(page);
   await dlg.getByRole('button',{name:/미분류 작업 0/}).click();
   await expect(dlg.getByText('미분류 작업이 없어요.')).toBeVisible();
 });
 
 test('a linked folder exports new same-SKU scans and removes undone scans from XLSX',async({beam:page},info)=>{
-  const dlg=page.locator('#workFolderDialog'),home=page.locator('#beamWorkFolder');
+  const dlg=page.locator('#workFolderDialog');
   await page.locator('#beamHomeReturns').click();
   await page.getByRole('button',{name:'Settings'}).click();
   await page.locator('#helpLauncher').click();
@@ -218,7 +217,7 @@ test('a linked folder exports new same-SKU scans and removes undone scans from X
   const barcode=page.locator('#barcode');
   await barcode.fill('CLB00602');await barcode.press('Enter');
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*6/);
-  await page.locator('#beamHomeBack').click();await home.click();
+  await page.locator('#beamHomeBack').click();await openWorkFolderManager(page);
   await dlg.getByRole('button',{name:/미분류 작업 1/}).click();
   await dlg.getByRole('checkbox').first().check();
   await dlg.getByRole('button',{name:'폴더에 담기'}).click();
@@ -229,7 +228,7 @@ test('a linked folder exports new same-SKU scans and removes undone scans from X
   await dlg.getByRole('button',{name:/작업 열기/}).click();
   await barcode.fill('CLB00602');await barcode.press('Enter');
   await expect(page.locator('#lastScannedProgress')).toHaveText(/2\s*\/\s*6/);
-  await page.locator('#beamHomeBack').click();await home.click();
+  await page.locator('#beamHomeBack').click();await openWorkFolderManager(page);
   await dlg.getByRole('button',{name:/가상 작업/}).click();
   await dlg.getByRole('button',{name:'합산 확인'}).click();
   await dlg.getByRole('button',{name:'ASN 작성용 상세 검토'}).click();
@@ -260,7 +259,7 @@ test('a linked folder exports new same-SKU scans and removes undone scans from X
   await dlg.getByRole('button',{name:/작업 열기/}).click();
   await page.locator('#undo').click();
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*6/);
-  await page.locator('#beamHomeBack').click();await home.click();
+  await page.locator('#beamHomeBack').click();await openWorkFolderManager(page);
   await dlg.getByRole('button',{name:/가상 작업/}).click();
   await dlg.getByRole('button',{name:'합산 확인'}).click();
   await dlg.getByRole('button',{name:'ASN 작성용 상세 검토'}).click();
@@ -278,7 +277,7 @@ test('a linked folder exports new same-SKU scans and removes undone scans from X
   await dlg.getByRole('button',{name:/작업 1/}).click();
   await dlg.getByRole('button',{name:/작업 열기/}).click();
   await page.locator('#undo').click();
-  await page.locator('#beamHomeBack').click();await home.click();
+  await page.locator('#beamHomeBack').click();await openWorkFolderManager(page);
   await dlg.getByRole('button',{name:/가상 작업 이동/}).click();
   await dlg.getByRole('button',{name:'합산 확인'}).click();
   await dlg.getByRole('button',{name:'ASN 작성용 상세 검토'}).click();
@@ -290,7 +289,7 @@ test('a linked folder exports new same-SKU scans and removes undone scans from X
 });
 
 test('moves only explicitly selected records between folders and through Unfiled',async({beam:page},info)=>{
-  const dlg=page.locator('#workFolderDialog'),home=page.locator('#beamWorkFolder');
+  const dlg=page.locator('#workFolderDialog');
   const button=name=>dlg.getByRole('button',{name,exact:typeof name==='string'});
   const field=name=>dlg.getByRole('textbox',{name,exact:true});
   const check=name=>dlg.getByRole('checkbox',{name});
@@ -307,7 +306,7 @@ test('moves only explicitly selected records between folders and through Unfiled
     await check(label).check();
     await button('옮길 곳 선택').click();
   };
-  await home.click();
+  await openWorkFolderManager(page);
   await button('＋ 새 작업폴더').click();
   await field('폴더 이름').fill('원본 폴더');
   await dlg.locator('input[type=file]').setInputFiles({name:'move-014.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
@@ -341,7 +340,7 @@ test('moves only explicitly selected records between folders and through Unfiled
   await expect(dlg.getByRole('heading')).toHaveText('미분류로 옮긴 기록');
   await button('닫기').click();
   await page.reload();
-  await home.click();
+  await openWorkFolderManager(page);
   await button(/미분류 작업 1/).click();
   await button(/미분류로 옮긴 기록 1/).click();
   await move(/ASN-B/);
@@ -383,7 +382,7 @@ test('scan totals saves hundreds of unreviewed SKU rows without entries or losin
     pending:[{id:'B-unknown',barcode:'UNKNOWN-DRAFT',kind:'barcode',at,batch:'B',qty:1,holdOrigin:'ASN-B'}],
     workSheets:[{...backup.workSheets[0],scans:entries('D')}]};
   const button=name=>dlg.getByRole('button',{name,exact:true});
-  await page.locator('#beamWorkFolder').click();
+  await openWorkFolderManager(page);
   await button('＋ 새 작업폴더').click();
   await dlg.getByRole('textbox',{name:'폴더 이름',exact:true}).fill('다품목 작업');
   await dlg.locator('input[type=file]').setInputFiles({name:'large.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(large))});
@@ -441,7 +440,7 @@ test('draft totals use the connected master and retain the operator-mapped Retur
   await expectImported(page);
   await page.locator('#beamHomeBack').click();
   const dlg=page.locator('#workFolderDialog'),button=name=>dlg.getByRole('button',{name,exact:true});
-  await page.locator('#beamWorkFolder').click();
+  await openWorkFolderManager(page);
   await button('＋ 새 작업폴더').click();
   await dlg.getByRole('textbox',{name:'폴더 이름',exact:true}).fill('상품마스터 대조');
   const [prior,repeat,unresolved]=['old','repeat','unknown'].map((id,i)=>({

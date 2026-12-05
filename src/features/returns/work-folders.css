@@ -3,6 +3,7 @@
   inset-block-end: max(28px,env(safe-area-inset-bottom)); inline-size:70px; block-size:68px;
   border:0; border-radius:0; background:none; box-shadow:none; display:grid; place-items:center; padding:0;
 }
+#beamWorkFolder {-webkit-tap-highlight-color:transparent;}
 #beamWorkFolder img { display:block; width:65px; height:auto; }
 #beamWorkFolder:active img { transform:scale(.96); }
 #workFolderDialog {
@@ -72,3 +73,35 @@ html[data-theme=dark] #workFolderDialog .work-folder-primary {background:rgb(239
  #workFolderDialog .work-folder-paged-paper{touch-action:pan-y}
  #workFolderDialog .work-folder-review-field{display:grid;gap:4px;min-inline-size:0}
 }
+
+/* The floating directory shares its surface with the modal, without taking the launcher out of reach. */
+#workFolderDialog[data-surface=preview] {
+  position:fixed; inset:auto max(19px,env(safe-area-inset-right)) max(98px,calc(env(safe-area-inset-bottom) + 70px)) auto;
+  margin:0; z-index:19;
+  max-height:calc(100dvh - 120px - env(safe-area-inset-bottom));
+}
+#workFolderScreen:not([hidden]) {
+  inline-size:min(100%,760px);margin-inline:auto;
+  padding:clamp(20px,6vw,62px) clamp(14px,4vw,34px) max(24px,env(safe-area-inset-bottom));
+}
+#workFolderScreen #workFolderDialog[data-surface=screen] {
+  position:static; inset:auto; width:100%; max-height:none; margin:0;
+  background:none; backdrop-filter:none; box-shadow:none; border-radius:0;
+}
+#workFolderScreen #workFolderDialog > header {padding-inline:4px;}
+#workFolderScreen #workFolderDialog h2 {font-size:clamp(27px,6vw,38px);}
+#workFolderScreen #workFolderDialog .work-folder-body {padding-inline:4px; overflow:visible;}
+#workFolderScreen #workFolderDialog .work-folder-list {max-height:none; overflow:visible;}
+#workFolderActions:not([hidden]) {
+  position:fixed;z-index:19;display:flex;gap:4px;padding:5px;
+  inset-inline-end:max(19px,env(safe-area-inset-right));inset-block-end:max(102px,calc(env(safe-area-inset-bottom) + 74px));
+  border-radius:24px;background:var(--surface-panel);color:var(--ink);
+  box-shadow:0 11px 37px rgb(0 0 0 / 0.13);
+}
+#workFolderActions button {
+  display:grid;justify-items:center;align-content:center;gap:4px;min-block-size:56px;min-inline-size:65px;
+  padding:5px 10px;border:0;border-radius:18px;box-shadow:none;background:transparent;color:inherit;font-size:12px;
+}
+#workFolderActions button:is(:focus-visible,:active) {background:color-mix(in srgb,currentColor 12%,transparent);}
+#workFolderActions button:focus-visible {outline:2px solid var(--beam-focus,currentColor);outline-offset:-2px;}
+#workFolderActions svg {inline-size:23px;block-size:23px;}

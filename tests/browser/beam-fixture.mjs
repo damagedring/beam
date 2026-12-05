@@ -103,3 +103,9 @@ export async function seedOtherPhysicalCounts(page, store, sku) {
     }
   }, {store,sku});
 }
+
+export async function openWorkFolderManager(page) {
+  await page.locator('#beamWorkFolder').click();
+  if (await page.locator('#workFolderActions').isVisible()) await page.locator('#workFolderManageAction').click();
+  await expect(page.locator('#workFolderScreen')).toBeVisible();
+}

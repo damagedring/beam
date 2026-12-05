@@ -24,9 +24,9 @@ export function createWorkFolderView({document,l,dialog}) {
   }
   function page(label,goBack) {
     title.textContent=label; back.hidden=!goBack; back.onclick=goBack ?? null;
-    back.setAttribute('aria-label',l('뒤로','Back')); close.setAttribute('aria-label',l('닫기','Close'));
+    back.setAttribute('aria-label',l('뒤로','Back')); close.setAttribute('aria-label',dialog.dataset.surface==='screen'?l('홈으로 돌아가기','Back to home'):l('닫기','Close'));
     body.scrollTop=0; body.replaceChildren(); status.textContent='';
-    title.focus({preventScroll:true});
+    if(dialog.dataset.surface!=='preview'||dialog.contains(document.activeElement))title.focus({preventScroll:true});
   }
   function input(label,placeholder) {
     const n=el('input'); n.setAttribute('aria-label',label); n.placeholder=placeholder ?? label; return n;
@@ -52,4 +52,94 @@ export function createWorkFolderView({document,l,dialog}) {
   }
   const folderRow=(name,sub,action)=>row(name,sub,action,true);
   return {body,el,input,row,folderRow,button,moveRecordsButton,page,receipt,folder,status};
+}
+
+export function bindWorkFolderSurface({$,document,window,navigation,showHome,dialog,launcher,l,isBusy,loadDirectory,onClose}) {
+  const screen=$('workFolderScreen'), anchor=document.createComment('work-folder-dialog');
+  dialog.before(anchor);
+  const actions=$('workFolderActions'), search=$('workFolderSearchAction'), manage=$('workFolderManageAction');
+  let opener=launcher, timer;
+  const setActions=(open,{focus=false}={})=>{
+    actions.hidden=!open;launcher.setAttribute('aria-expanded',String(open));
+    if(focus)(open?search:launcher).focus({preventScroll:true});
+  };
+  const mode=()=>dialog.dataset.surface;
+  const clear=()=>window.clearTimeout(timer);
+  function finish() {
+    if(dialog.open||!mode())return;
+    const surface=mode(), next=onClose();
+    delete dialog.dataset.surface;
+    if(surface==='screen'){
+      anchor.after(dialog);dialog.removeAttribute('role');
+      if(!next&&document.body.dataset.beamView==='folders')showHome();
+    }
+    if(next)next();else if(surface!=='preview')opener.focus({preventScroll:true});
+  }
+  function close() {
+    if(!dialog.open)return;
+    const focused=dialog.contains(document.activeElement), preview=mode()==='preview';
+    dialog.close();finish();
+    if(preview&&focused&&document.body.dataset.beamView==='home')launcher.focus({preventScroll:true});
+  }
+  function deferClose() {
+    clear();
+    if(mode()!=='preview')return;
+    timer=window.setTimeout(()=>{
+      if(mode()==='preview'&&!isBusy()&&!launcher.matches(':hover')&&!dialog.matches(':hover')&&!dialog.contains(document.activeElement))close();
+    },260);
+  }
+  $('workFolderClose').onclick=()=>{if(!isBusy())close();};
+  dialog.addEventListener('cancel',event=>{if(isBusy())event.preventDefault();});
+  dialog.addEventListener('close',finish);
+  navigation.watchView(current=>{
+    if(current!=='home')setActions(false);
+    if((mode()==='preview'&&current!=='home')||(mode()==='screen'&&current==='home'))close();
+  });
+  document.addEventListener('pointerdown',event=>{
+    if(!actions.hidden&&!actions.contains(event.target)&&!launcher.contains(event.target))setActions(false);
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!actions.hidden){event.preventDefault();setActions(false,{focus:true});return;}
+    if(event.key==='Escape'&&dialog.open&&mode()!=='shortcut'&&!document.querySelector(':modal')&&!isBusy()){
+      event.preventDefault();close();
+    }
+  });
+  launcher.addEventListener('pointerenter',event=>{
+    if(event.pointerType!=='mouse'||document.querySelector('dialog[open]')||isBusy())return;
+    clear();timer=window.setTimeout(()=>{
+      if(!launcher.matches(':hover')||document.querySelector('dialog[open]')||isBusy())return;
+      opener=launcher;dialog.dataset.surface='preview';
+      // A hover never invokes dialog autofocus or makes the launcher inert.
+      dialog.setAttribute('open','');loadDirectory();
+    },180);
+  });
+  launcher.addEventListener('pointerleave',deferClose);
+  dialog.addEventListener('pointerenter',clear);
+  dialog.addEventListener('pointerleave',deferClose);
+  dialog.addEventListener('focusout',deferClose);
+  function openScreen(){
+    setActions(false);clear();opener=launcher;
+    dialog.dataset.surface='screen';dialog.setAttribute('role','region');screen.append(dialog);
+    navigation.show('folders');
+    if(!dialog.open){dialog.show();loadDirectory();}
+    else {
+      $('workFolderClose').setAttribute('aria-label',l('홈으로 돌아가기','Back to home'));
+      $('workFolderTitle').focus({preventScroll:true});
+    }
+    window.scrollTo(0,0);
+  }
+  launcher.onclick=event=>{
+    if(event.pointerType==='touch'||window.matchMedia('(hover: none) and (pointer: coarse)').matches){
+      setActions(actions.hidden,{focus:event.detail===0});
+    } else openScreen();
+  };
+  manage.onclick=openScreen;
+  search.onclick=()=>{
+    setActions(false);
+    opener=launcher;dialog.dataset.surface='shortcut';dialog.showModal();loadDirectory(true);
+  };
+  return {close,showShortcut(action,source){
+    if(dialog.open)return;
+    opener=source;dialog.dataset.surface='shortcut';dialog.showModal();action();
+  }};
 }

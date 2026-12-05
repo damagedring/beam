@@ -730,7 +730,7 @@ const workList=attachWorkList({
  navigation,receiptDisplay,beamL,beamView,switchWorkTab,switchOrderTab,notice,focusBeamInput,
 });
 attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download,workList,
- physicalWorkspace:physicalReturns.currentScope,beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
+ navigation,showHome:()=>beamShowHome(false),physicalWorkspace:physicalReturns.currentScope,beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
 function beamSaveState(){workList.updateSave();}
 workbenchReady=true;
 

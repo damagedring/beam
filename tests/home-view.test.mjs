@@ -13,7 +13,7 @@ test('home exposes exactly the intended four text labels, three modes open enabl
  const choices=home.slice(home.indexOf('<ul'),home.indexOf('</ul>')+5);
  assert.equal([...choices.matchAll(/<button\b/g)].length,4);
  assert.equal([...home.matchAll(/id="beamWorkFolder"/g)].length,1);
- assert.match(home,/<button[^>]*id="beamWorkFolder"[^>]*aria-controls="workFolderDialog"[^>]*><img[^>]*>/);
+ assert.match(home,/<button[^>]*id="beamWorkFolder"[^>]*aria-controls="workFolderActions workFolderScreen"[^>]*><img[^>]*>/);
  assert.equal([...home.matchAll(/aria-controls="beamSearch"/g)].length,1);
  assert.equal([...home.matchAll(/>준비 중<\/small>/g)].length,1);
  assert.doesNotMatch(choices,/<img|<svg|style=/);

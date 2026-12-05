@@ -54,7 +54,7 @@ test('work folder keeps a visible keyboard focus and returns it to the launcher'
   await expect(dialog).toBeVisible();
   await expect(heading).toBeFocused();
   await page.keyboard.press('Tab');
-  const close=dialog.getByRole('button',{name:'닫기',exact:true});
+  const close=dialog.getByRole('button',{name:'홈으로 돌아가기',exact:true});
   await expect(close).toBeFocused();
   await expect(close).toHaveCSS('outline-style','solid');
   await expect(close).toHaveCSS('outline-width','2px');
@@ -69,4 +69,50 @@ test('work folder keeps a visible keyboard focus and returns it to the launcher'
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(launcher).toBeFocused();
+});
+
+test('home folder mouse hover previews without leaving Home; click enters the folder screen',async({beam:page},info)=>{
+  const launcher=page.locator('#beamWorkFolder'), home=page.locator('#beamHome');
+  const panel=page.locator('#workFolderDialog'), screen=page.locator('#workFolderScreen');
+  await page.locator('#beamHomeReturns').focus();
+  await launcher.hover();
+  await expect(panel).toHaveAttribute('data-surface','preview');
+  await expect(panel.getByRole('textbox',{name:'폴더 이름으로 검색'})).toBeVisible();
+  await expect(home).toBeVisible();
+  await expect(page.locator('#beamHomeReturns')).toBeFocused();
+  await page.screenshot({path:info.outputPath('folder-hover.png'),animations:'disabled'});
+  await page.mouse.move(0,300);
+  await expect(panel).toBeHidden();
+  await launcher.hover();
+  await expect(panel.getByRole('button',{name:'＋ 새 작업폴더'})).toBeVisible();
+  await launcher.click();
+  await expect(screen).toBeVisible();
+  await expect(home).toBeHidden();
+  await expect(screen.getByRole('heading')).toBeFocused();
+  await page.screenshot({path:info.outputPath('folder-screen.png'),animations:'disabled'});
+  await page.locator('#beamHomeBack').click();
+  await expect(home).toBeVisible();
+  await expect(panel).toBeHidden();
+});
+
+test.describe('touch work folder launcher',()=>{
+  test.use({viewport:{width:390,height:820},isMobile:true,hasTouch:true});
+  test('tap offers Search and Manage as distinct actions',async({beam:page},info)=>{
+    const launcher=page.locator('#beamWorkFolder'), actions=page.locator('#workFolderActions');
+    await launcher.tap();
+    await expect(launcher).toHaveAttribute('aria-expanded','true');
+    await expect(actions.getByRole('button',{name:'검색',exact:true})).toBeVisible();
+    await page.screenshot({path:info.outputPath('folder-touch-actions.png'),animations:'disabled'});
+    await actions.getByRole('button',{name:'검색',exact:true}).tap();
+    const panel=page.locator('#workFolderDialog');
+    await expect(panel.getByRole('textbox',{name:'폴더 이름으로 검색'})).toBeVisible();
+    await expect(page.locator('#beamHome')).toBeVisible();
+    await panel.getByRole('button',{name:'닫기',exact:true}).tap();
+    await launcher.tap();
+    await actions.getByRole('button',{name:'폴더 관리',exact:true}).tap();
+    await expect(page.locator('#workFolderScreen')).toBeVisible();
+    await expect(page.locator('#beamHome')).toBeHidden();
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+    await page.screenshot({path:info.outputPath('folder-touch-screen.png'),animations:'disabled'});
+  });
 });

@@ -33,7 +33,7 @@ export function attachWorkList({
   try{await $('save').onclick();}
   finally{save.disabled=false;updateSave();if(save.hidden)$('workFolderTitle').focus({preventScroll:true});}
  };
- navigation.watchView(view=>{$('workSidebarToggle').hidden=view==='home';});
+ navigation.watchView(view=>{$('workSidebarToggle').hidden=view==='home'||view==='folders';});
  new window.MutationObserver(updateSave).observe($('saved'),{childList:true,subtree:true,characterData:true});
  return {list,open,focus:()=>focusBeamInput('barcode'),updateSave};
 }

@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { buffer } from 'node:stream/consumers';
-import { test } from './beam-fixture.mjs';
+import { openWorkFolderManager, test } from './beam-fixture.mjs';
 
 async function seedLegacyFolders(page) {
   return page.evaluate(async()=>{
@@ -44,7 +44,7 @@ test('moving older carton evidence preserves its comparison in a downloaded fold
   await page.locator('#beamHomeBack').click();
 
   expect(await seedLegacyFolders(page)).toEqual([true,true]);
-  await page.locator('#beamWorkFolder').click();
+  await openWorkFolderManager(page);
   await button(/원본 검수 폴더/).click();
   await button('기록 이동').click();
   await check(/ASN-STORED/).check();
