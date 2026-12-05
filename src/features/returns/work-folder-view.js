@@ -105,7 +105,7 @@ export function bindWorkFolderSurface({$,document,window,navigation,showHome,dia
     }
   });
   launcher.addEventListener('pointerenter',event=>{
-    if(event.pointerType!=='mouse'||document.querySelector('dialog[open]')||isBusy())return;
+    if(event.pointerType!=='mouse'||!window.matchMedia('(any-hover: hover)').matches||document.querySelector('dialog[open]')||isBusy())return;
     clear();timer=window.setTimeout(()=>{
       if(!launcher.matches(':hover')||document.querySelector('dialog[open]')||isBusy())return;
       opener=launcher;dialog.dataset.surface='preview';
@@ -130,6 +130,7 @@ export function bindWorkFolderSurface({$,document,window,navigation,showHome,dia
   }
   launcher.onclick=event=>{
     if(event.pointerType==='touch'||window.matchMedia('(hover: none) and (pointer: coarse)').matches){
+      if(mode()==='preview')close();
       setActions(actions.hidden,{focus:event.detail===0});
     } else openScreen();
   };
