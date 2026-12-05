@@ -13,7 +13,7 @@
   html[data-theme] .beam-notice-strip[data-scope=inspection]{
    --notice-surface:var(--inspection-notice-caution);--notice-ink:var(--inspection-notice-ink);
   }
-  html[data-theme] .beam-notice-strip[data-scope=inspection][data-tone=error]{--notice-surface:var(--inspection-notice-danger);--notice-ink:white}
+  html[data-theme] .beam-notice-strip[data-scope=inspection][data-tone=error]{--notice-surface:var(--inspection-notice-danger-fill);--notice-ink:white}
  }
 
  .beam-notice-prism{position:relative;transform-style:preserve-3d;transform:translateZ(calc(var(--notice-depth) * -1))}

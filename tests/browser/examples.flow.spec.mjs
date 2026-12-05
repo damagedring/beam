@@ -703,3 +703,28 @@ test('blind Returns displays catalog identity for both Cry Later scan codes and 
   await expect(page.locator('#physicalLastBrand')).toBeHidden();
   await expect(page.locator('#physicalRecent tr').first()).toContainText('CLB1101');
 });
+
+test('a catalog brand stays legible inside the store-wide Returns warning', async ({beam:page},info)=>{
+  const raw=[{receipt:'DEMO-ASN',seller:'Fiction Store',returnTracking:'1111-2222-3333',barcode:'0012345678901',
+    sku:'SKU-PLAN',name:'Planned shirt',qty:3,returnChannel:'b2b'}];
+  const sku=[{barcode:'0012345678999',sku:'SKU-EXTRA',name:'Unlisted shirt',brand:'Sample Studio'}];
+  await page.locator('#backup').setInputFiles({name:'fictional-brand.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku,loc:[]},scans:[]}))});
+  const query=page.locator('#beamQuery');
+  await expect(query).toBeVisible();
+  await query.fill('1111-2222-3333');await query.press('Enter');
+  const input=page.locator('#barcode'),badge=page.locator('#lastScannedBrand');
+  await expect(input).toBeEnabled();
+  await enterScan(input,'0012345678999');
+  const card=page.locator('#lastScanned'),warning=page.locator('#lastScannedStoreWarning');
+  await expect(warning).toHaveText('선택 매장 전체 오더에 미등록');
+  await expect(badge).toHaveText('Sample Studio');
+  for(const theme of ['light','dark']){
+    if(theme==='dark')await page.locator('#theme').click();
+    await expect(card).toHaveClass(/store-unregistered/);
+    await expect(warning).toBeVisible();
+    await expect(badge).toHaveCSS('background-color','rgb(23, 23, 23)');
+    await expect(badge).toHaveCSS('color','rgb(255, 255, 255)');
+    await card.screenshot({path:info.outputPath('brand-alert-'+theme+'.png'),animations:'disabled'});
+  }
+});

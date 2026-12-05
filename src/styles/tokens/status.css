@@ -7,6 +7,7 @@
  --status-info:#a0f0fc;
  --inspection-notice-caution:#f1ff55;
  --inspection-notice-danger:#ff3939;
+ --inspection-notice-danger-fill:#e01d2f; /* White notice text stays above 4.5:1. */
  --inspection-notice-ink:#131313;--inspection-input-error-fill:rgb(185 18 32);
 }
 

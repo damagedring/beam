@@ -49,7 +49,7 @@
   display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:8px 0 0;padding:8px 0 0;
   border-block-start:1px solid color-mix(in srgb,var(--beam-type) 10%,transparent);color:var(--beam-type);
  }
- .carton-excess-badge{padding:1px .28em;white-space:nowrap;background:var(--inspection-notice-danger);color:white}
+ .carton-excess-badge{padding:1px .28em;white-space:nowrap;background:var(--inspection-notice-danger-fill);color:white}
  #cartonWorkspace #cartonMeter.beam-coverage-meter{color:color-mix(in srgb,var(--status-info) 78%,var(--info-ink));margin:0;height:7px}
 }
 

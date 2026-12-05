@@ -496,7 +496,7 @@ html:not([data-theme="dark"]) .inspection-workbench #results tbody tr:nth-child(
 }
 /* Store-wide unknown product alert, distinct from a different order or identity conflict. */
 #lastScanned.store-unregistered{background:var(--lemon-alert)!important;color:var(--alert-ink)!important;padding:12px;border-radius:6px}
-#lastScanned.store-unregistered *{color:var(--alert-ink)!important}
+#lastScanned.store-unregistered :is(.last-scanned-label,.last-scanned-codes,#lastScannedName){color:inherit!important}
 /* Focus hierarchy and latest-record marker from multi-pane terminal tools.
    No new keymap, command prompt, graph decoration, or replacement of status-cell colors. */
 .inspection-workbench :is(#scanActivitySection,#results){border-radius:3px!important;border:1px solid var(--line)!important}
@@ -511,8 +511,6 @@ html:not([data-theme="dark"]) .inspection-workbench #results tbody tr:nth-child(
 #lastScannedPicking{flex:0 1 180px;display:flex;flex-wrap:wrap;gap:8px;min-width:0;max-width:100%;margin:0;padding:0;border:0;max-height:none;overflow:visible}
 #lastScannedPicking[hidden]{display:none!important}
 #lastScannedPicking .picking-zone-group{flex:1 1 128px;min-width:0;max-width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin:0;padding:16px 12px;background:#121212;color:#fff;border:1px solid #333;border-radius:12px;text-align:center}
-#lastScanned.store-unregistered #lastScannedPicking .picking-zone-group strong{color:#fff!important}
-#lastScanned.store-unregistered #lastScannedPicking .picking-loc{color:#bdbdbd!important}
 #lastScannedPicking .picking-zone-group strong{font-family:var(--font-ui);font-size:clamp(28px,3vw,42px);font-weight:750;line-height:1.1;color:#fff;overflow-wrap:anywhere;max-width:100%}
 #lastScannedPicking .picking-loc{font-family:var(--font-ui);font-size:13px;font-weight:650;line-height:1.4;color:#bdbdbd;overflow-wrap:anywhere;max-width:100%}
 #lastScannedPicking .picking-note{flex-basis:100%;margin:0;font-size:11px;line-height:1.4;overflow-wrap:anywhere;color:var(--muted)}

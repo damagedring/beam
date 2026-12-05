@@ -32,10 +32,13 @@ test('UX-11 Outbound highlights excess in the existing quantity line', async ({ 
   await expect(alert).toBeVisible();
   await expect(alert).toHaveText('초과 스캔 · '+sku+' +10 EA');
   await expect(page.locator('#beamNoticeStrip')).not.toContainText('예정 수량 초과');
-  await expect(alert).toHaveCSS('color', 'rgb(255, 255, 255)');
-  await expect(alert).toHaveCSS('background-color', 'rgb(255, 57, 57)');
-  await expect(badge).toHaveCSS('background-color', 'rgb(255, 57, 57)');
-  await expect(badge).toHaveCSS('color', 'rgb(255, 255, 255)');
+  for (const theme of ['light','dark']) {
+    if (theme==='dark') await page.locator('#theme').click();
+    for (const surface of [alert,badge]) {
+      await expect(surface).toHaveCSS('color','rgb(255, 255, 255)');
+      await expect(surface).toHaveCSS('background-color','rgb(224, 29, 47)');
+    }
+  }
 
   await page.clock.install();
   await page.clock.fastForward(30_000);
