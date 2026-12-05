@@ -338,7 +338,7 @@ test('moves only explicitly selected records between folders and through Unfiled
   await button(/미분류 작업/).click();
   await button('여기로 이동').click();
   await expect(dlg.getByRole('heading')).toHaveText('미분류로 옮긴 기록');
-  await button('닫기').click();
+  await button('홈으로 돌아가기').click();
   await page.reload();
   await openWorkFolderManager(page);
   await button(/미분류 작업 1/).click();
