@@ -421,7 +421,7 @@ test('eligible blind Finish publishes a pseudonymous recorded revision without R
     await expect(page.locator('#physicalReturnsLaunch')).toBeVisible();
     await page.locator('#physicalReturnsLaunch').click();
     await page.locator('#physicalStore').fill('Private store');
-    await page.locator('#physicalStoreForm button[type=submit]').click();
+    await page.locator('#physicalStoreOptions').getByRole('button',{name:/Private store/}).click();
     await page.locator('#physicalWaybill').fill('001234567890');
     await page.locator('#physicalWaybillForm button[type=submit]').click();
     await page.locator('#physicalAddGrade').click();
