@@ -5,7 +5,7 @@ import { createCartonReferenceImporter } from './reference-import.js';
 import { applyOutboundDemand, readOutboundDemand } from './reference.js';
 import { createCartonCompletionController } from './completion-controller.js';
 import { savedInventoryMethod } from '../../platform/inspection-completion-record.js';
-import { attachProgressMarkers, coverageReadout } from '../../components/inspection-progress/view.js';
+import { attachProgressMarkers, coverageReadout, paintInspectionCapsule } from '../../components/inspection-progress/view.js';
 import { createScannerBurst, inspectScanShape } from '../../domain/scanner-input.js';
 import { inspectionCoverage } from '../../domain/reconcile.js';
 import { createCartonWork } from './model.js';
@@ -253,7 +253,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  }
  const phoneLayout=matchMedia('(max-width: 760px)');
  const inspection=$('cartonInspection'),scanBlock=inspection.querySelector('.carton-overview');
- const sheetHead=inspection.querySelector('.carton-sheet-head'),sheetTools=inspection.querySelector('.carton-action-strip');
+ const sheetTools=inspection.querySelector('.carton-action-strip');
  const coverage=inspection.querySelector('.carton-coverage'),termBar=inspection.querySelector('.beam-term-bar');
  const feedback=$('cartonFeedback'),glassHead=inspection.querySelector('.inspection-glass-head');
  function layoutInspection(){
@@ -261,7 +261,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(compact===inspection.classList.contains('carton-scan-first'))return;
   inspection.classList.toggle('carton-scan-first',compact);
   if(compact){if(mode==='outbound')coverage.before(scanBlock,feedback);glassHead.append(sheetTools);}
-  else{termBar.after(scanBlock,feedback);sheetHead.before(sheetTools);}
+  else{termBar.after(scanBlock,feedback);termBar.before(sheetTools);}
  }
  phoneLayout.addEventListener('change',layoutInspection);
  function focusStage(id){
@@ -417,6 +417,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    meter.setAttribute('aria-valuetext',[coveredText,report].filter(Boolean).join(' · '));
   }
   $('cartonCurrent').textContent=box??l('Location 전체','Whole location');
+  paintInspectionCapsule($('cartonScopeCapsule'),coverageReadout(p,isEnglish()),p.phase);
   $('cartonInspectionTitle').textContent=outbound?([...group.stores].filter(Boolean).join(' / ')||group.external||group.id):group.id;
   const verificationPlan=$('cartonVerificationPlan'),plan=outbound?cartonVerificationPlan(group,box):null;
   verificationPlan.hidden=!plan||!(plan.eachUnits||plan.caseCount);

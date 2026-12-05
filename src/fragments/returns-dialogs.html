@@ -173,16 +173,17 @@
     <button type="submit" data-ko="시트 추가" data-en="Add sheet">시트 추가</button>
    </form>
    <div class="physical-last-context">
-   <section id="physicalLast" class="last-scanned" aria-live="polite" aria-atomic="true" hidden>
+   <section id="physicalLast" class="last-scanned scan-folder" aria-live="polite" aria-atomic="true" hidden>
     <div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span><span id="physicalLastBrand" class="scan-brand-badge" hidden></span></div>
     <div class="scan-product-identity"><strong id="physicalLastProduct"></strong></div>
     <div class="last-scanned-codes" id="physicalLastCode"><span id="physicalLastSku"></span><span id="physicalLastBarcode"></span><span id="physicalLastGrade"></span></div>
+    <div class="physical-last-quantity"><strong id="physicalLastQuantity"></strong><span id="physicalLastCountScope"></span></div>
    </section>
     <aside id="physicalPutaway" hidden><section id="physicalLastPicking" class="last-scanned-picking" data-ko-label="피킹 위치 안내" data-en-label="Picking location guidance" aria-label="피킹 위치 안내"></section></aside>
    </div>
   </div>
   <div class="inspection-workbench physical-workbench">
-   <section class="inspection-ledger-panel" aria-labelledby="physicalRecentTitle">
+   <section class="inspection-glass-ledger inspection-ledger-panel" aria-labelledby="physicalRecentTitle">
     <h3 class="inspection-ledger-heading" id="physicalRecentTitle"><span aria-hidden="true">01 /</span><span data-ko="최근 입력 5건" data-en="Last 5 scans">최근 입력 5건</span></h3>
     <div class="inspection-ledger-scroll"><table id="physicalRecentLedger" class="compact-activity inspection-ledger-table"><colgroup><col><col><col><col><col></colgroup><thead><tr>
      <th scope="col" data-ko="바코드 / SKU" data-en="Barcode / SKU">바코드 / SKU</th>
@@ -192,7 +193,7 @@
      <th scope="col" data-ko="등급" data-en="Grade">등급</th>
     </tr></thead><tbody id="physicalRecent"></tbody></table></div>
    </section>
-  <details id="physicalReview" class="inspection-ledger-panel" open>
+  <details id="physicalReview" class="inspection-glass-ledger inspection-ledger-panel" open>
    <summary class="inspection-ledger-heading"><span><span aria-hidden="true">02 / </span><span data-ko="기록한 제품" data-en="Counted products">기록한 제품</span></span></summary>
    <div id="physicalRows" class="inspection-ledger-scroll"></div>
   </details>

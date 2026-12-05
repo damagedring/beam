@@ -135,7 +135,7 @@ test.describe('UX-24 phone folder reel', () => {
     await expect(title).toHaveText('EX-A');
     await dialog.getByRole('button',{name:'닫기'}).press('Enter');
     await expect(launcher).toBeFocused();
-    await expect(page.locator('#orderTabs [aria-current=true]')).toHaveText('EX-A');
+    await expect(page.locator('#orderTabs [aria-current=true] .order-key')).toHaveText('EX-A');
     await expect(page.locator('#scanActivitySection [data-cell-state]')).toHaveCount(1);
   });
 

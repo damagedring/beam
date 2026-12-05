@@ -32,13 +32,32 @@
 </section>
 </div>
 </div>
+<div class="beam-inspect-identity inspection-party-head">
+<div class="beam-inspect-party">
+<h1 id="beamWorkName" hidden>
+</h1>
+<button id="receiptToggle" type="button" aria-label="ASN 목록" title="ASN 목록" aria-haspopup="listbox" aria-controls="receiptList" aria-expanded="false">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg>
+</button>
+</div>
+<input id="receipt" role="combobox" aria-label="External order ID" aria-describedby="selectedExternalKey" aria-expanded="false" aria-controls="receiptList" aria-autocomplete="list" autocomplete="off" placeholder="주문번호 또는 고객명 검색">
+<div id="receiptList" role="listbox" aria-label="ASN 목록" class="hidden">
+</div>
+<div id="overviewTracking" hidden>
+<span id="overviewTrackingLabel">Tracking no.</span>
+<span id="overviewTrackingValues">
+</span>
+</div>
+<span id="asnPosition" role="status">
+</span>
+</div>
 <section id="inspectionOrderSurface" class="inspection-sheet" aria-label="선택 주문 검수 시트" data-ko-label="선택 주문 검수 시트" data-en-label="Selected order inspection sheet">
 <section id="orderWorkspace" aria-label="현재 작업 안의 ASN">
 <div class="order-workspace-top">
 <div id="returnSheetRail">
 <div id="orderTabs" class="inspection-sheet-tabs" role="group" aria-label="오더 시트" data-ko-label="오더 시트" data-en-label="Order sheets"></div>
 <div id="returnSheetTools" hidden role="group" aria-label="오더 시트 도구">
-<strong id="asnCoverage" class="beam-coverage-percent"></strong>
+<strong id="asnCoverage" class="beam-sr"></strong>
 <button type="button" class="order-sheet-action order-info-button" id="activeOrderInfo" data-order-info="" aria-expanded="false" aria-label="오더 검수 정보" aria-haspopup="dialog" aria-controls="orderInfoPopover">
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg>
 </button>
@@ -152,25 +171,6 @@
 </div>
 </div>
 <section class="scan" data-scan-preview>
-<div class="beam-inspect-identity">
-<div class="beam-inspect-party">
-<h1 id="beamWorkName" hidden>
-</h1>
-<button id="receiptToggle" type="button" aria-label="ASN 목록" title="ASN 목록" aria-haspopup="listbox" aria-controls="receiptList" aria-expanded="false">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg>
-</button>
-</div>
-<input id="receipt" role="combobox" aria-label="External order ID" aria-describedby="selectedExternalKey" aria-expanded="false" aria-controls="receiptList" aria-autocomplete="list" autocomplete="off" placeholder="주문번호 또는 고객명 검색">
-<div id="receiptList" role="listbox" aria-label="ASN 목록" class="hidden">
-</div>
-<div id="overviewTracking" hidden>
-<span id="overviewTrackingLabel">Tracking no.</span>
-<span id="overviewTrackingValues">
-</span>
-</div>
-<span id="asnPosition" role="status">
-</span>
-</div>
 <label for="barcode" class="beam-sr">바코드 / SKU</label>
 
 <section id="scanSuggestions" class="scan-suggestions hidden" aria-labelledby="suggestionHeading">
@@ -217,7 +217,7 @@
 </div>
 </div>
 <div id="scanReadout" hidden>
-<div id="lastScanned" class="last-scanned" hidden aria-live="polite" aria-atomic="true">
+<div id="lastScanned" class="last-scanned scan-folder" hidden aria-live="polite" aria-atomic="true">
 <div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span><span id="lastScannedBrand" class="scan-brand-badge" hidden></span></div>
 <span id="lastScannedStoreWarning" class="last-scanned-store-warning" hidden>
 </span>
@@ -228,11 +228,7 @@
 <strong id="lastScannedName">
 </strong>
 </div>
-<div id="lastScannedProgressGroup" class="last-scanned-progress-group" hidden>
-<strong id="lastScannedProgress"></strong><span id="lastScannedPercent"></span>
-<span id="lastScannedRemaining"></span>
-<progress id="lastScannedBar" max="100" value="0" data-ko-label="최근 스캔 상품 검수 진행률" data-en-label="Last scanned product progress" aria-label="최근 스캔 상품 검수 진행률"></progress>
-</div>
+
 </div>
 <div class="last-scanned-codes">
 <span id="lastScannedSku">
@@ -241,6 +237,11 @@
 </span>
 <span id="lastScannedContext">
 </span>
+</div>
+<div id="lastScannedProgressGroup" class="last-scanned-progress-group" hidden>
+<strong id="lastScannedProgress"></strong><span id="lastScannedPercent"></span>
+<span id="lastScannedRemaining"></span>
+<progress id="lastScannedBar" max="100" value="0" data-ko-label="최근 스캔 상품 검수 진행률" data-en-label="Last scanned product progress" aria-label="최근 스캔 상품 검수 진행률"></progress>
 </div>
 </div>
 </div>
@@ -283,7 +284,7 @@
 </button>
 </form>
 <div class="inspection-workbench" aria-label="입력 기록과 검수 대조">
-<section id="scanActivitySection" class="scan-activity" aria-labelledby="scanActivityTitle">
+<section id="scanActivitySection" class="scan-activity inspection-glass-ledger" aria-labelledby="scanActivityTitle">
 <div class="scan-activity-head">
 <div class="activity-heading-text">
 <span id="scanActivityTitle">최근 입력 5건</span>
@@ -306,7 +307,7 @@
 </div>
 </div>
 </section>
-<details class="tablepanel" id="results" open>
+<details class="tablepanel inspection-glass-ledger" id="results" open>
 <summary>현재 오더 대조 결과</summary>
 <div class="tablebar">
 <div>

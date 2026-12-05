@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {consoleStyles, readStyleGroup, workspaceStyles} from '../tools/source-assets.mjs';
-import {coverageReadout} from '../src/components/inspection-progress/view.js';
+import {coverageReadout,paintInspectionCapsule} from '../src/components/inspection-progress/view.js';
 import {attachReturnsAllocation} from '../src/features/returns/allocation.js';
 
 const sourceBytes=path=>readFile(new URL('../src/'+path,import.meta.url));
@@ -17,7 +17,7 @@ test('the scanner and ledger use independent material roles and shared status in
  const scan=(await sourceBytes('features/returns/scan-material.css')).toString();
  assert.match(material,/@media screen and \(forced-colors:none\)/);
  assert.match(material,/\.inspection-console\{[^}]*--scan-text:[^;]+;--scan-hint:/);
- assert.match(material,/\.inspection-workbench\{[^}]*--recent-surface:var\(--term-bg\)/);
+ assert.match(material,/\.inspection-workbench\{[^}]*--recent-surface:transparent/);
  const scanScope='html[data-theme] body :is(#sheetWorkspace #beamTerminal #scanform #barcode,#physicalActive #physicalScanForm #physicalScan)';
  const scanRules=new Map([...scan.matchAll(/^ ([^\n{]+)\{([^}]+)\}/gm)].map(([,selector,declarations])=>[selector,declarations]));
  assert.match(scanRules.get(scanScope)??'',/background:var\(--scan-well\)!important;color:var\(--scan-text\)/);
@@ -66,12 +66,14 @@ test('folder captions wrap long store names without trimming them',()=>{
 });
 
 
-test('order identity, order actions and both inspection tables are inside the same sheet surface',async()=>{
+test('party identity is above the sheet and order actions and ledgers stay inside',async()=>{
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const sheet=html.slice(html.indexOf('<section id="inspectionOrderSurface"'),html.indexOf('<div id="orderSummarySource"'));
- for(const id of ['orderWorkspace','currentAsnActions','beamWorkName','overviewTracking','scanActivitySection','results']){
+ for(const id of ['orderWorkspace','currentAsnActions','scanActivitySection','results']){
   assert.match(sheet,new RegExp('id="'+id+'"'));
  }
+ assert.doesNotMatch(sheet,/id="(?:beamWorkName|overviewTracking|receiptToggle)"/);
+ assert.match(html,/class="beam-inspect-identity inspection-party-head"[\s\S]+?id="beamWorkName"[\s\S]+?id="overviewTracking"[\s\S]+?id="inspectionOrderSurface"/);
  assert.match(sheet,/<\/main>\s*<\/div>\s*<\/section>\s*<\/div>/);
  const rail=await readFile(new URL('../src/styles/inspection-rail.css',import.meta.url),'utf8');
  assert.match(html,/<section id="inspectionOrderSurface"[^>]*inspection-sheet/);
@@ -80,7 +82,7 @@ test('order identity, order actions and both inspection tables are inside the sa
 
 test('switching inspection orders never regenerates a second action header',()=>{
  const orders=new Map([['i-1',[{seller:'Test store'}]],['i-2',[{seller:'Test store'}]]]);
- const nodes=new Map(),selected={append(tools){this.tools=tools;}};
+ const nodes=new Map(),selected={};
  const $=id=>{
   if(!nodes.has(id))nodes.set(id,{dataset:{},classList:{toggle(){}},setAttribute(k,v){this[k]=v},removeAttribute(){},focus(){this.focused=true},querySelector(selector){return selector==='.return-active-sheet'&&this.innerHTML.includes('return-active-sheet')?selected:null;}});
   return nodes.get(id);
@@ -96,8 +98,7 @@ test('switching inspection orders never regenerates a second action header',()=>
  for(const [id,other] of [['i-1','i-2'],['i-2','i-1'],['i-1','i-2']]){
   assert.equal(api.switchOrderTab(id),true);
   assert.equal($('activeOrderInfo').dataset.orderInfo,id);
-  assert.equal(selected.tools,$('returnSheetTools'));
-  assert.equal(selected.tools.hidden,false);
+  assert.equal($('returnSheetTools').hidden,false);
   assert.equal(($('orderTabs').innerHTML.match(/<button/g)||[]).length,2);
   assert.match($('orderTabs').innerHTML,new RegExp('data-order-tab="'+id+'"[^>]*aria-current="true"'));
   assert.match($('orderTabs').innerHTML,new RegExp('data-order-tab="'+other+'"'));
@@ -125,15 +126,15 @@ test('folder and paper positions use the same eased transition after keyboard in
 test('overall progress cannot trade extra units of one SKU for missing units of another',async()=>{
  const app=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
  const source=app.slice(app.indexOf('function drawAsnProgress()'),app.indexOf('const $=id=>',app.indexOf('function drawAsnProgress()')));
- const map=new Map(),$=id=>{if(!map.has(id))map.set(id,{dataset:{},setAttribute(k,v){this[k]=v;}});return map.get(id);};
+ const map=new Map(),$=id=>{if(!map.has(id))map.set(id,{dataset:{},setAttribute(k,v){this[k]=v;},querySelector(){return null;}});return map.get(id);};
  const data={expected:6,actual:8,covered:5,percent:116,excess:2,phase:'excess',batch:8,unassigned:0,complete:false};
- runInNewContext(source+'\ndrawAsnProgress()',{$,state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,isInspectionConfirmed:()=>false});
+ runInNewContext(source+'\ndrawAsnProgress()',{$,state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,paintInspectionCapsule,isInspectionConfirmed:()=>false});
  assert.equal($('asnCoverageQuantity').textContent,'정상 5 + 초과 2 + 확인 필요 1 / 전체 예정 6 EA');
  assert.equal($('asnCoverage').textContent,'116%');
  assert.equal($('asnCoverageDetails').textContent,'1개 남음 · 2개 초과');
  assert.ok($('asnProgressBar').value<100);
  Object.assign(data,{expected:4,actual:3,covered:2,percent:50,excess:1});
- runInNewContext(source+'\ndrawAsnProgress()',{$,state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,isInspectionConfirmed:()=>false});
+ runInNewContext(source+'\ndrawAsnProgress()',{$,state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,paintInspectionCapsule,isInspectionConfirmed:()=>false});
  assert.equal($('asnCoverageQuantity').textContent,'정상 2 + 초과 1 / 전체 예정 4 EA');
  assert.equal($('asnProgressBar').value,50);
 });

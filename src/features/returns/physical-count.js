@@ -224,7 +224,10 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if(last?.sku)item.sku=last.sku;
     paintScanIdentity({name:$('physicalLastProduct'),badge:$('physicalLastBrand'),sku:$('physicalLastSku'),barcode:$('physicalLastBarcode')},
       item,{barcodeLabel:l('상품 바코드','Barcode'),fallback:l('상품 정보 확인 필요','Product information unavailable')});
-    $('physicalLastGrade').textContent=last ? [last.grade,'× '+last.qty].filter(Boolean).join(' · ') : '';
+    $('physicalLastGrade').textContent=last?.grade || '';
+    const skuTotal=last ? events.reduce((sum,e)=>sum+((last.sku ? e.sku===last.sku : !e.sku&&e.code===last.code)?e.qty:0),0) : 0;
+    $('physicalLastQuantity').textContent=last ? skuTotal.toLocaleString()+' EA' : '';
+    $('physicalLastCountScope').textContent=selectedGrade ? l('이 등급 실물','Counted in this grade') : l('실물','Counted');
     $('physicalLast').title=last ? l('마지막 입력: ','Last input: ')+last.code : '';
     const clock = new Intl.DateTimeFormat(l('ko-KR','en'),{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
     $('physicalRecent').replaceChildren(...events.slice(-5).reverse().map(e=>{

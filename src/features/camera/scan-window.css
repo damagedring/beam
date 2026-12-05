@@ -39,3 +39,8 @@ html[data-theme] body .beam-scan-entry .beam-camera-toggle:focus-visible{outline
  html[data-theme] body :is(#physicalActive,#physicalReturns) .beam-scan-entry .beam-camera-toggle{color:var(--scan-hint)!important}
  .beam-scan-entry .beam-camera-toggle::before,.beam-scan-entry .beam-camera-toggle::after{content:none!important}
 }
+
+/* An opening viewfinder is the anchor; the first Last Scanned card must not move it. */
+@media screen and (max-width:760px){
+ html:has(.inspection-console .beam-camera-window:not([hidden])){overflow-anchor:none}
+}

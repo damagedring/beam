@@ -1,4 +1,4 @@
-/* One frosted pane. The selected header owns the actions; other orders are labels only. */
+/* ASN actions and ledgers live in the sheet; the party header is above it. */
 @media screen{
  html[data-theme] #sheetWorkspace #inspectionOrderSurface{
   --order-inset:clamp(12px,2.2vw,27px);

@@ -103,3 +103,12 @@ export function coverageReadout(p,english,{unverified=0,locked=false,waiting,inl
  const percent=p.percent===null?'—':p.percent+'%';
  return {quantity,quantityBadge,percent,details,fill:p.expected?Math.min(100,p.covered/p.expected*100):0};
 }
+
+// The workflow owns the counts. The capsule only paints the existing scope.
+export function paintInspectionCapsule(capsule, {fill, percent}, phase) {
+ if(!capsule)return;
+ capsule.style.setProperty('--scope-fill',String(Math.max(0,Math.min(100,fill)))+'%');
+ capsule.dataset.phase=phase||'';
+ const label=capsule.querySelector('.sheet-progress-percent');
+ if(label)label.textContent=percent==='—'?'':percent;
+}

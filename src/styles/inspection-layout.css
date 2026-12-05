@@ -39,7 +39,7 @@
  }
  @media(min-width:761px){
   #beamTerminal #overviewStatus .overview-content:has(#overviewPutaway:not([hidden])){
-   grid-template-columns:minmax(160px,34%) minmax(0,1fr)
+   grid-template-columns:minmax(0,1fr)
   }
  }
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus{padding-block:4px!important}
@@ -69,7 +69,6 @@
  #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-overview{
   grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:clamp(12px,2.2vw,28px);align-items:center;padding-inline:var(--sheet-pad)
  }
- #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-last-item{padding-inline:0}
  #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-scan-label{
   position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)
  }

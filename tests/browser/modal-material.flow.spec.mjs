@@ -13,7 +13,7 @@ const contrast=(locator,pseudo=null)=>locator.evaluate((element,pseudo)=>{
  }).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);
  const layers=[];
  for(let node=element;node;node=node.parentElement)layers.unshift(getComputedStyle(node).backgroundColor);
- paint('white');
+ paint(document.documentElement.dataset.theme==='dark'?'rgb(23 23 23)':'white');
  for(const layer of layers)paint(layer);
  const background=luminance();
  const style=getComputedStyle(element,pseudo);
@@ -89,8 +89,10 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits
   expect(material).toMatch(/^linear-gradient/);
   await page.locator('#settingsClose').click();
   await expect(consolePane).toHaveCSS('background-image',material);
-  await expect(ledger).toHaveCSS('background-image','none');
-  await expect(ledger).toHaveCSS('background-color',theme==='light'?'rgb(245, 245, 245)':'rgb(23, 23, 23)');
+  const glass=ledger.locator(':scope > .inspection-glass-ledger').first();
+  await expect(ledger).toHaveCSS('background-image',theme==='light'?/radial-gradient.*rgb\(237, 237, 237\)/:/radial-gradient.*rgb\(36, 36, 36\)/);
+  await expect(glass).toHaveCSS('background-color',theme==='light'?'rgba(255, 255, 255, 0.59)':'rgba(40, 40, 40, 0.63)');
+  await expect(glass).toHaveCSS('backdrop-filter','blur(18px)');
   await expect(ledger).toHaveCSS('backdrop-filter','none');
   await expect(ledger).toHaveCSS('color',theme==='dark'?'rgb(245, 245, 245)':'rgb(23, 23, 23)');
   await expect(ledger.locator('th').first()).toHaveCSS('background-color',theme==='dark'?'rgb(33, 33, 33)':'rgb(233, 233, 233)');
@@ -99,7 +101,7 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits
   await expect(scan).toHaveCSS('background-image','none');
   expect(await contrast(scan)).toBeGreaterThanOrEqual(4.5);
   expect(await contrast(scan,'::placeholder')).toBeGreaterThanOrEqual(4.5);
-  expect(await contrast(ledger)).toBeGreaterThanOrEqual(4.5);
+  expect(await contrast(glass)).toBeGreaterThanOrEqual(4.5);
   if(workflow!=='Inventory')expect(await contrast(accepted)).toBeGreaterThanOrEqual(4.5);
  }
  const cdp=await page.context().newCDPSession(page);
@@ -130,7 +132,8 @@ test('Inventory uses the common progress track and ledger at desktop and touch w
  const meter=page.locator('#cartonInspection .beam-coverage #cartonMeter');
  await expect(meter).toHaveAttribute('value','1');
  await expect(meter).toHaveAttribute('max','3');
- await expect(meter).toHaveCSS('height','7px');
+ await expect(page.locator('#cartonScopeCapsule .sheet-progress-percent')).toHaveText('33%');
+ await expect(page.locator('#cartonScopeCapsule')).toHaveCSS('background-image',/linear-gradient/);
  await expect(page.locator(shared+' th').first()).toHaveCSS('position','sticky');
  await expect(page.locator(shared+' .carton-history')).toHaveCSS('border-top-width','0px');
  await expect(page.locator(shared+' .carton-comparison')).toHaveCSS('border-left-width','1px');

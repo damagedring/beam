@@ -31,9 +31,12 @@ for(const workflow of ['Returns','Outbound']){
    if(returns){
     const sheet=page.locator('#orderTabs .return-active-sheet');
     await expect(sheet.locator('[aria-current=true]')).toBeVisible();
-    await expect(sheet.locator('#returnSheetTools :is(#asnCoverage,#activeOrderInfo,#receiptBarcode)')).toHaveCount(3);
-    const [tab,buttons]=await Promise.all([sheet.boundingBox(),sheet.locator('#returnSheetTools').boundingBox()]);
-    expect(buttons.x+buttons.width).toBeLessThanOrEqual(tab.x+tab.width+.5);
+    const sheetTools=page.locator('#returnSheetRail > #returnSheetTools');
+    await expect(sheetTools.locator(':is(#activeOrderInfo,#receiptBarcode)')).toHaveCount(2);
+    await expect(sheet.locator('.sheet-progress-percent')).toHaveText('20%');
+    await expect(sheet.locator('[aria-current=true]')).toHaveCSS('border-top-width','0px');
+    const [tab,buttons]=await Promise.all([sheet.boundingBox(),sheetTools.boundingBox()]);
+    expect(tab.x+tab.width).toBeLessThanOrEqual(buttons.x);
     await expect(page.locator('#overviewTrackingLabel')).toHaveText('Tracking no.');
     await expect(page.locator('#overviewTracking')).toBeVisible();
     await expect(page.locator('#orderCoverageTitle')).toHaveClass('beam-sr');

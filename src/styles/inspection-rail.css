@@ -1,4 +1,4 @@
-/* A folder tab is the top edge of its sheet, not a separate pill. */
+/* The sheet owns rail geometry; the scope component paints selection and coverage. */
 @media screen{
  .inspection-sheet{
   --sheet-paper:#f9f9f9;--sheet-rail:#eaeaea;--sheet-ink:#161616;--sheet-muted:#4d4d4d;
@@ -28,10 +28,10 @@
   padding:0 clamp(13px,2vw,22px) 3px;
   max-inline-size:min(73vw,22rem);min-inline-size:0;
   font:660 13px/1.25 var(--font-inspection);
-  white-space:nowrap;border:0!important;
-  border-radius:var(--sheet-joint) var(--sheet-joint) 0 0!important;
-  background:transparent!important;color:var(--sheet-muted)!important;
-  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  white-space:nowrap;border:0;
+  border-radius:999px;
+  background:transparent;color:var(--sheet-muted);
+  box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;
   overflow:visible;text-decoration:none;
  }
  .inspection-sheet-tabs .inspection-sheet-tab:disabled{opacity:.53}
@@ -42,24 +42,7 @@
  .inspection-sheet-tab .order-key{
   min-inline-size:0;overflow:hidden;text-overflow:ellipsis;
  }
- html[data-theme] body .inspection-sheet-tabs button.inspection-sheet-tab:is([aria-current=true],[aria-pressed=true]){
-  z-index:1;background:var(--sheet-paper)!important;color:var(--sheet-ink)!important;
-  font-weight:780;
- }
- :is(.return-active-sheet,.inspection-sheet-tab:is([aria-current=true],[aria-pressed=true]):not(.return-active-sheet *))::before,
- :is(.return-active-sheet,.inspection-sheet-tab:is([aria-current=true],[aria-pressed=true]):not(.return-active-sheet *))::after{
-  content:"";position:absolute;bottom:0;inline-size:var(--sheet-joint);block-size:var(--sheet-joint);
-  pointer-events:none;
- }
- :is(.return-active-sheet,.inspection-sheet-tab:is([aria-current=true],[aria-pressed=true]):not(.return-active-sheet *))::before{
-  inset-inline-end:100%;background:radial-gradient(circle at top left,transparent 69%,var(--sheet-paper) 72%);
- }
- :is(.return-active-sheet,.inspection-sheet-tab:is([aria-current=true],[aria-pressed=true]):not(.return-active-sheet *))::after{
-  inset-inline-start:100%;background:radial-gradient(circle at top right,transparent 69%,var(--sheet-paper) 72%);
- }
- .inspection-sheet-tab:is([aria-current=true],[aria-pressed=true]) .order-key{
-  box-shadow:inset 0 -2px currentColor;padding-block-end:5px;transform:translateY(2px);
- }
+
  html[data-theme] #sheetWorkspace #inspectionOrderSurface #orderWorkspace{
   padding:0 var(--order-inset) 0;
  }
@@ -73,7 +56,6 @@
  #returnSheetTools:not([hidden]){display:flex;flex:none;align-items:center;gap:4px;padding-inline:2px clamp(8px,1.1vw,16px)}
  #returnSheetRail #orderTabs{background:transparent;border-radius:inherit;padding-inline-start:max(var(--sheet-pad),var(--sheet-joint))}
  .return-active-sheet{position:relative;display:flex;flex:0 0 auto;max-inline-size:100%;border-radius:var(--sheet-joint) var(--sheet-joint) 0 0;background:var(--sheet-paper)}
- html[data-theme] body .inspection-sheet-tabs .return-active-sheet>button.inspection-sheet-tab{flex:1 1 auto;background:none!important}
  #returnSheetTools .beam-ui-icon{width:17px;height:17px}
  #activeOrderSheet.is-order-active #activeAsnMark{display:none!important}
  .beam-inspect-party{display:flex;align-items:center;gap:clamp(6px,1vw,12px)}
@@ -124,10 +106,6 @@
  .beam-coverage .beam-coverage-meter::-webkit-progress-bar{background:color-mix(in srgb,var(--beam-type) 15%,transparent);border-radius:9px}
  html[data-theme] body .beam-coverage .beam-coverage-meter::-webkit-progress-value{background:currentColor!important;border-radius:9px}
  html[data-theme] body .beam-coverage .beam-coverage-meter::-moz-progress-bar{background:currentColor!important;border-radius:9px}
- #beamTerminal .last-scanned-progress-group{display:grid;grid-template-columns:minmax(0,1fr) auto;inline-size:min(270px,100%)}
- #beamTerminal .last-scanned-progress-group #lastScannedBar{grid-column:1/-1;grid-row:2;height:7px}
- #beamTerminal #lastScannedRemaining{grid-row:3}
- #beamTerminal #lastScannedPercent{font:720 12px/1.3 var(--font-terminal);justify-self:end}
 }
 
 @media print{#orderCoverage{display:none!important}}

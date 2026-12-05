@@ -47,7 +47,7 @@ import { attachMobileQuantities } from './features/returns/quantities.js';
 import { attachReturnIntake } from './features/returns/intake.js';
 import { attachPhysicalReturns } from './features/returns/physical-count.js';
 import { createIntakeStore } from './features/returns/intake-store.js';
-import { attachProgressMarkers, coverageReadout } from './components/inspection-progress/view.js';
+import { attachProgressMarkers, coverageReadout, paintInspectionCapsule } from './components/inspection-progress/view.js';
 import { createReturnsScanCommands } from './features/returns/scan-commands.js';
 import { mergeProductBrands } from "./domain/product-identity.js";
 import { productIdentityMarkup } from "./components/product-identity/view.js";
@@ -171,6 +171,7 @@ function drawAsnProgress(){
  qty.textContent=readout.quantity;coverage.textContent=readout.percent;
  details.textContent=p.percent===null?(english?'Waiting for order data':'오더 기준 대기'):readout.details;
  bar.value=readout.fill;
+ paintInspectionCapsule($('orderTabs').querySelector('[aria-current=true]'),readout,p.phase);
  bar.setAttribute('aria-valuetext',[qty.textContent,coverage.textContent,details.textContent].filter(Boolean).join(' · '));
  $('asnBatchCount').textContent=tr('현재 묶음')+' '+p.batch.toLocaleString()+' · '+tr('미배정 입력')+' '+p.unassigned.toLocaleString();
 }

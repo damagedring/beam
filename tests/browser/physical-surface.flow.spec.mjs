@@ -20,7 +20,11 @@ test('blind Returns uses the shared sheet composition without an ASN target', as
     await enterScan(field,'ITEM-REVIEW-'+i);
     await expect(sheet.locator('#physicalTotal')).toHaveText('실물 '+(i+1)+'개');
   }
-  await expect(sheet.locator('#physicalReviewStatus')).toContainText('5');
+  await expect(sheet.locator('#physicalLastQuantity')).toHaveText('1 EA');
+  await enterScan(field,'ITEM-REVIEW-4');
+  await expect(sheet.locator('#physicalLastQuantity')).toHaveText('2 EA');
+  await expect(sheet.locator('#physicalTotal')).toHaveText('실물 6개');
+  await expect(sheet.locator('#physicalReviewStatus')).toContainText('6');
   await expect(sheet.locator('#physicalRecent tr')).toHaveCount(5);
   await expect(sheet.locator('#physicalFinish')).toBeInViewport();
   for (const [name,width,height,theme] of [['desktop',1440,900,'light'],['narrow',390,844,'dark']]) {

@@ -462,8 +462,8 @@ test('Returns Location switch gates picking locations in the detail and comparis
   const brand=page.locator('#lastScannedBrand');
   await expect(brand).toBeVisible();
   const [caption, badge]=await Promise.all([heading.boundingBox(),brand.boundingBox()]);
-  expect(badge.x).toBeGreaterThan(caption.x+caption.width);
-  expect(Math.abs(caption.y+caption.height/2-badge.y-badge.height/2)).toBeLessThan(2);
+  expect(badge.x).toBeCloseTo(caption.x,0);
+  expect(badge.y).toBeGreaterThanOrEqual(caption.y+caption.height);
   await expect(tile).toHaveCSS('background-color','rgb(21, 21, 21)');
   await expect(tile.locator('strong')).toHaveCSS('color','rgb(255, 255, 255)');
   if(process.env.BEAM_LOCATION_CAPTURE)await page.screenshot({path:process.env.BEAM_LOCATION_CAPTURE+'-light.png'});

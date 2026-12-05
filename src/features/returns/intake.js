@@ -1,3 +1,4 @@
+import { paintInspectionCapsule } from '../../components/inspection-progress/view.js';
 import { intakeWaybill, makeIntakeCatalog, makeIntakePlan } from './intake-model.js';
 
 export function attachReturnIntake({ store, document, isEnglish, scope, findWaybills, lookupRows, focus, refreshLookup, allowed, isVisible }) {
@@ -32,6 +33,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     cancel.disabled = busy;
     progress.hidden = !active;
     progress.textContent = active ? (active.label || active.waybill) + ' · ' + active.receipt + ' · ' + active.recorded + ' / ' + active.expected + ' EA' : '';
+    paintInspectionCapsule(progress,{fill:active?.expected ? active.recorded/active.expected*100 : 0,percent:'—'},'progress');
     const messages = {
       changed: l('기준 데이터가 바뀌었어요. 반송장번호를 다시 스캔해 주세요.', 'Reference data changed. Scan the waybill again.'),
       revised: l('이전 입고 기록의 상품 또는 수량이 현재 기준과 달라요. ASN 조회에서 확인해 주세요.', 'The saved intake differs from the current products or quantities. Review the ASN.'),
