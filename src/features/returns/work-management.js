@@ -1,5 +1,6 @@
 import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
 import { innerCartonMixRows, validateInnerCartons } from './inner-carton-mix.js';
+import { planReturnWorkMove } from './work-folder-move.js';
 import { returnOrderWorkbook } from '../../export/physical-returns-xlsx.js';
 
 const text = (v,limit=160) => {
@@ -85,6 +86,13 @@ export function createReturnWorkStore(workspaceId, db=createIndexedRecoveryStore
   if(!text(workspaceId,1024))throw Error('Work management requires a workspace');
   const valid=(record,id)=>record?.version===1&&record.key===keyFor(workspaceId,id)&&record.workspaceId===workspaceId&&
     record.id===id&&Number.isSafeInteger(record.revision)&&record.revision>0&&Array.isArray(record.selection?.observations);
+  function entryFor({id,name,selection,decisions=new Map(),innerCartons=[]},expected,now) {
+    if(!text(id)||!text(name)||!Number.isFinite(Date.parse(now)))throw Error('Invalid return work identity');
+    reviewReturnWork(selection,decisions);
+    validateInnerCartons(innerCartons,selection.observations);
+    return {key:keyFor(workspaceId,id),workspaceId,version:1,id,name:text(name),revision:(expected??0)+1,
+      updatedAt:now,selection:structuredClone(selection),decisions:structuredClone(decisions),innerCartons:structuredClone(innerCartons)};
+  }
   return {
     async read(id) {
       const record=await db.read(keyFor(workspaceId,id));
@@ -102,12 +110,23 @@ export function createReturnWorkStore(workspaceId, db=createIndexedRecoveryStore
         };
       });
     },
-    save({id,name,selection,decisions=new Map(),innerCartons=[]},expected=null,now=new Date().toISOString()) {
-      if(!text(id)||!text(name)||!Number.isFinite(Date.parse(now)))throw Error('Invalid return work identity');
-      reviewReturnWork(selection,decisions);
-      validateInnerCartons(innerCartons,selection.observations);
-      return db.write({key:keyFor(workspaceId,id),workspaceId,version:1,id,name:text(name),revision:(expected??0)+1,
-        updatedAt:now,selection:structuredClone(selection),decisions:structuredClone(decisions),innerCartons:structuredClone(innerCartons)},expected);
+    save(draft,expected=null,now=new Date().toISOString()) {
+      return db.write(entryFor(draft,expected,now),expected);
+    },
+    move(source,destination,selection,now=new Date().toISOString()) {
+      const [remaining,combined]=planReturnWorkMove(source,destination,selection);
+      const left=entryFor(remaining,source.revision,now), right=entryFor(combined,destination.revision,now);
+      return db.transact('readwrite',(store,finish)=>{
+        const from=store.get(left.key),to=store.get(right.key);
+        to.onsuccess=()=>{
+          const target=to.result;
+          if(!valid(from.result,source.id)||from.result.revision!==source.revision||
+             (target?!valid(target,destination.id)||target.revision!==destination.revision:destination.revision!==null)){
+            finish(false);return;
+          }
+          store.put(left);store.put(right);finish(true);
+        };
+      });
     },
   };
 }

@@ -1,4 +1,5 @@
 import { folderShellMarkup } from '../../components/folder-reel/view.js';
+const folderAsset = new URL('../../assets/work-folders/folder.svg', import.meta.url);
 const receiptAsset = new URL('../../assets/work-folders/receipt.svg', import.meta.url);
 export const matchFolderText = (value, query) => value.normalize('NFKC').toLowerCase().includes(query.trim().normalize('NFKC').toLowerCase());
 
@@ -22,13 +23,13 @@ export function createWorkFolderView({document,l,dialog}) {
   function input(label,placeholder) {
     const n=el('input'); n.setAttribute('aria-label',label); n.placeholder=placeholder ?? label; return n;
   }
-  function fileIcon() {
-    const img=el('img','', 'work-folder-receipt-icon'); img.src=receiptAsset; img.alt=''; return img;
+  function fileIcon(isFolder) {
+    const img=el('img','', 'work-folder-receipt-icon'); img.src=isFolder?folderAsset:receiptAsset; img.alt=''; return img;
   }
-  function row(name,sub,action) {
+  function row(name,sub,action,isFolder=false) {
     const b=button('',action,'work-folder-row'), copy=el('span','','work-folder-row-copy');
     const arrow=el('span','›'); arrow.setAttribute('aria-hidden','true');
-    copy.append(el('strong',name),el('small',sub)); b.append(fileIcon(),copy,arrow); return b;
+    copy.append(el('strong',name),el('small',sub)); b.append(fileIcon(isFolder),copy,arrow); return b;
   }
   function receipt(part) {
     const paper=el('article','','work-folder-paper');
@@ -41,5 +42,6 @@ export function createWorkFolderView({document,l,dialog}) {
     n.innerHTML=folderShellMarkup(0,count);
     n.querySelector('.beam-file-paper').append(receipt(part)); return n;
   }
-  return {body,el,input,row,button,page,receipt,folder,status};
+  const folderRow=(name,sub,action)=>row(name,sub,action,true);
+  return {body,el,input,row,folderRow,button,page,receipt,folder,status};
 }
