@@ -4,12 +4,12 @@ import { createIndexedRecoveryStore } from './indexed-recovery.js';
 import { validOrganizationEvent } from './organization-history.js';
 
 /** @typedef {'google' | 'onedrive' | 'organization' | 'organization-drive'} DeliveryProvider */
-/** @typedef {'return' | 'outbound' | 'inventory'} DeliveryWorkflow */
+/** @typedef {'return' | 'outbound' | 'inventory' | 'blind-return'} DeliveryWorkflow */
 /** @typedef {{fileId: string, revision: string}} OrganizationProfileIdentity */
 /** @typedef {{identity: OrganizationProfileIdentity, destination: string | null}} OrganizationAdmission */
 /** @typedef {{provider: DeliveryProvider, destination: string, generation: string, profile?: OrganizationProfileIdentity}} DeliveryAuthority */
 /** @typedef {{workspaceId: string, workflow: DeliveryWorkflow, runId: string, revision: string}} DeliveryOwner */
-/** @typedef {{kind: 'completion-delivery', version: 1, key: string, route: DeliveryAuthority, owner: DeliveryOwner, at: string, text: string, bytes: number}} DeliveryEntry */
+/** @typedef {{kind: 'completion-delivery', version: 1, key: string, route: DeliveryAuthority, owner: DeliveryOwner, at: string, text: string, bytes: number, enqueueOrder?: number}} DeliveryEntry */
 /** @typedef {{workspaceId: string, runId: string, receipt: string}} ReturnLocation */
 /** @typedef {{receipt: string, batch: string, signature: string, at: string, outcome: string}} ReturnConfirmation */
 /** @typedef {{transact: <Result>(mode: 'readonly' | 'readwrite', run: (store: IDBObjectStore, finish: (value: Result) => void) => void) => Promise<Result>}} DeliveryStorage */
@@ -60,8 +60,12 @@ export function writeCompletionDeliveries(records, entries, finish) {
   read(records.get(budgetKey),budget=>{
     const count=budget?.count??0, previousBytes=budget?.bytes??0;
     if(count+entries.length>entryLimit||previousBytes+additional>byteLimit){finish(false);return;}
-    for(const entry of entries)records.add(entry);
-    records.put({key:budgetKey,kind:'completion-delivery-budget',count:count+entries.length,bytes:previousBytes+additional});
+    let lastEnqueueOrder=budget?.lastEnqueueOrder??0;
+    if(!Number.isSafeInteger(lastEnqueueOrder)||lastEnqueueOrder<0||
+      lastEnqueueOrder>Number.MAX_SAFE_INTEGER-entries.length){finish(false);return;}
+    for(const entry of entries)records.add({...entry,enqueueOrder:++lastEnqueueOrder});
+    records.put({key:budgetKey,kind:'completion-delivery-budget',count:count+entries.length,
+      bytes:previousBytes+additional,lastEnqueueOrder});
     finish(true);
   });
 }
@@ -75,13 +79,48 @@ export async function returnSignatureHash(signature) {
   return Array.from(new Uint8Array(digest),number=>number.toString(16).padStart(2,'0')).join('');
 }
 
+// Old rows had time-ordered keys but already carried their lineage in the payload.
+const enqueueOrder = (/** @type {DeliveryEntry} */ entry) => Number.isSafeInteger(entry.enqueueOrder)&&
+  Number(entry.enqueueOrder)>0?Number(entry.enqueueOrder):0;
+
+/** @param {DeliveryEntry[]} entries @param {DeliveryAuthority} authority @param {boolean} previous */
+function nextOrganizationDelivery(entries, authority, previous) {
+  const pending=new Set(entries.map(entry=>entry.owner.revision));
+  return entries.sort((a,b)=>enqueueOrder(a)-enqueueOrder(b)).find(entry=>{
+    if(!authorized(entry,authority,previous))return false;
+    try{
+      const event=JSON.parse(entry.text);
+      return !pending.has(event?.previousRevision);
+    }catch{return false;}
+  })??null;
+}
+
+/** @param {IDBObjectStore} records @param {IDBKeyRange} range @param {DeliveryAuthority} authority
+ * @param {boolean} previous @param {(value: DeliveryEntry | null) => void} finish */
+function readOrganizationQueue(records, range, authority, previous, finish) {
+  // Enrollment bounds the cursor to 150 total pending records. A predecessor under
+  // a different generation still blocks its dependent until it has a verified ack.
+  /** @type {DeliveryEntry[]} */
+  const pending=[];
+  read(records.openCursor(range),function collect(cursor){
+    if(!cursor){finish(nextOrganizationDelivery(pending,authority,previous));return;}
+    if(authorized(cursor.value,authority,true))pending.push(cursor.value);
+    cursor.continue();
+  });
+}
+
 /** @param {DeliveryStorage} [store] */
 export function createCompletionDeliveryStore(store = createIndexedRecoveryStore(undefined,completionDatabase)) {
   /** @param {DeliveryAuthority} authority @param {boolean} [previous] @returns {Promise<DeliveryEntry | null>} */
   function next(authority, previous=false) {
     const start=JSON.stringify(['completion-delivery',authority.provider,authority.destination]).slice(0,-1)+',';
     return store.transact('readonly',(records,finish)=>{
-      const request=records.openCursor(IDBKeyRange.bound(start,start+'\uffff'));
+      const range=IDBKeyRange.bound(start,start+'\uffff');
+      if(authority.provider==='organization-drive'){
+        readOrganizationQueue(records,range,authority,previous,finish);
+        return;
+      }
+      const request=records.openCursor(range);
       request.onsuccess=()=>{
         const cursor=request.result;
         if(!cursor){finish(null);return;}
@@ -112,7 +151,8 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
         read(records.get(budgetKey),budget=>{
           records.delete(entry.key);
           records.put({key:budgetKey,kind:'completion-delivery-budget',
-            count:Math.max(0,budget.count-1),bytes:Math.max(0,budget.bytes-current.bytes)});
+            count:Math.max(0,(budget?.count??0)-1),bytes:Math.max(0,(budget?.bytes??0)-current.bytes),
+            lastEnqueueOrder:budget?.lastEnqueueOrder??0});
           if(!key||confirmedAt===undefined){finish(null);return;}
           // The destination already contains the organization, worker, drive and file IDs.
           read(records.get(key), record => {
@@ -166,7 +206,7 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
 
 /** @param {Record<string, unknown>} entry */
 export function isDeliveryState(entry) {
-  return ['completion-delivery','completion-delivery-budget','return-completion-journal','organization-drive-last-ack'].includes(String(entry.kind));
+  return ['completion-delivery','completion-delivery-budget','return-completion-journal','organization-drive-last-ack','physical-return-count'].includes(String(entry.kind));
 }
 
 /** @param {Record<string, unknown>} entry @param {number} now */

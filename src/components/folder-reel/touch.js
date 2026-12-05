@@ -58,7 +58,7 @@ export function bindReceiptPaging(dialog,surface,{window,canPage,step}){
   step:(axis,direction)=>axis==='x'&&step(direction)
  });
  dialog.addEventListener('keydown',e=>{
-  if(e.defaultPrevented||e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest?.('.outbound-cartons-list'))return;
+  if(e.defaultPrevented||e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest?.('.outbound-cartons-list,input,select,textarea,[contenteditable]:not([contenteditable=false])'))return;
   const direction=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;
   if(direction&&canPage()&&step(direction))e.preventDefault();
  });

@@ -52,7 +52,7 @@ test('normal displays do not paint focus glows while forced contrast and selecte
  const glass=await readFile(new URL('../src/styles/glass.css',import.meta.url),'utf8');
  const joined=css+'\n'+glass+'\n'+consoleCss;
  assert.doesNotMatch(joined,/:focus(?:-visible|-within)?[^{}]*\{[^{}]*(?:box-shadow|filter):\s*(?!none)[^{}]*drop-shadow/);
- assert.match(css,/\(forced-colors:none\)\{\s*html\[data-theme\] body :focus\{outline:none!important/);
+ assert.match(css,/\(forced-colors:none\)\{\s*html\[data-theme\] body :focus:not\(:where\(#beamWorkFolder,#workFolderDialog \*\)\)\{outline:none!important/);
  assert.match(css,/\(forced-colors:active\)[^\n]*Highlight/);
  assert.match(glass,/\[data-center=true\] \.beam-file-caption>strong\{font-size:clamp\(24px,3.2vw,38px\)!important/);
 });

@@ -532,7 +532,7 @@ const updateMobileQuantities = attachMobileQuantities({
  closeOverlays: () => { closeOrderInfo(); endQuestPeek(); },
  virtualList: peeks.virtualList,
 });
-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});draw();
+window.addEventListener('beforeunload',e=>{if(dirty || !physicalReturns.readiness().mayReload){e.preventDefault();e.returnValue='';}});draw();
 
 let theme='light';try{const pref=localStorage.getItem('returns-app-theme');theme=pref==='dark'||pref==='light'?pref:(window.matchMedia?.('(prefers-color-scheme: dark)').matches?'dark':'light');}catch{}
 function applyTheme(value){theme=value;document.documentElement?.setAttribute('data-theme',theme);$('theme').ariaPressed=String(theme==='dark');$('theme').setAttribute?.('aria-label',tr(theme==='dark'?'라이트 모드로 전환':'다크 모드로 전환'));$('theme').setAttribute?.('title',tr(theme==='dark'?'라이트 모드로 전환':'다크 모드로 전환'));try{localStorage.setItem('returns-app-theme',theme);}catch{}}
@@ -660,7 +660,7 @@ $('resultNext').onclick=()=>{inspectionView.nextPage();draw();$('results').query
 $('orderTabs').onclick=e=>{const tab=e.target.closest?.('[data-order-tab]');if(tab&&!tab.disabled&&tab.dataset.orderTab!==state.receipt)switchOrderTab(tab.dataset.orderTab);};
 $('orderTabs').onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const list=[...$('orderTabs').querySelectorAll('[data-order-tab]:not(:disabled)')],at=list.indexOf(e.target);if(at<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?list.length-1:(at+(e.key==='ArrowRight'?1:-1)+list.length)%list.length;list[n].focus();};
 const referenceImport=attachReferenceImport({
- $,document,isEnglish:()=>language==='en',getState:()=>state,isBusy:()=>dataImportBusy,setBusy:value=>{dataImportBusy=value;},
+ $,document,isEnglish:()=>language==='en',getState:()=>state,isBusy:()=>dataImportBusy||navigation.isPhysical(),setBusy:value=>{dataImportBusy=value;},
  closeSettings(){
   const settings=$('dataDialog');
   if(settings.open){skipWorkbookDataDialogFocusRestore=true;settings.close();}
@@ -681,6 +681,14 @@ syncSearchMode();
 /* Separate search state: nothing viewed or typed here is an inspection event. */
 const beam={mode:isB2C()?'b2c':'b2b',query:'',sku:'',picked:'',candidate:'',phase:'search',party:'',nodes:new Map(),motion:null,index:null,lookup:null,composing:false,skuComposing:false};
 const returnIntake=attachReturnIntake({store:createIntakeStore({workspaceId:defaultInspectionWorkspace}),document,isEnglish:()=>language==='en',scope:()=>({raw:state.data.raw,catalog:state.data.sku,profile:MappingUI.cartonProfile().id}),findWaybills:value=>trackingMatches(value,()=>true,true),lookupRows:rawRows,focus:focusBeamInput,refreshLookup:()=>beamRender(),allowed:id=>uiIndex().modeSets.b2c.has(id),isVisible:()=>!$('beamSearch').hidden});
+const physicalReturns=attachPhysicalReturns({$,document,window,l:beamL,getState:()=>state,Engine,trackingMatches,
+ openUtilityDialog,navigation,audio:scanAudio,drawPhysicalPickingLocation,workspaceId:defaultInspectionWorkspace,
+ capturePublication(){
+  const admitted=MappingUI.referenceAdmission(state.data.raw);
+  return completionDelivery.physicalCapture(admitted??MappingUI.organizationCartonProfile()?.admission,
+   admitted?referenceFingerprintState():{});
+ },
+ publicationQueued:completionDelivery.physicalQueued});
 const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWorkStoreReceipts}=attachReturnsSearch({
  $, document, window, performance, beam, beamL, getState:()=>state, getLanguage:()=>language, isImportBusy:()=>dataImportBusy,
  asnStoreKey, beamEnter, beamInitialKey, beamPhoneUI, customerLookupKey,
@@ -688,7 +696,7 @@ const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWork
  looksLikeTracking, mergeProductBrands, navigation, openUtilityDialog,
  PhoneOrderUI, placeFolderOnRibbon, productIdentityMarkup, rawRows,
  receiptBarcodeValue, receiptDisplay, returnIntake, summarizeExpectedInventoryStatus,
- updatePhysicalReturns:attachPhysicalReturns({$,document,window,l:beamL,getState:()=>state,Engine,trackingMatches,openUtilityDialog,navigation,audio:scanAudio,drawPhysicalPickingLocation}),
+ updatePhysicalReturns:physicalReturns.update,
  trackingMatches, uiIndex,
 });
 function beamView(search,animate=false){return returnsView(search,animate);}
@@ -722,7 +730,7 @@ const workList=attachWorkList({
  navigation,receiptDisplay,beamL,beamView,switchWorkTab,switchOrderTab,notice,focusBeamInput,
 });
 attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download,workList,
- beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
+ physicalWorkspace:physicalReturns.currentScope,beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
 function beamSaveState(){workList.updateSave();}
 workbenchReady=true;
 
@@ -747,10 +755,13 @@ const organization=organizationDriveAvailable?attachOrganizationDrive({$,documen
  openReference:launcher=>{if(!$('dataDialog').open)openUtilityDialog('dataDialog',launcher,'dataClose');},
  reconnectMode(){
   const carton=cartonWorkspace.reconnectState();
+  if(!physicalReturns.readiness().mayReload)return 'physical-pending';
+  if(navigation.isPhysical())return 'physical';
   if(dataImportBusy||MappingUI.isBusy()||carton==='busy')return 'busy';
   if(carton==='carton')return carton;
   if(workHasEntries()||hasRecoveryRecords(state)||state.workSheets?.length)return 'returns';
   return Object.values(state.data).some(rows=>Array.isArray(rows)&&rows.length)?'reference':carton;
  },
+ canDetach:()=>!navigation.isPhysical()&&physicalReturns.readiness().mayReload,
  reloadReference(){dirty=false;window.location.reload();},
  applyProfile:MappingUI.setOrganizationProfile,delivery:completionDelivery.store}):attachOrganization({$,document,window,l:beamL,closeFileMenu,notice,canSwitch:()=>document.body.dataset.beamView==='home',delivery:completionDelivery.store});

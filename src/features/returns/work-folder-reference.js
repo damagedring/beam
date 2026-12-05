@@ -1,0 +1,86 @@
+const referenceRowLimit=200_000;
+const validReferenceKey=value=>typeof value==='string'&&value.length<=500&&value.trim()&&!/[\u0000-\u001f]/u.test(value);
+
+export function validReferenceRows(rows) {
+  return Array.isArray(rows)&&rows.length<=referenceRowLimit &&
+    rows.every(row=>row&&validReferenceKey(row.asn)&&validReferenceKey(row.sku));
+}
+
+export function validateFolderReferences(selection) {
+  const snapshots=selection.referenceSnapshots;
+  if(selection.reference!==undefined&&!validReferenceRows(selection.reference))return false;
+  if(snapshots===undefined)return true;
+  if(!Array.isArray(snapshots)||snapshots.length>selection.batches.length+1)return false;
+  const seen=new Set(), batches=new Set(selection.batches);
+  let total=0;
+  for(const snapshot of snapshots){
+    if(!snapshot||(snapshot.batch!==null&&!batches.has(snapshot.batch))||
+      seen.has(snapshot.batch)||!validReferenceRows(snapshot.rows))return false;
+    total+=snapshot.rows.length;
+    if(total>referenceRowLimit)return false;
+    seen.add(snapshot.batch);
+  }
+  return true;
+}
+
+const rowKey = ({asn, sku}) => JSON.stringify([asn, sku]);
+const distinctRows = rows => [...new Map(rows.map(row => [rowKey(row), row])).values()];
+
+function referenceFields(snapshots) {
+  return {referenceSnapshots:snapshots, reference:distinctRows(snapshots.flatMap(snapshot=>snapshot.rows))};
+}
+
+export function referenceForParts(parts) {
+  return referenceFields(parts.map(({batch,reference=[]})=>({batch,rows:distinctRows(reference)})));
+}
+
+// Old folders kept a flat projection. Recover only batch ownership that can be
+// inferred from saved observations and keep the rest as unattributed evidence.
+export function folderReferenceSnapshots(selection) {
+  if(selection.referenceSnapshots) return selection.referenceSnapshots;
+  const rowsByAsn=new Map(), asnsByBatch=new Map(), attributed=new Set();
+  for(const row of selection.reference??[]){
+    if(!rowsByAsn.has(row.asn)) rowsByAsn.set(row.asn,[]);
+    rowsByAsn.get(row.asn).push(row);
+  }
+  for(const event of selection.observations){
+    if(!asnsByBatch.has(event.batch)) asnsByBatch.set(event.batch,new Set());
+    for(const asn of [event.observedAsn,event.assignedAsn]) if(asn) asnsByBatch.get(event.batch).add(asn);
+  }
+  const snapshots=selection.batches.map(batch=>{
+    const rows=[...(asnsByBatch.get(batch)??[])].flatMap(asn=>rowsByAsn.get(asn)??[]);
+    for(const row of rows) attributed.add(row);
+    return {batch,rows:distinctRows(rows)};
+  });
+  const unattributed=(selection.reference??[]).filter(row=>!attributed.has(row));
+  if(unattributed.length) snapshots.push({batch:null,rows:distinctRows(unattributed)});
+  return snapshots;
+}
+
+export function referenceAfterRefresh(selection, updated) {
+  const snapshots=folderReferenceSnapshots(selection).map(snapshot=>{
+    const live=updated.get(snapshot.batch);
+    // No loaded reference is not a newer empty reference.
+    return Array.isArray(live?.reference) ? {...snapshot,rows:distinctRows(live.reference)} : snapshot;
+  });
+  return referenceFields(snapshots);
+}
+
+export function combineFolderReferences(first, second) {
+  const originals=[...folderReferenceSnapshots(first),...folderReferenceSnapshots(second)];
+  const snapshots=originals.filter(snapshot=>snapshot.batch!==null);
+  const unattributed=distinctRows(originals.filter(snapshot=>snapshot.batch===null).flatMap(snapshot=>snapshot.rows));
+  if(unattributed.length)snapshots.push({batch:null,rows:unattributed});
+  return referenceFields(snapshots);
+}
+
+export function selectFolderSubset(selection, selected) {
+  const batches=selection.batches.filter(batch=>selected.has(batch));
+  const all=batches.length>0&&batches.length===selection.batches.length;
+  const snapshots=folderReferenceSnapshots(selection)
+    .filter(({batch})=>batch===null?all:selected.has(batch));
+  return {...selection, batches,
+    observations:selection.observations.filter(event=>selected.has(event.batch)),
+    workLinks:(selection.workLinks??[]).filter(([batch])=>selected.has(batch)),
+    ...referenceFields(snapshots)};
+}

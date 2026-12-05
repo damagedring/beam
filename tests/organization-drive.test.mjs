@@ -9,9 +9,10 @@ const initial = '{"test":"profile"}';
 const rev = digest(initial);
 const base = origin + '/integrations/organization-drive/';
 const query = '?organization=' + organization;
-function call(router, route, {method = 'GET', cookie = '', generation, body} = {}) {
+function call(router, route, {method = 'GET', cookie = '', generation, session, body} = {}) {
   return router(new Request(base + route, {method, headers: {
     Origin: origin, Cookie: cookie, ...(generation ? {'X-Beam-Organization-Session': generation} : {}),
+    ...(session?.historyScope ? {'X-Beam-History-Scope': session.historyScope} : {}),
     ...(body ? {'Content-Type': 'application/json'} : {}),
   }, ...(body ? {body: JSON.stringify(body)} : {})}));
 }
@@ -69,11 +70,46 @@ test('organization and Drive grants both scope worker writes and paginated manag
   const second = await (await call(router, 'history' + query + '&cursor=2', manager)).json();
   assert.equal(second.complete, true);
   assert.equal(second.results[0].issue, 'denied');
+
+  const before = provider.calls.length;
+  provider.assignments.set('manager', {streams: [workerB]});
+  const stale = await call(router, 'history' + query + '&cursor=2', manager);
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).reason, 'history-scope-changed');
+  assert.equal(provider.calls.length, before);
+  const authorized = await (await call(router, 'session' + query, manager)).json();
+  assert.equal(authorized.generation, manager.generation);
+  assert.notEqual(authorized.historyScope, manager.session.historyScope);
+  const changed = await (await call(router, 'history' + query, {...manager, session: authorized})).json();
+  assert.deepEqual(changed.results.map(source => source.streamId), [workerB.fileId]);
   assert.ok(!provider.calls.some(call => call.id === sibling.fileId));
   provider.seed(profile, initial, {capabilities: {canEdit: true}});
   assert.equal((await call(router, 'profile' + query, worker)).status, 403);
   provider.assignments.delete(workerA.account);
   assert.equal((await call(router, 'session' + query, worker)).status, 403);
+});
+
+test('scope revoked while pages are fetched never releases stale rows', async () => {
+  const provider = syntheticProvider(initial, [workerA]);
+  let resolveBlocked, signalBlocked;
+  const released = new Promise(resolve => {resolveBlocked = resolve;});
+  const entered = new Promise(resolve => {signalBlocked = resolve;});
+  const router = createOrganizationDriveRouter({...config, ...provider, async request(url, options) {
+    const {pathname, searchParams} = new URL(url);
+    if (pathname.endsWith('/' + workerA.fileId) && searchParams.get('alt') === 'media') {
+      signalBlocked();
+      await released;
+    }
+    return provider.request(url, options);
+  }});
+  const manager = await signIn(router, 'manager');
+  const result = call(router, 'history' + query, manager);
+  await entered;
+  provider.assignments.set('manager', {streams: [workerB]});
+  resolveBlocked();
+  const response = await result;
+  assert.equal(response.status, 409);
+  assert.deepEqual(await response.json(), {reason: 'history-scope-changed'});
 });
 
 test('conditional mock preserves simultaneous devices and lost replies on the same stream', async () => {

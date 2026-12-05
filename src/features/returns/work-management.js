@@ -1,6 +1,7 @@
 import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
-import { innerCartonMixRows, validateInnerCartons } from './inner-carton-mix.js';
+import { innerCartonMixRows, pinInnerCartonReferences, validateInnerCartons } from './inner-carton-mix.js';
 import { planReturnWorkMove } from './work-folder-move.js';
+import { referenceForParts, validateFolderReferences } from './work-folder-reference.js';
 import { returnOrderWorkbook } from '../../export/physical-returns-xlsx.js';
 
 const text = (v,limit=160) => {
@@ -14,6 +15,20 @@ const sum = (a,b) => {
   return n;
 };
 const keyFor = (workspaceId,id) => JSON.stringify(['return-work',workspaceId,id]);
+
+export const overlappingReturnScan = 'Overlapping original and allocated scans';
+
+// Multiple allocations from one count can share a source, but independently
+// selected records cannot claim the same observed input again.
+function assertReturnScanCoverage(observations) {
+  const owners = new Map();
+  for (const event of observations) {
+    const scan = event.sourceScanId ?? event.id;
+    const owner = event.sourceScanId ? event.batch : null;
+    if (owners.has(scan) && owners.get(scan) !== owner) throw Error(overlappingReturnScan);
+    owners.set(scan,owner);
+  }
+}
 
 export function selectReturnWork(parts, batches) {
   const selection = new Set(batches), found = new Map(), events = new Map();
@@ -30,12 +45,13 @@ export function selectReturnWork(parts, batches) {
     }
   }
   if (found.size!==selection.size) throw Error('One or more selected work sheets are missing');
-  const reference=new Map();
-  for(const p of found.values())for(const value of p.reference??[])reference.set(JSON.stringify([value.asn,value.sku]),value);
-  return { batches:[...found.keys()], observations:structuredClone([...events.values()]), reference:structuredClone([...reference.values()]) };
+  assertReturnScanCoverage(events.values());
+  return { batches:[...found.keys()], observations:structuredClone([...events.values()]),
+    ...structuredClone(referenceForParts([...found.values()])) };
 }
 
 export function reviewReturnWork(selection, decisions = new Map(), {requireStoreCode=false,storeCodes=new Map()}={}) {
+  assertReturnScanCoverage(selection.observations);
   const totals=new Map(), accepted=new Map(), trace=[], unresolved=[];
   let included=0, excluded=0, observed=0;
   for (const e of selection.observations) {
@@ -82,16 +98,80 @@ export function exportReturnWork(selection, decisions, layout, english=false, {s
   return returnOrderWorkbook(result.lines,layout,result.trace,english,mix);
 }
 
+const maxFolderScans=250_000, maxFolderBatches=10_000;
+const isObject=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+const isDate=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
+const isPositive=value=>Number.isSafeInteger(value)&&value>0;
+const isList=(value,limit)=>Array.isArray(value)&&value.length<=limit;
+const workIdentity=value=>!!text(value,2048);
+const optionalText=(value,limit=1024)=>value===undefined||value===''||!!text(value,limit);
+const scanTextFields=['sku','barcode','store','storeCode','waybill','physicalWaybill','box','observedAsn','assignedAsn'];
+const decisionTextFields=['sku','store','storeCode','waybill'];
+
+function validGrade(grade) {
+  return isObject(grade)&&!!text(grade.code,40)&&isPositive(grade.qty)&&conditions.has(grade.condition)&&optionalText(grade.reason);
+}
+
+function validateReturnFolder({selection,decisions,innerCartons}) {
+  const valid=condition=>{if(!condition)throw Error('Invalid return work details');};
+  valid(isObject(selection)&&isList(selection.batches,maxFolderBatches)&&isList(selection.observations,maxFolderScans));
+  const batches=new Set(selection.batches), ids=new Map(), links=new Set();
+  valid(batches.size===selection.batches.length&&selection.batches.every(workIdentity));
+  valid(validateFolderReferences(selection));
+  let total=0;
+  for(const event of selection.observations) {
+    valid(isObject(event)&&workIdentity(event.id)&&!ids.has(event.id)&&batches.has(event.batch)&&isDate(event.at)&&
+      isPositive(event.qty)&&!!text(event.code,1024)&&scanTextFields.every(key=>optionalText(event[key]))&&
+      ['pending','packaging'].every(key=>event[key]===undefined||typeof event[key]==='boolean')&&
+      (event.sourceScanId===undefined||workIdentity(event.sourceScanId)&&event.sourceScanId!==event.id&&!!event.physicalWaybill)&&
+      (event.physicalGrade==null||validGrade(event.physicalGrade)&&event.physicalGrade.qty===event.qty));
+    total=sum(total,event.qty);
+    ids.set(event.id,event.qty);
+  }
+  valid(selection.workLinks===undefined||isList(selection.workLinks,maxFolderBatches));
+  for(const link of selection.workLinks??[]) {
+    valid(Array.isArray(link)&&link.length===2&&batches.has(link[0])&&!links.has(link[0])&&
+      ['B2B','B2C'].includes(link[1]?.mode)&&optionalText(link[1].label));
+    links.add(link[0]);
+  }
+  valid(decisions instanceof Map&&decisions.size<=ids.size&&isList(innerCartons,maxFolderScans));
+  for(const [id,decision] of decisions) {
+    valid(ids.has(id)&&isObject(decision)&&decisionTextFields.every(key=>optionalText(decision[key]))&&
+      (decision.include===undefined||typeof decision.include==='boolean'));
+    if(decision.grades!==undefined) {
+      valid(isList(decision.grades,ids.get(id))&&decision.grades.length>0&&decision.grades.every(validGrade)&&
+        decision.grades.reduce((quantity,grade)=>sum(quantity,grade.qty),0)===ids.get(id));
+      const byCode=new Map(decision.grades.map(grade=>[text(grade.code,40),grade.condition]));
+      valid(decision.grades.every(grade=>byCode.get(text(grade.code,40))===grade.condition));
+    }
+  }
+  let cartonEntries=0;
+  for(const carton of innerCartons) {
+    valid(isList(carton?.entries,maxFolderScans));
+    cartonEntries+=carton.entries.length;
+    valid(cartonEntries<=maxFolderScans);
+  }
+  assertReturnScanCoverage(selection.observations);
+  validateInnerCartons(innerCartons,selection.observations);
+}
+
 export function createReturnWorkStore(workspaceId, db=createIndexedRecoveryStore(undefined,'beam-return-work-management')) {
   if(!text(workspaceId,1024))throw Error('Work management requires a workspace');
-  const valid=(record,id)=>record?.version===1&&record.key===keyFor(workspaceId,id)&&record.workspaceId===workspaceId&&
-    record.id===id&&Number.isSafeInteger(record.revision)&&record.revision>0&&Array.isArray(record.selection?.observations);
+  function valid(record,id) {
+    if(![1,2].includes(record?.version)||record.key!==keyFor(workspaceId,id)||record.workspaceId!==workspaceId||
+      !text(id)||record.id!==id||!text(record.name)||!isPositive(record.revision)||!isDate(record.updatedAt))return false;
+    try {
+      validateReturnFolder({...record,innerCartons:record.innerCartons??[]});
+      return true;
+    } catch { return false; }
+  }
   function entryFor({id,name,selection,decisions=new Map(),innerCartons=[]},expected,now) {
-    if(!text(id)||!text(name)||!Number.isFinite(Date.parse(now)))throw Error('Invalid return work identity');
+    if(!text(id)||!text(name)||!isDate(now)||expected!==null&&(!isPositive(expected)||expected===Number.MAX_SAFE_INTEGER))
+      throw Error('Invalid return work identity');
+    validateReturnFolder({selection,decisions,innerCartons});
     reviewReturnWork(selection,decisions);
-    validateInnerCartons(innerCartons,selection.observations);
-    return {key:keyFor(workspaceId,id),workspaceId,version:1,id,name:text(name),revision:(expected??0)+1,
-      updatedAt:now,selection:structuredClone(selection),decisions:structuredClone(decisions),innerCartons:structuredClone(innerCartons)};
+    return {key:keyFor(workspaceId,id),workspaceId,version:2,id,name:text(name),revision:(expected??0)+1,
+      updatedAt:now,selection:structuredClone(selection),decisions:structuredClone(decisions),innerCartons:structuredClone(pinInnerCartonReferences(innerCartons,selection.reference))};
   }
   return {
     async read(id) {

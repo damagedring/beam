@@ -19,6 +19,14 @@
  #cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr)}
  html[data-theme] body #cartonInspection .inspection-scan-dock :is(input,button),html[data-theme] body #beamTerminal #scanform :is(input,button){border-radius:var(--beam-radius-pill)!important;min-height:var(--touch-target-size)}
  html[data-theme] body #beamTerminal #scanform #undo{width:var(--touch-target-size);height:var(--touch-target-size)}
+ /* A dock may wrap status and the scan controls without adding a second backing panel. */
+ html[data-theme] body .inspection-scan-dock .inspection-scan-fields:not([hidden]){
+  display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto var(--touch-target-size);gap:var(--scan-dock-gap);
+  width:100%;margin:4px auto 0;padding:5px;box-sizing:border-box;border-radius:var(--beam-radius-pill);
+  background:var(--console-blend);box-shadow:0 4px 16px var(--console-cast);position:relative;
+ }
+ .inspection-scan-fields :is(input,button){border-radius:var(--beam-radius-pill);font-family:var(--font-terminal);min-height:44px}
+ .inspection-scan-fields input{font-size:16px}
  html[data-theme] body .inspection-scan-dock :is(input,button):focus-visible{outline:2px solid var(--beam-focus,Highlight)!important;outline-offset:-2px}
 }
 @layer beam-control-geometry{@media screen{#cartonInspection #cartonScanForm :is(#cartonAdd,#cartonUndo,#cartonScanModes button){border-radius:var(--beam-radius-pill)!important}}}

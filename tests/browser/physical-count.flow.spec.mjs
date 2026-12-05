@@ -68,7 +68,8 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   const waybillHeader = page.locator('.physical-waybill-header');
   await expect(waybillHeader).toContainText('Test & Store');
   await expect(waybillHeader).toContainText(waybill);
-  await expect(waybillHeader.locator('#physicalFinish')).toBeEnabled();
+  await expect(waybillHeader.locator('button,output')).toHaveCount(0);
+  await expect(inspection.locator('#physicalCountSheet #physicalFinish')).toBeEnabled();
   expect((await waybillHeader.boundingBox()).y + (await waybillHeader.boundingBox()).height)
     .toBeLessThanOrEqual((await page.locator('#physicalSheets').boundingBox()).y);
   await page.screenshot({path:testInfo.outputPath('phone.png')});

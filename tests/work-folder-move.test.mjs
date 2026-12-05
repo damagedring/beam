@@ -29,7 +29,7 @@ test('a move may not split carton evidence, lose selected IDs or duplicate a des
   assert.throws(()=>planReturnWorkMove(tied,empty,new Set(['B'])),/split-carton/);
   const [remainder,destination]=planReturnWorkMove(tied,empty,new Set(['B','D']));
   assert.deepEqual(remainder.innerCartons,[]);
-  assert.deepEqual(destination.innerCartons,[carton]);
+  assert.deepEqual(destination.innerCartons,[{...carton,referenceSnapshot:first.selection.reference}]);
   assert.throws(()=>planReturnWorkMove(first,destination,new Set(['B'])),/already-filed/);
   assert.throws(()=>planReturnWorkMove(first,empty,new Set(['missing'])),/invalid-move/);
 });

@@ -1,0 +1,58 @@
+@media screen {
+ html[data-theme] body #physicalReturnsLaunch:not([hidden]){position:fixed;z-index:30;inset-inline-end:calc(14px + env(safe-area-inset-right));inset-block-end:calc(14px + env(safe-area-inset-bottom));display:grid;place-items:center;inline-size:52px;block-size:52px;min-inline-size:0;min-block-size:var(--touch-target-size);padding:0;border-radius:50%;touch-action:manipulation}
+ #physicalReturns{width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;overflow:auto}
+ :is(#physicalReturns,#physicalActive) form:not([hidden],.inspection-scan-fields){display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-block:12px}
+ :is(#physicalReturns,#physicalActive) :is(form label,.physical-row label){display:grid;gap:4px;flex:1 1 124px;min-width:0}
+ :is(#physicalReturns,#physicalActive) :is(input,select,button,summary):not(.inspection-ledger-heading){min-height:var(--touch-target-size);max-width:100%;box-sizing:border-box}
+ :is(#physicalReturns,#physicalActive) input{width:100%;min-width:0}
+ #physicalReturns .physical-waybill-field{flex:1 1 124px;min-width:0;--scan-hint:var(--ink)}
+ #physicalReturns .physical-identity{display:flex;flex-wrap:wrap;align-items:center;gap:5px 14px;overflow-wrap:anywhere}
+ :is(#physicalReturns,#physicalActive) details:not(.inspection-ledger-panel){margin-block:10px}
+ :is(#physicalReturns,#physicalActive) summary{cursor:pointer;align-content:center}
+ :is(#physicalReturns,#physicalActive) :is(.physical-row,#physicalSaved button){padding-block:8px;border-block-start:1px solid var(--beam-rule)}
+ #physicalActive .physical-row form{margin-block:4px 0}
+ #physicalReturns :is(.physical-row strong,#physicalStoreOptions button){overflow-wrap:anywhere;text-align:start;white-space:normal}
+ #physicalReturns :is(#physicalSaved,#physicalStoreOptions):not([hidden]){display:grid;gap:4px}
+ #physicalNotice{min-height:1.5em;margin-block:8px}
+ @media(max-width:720px),(hover:none) and (pointer:coarse){
+  #physicalReturns{--physical-setup-width:100vw;--physical-setup-height:100dvh;--physical-setup-x:50%;--physical-setup-y:50%;position:fixed;inset:auto;left:var(--physical-setup-x);top:var(--physical-setup-y);transform:translate(-50%,-50%);margin:0;width:min(600px,calc(var(--physical-setup-width) - 24px));max-height:calc(var(--physical-setup-height) - 24px);overflow-x:hidden;overscroll-behavior:contain;scroll-padding:12px}
+  #physicalReturns :is(#physicalStore,#physicalWaybill){font-size:max(16px,1rem)}
+ }
+ #physicalActive{width:min(1400px,calc(100% - 48px));margin:12px auto 24px;padding:0;min-width:0}
+ #physicalActive .physical-console-head{padding:0 var(--sheet-pad) 9px}
+ #physicalActive .physical-last-context:not(:has(> :not([hidden]))){display:none}
+ #physicalActive .physical-last-context{margin-block:4px 0}
+ #physicalActive .physical-last-context:has(#physicalPutaway:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:8px 14px;align-items:start;max-inline-size:min(100%,760px)}
+ #physicalActive .physical-last-context:has(#physicalPutaway:not([hidden])) #physicalLast{min-width:0;overflow-wrap:anywhere}
+ #physicalActive #physicalPutaway:not([hidden]){width:min(100%,240px);max-width:clamp(148px,56vw,240px)}
+ #physicalActive .physical-sheet-rail{display:flex;align-items:stretch;gap:6px;margin:0;padding-inline-end:7px;background:var(--sheet-rail);border-radius:var(--sheet-radius) var(--sheet-radius) 0 0}
+ #physicalSheets{flex:1;min-width:0;padding-inline:7px}
+ #physicalActive #physicalAddGrade{flex:none;align-self:center;border-radius:var(--beam-radius-pill)}
+ #physicalActive .physical-waybill-header{padding:0 2px 10px}
+ #physicalActive .physical-waybill-meta{margin:3px 0 0}
+ #physicalActive .beam-inspect-identity{min-width:0;margin:0;padding:0;overflow-wrap:anywhere}
+ #physicalStoreName,#physicalLastProduct{font:650 clamp(17px,3vw,23px)/1.2 var(--font-ui)}
+ #physicalWaybillName,#physicalLastCode{font:500 12px/1.4 var(--font-terminal);overflow-wrap:anywhere;color:var(--term-dim)}
+ #physicalActive .physical-workbench{margin-inline:var(--sheet-pad)}
+ #physicalActive #physicalRows{margin:0;padding:0 9px}
+ #physicalRecent small{display:block;color:var(--term-dim)}
+ #physicalRecentLedger col:nth-child(-n+2){width:23%}
+ #physicalRecentLedger col:nth-child(3){width:12%}
+ #physicalRecentLedger col:nth-child(4){width:22%}
+ #physicalRecentLedger :is(th,td):nth-child(4){white-space:nowrap}
+ #physicalRecentLedger td:nth-child(4){font-size:10px;font-variant-numeric:tabular-nums}
+ #physicalActive .physical-row{padding:7px 0;border-block-end:1px solid var(--term-rule);border-block-start:0;overflow-wrap:anywhere;font:500 12px/1.45 var(--font-terminal)}
+ #physicalActive .inspection-ledger-panel label:has(input[type=number]){flex:0 1 94px}
+ #physicalActive #physicalImport{margin:8px var(--sheet-pad) 0}
+ #physicalActive .physical-console-sheet{padding-block-end:var(--sheet-pad)}
+ #physicalActive .physical-dock-zone{--scan-dock-background:transparent;--scan-dock-shadow:none}
+ :is(#physicalDockStatus,#physicalGateStatus) #physicalNotice:empty{display:none}
+ #physicalDockStatus #physicalNotice{margin:0;padding:4px 10px 0;min-height:0}
+ #physicalScanForm input{padding-inline-start:29px}
+ #physicalScanForm .beam-scan-prompt{color:var(--scan-text);margin-inline-start:7px;pointer-events:none}
+ #physicalUndo{width:var(--touch-target-size);padding:0;display:grid;place-items:center}
+ @media(max-width:600px),(hover:none) and (pointer:coarse){
+  #physicalActive{width:calc(100% - 14px)}
+  #physicalRecentLedger :is(th,td){padding-inline:4px}
+ }
+}

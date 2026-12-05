@@ -36,5 +36,5 @@ test('an undo cannot silently erase linked physical carton evidence',()=>{
   const tied={...folder,innerCartons:[{id:'c1',labeledSku:'S',outerBox:'31',confirmed:true,entries:[{id:older.id,qty:1}]}]};
   assert.deepEqual(refreshLinkedReturnWork(tied,[live('live',[])],new Set(['live'])),{cartonConflict:true});
   const {draft}=refreshLinkedReturnWork(tied,[live('live',[older,next])],new Set(['live']));
-  assert.deepEqual(draft.innerCartons,tied.innerCartons);
+  assert.deepEqual(draft.innerCartons,[{...tied.innerCartons[0],referenceSnapshot:tied.selection.reference}]);
 });

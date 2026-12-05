@@ -21,16 +21,17 @@ export function validOrganizationEvent(event, profileFileId) {
   if (!keys(event, ['version', 'id', 'workflow', 'runId', 'work', 'carton', 'method', 'previousRevision',
     'reference', 'profile', 'at', 'outcome', 'scanCount'])) return false;
   const {workflow, method, carton} = event;
-  return event.version === 1 && uuid(event.id) && identifier(event.runId) && identifier(event.work) &&
+  const blind = event.version === 2 && workflow === 'blind-return';
+  return (blind || event.version === 1) && uuid(event.id) && identifier(event.runId) && identifier(event.work) &&
     (carton === null || identifier(carton)) &&
     (workflow === 'inventory' ? method === (carton === null ? 'location' : 'carton') :
-      workflow === 'return' ? carton === null && method === null : workflow === 'outbound' && method === null) &&
-    (event.previousRevision === null || uuid(event.previousRevision)) && isDigest(event.reference) &&
+      (workflow === 'return' || blind) ? carton === null && method === null : workflow === 'outbound' && method === null) &&
+    (event.previousRevision === null || uuid(event.previousRevision)) && (isDigest(event.reference) || blind && event.reference === null) &&
     validProfileIdentity(event.profile) && event.profile.fileId === profileFileId &&
     typeof event.at === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(event.at) &&
     Number.isFinite(Date.parse(event.at)) && new Date(event.at).toISOString() === event.at &&
-    ['matched', 'difference'].includes(event.outcome) && Number.isSafeInteger(event.scanCount) &&
-    event.scanCount >= 0 && event.scanCount <= 500_000;
+    (blind ? event.outcome === 'recorded' : ['matched', 'difference'].includes(event.outcome)) && Number.isSafeInteger(event.scanCount) &&
+    event.scanCount >= (blind ? 1 : 0) && event.scanCount <= 500_000;
 }
 
 export function historyStream(binding, events = []) {

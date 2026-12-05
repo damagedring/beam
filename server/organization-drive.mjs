@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createGoogleDriveRedirect } from './google-drive-redirect.mjs';
-import { createOrganizationDriveProvider, organizationDriveError, readBoundedText } from './organization-drive-provider.mjs';
+import { createOrganizationDriveProvider, digest, organizationDriveError, readBoundedText } from './organization-drive-provider.mjs';
 import { isDriveId, streamBinding, validFileTarget, validOrganizationEvent } from '../src/platform/organization-history.js';
 
 const prefix = '/integrations/organization-drive/';
@@ -27,6 +27,10 @@ function assignmentFor(config, account) {
        new Set(streams.map(file => file.account)).size !== streams.length))) throw fail(403, 'denied');
   return {organization, workspace, name, profile, worker, streams};
 }
+
+const historyScope = ({organization, workspace, profile, streams}) => streams &&
+  digest(JSON.stringify([organization, workspace, profile.fileId,
+    streams.map(({account, driveId, folderId, fileId, label}) => [account, driveId, folderId, fileId, label])]));
 
 // Deploy this router at the organization-owned callback origin. It keeps only bounded OAuth
 // transactions and short-lived sessions in memory. Assignment storage stays organization-owned.
@@ -106,7 +110,7 @@ export function createOrganizationDriveRouter({
       const destination = worker ? streamBinding(organization, workspace, account, worker) : null;
       if (route === 'session') {
         return json({organization, workspace, name, profileFileId: profile.fileId, generation, destination,
-          workerFileId: worker?.fileId ?? null, manager: streams !== null});
+          workerFileId: worker?.fileId ?? null, manager: streams !== null, historyScope: historyScope(assignment)});
       }
       if (route === 'profile') return json(await provider.profile(accessToken, assignment, req.signal));
       if (route === 'publish') {
@@ -121,6 +125,8 @@ export function createOrganizationDriveRouter({
         return json(result);
       }
       if (streams === null) throw fail(403, 'denied');
+      const approvedScope = historyScope(assignment);
+      if (req.headers.get('x-beam-history-scope') !== approvedScope) throw fail(409, 'history-scope-changed');
       const cursor = url.searchParams.get('cursor') ?? '0';
       if (!/^(0|[1-9][0-9]{0,2})$/.test(cursor) || Number(cursor) > streams.length) throw fail(422, 'malformed');
       const start = Number(cursor);
@@ -135,6 +141,9 @@ export function createOrganizationDriveRouter({
           return {worker: target.label, streamId: target.fileId, issue};
         }
       }));
+      const current = assignmentFor(await resolveAssignment(organization, account), account);
+      if (sessions.get(id)?.generation !== generation || now() >= session.expiresAt) throw fail(401, 'expired');
+      if (historyScope(current) !== approvedScope) throw fail(409, 'history-scope-changed');
       const next = start + covers.length;
       return json({complete: next === streams.length, next: next === streams.length ? null : next, results});
     } catch (error) {

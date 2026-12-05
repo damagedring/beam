@@ -5,3 +5,28 @@
   :is(#scanActivitySection,#cartonHistory) .compact-activity tr:has(>[data-cell-state=excess]) :is(.secondary-code,small,.status-symbol,.excess-move-trigger){color:inherit!important}
  }
 }
+
+/* Shared ledger panels and useful-width breakpoint for actual-only inspections. */
+@media screen{
+ html[data-theme] .inspection-console .inspection-workbench:has(>.inspection-ledger-panel){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;
+  padding:0;background:var(--term-bg);border:0;border-radius:12px;overflow:clip;
+  align-items:stretch;
+ }
+ .inspection-ledger-panel{min-width:0;margin:0;padding:0;background:transparent;color:inherit}
+ .inspection-ledger-panel + .inspection-ledger-panel{border-inline-start:1px solid var(--term-rule)}
+ .inspection-ledger-heading{
+  display:flex;align-items:center;gap:4px;min-height:31px;margin:0;padding:0 9px;border-radius:0;
+  box-sizing:border-box;background:var(--term-head);color:var(--term-ink);
+  border-block-end:1px solid var(--term-rule);font:650 12px/1.3 var(--font-terminal);
+ }
+ .inspection-ledger-scroll{max-height:420px;overflow:auto;scrollbar-color:var(--term-edge) transparent}
+ .inspection-ledger-table{table-layout:fixed;width:100%;font:500 12px/1.35 var(--font-terminal);color:var(--term-ink)}
+ .inspection-ledger-table :is(th,td){padding:5px 6px;background:transparent;border-block-end:1px solid var(--term-rule);overflow-wrap:anywhere;white-space:normal}
+ .inspection-ledger-table th{position:sticky;top:0;background:var(--console-sticky-head);color:var(--term-dim);font-weight:650}
+ .inspection-ledger-table tr:hover td{background:var(--term-select)}
+ @media(max-width:1060px){
+  html[data-theme] .inspection-console .inspection-workbench:has(>.inspection-ledger-panel){grid-template-columns:minmax(0,1fr)}
+  .inspection-ledger-panel+.inspection-ledger-panel{border-inline-start:0;border-block-start:1px solid var(--term-rule)}
+ }
+}

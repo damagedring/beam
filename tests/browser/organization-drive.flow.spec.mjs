@@ -4,7 +4,9 @@ import {fileURLToPath} from 'node:url';
 import {createOrganizationDriveRouter} from '../../server/organization-drive.mjs';
 import {digest, organizationDriveError} from '../../server/organization-drive-provider.mjs';
 import {chooseInventoryScope, chooseOutboundCarton, enterScan, openCartons} from './beam-fixture.mjs';
-import {binding, config, denied, organization, origin, profile, sibling, syntheticProvider, workerA, workerB} from '../fixtures/organization-drive.mjs';
+import {binding, config, denied, event, organization, origin, profile, sibling, syntheticProvider, workerA, workerB} from '../fixtures/organization-drive.mjs';
+
+import {historyStream} from '../../src/platform/organization-history.js';
 
 const enabled = process.env.BEAM_ORGANIZATION_DRIVE === '1';
 const entry = origin + '/beam/?organization=' + organization;
@@ -337,4 +339,109 @@ test('expired organization connection can reload clean references while unfinish
   expect(errors).toEqual([]);
   expect(outside).toEqual([]);
   await context.close();
+});
+
+
+test('manager can search the next authorized worker sources without growing rendered rows', async ({browser}) => {
+  test.skip(!enabled, 'Run after building the Shared Drive variant');
+  const initial = profileDocument('Warehouse Mapping');
+  const revision = digest(initial);
+  const fixture = syntheticProvider(initial, [workerA, denied, workerB]);
+  const original = event('SUPERSEDED-RESULT', revision);
+  const correction = event(original.work, revision, {
+    previousRevision: original.id, outcome: 'difference', at: '2026-11-03T11:15:04.000Z',
+  });
+  const early = [original, correction, ...Array.from({length: 2000}, (_, i) => event('EARLY-' + i, revision))];
+  fixture.seed(workerA, JSON.stringify(historyStream(binding(workerA), early)));
+  fixture.seed(workerB, JSON.stringify(historyStream(binding(workerB), [
+    event('LATER-MATCH', revision, {
+      version: 2, workflow: 'blind-return', outcome: 'recorded', reference: null,
+      at: '2026-11-04T11:15:04.000Z',
+    }),
+  ])));
+  const manager = await syntheticBrowser(browser, createOrganizationDriveRouter({...config, ...fixture}), 'manager');
+  const {page} = manager;
+  const rows = page.locator('#organizationHistoryRows summary');
+  const query = page.locator('#organizationHistorySearch');
+  const next = page.locator('#organizationHistoryNextSource');
+  const previous = page.locator('#organizationHistoryPreviousSource');
+  const historyStatus = page.locator('#organizationHistoryStatus');
+  await connect(page);
+  await expect(rows).toHaveCount(20);
+  await expect(historyStatus).toContainText('Denied Worker · 권한 없음');
+  expect(fixture.calls.some(call => call.id === workerB.fileId)).toBe(false);
+  await query.fill('SUPERSEDED-RESULT');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('차이 기록');
+  const requestsBeforeTyping = manager.requests.filter(route => route === 'history').length;
+  await query.fill('LATER-MATCH');
+  await expect(rows).toHaveCount(0);
+  await expect(historyStatus).toContainText('현재 자료에 검색 결과가 없어요');
+  expect(manager.requests.filter(route => route === 'history')).toHaveLength(requestsBeforeTyping);
+  await next.click();
+  await expect(query).toHaveValue('LATER-MATCH');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('LATER-MATCH');
+  expect(manager.requests.filter(route => route === 'history')).toHaveLength(requestsBeforeTyping + 1);
+  await expect(rows.first()).toBeFocused();
+  await rows.first().click();
+  await expect(page.getByText('연결된 기준 자료 없음', {exact: true})).toBeVisible();
+  await expect(rows.first()).toContainText('실물 검수 완료');
+  await previous.click();
+  await expect(next).toBeVisible();
+  await expect(rows).toHaveCount(0);
+
+  fixture.assignments.set('manager', {streams: [workerB]});
+  await next.click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('LATER-MATCH');
+  await expect(previous).toBeHidden();
+  await expect(next).toBeHidden();
+  expect(fixture.calls.some(call => call.id === sibling.fileId)).toBe(false);
+  expect(manager.errors).toEqual([]);
+  await manager.context.close();
+});
+
+test('eligible blind Finish publishes a pseudonymous recorded revision without RAW', async ({browser}) => {
+  test.skip(!enabled, 'Run after building the Shared Drive variant');
+  test.setTimeout(45_000);
+  const canonical = profileDocument('Blind test mapping');
+  const fixture = syntheticProvider(canonical, [workerA, workerB]);
+  fixture.allowWrites();
+  const router = createOrganizationDriveRouter({...config,...fixture});
+  const actor = await syntheticBrowser(browser, router, workerA.account);
+  const {page} = actor;
+  try {
+    await connect(page);
+    await expect(visibleProfile(page)).toHaveText('Blind test mapping');
+    await page.locator('#dataClose').click();
+    const card = page.locator('#beamHomeReturns');
+    await card.click();
+    if (await page.locator('#beamHome').isVisible()) await card.press('Enter');
+    await expect(page.locator('#physicalReturnsLaunch')).toBeVisible();
+    await page.locator('#physicalReturnsLaunch').click();
+    await page.locator('#physicalStore').fill('Private store');
+    await page.locator('#physicalStoreForm button[type=submit]').click();
+    await page.locator('#physicalWaybill').fill('001234567890');
+    await page.locator('#physicalWaybillForm button[type=submit]').click();
+    await page.locator('#physicalAddGrade').click();
+    await page.locator('#physicalCondition').selectOption('SELLABLE');
+    await page.locator('#physicalGrade').fill('A');
+    await page.locator('#physicalGradeForm button').click();
+    await expect(page.locator('#physicalSheets [aria-pressed=true]')).toContainText('A');
+    await enterScan(page.locator('#physicalScan'),'PRIVATE-CODE');
+    const row = page.locator('#physicalRows .physical-row');
+    await row.locator('summary').click();
+    await row.getByRole('textbox',{name:'SKU'}).fill('PRIVATE-SKU');
+    await row.getByRole('button',{name:'수정 저장'}).click();
+    await expect(row).toContainText('PRIVATE-SKU');
+    await page.locator('#physicalFinish').click();
+    await expect.poll(()=>fixture.rows(workerA).length).toBe(1);
+    const record = fixture.rows(workerA)[0];
+    expect(record).toMatchObject({version:2,workflow:'blind-return',outcome:'recorded',scanCount:1,reference:null,
+      profile:{fileId:profile.fileId,revision:digest(canonical)}});
+    expect(JSON.stringify(record)).not.toMatch(/Private store|001234567890|PRIVATE-SKU|PRIVATE-CODE/);
+    expect(actor.errors).toEqual([]);
+    expect(actor.outside).toEqual([]);
+  } finally {await actor.context.close();}
 });

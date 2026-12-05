@@ -37,6 +37,19 @@ export function appendPhysicalEvents(record, entries) {
   }
   return added.length ? { ...record, events: [...record.events, ...added] } : record;
 }
+// Correct a quantity without losing the provenance or identity of its remaining units.
+export function correctPhysicalAllocations(events, ids, {sku, grade, qty}, makeId) {
+  const selected = new Set(ids);
+  let remaining = qty;
+  return events.flatMap(event => {
+    if (!selected.has(event.id) || !remaining) return [event];
+    const applied = Math.min(event.qty, remaining);
+    remaining -= applied;
+    const corrected = {...event, sku, grade, qty:applied};
+    if (applied === event.qty) return [corrected];
+    return [corrected, {...event, id:makeId(), qty:event.qty-applied}];
+  });
+}
 export function summarizePhysicalCount(record) {
   const groups = new Map();
   let total = 0, review = 0;

@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {completionDelivery, createCompletionDeliveryStore} from '../src/platform/completion-deliveries.js';
+import {historyStream, readOrganizationHistory, sameOrganizationEvent} from '../src/platform/organization-history.js';
+
+const budgetKey = JSON.stringify(['completion-delivery-budget']);
+const route = {provider: 'organization-drive', destination: 'synthetic-org-stream', generation: 'generation-a',
+  profile: {fileId: 'profile-a', revision: 'a'.repeat(64)}};
+const location = {workspaceId: 'workspace', runId: 'run', receipt: 'RECEIPT'};
+const later = '2026-11-28T14:00:00.000Z';
+const earlier = '2026-11-28T13:00:00.000Z';
+const revision = number => 'a0000000-1111-2222-3333-' + String(number).padStart(12, '0');
+
+function queued(number, at, previousRevision = null, authority = route, where = location) {
+  const event = {version: 1, id: revision(number), workflow: 'return', runId: where.runId,
+    work: where.receipt, carton: null, method: null, previousRevision, reference: 'b'.repeat(64),
+    profile: authority.profile, at, outcome: 'matched', scanCount: number};
+  return completionDelivery(authority,
+    {workspaceId: where.workspaceId, workflow: 'return', runId: where.runId, revision: event.id},
+    at, JSON.stringify(event));
+}
+const confirmation = (signature, at, where = location) =>
+  ({signature, at, receipt: where.receipt, batch: where.runId, outcome: 'matched'});
+
+// Model only the sorted cursor and structured cloning boundary the queue adapter uses.
+function database(initial = []) {
+  const entries = new Map(initial.map(entry => [entry.key, structuredClone(entry)]));
+  if (initial.length) entries.set(budgetKey, {
+    key: budgetKey, kind: 'completion-delivery-budget', count: initial.length,
+    bytes: initial.reduce((total, entry) => total + entry.bytes, 0),
+  });
+  return {
+    transact(_mode, run) {
+      return new Promise(resolve => {
+        const requestFor = result => {
+          const request = {};
+          queueMicrotask(() => {
+            request.result = result();
+            request.onsuccess();
+          });
+          return request;
+        };
+        run({
+          get: key => requestFor(() => structuredClone(entries.get(key))),
+          put: entry => entries.set(entry.key, structuredClone(entry)),
+          add(entry) {
+            assert.equal(entries.has(entry.key), false);
+            entries.set(entry.key, structuredClone(entry));
+          },
+          delete: key => entries.delete(key),
+          openCursor({lower, upper}) {
+            const keys = [...entries.keys()].sort().filter(key => lower <= key && key <= upper);
+            let index = 0;
+            const current = () => index < keys.length
+              ? {value: structuredClone(entries.get(keys[index])), continue: advance}
+              : null;
+            const request = requestFor(current);
+            function advance() {
+              index++;
+              queueMicrotask(() => {
+                request.result = current();
+                request.onsuccess();
+              });
+            }
+            return request;
+          },
+        }, resolve);
+      });
+    },
+  };
+}
+
+globalThis.IDBKeyRange ??= {bound: (lower, upper) => ({lower, upper})};
+
+test('organization completions survive clock rollback, equal times, reload and lost acknowledgement in causal order', async () => {
+  const storage = database();
+  const first = createCompletionDeliveryStore(storage);
+  await first.saveReturn(location, confirmation('initial', later), [queued(90, later)]);
+  await first.saveReturn(location, confirmation('rollback', earlier), [queued(80, earlier)]);
+  await first.saveReturn(location, confirmation('same-clock', earlier), [queued(70, earlier)]);
+  const remote = [];
+  function append(entry) {
+    const event = JSON.parse(entry.text);
+    const existing = remote.find(row => row.id === event.id);
+    if (existing) assert.ok(sameOrganizationEvent(existing, event));
+    else {
+      assert.doesNotThrow(() => readOrganizationHistory(JSON.stringify(historyStream(route.destination,
+        [...remote, event])), route.destination, route.profile.fileId));
+      remote.push(event);
+    }
+    return event.id;
+  }
+  const sent = await first.next(route);
+  assert.equal(append(sent), revision(90)); // Response was lost; no local acknowledgement.
+  const restarted = createCompletionDeliveryStore(storage);
+  const retry = await restarted.next(route);
+  assert.equal(retry.key, sent.key);
+  assert.equal(append(retry), revision(90));
+  const confirmedAt = Date.parse(later);
+  assert.equal(await restarted.acknowledge(retry, confirmedAt), confirmedAt);
+  assert.equal(await restarted.acknowledge(retry, confirmedAt), confirmedAt);
+  for (const expected of [80, 70]) {
+    const event = await restarted.next(route);
+    assert.equal(append(event), revision(expected));
+    await restarted.acknowledge(event, Date.parse(earlier));
+  }
+  assert.equal(await restarted.next(route), null);
+  assert.equal(await restarted.lastOrganizationAcknowledgement(route.destination), confirmedAt);
+  assert.deepEqual(remote.map(event => event.previousRevision), [null, revision(90), revision(80)]);
+});
+
+test('an inverted legacy queue remains readable and waits for its original destination and predecessor', async () => {
+  const renewed = {...route, generation: 'generation-b'};
+  const original = queued(90, later);
+  const corrected = queued(80, earlier, revision(90), renewed);
+  const storage = database([corrected, original]);
+  const store = createCompletionDeliveryStore(storage);
+  assert.equal(await store.next(renewed), null);
+  assert.equal(await store.next({...renewed, destination: 'different-worker-stream'}, true), null);
+  const predecessor = await store.next(renewed, true);
+  assert.equal(predecessor.key, original.key);
+  assert.equal(predecessor.route.generation, route.generation);
+  await store.acknowledge(predecessor, Date.parse(later));
+  const successor = await store.next(renewed);
+  assert.equal(successor.key, corrected.key);
+  assert.equal(successor.route.generation, renewed.generation);
+});
+
+test('enqueue order, not wall clock or revision ID, selects unrelated organization work', async () => {
+  const storage = database();
+  const store = createCompletionDeliveryStore(storage);
+  const separate = {...location, runId: 'different', receipt: 'OTHER'};
+  await store.saveReturn(location, confirmation('first', later), [queued(90, later)]);
+  await store.saveReturn(separate, confirmation('second', earlier, separate), [queued(80, earlier, null, route, separate)]);
+  const first = await store.next(route);
+  assert.equal(first.owner.revision, revision(90));
+  await store.acknowledge(first, Date.parse(later));
+  const second = await store.next(route);
+  await store.acknowledge(second, Date.parse(later));
+  await store.saveReturn(separate, confirmation('third', earlier, separate), [queued(70, earlier, null, route, separate)]);
+  const third = await store.next(route);
+  assert.deepEqual([second.enqueueOrder, third.enqueueOrder], [2, 3]);
+});

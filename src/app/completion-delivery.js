@@ -65,6 +65,10 @@ export function createCompletionDeliveryCoordinator({connections,localWarning}) 
   }
   return {
     store,
+    /** @param {OrganizationAdmission | undefined} admission @param {{root?: string}} reference */
+    physicalCapture:(admission,reference)=>({routes:capture(admission).routes,reference:reference.root}),
+    /** @param {DeliveryAuthority[]} routes */
+    physicalQueued:routes=>queued(true,routes),
     personal:()=>!connections().organization.inOrganization(),
     cartons:{capture, queued,
     /** @param {DeliveryAuthority[]} routes @param {import('../platform/inspection-completion-record.js').InspectionScope} scope @param {import('../platform/inspection-completion-record.js').InspectionCompletion} record */

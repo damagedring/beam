@@ -38,9 +38,9 @@
   }
  }
 }
-/* Selection and browser input remain functional without a painted focus layer. */
+/* Legacy focus suppression does not apply to the keyboard-operated work folder. */
 @media screen and (forced-colors:none){
- html[data-theme] body :focus{outline:none!important}
+ html[data-theme] body :focus:not(:where(#beamWorkFolder,#workFolderDialog *)){outline:none!important}
 }
 
 @layer beam-work-navigation {

@@ -13,6 +13,7 @@
       <label><span data-ko="작업자 또는 작업 ID" data-en="Worker or work ID">작업자 또는 작업 ID</span><input id="organizationHistorySearch" type="search" maxlength="200"></label>
       <label><span data-ko="업무" data-en="Workflow">업무</span><select id="organizationHistoryWorkflow">
         <option value="" data-ko="모든 업무" data-en="All workflows">모든 업무</option>
+        <option value="blind-return" data-ko="ASN 없는 반품" data-en="Blind returns">ASN 없는 반품</option>
         <option value="return" data-ko="반품" data-en="Returns">반품</option>
         <option value="outbound" data-ko="출고" data-en="Outbound">출고</option>
         <option value="inventory" data-ko="재고" data-en="Inventory">재고</option>
@@ -20,13 +21,21 @@
       <label><span data-ko="검수 날짜" data-en="Inspection date">검수 날짜</span><input id="organizationHistoryDate" type="date"></label>
       <label><span data-ko="결과" data-en="Outcome">결과</span><select id="organizationHistoryOutcome">
         <option value="" data-ko="모든 결과" data-en="All outcomes">모든 결과</option>
+        <option value="recorded" data-ko="실물 검수 완료" data-en="Physical count recorded">실물 검수 완료</option>
         <option value="matched" data-ko="일치" data-en="Matched">일치</option>
         <option value="difference" data-ko="차이 기록" data-en="Discrepancy recorded">차이 기록</option>
       </select></label>
     </div>
-    <p id="organizationHistoryStatus" class="small" role="status" aria-live="polite"></p>
+    <p id="organizationHistoryStatus" class="small" role="status" tabindex="-1" aria-live="polite"></p>
+    <div>
+      <button id="organizationHistoryPreviousSource" type="button" hidden data-ko="이전 작업자 자료" data-en="Previous worker sources">이전 작업자 자료</button>
+      <button id="organizationHistoryNextSource" type="button" hidden data-ko="다음 작업자 자료" data-en="Next worker sources">다음 작업자 자료</button>
+    </div>
     <div id="organizationHistoryRows" class="data-groups"></div>
-    <button id="organizationHistoryMore" type="button" hidden data-ko="검수 이력 더 보기" data-en="Show more inspections">검수 이력 더 보기</button>
+    <div>
+      <button id="organizationHistoryFewer" type="button" hidden data-ko="이전 검수 이력" data-en="Previous inspections">이전 검수 이력</button>
+      <button id="organizationHistoryMore" type="button" hidden data-ko="다음 검수 이력" data-en="Next inspections">다음 검수 이력</button>
+    </div>
   </section>
   <button id="organizationDriveDisconnect" type="button" hidden data-ko="조직 연결 해제" data-en="Disconnect organization">조직 연결 해제</button>
 </section>

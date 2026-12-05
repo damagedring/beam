@@ -1,8 +1,9 @@
 import { getIndex } from '../../domain/reconcile.js';
+import { defaultInspectionWorkspace } from '../../platform/inspection-completion-record.js';
 import { physicalGradeSheets } from './physical-count-model.js';
 import { createPhysicalCountStore } from './physical-count-store.js';
 
-export async function readFinishedCounts(data) {
+export function finishedCountParts(data, records, workspaceId=defaultInspectionWorkspace) {
   const index=getIndex(data), codes=new Map(), reasons=new Map();
   const unique=values=>{const set=new Set(values.filter(Boolean));return set.size===1?[...set][0]:'';};
   function add(map,key,value) {
@@ -13,12 +14,13 @@ export async function readFinishedCounts(data) {
     add(codes,r.seller||r.company,r.storeCode);
     add(reasons,r.returnReasonCode,r.returnReason);
   }
-  const records=await createPhysicalCountStore().list();
   return records.filter(r=>r.finishedAt&&r.events.length).map(r=>{
-    const batch='physical-return:'+r.waybill;
+    const batch=workspaceId===defaultInspectionWorkspace ? 'physical-return:'+r.waybill :
+      'physical-return-scoped:'+JSON.stringify([workspaceId,r.waybill]);
     const grades=new Map(physicalGradeSheets(r).map(g=>[g.code,g.condition]));
     const observations=r.events.map(e=>({
-      id:e.source||e.id, batch, sku:e.sku, code:e.code, at:e.at, qty:e.qty, store:r.store,
+      id:e.id, ...(e.source ? {sourceScanId:e.source} : {}),
+      batch, sku:e.sku, code:e.code, at:e.at, qty:e.qty, store:r.store,
       storeCode:unique(codes.get(r.store)??[]), physicalWaybill:r.waybill,
       barcode:unique((index.skuBySku.get(e.sku)??[]).map(item=>item.barcode)),
       physicalGrade:e.grade&&grades.get(e.grade)?{code:e.grade,reason:unique(reasons.get(e.grade)??[]),condition:grades.get(e.grade),qty:e.qty}:null,
@@ -26,4 +28,8 @@ export async function readFinishedCounts(data) {
     return {batch,observations,stores:[r.store],waybills:[r.waybill],asns:[],lastScanAt:r.finishedAt,
       scanUnits:observations.reduce((sum,e)=>sum+e.qty,0)};
   });
+}
+
+export async function readFinishedCounts(data, workspaceId=defaultInspectionWorkspace) {
+  return finishedCountParts(data, await createPhysicalCountStore(workspaceId).list(), workspaceId);
 }

@@ -10,3 +10,9 @@ The final 0.14 build uses the title **Beam 0.14** and the packaged version **0.1
 | 0.13 (maintenance) | [5d9b9a0](https://github.com/damagedring/beam/tree/5d9b9a00ebea4d1175a0242ce2f1f31d211b1ffd) | Subsequent 0.13 maintenance build | 2026-11-30 |
 | 0.14a | [29bf857](https://github.com/damagedring/beam/tree/29bf8576aa308de5a083fdca780dfe57a0554aec) | Branding and inspection PDF update, originally labeled 0.13 | 2026-12-01 |
 | 0.14b | [f078b9a](https://github.com/damagedring/beam/tree/f078b9a6a6cae82eeb4ce15558dd68049a24ea7e) | Unscanned barcode labels in product-name order | 2026-12-02 |
+
+### 0.15a release candidate
+
+Package version: **0.15.0**; built title: **Beam 0.15a**. Adds ASN-free Returns inspection and local work folders, includes shared inspection presentation and preserves local/offline recovery. The default Pages artifact stays local-first. The separately configured organization build uses the organization's Google Drive; live organization verification and activation are not implied by publishing the default artifact.
+
+The deployment record above is updated only after the public Pages deployment and live version are verified.

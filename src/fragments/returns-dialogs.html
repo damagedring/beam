@@ -147,17 +147,26 @@
   <div class="physical-waybill-header">
    <div class="beam-inspect-identity">
     <div class="beam-inspect-party"><h1 id="physicalStoreName"></h1></div>
-    <div class="physical-waybill-meta"><span id="physicalWaybillName"></span><output id="physicalTotal"></output></div>
+    <p id="physicalWaybillName" class="physical-waybill-meta"></p>
    </div>
-   <button id="physicalFinish" class="primary" type="button" data-ko="이 반송장 검수 완료" data-en="Finish this waybill">이 반송장 검수 완료</button>
-   <button id="physicalReopen" type="button" data-ko="완료 기록 수정" data-en="Edit completed count" hidden>완료 기록 수정</button>
   </div>
-  <div class="inspection-sheet physical-console-sheet">
+  <section id="physicalCountSheet" class="inspection-sheet physical-console-sheet" aria-labelledby="physicalStoreName">
    <nav class="physical-sheet-rail" aria-label="제품 등급 시트">
     <div id="physicalSheets" class="inspection-sheet-tabs" role="group" aria-label="제품 등급 시트" data-ko-label="제품 등급 시트" data-en-label="Product grade sheets"></div>
     <button id="physicalAddGrade" type="button" aria-controls="physicalGradeForm" aria-expanded="false" data-ko="+ 등급" data-en="+ Grade">+ 등급</button>
    </nav>
   <div class="inspection-glass-head physical-console-head" data-scan-preview>
+   <div class="inspection-action-row inspection-sheet-summary">
+    <div class="inspection-counts">
+     <output id="physicalTotal" class="inspection-count-value"></output>
+     <output id="physicalReviewStatus" class="inspection-count-note" role="status"></output>
+    </div>
+    <div class="inspection-sheet-actions" role="group" aria-label="검수 작업" data-ko-label="검수 작업" data-en-label="Inspection actions">
+     <button id="physicalFinish" class="primary" type="button" data-ko="이 반송장 검수 완료" data-en="Finish this waybill">이 반송장 검수 완료</button>
+     <button id="physicalReopen" type="button" data-ko="완료 기록 수정" data-en="Edit completed count" hidden>완료 기록 수정</button>
+     <button id="physicalPause" type="button" data-ko="다른 반송장" data-en="Another waybill">다른 반송장</button>
+    </div>
+   </div>
    <form id="physicalGradeForm" hidden>
     <label><span data-ko="제품 상태" data-en="Product condition">제품 상태</span><select id="physicalCondition"><option value="SELLABLE" data-ko="가용" data-en="Sellable">가용</option><option value="NON_SELLABLE" data-ko="불용" data-en="Non-sellable">불용</option></select></label>
     <label><span data-ko="내부 등급 코드" data-en="Internal grade code">내부 등급 코드</span><input id="physicalGrade" list="physicalGradeCodes" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" required><datalist id="physicalGradeCodes"></datalist></label>
@@ -169,21 +178,20 @@
    </div>
   </div>
   <div class="inspection-workbench physical-workbench">
-   <section class="physical-ledger" aria-labelledby="physicalRecentTitle">
-    <h3 id="physicalRecentTitle"><span aria-hidden="true">01 / </span><span data-ko="최근 입력 5건" data-en="Last 5 scans">최근 입력 5건</span></h3>
-    <table class="compact-activity"><thead><tr>
+   <section class="inspection-ledger-panel" aria-labelledby="physicalRecentTitle">
+    <h3 class="inspection-ledger-heading" id="physicalRecentTitle"><span aria-hidden="true">01 /</span><span data-ko="최근 입력 5건" data-en="Last 5 scans">최근 입력 5건</span></h3>
+    <div class="inspection-ledger-scroll"><table id="physicalRecentLedger" class="compact-activity inspection-ledger-table"><colgroup><col><col><col><col><col></colgroup><thead><tr>
      <th scope="col" data-ko="바코드 / SKU" data-en="Barcode / SKU">바코드 / SKU</th>
      <th scope="col" data-ko="제품명" data-en="Product">제품명</th>
      <th scope="col" data-ko="수량" data-en="Units">수량</th>
      <th scope="col" data-ko="시간" data-en="Time">시간</th>
      <th scope="col" data-ko="등급" data-en="Grade">등급</th>
-    </tr></thead><tbody id="physicalRecent"></tbody></table>
+    </tr></thead><tbody id="physicalRecent"></tbody></table></div>
    </section>
-  <details id="physicalReview" class="physical-ledger" open>
-   <summary><span><span aria-hidden="true">02 / </span><span data-ko="기록한 제품" data-en="Counted products">기록한 제품</span></span></summary>
-   <div id="physicalRows"></div>
+  <details id="physicalReview" class="inspection-ledger-panel" open>
+   <summary class="inspection-ledger-heading"><span><span aria-hidden="true">02 / </span><span data-ko="기록한 제품" data-en="Counted products">기록한 제품</span></span></summary>
+   <div id="physicalRows" class="inspection-ledger-scroll"></div>
   </details>
-  </div>
   </div>
   <details id="physicalImport" hidden>
    <summary data-ko="이미 찍은 검수 가져오기" data-en="Bring in earlier scans">이미 찍은 검수 가져오기</summary>
@@ -191,13 +199,11 @@
    <select id="physicalImportChoice" aria-label="기존 검수" data-ko-label="기존 검수" data-en-label="Earlier inspection"></select>
    <button id="physicalImportSubmit" type="button" data-ko="선택한 기록 가져오기" data-en="Import selected scans">선택한 기록 가져오기</button>
   </details>
-  <div class="physical-actions">
-   <button id="physicalPause" type="button" data-ko="다른 반송장" data-en="Another waybill">다른 반송장</button>
-  </div>
+  </section>
   </div>
   <div class="physical-dock-zone inspection-scan-dock">
    <div id="physicalDockStatus"></div>
-  <form id="physicalScanForm">
+  <form id="physicalScanForm" class="inspection-scan-fields">
    <label class="beam-sr" for="physicalScan" data-ko="제품 바코드 / SKU" data-en="Barcode / SKU">제품 바코드 / SKU</label>
    <svg class="beam-ui-icon beam-scan-prompt" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-prompt"/></svg>
    <input id="physicalScan" maxlength="160" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" required data-ko-placeholder="바코드 또는 SKU 입력" data-en-placeholder="Scan barcode or enter SKU" placeholder="바코드 또는 SKU 입력">

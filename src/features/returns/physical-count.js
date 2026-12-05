@@ -1,13 +1,17 @@
 import { attachMobileCamera, watchScanDock } from '../../platform/camera-scan.js';
-import { appendPhysicalEvents, newPhysicalCount, physicalCountKey, physicalExportRows, physicalGrade, physicalGradeSheets, physicalReturnOrderLines, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
-import { createPhysicalCountStore } from './physical-count-store.js';
+import { appendPhysicalEvents, correctPhysicalAllocations, newPhysicalCount, physicalExportRows, physicalGrade, physicalGradeSheets, physicalReturnOrderLines, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
+import { createPhysicalCountStore, scopedPhysicalCountKey } from './physical-count-store.js';
+import {physicalReviewRow} from './physical-review-view.js';
+import {physicalAdmission, physicalRevision, physicalWorkspaceFor} from './physical-publication.js';
 
-export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, navigation, audio, drawPhysicalPickingLocation }) {
+export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, navigation, audio, drawPhysicalPickingLocation, workspaceId, capturePublication, publicationQueued }) {
   const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
-  if (!dialog || !launch) return () => {};
+  if (!dialog || !launch) return { update: () => {}, readiness: () => ({ mayReload: true }) };
   const screen = $('physicalActive');
-  const records = createPhysicalCountStore(), input = $('physicalScan'), grade = $('physicalGrade'), choice = $('physicalImportChoice');
+  let scope = workspaceId, records = createPhysicalCountStore(scope);
+  const input = $('physicalScan'), grade = $('physicalGrade'), choice = $('physicalImportChoice');
   let active = null, busy = false, draining = false, composingStore = false;
+  let scheduledGrade = null;
   let selectedStore = '', selectedGrade = '', knownStores = [], storeButtons = [];
   const queue = [];
   let savedCounts = [];
@@ -22,12 +26,22 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     busy = true;
     // Keep the scan input focused during writes. The pending value stays until saved.
     try { await action(); } catch { notice(l('기록을 처리하지 못했어요. 입력은 남아 있어요. 다시 시도해 주세요.', 'Could not process the record. Your input was kept; try again.')); }
-    finally { busy = false; if (queue.length) void drain(); }
+    finally {
+      scheduledGrade = null;
+      busy = false;
+      if (queue.length) void drain();
+    }
   }
-  async function save(next, expected = active?.revision ?? null) {
-    if (await records.save(next, expected)) {
-      active = { ...next, revision: (expected ?? 0) + 1 };
+  async function save(next, expected = active?.revision ?? null, entries = []) {
+    const result = await records.save(next, expected, entries);
+    if (result === 'saved') {
+      active = { ...next, version:2, workspaceId:scope, revision: (expected ?? 0) + 1 };
+      if (entries.length) publicationQueued(entries.map(entry=>entry.route));
       return true;
+    }
+    if (result === 'capacity') {
+      notice(l('대기 중인 검수 이력이 가득 찼어요. 이전 이력을 전송한 뒤 다시 완료해 주세요.', 'The history queue is full. Retry Finish after pending history syncs.'));
+      return false;
     }
     active = await records.read(next.key);
     render();
@@ -39,7 +53,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const matching = new Set(trackingMatches(active.waybill, () => true, true));
     const map = new Map();
     for (const e of scans) {
-      if (!e.id || e.batch !== currentBatch || !matching.has(e.receipt) || e.holdForStore) continue;
+      if (typeof e.id !== 'string' || !e.id.trim() || e.id.length > 256 || e.batch !== currentBatch || !matching.has(e.receipt) || e.holdForStore) continue;
       const group = map.get(e.receipt) ?? [];
       group.push(e); map.set(e.receipt, group);
     }
@@ -111,6 +125,8 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     event.preventDefault();
     const code = physicalGrade(grade.value), condition = $('physicalCondition').value;
     if (!code || !['SELLABLE','NON_SELLABLE'].includes(condition)) return;
+    if (!active || active.finishedAt || busy || draining || queue.some(entry => !entry.gradeCommand || entry.event.grade !== code)) return;
+    scheduledGrade = {code, previous:selectedGrade};
     void run(async () => {
       if (!active || active.finishedAt) return;
       const exists = physicalGradeSheets(active).find(sheet => sheet.code === code);
@@ -120,7 +136,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       }
       if (!exists?.condition && !await save({...active, gradeSheets:[...(active.gradeSheets ?? []), {code,condition}]})) return;
       selectedGrade = code; editGrade(false); notice(''); render(); focusScan();
-    });
+    },{allowPending:true});
   };
   const dockLifetime = new window.AbortController();
   watchScanDock(screen.querySelector('.physical-dock-zone'),screen,dockLifetime.signal);
@@ -210,6 +226,9 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       return tr;
     }));
     $('physicalTotal').textContent = l('실물 ', 'Counted ') + total.toLocaleString() + l('개', ' units');
+    const reviewStatus = $('physicalReviewStatus');
+    if (reviewStatus) reviewStatus.textContent = finished ? l('검수 완료','Recorded') :
+      review ? l('확인 필요 ','To review: ') + review.toLocaleString() : '';
     $('physicalScanForm').hidden = finished;
     screen.dataset.complete = String(finished);
     $('physicalFinish').hidden = finished;
@@ -228,55 +247,23 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     choice.options[0].value = '';
     if (imports.has(old)) choice.value = old;
     $('physicalImport').hidden = !imports.size;
-    $('physicalRows').replaceChildren(...rows.filter(row => !selectedGrade || row.grade === selectedGrade).reverse().map(row => rowView(row, finished)));
+    const reviewView={finished,node,l,sheets:physicalGradeSheets(active),conditionLabel,onCorrect:correctRows};
+    $('physicalRows').replaceChildren(...rows.filter(row => !selectedGrade || row.grade === selectedGrade).reverse()
+      .map(row => physicalReviewRow(row,reviewView)));
   }
-  function rowView(row, finished) {
-    const container = node('div'), rowTitle = node('strong', [row.sku || row.code, row.grade || l('등급 미확인', 'Grade not confirmed'), '× '+row.qty].join(' · '));
-    container.className = 'physical-row';
-    container.append(rowTitle);
-    if (finished) return container;
-    const edit = node('details'), form = node('form');
-    edit.append(node('summary', l('수정', 'Edit')), form);
-    const field = (label, value, limit) => {
-      const wrapper = node('label'), control = node('input');
-      control.value = value; control.required = true; control.maxLength = limit; control.autocomplete = 'off';
-      wrapper.append(node('span',label),control); form.append(wrapper); return control;
-    };
-    const sku = field('SKU', row.sku, 160), rowGrade = node('select'), gradeLabel = node('label');
-    rowGrade.required = true;
-    rowGrade.append(new Option(l('등급 선택','Select grade'), ''), ...physicalGradeSheets(active).map(sheet =>
-      new Option([conditionLabel(sheet.condition),sheet.code].filter(Boolean).join(' · '),sheet.code)));
-    rowGrade.value = row.grade;
-    gradeLabel.append(node('span', l('제품 등급', 'Product grade')),rowGrade); form.append(gradeLabel);
-    const qty = row.qty > 1 ? field(l('수정할 수량','Units to correct'), String(row.qty), 9) : null;
-    if (qty) { qty.type = 'number'; qty.min = '1'; qty.max = String(row.qty); qty.step = '1'; }
-    const apply = node('button', l('수정 저장', 'Save correction')); form.append(apply);
-    form.onsubmit = e => {
-      e.preventDefault();
-      const nextSku = sku.value.trim(), nextGrade = physicalGrade(rowGrade.value);
-      const amount = qty ? Number(qty.value) : 1;
-      if (!nextSku || !nextGrade || !Number.isSafeInteger(amount) || amount < 1 || amount > row.qty) return;
-      void run(async () => {
-        if (!active || active.finishedAt) return;
-        const ids = new Set(row.ids);
-        let remaining = amount;
-        const events = active.events.flatMap(e => {
-          if (!ids.has(e.id) || !remaining) return [e];
-          const applied = Math.min(e.qty, remaining);
-          remaining -= applied;
-          const updated = { ...e, sku: nextSku, grade: nextGrade, qty: applied };
-          return applied === e.qty ? [updated] : [updated, { ...e, id: window.crypto.randomUUID(), qty: e.qty - applied }];
-        });
-        if (await save({ ...active, events })) {
-          notice(l('수정했어요.', 'Correction saved.')); render(); focus(input);
-        }
-      });
-    };
-    container.append(edit);
-    return container;
+  function correctRows(ids, correction) {
+    void run(async () => {
+      if (!active || active.finishedAt) return;
+      const events = correctPhysicalAllocations(active.events, ids, correction, () => window.crypto.randomUUID());
+      if (await save({...active,events})) {
+        notice(l('수정했어요.', 'Correction saved.')); render(); focus(input);
+      }
+    });
   }
   async function renderHistory() {
-    const list = (await records.list()).sort((a, b) => String(b.events.at(-1)?.at ?? '').localeCompare(String(a.events.at(-1)?.at ?? '')));
+    const source = records;
+    const list = (await source.list()).sort((a, b) => String(b.events.at(-1)?.at ?? '').localeCompare(String(a.events.at(-1)?.at ?? '')));
+    if (source !== records) return;
     knownStores = [...new Set([...knownStores, ...list.map(r => r.store)])];
     if (!selectedStore && !active && storeField.value && !composingStore && document.activeElement === storeField) renderStores();
     savedCounts = list;
@@ -336,7 +323,8 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     notice(message); render(); focus(selectedStore ? waybill : storeField);
   }
   launch.onclick = () => {
-    if (dialog.open) return;
+    if (dialog.open || !readiness().mayReload) return;
+    scope = currentScope(); records = createPhysicalCountStore(scope); savedCounts = [];
     const raw = $('beamQuery').value;
     const exact = trackingMatches(raw, () => true, true);
     const incoming = exact.length || /^[0-9]/.test(raw.trim()) ? physicalWaybill(raw) : '';
@@ -346,8 +334,13 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     openSetup('physicalStore');
     void run(async () => { await renderHistory(); });
   };
+  function readiness() {
+    const pending = !!input.value.trim(), queued = queue.length, saving = busy || draining;
+    const checkpoint = active?.revision > 0;
+    return {pending, queued, saving, checkpoint, mayReload: !pending && !queued && !saving && (!active || checkpoint)};
+  }
   function mayLeave() {
-    if (!busy && !draining && !queue.length && !input.value.trim()) return true;
+    if (readiness().mayReload) return true;
     notice(l('스캔 입력을 기록한 뒤 이동해 주세요.', 'Save the pending scan before leaving.'));
     return false;
   }
@@ -358,14 +351,20 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     e.preventDefault();
     const number = physicalWaybill(waybill.value), store = selectedStore;
     if (!number) { notice(l('반송장번호를 확인해 주세요.', 'Check the return waybill.')); focus(waybill); return; }
+    const publication = capturePublication?.();
     void run(async () => {
-      const previous = await records.read(physicalCountKey(number));
+      if (scope !== currentScope(publication)) {
+        notice(l('연결이 바뀌었어요. 반품 검색에서 검수를 다시 열어 주세요.', 'The connection changed. Reopen inspection from Returns search.'));
+        return;
+      }
+      const key = scopedPhysicalCountKey(number, scope);
+      const previous = await records.read(key);
       if (previous && store && previous.store !== store) {
         notice(l('이 반송장은 다른 매장으로 이미 기록되어 있어요. 저장된 기록을 확인해 주세요.', 'This waybill is already recorded under another store. Check the saved record.'));
         return;
       }
       if (!previous && !store) { notice(l('매장명을 입력해 주세요.', 'Enter the store name.')); focus(storeField); return; }
-      if (previous) active = previous; else if (!await save(newPhysicalCount(number,store),null)) return;
+      if (previous) active = previous; else if (!await save(physicalAdmission({...newPhysicalCount(number,store),key,workspaceId:scope},publication?.routes??[],publication?.reference),null)) return;
       selectedStore = active.store;
       selectedGrade = ''; editGrade(false); notice(''); openInspection();
     });
@@ -380,7 +379,11 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
           notice(l('다른 탭에서 이 반송장을 완료했어요. 대기 중 입력이 있어요.', 'This waybill was finished in another tab. Scans remain pending.'));
           break;
         }
-        if (!await save(appendPhysicalEvents(active, [entry.event]))) break;
+        if (entry.gradeCommand && !physicalGradeSheets(active).some(sheet => sheet.code === entry.event.grade && sheet.condition)) {
+          notice(l('등급 시트를 저장한 뒤 스캔 기록을 다시 시도하세요.', 'Save the grade sheet, then retry the queued scan.'));
+          break;
+        }
+        if (!active.events.some(e => e.id === entry.event.id) && !await save(appendPhysicalEvents(active, [entry.event]))) break;
         queue.shift();
         const {sku,grade} = entry.event;
         notice(!sku ? l('목록에서 SKU를 확인해 주세요.', 'Confirm the SKU in the list.')
@@ -407,7 +410,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const product = physicalProduct(code, Engine.getIndex(getState().data));
     if (focusField) focus(input);
     if (product.packaging) { notice(l('포장재는 건너뛰었어요.', 'Packaging skipped.')); return false; }
-    queue.push({ key: active.key, event: { id: window.crypto.randomUUID(), code, sku: product.sku, grade: selectedGrade, qty: 1, at: new Date().toISOString() } });
+    queue.push({ key: active.key, gradeCommand: scheduledGrade, event: { id: window.crypto.randomUUID(), code, sku: product.sku, grade: scheduledGrade?.code ?? selectedGrade, qty: 1, at: new Date().toISOString() } });
     void drain();
     return true;
   }
@@ -444,7 +447,9 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const { total, review } = summarizePhysicalCount(active);
     if (!total || review) { notice(l('완료 전에 목록의 SKU와 등급을 확인해 주세요.', 'Confirm the SKU and grade in the list before finishing.')); return; }
     if (input.value.trim()) { notice(l('입력란에 남은 제품부터 기록해 주세요.', 'Record the product still in the input first.')); focus(input); return; }
-    if (await save({ ...active, finishedAt: new Date().toISOString() })) {
+    const at = new Date().toISOString();
+    const completed = physicalRevision({...active,finishedAt:at},at);
+    if (await save(completed.record,active.revision,completed.entries)) {
       returnToSetup(l('완료했어요. 다음 반송장을 스캔하세요.', 'Finished. Scan the next waybill.'));
     }
   }); };
@@ -474,8 +479,12 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if(event.key!=='Escape'||event.isComposing||event.defaultPrevented||event.target.tagName==='SELECT'||document.querySelector('dialog[open]'))return;
     event.preventDefault(); if(navigation.show('search')!==false)launch.focus({preventScroll:true});
   });
-  return (mode, phase) => {
+  function update(mode, phase) {
     launch.hidden = mode !== 'b2b' || phase !== 'search';
     if (navigation.isPhysical()) renderLastLocation();
-  };
+  }
+  function currentScope(publication = capturePublication?.()) {
+    return physicalWorkspaceFor(publication?.routes?.find(route=>route.provider==='organization-drive'),workspaceId);
+  }
+  return { update, readiness, currentScope };
 }

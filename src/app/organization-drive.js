@@ -1,5 +1,5 @@
-import {isDriveId, profileBytes, validOrganizationEvent, validProfileIdentity} from '../platform/organization-history.js';
-import {attachOrganizationHistory, renderedHistoryLimit} from './organization-history-view.js';
+import {isDigest, isDriveId, profileBytes, validProfileIdentity} from '../platform/organization-history.js';
+import {attachOrganizationHistory, readHistoryWindow} from './organization-history-view.js';
 
 export const organizationDriveAvailable = true;
 const prefix = '/integrations/organization-drive/';
@@ -20,7 +20,7 @@ function validDestination({destination, organization, workspace, workerFileId}) 
 }
 
 export function attachOrganizationDrive({$, document, window, l, closeFileMenu, openReference, reconnectMode, reloadReference,
-  applyProfile, delivery, notice}) {
+  applyProfile, delivery, notice, canDetach=()=>true}) {
   const panel = $('organizationDrive'), launcher = $('beamOrganizationLauncher');
   const connect = $('organizationDriveConnect'), status = $('organizationDriveStatus');
   const disconnect = $('organizationDriveDisconnect'), retry = $('organizationDriveRetry');
@@ -43,6 +43,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
   let session = null, scope = null, request = null, linked = false, dirty = false, draining = null, pending = false;
   let phase = organization ? returning || 'loading' : '';
   let publication = '', lastSuccess = null, timer = null, attempts = 0;
+  let historyRequest = null, historyCursor = 0, historyTrail = [];
 
   const authority = () => session?.destination && linked ? {
     provider: 'organization-drive', destination: session.destination, generation: session.generation,
@@ -65,6 +66,8 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     };
     const progress = {
       pending: l('검수 이력 전송 대기 중', 'Inspection history pending'),
+      access: l('공유 드라이브에 기록할 권한을 확인해 주세요. 대기 이력은 유지돼요.', 'Check your Shared Drive write access. Queued records are kept.'),
+      full: l('공유 드라이브 이력 파일이 가득 찼어요. 관리자에게 알려 주세요. 대기 이력은 유지돼요.', 'The history file is full. Tell your administrator; queued records are kept.'),
       held: l('공유 드라이브 기록을 확인할 수 없어 이력이 대기 중이에요.', 'History is queued. Shared Drive writes are on hold.'),
       problem: l('검수 이력 연결을 확인해 주세요. 대기 이력은 유지돼요.', 'Check the history connection. Pending inspections are kept.'),
     };
@@ -83,6 +86,8 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
         'Your scans and reference data are kept in this tab. Finish the open inspection, then reopen Reference Data to reconnect.'),
       returns: l('현재 반품 작업은 이 탭에 유지돼요. 새로고침 전에 설정에서 전체 작업파일을 저장하고 다운로드를 확인하세요.',
         'Your Returns work stays in this tab. Before reloading to reconnect, save the full work file from Settings and verify the download.'),
+      'physical-pending': l('입력한 스캔을 기록한 뒤 기준 데이터를 다시 열어 주세요.', 'Record the pending scan, then reopen Reference Data.'),
+      physical: l('이 검수를 마치거나 뒤로 나온 뒤 기준 데이터를 다시 열어 주세요.', 'Finish or leave this count, then reopen Reference Data.'),
       busy: l('자료를 불러오는 중이에요. 작업이 끝난 뒤 기준 데이터를 다시 열어 주세요.',
         'Wait for the current import to finish, then reopen Reference Data.'),
     };
@@ -102,6 +107,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000),
       headers: {Accept: 'application/json', ...(expected ? {'X-Beam-Organization-Session': expected.generation} : {}),
+        ...(route === 'history' ? {'X-Beam-History-Scope': expected.historyScope} : {}),
         ...(body === undefined ? {} : {'Content-Type': 'application/json'})},
       ...(body === undefined ? {} : {body: JSON.stringify(body)}),
     });
@@ -111,7 +117,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
   }
 
   function attachSession(next) {
-    const nextScope = JSON.stringify([next.organization, next.workspace, next.destination, next.generation, next.profileFileId]);
+    const nextScope = JSON.stringify([next.organization, next.workspace, next.destination, next.generation, next.profileFileId, next.historyScope]);
     if (nextScope !== scope || session?.manager !== next.manager) detach();
     scope = nextScope;
     if (!session) session = Object.freeze(next);
@@ -121,50 +127,59 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     clearTimeout(timer);
     scope = null; session = null; linked = false; publication = ''; lastSuccess = null; pending = false; attempts = 0;
     applyProfile(null, !!organization);
+    resetHistory();
+  }
+
+  function resetHistory() {
+    historyRequest?.abort();
+    historyRequest = null;
+    historyCursor = 0;
+    historyTrail = [];
     history.reset();
   }
 
-  async function readHistory(active, signal) {
+  async function readHistory(active, refreshSignal, cursor = historyCursor, trail = historyTrail) {
+    historyRequest?.abort();
+    const controller = new AbortController();
+    historyRequest = controller;
+    const signal = refreshSignal ? AbortSignal.any([refreshSignal, controller.signal]) : controller.signal;
+    const current = () => session === active && historyRequest === controller && !signal.aborted;
     history.update('loading');
-    let cursor = 0, complete = false;
-    const rows = [], issues = [], streams = new Set(), seen = new Set();
     try {
-      for (let page = 0; page < 50; page++) {
-        const data = await ask('history', {session: active, signal, cursor});
-        if (session !== active || signal.aborted) return;
-        if (!Array.isArray(data.results) || data.results.length > 2) throw Error('unavailable');
-        for (const source of data.results) {
-          if (!isDriveId(source?.streamId) || streams.has(source.streamId) || typeof source.worker !== 'string') throw Error('unavailable');
-          streams.add(source.streamId);
-          if (source.issue) { issues.push(source); continue; }
-          if (!Array.isArray(source.events) || source.events.some(e => !validOrganizationEvent(e, active.profileFileId))) {
-            issues.push({...source, issue: 'malformed'});
-            continue;
-          }
-          for (const event of source.events) {
-            const key = JSON.stringify([source.streamId, event.id]);
-            if (seen.has(key)) continue;
-            seen.add(key); rows.push({...event, worker: source.worker, stream: source.streamId});
-          }
-        }
-        if (data.complete === true && data.next === null) { complete = true; break; }
-        if (rows.length >= renderedHistoryLimit) break;
-        if (!Number.isInteger(data.next) || data.next <= cursor) throw Error('unavailable');
-        cursor = data.next;
-      }
+      const result = await readHistoryWindow({profileFileId: active.profileFileId, cursor,
+        fetchPage: cursor => ask('history', {session: active, signal, cursor})});
+      if (!current()) return;
+      historyCursor = cursor;
+      historyTrail = trail;
+      history.update(result.issues.length || result.interrupted ? 'partial' : 'ready',
+        {...result, previous: trail.at(-1) ?? null});
+      return true;
     } catch (error) {
-      if (session !== active || signal.aborted) return;
+      if (!current()) return;
       if ([401, 409].includes(error.status)) throw error;
-      if (error.status === 403) { history.update('denied'); return; }
+      history.update(error.status === 403 ? 'denied' : 'stale');
+    } finally {
+      if (historyRequest === controller) historyRequest = null;
     }
-    if (session !== active || signal.aborted) return;
-    rows.sort((a, b) => b.at.localeCompare(a.at));
-    const superseded = new Set(rows.filter(row => row.previousRevision).map(row => JSON.stringify([row.stream, row.previousRevision])));
-    const latest = rows.filter(row => !superseded.has(JSON.stringify([row.stream, row.id])));
-    const overLimit = latest.length > renderedHistoryLimit;
-    const result = {rows: latest.slice(0, renderedHistoryLimit), issues, checked: new Date().toISOString()};
-    history.update(complete && !overLimit ? issues.length ? 'partial' : 'ready' : rows.length || issues.length ? 'partial' : 'stale', result);
   }
+
+  async function goToHistoryPage(cursor, trail) {
+    const active = session;
+    if (!active?.manager || starting) return;
+    try {
+      if (await readHistory(active, null, cursor, trail)) history.focusResult();
+    } catch (error) {
+      if (session !== active) return;
+      detach();
+      phase = 'expired';
+      paint();
+      if (error.message === 'history-scope-changed') void refresh();
+    }
+  }
+  history.setSourceNavigation(
+    cursor => goToHistoryPage(cursor, [...historyTrail, historyCursor]),
+    cursor => goToHistoryPage(cursor, historyTrail.slice(0, -1)),
+  );
 
   async function refresh() {
     if (!organization || request || starting) return;
@@ -177,13 +192,14 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       if (signal.aborted) return;
       if (next.organization !== organization || !isDriveId(next.workspace) || !isDriveId(next.profileFileId) ||
           typeof next.name !== 'string' || !sessionToken(next.generation) || typeof next.manager !== 'boolean' ||
+          (next.manager ? !isDigest(next.historyScope) : next.historyScope != null) ||
           !validDestination(next)) throw errorCode(403, 'denied');
       attachSession(next);
       sessionVerified = true;
       const active = session;
       phase = linked ? 'linked' : 'connected';
       paint();
-      const historyRead = active.manager ? readHistory(active, signal) : null;
+      const historyRead = active.manager ? readHistory(active, signal).then(() => null, error => error) : null;
       let profileError;
       try {
         const {fileId, revision, text} = await ask('profile', {session: active, signal});
@@ -213,11 +229,15 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
           applyProfile(null, true);
         }
       }
-      await historyRead;
+      const historyError = await historyRead;
+      if (historyError) throw historyError;
       if (profileError) throw profileError;
     } catch (error) {
       if (signal.aborted) return;
-      if ([401, 409].includes(error.status)) {
+      if (error.message === 'history-scope-changed') {
+        detach();
+        phase = 'offline';
+      } else if ([401, 409].includes(error.status)) {
         detach();
         phase = error.status === 401 && returning && phase === returning && ['cancelled', 'failed'].includes(returning)
           ? returning : 'expired';
@@ -266,7 +286,9 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       if (error.status === 401 || error.message === 'session-changed') {
         detach(); phase = 'expired';
       } else if (error.status === 423) {
-        publication = 'held';
+        publication = error.message === 'stream-full' ? 'full' : 'held';
+      } else if (error.status === 403) {
+        publication = 'access';
       } else {
         publication = 'problem';
         if ((!error.status || error.status >= 500 || error.message === 'changed') && attempts < retryDelays.length) {
@@ -314,13 +336,19 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
   $('dataDialog').addEventListener('toggle', () => {if ($('dataDialog').open) paint();});
   retry.onclick = () => { attempts = 0; void refresh(); };
   disconnect.onclick = async () => {
+    if (!canDetach()) {
+      notice(l('현재 검수를 마치거나 저장한 뒤 연결을 해제해 주세요.', 'Leave the current inspection before disconnecting.'),'warning');
+      return;
+    }
     const active = session;
     request?.abort();
     request = null;
+    resetHistory();
     try { await ask('disconnect', {session: active, body: {}}); }
     catch (error) {
       if (![401, 409].includes(error.status)) {
         notice(l('조직 연결을 해제하지 못했어요.', 'Could not disconnect the organization.'), 'warning');
+        void refresh();
         return;
       }
     }

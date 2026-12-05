@@ -1,7 +1,7 @@
-import { validateInnerCartons } from './inner-carton-mix.js';
+import { pinInnerCartonReferences, validateInnerCartons } from './inner-carton-mix.js';
 import { selectReturnWork } from './work-management.js';
 
-const asnsFor=events=>new Set(events.flatMap(e=>[e.observedAsn,e.assignedAsn]).filter(Boolean));
+import { referenceAfterRefresh } from './work-folder-reference.js';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 
 export function refreshLinkedReturnWork(folder, current, selected) {
@@ -20,16 +20,15 @@ export function refreshLinkedReturnWork(folder, current, selected) {
   if(!next.size)return null;
   const parts=stored.batches.map(batch=>{
     if(next.has(batch))return next.get(batch);
-    const observations=old.get(batch)??[], asns=asnsFor(observations);
-    return {batch,observations,reference:(stored.reference??[]).filter(row=>asns.has(row.asn))};
+    return {batch,observations:old.get(batch)??[]};
   });
-  const selection={...selectReturnWork(parts,stored.batches),workLinks:stored.workLinks};
+  const selection={...selectReturnWork(parts,stored.batches),...referenceAfterRefresh(stored,next),workLinks:stored.workLinks};
   const original=new Map(stored.observations.map(event=>[event.id,event]));
   const updated=new Map(selection.observations.map(event=>[event.id,event]));
   const changed=id=>!same(original.get(id),updated.get(id));
-  const innerCartons=folder.innerCartons??[];
+  const innerCartons=pinInnerCartonReferences(folder.innerCartons??[],stored.reference);
   if(innerCartons.some(carton=>carton.entries.some(({id})=>changed(id))))return {cartonConflict:true};
   validateInnerCartons(innerCartons,selection.observations);
   const decisions=new Map([...folder.decisions].filter(([id])=>updated.has(id)&&!changed(id)));
-  return {draft:{...folder,selection,decisions}};
+  return {draft:{...folder,selection,decisions,innerCartons}};
 }
