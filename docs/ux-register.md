@@ -130,3 +130,5 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 - Shared Last Scanned cards use a taller count band and wider vertical separation without changing palette or scan state. On desktop, a single recommended Returns location aligns with the folder body, not the tab or quantity band alone.
 
 - Inspection Results: use the shared frosted surface next to Last Scanned at wide widths and as a selectable panel on phones. Only the product list scrolls inside Results; its workflow actions remain outside that viewport. Signed discrepancies omit duplicate labels, while unknown and held outcomes remain visible. Blind returns show physical counts and can export the selected completed waybill; B2C intake retains its automatic completion.
+
+- Last Scanned gives the product title a taller block while retaining its existing count band. SKU and barcode reuse the shared identifier badge in the folder and both inspection ledgers.

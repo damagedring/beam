@@ -154,6 +154,14 @@ for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
    await page.locator('#backup').setInputFiles({name:'results.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[],receipt:'TEST-1'}))});
    await expect(page.locator('#barcode')).toBeEnabled();
    for(let i=0;i<4;i++)await enterScan(page.locator('#barcode'),raw[0].barcode);
+   const folder=page.locator('#lastScanned');
+   const titleBlock=folder.locator('.scan-product-identity');
+   expect((await titleBlock.boundingBox()).height).toBeGreaterThanOrEqual(36);
+   for (const id of ['#lastScannedSku','#lastScannedBarcode']) {
+    const logo=folder.locator(id);
+    await expect(logo).toHaveCSS('border-radius','0px');
+    await expect(logo).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+   }
    const card=page.locator('#beamTerminal .inspection-results-card');
    const list=card.locator('.inspection-results-scroll'), finish=card.locator('#confirmInspection'),share=card.locator('#asnShare');
    if(viewport.width<700)await page.locator('#beamTerminal .inspection-results-tabs').getByRole('button',{name:'Results'}).click();
@@ -164,6 +172,8 @@ for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
     await expect(meta).toContainText('Sample Label');
     await expect(meta).toContainText('ITEM-0');
     await expect(meta).toContainText(raw[0].barcode);
+    await expect(meta.locator('.inspection-product-code')).toHaveCount(2);
+    await expect(meta.locator('.inspection-product-code').first()).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
     expect((await meta.boundingBox()).y).toBeLessThan((await title.boundingBox()).y);
    }
    const excess=list.locator('tbody [data-results-delta=over]').first();

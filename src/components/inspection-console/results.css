@@ -156,8 +156,6 @@
  .inspection-product-identity{display:grid;gap:3px;min-width:0}
  .inspection-product-meta{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;min-width:0}
  .inspection-product-meta .product-brand-inline{margin:0}
- .inspection-product-code{font:500 10px/1.25 var(--font-ui);overflow-wrap:anywhere}
- .inspection-product-meta .inspection-product-code+.inspection-product-code::before{content:'· ';opacity:.6}
  .inspection-results-workspace :is(.inspection-recent-ledger,.inspection-results-card .comparison-ledger) thead th:first-child,
  .inspection-results-workspace :is(.inspection-recent-ledger,.inspection-results-card .comparison-ledger) tr:has(.inspection-product-identity)>td:first-child{
   display:none
