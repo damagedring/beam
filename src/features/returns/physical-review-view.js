@@ -3,10 +3,10 @@ import { activityDateLabel } from './activity-view.js';
 import { physicalGrade } from './physical-count-model.js';
 
 export function physicalReviewRow(row, {finished,node,l,sheets,conditionLabel,onCorrect,item}) {
-  const container = node('div'), rowTitle = node('strong', [row.sku || row.code, row.grade || l('등급 미확인', 'Grade not confirmed'), '× '+row.qty].join(' · '));
+  const container = node('div'), rowTitle = node('strong', [row.grade || l('등급 미확인', 'Grade not confirmed'), '× '+row.qty].join(' · '));
   container.className = 'physical-row';
   const product=node('span');product.className='physical-product-identity';
-  product.innerHTML=productIdentityMarkup(item?.name,item?.brand,{fallback:row.sku||row.code});
+  product.innerHTML=productIdentityMarkup(item?.name,item?.brand,{fallback:row.sku||row.code,identifiers:{sku:row.sku,barcode:item?.barcode||row.code,barcodeLabel:l('상품 바코드','Barcode')}});
   container.append(product,rowTitle);
   if (finished) return container;
   const edit = node('details'), form = node('form');
@@ -41,7 +41,7 @@ export function physicalRecentRow(event,{document,item,l}) {
  const row=node('tr','','sheet-row'),code=node('td','','sheet-code activity-code-pair');
  code.append(node('span',item.barcode||event.code,'primary-code'));
  if(event.sku&&event.sku!==(item.barcode||event.code))code.append(node('span',event.sku,'secondary-code'));
- const product=node('td','','sheet-name');product.innerHTML=productIdentityMarkup(item.name,item.brand,{fallback:event.sku||event.code});
+ const product=node('td','','sheet-name');product.innerHTML=productIdentityMarkup(item.name,item.brand,{fallback:event.sku||event.code,identifiers:{sku:event.sku,barcode:item.barcode||event.code,barcodeLabel:l('상품 바코드','Barcode')}});
  const quantity=node('td','','sheet-qty');quantity.append(node('b',String(event.qty)),node('small','EA'));
  const stamp=node('td','','sheet-time'),utc=Date.parse(event.at);
  if(Number.isFinite(utc)){

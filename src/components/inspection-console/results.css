@@ -1,0 +1,170 @@
+/* A Results surface owns the list viewport, not the workflow actions it contains. */
+@media screen {
+ .inspection-results-workspace,.inspection-intake-results{
+  --results-glass:color-mix(in srgb,var(--beam-paper) 72%,transparent);
+  --results-ink:var(--beam-type);--results-muted:var(--beam-muted);
+  --results-rule:color-mix(in srgb,var(--results-ink) 14%,transparent);
+  --results-control:color-mix(in srgb,var(--results-ink) 9%,transparent);
+ }
+ html[data-theme] .inspection-results-workspace .inspection-ledger-deck:has(>.inspection-results-card){
+  --inspection-glass-fill:var(--results-glass);--ledger-panel-radius:24px;
+  --ledger-heading-fill:transparent;--ledger-control-fill:var(--results-control);
+  gap:12px;
+ }
+ .inspection-results-card{
+  min-inline-size:0;background:var(--results-glass);color:var(--results-ink);border-radius:24px;
+  overflow:hidden;box-shadow:0 22px 46px -25px var(--console-cast);
+ }
+ html[data-theme] .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{
+  --term-bg:transparent;--term-ink:var(--results-ink);--term-dim:var(--results-muted);
+  --term-head:transparent;--term-rule:var(--results-rule);--term-edge:var(--results-rule);
+  --console-sticky-head:var(--beam-paper);--ledger-list-min:0px;
+  --ledger-heading-height:66px;--ledger-heading-end:102px;
+  --ledger-comparison-status-fill:transparent;
+  box-shadow:0 22px 46px -25px var(--console-cast);
+ }
+ .inspection-results-card .inspection-results-body{
+  position:relative;min-inline-size:0;margin:0;border:0;background:transparent;
+ }
+ .inspection-results-body>summary{
+  display:flex;flex-wrap:wrap;align-content:center;align-items:baseline;gap:3px 10px;
+  min-block-size:66px;margin:0;padding:11px 15px;cursor:pointer;list-style:none;
+  border-block-end:1px solid var(--results-rule);
+ }
+ .inspection-results-body>summary::-webkit-details-marker{display:none}
+ .inspection-results-body>summary::after{
+  content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  margin-inline-start:auto;transform:rotate(45deg);opacity:.7;flex:none;
+ }
+ .inspection-results-body[open]>summary::after{transform:rotate(225deg)}
+ .inspection-results-title{font:720 clamp(25px,3vw,37px)/1 var(--font-ui);letter-spacing:-.06em;white-space:nowrap}
+ .inspection-results-body>summary small{font:550 11px/1.3 var(--font-ui);color:var(--results-muted)}
+ .inspection-results-scroll{
+  min-inline-size:0;max-block-size:clamp(176px,45dvh,430px);overflow:auto;
+  overscroll-behavior-block:contain;scrollbar-width:thin;scrollbar-color:var(--results-rule) transparent;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-results-card #results .inspection-results-scroll,
+ html[data-theme] #cartonInspection .inspection-results-card .inspection-results-scroll{max-block-size:clamp(176px,45dvh,430px)}
+ .inspection-results-card .comparison-ledger :is(.num,.sheet-qty,.carton-row-status,.status-cell){font-family:var(--font-ui);font-variant-numeric:tabular-nums}
+ .inspection-results-card .comparison-ledger :is(th,td){border-color:var(--results-rule)}
+ .inspection-results-card .comparison-ledger tbody td{background:var(--ledger-comparison-status-fill,transparent)}
+ .inspection-results-actions{
+  display:flex;justify-content:flex-end;align-items:center;gap:6px;min-inline-size:0;
+  border-block-start:1px solid var(--results-rule);padding:8px 12px;
+ }
+ .inspection-results-actions :is(#currentAsnActions,.carton-sheet-tools,.inspection-sheet-actions){
+  flex-wrap:wrap;display:flex;justify-content:flex-end;gap:5px;min-inline-size:0;margin:0;padding:0;border:0;background:none;
+ }
+ .inspection-results-actions:has(#currentAsnActions[hidden]){display:none}
+ .inspection-results-actions button:not([hidden]){min-block-size:var(--touch-target-size);border-radius:var(--beam-radius-pill)}
+ .inspection-results-actions :is(#confirmInspection,#cartonFinish,#physicalFinish){
+  --satin-state:var(--results-ink);--control-frost:var(--results-ink);--frost-ink:var(--beam-paper);
+ }
+ .inspection-results-actions :is(.inspection-results-icon,#asnShare){
+  width:var(--touch-target-size);height:var(--touch-target-size);min-width:var(--touch-target-size);padding:0;display:inline-grid;place-items:center;
+ }
+ .inspection-results-actions .inspection-results-icon svg{width:17px;height:17px}
+ .inspection-results-tabs{display:none}
+ .inspection-intake-results{max-inline-size:800px;margin-block-start:14px;padding-inline:12px}
+ .inspection-intake-results .inspection-results-scroll{margin-block:8px}
+ @media(min-width:1061px){
+  html[data-theme] .inspection-results-workspace:not([hidden]){
+   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);grid-template-rows:auto auto;
+   align-items:start;column-gap:clamp(14px,2.3vw,34px);
+  }
+  html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .inspection-results-workspace .inspection-ledger-deck:has(>.inspection-results-card),
+  html[data-theme] :is(#beamTerminal,#cartonInspection).inspection-results-workspace .inspection-ledger-deck:has(>.inspection-results-card){display:contents}
+  .inspection-results-workspace>.inspection-glass-head{grid-area:1/1}
+  .inspection-results-workspace .inspection-ledger-deck>.inspection-glass-ledger:not(.inspection-results-card){grid-area:2/1;min-inline-size:0}
+  .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{grid-area:1/2/4/3;align-self:start;min-inline-size:0}
+  .inspection-results-workspace>:is(.inspection-reset-actions,#physicalImport){grid-area:3/1}
+ }
+ @media(max-width:760px){
+  .inspection-results-tabs:not([hidden]){display:flex;gap:3px;padding:3px;background:var(--results-control);width:max-content;max-width:100%;margin-block:8px 5px;border-radius:var(--beam-radius-pill)}
+  .inspection-results-tabs button{min-height:33px;border-radius:var(--beam-radius-pill);padding-inline:12px;font:650 12px var(--font-ui)}
+  .inspection-results-tabs button[aria-pressed=true]{--satin-state:var(--beam-paper);--control-frost:var(--beam-paper);--frost-ink:var(--results-ink)}
+  :is(.inspection-results-card,.inspection-intake-results) .inspection-results-scroll,
+  html[data-theme] #sheetWorkspace #beamTerminal .inspection-results-card #results .inspection-results-scroll,
+  html[data-theme] #cartonInspection .inspection-results-card .inspection-results-scroll{
+   max-block-size:clamp(126px,calc(100dvh - 408px),350px);
+  }
+ }
+ @media(prefers-reduced-transparency:reduce){.inspection-results-workspace,.inspection-intake-results{--results-glass:var(--beam-paper)}}
+ @media(forced-colors:active){.inspection-results-card{border:1px solid CanvasText}}
+}
+
+@media screen{
+ .inspection-results-card .comparison-ledger td:is(.num,.sheet-qty):nth-child(5){font-weight:690}
+ .inspection-results-card .comparison-ledger [data-results-delta=over] td:nth-child(5){color:var(--excess-ink)}
+ .inspection-results-card .comparison-ledger [data-results-delta=short] td:nth-child(5){color:var(--shortage-ink)}
+ /* The signed figure already names the discrepancy. Keep other outcomes and notes. */
+ .inspection-results-card .comparison-ledger tr[data-results-delta] :is(.status-cell,.carton-row-status){
+  visibility:hidden
+ }
+ .inspection-results-card .comparison-ledger tr[data-results-delta] .status-cell:has(.comparison-held){
+  visibility:visible
+ }
+ .inspection-results-card .comparison-ledger tr[data-results-delta] .status-cell:has(.comparison-held)>span:first-child{display:none}
+ @media(max-width:760px){
+  html[data-theme] :is(#results,#cartonInspection) .inspection-results-card .comparison-ledger tbody tr,
+  html[data-theme] #results .comparison-ledger tbody tr{
+   grid-template-columns:minmax(0,1fr) repeat(3,minmax(32px,auto));align-items:center;
+   padding:7px 8px;column-gap:6px;
+  }
+  .inspection-results-card .comparison-ledger tr>:nth-child(1){grid-area:2/1}
+  .inspection-results-card .comparison-ledger tr>:nth-child(2){grid-area:1/1}
+  .inspection-results-card .comparison-ledger tr>:nth-child(3){grid-area:1/2/3/3}
+  .inspection-results-card .comparison-ledger tr>:nth-child(4){grid-area:1/3/3/4}
+  .inspection-results-card .comparison-ledger tr>:nth-child(5){grid-area:1/4/3/5}
+  .inspection-results-card .comparison-ledger tr>:nth-child(6){grid-area:3/1/4/5}
+  .inspection-results-card .comparison-ledger tr[data-results-delta]>:nth-child(6):not(:has(.comparison-held)){display:none}
+  .inspection-results-card .comparison-ledger tr>:nth-child(2) .product-name-inline{font-size:12px}
+  .inspection-results-card .comparison-ledger tbody td[data-comparison-label]{text-align:end}
+  .inspection-results-card .comparison-ledger .comparison-code{font-size:10px}
+ }
+}
+
+@layer beam-console{@media screen{
+ html[data-theme] body .inspection-results-actions :is(#confirmInspection,#cartonFinish,#physicalFinish):not(:disabled):not([data-mode="confirmed"],[data-mode="report"],[data-mode="allocation"]){
+  --button-ink:var(--beam-paper);--button-finish:var(--results-ink);
+  color:var(--beam-paper)!important;background:var(--results-ink)!important;
+ }
+}}
+@media screen{
+ html[data-theme] .inspection-results-workspace .inspection-results-actions{
+  min-block-size:60px;padding:8px 12px;
+ }
+ html[data-theme] .inspection-results-actions :is(#currentAsnActions,.carton-sheet-tools,.inspection-sheet-actions) button:not([hidden]){
+  min-height:var(--touch-target-size);border-radius:var(--beam-radius-pill);
+  font-family:var(--font-ui);font-size:12px;padding-inline:11px;
+ }
+ html[data-theme] .inspection-results-actions :is(#currentAsnActions,.carton-sheet-tools,.inspection-sheet-actions) :is(.inspection-results-icon,#asnShare){
+  padding-inline:0;
+ }
+ @media(max-width:760px){
+  html[data-theme] #beamTerminal #results .comparison-ledger tbody tr,
+  html[data-theme] #cartonInspection .inspection-results-card .comparison-ledger tbody tr{
+   grid-template-columns:minmax(0,1fr) repeat(3,41px);
+  }
+  .inspection-results-card .comparison-ledger tbody tr>td{width:auto;max-width:none}
+  .inspection-results-card .comparison-ledger tr>:nth-child(2){overflow-wrap:normal}
+ }
+}
+
+@media screen{
+ .inspection-product-identity{display:grid;gap:3px;min-width:0}
+ .inspection-product-meta{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;min-width:0}
+ .inspection-product-meta .product-brand-inline{margin:0}
+ .inspection-product-code{font:500 10px/1.25 var(--font-ui);overflow-wrap:anywhere}
+ .inspection-product-meta .inspection-product-code+.inspection-product-code::before{content:'· ';opacity:.6}
+ .inspection-results-workspace :is(.inspection-recent-ledger,.inspection-results-card .comparison-ledger) thead th:first-child,
+ .inspection-results-workspace :is(.inspection-recent-ledger,.inspection-results-card .comparison-ledger) tr:has(.inspection-product-identity)>td:first-child{
+  display:none
+ }
+ .inspection-results-workspace .inspection-recent-ledger col:first-child{display:none}
+ .inspection-results-card .comparison-ledger .carton-col-product{width:60%}
+ @media(max-width:760px){
+  .inspection-results-workspace .inspection-recent-ledger .sheet-row .sheet-name{grid-row:1/3}
+  .inspection-results-card .comparison-ledger tr>:nth-child(2){grid-area:1/1/3/2}
+ }
+}

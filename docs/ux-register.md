@@ -128,3 +128,5 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 - The active order chip contains the excess-scan warning and keeps the internal barcode action beside the selected ASN when several sheets are open. The warning opens existing scan evidence, without adding a second progress row.
 - Waybill and exception counts share a row when space permits. Only shortage details offer label printing. Report text is reviewed and copied from the share menu alongside PDF actions.
 - Shared Last Scanned cards use a taller count band and wider vertical separation without changing palette or scan state. On desktop, a single recommended Returns location aligns with the folder body, not the tab or quantity band alone.
+
+- Inspection Results: use the shared frosted surface next to Last Scanned at wide widths and as a selectable panel on phones. Only the product list scrolls inside Results; its workflow actions remain outside that viewport. Signed discrepancies omit duplicate labels, while unknown and held outcomes remain visible. Blind returns show physical counts and can export the selected completed waybill; B2C intake retains its automatic completion.

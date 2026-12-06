@@ -244,6 +244,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     $('physicalUndo').hidden = finished;
     $('physicalUndo').disabled = !active.events.some(e => !e.source);
     $('physicalReopen').hidden = !finished;
+    $('physicalExportCurrent').disabled = !finished;
     const imports = finished ? new Map() : candidates();
     const old = choice.value;
     choice.replaceChildren(node('option', l('기존 검수 선택', 'Select earlier inspection')), ...[...imports].map(([id, entries]) => {
@@ -462,24 +463,38 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   $('physicalReopen').onclick = () => { void run(async () => {
     if (active?.finishedAt && await save({ ...active, finishedAt: null })) { notice(''); render(); await renderHistory(); focusScan(); }
   }, { allowPending: true }); };
-  $('physicalExport').onclick = () => { void run(async () => {
-    const store = selectedStore;
-    const saved = finishedForStore(await records.list(), store);
-    if (!dialog.open || selectedStore !== store || active) return;
+  async function downloadCounts(saved, isCurrent, host) {
     const rows = physicalExportRows(saved);
-    if (!rows.length) { notice(l('이 매장의 완료된 검수가 없어요.', 'No finished counts for this store.')); return; }
+    if (!rows.length) return null;
     const { physicalReturnsWorkbook, returnOrderWorkbook } = await import('../../export/physical-returns-xlsx.js');
     const data = getState().data, layout = data.raw.returnOrderLayout, english = l('ko','en')==='en';
     const ordered = layout && ['sku','qty','returnReasonCode'].every(role=>Number.isInteger(layout.columns[role]));
+    if (!isCurrent()) return null;
     const blob = ordered ? returnOrderWorkbook(physicalReturnOrderLines(saved, Engine.getIndex(data)),layout,null,english)
       : physicalReturnsWorkbook(rows,english);
-    if (!dialog.open || selectedStore !== store || active) return;
     const url = window.URL.createObjectURL(blob);
     const a = node('a'); a.href = url; a.download = 'beam-return-counts-'+new Date().toISOString().slice(0,10)+'.xlsx';
-    dialog.append(a); a.click(); a.remove(); window.setTimeout(() => window.URL.revokeObjectURL(url), 30000);
-    notice(layout&&!ordered
+    host.append(a); a.click(); a.remove(); window.setTimeout(() => window.URL.revokeObjectURL(url), 30000);
+    return { fallback: layout && !ordered };
+  }
+  $('physicalExport').onclick = () => { void run(async () => {
+    const store = selectedStore;
+    const saved = finishedForStore(await records.list(), store);
+    const isCurrent = () => dialog.open && selectedStore === store && !active;
+    if (!isCurrent()) return;
+    if (!saved.length) { notice(l('이 매장의 완료된 검수가 없어요.', 'No finished counts for this store.')); return; }
+    const result = await downloadCounts(saved,isCurrent,dialog);
+    if (result) notice(result.fallback
       ? l('반품 사유 코드 열이 연결되지 않아 기본 검수 양식으로 내보냈어요.', 'Exported the count summary because the return reason code column is not mapped.')
       : l('선택한 매장의 완료 기록만 내보냈어요.', 'Exported finished counts for the selected store only.'));
+  }); };
+  $('physicalExportCurrent').onclick = () => { void run(async () => {
+    const record = active;
+    if (!record?.finishedAt || screen.hidden) return;
+    const result = await downloadCounts([record],()=>active===record&&!screen.hidden,screen);
+    if (result) notice(result.fallback
+      ? l('이 검수를 기본 검수 양식으로 저장했어요.', 'Downloaded this count in the summary format.')
+      : l('이 검수만 저장했어요.', 'Downloaded this count only.'));
   }); };
   screen.addEventListener('keydown',event=>{
     if(event.key!=='Escape'||event.isComposing||event.defaultPrevented||event.target.tagName==='SELECT'||document.querySelector('dialog[open]'))return;

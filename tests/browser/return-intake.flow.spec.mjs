@@ -66,6 +66,7 @@ async function openIntake(page) {
   await expect(page.locator('#beamQuery')).toBeVisible();
   await page.locator('#returnIntakeMode').click();
   await expect(page.locator('#returnIntakeScan')).toBeVisible();
+  await expect(page.locator('#returnIntakeHistory summary')).toContainText('Results');
   await expect(page.locator('#beamQuery')).toBeHidden();
 }
 

@@ -44,7 +44,11 @@ test('blind Returns uses the shared sheet composition without an ASN target', as
     expect(fieldBox.y+fieldBox.height).toBeLessThan(height);
     const panels=sheet.locator('.inspection-ledger-panel');
     const recent=await panels.nth(0).boundingBox(), counted=await panels.nth(1).boundingBox();
-    expect(recent.y).toBeCloseTo(counted.y,0);
+    if(name==='desktop'){
+      const scan=await sheet.locator('.inspection-glass-head').boundingBox();
+      expect(counted.y).toBeCloseTo(scan.y,0);
+      expect(counted.x).toBeGreaterThan(recent.x+recent.width);
+    }else expect(recent.y).toBeCloseTo(counted.y,0);
     const table=sheet.locator('#physicalRecentLedger');
     const ledger=sheet.locator('#physicalRecentViewport');
     expect((await table.boundingBox()).width).toBeLessThanOrEqual((await ledger.boundingBox()).width+1);

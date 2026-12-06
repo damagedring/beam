@@ -1,11 +1,16 @@
 import { scannedProductLabel } from '../../domain/product-identity.js';
 
 // Product titles and badges in receipts, inspection lists and reports use one rule.
-export function productIdentityMarkup(name,brand,{fallback='—'}={}){
+export function productIdentityMarkup(name,brand,{fallback='—',identifiers}={}){
  const item=scannedProductLabel(name,brand);
  const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- return (item.brand?'<span class="scan-brand-badge product-brand-inline">'+escape(item.brand)+'</span>':'')+
-  '<span class="product-name-inline">'+escape(item.name||fallback)+'</span>';
+ const badge=item.brand?'<span class="scan-brand-badge product-brand-inline">'+escape(item.brand)+'</span>':'';
+ const title='<span class="product-name-inline">'+escape(item.name||fallback)+'</span>';
+ if(!identifiers)return badge+title;
+ const {sku,barcode,barcodeLabel='Barcode'}=identifiers;
+ const code=(label,value)=>value ? '<span class="inspection-product-code" title="'+escape(label+': '+value)+'"><span class="beam-sr">'+escape(label)+': </span>'+escape(value)+'</span>' : '';
+ const meta=badge+code('SKU',sku)+code(barcodeLabel,barcode);
+ return '<span class="inspection-product-identity">'+(meta?'<span class="inspection-product-meta">'+meta+'</span>':'')+title+'</span>';
 }
 
 export function paintScanIdentity({name,badge,sku,barcode}, item, {barcodeLabel,fallback=''}) {

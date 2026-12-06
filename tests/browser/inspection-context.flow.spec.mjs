@@ -144,3 +144,43 @@ test('outbound comparison folds independently of recent history', async ({beam:p
  await comparison.press('Space');
  await expect(page.locator('#cartonRows [data-comparison-label=실물]').first()).toHaveText('1');
 });
+
+for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
+ test.describe('Results at '+viewport.width,()=>{
+  test.use({viewport,isMobile:viewport.width<700,hasTouch:viewport.width<700});
+  test('keeps completion and share above the dock while the long comparison scrolls',async({beam:page},info)=>{
+   const raw=Array.from({length:30},(_,i)=>({receipt:'TEST-1',external:'REF-1',seller:'Fictional store',returnTracking:'1111-2222-3333',
+    barcode:'001234567'+String(i).padStart(4,'0'),sku:'ITEM-'+i,name:'Field jacket '+String(i).padStart(2,'0'),brand:'Sample Label',qty:3}));
+   await page.locator('#backup').setInputFiles({name:'results.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[],receipt:'TEST-1'}))});
+   await expect(page.locator('#barcode')).toBeEnabled();
+   for(let i=0;i<4;i++)await enterScan(page.locator('#barcode'),raw[0].barcode);
+   const card=page.locator('#beamTerminal .inspection-results-card');
+   const list=card.locator('.inspection-results-scroll'), finish=card.locator('#confirmInspection'),share=card.locator('#asnShare');
+   if(viewport.width<700)await page.locator('#beamTerminal .inspection-results-tabs').getByRole('button',{name:'Results'}).click();
+   await expect(list.locator('tbody tr')).toHaveCount(30);
+   for(const scope of [list,page.locator('#scanActivity')]){
+    const identity=scope.locator('.inspection-product-identity').first();
+    const meta=identity.locator('.inspection-product-meta'), title=identity.locator('.product-name-inline');
+    await expect(meta).toContainText('Sample Label');
+    await expect(meta).toContainText('ITEM-0');
+    await expect(meta).toContainText(raw[0].barcode);
+    expect((await meta.boundingBox()).y).toBeLessThan((await title.boundingBox()).y);
+   }
+   const excess=list.locator('tbody [data-results-delta=over]').first();
+   await expect(excess.locator('td').nth(4)).toHaveText('+1');
+   await expect(excess.locator('.comparison-status')).toBeHidden();
+   await expect(finish).toBeInViewport();
+   await expect(share).toBeInViewport();
+   const before=await finish.boundingBox(),dock=await page.locator('#scanform').boundingBox();
+   expect(before.y+before.height).toBeLessThan(dock.y);
+   await expect.poll(()=>list.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeGreaterThan(150);
+   await list.evaluate(el=>{el.scrollTop=el.scrollHeight});
+   expect(await finish.boundingBox()).toEqual(before);
+   await share.click();
+   await expect(page.locator('#asnShareDialog')).toBeVisible();
+   await page.keyboard.press('Escape');
+   await expect(share).toBeFocused();
+   await page.screenshot({path:info.outputPath('results-'+viewport.width+'.png')});
+  });
+ });
+}

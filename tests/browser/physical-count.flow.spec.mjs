@@ -131,6 +131,10 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await expect(inspection).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(page.locator('#physicalReopen')).toBeFocused();
+  const [single] = await Promise.all([
+    page.waitForEvent('download'), page.locator('#physicalExportCurrent').click(),
+  ]);
+  expect([...await readFile(await single.path())]).toEqual(bytes);
   await expect(page.locator('#physicalTotal')).toHaveText('실물 4개');
   await page.locator('#beamBack').click();
   await openReturnsFixtureOrder(page);

@@ -164,7 +164,6 @@
  #orderWorkspace .receipt-entry>#currentAsnActions{display:flex;align-items:center;gap:4px;order:4;flex:0 0 auto;min-width:0;margin:0;padding:0 6px 0 3px;border:0;background:transparent}
  #orderWorkspace #currentAsnActions[hidden],#orderWorkspace #currentAsnActions button[hidden],.asn-tab-mark[hidden]{display:none!important}
  #orderWorkspace #currentAsnActions button{border-radius:4px;margin:0;padding:3px 6px;min-height:30px;line-height:1.15}
- #orderWorkspace #confirmInspection{background:var(--signature)!important;color:#122b2a!important}
  #orderWorkspace #confirmInspection:disabled{opacity:.4}
  #orderWorkspace #directReport{background:var(--surface-raised)!important;color:var(--ink)!important;border:1px solid var(--line)!important}
  #orderWorkspace #orderMixReview{background:var(--warning-bg)!important;color:var(--warning-ink)!important}
