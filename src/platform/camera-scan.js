@@ -192,41 +192,65 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
 
 export function watchScanDock(form,space,signal){
  const viewport=window.visualViewport,compact=window.matchMedia('(max-width: 760px)');
- const card=space.querySelector('.scan-folder');
- let frame=0,align=false,previousHeight=0;
+ const touch=window.matchMedia('(any-pointer: coarse)'),card=space.querySelector('.scan-folder');
+ const header=document.querySelector('body > header');
+ let frame=0,settled=0,align=false,previousHeight=0,lastWidth=0,restHeight=0,settlingUntil=0;
  function refresh(){
   frame=0;
   const height=form.offsetHeight;
   if(height)space.style.setProperty('--scan-dock-height',height+'px');
   const focused=form.contains(document.activeElement),wasOpen=space.hasAttribute('data-scan-keyboard');
   const field=focused&&document.activeElement.matches('input:not([readonly]):not(:disabled)');
-  const inset=focused&&viewport?.scale===1 ? Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop) : 0;
-  const open=compact.matches&&(field||(focused&&wasOpen))&&viewport?.scale===1&&window.innerHeight-viewport.height>80;
+  const unzoomed=viewport&&Math.abs(viewport.scale-1)<.02;
+  if(lastWidth!==window.innerWidth||!focused){
+   lastWidth=window.innerWidth;
+   restHeight=Math.max(window.innerHeight,viewport?.height||0);
+  }
+  const inset=focused&&unzoomed ? Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop) : 0;
+  const open=compact.matches&&(field||(focused&&wasOpen))&&unzoomed&&Math.max(restHeight,window.innerHeight)-viewport.height>80;
   space.style.setProperty('--scan-keyboard-inset',Math.round(inset)+'px');
-  const shouldAlign=open&&(align||!wasOpen||previousHeight!==viewport.height);
   space.toggleAttribute('data-scan-keyboard',open);
+  const transitioning=performance.now()<settlingUntil;
+  const scannable=!!(compact.matches&&field&&unzoomed&&(open||(touch.matches&&transitioning)));
+  const shouldAlign=scannable&&(align||transitioning||!wasOpen||previousHeight!==viewport.height);
   align=false;
   previousHeight=open?viewport.height:0;
-  if(!shouldAlign||!card?.getClientRects().length)return;
-  const top=Math.max(viewport.offsetTop,document.querySelector('body > header')?.getBoundingClientRect().bottom||0)+6;
-  const bottom=Math.min(viewport.offsetTop+viewport.height,form.getBoundingClientRect().top)-6;
+  if(!shouldAlign||!form.getClientRects().length||!card?.getClientRects().length)return;
+  const top=Math.max(viewport.offsetTop,header?.getBoundingClientRect().bottom||0)+5;
+  const bottom=Math.min(viewport.offsetTop+viewport.height,form.getBoundingClientRect().top)-8;
   const target=card.getBoundingClientRect();
   if(bottom<=top)return;
-  // Keep the whole card above the dock when it fits. Never move DOM focus off the scanner.
-  const delta=target.height>bottom-top||target.top<top ? target.top-top : Math.max(0,target.bottom-bottom);
+  // Trust the actual dock edge. Safari can move it again after the first viewport event.
+  const delta=target.height>bottom-top ? target.bottom-bottom
+   : target.bottom>bottom ? target.bottom-bottom : Math.min(0,target.top-top);
   if(Math.abs(delta)>1)window.scrollBy({top:delta,behavior:'instant'});
  }
  function queue(){if(!frame)frame=requestAnimationFrame(refresh);}
+ function settle(){
+  queue();
+  if(!compact.matches||!form.contains(document.activeElement))return;
+  settlingUntil=performance.now()+520;
+  clearTimeout(settled);
+  settled=setTimeout(()=>{align=true;queue();},360);
+ }
+ function leave(){
+  settlingUntil=0;
+  clearTimeout(settled);
+  queue();
+ }
  const observer=new ResizeObserver(()=>{align=true;queue();});
  observer.observe(form);
  if(card)observer.observe(card);
- viewport?.addEventListener('resize',queue,{signal});
+ viewport?.addEventListener('resize',settle,{signal});
  viewport?.addEventListener('scroll',queue,{signal});
  compact.addEventListener('change',queue,{signal});
- form.addEventListener('focusin',queue,{signal});
- form.addEventListener('focusout',queue,{signal});
+ form.addEventListener('focusin',settle,{signal});
+ form.addEventListener('focusout',leave,{signal});
+ // Let intentional touch scrolling take over as soon as it starts.
+ window.addEventListener('touchmove',leave,{signal,passive:true});
  signal.addEventListener('abort',()=>{
   observer.disconnect();
+  clearTimeout(settled);
   cancelAnimationFrame(frame);
   space.removeAttribute('data-scan-keyboard');
   space.style.removeProperty('--scan-keyboard-inset');

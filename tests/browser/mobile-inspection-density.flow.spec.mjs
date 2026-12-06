@@ -65,3 +65,37 @@ for(const workflow of ['returns','blind','outbound','inventory']){
   await expect(field).toBeFocused();
  });
 }
+
+test('long ASN scope is compact before focus and the quantity survives a late viewport pan',async({beam:page},info)=>{
+ const raw=[{receipt:'HANNAM-1',external:'CL-RET-DEMO-HANNAM',seller:'Cry Later 한남',returnTracking:'0003-0099-7099',
+  barcode:'CLB01301',sku:'US013-MNG-PRO63',brand:'Urban Slophistication',name:'Cloudshell Case / Midnight Grid / Pro 6.3-inch',qty:1}];
+ await page.locator('#backup').setInputFiles({name:'compact-scope.json',mimeType:'application/json',
+  buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[],receipt:'HANNAM-1'}))});
+ const field=page.locator('#barcode'),scope=page.locator('#activeOrderInfo'),party=page.locator('#beamWorkName'),band=page.locator('#lastScannedProgressGroup');
+ await expect(field).toBeEnabled();
+ await enterScan(field,raw[0].barcode);
+ await enterScan(field,raw[0].barcode);
+ await expect(band).toContainText('2 / 1 EA');
+ await expect(scope).toContainText(raw[0].external);
+ expect((await scope.locator('.order-key').boundingBox()).width).toBeGreaterThan(32);
+ await field.blur();
+ await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+ const center=box=>box.y+box.height/2;
+ expect(Math.abs(center(await scope.boundingBox())-center(await party.boundingBox()))).toBeLessThan(8);
+ const closed=await page.locator('.beam-inspect-identity.inspection-party-head').boundingBox();
+ await page.screenshot({path:info.outputPath('long-asn-closed.png')});
+ await field.focus();
+ await keyboardMetrics(page,365);
+ await expect(page.locator('#sheetWorkspace')).toHaveAttribute('data-scan-keyboard','');
+ await page.evaluate(()=>{
+  Object.defineProperty(visualViewport,'offsetTop',{configurable:true,get:()=>18});
+  visualViewport.dispatchEvent(new Event('scroll'));
+ });
+ await expect.poll(async()=>await band.evaluate(el=>el.getBoundingClientRect().bottom-document.querySelector('#scanform').getBoundingClientRect().top)).toBeLessThanOrEqual(-4);
+ await expect(field).toBeFocused();
+ const opened=await page.locator('.beam-inspect-identity.inspection-party-head').boundingBox();
+ expect(opened.height).toBeCloseTo(closed.height,0);
+ const nav=await page.locator('body>header').boundingBox(),store=await party.boundingBox();
+ expect(store.y+store.height).toBeGreaterThan(nav.y+nav.height+8);
+ await page.screenshot({path:info.outputPath('long-asn-keyboard.png')});
+});
