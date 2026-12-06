@@ -286,7 +286,7 @@ test('physical Returns scans the waybill after store selection without starting 
   await expect(productCamera).toHaveCSS('color','rgb(188, 188, 188)');
   await mockCamera(page,'ITEM-1');
   await productCamera.click();
-  await expect(page.locator('#physicalProgressNotice #physicalTotal')).toHaveText('실물 1개');
+  await expect(page.locator('.inspection-results-progress #physicalTotal')).toHaveText('실물 1개');
   await expect(console.locator('#physicalRecent tr')).toHaveCount(1);
   await expect(console.locator('#physicalRecent tr')).toContainText('ITEM-1');
   await expect(console.locator('#physicalReview')).toContainText('A · × 1');

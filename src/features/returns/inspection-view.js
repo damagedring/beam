@@ -1,3 +1,5 @@
+import { filterComparisonRows } from '../../components/inspection-console/ledger-deck.js';
+
 export function createInspectionView({ $, getState, getLanguage, setReceiptIds, enforceActiveMode, syncSearchMode, referenceFingerprintState,
  closeOrderInfo, syncAvailabilitySetting, endQuestPeek, closeDiscrepancyPreview, modeReceiptIds, isB2C,
  storeReceiptCandidates, workReceiptGate, receiptDisplay, closeReceiptList, syncStoreDisplay, drawWorkTabs,
@@ -56,7 +58,7 @@ function drawInspectionTotals(rows){
 function drawComparison(rows){
  const filter=$('filter').value;
  const comparison=currentOrderComparison(rows);
- const filtered=comparison.filter(r=>filter==='all'||(filter==='ok'?r.status==='일치':r.status!=='일치'));
+ const filtered=filterComparisonRows(comparison,filter,row=>row.status==='일치');
  const pageKey=getState().receipt+'|'+filter;
  if(resultPageKey!==pageKey){resultPage=0;resultPageKey=pageKey;}
  resultPage=Math.min(resultPage,Math.max(0,Math.ceil(filtered.length/200)-1));

@@ -72,11 +72,11 @@
 /* Quiet disclosure in the existing inspection ledger headers. */
 @media screen{
  .inspection-ledger-deck :is(#scanActivityTitle,#results>summary)::before{content:none}
- html[data-theme] .inspection-console .inspection-ledger-deck>details>summary::after{
-  content:'';display:block;box-sizing:border-box;width:7px;height:7px;flex:none;margin-inline:auto 5px;
-  border:solid currentColor;border-width:0 1.5px 1.5px 0;opacity:.7;transform:rotate(45deg)
+ .inspection-ledger-deck>details>summary:has(>.inspection-recent-chevron)::after{content:none!important}
+ .inspection-recent-chevron{
+  flex:none;margin-inline-start:auto;align-self:center;inline-size:18px;block-size:18px;color:currentColor;
  }
- html[data-theme] .inspection-console .inspection-ledger-deck>details[open]>summary::after{transform:rotate(225deg)}
+ .inspection-ledger-deck>details[open]>summary>.inspection-recent-chevron{transform:rotate(180deg)}
  .inspection-ledger-deck #activityMinimize[aria-expanded=true] svg{transform:rotate(180deg)}
  .inspection-ledger-deck #recentActivityBar:not(:has(#unassignedActivity:not([hidden]))){display:none}
  .inspection-ledger-deck #results .tablebar{justify-content:flex-end}
@@ -85,21 +85,6 @@
 /* Keep optional controls in the same header band instead of adding a toolbar row. */
 @layer beam-console{@media screen{
  .inspection-ledger-deck>.inspection-glass-ledger{position:relative}
- #results{--results-filter-width:104px;--ledger-heading-end:calc(var(--inspection-heading-inset) + 24px)}
- #results[open]{
-  --results-disclosure-edge:calc(var(--results-filter-width) + var(--inspection-heading-inset) + 10px);
-  --ledger-heading-end:calc(var(--results-disclosure-edge) + 24px);
- }
- html[data-theme] body #sheetWorkspace #beamTerminal .inspection-ledger-deck #results>.inspection-ledger-filter{
-  position:absolute;z-index:1;inset-block:0 auto;inset-inline: auto var(--inspection-heading-inset);display:flex;align-items:center;justify-content:flex-end;
-  width:var(--results-filter-width);height:var(--ledger-heading-height,34px);min-height:0;max-width:40%;margin:0;padding:0;
-  border:0;background:none;box-shadow:none;border-radius:0;
- }
- html[data-theme] body #sheetWorkspace #beamTerminal .inspection-ledger-deck #results:not([open])>.inspection-ledger-filter{display:none}
- html[data-theme] body #sheetWorkspace #beamTerminal .inspection-ledger-deck #results .inspection-ledger-filter #filter{
-  width:100%;max-width:100%;min-height:30px;margin:0;padding-block:0;border:0;
-  color:var(--term-ink);
- }
  .inspection-recent-ledger :is(.primary-code,.secondary-code,.sheet-time span,.sheet-time small){display:block}
  .inspection-recent-ledger .sheet-name .product-name-inline{overflow-wrap:anywhere}
 }}

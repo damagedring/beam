@@ -16,15 +16,15 @@ test('blind Returns uses the shared sheet composition without an ASN target', as
   await expect(identity.locator('.inspection-waybill')).toBeVisible();
   await expect(identity.locator('#physicalReviewStatus')).toBeHidden();
   await expect(sheet.locator('progress')).toHaveCount(0);
-  await expect(page.locator('#physicalProgressNotice #physicalTotal')).toHaveText('실물 0개');
+  await expect(page.locator('.inspection-results-progress #physicalTotal')).toHaveText('실물 0개');
   for (let i=0;i<5;i++) {
     await enterScan(field,'ITEM-REVIEW-'+i);
-    await expect(page.locator('#physicalProgressNotice #physicalTotal')).toHaveText('실물 '+(i+1)+'개');
+    await expect(page.locator('.inspection-results-progress #physicalTotal')).toHaveText('실물 '+(i+1)+'개');
   }
   await expect(sheet.locator('#physicalLastQuantity')).toHaveText('1 EA');
   await enterScan(field,'ITEM-REVIEW-4');
   await expect(sheet.locator('#physicalLastQuantity')).toHaveText('2 EA');
-  await expect(page.locator('#physicalProgressNotice #physicalTotal')).toHaveText('실물 6개');
+  await expect(page.locator('.inspection-results-progress #physicalTotal')).toHaveText('실물 6개');
   await expect(identity.locator('#physicalReviewStatus')).toContainText('6');
   await expect(sheet.locator('#physicalRecent tr')).toHaveCount(5);
   await expect(sheet.locator('#physicalRecent tr .sheet-status')).toHaveText(Array(5).fill('미확인'));

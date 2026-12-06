@@ -148,3 +148,5 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 - Returns keeps ASN navigation in the order controls and keyboard path rather than flanking Last Scanned with buttons. The Location tile has its own width budget so the zone code stays readable beside the product.
 
 - The Results header uses the shared chevron for disclosure and filtering and the same letter-spacing ratio as the inspection party heading.
+
+- **Common inspection Results:** ASN Returns, blind Returns, Outbound cartons and Inventory put the live scope count at the start of the fixed Results footer. Comparison workflows share the All/Differences/Matches control; changing it affects display only and resets pagination, never the underlying totals or export. Blind Returns shows actual units only and keeps its grade sheets. B2C Intake keeps in-flight waybill guidance by the scan input and uses the common Results disclosure for recorded intake. Location guidance uses the same card treatment when enabled but never invents an identifier.

@@ -80,3 +80,12 @@
   background:var(--term-bg,var(--beam-float-solid))!important;backdrop-filter:none;-webkit-backdrop-filter:none;
  }
 }
+
+/* A staged intake stays inline but uses the same input and action surfaces. */
+@media screen and (forced-colors:none){
+ html[data-theme] .inspection-inline-scan>input{
+  border:0!important;border-radius:var(--beam-radius-pill);
+  background:var(--scan-well);color:var(--scan-text);padding-inline:16px;
+ }
+ html[data-theme] .inspection-inline-scan>button{border-radius:var(--beam-radius-pill);white-space:nowrap}
+}

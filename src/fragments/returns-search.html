@@ -29,10 +29,10 @@
   <button id="returnIntakeMode" type="button" aria-controls="returnIntake" aria-pressed="false" data-ko="입고내역 기록" data-en="Intake log">입고내역 기록</button>
  </div>
  <section id="returnIntake" class="inspection-console" tabindex="-1" aria-labelledby="returnIntakeTarget" hidden inert>
-  <div class="inspection-party-pair return-intake-identity"><h1 data-ko="반품 입고" data-en="Return intake">반품 입고</h1><p id="returnIntakeProgress" class="inspection-scope-capsule" role="status" hidden></p></div>
+  <div class="inspection-party-pair return-intake-identity"><h1 class="inspection-results-title" data-ko="반품 입고" data-en="Return intake">반품 입고</h1><p id="returnIntakeProgress" class="inspection-scope-capsule" role="status" hidden></p></div>
   <form id="returnIntakeForm">
    <label id="returnIntakeTarget" for="returnIntakeScan">반송장번호 스캔</label>
-   <div>
+   <div class="inspection-inline-scan">
     <input id="returnIntakeScan" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go" maxlength="4096" aria-describedby="returnIntakeProgress returnIntakeNotice">
     <button type="submit" data-ko="기록" data-en="Record">기록</button>
    </div>

@@ -9,7 +9,7 @@ for(const workflow of ['Returns','Outbound']){
   else{await loadCartons(page,workflow);await chooseOutboundCarton(page,'OUT-1','BOX-1');}
   const field=page.locator(returns?'#barcode':'#cartonScan');
   await enterScan(field,returns?'0012345678901':'0001234567890');
-  const count=page.locator(returns?'#asnCoverageQuantity':'#cartonHeaderCount');
+  const count=page.locator(returns?'#asnCoverageQuantity':'#cartonResultsCount');
   const last=page.locator(returns?'#lastScanned':'#cartonLastItem');
   const ledger=page.locator(returns?'#beamTerminal .inspection-workbench':'#cartonInspection .inspection-workbench');
   const tools=page.locator(returns?'#currentAsnActions':'.carton-sheet-tools');
@@ -27,7 +27,7 @@ for(const workflow of ['Returns','Outbound']){
    await expect(ledger).toHaveCSS("color",theme==="light"?"rgb(23, 23, 23)":"rgb(245, 245, 245)");
    expect(toolBox.y).toBeLessThan(fieldBox.y);
    expect(ledgerBox.y).toBeGreaterThan(lastBox.y);
-   expect(countBox.x+countBox.width/2).toBeCloseTo(720,0);
+   expect(countBox.x).toBeLessThan(toolBox.x);
    if(returns){
     const sheet=page.locator('#orderTabs .return-active-sheet');
     await expect(sheet.locator('[aria-current=true]')).toBeVisible();

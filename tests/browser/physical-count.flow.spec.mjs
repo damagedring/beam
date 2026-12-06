@@ -70,7 +70,7 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await expect(waybillHeader).toContainText(waybill);
   await expect(waybillHeader.locator('button')).toHaveCount(0);
   await expect(waybillHeader.locator('#physicalReviewStatus')).toBeHidden();
-  await expect(page.locator('#physicalProgressNotice #physicalTotal')).toHaveText('실물 4개');
+  await expect(page.locator('.inspection-results-progress #physicalTotal')).toHaveText('실물 4개');
   await expect(inspection.locator('#physicalCountSheet #physicalFinish')).toBeEnabled();
   expect((await waybillHeader.boundingBox()).y + (await waybillHeader.boundingBox()).height)
     .toBeLessThanOrEqual((await page.locator('#physicalSheets').boundingBox()).y);

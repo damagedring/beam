@@ -1,4 +1,5 @@
 import { bindOutboundScopeInfo,drawOutboundShipment,refreshOutboundScopeInfo } from './scope-info.js';
+import { filterComparisonRows } from '../../components/inspection-console/ledger-deck.js';
 import { updateInspectionContext } from '../../app/inspection-context.js';
 import { flashScanFormat } from '../../platform/inspection-input.js';
 import { attachMobileCamera } from '../../platform/camera-scan.js';
@@ -86,7 +87,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    percent:expected?(actual>expected?Math.max(101,Math.floor(actual/expected*100)):Math.floor(covered/expected*100)):null};
   writeCoverage(['outboundOrderQuantity','outboundOrderPercent','outboundOrderMeter','outboundOrderDetails'],order,{unverified});
   const unknown=rows.reduce((total,r)=>total+(r.unregistered||r.conflict?r.actual:0),0);
-  writeCoverage(['cartonCount','cartonPercent','cartonMeter','cartonCoverageDetails','cartonHeaderCount'],boxCoverage,{unverified:unknown,locked:locked()});
+  writeCoverage(['cartonCount','cartonPercent','cartonMeter','cartonCoverageDetails','cartonResultsCount'],boxCoverage,{unverified:unknown,locked:locked()});
   markers.update(scopeKey(),{events:work.outboundOverages(group,box),expected:boxCoverage.expected});
  }
  let lastSweep=-Infinity;
@@ -270,7 +271,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   $(id)?.focus({preventScroll:true});
  }
  function showInspection(){
-  stage='inspection';page=0;scanUnit='each';warn('');clearScanner();$('cartonScan').value='';render();window.scrollTo(0,0);
+  stage='inspection';page=0;$('cartonFilter').value='all';scanUnit='each';warn('');clearScanner();$('cartonScan').value='';render();window.scrollTo(0,0);
   focusStage(matchMedia('(pointer:fine)').matches&&!$('cartonScan').disabled?'cartonScan':'cartonInspectionTitle');
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
    const panel=$('cartonInspection');panel.classList.remove('beam-entering');void panel.offsetWidth;panel.classList.add('beam-entering');
@@ -406,7 +407,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(outbound){drawOutboundProgress(p,rows);showOutboundOverage(p.excess?rows:undefined);}
   else{
    $('cartonCount').textContent=coveredText;
-   $('cartonHeaderCount').textContent=coveredText;
+   $('cartonResultsCount').textContent=coveredText;
    $('cartonCoverageDetails').textContent=report;
    const meter=$('cartonMeter');meter.max=p.expected||1;meter.value=p.covered;meter.dataset.phase=p.phase;
    meter.setAttribute('aria-valuetext',[coveredText,report].filter(Boolean).join(' · '));
@@ -433,6 +434,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   location.hidden=!last||locationMode()!==true;
   if(!location.hidden){
    const locations=locationFor(last);
+   location.toggleAttribute('data-location-known',locations.length>0);
    $('cartonLastLocationValue').textContent=locations.join(' · ')||l('확인된 피킹 위치 없음','No verified picking location');
   }
   const progress=$('cartonLastProgress'),bar=$('cartonLastMeter'),valid=!!last?.expected;
@@ -476,11 +478,20 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    status:e.result==='unexpected'?'예정 외':e.result==='excess'?'초과':'정상',
   }));
   renderCartonHistory(recent);
-  page=Math.min(page,Math.max(0,Math.ceil(rows.length/60)-1));
-  $('cartonPage').textContent=(page+1)+' / '+Math.max(1,Math.ceil(rows.length/60));
-  $('cartonPrev').disabled=page===0;$('cartonNext').disabled=(page+1)*60>=rows.length;
+  const filter=$('cartonFilter').value,planned=outbound?null:box===null?group.totals:group.boxes.get(box);
+  // View-only filter: progress, completion, labels and reports use the unfiltered rows.
+  const shown=filter==='all'?rows:filterComparisonRows(inventoryResultPage(rows,planned,0,rows.length),filter,
+   row=>!row.unregistered&&!row.conflict&&row.actual===row.expected);
+  const pages=Math.max(1,Math.ceil(shown.length/60));
+  page=Math.min(page,pages-1);
+  $('cartonPager').hidden=pages===1;
+  $('cartonPage').textContent=(page+1)+' / '+pages;
+  $('cartonPrev').disabled=page===0;$('cartonNext').disabled=page+1>=pages;
   const start=page*60,end=start+60;
-  const resultPage=outbound?rows.slice(start,end):inventoryResultPage(rows,box===null?group.totals:group.boxes.get(box),start,end);
+  const resultPage=filter==='all'?inventoryResultPage(rows,planned,start,end):shown.slice(start,end);
+  if(!resultPage.length){
+   const row=make('tr');row.append(make('td',l('조건에 맞는 상품이 없어요.','No products match this filter.'),{colSpan:6,className:'sheet-empty'}));body.append(row);
+  }
   for(const sourceRow of resultPage){
    const r=productReadout(sourceRow),tr=make('tr'), state=r.unregistered||r.conflict?'warning':r.actual>r.expected?'excess':r.actual===r.expected?'ok':'progress';
    const status=make('td',l(...({ok:['일치','Match'],excess:['초과','Excess'],warning:r.conflict?['정보 충돌','Conflict']:r.sku?(box?['현재 박스에 없음','Not in this carton']:['현재 로케이션에 없음','Not at this location']):['미확인','Unknown'],progress:['부족','Short']}[state])));
@@ -704,6 +715,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(hasDifference&&!window.confirm(l('차이가 남아 있습니다. 이 범위의 검수를 완료할까요?','Differences remain. Finish inspection for this scope?')))return;
   await persistence.finish(s,hasDifference);
  };
+ $('cartonFilter').onchange=()=>{page=0;render();};
  $('cartonPrev').onclick=()=>{page--;render();};$('cartonNext').onclick=()=>{page++;render();};
  $('cartonReport').onclick=()=>{
   if(!reportAvailable())return;

@@ -1,5 +1,10 @@
 import { bindFolderSwipes } from '../folder-reel/touch.js';
 
+// Match criteria belong to the workflow; filtering never changes source counts.
+export function filterComparisonRows(rows,filter,matches){
+ return filter==='all'?rows:rows.filter(row=>filter==='ok'?matches(row):!matches(row));
+}
+
 // Preserve each live ledger and its vertical scroll; touch changes the whole panel.
 export function bindInspectionLedgerDecks(document) {
  const window=document.defaultView;
