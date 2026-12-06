@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { validateModuleGraph, versionModule } from './module-graph.mjs';
 import { checkStyleReferences } from './style-metrics.mjs';
 import { copyBeamLicense } from './copy-license.mjs';
+import { applyBeamContentPolicy } from './browser-policy.mjs';
 import { installIconAssets } from './install-assets.mjs';
 import { assembleMarkup, consoleStyles, readStyleGroup, workspaceStyles } from './source-assets.mjs';
 
@@ -29,7 +30,7 @@ const driveSessionModule = 'app/drive-session-client.js';
 const driveSessionEnabled = process.env.BEAM_DRIVE_SESSION === '1';
 const organizationEnabled = process.env.BEAM_ORGANIZATION_MODE === '1';
 const files = Object.freeze([
-  'index.html', 'manifest.webmanifest', 'app.js', exampleModule, 'app/navigation.js', 'app/inspection-context.js', 'components/inspection-console/ledger-deck.js', 'components/inspection-console/scope-info.js', 'features/cartons/scope-info.js', 'app/chrome.js', 'app/work-list.js', 'app/printing.js', 'app/browser-recovery.js', 'app/reference-import.js', 'app/reference-panel.js', 'app/drive-export.js', driveSessionModule, 'app/drive-completion-log.js', 'app/completion-delivery.js', 'app/cloud-sync-status.js', 'app/onedrive-export.js', organizationModule, organizationDriveModule, 'app/organization-history-view.js', 'platform/organization-history.js', 'features/returns/original-order-ui.js', 'import/workbook.js', 'import/cell-values.js', 'import/return-reference-rows.js', 'import/mapping/profiles.js', 'domain/code128.js', 'domain/product-identity.js', 'domain/product-labels.js', 'components/product-labels/view.js', 'features/cartons/workspace.js', 'features/cartons/model.js', 'features/cartons/drafts.js', 'features/cartons/draft-record.js', 'features/cartons/completion-controller.js', 'features/cartons/outbound-receipts.js', 'domain/carton-verification.js', 'domain/expected-inventory-status.js', 'domain/original-order-lookup.js', 'features/cartons/outbound-cartons.js', 'features/cartons/reference.js', 'features/cartons/reference-import.js', 'ui/notice-strip.js','components/folder-reel/view.js','components/folder-reel/touch.js',
+  'index.html', 'manifest.webmanifest', 'app.js', exampleModule, 'app/navigation.js', 'app/inspection-context.js', 'components/inspection-console/ledger-deck.js', 'components/inspection-console/scope-info.js', 'features/cartons/scope-info.js', 'app/chrome.js', 'app/work-list.js', 'app/printing.js', 'app/browser-recovery.js', 'app/reference-import.js', 'app/reference-panel.js', 'app/drive-export.js', driveSessionModule, 'app/drive-completion-log.js', 'app/completion-delivery.js', 'app/cloud-sync-status.js', 'app/onedrive-export.js', organizationModule, organizationDriveModule, 'app/organization-history-view.js', 'platform/organization-history.js', 'features/returns/original-order-ui.js', 'import/workbook.js', 'import/cell-values.js', 'import/delimited.js', 'import/return-reference-rows.js', 'import/mapping/profiles.js', 'domain/code128.js', 'domain/product-identity.js', 'domain/product-labels.js', 'components/product-labels/view.js', 'features/cartons/workspace.js', 'features/cartons/model.js', 'features/cartons/drafts.js', 'features/cartons/draft-record.js', 'features/cartons/completion-controller.js', 'features/cartons/outbound-receipts.js', 'domain/carton-verification.js', 'domain/expected-inventory-status.js', 'domain/original-order-lookup.js', 'features/cartons/outbound-cartons.js', 'features/cartons/reference.js', 'features/cartons/reference-import.js', 'ui/notice-strip.js','components/folder-reel/view.js','components/folder-reel/touch.js',
   'features/returns/picking-location.js', 'features/returns/last-scan.js', 'features/returns/tracking.js', 'features/returns/activity-view.js', 'features/returns/activity-panel.js', 'features/returns/discrepancy-view.js', 'features/returns/activity-projection.js', 'features/returns/allocation.js', 'features/returns/inspection-view.js', 'features/returns/selection.js', 'features/returns/navigation-controller.js',
   'components/product-identity/view.js', 'components/print/barcode.js', 'components/print/inspection-report.js','components/print/print-identity.js', 'features/returns/work-delta.js', 'features/returns/work-size.js', 'features/returns/work-session-codec.js', 'features/returns/reference-suggestions.js', 'features/returns/work-session.js', 'features/returns/completion.js', 'features/returns/intake-record.js',
   'import/workbook-archive.js', 'import/workbook-source.js', 'import/workbook-xml.js', 'import/mapping/ui.js', 'import/mapping/dialog.js', 'import/mapping/profile-preferences.js', 'import/mapping/profile-shelf.js', 'app/home.js', 'app/example-workbook.js', 'features/returns/view-navigation.js', 'features/returns/search.js',
@@ -115,7 +116,8 @@ try {
   checkStyleReferences(new Map(styles.map((name, i) => [name, css[i].toString('utf8')])));
   const stylesheet = Buffer.concat(css.flatMap((data) => [data, Buffer.from('\n')]));
   const revision = createHash('sha256').update(stylesheet).digest('hex').slice(0, 12);
-  let markup = await assembleMarkup(readSource);
+  let markup = applyBeamContentPolicy(await assembleMarkup(readSource),
+    organizationDriveEnabled || organizationEnabled || driveSessionEnabled);
   const versionMarker = '<meta name="beam-version" content="">';
   if (!markup.includes(versionMarker) || !markup.includes('<title>Beam</title>')) throw Error('Missing Beam release markup');
   markup = markup.replace(versionMarker, `<meta name="beam-version" content="${version}">`)
@@ -127,28 +129,26 @@ try {
   if (organizationDriveEnabled) {
     const reference = '<div class="panel" id="dataPanel">';
     const launcher = 'id="beamOrganizationLauncher"';
-    if (!markup.includes(reference) || !markup.includes(launcher) || !markup.includes("connect-src 'none'")) {
+    if (!markup.includes(reference) || !markup.includes(launcher)) {
       throw Error('Missing Beam organization Drive build markers');
     }
     const organizationDriveMarkup = await readSource('fragments/organization-drive.html');
     markup = markup.replace(reference, () => organizationDriveMarkup.toString('utf8') + reference)
-      .replace("connect-src 'none'", "connect-src 'self'")
       .replace('<title>Beam '+releaseLabel+'</title>', '<title>Beam 0.15a</title>');
   }
   if (organizationEnabled) {
     const launcher = 'id="beamOrganizationLauncher"';
-    if (!markup.includes(launcher) || !markup.includes("connect-src 'none'")) throw Error('Missing Beam organization build markers');
+    if (!markup.includes(launcher)) throw Error('Missing Beam organization build markers');
     const organizationMarkup = await readSource('fragments/organization.html');
     markup = markup.replace(launcher, launcher + ' data-enabled="1" aria-haspopup="dialog" aria-controls="beamOrganizationDialog"')
-      .replace("connect-src 'none'", "connect-src 'self'")
       .replace('</body>', () => organizationMarkup.toString('utf8') + '</body>');
   }
   const driveExporter = process.env.BEAM_DRIVE_EXPORTER_ORIGIN ?? '';
   if(driveSessionEnabled){
     if(driveExporter||process.env.BEAM_DRIVE_AUTOSAVE==='1'||process.env.BEAM_ORGANIZATION_MODE==='1')throw Error('The Drive session preview is a separate hosted build');
     const marker='data-export-origin=""';
-    if(!markup.includes(marker)||!markup.includes("connect-src 'none'"))throw Error('Missing Drive session markers');
-    markup=markup.replace(marker,marker+' data-drive-session="1" data-autosave="1"').replace("connect-src 'none'","connect-src 'self'");
+    if(!markup.includes(marker))throw Error('Missing Drive session markers');
+    markup=markup.replace(marker,marker+' data-drive-session="1" data-autosave="1"');
   }
   if(process.env.BEAM_DRIVE_AUTOSAVE==='1'&&!driveExporter)throw Error('Auto-save requires the dedicated Google Drive exporter');
   if (driveExporter) {

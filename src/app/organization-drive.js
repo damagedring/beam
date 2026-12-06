@@ -50,7 +50,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
   } : null;
   const inOrganization = () => !!organization;
 
-  let starting = false;
+  let starting = false, disconnecting = false, sessionLifetime = null;
   function paint() {
     const states = {
       loading: l('조직 연결 확인 중…', 'Checking organization connection…'),
@@ -108,6 +108,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000),
       headers: {Accept: 'application/json', ...(expected ? {'X-Beam-Organization-Session': expected.generation} : {}),
         ...(route === 'history' ? {'X-Beam-History-Scope': expected.historyScope} : {}),
+        ...(route === 'profile' ? {'X-Beam-Profile-Scope': expected.profileScope} : {}),
         ...(body === undefined ? {} : {'Content-Type': 'application/json'})},
       ...(body === undefined ? {} : {body: JSON.stringify(body)}),
     });
@@ -117,14 +118,19 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
   }
 
   function attachSession(next) {
-    const nextScope = JSON.stringify([next.organization, next.workspace, next.destination, next.generation, next.profileFileId, next.historyScope]);
+    const nextScope = JSON.stringify([next.generation, next.profileScope, next.historyScope]);
     if (nextScope !== scope || session?.manager !== next.manager) detach();
     scope = nextScope;
-    if (!session) session = Object.freeze(next);
+    if (!session) {
+      session = Object.freeze(next);
+      sessionLifetime = new AbortController();
+    }
   }
 
   function detach() {
     clearTimeout(timer);
+    sessionLifetime?.abort();
+    sessionLifetime = null;
     scope = null; session = null; linked = false; publication = ''; lastSuccess = null; pending = false; attempts = 0;
     applyProfile(null, !!organization);
     resetHistory();
@@ -182,7 +188,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
   );
 
   async function refresh() {
-    if (!organization || request || starting) return;
+    if (!organization || request || starting || disconnecting) return;
     const controller = new AbortController();
     request = controller;
     const signal = controller.signal;
@@ -191,7 +197,8 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       const next = await ask('session', {signal});
       if (signal.aborted) return;
       if (next.organization !== organization || !isDriveId(next.workspace) || !isDriveId(next.profileFileId) ||
-          typeof next.name !== 'string' || !sessionToken(next.generation) || typeof next.manager !== 'boolean' ||
+          typeof next.name !== 'string' || !sessionToken(next.generation) || !isDigest(next.profileScope) ||
+          typeof next.manager !== 'boolean' ||
           (next.manager ? !isDigest(next.historyScope) : next.historyScope != null) ||
           !validDestination(next)) throw errorCode(403, 'denied');
       attachSession(next);
@@ -223,6 +230,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
         paint();
         flush();
       } catch (error) {
+        if (signal.aborted || session !== active) return;
         profileError = error;
         if ([401, 403, 404, 409, 422].includes(error.status)) {
           linked = false;
@@ -259,31 +267,32 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
   }
 
   function flush() {
-    if (!authority() || document.hidden) return;
+    if (!authority() || document.hidden || starting || disconnecting) return;
     dirty = true;
     if (draining) return;
     clearTimeout(timer);
-    const active = session, route = authority();
-    const sameSession = () => session === active && linked;
+    const active = session, route = authority(), signal = sessionLifetime.signal;
+    const sameSession = () => session === active && linked && !signal.aborted;
     draining = (async () => {
       while (dirty && sameSession() && !document.hidden) {
         dirty = false;
         const entry = await delivery.next(route, true);
+        if (!sameSession()) return;
         pending = !!entry;
         if (!entry) { publication = ''; break; }
         publication = 'pending'; paint();
         const event = JSON.parse(entry.text);
-        const result = await ask('publish', {session: active, body: {destination: route.destination, event}});
+        const result = await ask('publish', {session: active, signal, body: {destination: route.destination, event}});
         if (!sameSession()) return;
         if (result.id !== event.id || result.fileId !== active.workerFileId) throw Error('unverified-acknowledgment');
-        const confirmedAt = await delivery.acknowledge(entry, Date.now());
+        const confirmedAt = await delivery.acknowledge(entry, Date.now(), signal);
         if (!sameSession()) return;
         lastSuccess = Math.max(lastSuccess ?? 0, confirmedAt ?? 0) || null;
         attempts = 0; dirty = true;
       }
     })().catch(error => {
       if (!sameSession()) return;
-      if (error.status === 401 || error.message === 'session-changed') {
+      if (error.status === 401 || ['session-changed', 'assignment-changed'].includes(error.message)) {
         detach(); phase = 'expired';
       } else if (error.status === 423) {
         publication = error.message === 'stream-full' ? 'full' : 'held';
@@ -304,10 +313,11 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
 
   connect.onsubmit = async event => {
     event.preventDefault();
-    if (starting) return;
+    if (starting || disconnecting) return;
     if (reconnectMode() !== 'ready') {phase = 'unsafe'; paint(); return;}
     starting = true; paint();
     request?.abort();
+    detach();
     try {
       const result = await ask('start', {body: {}});
       const target = new URL(result.authorizeUrl);
@@ -340,19 +350,24 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       notice(l('현재 검수를 마치거나 저장한 뒤 연결을 해제해 주세요.', 'Leave the current inspection before disconnecting.'),'warning');
       return;
     }
+    if (disconnecting || !session) return;
     const active = session;
+    disconnecting = true;
     request?.abort();
     request = null;
-    resetHistory();
+    detach();
+    phase = 'expired'; paint();
+    let refreshNeeded = false;
     try { await ask('disconnect', {session: active, body: {}}); }
     catch (error) {
       if (![401, 409].includes(error.status)) {
         notice(l('조직 연결을 해제하지 못했어요.', 'Could not disconnect the organization.'), 'warning');
-        void refresh();
-        return;
+        refreshNeeded = true;
       }
+    } finally {
+      disconnecting = false;
+      if (refreshNeeded) void refresh();
     }
-    detach(); phase = 'expired'; paint();
   };
   launcher.onclick = () => {closeFileMenu(); openReference('beamOrganizationLauncher'); void refresh();};
   window.addEventListener('online', refresh);

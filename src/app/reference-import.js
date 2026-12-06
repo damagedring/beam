@@ -137,7 +137,8 @@ $('apply').onclick=async()=>{
  if(isBusy()||!$('paste').value.trim())return;const kind=$('kind').value,destination=captureWork();let tx;
  mappingBusyUI(true);
  try{
-  tx=await MappingUI.begin(kind,'paste');const sourceText=$('paste').value,rows=Engine.parseDelimited(sourceText),preview=rows.slice(0,100);
+  const sourceText=$('paste').value,rows=Engine.parseDelimited(sourceText),preview=rows.slice(0,100);
+  tx=await MappingUI.begin(kind,'paste');
   const mapping=await tx.hooks.selectColumns({kind,sheetName:'',rows:preview,rowNumbers:preview.map((_,i)=>i+1)});
   const records=Engine.table(kind,rows,mapping),headerOnly=!rows.slice(mapping.headerRow+1).some(r=>r.some(v=>String(v??'').trim()!==''));
   assertCurrent(destination);

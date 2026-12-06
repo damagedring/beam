@@ -13,6 +13,7 @@ function call(router, route, {method = 'GET', cookie = '', generation, session, 
   return router(new Request(base + route, {method, headers: {
     Origin: origin, Cookie: cookie, ...(generation ? {'X-Beam-Organization-Session': generation} : {}),
     ...(session?.historyScope ? {'X-Beam-History-Scope': session.historyScope} : {}),
+    ...(session?.profileScope ? {'X-Beam-Profile-Scope': session.profileScope} : {}),
     ...(body ? {'Content-Type': 'application/json'} : {}),
   }, ...(body ? {body: JSON.stringify(body)} : {})}));
 }
@@ -62,6 +63,8 @@ test('organization and Drive grants both scope worker writes and paginated manag
     body: {destination: binding(workerB), event: event('REF-1', rev)}})).status, 403);
   assert.equal((await call(router, 'publish' + query, {...worker, method: 'POST',
     body: {destination: binding(workerA), event: event('REF-1', rev)}})).status, 423);
+  assert.equal((await call(router, 'publish' + query, {...worker, method: 'POST',
+    body: {destination: binding(workerA), event: event('REF-1', rev), note: 'Synthetic extra field'}})).status, 403);
   const manager = await signIn(router, 'manager');
   assert.equal((await call(router, 'publish' + query, {...manager, method: 'POST', body: {}})).status, 403);
   const first = await (await call(router, 'history' + query, manager)).json();
@@ -150,4 +153,123 @@ test('a reserved create verifies the established identity after a conflicting re
   await provider.append('synthetic-' + workerA.account, assignment, record);
   assert.equal(created, 1);
   assert.equal(fixture.rows(workerA).length, 1);
+});
+
+function pauseRequest(fixture, matches) {
+  const entered = Promise.withResolvers(), resume = Promise.withResolvers();
+  let waiting = true;
+  return {
+    entered: entered.promise, resume: resume.resolve,
+    async request(address, options) {
+      if (waiting && matches(new URL(address))) {
+        waiting = false;
+        entered.resolve(options.signal);
+        await resume.promise;
+      }
+      return fixture.request(address, options);
+    },
+  };
+}
+
+test('profile disclosure requires a continuous session and the admitted profile scope', async t => {
+  for (const change of ['disconnect', 'replace-session', 'remove-assignment', 'move-profile']) {
+    await t.test(change, async () => {
+      const fixture = syntheticProvider(initial);
+      const pause = pauseRequest(fixture, url =>
+        url.pathname.endsWith('/' + profile.fileId) && url.searchParams.get('alt') === 'media');
+      const router = createOrganizationDriveRouter({...config, ...fixture, request: pause.request});
+      const worker = await signIn(router, workerA.account);
+      const pending = call(router, 'profile' + query, worker);
+      const signal = await pause.entered;
+      if (change === 'disconnect') {
+        assert.equal((await call(router, 'disconnect', {...worker, method: 'POST'})).status, 200);
+        assert.equal(signal.aborted, true);
+      } else if (change === 'replace-session') {
+        await signIn(router, workerB.account, worker.cookie);
+        assert.equal(signal.aborted, true);
+      } else if (change === 'remove-assignment') {
+        fixture.assignments.delete(workerA.account);
+      } else {
+        fixture.assignments.set(workerA.account, {worker: workerA, profile: {...profile, folderId: 'new-folder'}});
+      }
+      pause.resume();
+      const response = await pending;
+      assert.equal(response.status, {disconnect: 401, 'replace-session': 401, 'remove-assignment': 403, 'move-profile': 409}[change]);
+      assert.deepEqual(Object.keys(await response.json()), ['reason']);
+      assert.equal(signal.aborted, true);
+      if (change === 'move-profile') assert.equal((await call(router, 'profile' + query, worker)).status, 409);
+      if (change === 'remove-assignment') {
+        assert.equal((await call(router, 'profile' + query, worker)).status, 409);
+        fixture.assignments.set(workerA.account, {worker: workerA});
+        const restored = await (await call(router, 'session' + query, worker)).json();
+        assert.notEqual(restored.generation, worker.generation);
+        assert.equal((await call(router, 'profile' + query, worker)).status, 409);
+        const current = {cookie: worker.cookie, generation: restored.generation, session: restored};
+        assert.equal((await call(router, 'profile' + query, current)).status, 200);
+      }
+    });
+  }
+});
+
+test('each write dispatch requires current authority at the provider boundary', async t => {
+  for (const capability of ['creation', 'replacement']) {
+    for (const invalidation of ['disconnect', 'replacement-sign-in', 'expiry', 'destination-change']) {
+      await t.test(capability + ' ' + invalidation, async () => {
+        let clock = Date.now(), writes = 0;
+        const fixture = syntheticProvider(initial);
+        const target = {...workerA, reserved: capability === 'creation'};
+        fixture.assignments.set(workerA.account, {worker: target});
+        if (capability === 'creation') fixture.files.delete(target.fileId);
+        const pause = pauseRequest(fixture, url => url.pathname.endsWith('/' + target.fileId));
+        const countWrite = () => { writes++; throw Error('Unexpected write'); };
+        const router = createOrganizationDriveRouter({...config, ...fixture, request: pause.request,
+          now: () => clock, conditionalReplace: countWrite, createReserved: countWrite});
+        const worker = await signIn(router, target.account);
+        const pending = call(router, 'publish' + query, {...worker, method: 'POST',
+          body: {destination: binding(target), event: event('REF-1', rev)}});
+        const signal = await pause.entered;
+        if (invalidation === 'disconnect') {
+          await call(router, 'disconnect', {...worker, method: 'POST'});
+        } else if (invalidation === 'replacement-sign-in') {
+          await signIn(router, workerB.account, worker.cookie);
+        } else if (invalidation === 'expiry') {
+          clock += 3_600_000;
+        } else {
+          fixture.assignments.set(workerA.account, {worker: {...target, folderId: 'new-folder'}});
+        }
+        pause.resume();
+        const result = await pending;
+        assert.equal(result.status, invalidation === 'destination-change' ? 409 : 401);
+        assert.equal(signal.aborted, true);
+        assert.equal(writes, 0);
+      });
+    }
+  }
+});
+
+test('same-scope reconnection confirms an already committed event by readback', async () => {
+  const fixture = syntheticProvider(initial);
+  const committed = Promise.withResolvers(), acknowledge = Promise.withResolvers();
+  fixture.allowWrites();
+  let mutations = 0;
+  const router = createOrganizationDriveRouter({...config, ...fixture, async conditionalReplace(input) {
+    await fixture.conditionalReplace(input);
+    mutations++;
+    committed.resolve();
+    await acknowledge.promise;
+  }});
+  const worker = await signIn(router, workerA.account);
+  const record = event('RETAINED', rev);
+  const body = {destination: binding(workerA), event: record};
+  const pending = call(router, 'publish' + query, {...worker, method: 'POST', body});
+  await committed.promise;
+  await call(router, 'disconnect', {...worker, method: 'POST'});
+  acknowledge.resolve();
+  assert.equal((await pending).status, 401);
+  assert.deepEqual(fixture.rows(workerA), [record]);
+  const current = await signIn(router, workerA.account);
+  assert.notEqual(current.generation, worker.generation);
+  const retry = await call(router, 'publish' + query, {...current, method: 'POST', body});
+  assert.deepEqual(await retry.json(), {id: record.id, fileId: workerA.fileId});
+  assert.equal(mutations, 1);
 });

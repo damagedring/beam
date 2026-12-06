@@ -40,9 +40,13 @@ test('UX-31 Returns comparison, history and native print retain both identifiers
     }
     await page.evaluate(() => { window.printRequested = false; window.dispatchEvent(new Event('afterprint')); });
     await expect(page).toHaveTitle(originalTitle);
+    await expect(report).toBeEmpty();
   }
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
   await expect(report.locator('h1')).toHaveText('Return Inspection Report');
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await expect(report).toBeEmpty();
+  await expect(page).toHaveTitle(originalTitle);
 });
 
 test('Outbound prints the selected carton on paper even in dark mode', async ({ beam: page }, info) => {

@@ -5,6 +5,7 @@ import { resolve, extname, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createDriveSessionRouter, createRuntimeWriters } from './drive-session.mjs';
+import { beamResponseHeaders } from './http-response-policy.mjs';
 
 const dist=fileURLToPath(new URL('../dist/',import.meta.url));
 const mime={
@@ -51,7 +52,8 @@ export async function serveDriveSession(environment=process.env){
    if(!file.startsWith(resolve(dist)+sep)||!Object.hasOwn(mime,extname(file))){res.writeHead(404).end();return;}
    const info=await stat(file).catch(()=>null);
    if(!info?.isFile()){res.writeHead(404).end();return;}
-   res.writeHead(200,{'Content-Type':mime[extname(file)],'Content-Length':info.size,'Cache-Control':'no-cache'});
+   const contentType=mime[extname(file)];
+   res.writeHead(200,{...beamResponseHeaders(contentType),'Content-Type':contentType,'Content-Length':info.size,'Cache-Control':'no-cache'});
    if(method==='HEAD')res.end();
    else createReadStream(file).on('error',()=>res.destroy()).pipe(res);
   }catch{if(!res.headersSent)res.writeHead(500);res.end();}

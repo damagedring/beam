@@ -58,4 +58,6 @@ test('deferred print cancels when the captured inspection is no longer current',
  assert.equal(printCount,0);
  assert.equal(document.title,'Beam');
  assert.equal(session.busy(),false);
+ assert.equal(root.innerHTML,'');
+ assert.equal(root.dataset.paper,undefined);
 });

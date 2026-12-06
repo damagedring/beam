@@ -45,6 +45,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Verify configured organization build with synthetic provider
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           BEAM_ORGANIZATION_DRIVE=1 npm run build
           BEAM_ORGANIZATION_DRIVE=1 npx playwright test organization-drive.flow.spec.mjs

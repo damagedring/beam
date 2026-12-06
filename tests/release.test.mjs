@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
+import { beamContentPolicy } from '../tools/browser-policy.mjs';
 import { checkDependency, localModuleTarget, moduleReferences, versionModule } from '../tools/module-graph.mjs';
 
 const dist = new URL('../dist/',import.meta.url);
@@ -20,7 +21,7 @@ const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js',
   'features/returns/activity-projection.js','features/returns/activity-view.js','features/returns/activity-panel.js','features/returns/discrepancy-view.js','features/returns/allocation.js','features/returns/completion.js','features/returns/inspection-view.js','features/returns/intake-record.js','features/returns/last-scan.js','features/returns/navigation-controller.js','features/returns/original-order-ui.js',
   'features/returns/peeks.js','features/returns/picking-location.js','features/returns/reference-suggestions.js','features/returns/search.js','features/returns/selection.js','features/returns/tracking.js',
   'features/returns/view-navigation.js','features/returns/work-delta.js','features/returns/work-folder-controller.js','features/returns/work-folder-live.js','features/returns/work-folder-reference.js','features/returns/work-folder-scan-export.js','features/returns/work-folder-move.js','features/returns/work-folder-sources.js','features/returns/work-folder-view.js','features/returns/work-management-source.js','features/returns/work-management.js','features/returns/inner-carton-mix.js','features/returns/work-size.js','features/returns/work-session-codec.js','features/returns/work-session.js',
-  'import/cell-values.js','import/mapping/profile-shelf.js','import/mapping/ui.js','import/mapping/dialog.js','import/mapping/profile-preferences.js','import/return-reference-rows.js',
+  'import/cell-values.js','import/delimited.js','import/mapping/profile-shelf.js','import/mapping/ui.js','import/mapping/dialog.js','import/mapping/profile-preferences.js','import/return-reference-rows.js',
   'import/workbook-archive.js','import/workbook-source.js','import/workbook-xml.js','ui/localization.js',
   'landing/index.html','landing/landing.css','landing/landing.js',
   ...Array.from({ length: 35 }, (_, index) => `landing/media/cast-${String(index + 1).padStart(2, '0')}.webp`)].sort();
@@ -83,7 +84,10 @@ test('no runtime network submissions, private branding, or external resource lin
   const html=await read('index.html');
   const css=await read('app.css');
   const modules=await Promise.all(files.filter(name=>name.endsWith('.js')).map(read));
+  assert.ok(html.includes('<meta http-equiv="Content-Security-Policy" content="' + beamContentPolicy() + '">'));
   for(const policy of ["default-src 'none'","connect-src 'none'","form-action 'none'","script-src-attr 'none'","base-uri 'none'"])assert.ok(html.includes(policy));
+  assert.match(await read('app/organization-drive.js'), /organizationDriveAvailable = false/);
+  assert.match(await read('app/drive-session-client.js'), /driveSessionAvailable = false/);
   assert.match(html,/<script type="module" src="\.\/app\.js\?v=[a-f0-9]{12}"><\/script>/);
   assert.doesNotMatch(html,/\s(?:src|href)=["'](?:https?:)?\/\//i);
   assert.doesNotMatch(css,/@import\b|url\s*\(\s*["']?(?:https?:)?\/\//i);

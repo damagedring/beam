@@ -1,35 +1,6 @@
-const text = value => String(value ?? '').trim();
+export { parseDelimited } from './delimited.js';
 
-export function parseDelimited(source, delimiter = '\t') {
-  const rows = [];
-  let row = [], field = '', quoted = false;
-  function endField() {
-    row.push(field);
-    field = '';
-  }
-  function endRow() {
-    endField();
-    if (row.some(value => value !== '')) rows.push(row);
-    row = [];
-  }
-  for (let i = 0; i < source.length; i++) {
-    const character = source[i];
-    if (character === '"') {
-      if (quoted && source[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else if (!field || quoted) quoted = !quoted;
-      else field += character;
-    } else if (!quoted && character === delimiter) endField();
-    else if (!quoted && (character === '\n' || character === '\r')) {
-      if (character === '\r' && source[i + 1] === '\n') i++;
-      endRow();
-    } else field += character;
-  }
-  if (quoted) throw Error('따옴표로 묶인 셀이 닫히지 않았습니다.');
-  endRow();
-  return rows;
-}
+const text = value => String(value ?? '').trim();
 
 // The stored value establishes the numeric value. A display mask can preserve
 // leading zeroes after the mapper has identified an identifier column.
