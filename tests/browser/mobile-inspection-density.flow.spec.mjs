@@ -135,3 +135,30 @@ test('opening the keyboard from farther down the console does not jump back to L
  expect(await page.evaluate(()=>[window.inspectionScrollCorrections,scrollY])).toEqual([0,before]);
  await expect(field).toBeFocused();
 });
+
+test('a touch focus recovers Last Scanned if Safari pans the document toward the dock',async({beam:page},info)=>{
+ await returnsInspection(page);
+ const field=page.locator('#barcode'),card=page.locator('#lastScanned');
+ await enterScan(field,'0012345678901');
+ await field.blur();
+ await page.evaluate(()=>{
+  const tail=document.createElement('div');tail.style.height='1000px';document.body.append(tail);
+  window.scrollTo(0,0);
+  window.scanFocusPreventedScroll=[];
+  const scan=document.querySelector('#barcode'),focus=scan.focus.bind(scan);
+  scan.focus=options=>{window.scanFocusPreventedScroll.push(options?.preventScroll===true);focus(options);};
+  scan.addEventListener('focus',()=>{window.scrollTo(0,380);},{once:true});
+ });
+ await field.tap();
+ await expect(field).toBeFocused();
+ expect(await page.evaluate(()=>window.scanFocusPreventedScroll)).toContain(true);
+ await keyboardMetrics(page,410);
+ await expect.poll(async()=>{
+  const [scan,dock,header]=await Promise.all([card.boundingBox(),page.locator('#scanform').boundingBox(),page.locator('body>header').boundingBox()]);
+  return scan.y>=header.y+header.height-2&&scan.y+scan.height<=dock.y+1;
+ }).toBe(true);
+ await page.screenshot({path:info.outputPath('after-safari-pan.png')});
+ await field.fill('0012345678901');
+ await field.press('Enter');
+ await expect(card).toContainText('2 /');
+});

@@ -195,7 +195,7 @@ export function watchScanDock(form,space,signal){
  const card=space.querySelector('.scan-folder'),header=document.querySelector('body > header');
  const scanInput='input:not([readonly]):not(:disabled)';
  const activeField=()=>form.contains(document.activeElement)&&document.activeElement.matches(scanInput);
- let frame=0,timer=0,lastWidth=0,restHeight=0,armed=false,wasReadingCard=false,gestureAt=-Infinity;
+ let frame=0,timer=0,lastWidth=0,restHeight=0,armed=false,wasReadingCard=false,restScroll=0,gestureAt=-Infinity;
  function updateDock(){
   const height=form.offsetHeight;
   if(height)space.style.setProperty('--scan-dock-height',height+'px');
@@ -221,6 +221,7 @@ export function watchScanDock(form,space,signal){
   return Math.max(viewport?.offsetTop||0,header?.getBoundingClientRect().bottom||0);
  }
  function rememberView(){
+  restScroll=window.scrollY;
   const bounds=card?.getBoundingClientRect();
   wasReadingCard=!!(bounds?.height&&bounds.bottom>visibleTop()&&bounds.top<form.getBoundingClientRect().top);
  }
@@ -228,12 +229,15 @@ export function watchScanDock(form,space,signal){
   // Follow keyboard frames with the fixed dock, not repeated page scrolls. Correct once after it settles.
   if(!armed||!updateDock()||!activeField())return;
   armed=false;
-  if(!wasReadingCard||!card?.getClientRects().length)return;
-  const top=visibleTop()+5,bottom=Math.min(viewport.offsetTop+viewport.height,form.getBoundingClientRect().top)-8;
-  if(bottom<=top)return;
-  const target=card.getBoundingClientRect();
-  const delta=target.bottom>bottom ? target.bottom-bottom
-   : target.height<=bottom-top ? Math.min(0,target.top-top) : 0;
+  const restore=restScroll-window.scrollY;
+  let delta=restore;
+  if(wasReadingCard&&card?.getClientRects().length){
+   const top=visibleTop()+5,bottom=Math.min(viewport.offsetTop+viewport.height,form.getBoundingClientRect().top)-8;
+   const target=card.getBoundingClientRect();
+   // Use the pre-focus reading position, not the position Safari scrolled to for the input.
+   if(bottom>top)delta+=target.bottom-restore>bottom ? target.bottom-restore-bottom
+    : target.height<=bottom-top ? Math.min(0,target.top-restore-top) : 0;
+  }
   if(Math.abs(delta)<=1)return;
   const scroll=document.scrollingElement;
   if(delta>0&&scroll){
@@ -265,8 +269,15 @@ export function watchScanDock(form,space,signal){
   if(!compact.matches||space.hasAttribute('data-scan-keyboard')||!event.target.matches?.(scanInput))return;
   gestureAt=performance.now();
   rememberView();
+  // Suppress touch's compatibility mousedown focus; a tap still delivers click.
+  // Focusing within that user gesture opens the keyboard without native focus scrolling.
+  if(event.pointerType==='touch'&&!activeField())event.preventDefault();
   // iOS can leave the scan field focused when the keyboard is dismissed.
   if(activeField()){armed=true;viewportChanged();}
+ }
+ function focusTap(event){
+  if(!compact.matches||activeField()||!event.target.matches?.(scanInput))return;
+  if(event.pointerType==='touch'||performance.now()-gestureAt<=750)event.target.focus({preventScroll:true});
  }
  function cancel(){
   armed=false;
@@ -279,7 +290,9 @@ export function watchScanDock(form,space,signal){
  viewport?.addEventListener('resize',viewportChanged,{signal});
  viewport?.addEventListener('scroll',viewportChanged,{signal});
  compact.addEventListener('change',cancel,{signal});
- form.addEventListener('pointerdown',rememberTap,{signal,passive:true});
+ form.addEventListener('pointerdown',rememberTap,{signal});
+ form.addEventListener('click',focusTap,{signal});
+ window.addEventListener('scroll',viewportChanged,{signal,passive:true});
  form.addEventListener('focusin',start,{signal});
  form.addEventListener('focusout',cancel,{signal});
  // An intentional gesture wins over bringing a card into view.
