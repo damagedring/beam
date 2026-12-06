@@ -14,6 +14,9 @@
   #activityHistory tr:is([data-store-unregistered],:has(>[data-cell-state=excess])){
    --ledger-row-signal:var(--return-variance-bg,var(--inspection-input-error-fill));--ledger-row-ink:var(--return-variance-ink,white);
   }
+  .inspection-ledger-deck .inspection-recent-ledger tr[data-mix-candidate]:has(>[data-cell-state=excess]){
+   --ledger-row-signal:var(--lemon-alert);--ledger-row-ink:var(--alert-ink);
+  }
   #activityHistory tr:is([data-store-unregistered],:has(>[data-cell-state=excess]))>:is(td,th){
    background:var(--ledger-row-signal);color:var(--ledger-row-ink);
   }

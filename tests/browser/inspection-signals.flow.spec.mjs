@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { enterScan, openReturnsFixtureOrder, returnsInspection, test } from './beam-fixture.mjs';
 import { chooseReferenceFile, referenceSettings } from './reference-fixture.mjs';
 
-test('a possible Returns mix appears in the top bar and clears on undo', async ({beam:page}) => {
+test('a possible Returns mix appears in the top bar and clears on undo', async ({beam:page}, info) => {
   const item={seller:'Fictional store',sku:'A',barcode:'0012345678901',name:'Jacket',returnChannel:'b2b'};
   const raw=[
     {...item,receipt:'DEMO-001',external:'EX-01',returnTracking:'1111-2222-3333',qty:3},
@@ -20,12 +20,28 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   await enterScan(scanner,'0012345678901');
   await expect(mix).toBeVisible();
   await expect(mix).toHaveAttribute('data-tone','warning');
+  const recent=page.locator('#scanActivity tr[data-mix-candidate]');
+  await expect(recent).toHaveCount(1);
+  const high='rgb(247, 252, 161)';
+  const status=recent.locator('[data-cell-state=excess]');
+  await expect(status).toHaveAttribute('aria-label',/다른 ASN 혼입 가능성/);
+  await expect(status).toHaveCSS('background-color',high);
+  await recent.locator('.sheet-name').hover();
+  await expect(status).toHaveCSS('background-color',high);
+  await expect(page.locator('#rows [data-results-delta=over] .results-delta')).toHaveCSS('background-color','rgb(232, 232, 232)');
+  await page.screenshot({path:info.outputPath('returns-mix-recent-desktop.png')});
+  await page.locator('#theme').click();
+  await page.setViewportSize({width:390,height:844});
+  await expect(recent).toHaveCSS('background-color',high);
+  await expect(status).toHaveCSS('color','rgb(21, 21, 21)');
+  await page.screenshot({path:info.outputPath('returns-mix-recent-mobile-dark.png')});
   await expect(page.locator("#returnProgressNotice")).toBeHidden();
   await expect(mix).toContainText('다른 ASN에 포함된 제품이 섞였을 수 있어요.');
   await expect(page.locator('#excess')).toHaveText('1');
   await expect(page.locator('#orderTabs [aria-current=true]')).toHaveAttribute('data-order-tab','DEMO-001');
   await page.locator('#undo').click();
   await expect(mix).toBeHidden();
+  await expect(recent).toHaveCount(0);
   await expect(page.locator('#excess')).toHaveText('0');
 });
 
