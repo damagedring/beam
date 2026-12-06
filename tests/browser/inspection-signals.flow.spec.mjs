@@ -30,7 +30,8 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
 test('lemon information fill and red overscan triangle render in the active capsule', async ({beam:page}) => {
   await returnsInspection(page,{singleOrder:true});
   const capsule = page.locator('#orderTabs [aria-current=true]');
-  const warning=capsule.locator('.sheet-progress-warning');
+  const paper=page.locator('.return-active-sheet .return-scope-progress');
+  const warning=paper.locator('#returnProgressMarkers button');
   const scan=page.locator('#barcode');
   await enterScan(scan,'0012345678901');
   await page.locator('#theme').click();
@@ -43,18 +44,18 @@ test('lemon information fill and red overscan triangle render in the active caps
   await expect(page.locator('#lastScannedProgress')).toHaveCSS('color','rgb(22, 22, 22)');
   const band=page.locator('#lastScannedProgressGroup');
   await expect(band).toHaveCSS('background-color','rgb(247, 252, 161)');
-  expect((await band.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect((await band.boundingBox()).height).toBeGreaterThanOrEqual(52);
   await page.locator('#theme').click();
   expect(await paperCorner()).toBe('13px');
-  await expect(capsule).toHaveCSS('background-image',/rgb\(247, 252, 161\)/);
+  await expect(paper).toHaveCSS('background-image',/rgb\(247, 252, 161\)/);
   await expect(warning).toBeHidden();
   for(let i=0;i<3;i++)await enterScan(scan,'0012345678901');
   await expect(capsule.locator('.sheet-progress-percent')).toHaveText('133%');
-  await expect(capsule).toHaveCSS('background-image',/rgb\(249, 180, 184\)/);
+  await expect(paper).toHaveCSS('background-image',/rgb\(249, 180, 184\)/);
   await expect(warning).toBeVisible();
   await expect(page.locator('#returnMixNotice')).toBeHidden();
   await page.locator('#theme').click();
-  await expect(capsule).toHaveCSS('background-image',/rgb\(110, 43, 51\)/);
+  await expect(paper).toHaveCSS('background-image',/rgb\(110, 43, 51\)/);
   await page.locator('#undo').click();
   await expect(warning).toBeHidden();
 });

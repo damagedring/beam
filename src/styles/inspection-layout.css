@@ -7,16 +7,13 @@
  .inspection-top-count>strong{display:none;overflow-wrap:anywhere}
  body:has(#cartonWorkspace[data-stage=inspection]:not([hidden])) #cartonHeaderCount{display:block}
  #returnSheetTools #asnCoverage{min-inline-size:3ch;text-align:end;font-variant-numeric:tabular-nums;margin-inline-end:3px}
- #inspectionOrderSurface #orderCoverage{
-  position:relative;margin:8px 0 0;padding:0;border:0
- }
  .inspection-action-row,.carton-action-strip{
   display:flex;align-items:center;justify-content:space-between;gap:8px;min-inline-size:0;margin-block-start:8px
  }
- .inspection-action-row .count-exceptions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:4px}
- .inspection-action-row .count-exceptions .metric{display:flex;align-items:center;min-inline-size:0;min-block-size:30px;padding:4px 8px;gap:4px;font-size:.75rem}
- .inspection-action-row .metric-quantity{display:inline-flex;align-items:baseline;gap:2px}
- .inspection-action-row .metric-quantity b{font-size:inherit}
+ .return-waybill-row .count-exceptions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:4px}
+ .return-waybill-row .count-exceptions .metric{display:flex;align-items:center;min-inline-size:0;min-block-size:30px;padding:4px 8px;gap:4px;font-size:.75rem}
+ .return-waybill-row .metric-quantity{display:inline-flex;align-items:baseline;gap:2px}
+ .return-waybill-row .metric-quantity b{font-size:inherit}
  html[data-theme] body #sheetWorkspace #inspectionOrderSurface #orderWorkspace #activeOrderSheet{
   flex:0 1 auto;width:auto;padding:0!important
  }
@@ -27,6 +24,9 @@
  html[data-theme] #sheetWorkspace #inspectionOrderSurface .beam-inspect-identity{padding:0;margin:0}
  #beamTerminal #overviewStatus .beam-inspect-identity #asnPosition{position:static;display:block;text-align:start;justify-self:start;margin:5px 0 0}
  #beamTerminal #recentActivityBar:not(:has(#unassignedActivity:not([hidden]))){display:none}
+ .return-waybill-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-block-start:6px}
+ .inspection-party-head .return-waybill-row #overviewTracking{margin:0;min-width:0;align-items:center}
+ .inspection-action-row{justify-content:flex-end}
  #overviewTrackingLabel{white-space:nowrap}
  #beamTerminal .beam-term-bar{display:none}
  #beamTerminal #scanform .beam-scan-prompt{z-index:2}

@@ -81,6 +81,7 @@ test('normal reference import resolves a missing piece barcode for Returns and O
   await page.evaluate(() => { window.print = () => { window.printRequested = true; }; });
   await enterScan(page.locator('#barcode'), barcode);
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*3/);
+  await page.locator('#missingDetails').click();
   await printRemaining(page, '#productLabelTrigger');
   await page.locator('#beamHomeBack').click();
   await openCartons(page, 'Outbound');

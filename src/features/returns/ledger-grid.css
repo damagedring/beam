@@ -233,9 +233,9 @@
  }
 }
 @media screen {
- #sheetWorkspace .inspection-action-row .count-exceptions :is(#missingDetails:has(#missing:not(.quiet)),#outsideDetails:has(#unregistered:not(.quiet))){background:var(--warning-bg)!important;color:var(--warning-ink)!important}
- #sheetWorkspace .inspection-action-row .count-exceptions #excessDetails:has(#excess:not(.quiet)){background:var(--excess-bg)!important;color:var(--excess-ink)!important}
- #sheetWorkspace .inspection-action-row .count-exceptions button :is(b,.metric-unit){color:inherit!important}
+ #sheetWorkspace .return-waybill-row .count-exceptions :is(#missingDetails:has(#missing:not(.quiet)),#outsideDetails:has(#unregistered:not(.quiet))){background:var(--warning-bg)!important;color:var(--warning-ink)!important}
+ #sheetWorkspace .return-waybill-row .count-exceptions #excessDetails:has(#excess:not(.quiet)){background:var(--excess-bg)!important;color:var(--excess-ink)!important}
+ #sheetWorkspace .return-waybill-row .count-exceptions button :is(b,.metric-unit){color:inherit!important}
  #sheetWorkspace #overviewStatus{border:0!important;background:var(--beam-canvas)!important;box-shadow:none!important;border-radius:0!important}
  #sheetWorkspace #overviewStatus .overview-content{row-gap:14px}
  #sheetWorkspace #scanform{position:relative}
@@ -275,7 +275,7 @@
  html[data-theme] #sheetWorkspace .inspection-action-row #outsideDetails:has(#unregistered:not(.quiet)){
   background:var(--lemon-alert)!important;color:var(--alert-ink)!important;
  }
- html[data-theme] #sheetWorkspace .inspection-action-row .count-exceptions
+ html[data-theme] #sheetWorkspace .return-waybill-row .count-exceptions
  :is(#missingDetails:has(#missing:not(.quiet)),#excessDetails:has(#excess:not(.quiet)),#outsideDetails:has(#unregistered:not(.quiet)))
  :is(span,b){color:inherit!important}
  html[data-theme] #sheetWorkspace #overviewStatus .scan{

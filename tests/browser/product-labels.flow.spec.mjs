@@ -22,6 +22,7 @@ test('Returns prints only the remaining copies of identified product barcodes', 
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*1/);
 
   await page.evaluate(() => { window.print = () => { window.printRequested = true; }; });
+  await page.locator('#missingDetails').click();
   await page.locator('#productLabelTrigger').click();
   const dialog = page.locator('#productLabelDialog');
   await expect(dialog.locator('#productLabelCount')).toHaveText('2장 · 1개 품목');
@@ -53,6 +54,7 @@ test('unscanned label preview and print follow product name order, not RAW or SK
     buffer: Buffer.from(JSON.stringify({ version: 1, data: { raw, sku: [], loc: [] }, scans: [] })) });
   await openReturnsFixtureOrder(page);
   await page.evaluate(() => { window.print = () => { window.printRequested = true; }; });
+  await page.locator('#missingDetails').click();
   await page.locator('#productLabelTrigger').click();
   const sample = page.locator('#productLabelPreview .product-label-name');
   await expect(sample).toHaveText('가방');
@@ -82,6 +84,7 @@ test('label search fits a narrow dialog and prints only the displayed result wit
     buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[]}))});
   await openReturnsFixtureOrder(page);
   await page.evaluate(() => { window.print=()=>{window.printRequested=true;}; });
+  await page.locator('#missingDetails').click();
   await page.locator('#productLabelTrigger').click();
   const dialog=page.locator('#productLabelDialog'),search=dialog.getByRole('searchbox',{name:'미스캔 상품 검색'});
   const print=dialog.locator('#productLabelPrint'),sample=dialog.locator('.product-label-sample');
@@ -139,6 +142,7 @@ test('Cry Later reference import prints piece barcodes even on a full-case outbo
   await page.evaluate(() => { window.print = () => { window.printRequested = true; }; });
   const report = page.locator('#printReport');
   const labels = report.locator('.product-label-barcode');
+  await page.locator('#missingDetails').click();
   await page.locator('#productLabelTrigger').click();
   await page.locator('#productLabelPrint').click();
   await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
@@ -167,6 +171,7 @@ test('Cry Later store and mapped ASN condition survive barcode search and physic
   await enterScan(page.locator('#beamQuery'),'0003-0019-7019');
   await expect(page.locator('#barcode')).toBeEnabled();
   await page.evaluate(()=>{window.print=()=>{window.printRequested=true;};});
+  await page.locator('#missingDetails').click();
   await page.locator('#productLabelTrigger').click();
   const dialog=page.locator('#productLabelDialog'),search=dialog.locator('#productLabelSearch');
   await search.fill('CL-HL-04-02');

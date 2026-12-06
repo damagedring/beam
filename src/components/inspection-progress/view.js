@@ -11,7 +11,7 @@ export function groupOverageMarkers(events,expected,width){
  return groups;
 }
 
-export function attachProgressMarkers(doc,isEnglish,icon,{track,markers:markerId,note:noteId}){
+export function attachProgressMarkers(doc,isEnglish,icon,{track,markers:markerId,note:noteId,capsule=false}){
  const rail=doc.getElementById(track),markers=doc.getElementById(markerId),note=doc.getElementById(noteId);
  const say=(ko,en)=>isEnglish()?en:ko,make=(tag,text)=>{const n=doc.createElement(tag);if(text)n.textContent=text;return n;};
  let model=null,groups=[],active=null,pinned=false;
@@ -48,6 +48,11 @@ export function attachProgressMarkers(doc,isEnglish,icon,{track,markers:markerId
    note.append(next);
   }else if(cursor<items.length)note.append(make('small',say('눌러서 나머지 기록 보기','Click to see more scans')));
   note.style.setProperty('--overage-anchor',trigger.style.left);note.hidden=false;
+  if(capsule){
+   const rect=trigger.getBoundingClientRect(),view=doc.documentElement;
+   note.style.left=Math.max(12,Math.min(rect.left,view.clientWidth-note.offsetWidth-12))+'px';
+   note.style.top=Math.max(12,rect.bottom+note.offsetHeight+8<=view.clientHeight?rect.bottom+8:rect.top-note.offsetHeight-8)+'px';
+  }
  }
  const target=e=>e.target.closest?.('button[data-overage-marker]');
  markers.addEventListener('pointerover',e=>{const trigger=target(e);if(e.pointerType!=='touch'&&trigger&&!pinned)open(trigger);});
@@ -63,7 +68,7 @@ export function attachProgressMarkers(doc,isEnglish,icon,{track,markers:markerId
   if(model.width===width)return;model.width=width;
   const focused=markers.contains(doc.activeElement),oldPosition=active?groups[Number(active.dataset.overageMarker)]?.events[0]?.position:null;
   close();
-  groups=groupOverageMarkers(model.events,model.expected,width);
+  groups=capsule?(model.events.length?[{x:0,events:model.events}]:[]):groupOverageMarkers(model.events,model.expected,width);
   const fragment=doc.createDocumentFragment();let resume=null;
   groups.forEach(({x,events},i)=>{
    const trigger=make('button');trigger.type='button';trigger.dataset.overageMarker=String(i);trigger.style.left=x+'px';
@@ -107,10 +112,11 @@ export function coverageReadout(p,english,{unverified=0,locked=false,waiting,inl
 export const inspectionCapsuleOverageMark='<span class="sheet-progress-warning" aria-hidden="true" hidden><svg viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-warning"/></svg></span>';
 
 // The workflow owns the counts. The capsule only paints the existing scope.
-export function paintInspectionCapsule(capsule, {fill, percent}, phase) {
+export function paintInspectionCapsule(capsule, {fill, percent}, phase, grouped=false) {
  if(!capsule)return;
  capsule.style.setProperty('--scope-fill',String(Math.max(0,Math.min(100,fill)))+'%');
  capsule.dataset.phase=phase||'';
+ if(grouped){capsule.parentElement.dataset.phase=capsule.dataset.phase;capsule.parentElement.style.setProperty('--scope-fill',capsule.style.getPropertyValue('--scope-fill'));}
  const label=capsule.querySelector('.sheet-progress-percent');
  if(label)label.textContent=percent==='—'?'':percent;
  const warning=capsule.querySelector('.sheet-progress-warning');

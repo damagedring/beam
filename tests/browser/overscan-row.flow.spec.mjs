@@ -17,6 +17,10 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
  await expect(excess).toHaveCount(0);
  await enterScan(scan,code);
  await expect(excess).toHaveCount(1);
+ if(returns){
+  await expect(page.locator('.return-active-sheet .return-scope-progress #returnProgressMarkers button')).toBeVisible();
+  await expect(page.locator('#inspectionOrderSurface #returnProgressMarkers')).toHaveCount(0);
+ }
  await enterScan(scan,'OUTSIDE-42');
  for(const theme of ['light','dark']){
   if(theme==='dark')await page.locator('#theme').click();
@@ -34,6 +38,7 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   await expect(ledger.locator('[data-cell-state=unknown]')).not.toHaveCSS('background-color',red);
  }
  await marker.focus();
+ await expect(detail).toBeVisible();
  await expect(detail).toContainText('초과 +1 EA');
  await marker.press('Escape');
  await expect(detail).toBeHidden();

@@ -1,11 +1,12 @@
 /* Last Scanned uses one folder silhouette, with a separate count band and identity. */
 @media screen and (forced-colors:none){
+ .inspection-console{--scan-folder-shoulder:24px}
  html[data-theme] .inspection-console .scan-folder{
   --scan-folder-paper:rgb(23 23 23);--scan-folder-text:rgb(245 245 245);
   --scan-folder-meta:rgb(204 204 204);
   --scan-folder-band:rgb(233 233 233);--scan-folder-band-ink:rgb(22 22 22);
   position:relative;isolation:isolate;min-inline-size:0;inline-size:min(100%,435px);
-  box-sizing:border-box;padding:24px 12px 0;margin-block-start:0;
+  box-sizing:border-box;padding:var(--scan-folder-shoulder) 12px 0;margin-block-start:0;
   border:0;border-radius:0 13px 13px 13px;background:none;
   color:var(--scan-folder-text);
  }
@@ -13,7 +14,7 @@
   --scan-folder-paper:rgb(253 253 253);--scan-folder-text:rgb(17 17 17);--scan-folder-meta:rgb(105 105 105);
  }
  .inspection-console .scan-folder::before{
-  content:"";position:absolute;z-index:-1;inset:24px 0 0;border-radius:0 13px 13px 13px;background:var(--scan-folder-paper);
+  content:"";position:absolute;z-index:-1;inset:var(--scan-folder-shoulder) 0 0;border-radius:0 13px 13px 13px;background:var(--scan-folder-paper);
  }
  .inspection-console .scan-folder::after{
   content:"";position:absolute;z-index:-1;inset:0 auto auto 0;block-size:28px;inline-size:159px;
@@ -23,7 +24,7 @@
   clip-path:path("M0 13 Q0 0 13 0 H116 Q123 0 129 6 L144 20 Q149 24 156 24 H159 V28 H0 Z");
  }
  html[data-theme] .inspection-console .scan-folder .last-scanned-heading{
-  display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin:0 0 4px;min-height:15px;
+  display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin:0 0 6px;min-height:15px;
  }
  html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder .last-scanned-label{
   position:absolute;inset:5px auto auto 12px;color:var(--scan-folder-meta);font:630 12px/1.25 var(--font-ui);
@@ -32,11 +33,11 @@
  html[data-theme] .inspection-console .scan-folder :is(#lastScannedName,#physicalLastProduct,#cartonLast){
   font:670 clamp(17px,2vw,23px)/1.17 var(--font-ui);font-family:var(--font-ui)!important;letter-spacing:-.035em;color:inherit;
  }
- html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder :is(.last-scanned-codes,.carton-last-code){color:var(--scan-folder-meta);font:550 10px/1.35 var(--font-terminal);margin-block:4px 5px}
+ html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder :is(.last-scanned-codes,.carton-last-code){color:var(--scan-folder-meta);font:550 10px/1.35 var(--font-terminal);margin-block:6px 6px}
  html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder :is(.last-scanned-codes,.carton-last-code) span{color:inherit}
  html[data-theme] .inspection-console .scan-folder :is(.last-scanned-progress-group,.physical-last-quantity,.last-scanned-warning-band):not([hidden]){
   position:relative;display:flex;flex-wrap:wrap;align-items:baseline;align-content:center;gap:2px 8px;
-  box-sizing:border-box;min-block-size:44px;width:auto;inline-size:auto;max-inline-size:none;margin:3px -12px 0;padding:7px 12px;
+  box-sizing:border-box;min-block-size:52px;width:auto;inline-size:auto;max-inline-size:none;margin:6px -12px 0;padding:8px 12px;
   border:0;border-radius:0 0 13px 13px;background:var(--scan-folder-band);color:var(--scan-folder-band-ink);
  }
  html[data-theme] .inspection-console .scan-folder :is(#lastScannedProgress,#cartonLastQuantity,#physicalLastQuantity){
@@ -98,6 +99,5 @@
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus #scanReadout{min-height:0;padding:0}
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus{padding-block:0}
  html[data-theme] #sheetWorkspace #beamTerminal .work-overview{margin-block-end:0}
- #beamTerminal #overviewPutaway #lastScannedPicking .picking-zone-single{inline-size:77px;padding:4px}
- #beamTerminal #overviewPutaway #lastScannedPicking .picking-zone-single strong{font-size:30px}
+
 }

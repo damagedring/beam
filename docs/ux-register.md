@@ -122,3 +122,9 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 - ASN Returns keeps its live quantity summary in the top notice slot, without a separate masthead row. Recovery and actionable notices take priority in the same slot; the count remains available through the order details.
 - Completing browser recovery turns the existing notice to its result face. The top slot stays occupied throughout the handoff; the result holds without replaying the entrance, then yields to waiting notices. Reduced motion skips the turn without delaying the message.
 - The Beam navigation bridge is anchored to the logo in every work mode. Last Scanned keeps neutral folder paper, an inverse identity badge, and a separate barcode tab. Only its bottom band carries quantity or warning color. Blind counts use pale cyan; unexpected items show a warning instead of an invented expected quantity.
+
+### Returns inspection actions
+
+- The active order chip contains the excess-scan warning and keeps the internal barcode action beside the selected ASN when several sheets are open. The warning opens existing scan evidence, without adding a second progress row.
+- Waybill and exception counts share a row when space permits. Only shortage details offer label printing. Report text is reviewed and copied from the share menu alongside PDF actions.
+- Shared Last Scanned cards use a taller count band and wider vertical separation without changing palette or scan state. On desktop, a single recommended Returns location aligns with the folder body, not the tab or quantity band alone.

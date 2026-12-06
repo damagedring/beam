@@ -2,13 +2,13 @@ import { productIdentityMarkup } from '../../components/product-identity/view.js
 
 export function attachReturnsDiscrepancy({element,window,comparison,unverified,isEnglish,tr,esc,uiData}) {
  const modes=['missing','excess','outside'];
- const panel=element('discrepancyPopover');
+ const panel=element('discrepancyPopover'),print=element('productLabelTrigger');
  let active='',pinned=false,timer=null,restoringFocus=false;
 
  function close(returnFocus=false){
   const button=active&&element(active+'Details');
   clearTimeout(timer);
-  active='';pinned=false;panel.classList.add('hidden');
+  active='';pinned=false;panel.classList.add('hidden');print.hidden=true;
   for(const mode of modes)element(mode+'Details').setAttribute('aria-expanded','false');
   if(returnFocus&&button){
    restoringFocus=true;
@@ -39,6 +39,7 @@ export function attachReturnsDiscrepancy({element,window,comparison,unverified,i
   element('discrepancyProducts').innerHTML=rows.length?rows.map(rowMarkup).join(''):
    '<div class="discrepancy-empty">'+esc(tr('해당 상품이 없습니다.'))+'</div>';
   for(const key of modes)element(key+'Details').setAttribute('aria-expanded',String(key===mode));
+  print.hidden=mode!=='missing'||!rows.length;
   panel.classList.remove('hidden');
   const rect=button.getBoundingClientRect();
   const width=Math.min(400,window.innerWidth-24),height=Math.min(panel.offsetHeight||220,340,window.innerHeight-24);
@@ -47,14 +48,14 @@ export function attachReturnsDiscrepancy({element,window,comparison,unverified,i
   panel.style.top=Math.max(12,below+height<=window.innerHeight?below:rect.top-height-8)+'px';
  }
  function scheduleClose(){
-  if(!pinned){clearTimeout(timer);timer=setTimeout(close,180);}
+  if(!pinned&&!element('productLabelDialog').open){clearTimeout(timer);timer=setTimeout(close,180);}
  }
  for(const mode of modes){
   const button=element(mode+'Details');
   button.onmouseenter=()=>{if(!pinned)show(mode);};
   button.onmouseleave=scheduleClose;
   button.onfocus=()=>{if(!restoringFocus)show(mode);};
-  button.onclick=()=>{if(active===mode&&pinned)close();else show(mode,true);};
+  button.onclick=event=>{if(active===mode&&pinned)close();else{show(mode,true);if(event.detail===0)(print.hidden?element('discrepancyClose'):print).focus();}};
   button.onkeydown=event=>{if(event.key==='Escape'){event.preventDefault();close();}};
   button.onblur=event=>{if(!event.relatedTarget?.closest?.('#discrepancyPopover'))scheduleClose();};
  }

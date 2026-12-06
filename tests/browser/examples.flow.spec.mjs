@@ -650,6 +650,10 @@ test('blind Returns uses the same rack card beside Last Scanned without an ASN',
   await expect(aside.locator('.picking-route-pack')).toHaveText('[10 / FULL]');
   await expect(aside).not.toContainText('Suggested Location');
   await expect(tile).toHaveCSS('background-color','rgb(21, 21, 21)');
+  const [folder,desktopRack]=await Promise.all([page.locator('#physicalLast').boundingBox(),tile.boundingBox()]);
+  const shoulder=await page.locator('#physicalLast').evaluate(el=>parseFloat(getComputedStyle(el,'::before').top));
+  expect(desktopRack.y).toBeCloseTo(folder.y+shoulder,0);
+  expect(desktopRack.y+desktopRack.height).toBeCloseTo(folder.y+folder.height,0);
   await page.screenshot({path:testInfo.outputPath('blind-rack-desktop.png')});
   await page.setViewportSize({width:390,height:844});
   await page.locator('#theme').click();

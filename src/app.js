@@ -171,14 +171,14 @@ function drawAsnProgress(){
  qty.textContent=readout.quantity;coverage.textContent=readout.percent;
  details.textContent=p.percent===null?(english?'Waiting for order data':'오더 기준 대기'):readout.details;
  bar.value=readout.fill;
- paintInspectionCapsule($('orderTabs').querySelector('[aria-current=true]'),readout,p.phase);
+ paintInspectionCapsule($('orderTabs').querySelector('[aria-current=true]'),readout,p.phase,true);
  if(document.body.dataset.beamView==='inspection')updateInspectionContext(document,{view:'inspection',key:state.receipt?JSON.stringify([state.currentBatch,state.receipt]):'',label:english?'Return details':'반품 정보',title:receiptDisplay(state.receipt)||state.receipt,rows:[[english?'Store':'매장',state.store||resolvedStoreName()],[english?'Waybill':'반송장',$('overviewTrackingValues').textContent.trim()],[english?'Order progress':'오더 전체 검수',qty.textContent]]});
  bar.setAttribute('aria-valuetext',[qty.textContent,coverage.textContent,details.textContent].filter(Boolean).join(' · '));
  $('asnBatchCount').textContent=tr('현재 묶음')+' '+p.batch.toLocaleString()+' · '+tr('미배정 입력')+' '+p.unassigned.toLocaleString();
 }
 
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const returnProgressMarkers=attachProgressMarkers(document,() => language==='en',() => beamIcon('warning'),{track:'returnProgressTrack',markers:'returnProgressMarkers',note:'returnProgressNote'});
+const returnProgressMarkers=attachProgressMarkers(document,() => language==='en',() => beamIcon('warning'),{track:'returnProgressTrack',markers:'returnProgressMarkers',note:'returnProgressNote',capsule:true});
 // Keep phone keyboards tied to deliberate input taps, not navigation.
 function beamPhoneUI(){return globalThis.matchMedia?.('(max-width: 760px) and (any-pointer: coarse)').matches===true;}
 function focusBeamInput(id,fallback){
@@ -482,7 +482,7 @@ const printing=attachPrinting({
  $,document,window,esc,getState:()=>state,rawRows,isB2C,isEnglish:()=>language==='en',
  checkedCustomerNames:MappingCore.checkedCustomerNames,sortProductRows,currentOrderComparison,inspectionCompletion,
  latestSheetEvent,sheetEvents,activeWorkAudit,legacyScanOutcomes,cartonWorkspace:()=>cartonWorkspace,notice,date,reconcileView,
- getPapers:MappingUI.labelPapers,receiptDisplay,
+ getPapers:MappingUI.labelPapers,receiptDisplay,openAsnReport,
 });
 const inspectionInput = createInspectionInput(document, window);
 const { drawOverviewTracking, trackingMatches, trackingOrders, trackingNotFound } = createReturnTracking({
@@ -551,6 +551,12 @@ $('confirmDifferenceAccept').onclick=()=>{
 function fingerprintReadinessMessage(status){return language==='en'?(status==='error'?'Reference verification is unavailable. Inspection completion remains unavailable; inspection records are retained.':'Preparing reference verification. Inspection records are retained.'):(status==='error'?'기준 데이터 확인을 준비하지 못했습니다. 검수 기록은 유지됩니다. 지금은 검수를 완료할 수 없습니다.':'기준 데이터 확인을 준비하고 있습니다. 검수 기록은 유지합니다.');}
 function confirmationFingerprintGuard(){const reference=referenceFingerprintState();if(reference.status==='ready')return true;notice(fingerprintReadinessMessage(reference.status),'warning');return false;}
 
+function openAsnReport(){
+ const result=refreshReportDialog();
+ if(result.blocked||result.mode!=='report'){notice(result.message,'warning');return;}
+ openUtilityDialog('reportDialog','asnShare','confirmationText');
+}
+
 function refreshReportDialog(){
  $('confirmationPanel').classList.remove('hidden');
  const result=inspectionReportState();
@@ -580,7 +586,6 @@ function updateConfirmButton(){
  $('activeAsnMark').innerHTML=record?completionMark(state.receipt):'';
  const isReport=inspectionReportState(true).mode==='report',reference=referenceFingerprintState();
  report.hidden=!isReport;
- report.textContent=language==='en'?'Report message':'보고용 메시지';
  button.hidden=!!record;button.disabled=result.blocked||reference.status!=='ready';
  button.textContent=language==='en'?'Finish inspection':'검수 완료';button.setAttribute('data-mode',result.mode);
  const hint=result.blocked?result.message:reference.status!=='ready'?fingerprintReadinessMessage(reference.status):result.mode==='report'?(language==='en'?'Complete inspection with discrepancies retained':'차이 기록을 남기고 검수 완료'):(language==='en'?'Finish matched inspection':'수량 일치 검수 완료');

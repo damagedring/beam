@@ -1,4 +1,3 @@
-import {inspectionCapsuleOverageMark} from '../../components/inspection-progress/view.js';
 import {returnsSheetScope} from './work-session.js';
 
 export function attachReturnsAllocation({ $, document, Engine, audit, beamL, candidateReceipts, changed, completionMark, draw,
@@ -129,13 +128,16 @@ function drawOrderWorkspace(){
  const tabs=ids.map(id=>{
   const label=esc(receiptDisplay(id)||id),selected=id===getState().receipt;
   const button='<button type="button" class="order-tab-link inspection-sheet-tab" data-order-tab="'+esc(id)+'" title="'+label+'"'+
-   (selected?' id="activeOrderInfo" aria-current="true" aria-expanded="false" aria-haspopup="dialog" aria-controls="orderInfoPopover" data-order-info="'+esc(id)+'" aria-label="'+label+' · '+(getLanguage()==='en'?'Order inspection info':'오더 검수 정보')+'"':' aria-controls="orderInspectionPanel"'+(getState().receiptLocked?' disabled':''))+'><span class="order-key">'+label+'</span>'+(selected?'<span class="sheet-progress-percent" aria-hidden="true"></span>'+inspectionCapsuleOverageMark+'<svg class="scope-info-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg>':'')+completionMark(id)+'</button>';
-  return selected?'<div class="return-active-sheet">'+button+'</div>':button;
+   (selected?' id="activeOrderInfo" aria-current="true" aria-expanded="false" aria-haspopup="dialog" aria-controls="orderInfoPopover" data-order-info="'+esc(id)+'" aria-label="'+label+' · '+(getLanguage()==='en'?'Order inspection info':'오더 검수 정보')+'"':' aria-controls="orderInspectionPanel"'+(getState().receiptLocked?' disabled':''))+'><span class="order-key">'+label+'</span>'+(selected?'<span class="sheet-progress-percent" aria-hidden="true"></span><svg class="scope-info-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg>':'')+completionMark(id)+'</button>';
+  return selected?'<div class="return-active-sheet"><div class="return-scope-progress">'+button+'</div></div>':button;
  }).join('');
  if(rail.beamMarkup!==tabs){
-  const tools=$('returnSheetTools');
+  const tools=$('returnSheetTools'),coverage=$('orderCoverage');
+  // Keep singleton tools intact when changing the selected sheet.
+  $('returnSheetRail').append(coverage,tools);
   rail.beamMarkup=tabs;rail.innerHTML=tabs;
   const selected=rail.querySelector('.return-active-sheet');tools.hidden=!selected;
+  if(selected){selected.querySelector('.return-scope-progress').append(coverage);selected.append(tools);}
   if(selected&&rail.clientWidth&&rail.scrollWidth>rail.clientWidth){
    const r=rail.getBoundingClientRect(),tab=selected.getBoundingClientRect();
    if(tab.left<r.left)rail.scrollLeft+=tab.left-r.left-6;
@@ -249,7 +251,6 @@ function assignHeldEvent(id,target){try{
  const next={...getState(),receipt:target,assignment:'수동 연결',autoPaused:true,scans:[...getState().scans.filter(s=>s.id!==id),{...originalEvent,receipt:target,scanOutcome:entryOutcome(getState().data,target,getState().scans,e),allocationConfirmed:true}],pending:(getState().pending||[]).filter(s=>s.id!==id)};
  next.audit=[...(getState().audit||[]),{id:makeId(),at:new Date().toISOString(),action:e.receipt?'초과 입력 ASN 재배정':'보류 입력 ASN 배정',events:[{...e}],receipt:target,note:target}];Engine.validateSession(next);setState(next);setLastBarcode(lastKey(getState().scans.find(s=>s.id===id)));changed();draw();allocationReturnFocus=$('overviewStatus');$('allocationDialog').close();$('overviewStatus').focus();return true;
  }catch(err){$('allocationError').textContent=err.message;return false;}}
-$('directReport').onclick=()=>{const result=refreshReportDialog();if(result.blocked||result.mode!=='report'){notice(result.message,'warning');return;}openUtilityDialog('reportDialog','directReport','confirmationText');};
 $('allocationReport').onclick=()=>{const result=refreshReportDialog();if(result.blocked||result.mode!=='report'){notice(result.message,'warning');return;}$('allocationDialog').close();openUtilityDialog('reportDialog','confirmInspection','confirmationText');};
 $('allocationCandidates').onclick=e=>{const b=e.target.closest?.('[data-allocate-asn]');if(b&&!b.disabled)assignHeldEvent(allocationEventId,b.dataset.allocateAsn);};
 $('allocationDialog').onclose=()=>{if(allocationReturnFocus?.isConnected&&!allocationReturnFocus.disabled)allocationReturnFocus.focus();else $($('activityDialog').open?'activityClose':'activityExpand').focus();};

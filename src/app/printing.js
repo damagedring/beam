@@ -8,7 +8,7 @@ import { attachProductLabels } from '../components/product-labels/view.js';
 export function attachPrinting({
  $,document,window,esc,getState,rawRows,isB2C,isEnglish,checkedCustomerNames,
  sortProductRows,currentOrderComparison,inspectionCompletion,latestSheetEvent,sheetEvents,activeWorkAudit,
- legacyScanOutcomes,cartonWorkspace,notice,date,reconcileView,getPapers,receiptDisplay,
+ legacyScanOutcomes,cartonWorkspace,notice,date,reconcileView,getPapers,receiptDisplay,openAsnReport,
 }){
 const printL=(ko,en)=>isEnglish()?en:ko;
 function printLocalTime(value){
@@ -97,10 +97,15 @@ $('asnShare').onclick=()=>{
  const state=getState();
  if(!state.receipt)return;
  const d=$('asnShareDialog');d.dataset.scope=JSON.stringify([state.currentBatch,state.receipt]);
- $('asnShareTitle').textContent=printL('PDF 저장 · ','Save PDF · ')+(receiptDisplay(state.receipt)||state.receipt);d.showModal();$('asnShareClose').focus();
+ $('asnShareTitle').textContent=printL('공유 · ','Share · ')+(receiptDisplay(state.receipt)||state.receipt);d.showModal();$('asnShareClose').focus();
 };
 $('asnShareClose').onclick=()=>$('asnShareDialog').close();
-$('asnShareDialog').onclose=()=>{$('asnShare').focus({preventScroll:true});};
+$('asnShareDialog').onclose=()=>{if(!$('reportDialog').open)$('asnShare').focus({preventScroll:true});};
+$('directReport').onclick=()=>{
+ const state=getState(),d=$('asnShareDialog');
+ d.close();
+ if(d.dataset.scope===JSON.stringify([state.currentBatch,state.receipt]))openAsnReport();
+};
 for(const [id,kind] of [['print','comparison'],['evidence','history']]){
  $(id).onclick=()=>{
   const state=getState();

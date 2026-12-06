@@ -84,9 +84,9 @@ test('party identity is above the sheet and order actions and ledgers stay insid
 
 test('switching inspection orders never regenerates a second action header',()=>{
  const orders=new Map([['i-1',[{seller:'Test store'}]],['i-2',[{seller:'Test store'}]]]);
- const nodes=new Map(),selected={};
+ const nodes=new Map(),scope={append(el){this.coverage=el;}},selected={append(el){this.tools=el;},querySelector:()=>scope};
  const $=id=>{
-  if(!nodes.has(id))nodes.set(id,{dataset:{},classList:{toggle(){}},setAttribute(k,v){this[k]=v},removeAttribute(){},focus(){this.focused=true},querySelector(selector){return selector==='.return-active-sheet'&&this.innerHTML.includes('return-active-sheet')?selected:null;}});
+  if(!nodes.has(id))nodes.set(id,{dataset:{},classList:{toggle(){}},setAttribute(k,v){this[k]=v},removeAttribute(){},append(){},focus(){this.focused=true},querySelector(selector){return selector==='.return-active-sheet'&&this.innerHTML.includes('return-active-sheet')?selected:null;}});
   return nodes.get(id);
  };
  const state={data:{},orderTabs:['i-1','i-2'],currentBatch:'b',scans:[{batch:'b',receipt:'i-1'}],pending:[],receipt:'i-1'};
@@ -106,7 +106,8 @@ test('switching inspection orders never regenerates a second action header',()=>
   assert.match($('orderTabs').innerHTML,new RegExp('data-order-tab="'+id+'"[^>]*aria-current="true"'));
   assert.match($('orderTabs').innerHTML,new RegExp('data-order-tab="'+other+'"'));
   assert.doesNotMatch($('orderTabs').innerHTML,/data-order-open|data-order-barcode|type="text"/);
-  assert.equal(($('orderTabs').innerHTML.match(/href="#beam-glyph-warning"/g)||[]).length,1);
+  assert.strictEqual(scope.coverage,$('orderCoverage'));
+  assert.strictEqual(selected.tools,$('returnSheetTools'));
   assert.strictEqual(state.scans[0],originalScan);
  }
  assert.equal($('barcode').focused,true);
