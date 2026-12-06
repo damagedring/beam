@@ -20,7 +20,7 @@ async function openInspection(page, workflow){
  const outbound=workflow==='outbound';
  await loadCartons(page,outbound?'Outbound':'Inventory');
  if(outbound)await chooseOutboundCarton(page,'OUT-1','BOX-1');
- else await chooseInventoryScope(page,'LOC-1');
+ else await chooseInventoryScope(page,'LOC-1',workflow==='inventory carton'?'BOX-1':'');
  const code=await page.locator('#cartonRows .primary-code').first().textContent();
  return {field:'#cartonScan',root:'#cartonInspection',space:'#cartonWorkspace',code,finish:'#cartonFinish'};
 }
@@ -33,7 +33,7 @@ async function keyboardMetrics(page, height){
  },height);
 }
 
-for(const workflow of ['returns','blind','outbound','inventory']){
+for(const workflow of ['returns','blind','outbound','inventory','inventory carton']){
  test('shared mobile inspection density and keyboard '+workflow,async({beam:page},info)=>{
   const scope=await openInspection(page,workflow), root=page.locator(scope.root), field=page.locator(scope.field);
   const scan=root.locator('.scan-folder'), dock=root.locator('.inspection-scan-dock');

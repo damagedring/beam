@@ -528,6 +528,21 @@ test('UX-35/36 DAS groups assigned orders, restores its selected receipt, and ke
   await expect(page.locator('#cartonCurrent')).toHaveText('CL-SHIP-B2C-0002 BOX 01');
   await expect(page.locator('#cartonSheet .inspection-sheet-tab')).toHaveCount(0);
   await expect(page.locator('#cartonOrderDetails')).toContainText('DAS · CL-DAS-0001');
+  await page.setViewportSize({width:390,height:844});
+  const dock=page.locator('#cartonScanForm'),scan=page.locator('#cartonScan');
+  await expect(dock).toHaveCSS('position','fixed');
+  await scan.focus();
+  await page.evaluate(()=>{
+    Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>425});
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await expect(page.locator('#cartonWorkspace')).toHaveAttribute('data-scan-keyboard','');
+  await expect.poll(async()=>{const box=await dock.boundingBox();return box.y+box.height;}).toBeCloseTo(418,0);
+  await page.evaluate(()=>{
+    Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>innerHeight});
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await page.setViewportSize({width:1440,height:900});
   const code=await page.locator('#cartonRows .primary-code').first().innerText();
   await enterScan(page.locator('#cartonScan'),code);
   await expect(page.locator('#cartonLastLocation')).toBeVisible();

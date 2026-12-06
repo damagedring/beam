@@ -29,6 +29,26 @@
  #cartonWorkspace[data-mode=inventory] #cartonUndo svg,#cartonWorkspace[data-mode=outbound] #cartonUndo span{display:none}
  #cartonWorkspace[data-mode=outbound] #cartonUndo{display:grid;place-items:center;width:var(--touch-target-size);padding:0}
  @media(max-width:760px){
+  #returnIntake:not([hidden])::after{
+   content:"";display:block;height:var(--scan-dock-reserve);
+   --scan-dock-reserve:calc(var(--scan-dock-height,56px) + 16px + env(safe-area-inset-bottom));
+  }
+  html[data-theme] body #returnIntakeForm.inspection-scan-dock{
+   --scan-dock-gap:5px;position:fixed;z-index:30;inset:auto auto calc(7px + env(safe-area-inset-bottom) + var(--scan-keyboard-inset,0px)) 50%;
+   transform:translateX(-50%);box-sizing:border-box;width:min(570px,calc(100% - 22px));margin:0;padding:var(--scan-dock-gap);
+   border-radius:27px;background:var(--scan-dock-background,var(--console-blend));box-shadow:var(--scan-dock-shadow,0 4px 16px var(--console-cast));
+  }
+  #returnIntakeForm>label{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #returnIntakeForm>.inspection-inline-scan{gap:var(--scan-dock-gap)}
+  #returnIntakeForm .inspection-inline-scan>input{font-size:16px}
+  @media(forced-colors:none){
+   html[data-theme] #returnIntakeForm .inspection-inline-scan>input{
+    background:var(--scan-well)!important;color:var(--scan-text)!important;caret-color:var(--scan-text);
+   }
+   html[data-theme] #returnIntakeForm .inspection-inline-scan>input::placeholder{color:var(--scan-hint)}
+  }
+ }
+ @media(max-width:760px){
   html[data-theme] body #cartonWorkspace[data-mode=inventory] #cartonScanForm.inspection-scan-dock{
    grid-template-columns:minmax(0,1fr) auto var(--touch-target-size)
   }

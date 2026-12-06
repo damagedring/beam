@@ -81,7 +81,7 @@
  }
 }
 
-/* A staged intake stays inline but uses the same input and action surfaces. */
+/* A staged intake uses the same input and action surfaces. */
 @media screen and (forced-colors:none){
  html[data-theme] .inspection-inline-scan>input{
   border:0!important;border-radius:var(--beam-radius-pill);
