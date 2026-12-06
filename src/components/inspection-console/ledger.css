@@ -1,20 +1,20 @@
-/* Ledger highlights belong to the row. Excess stays red in every pointer state. */
+/* Ledger highlights belong to the row and persist across pointer states. */
 @layer beam-console {
  @media screen and (forced-colors:none) {
   .inspection-ledger-deck :is(.inspection-recent-ledger,.comparison-ledger) tbody tr:hover>td{
    background:var(--ledger-row-signal,var(--term-select))!important;box-shadow:none!important;
   }
   .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state=excess]){
-   --ledger-row-signal:var(--inspection-input-error-fill);--ledger-row-ink:white;
+   --ledger-row-signal:var(--return-variance-bg,var(--inspection-input-error-fill));--ledger-row-ink:var(--return-variance-ink,white);
   }
   .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state=unknown],>[data-cell-state=review]){
    --ledger-row-signal:var(--warning-bg);--ledger-row-ink:var(--warning-ink);--ledger-warning-symbol-fill:transparent;
   }
   .inspection-ledger-deck .inspection-recent-ledger tr[data-store-unregistered],
-  #activityHistory tr[data-store-unregistered]{
-   --ledger-row-signal:var(--inspection-input-error-fill);--ledger-row-ink:white;
+  #activityHistory tr:is([data-store-unregistered],:has(>[data-cell-state=excess])){
+   --ledger-row-signal:var(--return-variance-bg,var(--inspection-input-error-fill));--ledger-row-ink:var(--return-variance-ink,white);
   }
-  #activityHistory tr[data-store-unregistered]>:is(td,th){
+  #activityHistory tr:is([data-store-unregistered],:has(>[data-cell-state=excess]))>:is(td,th){
    background:var(--ledger-row-signal);color:var(--ledger-row-ink);
   }
   .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review]))>td{

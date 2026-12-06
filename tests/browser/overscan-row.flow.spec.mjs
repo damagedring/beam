@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 const red='rgb(185, 18, 32)';
-for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the recent input rows that exceeded quantity',async({beam:page})=>{
+for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the recent input rows that exceeded quantity',async({beam:page},info)=>{
  const returns=workflow==='Returns';
  await page.setViewportSize({width:1152,height:860});
  if(returns)await returnsInspection(page,{singleOrder:true});
@@ -18,6 +18,9 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
  await enterScan(scan,code);
  await expect(excess).toHaveCount(1);
  if(returns){
+  const notice=page.locator('#beamNoticeStrip');
+  await expect(notice).toHaveAttribute('data-tone','neutral');
+  await expect(notice.locator('.beam-notice-face:not(.beam-notice-next)')).toHaveCSS('background-color','rgb(232, 232, 232)');
   await expect(page.locator('.return-active-sheet .return-scope-progress #returnProgressMarkers button')).toBeVisible();
   await expect(page.locator('#inspectionOrderSurface #returnProgressMarkers')).toHaveCount(0);
  }else{
@@ -43,12 +46,14 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
  for(const theme of ['light','dark']){
   if(theme==='dark')await page.locator('#theme').click();
   await expect(excess).toHaveCount(1);
-  await expect(marker.locator('svg')).toHaveCSS('color',red);
+  const fill=returns?(theme==='light'?'rgb(232, 232, 232)':'rgb(48, 48, 48)'):red;
+  const ink=returns?(theme==='light'?'rgb(80, 80, 80)':'rgb(210, 210, 210)'):'rgb(255, 255, 255)';
+  await expect(marker.locator('svg')).toHaveCSS('color',returns?ink:red);
   await expect(marker.locator('svg')).toHaveCSS('width','22px');
   await expect(marker.locator('svg')).toHaveCSS('height','22px');
-  expect(await excess.locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor))).toEqual(Array(5).fill(red));
+  expect(await excess.locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor))).toEqual(Array(5).fill(fill));
   const cell=excess.locator('td.sheet-status');
-  await expect(cell).toHaveCSS('color','rgb(255, 255, 255)');
+  await expect(cell).toHaveCSS('color',ink);
   const [box,icon]=await Promise.all([cell.boundingBox(),cell.locator('svg').boundingBox()]);
   expect(Math.abs(box.x+box.width/2-icon.x-icon.width/2)).toBeLessThan(2);
   expect(Math.abs(box.y+box.height/2-icon.y-icon.height/2)).toBeLessThan(2);
@@ -58,15 +63,19 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   expect(new Set(hovered).size).toBe(1);
   await expect(normal.first().locator('.status-symbol')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await excess.first().locator('td:visible').first().hover();
-  expect(await excess.first().locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor))).toEqual(Array(5).fill(red));
+  expect(await excess.first().locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor))).toEqual(Array(5).fill(fill));
   const warning=ledger.locator('tr:has([data-cell-state=unknown])'),cells=warning.locator('td:visible');
   const paints=()=>cells.evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).backgroundColor));
   const idle=await paints();
   expect(new Set(idle).size).toBe(1);
-  if(returns)expect(idle[0]).toBe(red);else expect(idle[0]).not.toBe(red);
+  if(returns)expect(idle[0]).toBe(fill);else expect(idle[0]).not.toBe(red);
   await cells.first().hover();
   expect(await paints()).toEqual(idle);
   await expect(warning.locator('.status-symbol')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  if(returns){
+   await expect(result.locator('.results-delta')).toHaveCSS('background-color',fill);
+   await page.screenshot({path:info.outputPath('returns-overage-'+theme+'.png')});
+  }
  }
  await marker.focus();
  await expect(detail).toBeVisible();

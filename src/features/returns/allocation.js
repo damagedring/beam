@@ -227,7 +227,7 @@ function drawReturnMixHint(rows){
   &&(readScanIndex(getState().scans).byReceipt.get(receipt)||[]).some(e=>e.scanOutcome!=='accepted'&&hasOtherAsnCandidate(e));
  const outside=receipt&&wmsUnverifiedEntries().filter(entry=>entry.outsideStore).reduce((total,entry)=>total+entry.qty,0);
  const visible=receipt&&!inspectionCompletion(receipt),mix=visible&&(pending||eligible);
- notice.hidden=!(visible&&(outside||mix));notice.dataset.tone=outside?'error':'warning';
+ notice.hidden=!(visible&&(outside||mix));notice.dataset.tone=mix?'warning':'neutral';
  const message=[visible&&outside?beamL('선택 매장 전체 ASN에 미등록 · '+outside+' EA','Not on any ASN for this store · '+outside+' EA'):'',mix?beamL('다른 ASN에 포함된 제품이 섞였을 수 있어요.','An item may belong to another ASN.'):''].filter(Boolean).join(' · ');
  if(face.textContent!==message)face.textContent=message;
 }

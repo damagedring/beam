@@ -19,6 +19,7 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   await expect(mix).toBeHidden(); // The SKU exists in another ASN, but this one is not over.
   await enterScan(scanner,'0012345678901');
   await expect(mix).toBeVisible();
+  await expect(mix).toHaveAttribute('data-tone','warning');
   await expect(page.locator("#returnProgressNotice")).toBeHidden();
   await expect(mix).toContainText('다른 ASN에 포함된 제품이 섞였을 수 있어요.');
   await expect(page.locator('#excess')).toHaveText('1');
@@ -28,7 +29,7 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   await expect(page.locator('#excess')).toHaveText('0');
 });
 
-test('lemon information fill and red overscan triangle render in the active capsule', async ({beam:page}) => {
+test('lemon information fill and gray Returns overage triangle render in the active capsule', async ({beam:page}) => {
   await returnsInspection(page,{singleOrder:true});
   const capsule = page.locator('#orderTabs [aria-current=true]');
   const paper=page.locator('.return-active-sheet .return-scope-progress');
@@ -41,7 +42,7 @@ test('lemon information fill and red overscan triangle render in the active caps
   expect(await paperCorner()).toBe('13px');
   const shoulder=await page.locator('#lastScanned').evaluate(el=>getComputedStyle(el,'::after').clipPath);
   expect(shoulder.match(/Q/g)).toHaveLength(3);
-  await expect(page.locator('#lastScannedBarcode')).toHaveCSS('color','rgb(230, 230, 230)');
+  await expect(page.locator('#lastScannedBarcode')).toHaveCSS('color','rgb(253, 253, 253)');
   await expect(page.locator('#lastScannedProgress')).toHaveCSS('color','rgb(22, 22, 22)');
   const band=page.locator('#lastScannedProgressGroup');
   await expect(band).toHaveCSS('background-color','rgb(247, 252, 161)');
@@ -52,11 +53,13 @@ test('lemon information fill and red overscan triangle render in the active caps
   await expect(warning).toBeHidden();
   for(let i=0;i<3;i++)await enterScan(scan,'0012345678901');
   await expect(capsule.locator('.sheet-progress-percent')).toHaveText('133%');
-  await expect(paper).toHaveCSS('background-image',/rgb\(249, 180, 184\)/);
+  await expect(paper).toHaveCSS('background-image',/rgb\(232, 232, 232\)/);
+  await expect(band).toHaveCSS('background-color','rgb(232, 232, 232)');
   await expect(warning).toBeVisible();
   await expect(page.locator('#returnMixNotice')).toBeHidden();
   await page.locator('#theme').click();
-  await expect(paper).toHaveCSS('background-image',/rgb\(110, 43, 51\)/);
+  await expect(paper).toHaveCSS('background-image',/rgb\(48, 48, 48\)/);
+  await expect(band).toHaveCSS('background-color','rgb(48, 48, 48)');
   await page.locator('#undo').click();
   await expect(warning).toBeHidden();
 });

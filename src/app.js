@@ -195,7 +195,7 @@ function audit(action,events=[],receipt='',note=''){state.audit??=[];state.audit
 const noticeStrips=createNoticeStrips(document,$('beamNoticeStrip'));
 const actionable=/확인|필요|선택|오류|없|불가|경고|다시|verify|warning|cannot|not found|select|required|unavailable|try again/i;
 for(const [id,options] of Object.entries({
- feedback:{transient:true,scope:'inspection',tone:inspectionNoticeTone,accept:text=>!text.includes('개 등록')||/ASN 변경/.test(text)},
+ feedback:{transient:true,scope:'inspection',tone:node=>/ · (?:초과|Excess)(?:[ ·]|$)/i.test(node.textContent)?'neutral':inspectionNoticeTone(node),accept:text=>!text.includes('개 등록')||/ASN 변경/.test(text)},
  cartonFeedback:{transient:true,scope:'inspection',tone:inspectionNoticeTone},
  beamDriveExportStatus:{container:'beamDriveNotice'},beamOneDriveExportStatus:{container:'beamOneDriveNotice'},
  cartonSearchNote:{container:'cartonFind',tone:'warning',accept:()=>$('cartonWorkspace').dataset.mode==='outbound'},cartonSource:{accept:text=>actionable.test(text)},
@@ -426,7 +426,7 @@ const returnsScan = createReturnsScanCommands({
     const sku=row.sku||value;
     noticeStrips.show(beamL('초과 · SKU '+sku+' 실물 전량 '+row.actual+'개를 찾기 쉬운 박스에 따로 모아 주세요. 필요하면 사진을 남겨 주세요.',
      'Overage · Set all '+row.actual+' units of SKU '+sku+' aside together in an easy-to-find carton. Take a photo if needed.'),
-     {tone:'error',scope:'inspection',key:'return-overage',announce:true});
+     {tone:'neutral',scope:'inspection',key:'return-overage',announce:true});
    }
   },
  },

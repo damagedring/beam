@@ -226,9 +226,13 @@
  }
 }
 @media screen {
+ :is(#sheetWorkspace,#activityDialog,#discrepancyPopover,#returnProgressNote){
+  --return-variance-bg:var(--status-neutral-bg);--return-variance-ink:var(--status-neutral-ink);
+  --excess-bg:var(--return-variance-bg);--excess-ink:var(--return-variance-ink);
+ }
  #sheetWorkspace .return-waybill-row .count-exceptions :is(#missingDetails:has(#missing:not(.quiet)),#outsideDetails:has(#unregistered:not(.quiet))){background:var(--warning-bg)!important;color:var(--warning-ink)!important}
  #sheetWorkspace .return-waybill-row .count-exceptions #outsideDetails[data-store-unregistered]:has(#unregistered:not(.quiet)){
-  background:var(--inspection-input-error-fill)!important;color:white!important;
+  background:var(--return-variance-bg)!important;color:var(--return-variance-ink)!important;
  }
  #sheetWorkspace .return-waybill-row .count-exceptions #excessDetails:has(#excess:not(.quiet)){background:var(--excess-bg)!important;color:var(--excess-ink)!important}
  #sheetWorkspace .return-waybill-row .count-exceptions button :is(b,.metric-unit){color:inherit!important}

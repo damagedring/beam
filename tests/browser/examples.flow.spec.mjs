@@ -737,20 +737,21 @@ test('a catalog brand stays legible inside the store-wide Returns warning', asyn
   await page.locator('#availabilityToggle').click();
   await expect(rack.locator('.picking-loc')).toHaveText(['42-A-03']);
   await expect(page.locator('#lastScannedProgressGroup')).toBeHidden();
-  const signal='rgb(185, 18, 32)';
-  await expect(row.locator('.store-unregistered-emoji')).toHaveText('❓');
+  await expect(row.locator('.store-unregistered-mark')).toHaveText('?');
   await expect(recent.locator('.sheet-status')).toHaveText('?');
-  await expect(page.locator('#returnMixNotice')).toHaveAttribute('data-tone','error');
+  await expect(page.locator('#returnMixNotice')).toHaveAttribute('data-tone','neutral');
   await expect(badge).toHaveText('Sample Studio');
   for(const theme of ['light','dark']){
     if(theme==='dark')await page.locator('#theme').click();
     await expect(rack.locator('.picking-loc')).toBeVisible();
+    const signal=theme==='light'?'rgb(232, 232, 232)':'rgb(48, 48, 48)';
+    await expect(page.locator('#returnMixHint')).toHaveCSS('background-color',signal);
+    await expect(row.locator('.results-delta')).toHaveCSS('background-color',signal);
     await expect(card).toHaveClass(/store-unregistered/);
     await expect(warning).toBeVisible();
     await expect(warning).toHaveCSS('background-color',signal);
-    const emoji=row.locator('.store-unregistered-emoji'),glyph=row.locator('.store-unregistered-mark');
-    if(theme==='dark'){await expect(emoji).toBeHidden();await expect(row.locator('.store-unregistered-text')).toBeVisible();}
-    else await expect(emoji).toBeVisible();
+    const glyph=row.locator('.store-unregistered-mark');
+    await expect(glyph).toBeVisible();
     const [delta,mark]=await Promise.all([row.locator('.results-delta').boundingBox(),glyph.boundingBox()]);
     expect(mark.height).toBe(delta.height);
     expect(Math.abs(mark.y-delta.y)).toBeLessThanOrEqual(1);

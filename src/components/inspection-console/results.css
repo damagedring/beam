@@ -223,13 +223,8 @@
   display:inline-grid;place-items:center;box-sizing:border-box;vertical-align:middle;
   min-inline-size:24px;block-size:24px;padding-inline:5px;border-radius:5px;font-weight:760;line-height:1;
  }
- .inspection-results-card tr[data-store-unregistered] .results-delta{color:white;background:var(--inspection-input-error-fill)}
- .store-unregistered-mark .store-unregistered-emoji{
-  font:400 16px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
- }
- .store-unregistered-mark .store-unregistered-text{display:none}
- html[data-theme=dark] .store-unregistered-mark .store-unregistered-emoji{display:none}
- html[data-theme=dark] .store-unregistered-mark .store-unregistered-text{display:inline;color:white;font-size:18px}
+ .inspection-results-card tr[data-store-unregistered] .results-delta{color:var(--return-variance-ink);background:var(--return-variance-bg)}
+ .store-unregistered-mark{color:var(--return-variance-ink);font-size:18px}
  .inspection-results-actions #confirmInspection::before,.inspection-results-actions #confirmInspection::after{display:none}
  html[data-theme] #beamTerminal .inspection-reset-actions #reset{margin-inline-start:0}
  @media(max-width:760px){

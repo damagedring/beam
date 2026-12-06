@@ -19,6 +19,9 @@
   --scope-progress:rgb(91 91 55);
   --scope-excess:rgb(110 43 51);--scope-warning-icon:var(--status-over);
  }
+ html[data-theme] #sheetWorkspace .inspection-sheet-tabs{
+  --scope-excess:var(--return-variance-bg);--scope-warning-icon:var(--return-variance-ink);
+ }
  .inspection-scope-capsule,
  html[data-theme] body .inspection-sheet-tabs button.inspection-sheet-tab:is([aria-current=true],[aria-pressed=true]){
   background:linear-gradient(90deg,var(--scope-progress) var(--scope-fill,0%),var(--scope-idle) var(--scope-fill,0%));
