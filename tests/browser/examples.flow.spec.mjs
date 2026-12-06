@@ -141,7 +141,8 @@ test('Cry Later mapped return reason codes support the documented ASN-free grade
     await page.locator('#physicalGradeForm button').click();
     for (let i=0;i<count;i++) await enterScan(page.locator('#physicalScan'),'CLB00602');
     await expect(page.locator('#physicalTotal')).toHaveText('실물 '+total+'개');
-    await expect(page.locator('#physicalRows .physical-row > strong')).toHaveText('CL-IM-06-02 · '+code+' · × '+count);
+    await expect(page.locator('#physicalRows .inspection-product-meta')).toContainText('CL-IM-06-02');
+    await expect(page.locator('#physicalRows .physical-row > strong')).toHaveText(code+' · × '+count);
   }
   await page.locator('#physicalFinish').click();
   const saved = page.waitForEvent('download');
@@ -736,4 +737,31 @@ test('a catalog brand stays legible inside the store-wide Returns warning', asyn
     await expect(badge).toHaveCSS('color',theme==='light'?'rgb(23, 23, 23)':'rgb(255, 255, 255)');
     await card.screenshot({path:info.outputPath('brand-alert-'+theme+'.png'),animations:'disabled'});
   }
+});
+
+test('switching from the bundled example to the same RAW preserves active Returns scans',async({beam:page})=>{
+ const profile=await openReference(page);
+ await chooseReference(page,profile,new URL('../../src/features/examples/cry-later-profile.json',import.meta.url).pathname);
+ await confirmProfileImport(page);
+ await profile.getByRole('button',{name:'닫기',exact:true}).click();
+ const help=await openHelp(page);
+ await help.getByRole('button',{name:demoButtonName}).click();
+ await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+ await help.getByRole('button',{name:'닫기',exact:true}).click();
+ await page.locator('#beamQuery').fill('0003-0001-7001');
+ await page.locator('#beamQuery').press('Enter');
+ await enterScan(page.locator('#barcode'),'CLB00602');
+ await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(1);
+ const before=await page.locator('#lastScannedSku').textContent();
+ const reference=await openReference(page);
+ await chooseReference(page,reference,new URL('../../src/features/examples/cry-later-demo.xlsx',import.meta.url).pathname);
+ await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+ await expect(page.locator('#beamQuery')).toBeVisible();
+ await page.locator('#beamQuery').fill('0003-0001-7001');
+ await page.locator('#beamQuery').press('Enter');
+ await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(1);
+ await expect(page.locator('#scanActivity .inspection-product-meta')).toContainText('CLB00602');
+ await enterScan(page.locator('#barcode'),'CLB00602');
+ await expect(page.locator('#lastScannedSku')).toHaveText(before);
+ await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(2);
 });
