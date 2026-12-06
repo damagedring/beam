@@ -126,7 +126,11 @@ export function createOrganizationDriveRouter({
       const session = sessions.get(id);
       requireSession(id, session);
       const {account, accessToken, generation} = session;
-      if (route !== 'session' && generation !== req.headers.get('x-beam-organization-session')) throw fail(409, 'session-changed');
+      const suspendedDisconnect = route === 'disconnect' && generation === null;
+      if (route !== 'session' && !suspendedDisconnect &&
+          (!generation || generation !== req.headers.get('x-beam-organization-session'))) {
+        throw fail(409, 'session-changed');
+      }
       if (route === 'disconnect') {
         revoke(id);
         return json({}, 200, {'Set-Cookie': sessionCookie('', 0)});
@@ -141,7 +145,13 @@ export function createOrganizationDriveRouter({
           signal.throwIfAborted();
           return assignment;
         } catch (error) {
-          if (error.status === 403) revoke(id);
+          if (error.status === 403 && session.generation && session.controller === admittedController) {
+            // Revoke the admitted generation. The browser can rediscover an assignment with its
+            // short-lived identity grant if the organization restores authorization.
+            session.generation = null;
+            session.controller = new AbortController();
+            admittedController.abort(fail(409, 'session-changed'));
+          }
           throw error;
         }
       }
@@ -167,7 +177,8 @@ export function createOrganizationDriveRouter({
       const {profile, worker, streams, workspace, name} = assignment;
       const destination = worker ? streamBinding(organization, workspace, account, worker) : null;
       if (route === 'session') {
-        return json({organization, workspace, name, profileFileId: profile.fileId, generation, destination,
+        session.generation ??= secret();
+        return json({organization, workspace, name, profileFileId: profile.fileId, generation: session.generation, destination,
           workerFileId: worker?.fileId ?? null, manager: streams !== null, historyScope: approvedHistory,
           profileScope: admittedProfile});
       }

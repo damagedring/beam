@@ -198,6 +198,15 @@ test('profile disclosure requires a continuous session and the admitted profile 
       assert.deepEqual(Object.keys(await response.json()), ['reason']);
       assert.equal(signal.aborted, true);
       if (change === 'move-profile') assert.equal((await call(router, 'profile' + query, worker)).status, 409);
+      if (change === 'remove-assignment') {
+        assert.equal((await call(router, 'profile' + query, worker)).status, 409);
+        fixture.assignments.set(workerA.account, {worker: workerA});
+        const restored = await (await call(router, 'session' + query, worker)).json();
+        assert.notEqual(restored.generation, worker.generation);
+        assert.equal((await call(router, 'profile' + query, worker)).status, 409);
+        const current = {cookie: worker.cookie, generation: restored.generation, session: restored};
+        assert.equal((await call(router, 'profile' + query, current)).status, 200);
+      }
     });
   }
 });

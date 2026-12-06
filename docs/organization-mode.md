@@ -106,7 +106,8 @@ can decrypt otherwise valid HTTPS traffic.
 
 Workers open the approved organization URL, authenticate when needed, and
 inspect as usual. Revocation and expiration stop further publication once
-observed. An interrupted response can follow a completed remote write. Beam
+observed. If a restored assignment is verified before the OAuth grant expires,
+Beam establishes a new session generation. An interrupted response can follow a completed remote write. Beam
 keeps the original pending event and confirms it by readback under matching
 current authorization. Organization and Drive permission changes remain
 independent checks, with the provider's revision guard at the point of commit.
