@@ -146,3 +146,5 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 - Red top notices use one shared danger fill and white text across work and reference screens. Informational notices and non-error warnings keep their existing colors.
 - The Results panel has one rounded outer shell shared by the list and the fixed action footer; neither section paints its own rounded frame.
 - Returns keeps ASN navigation in the order controls and keyboard path rather than flanking Last Scanned with buttons. The Location tile has its own width budget so the zone code stays readable beside the product.
+
+- The Results header uses the shared chevron for disclosure and filtering and the same letter-spacing ratio as the inspection party heading.
