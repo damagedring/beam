@@ -446,6 +446,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   }
   const progress=$('cartonLastProgress'),bar=$('cartonLastMeter'),valid=!!last?.expected;
   progress.hidden=!valid;
+  $('cartonLastWarning').hidden=last?.result!=='unexpected';
   if(valid){
    const label=quantityLabel(last.count,last.expected,isEnglish());
    progress.dataset.phase=last.count===last.expected?'complete':last.count>last.expected?'excess':'progress';

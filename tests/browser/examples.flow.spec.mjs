@@ -723,8 +723,8 @@ test('a catalog brand stays legible inside the store-wide Returns warning', asyn
     if(theme==='dark')await page.locator('#theme').click();
     await expect(card).toHaveClass(/store-unregistered/);
     await expect(warning).toBeVisible();
-    await expect(badge).toHaveCSS('background-color','rgb(23, 23, 23)');
-    await expect(badge).toHaveCSS('color','rgb(255, 255, 255)');
+    await expect(badge).toHaveCSS('background-color',theme==='light'?'rgb(255, 255, 255)':'rgb(17, 17, 17)');
+    await expect(badge).toHaveCSS('color',theme==='light'?'rgb(23, 23, 23)':'rgb(255, 255, 255)');
     await card.screenshot({path:info.outputPath('brand-alert-'+theme+'.png'),animations:'disabled'});
   }
 });

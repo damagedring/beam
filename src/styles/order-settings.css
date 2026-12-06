@@ -172,8 +172,6 @@ header .header-availability #availabilityNote{position:absolute;width:1px;height
 #orderWorkspace .order-info-button{flex:0 0 32px;width:32px;min-width:32px;padding:6px}
 @media(max-width:700px){#orderInfoPopover{padding:12px}#orderInfoList .quest-item{grid-template-columns:24px minmax(0,1fr) auto}}
 @media(pointer:coarse){#orderWorkspace .order-info-button{flex-basis:44px;width:44px;min-width:44px;min-height:44px}#orderInfoClose{min-width:44px;min-height:44px}}
-.last-scanned-store-warning{font-size:11px;font-weight:600;line-height:1.5;margin-left:8px}
-.last-scanned-store-warning[hidden]{display:none!important}
 .workbook-import{margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--line)!important}
 .workbook-import button{width:100%;min-height:44px;font-weight:600}
 .workbook-import p{margin:7px 0 0;line-height:1.5}

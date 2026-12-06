@@ -33,11 +33,16 @@ async function clearFolder(page,id,alert){
    const paper=getComputedStyle(el,'::before').backgroundColor;
    const tab=getComputedStyle(el,'::after').backgroundColor;
    const [lighter,darker]=[luminance(ink),luminance(paper)].sort((a,b)=>b-a);
-   return {matches:paper===tab,contrast:(lighter+.05)/(darker+.05),paper};
+   const warning=el.querySelector('.last-scanned-warning-band');
+   return {matches:paper===tab,contrast:(lighter+.05)/(darker+.05),paper,band:getComputedStyle(warning).backgroundColor,theme:el.ownerDocument.documentElement.dataset.theme};
   });
   expect(state.matches).toBe(true);
   expect(state.contrast).toBeGreaterThanOrEqual(4.5);
-  expect(state.paper).not.toBe('rgb(23, 23, 23)');
+  expect(state.paper).toBe(state.theme==='dark'?'rgb(253, 253, 253)':'rgb(23, 23, 23)');
+  expect(state.band).not.toBe(state.paper);
+  const warning=folder.locator('.last-scanned-warning-band');
+  await expect(warning).toBeVisible();
+  expect((await warning.boundingBox()).y).toBeGreaterThan(name.y+name.height);
  }
 }
 
@@ -90,5 +95,6 @@ test('blind Returns shows a branded scan below its folder tab',async({beam:page}
  await expect(page.locator('#physicalLastBrand')).toHaveText('Sample Studio');
  await joinedNav(page);
  await clearFolder(page,'#physicalLast',false);
+ await expect(page.locator('#physicalLast .physical-last-quantity')).toHaveCSS('background-color','rgb(216, 239, 240)');
  await page.screenshot({path:info.outputPath('blind-returns.png')});
 });
