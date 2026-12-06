@@ -90,8 +90,8 @@
  html[data-theme] #physicalActive .inspection-ledger-deck{
   --ledger-panel-radius:14px;--ledger-cell-rule:0;--ledger-cell-padding:1px 0;
   --ledger-list-min:0px;--ledger-heading-fill:transparent;--ledger-heading-height:44px;--ledger-control-fill:transparent;--ledger-row-fill:transparent;--ledger-comparison-status-fill:transparent;--button-finish:transparent;
-  grid-template-columns:repeat(2,calc(100% - 16px));
-  gap:8px;padding-inline-end:16px;border:0;border-radius:0;align-items:start;
+  grid-template-columns:repeat(2,100%);
+  gap:var(--inspection-controls-gap,8px);padding-inline:0;border:0;border-radius:0;align-items:start;
   overflow:auto hidden;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;scrollbar-width:none;
  }
  @media(any-pointer:coarse){.inspection-ledger-deck,.inspection-ledger-deck>.inspection-glass-ledger{touch-action:pan-y pinch-zoom}}
@@ -99,7 +99,7 @@
  .inspection-ledger-deck::-webkit-scrollbar{display:none}
  html[data-theme] :is(#sheetWorkspace,#cartonWorkspace,#physicalActive) .inspection-ledger-deck:focus-visible{box-shadow:inset 0 0 0 2px var(--beam-focus)}
  html[data-theme] :is(#sheetWorkspace,#cartonWorkspace,#physicalActive) .inspection-ledger-deck>.inspection-glass-ledger{
-  min-inline-size:0;border-radius:var(--ledger-panel-radius);scroll-snap-align:start;overflow:hidden;
+  min-inline-size:0;border-radius:var(--ledger-panel-radius);scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;
  }
  html[data-theme] :is(#sheetWorkspace,#cartonWorkspace,#physicalActive) .inspection-ledger-deck .comparison-ledger>table{
   display:block;inline-size:100%;min-inline-size:0;max-inline-size:100%;margin:0;

@@ -19,18 +19,34 @@ test.describe('inspection context on touch', () => {
   await expect(deck.locator(':scope > .inspection-glass-ledger')).toHaveCount(2);
   await expect(deck).toHaveCSS('scroll-snap-type','x mandatory');
   await expect(recent).toHaveCSS('scroll-snap-align','start');
+  const tabs=page.locator('#beamTerminal .inspection-results-tabs');
+  const recentTab=tabs.getByRole('button',{name:'최근 입력'}),resultsTab=tabs.getByRole('button',{name:'Results'});
+  await expect(recentTab).toHaveAttribute('aria-pressed','true');
+  expect((await resultsTab.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  const deckWidth=await deck.evaluate(el=>el.clientWidth);
+  for(const card of await deck.locator(':scope > .inspection-glass-ledger').all()){
+   expect(Math.abs((await card.boundingBox()).width-deckWidth)).toBeLessThanOrEqual(1);
+  }
   await expect(recent.locator('.sheet-row').first()).toHaveCSS('display','grid');
   await expect(result.locator('tbody tr')).toHaveCount(2);
   await expect(result.locator('tbody tr').first()).toHaveCSS('scroll-snap-align','none');
   await deck.scrollIntoViewIfNeeded();
-  const bounds=await deck.boundingBox(), y=Math.round(bounds.y+64);
   const touch=await page.context().newCDPSession(page);
-  const swipe=(from,direction)=>touch.send('Input.synthesizeScrollGesture',{
-    x:Math.round(bounds.x+from*bounds.width),y,xDistance:direction*Math.round(bounds.width*.68),yDistance:0,gestureSourceType:'touch',speed:500,preventFling:true,
-  });
+  const swipe=async(from,direction)=>{
+   const bounds=await deck.boundingBox();
+   return touch.send('Input.synthesizeScrollGesture',{
+    x:Math.round(bounds.x+from*bounds.width),y:Math.round(bounds.y+64),xDistance:direction*Math.round(bounds.width*.68),
+    yDistance:0,gestureSourceType:'touch',speed:500,preventFling:true,
+   });
+  };
   await page.screenshot({path:info.outputPath('recent-ledger.png')});
   await swipe(.8,-1);
   await expect.poll(()=>deck.evaluate(element=>element.scrollLeft)).toBeGreaterThan(200);
+  await expect(resultsTab).toHaveAttribute('aria-pressed','true');
+  await expect.poll(async()=>{
+   const card=await deck.locator('.inspection-results-card').boundingBox(),frame=await deck.boundingBox();
+   return Math.abs(card.x-frame.x);
+  }).toBeLessThanOrEqual(1);
   await expect(result.locator('[data-comparison-label=실물]').first()).toHaveText('1');
   await expect.poll(()=>result.locator('.comparison-ledger').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
   await page.screenshot({path:info.outputPath('comparison-ledger.png')});
@@ -46,7 +62,15 @@ test.describe('inspection context on touch', () => {
   await expect(result.locator('[data-comparison-label=실물]')).toHaveCount(2);
   await swipe(.2,1);
   await expect.poll(()=>deck.evaluate(el=>el.scrollLeft)).toBe(0);
+  await expect(recentTab).toHaveAttribute('aria-pressed','true');
   await expect(recent.locator('.sheet-row')).toHaveCount(1);
+  await resultsTab.tap();
+  await expect(resultsTab).toHaveAttribute('aria-pressed','true');
+  await expect.poll(async()=>{
+   const footer=await deck.locator('.inspection-results-actions').boundingBox(), dock=await page.locator('#scanform').boundingBox();
+   return footer.y+footer.height<=dock.y;
+  }).toBe(true);
+  await expect(result.locator('[data-comparison-label=실물]').first()).toHaveText('1');
   await expect(page.locator('#barcode')).toHaveCSS('border-radius','999px');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
  });

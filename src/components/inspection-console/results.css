@@ -99,7 +99,8 @@
  html[data-theme] #beamTerminal .inspection-results-card #results .comparison-ledger table{min-inline-size:0}
  @media(max-width:760px){
   .inspection-results-tabs:not([hidden]){display:flex;gap:3px;padding:3px;background:var(--results-control);width:max-content;max-width:100%;margin-block:8px 5px;border-radius:var(--beam-radius-pill)}
-  .inspection-results-tabs button{min-height:33px;border-radius:var(--beam-radius-pill);padding-inline:12px;font:650 12px var(--font-ui)}
+  .inspection-results-tabs button{min-height:var(--touch-target-size);border-radius:var(--beam-radius-pill);padding-inline:12px;font:650 12px var(--font-ui)}
+  .inspection-results-tabs button:focus-visible{outline:2px solid var(--beam-focus,Highlight);outline-offset:-2px}
   .inspection-results-tabs button[aria-pressed=true]{--satin-state:var(--beam-paper);--control-frost:var(--beam-paper);--frost-ink:var(--results-ink)}
   :is(.inspection-results-card,.inspection-intake-results) .inspection-results-scroll,
   html[data-theme] #sheetWorkspace #beamTerminal .inspection-results-card #results .inspection-results-scroll,

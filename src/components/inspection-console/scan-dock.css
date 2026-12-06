@@ -27,6 +27,14 @@
  #cartonWorkspace[data-mode=outbound] #cartonUndo{grid-column:4;grid-row:1}
  #cartonWorkspace[data-mode=inventory] #cartonUndo svg,#cartonWorkspace[data-mode=outbound] #cartonUndo span{display:none}
  #cartonWorkspace[data-mode=outbound] #cartonUndo{display:grid;place-items:center;width:var(--touch-target-size);padding:0}
+ @media(max-width:760px){
+  html[data-theme] body #cartonWorkspace[data-mode=inventory] #cartonScanForm.inspection-scan-dock{
+   grid-template-columns:minmax(0,1fr) auto var(--touch-target-size)
+  }
+  #cartonWorkspace[data-mode=inventory] #cartonScanForm #cartonUndo{display:grid;place-items:center;width:var(--touch-target-size);padding:0}
+  #cartonWorkspace[data-mode=inventory] #cartonScanForm #cartonUndo svg{display:block}
+  #cartonWorkspace[data-mode=inventory] #cartonScanForm #cartonUndo span{display:none}
+ }
  @media(max-width:360px){
   #cartonWorkspace[data-mode=outbound] #cartonScanForm .beam-scan-entry{grid-column:2/-1;grid-row:1}
   #cartonWorkspace[data-mode=outbound] #cartonAdd{grid-column:3;grid-row:2}
