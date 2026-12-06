@@ -76,7 +76,8 @@ function printProductLabelDocument(target){ printSession.open({paper:'product-la
 }
 const productLabels=attachProductLabels({
  getContext:source=>{
-  if(source.id!=='productLabelTrigger')return cartonWorkspace().labelContext();
+  const selected=source.dataset.returnLabel;
+  if(source.id!=='productLabelTrigger'&&!selected)return cartonWorkspace().labelContext();
   const {receipt,data,scans}=getState();
   if(!receipt)return null;
   const meta=rawRows(receipt),products=new Map();
@@ -86,7 +87,8 @@ const productLabels=attachProductLabels({
    if(!products.has(key))products.set(key,[]);
    products.get(key).push(row);
   }
-  const rows=reconcileView(data,receipt,scans).map(row=>({...row,expectedStatus:summarizeExpectedInventoryStatus(products.get(row.key)||[],{separateBlank:true})}));
+  const rows=reconcileView(data,receipt,scans).filter(row=>!selected||row.key===selected).map(row=>({...row,expectedStatus:summarizeExpectedInventoryStatus(products.get(row.key)||[],{separateBlank:true})}));
+  if(selected&&!rows.some(row=>row.missing>0))return null;
   return {key:receipt,external:meta[0]?.external||'',store:stores.length===1?stores[0]:'',rows};
  },
  getPapers,print:printProductLabelDocument,isEnglish,escape:esc
@@ -114,6 +116,9 @@ for(const [id,kind] of [['print','comparison'],['evidence','history']]){
  };
 }
  $('productLabelTrigger').onclick=event=>productLabels.open(event.currentTarget);
+ $('discrepancyProducts').onclick=event=>{
+  const button=event.target.closest('[data-return-label]');if(button)productLabels.open(button);
+ };
  return {
   openLabels:productLabels.open,
   openReport:(context,stillCurrent)=>openCartonPrint(renderInspectionReport(context),context.orderId,stillCurrent),

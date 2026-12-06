@@ -45,8 +45,8 @@
 <span id="orderCoverageTitle" class="beam-sr" data-ko="오더 전체 진행" data-en="Order progress">오더 전체 진행</span>
 <div class="beam-progress-track" id="returnProgressTrack">
 <progress id="asnProgressBar" class="beam-coverage-meter" max="100" value="0" aria-label="오더 전체 진행률" data-ko-label="오더 전체 진행률" data-en-label="Overall order progress"></progress>
-<div id="returnProgressMarkers" class="beam-progress-markers" role="group" aria-label="초과 스캔 지점" hidden></div>
-<div id="returnProgressNote" class="beam-progress-note" role="region" aria-label="초과 스캔 상세" tabindex="-1" hidden></div>
+<div id="returnProgressMarkers" class="beam-progress-markers beam-capsule-markers" role="group" aria-label="초과 스캔 지점" hidden></div>
+<div id="returnProgressNote" class="beam-progress-note beam-capsule-note" role="region" aria-label="초과 스캔 상세" tabindex="-1" hidden></div>
 </div>
 <span id="asnCoverageDetails" class="beam-sr"></span>
 </section>
@@ -263,11 +263,12 @@
 <div class="discrepancy-top">
 <strong id="discrepancyTitle">
 </strong>
+<div class="discrepancy-actions">
+<button id="productLabelTrigger" type="button" hidden aria-haspopup="dialog" aria-controls="productLabelDialog" aria-label="전체 라벨 출력" data-ko-label="전체 라벨 출력" data-en-label="Print all labels"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-barcode"/></svg></button>
 <button id="discrepancyClose" type="button" aria-label="닫기" title="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
-</div>
+</div></div>
 <div id="discrepancyProducts">
 </div>
-<button id="productLabelTrigger" type="button" hidden aria-haspopup="dialog" aria-controls="productLabelDialog" data-ko="라벨 출력" data-en="Print labels">라벨 출력</button>
 
 </section>
 </div>

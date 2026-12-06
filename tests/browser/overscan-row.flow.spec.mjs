@@ -20,6 +20,13 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
  if(returns){
   await expect(page.locator('.return-active-sheet .return-scope-progress #returnProgressMarkers button')).toBeVisible();
   await expect(page.locator('#inspectionOrderSurface #returnProgressMarkers')).toHaveCount(0);
+ }else{
+  await expect(page.locator('#cartonScopeCapsule #cartonProgressMarkers button')).toBeVisible();
+  await expect(page.locator('#cartonProgressTrack button')).toHaveCount(0);
+  await marker.click();
+  await expect(detail).toBeVisible();
+  await expect(page.locator('#outboundScopePopover')).toBeHidden();
+  await marker.press('Escape');
  }
  await enterScan(scan,'OUTSIDE-42');
  for(const theme of ['light','dark']){

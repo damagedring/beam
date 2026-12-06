@@ -294,7 +294,7 @@ test('explicit Settings reconnect accepts new case mapping while retaining Outbo
   await expect(scan).toBeEnabled();
   await expect(fullCase).toBeEnabled();
   await fullCase.click();
-  await expect(unitNote).toContainText('스캔 후 표시');
+  await expect(unitNote).toBeHidden();
 });
 
 test('Cry Later Help guides piece scans, case labels, and catalog SKU packs', async ({ beam: page }) => {

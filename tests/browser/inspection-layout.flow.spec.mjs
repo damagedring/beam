@@ -209,6 +209,6 @@ for(const width of [390,1440])test('Returns header actions follow the selected A
  await expect(page.locator('#productLabelTrigger')).toBeHidden();
  await page.locator('#discrepancyClose').click();
  await page.locator('#missingDetails').click();
- await expect(page.locator('#productLabelTrigger')).toBeVisible();
+ await expect(page.locator('[data-return-label]').first()).toBeVisible();
  await page.screenshot({path:info.outputPath('returns-shortage-actions.png')});
 });

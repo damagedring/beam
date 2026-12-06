@@ -28,10 +28,10 @@ export function bindOutboundScopeInfo(document){
   if(pin)$('outboundScopeClose').focus({preventScroll:true});
  }
  bindScopeInfo(capsule,{selector:'#cartonWorkspace[data-mode=outbound] #cartonScopeCapsule',
-  open:()=>open(false),leave:()=>{if(!pinned)close();},activate:()=>{if(pinned)close(true);else open(true);}});
+  ignore:'#cartonProgressMarkers,#cartonProgressNote',open:()=>open(false),leave:()=>{if(!pinned)close();},activate:()=>{if(pinned)close(true);else open(true);}});
  $('outboundScopeClose').onclick=()=>close(true);
  document.addEventListener('pointerdown',event=>{
-  if(!capsule.contains(event.target)&&!pane.contains(event.target))close();
+  if(event.target.closest?.('#cartonProgressMarkers,#cartonProgressNote')||(!capsule.contains(event.target)&&!pane.contains(event.target)))close();
  });
  document.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||pane.hidden||event.defaultPrevented||document.querySelector('dialog[open]'))return;

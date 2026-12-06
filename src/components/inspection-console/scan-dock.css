@@ -15,7 +15,24 @@
   grid-template-columns:minmax(0,1fr) 54px var(--touch-target-size);border-radius:27px;background:var(--scan-dock-background,var(--console-blend));box-shadow:var(--scan-dock-shadow,0 4px 16px var(--console-cast));
  }
  html[data-theme] body #cartonInspection #cartonScanForm.inspection-scan-dock{grid-template-columns:minmax(0,1fr) auto auto}
- #cartonScanForm .carton-scan-modes:not([hidden]){padding-inline:5px;margin:0}
+ html[data-theme] body #cartonWorkspace[data-mode=outbound] #cartonScanForm.inspection-scan-dock{
+  grid-template-columns:auto minmax(0,1fr) auto var(--touch-target-size)
+ }
+ #cartonScanForm .carton-scan-modes:not([hidden]){
+  display:flex;grid-row:1;grid-column:1;align-items:center;padding:2px;
+  border-radius:var(--beam-radius-pill);background:var(--scope-idle,var(--console-blend));
+ }
+ #cartonWorkspace[data-mode=outbound] #cartonScanForm .beam-scan-entry{grid-column:2;grid-row:1}
+ #cartonWorkspace[data-mode=outbound] #cartonAdd{grid-column:3;grid-row:1}
+ #cartonWorkspace[data-mode=outbound] #cartonUndo{grid-column:4;grid-row:1}
+ #cartonWorkspace[data-mode=inventory] #cartonUndo svg,#cartonWorkspace[data-mode=outbound] #cartonUndo span{display:none}
+ #cartonWorkspace[data-mode=outbound] #cartonUndo{display:grid;place-items:center;width:var(--touch-target-size);padding:0}
+ @media(max-width:360px){
+  #cartonWorkspace[data-mode=outbound] #cartonScanForm .beam-scan-entry{grid-column:2/-1;grid-row:1}
+  #cartonWorkspace[data-mode=outbound] #cartonAdd{grid-column:3;grid-row:2}
+  #cartonWorkspace[data-mode=outbound] #cartonUndo{grid-column:4;grid-row:2}
+ }
+
  #cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr)}
  html[data-theme] body #cartonInspection .inspection-scan-dock :is(input,button),html[data-theme] body #beamTerminal #scanform :is(input,button){border-radius:var(--beam-radius-pill)!important;min-height:var(--touch-target-size)}
  html[data-theme] body #beamTerminal #scanform #undo{width:var(--touch-target-size);height:var(--touch-target-size)}
@@ -30,3 +47,14 @@
  html[data-theme] body .inspection-scan-dock :is(input,button):focus-visible{outline:2px solid var(--beam-focus,Highlight)!important;outline-offset:-2px}
 }
 @layer beam-control-geometry{@media screen{#cartonInspection #cartonScanForm :is(#cartonAdd,#cartonUndo,#cartonScanModes button){border-radius:var(--beam-radius-pill)!important}}}
+
+@layer beam-console{@media screen{
+ #cartonScanForm #cartonScanModes button{
+  min-inline-size:44px;padding-inline:7px;border:0!important;background:none!important;box-shadow:none!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  font:650 11px/1 var(--font-terminal);
+ }
+ #cartonScanForm #cartonScanModes button[aria-pressed=true]{
+  background:var(--beam-type)!important;color:var(--beam-canvas)!important
+ }
+}}

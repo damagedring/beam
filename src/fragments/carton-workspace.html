@@ -26,19 +26,21 @@
  <button id="cartonSearchButton" type="submit" hidden>Search</button>
  </form>
  <p id="cartonSearchNote" role="status" hidden></p>
- <details id="outboundDrafts" hidden><summary data-ko="미완료 검수" data-en="Unfinished inspections">미완료 검수</summary><div id="outboundDraftList" class="carton-action-row"></div></details>
  <div id="outboundReceiptHost" hidden></div>
  </div>
    <header class="carton-sheet-head inspection-party-head">
    <div class="inspection-party-pair"><h2 id="cartonInspectionTitle" tabindex="-1"></h2>
    <div id="cartonScopeCapsule" class="inspection-scope-capsule">
     <span id="cartonCurrent"></span><span class="sheet-progress-percent" aria-hidden="true"></span>
-    <span class="sheet-progress-warning" aria-hidden="true" hidden><svg viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-warning"/></svg></span>
+    <span class="sheet-progress-warning" id="inventoryScopeWarning" aria-hidden="true" hidden><svg viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-warning"/></svg></span>
+    <div id="cartonProgressMarkers" class="beam-progress-markers beam-capsule-markers" role="group" aria-label="초과 스캔 지점" data-ko-label="초과 스캔 지점" data-en-label="Excess scan points" hidden></div>
+    <div id="cartonProgressNote" class="beam-progress-note beam-capsule-note" role="region" aria-label="초과 스캔 상세" data-ko-label="초과 스캔 상세" data-en-label="Excess scan details" tabindex="-1" hidden></div>
     <button type="button" id="outboundScopeInfo" class="scope-info-hit" aria-expanded="false" aria-haspopup="dialog" aria-controls="outboundScopePopover" aria-label="현재 박스 검수 정보" data-ko-label="현재 박스 검수 정보" data-en-label="Current carton inspection info"><svg class="scope-info-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg></button>
    </div>
    <section id="outboundScopePopover" role="dialog" aria-modal="false" aria-labelledby="outboundScopeTitle" hidden inert>
     <header><h3 id="outboundScopeTitle"></h3><button type="button" id="outboundScopeClose" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button></header>
     <strong id="outboundScopeQuantity"></strong><small id="outboundScopeProgressDetails"></small><p id="outboundScopePlan" hidden></p>
+    <small id="cartonScanUnitNote" hidden></small><small id="cartonInnerBoxCount" hidden></small>
    </section>
 </div><small id="cartonVerificationPlan" hidden></small>
   </header>
@@ -49,8 +51,6 @@
    <div class="beam-coverage-head" aria-live="polite" aria-atomic="true"><span id="cartonCoverageLabel" class="beam-coverage-title"></span><strong id="cartonCount" class="beam-coverage-quantity"></strong></div>
    <div id="cartonProgressTrack" class="beam-progress-track">
     <progress id="cartonMeter" class="beam-coverage-meter" value="0" max="1" aria-labelledby="cartonCoverageLabel"></progress>
-    <div id="cartonProgressMarkers" class="beam-progress-markers" role="group" aria-label="초과 스캔 지점" data-ko-label="초과 스캔 지점" data-en-label="Excess scan points" hidden></div>
-    <div id="cartonProgressNote" class="beam-progress-note" role="region" aria-label="초과 스캔 상세" data-ko-label="초과 스캔 상세" data-en-label="Excess scan details" tabindex="-1" hidden></div>
    </div>
    <span id="cartonCoverageDetails" class="beam-coverage-details"></span>
   </section>
@@ -80,15 +80,13 @@
   </div>
   <form id="cartonScanForm" class="carton-action-row inspection-scan-dock">
    <div id="cartonScanModes" class="carton-scan-modes" role="group" aria-label="스캔 단위" data-ko-label="스캔 단위" data-en-label="Scan unit" hidden>
-    <button type="button" id="cartonScanEach" aria-pressed="true" data-ko="낱개" data-en="Each">낱개</button>
-    <button type="button" id="cartonScanCase" aria-pressed="false" aria-describedby="cartonScanUnitNote" data-ko="FULL 박스" data-en="Full case">FULL 박스</button>
-    <output id="cartonScanUnitNote" aria-live="polite"></output>
-    <output id="cartonInnerBoxCount" aria-live="polite"></output>
+    <button type="button" id="cartonScanEach" aria-pressed="true">1EA</button>
+    <button type="button" id="cartonScanCase" aria-pressed="false">FULL</button>
    </div>
    <label class="carton-scan-label" for="cartonScan" data-ko="바코드 / SKU" data-en="Barcode / SKU">바코드 / SKU</label>
    <input id="cartonScan" aria-label="Barcode / SKU" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="done" spellcheck="false">
    <button id="cartonAdd" type="submit" data-ko="스캔" data-en="Scan">스캔</button>
-   <button id="cartonUndo" type="button" data-ko="되돌리기" data-en="Undo">되돌리기</button>
+   <button id="cartonUndo" type="button" aria-label="최근 입력 취소" data-ko-label="최근 입력 취소" data-en-label="Undo last scan"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-undo"/></svg><span data-ko="되돌리기" data-en="Undo">되돌리기</span></button>
   </form>
   <div class="carton-console inspection-workbench inspection-ledger-deck" tabindex="0" role="region" data-ko-label="입력 기록과 검수 대조" data-en-label="Recent scans and inspection comparison" aria-label="입력 기록과 검수 대조">
   <details class="carton-history inspection-glass-ledger" id="cartonHistoryPanel" open><summary data-ko="최근 입력 5건" data-en="Recent 5">최근 입력 5건</summary><div id="cartonHistory" class="tablewrap"></div></details>

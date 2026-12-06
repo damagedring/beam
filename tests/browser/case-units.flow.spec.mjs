@@ -19,8 +19,25 @@ test('Outbound case scans use the verified quantity until an individual scan is 
   const amounts = history.locator('.sheet-qty b');
   const count = page.locator('#cartonCount');
   const last = page.locator('#cartonLastDetail');
-  await page.locator('#cartonScanCase').click();
-  await expect(note).toContainText('스캔 후 표시');
+  const mode = page.locator('#cartonScanModes');
+  const each = mode.getByRole('button', {name: '1EA',exact:true});
+  const full = mode.getByRole('button', {name: 'FULL',exact:true});
+  await expect(each).toHaveAttribute('aria-pressed','true');
+  await expect(full).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('#cartonScanForm')).not.toContainText(/FULL 박스 정보 없음|작은 박스 0개/);
+  await expect(page.locator('#cartonUndo use')).toHaveAttribute('href','#beam-glyph-undo');
+  for(const width of [320,390,1440]){
+    await page.setViewportSize({width,height:844});
+    const [switchBox,inputBox]=await Promise.all([mode.boundingBox(),scan.boundingBox()]);
+    expect(inputBox.x-switchBox.x-switchBox.width).toBeGreaterThanOrEqual(0);
+    expect(Math.abs(switchBox.y+switchBox.height/2-inputBox.y-inputBox.height/2)).toBeLessThan(4);
+    expect(inputBox.width).toBeGreaterThan(95);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await full.click();
+  await expect(full).toHaveAttribute('aria-pressed','true');
+  await expect(each).toHaveAttribute('aria-pressed','false');
+  await expect(note).toBeHidden();
   await expect(page.locator('#cartonCaseUnitsApply')).toHaveCount(0);
 
   await enterScan(scan, 'CLCASE00110');

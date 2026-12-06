@@ -41,9 +41,10 @@
  .return-scope-progress[data-phase=excess]{--scope-progress:var(--scope-excess)}
  #orderCoverage:not(:has(#returnProgressMarkers:not([hidden]))){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0;padding:0;border:0}
  #returnProgressTrack:has(#returnProgressMarkers:not([hidden])){padding:0;min-block-size:0}
- #returnProgressMarkers:not([hidden]){position:static;display:flex;padding-inline-end:8px}
- html[data-theme] #returnProgressMarkers button{position:static;translate:none;min-inline-size:29px}
- #returnProgressNote{position:fixed;inset:auto;inline-size:min(290px,calc(100vw - 24px));z-index:181}
+ .beam-capsule-markers:not([hidden]){position:static;display:flex}
+ #returnProgressMarkers{padding-inline-end:8px}
+ html[data-theme] .beam-capsule-markers button{position:static;translate:none;min-inline-size:29px}
+ .beam-capsule-note{position:fixed;inset:auto;inline-size:min(290px,calc(100vw - 24px));z-index:181}
  @media(forced-colors:active){.inspection-sheet-tabs .return-scope-progress{outline:1px solid Highlight;outline-offset:-1px}}
  #returnSheetRail #orderTabs{padding-block:4px}
  .sheet-progress-percent{font:700 12px/1.2 var(--font-terminal);white-space:nowrap}
@@ -57,10 +58,10 @@
   display:inline-flex;position:relative;align-items:center;gap:10px;min-block-size:38px;padding:6px 14px;
   border-radius:999px;color:var(--beam-type);font:700 13px/1.3 var(--font-inspection);overflow-wrap:anywhere;
  }
- :is(#orderCoverage,#cartonProgressTrack):not(:has(.beam-progress-markers:not([hidden]))){min-block-size:0}
  html[data-theme] #inspectionOrderSurface #orderCoverage{margin:0;padding:0;border:0}
- #cartonProgressTrack{grid-column:1/-1;inline-size:min(270px,100%)}
- #cartonProgressTrack:not(:has(.beam-progress-markers:not([hidden]))){position:absolute;height:0;padding:0}
+ #cartonProgressTrack{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+ #cartonWorkspace[data-mode=outbound] #inventoryScopeWarning{display:none}
+ #cartonWorkspace[data-mode=outbound][data-stage=inspection] #cartonInspection .carton-coverage{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
  :is(#returnProgressTrack,#cartonProgressTrack) progress{
   position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;
  }

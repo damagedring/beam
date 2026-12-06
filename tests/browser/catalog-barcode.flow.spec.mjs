@@ -82,7 +82,7 @@ test('normal reference import resolves a missing piece barcode for Returns and O
   await enterScan(page.locator('#barcode'), barcode);
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*3/);
   await page.locator('#missingDetails').click();
-  await printRemaining(page, '#productLabelTrigger');
+  await printRemaining(page, '[data-return-label]');
   await page.locator('#beamHomeBack').click();
   await openCartons(page, 'Outbound');
   await chooseOutboundCarton(page, 'OUT-DEMO', 'DEMO-A');
@@ -171,7 +171,7 @@ test('order demand labels incomplete picking across cartons, not carton inspecti
 });
 
 
-test('an unfinished carton reopens without RAW and uses updated quantities on reconnect',async({beam:page})=>{
+test('a saved carton stays off the search screen and resumes with refreshed picking quantities',async({beam:page})=>{
   const [profile]=references();
   const source=qty=>{
     const sheets=referenceSheets();
@@ -206,10 +206,12 @@ test('an unfinished carton reopens without RAW and uses updated quantities on re
   })).toBe(true);
   await page.reload();
   await openCartons(page,'Outbound');
-  await page.locator('#outboundDrafts summary').click();
-  await page.getByRole('button',{name:'DEMO-A',exact:true}).click();
-  await expect(count).toContainText('정상 1 / 전체 예정 3');
-  await expect(page.locator('#cartonScan')).toBeEnabled();
+  await expect(page.locator('#outboundDrafts')).toHaveCount(0);
+  await expect(page.locator('#cartonQuery')).toBeDisabled();
+  await expect.poll(()=>page.evaluate(async()=>{
+    const {createIndexedRecoveryStore}=await import(new URL('platform/indexed-recovery.js',document.baseURI));
+    return createIndexedRecoveryStore(undefined,'beam-outbound-drafts').hasDraft();
+  })).toBe(true);
   await page.locator('#beamHomeBack').click();
   ref=await openReference();
   await upload(ref,source(5));

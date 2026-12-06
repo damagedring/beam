@@ -48,12 +48,9 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    run?{referenceId:run.referenceId,runId:run.runId}:undefined);
 
  }
- function loadDrafts(){
-  return drafts.load().then(()=>{if(!root.hidden&&mode==='outbound'&&stage==='search')renderDraftList();});
- }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)void drafts.flush();});
  window.addEventListener('pagehide',()=>void drafts.flush());
- const markers=attachProgressMarkers(document,isEnglish,progressIcon,{track:'cartonProgressTrack',markers:'cartonProgressMarkers',note:'cartonProgressNote'});
+ const markers=attachProgressMarkers(document,isEnglish,progressIcon,{track:'cartonScopeCapsule',markers:'cartonProgressMarkers',note:'cartonProgressNote',capsule:true});
  function writeQuantity(element,value){
   if(element.textContent===value.quantity&&!!element.firstElementChild===!!value.quantityBadge)return;
   if(!value.quantityBadge){element.textContent=value.quantity;return;}
@@ -296,45 +293,38 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   }
   group=null;box=null;stage='search';$('cartonBoxQuery').value=$('cartonQuery').value='';
  }
- function select(g,boxMatch){
+ async function select(g,boxMatch){
+  if(mode==='outbound'&&(!boxMatch||!g.boxes.has(boxMatch)))return;
+  invalidateSelection();
+  const version=selectionVersion;
   if(mode==='outbound'){
-   if(!boxMatch||!g.boxes.has(boxMatch))return;
+   const source=view();
+   const current=()=>version===selectionVersion&&!root.hidden&&mode==='outbound'&&stage==='search'&&view()===source;
+   if(!work.latest('outbound',g,boxMatch)){
+    try{
+     await drafts.load();
+     if(!current())return;
+     const saved=await drafts.resolve(g.id,boxMatch);
+     if(!current())return;
+     if(saved&&matchingDraftCarton(source?.index,g.id,boxMatch,{external:saved.rows[0]?.external})===g){
+      if(!work.restoreDraft(g,boxMatch,saved)){
+       notice(l('미완료 검수를 읽을 수 없어요.','The unfinished inspection could not be read.'),'warning');return;
+      }
+      drafts.claim(saved);
+      checkpoint(g,boxMatch);
+     }
+    }catch{
+     if(current())notice(l('미완료 기록의 상태를 확인할 수 없어요.','The unfinished inspection could not be verified.'),'warning');
+     return;
+    }
+   }
+   if(!current())return;
    $('outboundOrderCoverage').open=false;
    $('cartonHistoryPanel').open=true;
   }
-  invalidateSelection();group=g;box=boxMatch??null;
+  group=g;box=boxMatch??null;
   verifySelection();
   showInspection();
- }
- function renderDraftList(){
-  const panel=$('outboundDrafts'),host=$('outboundDraftList');
-  const list=mode==='outbound'?drafts.list().filter(d=>!work.locked('outbound',{id:d.order,external:d.rows[0]?.external},d.box)):[];
-  panel.hidden=!list.length;
-  host.replaceChildren(...list.map(d=>{
-   const button=make('button',d.box,{type:'button',title:d.order});
-   button.addEventListener('click',async()=>{
-    const version=selectionVersion;
-    let current;
-    try{current=await drafts.resolve(d.order,d.box);}
-    catch{
-     if(version===selectionVersion)notice(l('미완료 기록의 상태를 확인할 수 없어요.','The unfinished inspection could not be verified.'),'warning');
-     return;
-    }
-    if(version!==selectionVersion||root.hidden||mode!=='outbound'||stage!=='search')return;
-    if(!current){renderDraftList();return;}
-    const baseline=draftCarton(current);
-    const g=matchingDraftCarton(view()?.index,d.order,d.box,baseline)||baseline;
-    if(!g)return;
-    if(!view())work.connect('outbound','',{groups:new Map(),boxes:new Map()});
-    if(!work.latest('outbound',g,d.box)){
-     if(!work.restoreDraft(g,d.box,current)){notice(l('미완료 검수를 읽을 수 없어요.','The unfinished inspection could not be read.'),'warning');return;}
-     drafts.claim(current);
-     if(hasLiveCarton(g,d.box))checkpoint(g,d.box);
-    }
-    select(g,d.box);
-   });
-   return button;
-  }));
  }
  function back(){
   if(stage==='inspection'){
@@ -351,7 +341,6 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   showHome();
  }
  function renderSearch(){
-  renderDraftList();
   const value=$('cartonQuery').value.trim(),i=searchIndex(),outbound=mode==='outbound',das=outbound&&outboundKind==='das';
   const note=$('cartonSearchNote'),label=outbound?'':codeKey($('cartonBoxQuery').value);
   const result=i?(outbound?outboundCandidates(i,value):value||label?inventoryCandidates(i,value,label):null):null;
@@ -575,17 +564,16 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   const last=outbound?work.latest(mode,group,box):null,lastUnits=scanUnit==='case'&&last?.unit==='case'?last.qty:null;
   const scanner=$('cartonScan'),inner=outbound?work.innerBoxCounts(group,box):{open:0,full:0,grouped:0};
   const total=inner.full+inner.grouped;
-  $('cartonInnerBoxCount').textContent=outbound?(l('작은 박스 '+total+'개 · FULL '+inner.full+' + 낱개 묶음 '+inner.grouped,'Inner boxes '+total+' · Full '+inner.full+' + grouped '+inner.grouped)+(inner.open?l(' · '+innerNumber(inner.open)+' 열림 · ]로 닫기',' · '+innerNumber(inner.open)+' open · scan ] to close'):'')):'';
+  const innerCount=$('cartonInnerBoxCount');innerCount.hidden=!outbound||!(total||inner.open);
+  innerCount.textContent=outbound&&(!innerCount.hidden)?(l('작은 박스 '+total+'개 · FULL '+inner.full+' + 낱개 묶음 '+inner.grouped,'Inner boxes '+total+' · Full '+inner.full+' + grouped '+inner.grouped)+(inner.open?l(' · '+innerNumber(inner.open)+' 열림 · ]로 닫기',' · '+innerNumber(inner.open)+' open · scan ] to close'):'')):'';
   $('cartonScanModes').hidden=!outbound;
   $('cartonScanEach').disabled=scanner.disabled||!!pendingCase;
   $('cartonScanCase').disabled=scanner.disabled||!editable||!!pendingCase||!!inner.open;
   $('cartonScanEach').setAttribute('aria-pressed',String(scanUnit==='each'));
   $('cartonScanCase').setAttribute('aria-pressed',String(scanUnit==='case'));
-  const unavailable=combinedStatus.get(mode)==='preserved'?
-   l('기존 검수 기록을 유지해 이전 출고 기준을 사용 중이에요.','The previous Outbound reference is still in use to preserve inspection records.'):
-   l('FULL 박스 정보 없음','No verified full case');
-  $('cartonScanUnitNote').textContent=!editable?unavailable:scanUnit==='each'?l('낱개: 1회 = 1 EA','Each: 1 scan = 1 EA'):
-   lastUnits?l('박스당 수량 · '+lastUnits+' EA','Units per case · '+lastUnits+' EA'):l('박스당 수량 · 스캔 후 표시','Units per case · After scan');
+  const units=$('cartonScanUnitNote');
+  units.hidden=!lastUnits;
+  units.textContent=lastUnits?l('박스당 수량 · '+lastUnits+' EA','Units per case · '+lastUnits+' EA'):'';
   scanner.placeholder=scanUnit==='case'?l('박스·상품 바코드 / SKU','Case or item barcode / SKU'):l('바코드 또는 SKU','Barcode or SKU');
   scanner.setAttribute('aria-label',scanner.placeholder);
  }
@@ -653,7 +641,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  $('outboundSearchModes').onclick=e=>{
   const kind=e.target.closest('button[data-outbound-kind]')?.dataset.outboundKind;
   if(mode!=='outbound'||stage!=='search'||!kind||kind===outboundKind)return;
-  outboundKind=kind;$('cartonQuery').value='';render();
+  invalidateSelection();outboundKind=kind;$('cartonQuery').value='';render();
  };
  $('cartonBack').onclick=back;
  $('cartonDispatch').onclick=()=>{if(mode==='outbound'&&group)printDispatch(group);};
@@ -751,7 +739,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   open(newMode){invalidateSelection();mode=newMode;outboundKind='single';group=null;box=null;page=0;stage='search';warn('');$('cartonBoxQuery').value=$('cartonQuery').value='';receiptPicker.update(searchIndex(),'',null,{reset:true,mode:newMode});root.hidden=false;root.inert=false;render();
    if(mode==='outbound'){
     if(!view()&&!combinedReference)notice(l('기준 데이터 연결이 필요해요','Connect reference data'));
-    void loadDrafts();
+    void drafts.load();
    }
    if(mode==='outbound'&&matchMedia('(any-pointer: fine)').matches)focusStage('cartonQuery');
    else root.focus({preventScroll:true});
@@ -769,7 +757,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    if(!await persistence.advancedRun(kind,source,current))return false;
    invalidateSelection();work.reset(kind);
    group=null;box=null;receiptPicker.refreshCompletionMarks();showStage('search');
-   if(kind==='outbound')void loadDrafts();
+   if(kind==='outbound')void drafts.load();
    return true;
   },
   locationMode,

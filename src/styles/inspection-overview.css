@@ -276,6 +276,15 @@
  #confirmHint:empty{display:none}
 }
 
+@media screen{
+ .discrepancy-actions,.discrepancy-product-head{display:flex;align-items:center;gap:6px}
+ .discrepancy-product-head{display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:start}
+ .discrepancy-product-head>span{min-inline-size:0}
+ #discrepancyPopover .discrepancy-label{display:inline-grid;place-items:center;flex:none;inline-size:36px;min-block-size:36px;padding:0}
+ #discrepancyPopover .discrepancy-label .beam-ui-icon{inline-size:17px;block-size:17px}
+ @media(pointer:coarse){#discrepancyPopover .discrepancy-label{inline-size:44px;min-block-size:44px}}
+}
+
 /* Quantity semantics: shortage = red; excess/unexpected = yellow. */
 @media screen{
  .counts #missing:not(.quiet),.scan-activity-row[data-status="부족"] .activity-status,
