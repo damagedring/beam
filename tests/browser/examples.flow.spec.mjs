@@ -454,7 +454,12 @@ test('Returns Location switch gates picking locations in the detail and comparis
     expect(pack.x+pack.width).toBeLessThan(arrow.x);
     expect(arrow.x+arrow.width).toBeLessThan(rack.x);
     expect(Math.abs(arrow.y+arrow.height/2-rack.y-rack.height/2)).toBeLessThan(2);
-    expect(Math.abs(rack.width-rack.height)).toBeLessThan(1);
+    if(page.viewportSize().width>760){
+      const folder=page.locator('#lastScanned'),bounds=await folder.boundingBox();
+      const shoulder=await folder.evaluate(el=>parseFloat(getComputedStyle(el,'::before').top));
+      expect(rack.y).toBeCloseTo(bounds.y+shoulder,0);
+      expect(rack.y+rack.height).toBeCloseTo(bounds.y+bounds.height,0);
+    }else expect(Math.abs(rack.width-rack.height)).toBeLessThan(1);
   };
   await expectHorizontalRack();
   const heading=page.locator('#lastScanned .last-scanned-label');
