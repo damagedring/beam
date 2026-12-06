@@ -508,7 +508,7 @@
  .layout{max-width:none}main{padding:32px 12px 24px}
  .work-overview{display:block!important;padding:0!important;border:0!important;background:transparent!important}
  .overview-context{display:block!important;padding:0!important}
- #receiptToggle img,.overview-arrow img{display:block;width:16px;height:16px;flex:none}
+ #receiptToggle img{display:block;width:16px;height:16px;flex:none}
  .target-details{margin:12px 44px;color:var(--muted)}
  .target-details:has(#candidates:empty):has(#meta:empty):has(#assignment:empty){display:none}
  .target-details #targetPanel{padding:8px 0!important}

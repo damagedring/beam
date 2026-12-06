@@ -38,9 +38,7 @@ function workAsnNavigation(){
  return list.sort((a,b)=>b.fit-a.fit||b.matches-a.matches||asnOrderCollator().compare(a.id,b.id));
 }
 function asnOrderCollator(){return (asnOrderCollator.value??=new Intl.Collator('en',{numeric:true}));}
-function drawAsnNavigation(){const list=workAsnNavigation(),index=list.findIndex(o=>o.id===getState().receipt),locked=!!getState().receiptLocked;
- $('asnPrevious').disabled=locked||index<=0;$('asnNext').disabled=locked||!list.length||index>=list.length-1;
- $('asnPrevious').setAttribute('title',tr(locked?'고정 해제 후 ASN을 탐색할 수 있습니다.':!list.length?'선택 매장 ASN 없음':index<=0?'이전 ASN 없음':'이전 ASN'));$('asnNext').setAttribute('title',tr(locked?'고정 해제 후 ASN을 탐색할 수 있습니다.':!list.length?'선택 매장 ASN 없음':index>=list.length-1?'다음 ASN 없음':'다음 ASN'));
+function drawAsnNavigation(){const list=workAsnNavigation(),index=list.findIndex(o=>o.id===getState().receipt);
  $('asnPosition').textContent=(index<0?'—':String(index+1))+' / '+list.length+' ASN';
  const o=list[index],reason=$('asnNavigationReason');reason.textContent=o?.evidence.length?(getLanguage()==='en'?'Assignable here: ':'현재 ASN 배정 가능: ')+o.evidence.join(' / '):'';reason.hidden=!reason.textContent;
 }
@@ -50,8 +48,6 @@ function navigateWorkAsn(direction){
  // Viewing another ASN must never allocate or move pending/scanned entries.
  getState().receipt=list[next].id;getState().assignment='선택됨';getState().autoPaused=true;setLastBarcode('');changed();draw();return true;
 }
-$('asnPrevious').onclick=()=>{if(navigateWorkAsn(-1))$('overviewStatus').focus();};
-$('asnNext').onclick=()=>{if(navigateWorkAsn(1))$('overviewStatus').focus();};
 $('overviewStatus').onkeydown=e=>{if(e.target!==$('overviewStatus')||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();navigateWorkAsn(e.key==='ArrowRight'?1:-1);}};
 function selectedWorkStoreKey(){
  if(getState().receipt)return asnStoreKey(getState().receipt);

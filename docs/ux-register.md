@@ -143,3 +143,4 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 - A scan absent from every ASN for the selected store uses red on the notice, exception counter, Last Scanned and ledgers. Results show a red question-mark emoji on light paper; dark Results and red scan history show a white question mark. Each mark has an accessible explanation. This is a display signal, not an excess classification or a new routing rule.
 - Red top notices use one shared danger fill and white text across work and reference screens. Informational notices and non-error warnings keep their existing colors.
 - The Results panel has one rounded outer shell shared by the list and the fixed action footer; neither section paints its own rounded frame.
+- Returns keeps ASN navigation in the order controls and keyboard path rather than flanking Last Scanned with buttons. The Location tile has its own width budget so the zone code stays readable beside the product.

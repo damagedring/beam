@@ -1,5 +1,5 @@
 @media screen{
- html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus{--asn-nav-size:40px;margin:0;min-height:0;padding:12px 8px;gap:6px;background:none!important}
+ html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus{margin:0;min-height:0;padding:12px 8px;gap:6px;background:none!important}
  #beamTerminal #overviewStatus .overview-content{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;column-gap:12px;row-gap:0;align-items:start}
  #beamTerminal #overviewStatus .receipt-title{display:none}
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .scan{grid-column:1;grid-row:1;width:100%;min-width:0;max-width:none;margin:0;padding:0!important;background:transparent!important;border-radius:0}
@@ -15,7 +15,7 @@
  #beamTerminal #scanform :is(#scanbutton,#undo):not(:disabled):hover{filter:brightness(.91)}
  #beamTerminal #scanform #undo svg{width:16px;height:16px}
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus #scanReadout{grid-column:1;grid-row:2;gap:6px;min-width:0;border-left:1px solid var(--term-rule);padding-left:12px;min-height:55px;box-sizing:border-box}
- #beamTerminal #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:minmax(0,435px) minmax(0,1fr)}
+ #beamTerminal #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:minmax(0,435px) var(--returns-location-track,minmax(132px,165px))}
  #beamTerminal #overviewStatus .asn-progress-row{display:contents}
  #beamTerminal #overviewStatus #asnPosition{grid-column:2;grid-row:2;font:600 11px/1.4 var(--font-terminal);color:var(--term-dim)}
 
@@ -48,9 +48,7 @@
   html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench{grid-template-columns:1fr}
  }
  @media(max-width:760px){
-  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus{--asn-nav-size:30px;padding:7px 4px;gap:4px}
-  #beamTerminal #overviewStatus>.overview-arrow{width:30px;min-width:30px;height:36px;min-height:36px}
-  #beamTerminal #overviewStatus>.overview-arrow svg{width:20px;height:20px}
+  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus{padding:7px 4px;gap:4px}
   #beamTerminal #overviewStatus .overview-content{grid-template-columns:minmax(0,1fr) auto}
   html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .scan{grid-column:1/-1}
   html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus #scanReadout{grid-column:1/-1;grid-row:2;padding:6px 0 0;border-left:0;border-top:1px solid var(--term-rule)}
@@ -154,10 +152,6 @@
  }
  html[data-theme] body #sheetWorkspace #beamTerminal #scanform #scanbutton:not(:disabled){
   background:var(--console-go)!important;color:var(--console-go-ink)!important;
- }
- html[data-theme] #sheetWorkspace #beamTerminal :is(#asnPrevious,#asnNext){
-  border:0!important;border-radius:5px!important;background:var(--term-side)!important;
-  color:var(--term-ink)!important;box-shadow:none!important;
  }
  #beamTerminal .inspection-workbench :is(.tablebar,#scanActivityViewport,.tablewrap){
   background:transparent!important;

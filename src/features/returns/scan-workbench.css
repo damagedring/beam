@@ -1,7 +1,7 @@
 /* Returns scanner, last-readout, recent activity, and comparison workbench. */
 @layer beam-console {
  @media screen and (forced-colors:none) {
-  html[data-theme] #sheetWorkspace #beamTerminal :is(#scanbutton,#undo,#reset,#asnPrevious,#asnNext){
+  html[data-theme] #sheetWorkspace #beamTerminal :is(#scanbutton,#undo,#reset){
    background:var(--term-side)!important;color:var(--console-control-ink,var(--term-ink))!important;
    border:0!important;border-radius:var(--inspection-action-radius,5px)!important;box-shadow:none!important;
    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
@@ -9,7 +9,7 @@
   html[data-theme] #sheetWorkspace #beamTerminal #scanbutton:not(:disabled){
    background:var(--console-go)!important;color:var(--console-go-ink)!important;
   }
-  html[data-theme] #sheetWorkspace #beamTerminal :is(#undo,#activityMinimize,#activityExpand,#reset,#asnPrevious,#asnNext):hover{
+  html[data-theme] #sheetWorkspace #beamTerminal :is(#undo,#activityMinimize,#activityExpand,#reset):hover{
    background:var(--term-select)!important;
   }
  }
@@ -208,13 +208,10 @@ html[data-theme="dark"] #undo:hover{background:#292929}
  @media(forced-colors:active){#scanActivitySection{background:Canvas;border-color:CanvasText}#scanActivitySection :is(#activityMinimize,#activityExpand){color:ButtonText!important}}
 }
 @media screen{
- #overviewStatus{display:grid;grid-template-columns:var(--ui-target) minmax(0,1fr) var(--ui-target);align-items:center;gap:var(--ui-space-1);min-width:0}
- #overviewStatus>.overview-arrow{display:inline-flex;align-items:center;justify-content:center;width:var(--ui-target);height:var(--ui-target);min-width:var(--ui-target);min-height:var(--ui-target);margin:0;padding:0;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--muted)!important;font-size:var(--ui-text-title);line-height:1}
- #overviewStatus>.overview-arrow:hover:not(:disabled){color:var(--ink)!important}
+ #overviewStatus{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:var(--ui-space-1);min-width:0}
  #overviewStatus .overview-asn{margin-bottom:var(--ui-space-2)}
  #overviewStatus #asnProgress{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
  #overviewStatus .asn-progress-row{padding-top:var(--ui-space-2);border-top:1px solid var(--line)}
- @media(forced-colors:active){#overviewStatus>.overview-arrow{color:ButtonText!important}}
 }
 /* Legacy last-input render target remains internal; history and table are the visible source. */
 #scanresult[hidden]{display:none!important}
@@ -265,7 +262,6 @@ html[data-theme="dark"] #undo:hover{background:#292929}
  #overviewStatus #normal{font-size:12px!important;font-weight:400!important;line-height:18px!important}
  #overviewStatus #normalTypes{font-size:13px}
  #overviewStatus .normal-metric span{font-size:12px}
- #overviewStatus .overview-arrow{align-self:center;min-height:44px;padding:0}
  @media(max-width:1000px){
   #overviewStatus .overview-content{grid-template-columns:minmax(0,1fr) minmax(84px,auto);row-gap:20px;column-gap:12px}
   #overviewStatus .overview-asn{grid-column:1 / -1;grid-row:1}
@@ -279,11 +275,8 @@ html[data-theme="dark"] #undo:hover{background:#292929}
 
 
   #overviewStatus #asnBatchCount{display:none}
-  #overviewStatus .overview-arrow{align-self:start;margin-top:28px}
  }
 @media(max-width:640px){
-  #overviewStatus{grid-template-columns:36px minmax(0,1fr) 36px}
-  #overviewStatus .overview-arrow{width:44px;min-width:44px;transform:translateX(-4px)}
   #overviewStatus .overview-content{row-gap:16px}
 }
 }

@@ -7,7 +7,7 @@
    background-clip:padding-box;
   }
   :is(#theme,#fileMenuButton,#receiptBarcode,#receiptToggle,#asnShare,
-      #asnPrevious,#asnNext,#beamPrev,#beamNext,#undo,#discrepancyClose,#activityExpand,
+      #beamPrev,#beamNext,#undo,#discrepancyClose,#activityExpand,
       #activityMinimize,#orderInfoClose,#receiptBarcodeClose,#reportClose,#activityClose,
       #dataClose,#dataEditorClose,#allocationClose,#newWorkClose,#helpClose,
       #asnShareClose,#addPhoneOrders,#addRaw,#addSku,#addLoc,

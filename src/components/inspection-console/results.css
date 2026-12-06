@@ -71,8 +71,9 @@
  .inspection-intake-results{max-inline-size:800px;margin-block-start:14px;padding-inline:12px}
  .inspection-intake-results .inspection-results-scroll{margin-block:8px}
  @media(min-width:1061px){
+  #beamTerminal.inspection-results-workspace{--inspection-results-columns:minmax(0,1.1fr) minmax(0,1fr)}
   html[data-theme] .inspection-results-workspace:not([hidden]){
-   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);grid-template-rows:auto auto;
+   display:grid;grid-template-columns:var(--inspection-results-columns,minmax(0,1fr) minmax(0,1.16fr));grid-template-rows:auto auto;
    align-items:start;column-gap:clamp(14px,2.3vw,34px);
   }
   html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .inspection-results-workspace .inspection-ledger-deck:has(>.inspection-results-card),
@@ -82,6 +83,11 @@
   .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{grid-area:1/2/4/3;align-self:start;min-inline-size:0}
   .inspection-results-workspace>:is(.inspection-reset-actions,#physicalImport){grid-area:3/1}
  }
+ @media(min-width:1061px) and (max-width:1279px){
+  html[data-theme] #beamTerminal.inspection-results-workspace{--inspection-results-columns:minmax(0,1fr)}
+  html[data-theme] #beamTerminal .inspection-ledger-deck>.inspection-results-card{grid-area:4/1}
+ }
+ html[data-theme] #beamTerminal .inspection-results-card #results .comparison-ledger table{min-inline-size:0}
  @media(max-width:760px){
   .inspection-results-tabs:not([hidden]){display:flex;gap:3px;padding:3px;background:var(--results-control);width:max-content;max-width:100%;margin-block:8px 5px;border-radius:var(--beam-radius-pill)}
   .inspection-results-tabs button{min-height:33px;border-radius:var(--beam-radius-pill);padding-inline:12px;font:650 12px var(--font-ui)}

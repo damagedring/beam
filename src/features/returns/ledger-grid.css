@@ -101,20 +101,13 @@
  :is(#scanReadout #lastScannedPicking,#physicalActive #physicalLastPicking){display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;max-height:144px;overflow:auto;margin:0;padding:0;border:0}
  :is(#scanReadout #lastScannedPicking,#physicalActive #physicalLastPicking) .picking-zone-group{display:grid;justify-content:stretch;justify-items:start;gap:4px;flex:none;margin:0;padding:9px 10px;border-radius:5px;text-align:left;background:var(--surface-panel);border:1px solid var(--line);color:var(--ink)}
  :is(#scanReadout #lastScannedPicking,#physicalActive #physicalLastPicking) .picking-note{flex:none;margin:0}
- #overviewStatus{--asn-nav-size:52px;grid-template-columns:var(--asn-nav-size) minmax(0,1fr) var(--asn-nav-size)}
- #overviewStatus>.overview-arrow{width:var(--asn-nav-size);height:var(--asn-nav-size);min-width:var(--asn-nav-size);min-height:var(--asn-nav-size);justify-self:center;transform:none}
- #overviewStatus>.overview-arrow svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:27px;height:27px;flex:none}
- #overviewStatus>.overview-arrow:not(:disabled){background:var(--surface-raised)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:7px}
- #overviewStatus>.overview-arrow:hover:not(:disabled){border-color:currentColor!important}
- #overviewStatus>.overview-arrow:disabled{opacity:.3}
+ #overviewStatus{grid-template-columns:minmax(0,1fr)}
  #overviewStatus #asnPosition{justify-self:end;white-space:nowrap;align-self:center}
  @media(max-width:1200px){
   #overviewStatus #scanReadout{grid-column:1 / -1;grid-row:2}
   #overviewStatus #asnPosition{grid-column:2;grid-row:3}
  }
  @media(max-width:640px){
-  #overviewStatus{--asn-nav-size:44px}
-  #overviewStatus>.overview-arrow svg{width:24px;height:24px}
   #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:minmax(0,1fr)}
   #overviewStatus #scanReadout #overviewPutaway{border-left:0!important}
   #scanform{gap:6px}
