@@ -91,7 +91,9 @@ test('long ASN scope stays in place during a late viewport pan',async({beam:page
  await page.screenshot({path:info.outputPath('long-asn-closed.png')});
  const initial=await page.evaluate(()=>scrollY);
  const initialBand=await band.boundingBox();
- await field.focus();
+ await expect(page.locator('#scanActivity')).toBeInViewport();
+ await expect(band).toBeInViewport();
+ await field.tap();
  // The keyboard and Safari chrome can report several intermediate heights.
  for(const height of [655,490,395]){
   await keyboardMetrics(page,height);
@@ -172,10 +174,31 @@ for(const panel of ['Recent Input','Results']){
   await enterScan(field,'0012345678901');
   await field.blur();
   if(panel==='Results')await page.getByRole('button',{name:'Results',exact:true}).click();
-  await page.evaluate(()=>{
+  const position=await page.evaluate(()=>{
    const tail=document.createElement('div');tail.style.height='1000px';document.body.append(tail);
-   const card=document.querySelector('#lastScanned');
-   window.scrollTo(0,card.getBoundingClientRect().bottom+scrollY+20);
+   const ledger=document.querySelector('#beamTerminal .inspection-ledger-deck');
+   const header=document.querySelector('body>header');
+   return Math.ceil(ledger.getBoundingClientRect().top+scrollY-header.getBoundingClientRect().bottom+8);
+  });
+  if(panel==='Recent Input'){
+   // Chromium's touch simulator does not move this nested layout consistently.
+   // Reproduce touchmove and its document scroll together; field.tap below is a real tap.
+   await page.evaluate(position=>{
+    const origin=document.querySelector('#lastScanned');
+    const touch=(type,y)=>origin.dispatchEvent(new TouchEvent(type,{bubbles:true,touches:[
+     new Touch({identifier:1,target:origin,clientX:55,clientY:y})
+    ]}));
+    touch('touchstart',420);
+    touch('touchmove',175);
+    window.scrollTo(0,position);
+    origin.dispatchEvent(new TouchEvent('touchend',{bubbles:true}));
+   },position);
+  }else{
+   await page.mouse.move(55,345);
+   await page.mouse.wheel(0,position);
+  }
+  await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThanOrEqual(position-3);
+  await page.evaluate(()=>{
    window.dockFocusJumps=[];
    const scrollTo=window.scrollTo.bind(window);
    window.scrollTo=(...args)=>{window.dockFocusJumps.push(args[0]);scrollTo(...args);};
@@ -190,10 +213,29 @@ for(const panel of ['Recent Input','Results']){
    const [scan,dock,header]=await Promise.all([card.boundingBox(),page.locator('#scanform').boundingBox(),page.locator('body>header').boundingBox()]);
    return scan.y>=header.y+header.height-2&&scan.y+scan.height<=dock.y;
   }).toBe(true);
-  expect(await page.evaluate(()=>window.dockFocusJumps.length)).toBe(1);
+  await expect.poll(()=>page.evaluate(()=>window.dockFocusJumps.length)).toBe(1);
   await page.screenshot({path:info.outputPath('ledger-to-scan-focus.png')});
   await field.fill('0012345678901');
   await field.press('Enter');
   await expect(card).toContainText('2 /');
  });
 }
+
+
+test('a browser-only page scroll does not count as deliberately entering the ledger',async({beam:page})=>{
+ await returnsInspection(page);
+ const field=page.locator('#barcode');
+ await enterScan(field,'0012345678901');
+ await field.blur();
+ const previous=await page.evaluate(()=>{
+  const tail=document.createElement('div');tail.style.height='1000px';document.body.append(tail);
+  const ledger=document.querySelector('#beamTerminal .inspection-ledger-deck');
+  window.scrollTo(0,ledger.getBoundingClientRect().top+scrollY);
+  return scrollY;
+ });
+ await field.tap();
+ await keyboardMetrics(page,410);
+ await expect(page.locator('#sheetWorkspace')).toHaveAttribute('data-scan-keyboard','');
+ await page.waitForTimeout(230);
+ expect(await page.evaluate(()=>scrollY)).toBe(previous);
+});

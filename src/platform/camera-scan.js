@@ -197,6 +197,7 @@ export function watchScanDock(form,space,signal){
  const scanInput='input:not([readonly]):not(:disabled)';
  const activeField=()=>form.contains(document.activeElement)&&document.activeElement.matches(scanInput);
  let frame=0,timer=0,lastWidth=0,restHeight=0,armed=false,restScroll=0,revealFromLedger=false,gestureAt=-Infinity;
+ let touchOrigin,scrollIntent,ledgerReached=false,lastScrollY=window.scrollY;
  function updateDock(){
   const height=form.offsetHeight;
   if(height)space.style.setProperty('--scan-dock-height',height+'px');
@@ -220,10 +221,42 @@ export function watchScanDock(form,space,signal){
  function visibleTop(){
   return Math.max(viewport.offsetTop,header?.getBoundingClientRect().bottom||0);
  }
- function ledgerInView(){
-  if(!viewport||!card?.getClientRects().length||!ledger?.getClientRects().length)return false;
-  const top=visibleTop(),bounds=ledger.getBoundingClientRect();
-  return card.getBoundingClientRect().bottom<=top&&bounds.bottom>top&&bounds.top<form.getBoundingClientRect().top;
+ function ledgerAtTop(){
+  if(!card?.getClientRects().length||!ledger?.getClientRects().length)return false;
+  // Browser chrome can pan the visual viewport; only actual scrolling past the card counts.
+  const top=Math.max(0,header?.getBoundingClientRect().bottom||0),bounds=ledger.getBoundingClientRect();
+  return card.getBoundingClientRect().bottom<=top&&bounds.top<=top+16&&bounds.bottom>top;
+ }
+ function recordReadingScroll(){
+  if(ledgerReached||(!armed&&scrollIntent&&performance.now()<scrollIntent.until&&window.scrollY-scrollIntent.top>=24)){
+   ledgerReached=ledgerAtTop();
+  }
+ }
+ function trackReadingScroll(){
+  recordReadingScroll();
+  lastScrollY=window.scrollY;
+  viewportChanged();
+ }
+ function rememberScrollStart(event){
+  touchOrigin=null;
+  if(!compact.matches||!space.contains(event.target)||form.contains(event.target)||event.touches.length!==1)return;
+  const touch=event.touches[0];
+  touchOrigin={x:touch.clientX,y:touch.clientY,top:window.scrollY};
+ }
+ function trackTouchScroll(event){
+  cancel();
+  if(!touchOrigin||event.touches.length!==1)return;
+  const touch=event.touches[0],up=touchOrigin.y-touch.clientY;
+  if(up>=12&&up>Math.abs(touchOrigin.x-touch.clientX)){
+   scrollIntent={top:touchOrigin.top,until:performance.now()+900};
+  }
+ }
+ function trackWheelScroll(event){
+  if(!compact.matches||!space.contains(event.target)||event.deltaY<=Math.abs(event.deltaX))return;
+  cancel();
+  if(!scrollIntent||performance.now()>=scrollIntent.until)scrollIntent={top:Math.min(window.scrollY,lastScrollY)};
+  scrollIntent.until=performance.now()+450;
+  recordReadingScroll();
  }
  function settleFocus(){
   if(!armed||!updateDock()||!activeField())return;
@@ -256,7 +289,9 @@ export function watchScanDock(form,space,signal){
   if(!compact.matches||space.hasAttribute('data-scan-keyboard')||!event.target.matches?.(scanInput))return;
   gestureAt=performance.now();
   restScroll=window.scrollY;
-  revealFromLedger=ledgerInView();
+  revealFromLedger=ledgerReached&&ledgerAtTop();
+  scrollIntent=null;
+  ledgerReached=false;
   // Suppress touch's compatibility mousedown focus; a tap still delivers click.
   // Focusing within that user gesture opens the keyboard without native focus scrolling.
   if(event.pointerType==='touch'&&!activeField())event.preventDefault();
@@ -277,14 +312,16 @@ export function watchScanDock(form,space,signal){
  observer.observe(form);
  viewport?.addEventListener('resize',viewportChanged,{signal});
  viewport?.addEventListener('scroll',viewportChanged,{signal});
- compact.addEventListener('change',cancel,{signal});
+ compact.addEventListener('change',()=>{ledgerReached=false;scrollIntent=null;cancel();},{signal});
  form.addEventListener('pointerdown',rememberTap,{signal});
  form.addEventListener('click',focusTap,{signal});
- window.addEventListener('scroll',viewportChanged,{signal,passive:true});
+ window.addEventListener('scroll',trackReadingScroll,{signal,passive:true});
  form.addEventListener('focusin',start,{signal});
  form.addEventListener('focusout',cancel,{signal});
  // Never restore scroll after the operator deliberately starts a gesture.
- window.addEventListener('touchmove',cancel,{signal,passive:true});
+ window.addEventListener('touchstart',rememberScrollStart,{signal,passive:true});
+ window.addEventListener('touchmove',trackTouchScroll,{signal,passive:true});
+ window.addEventListener('wheel',trackWheelScroll,{signal,passive:true});
  signal.addEventListener('abort',()=>{
   observer.disconnect();
   clearTimeout(timer);
