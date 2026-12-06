@@ -185,6 +185,8 @@ export const translations = {
   "기준 정보 확인 필요": "Check reference data",
   "초과 수량": "Excess quantity",
   "전산 · 실물 일치": "System and counted quantities match",
+  "미확인 바코드": "Unverified barcode",
+  "미확인": "Unverified",
   "확인": "Check",
   "확인 필요": "Action required",
   "선택됨": "Selected",
