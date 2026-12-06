@@ -96,7 +96,7 @@
  html[data-theme] body #cartonInspection #cartonAdd:not(:disabled){background:var(--console-go,var(--beam-type))!important;color:var(--console-go-ink,var(--beam-canvas))!important}
  #cartonScanForm button{white-space:nowrap;padding-inline:10px;min-width:44px}
  #cartonInspection .carton-last-item{min-width:0}
- #cartonLastItem[data-result=unexpected]{background:var(--warning-bg);color:var(--warning-ink);border-radius:8px}
+ html[data-theme] .inspection-console #cartonLastItem[data-result=unexpected]{--scan-folder-paper:var(--warning-bg);color:var(--warning-ink)}
  #cartonLastItem[data-result=unexpected] .last-scanned-label{color:inherit}
  #cartonLastItem #cartonLast{font-size:clamp(1rem,2vw,1.45rem);line-height:var(--inspection-display-leading);letter-spacing:var(--inspection-display-tracking)}
  #cartonLastCode{margin:3px 0;color:inherit;font:600 12px/1.3 var(--font-terminal);overflow-wrap:anywhere}

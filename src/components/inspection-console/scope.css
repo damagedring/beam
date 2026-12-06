@@ -73,7 +73,7 @@
  }
 }
 @media screen and (min-width:1061px) and (max-height:800px){
- html[data-theme] #sheetWorkspace .inspection-party-head{margin-block-start:0}
+ html[data-theme] #sheetWorkspace .inspection-party-head{margin-block:0 2px}
  #returnSheetRail #orderTabs{padding-block:0;min-height:40px}
  #inspectionOrderSurface .inspection-action-row{margin-block-start:1px}
  #beamTerminal .inspection-workbench{margin-block-start:1px}

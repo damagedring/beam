@@ -34,10 +34,15 @@ test('lemon information fill and red overscan triangle render in the active caps
   await enterScan(scan,'0012345678901');
   await page.locator('#theme').click();
   await expect(page.locator('#lastScanned')).toHaveCSS('--scan-folder-paper','rgb(253 253 253)');
+  const paperCorner=()=>page.locator('#lastScanned').evaluate(el=>getComputedStyle(el,'::before').borderTopRightRadius);
+  expect(await paperCorner()).toBe('18px');
   await expect(page.locator('#lastScannedBarcode')).toHaveCSS('color','rgb(230, 230, 230)');
   await expect(page.locator('#lastScannedProgress')).toHaveCSS('color','rgb(22, 22, 22)');
-  await expect(page.locator('#lastScannedProgress').locator('..')).toHaveCSS('background-color','rgb(247, 252, 161)');
+  const band=page.locator('#lastScannedProgressGroup');
+  await expect(band).toHaveCSS('background-color','rgb(247, 252, 161)');
+  expect((await band.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await page.locator('#theme').click();
+  expect(await paperCorner()).toBe('18px');
   await expect(capsule).toHaveCSS('background-image',/rgb\(247, 252, 161\)/);
   await expect(warning).toBeHidden();
   for(let i=0;i<3;i++)await enterScan(scan,'0012345678901');
