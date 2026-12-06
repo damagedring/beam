@@ -25,7 +25,8 @@
   box-shadow:0 22px 46px -25px var(--console-cast);
  }
  .inspection-results-card .inspection-results-body{
-  position:relative;min-inline-size:0;margin:0;border:0;background:transparent;
+  --ledger-panel-radius:0px;--inspection-glass-fill:transparent;
+  position:relative;min-inline-size:0;margin:0;border:0;border-radius:0;background:transparent;
  }
  .inspection-results-body>summary{
   display:flex;flex-wrap:wrap;align-content:center;align-items:baseline;gap:var(--inspection-u) var(--inspection-controls-gap);
@@ -41,7 +42,7 @@
  .inspection-results-title{font:720 clamp(25px,3vw,37px)/1 var(--font-ui);letter-spacing:-.06em;white-space:nowrap}
  .inspection-results-body>summary small{font:550 11px/1.3 var(--font-ui);color:var(--results-muted)}
  .inspection-results-scroll{
-  min-inline-size:0;max-block-size:clamp(176px,45dvh,430px);overflow:auto;
+  min-inline-size:0;max-block-size:clamp(176px,45dvh,430px);overflow:auto;border-radius:0;
   overscroll-behavior-block:contain;scrollbar-width:thin;scrollbar-color:var(--results-rule) transparent;
  }
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-results-card #results .inspection-results-scroll,
@@ -51,7 +52,7 @@
  .inspection-results-card .comparison-ledger tbody td{background:var(--ledger-comparison-status-fill,transparent)}
  .inspection-results-actions{
   display:flex;justify-content:flex-end;align-items:center;gap:var(--inspection-controls-gap);min-inline-size:0;
-  border-block-start:1px solid var(--results-rule);padding:var(--inspection-controls-gap) var(--inspection-row-inset);
+  border-block-start:1px solid var(--results-rule);border-radius:0;padding:var(--inspection-controls-gap) var(--inspection-row-inset);
  }
  .inspection-results-actions :is(#currentAsnActions,.carton-sheet-tools,.inspection-sheet-actions){
   flex-wrap:wrap;display:flex;justify-content:flex-end;gap:var(--inspection-controls-gap);min-inline-size:0;margin:0;padding:0;border:0;background:none;
@@ -209,10 +210,20 @@
  .inspection-results-card .results-delta{display:inline-flex;padding:2px 5px;border-radius:5px}
  .inspection-results-card [data-results-delta=short] .results-delta{color:var(--shortage-ink);background:var(--shortage-bg)}
  .inspection-results-card [data-results-delta=over] .results-delta{color:var(--excess-ink);background:var(--excess-bg)}
- .inspection-results-card tr[data-store-unregistered] :is(.results-delta,.comparison-status>span){
-  display:inline-flex;justify-content:center;min-inline-size:20px;border-radius:5px;padding:2px 5px;
-  color:white;background:var(--inspection-input-error-fill);font-weight:760
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-results-card tr[data-store-unregistered]>:is(.num,.comparison-status){
+  vertical-align:middle;
  }
+ .inspection-results-card tr[data-store-unregistered] :is(.results-delta,.store-unregistered-mark){
+  display:inline-grid;place-items:center;box-sizing:border-box;vertical-align:middle;
+  min-inline-size:24px;block-size:24px;padding-inline:5px;border-radius:5px;font-weight:760;line-height:1;
+ }
+ .inspection-results-card tr[data-store-unregistered] .results-delta{color:white;background:var(--inspection-input-error-fill)}
+ .store-unregistered-mark .store-unregistered-emoji{
+  font:400 16px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
+ }
+ .store-unregistered-mark .store-unregistered-text{display:none}
+ html[data-theme=dark] .store-unregistered-mark .store-unregistered-emoji{display:none}
+ html[data-theme=dark] .store-unregistered-mark .store-unregistered-text{display:inline;color:white;font-size:18px}
  .inspection-results-actions #confirmInspection::before,.inspection-results-actions #confirmInspection::after{display:none}
  html[data-theme] #beamTerminal .inspection-reset-actions #reset{margin-inline-start:0}
  @media(max-width:760px){

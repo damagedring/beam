@@ -30,8 +30,12 @@
 }
 
 @media screen{
+ :is(#scanActivitySection,#activityHistory) .activity-sheet tr[data-store-unregistered] .sheet-status{
+  text-align:center;vertical-align:middle;
+ }
  :is(#scanActivitySection,#activityHistory) .activity-sheet tr[data-store-unregistered] .sheet-status>.status-symbol{
-  background:transparent;color:inherit;font:760 18px/1 var(--font-ui);
+  display:inline-grid;place-items:center;box-sizing:border-box;vertical-align:middle;
+  inline-size:24px;block-size:24px;padding:0;background:transparent;color:inherit;font:760 18px/1 var(--font-ui);
  }
 }
 

@@ -183,7 +183,10 @@ for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
    }
    const excess=list.locator('tbody [data-results-delta=over]').first();
    await expect(excess.locator('td').nth(4)).toHaveText('+1');
-   await expect(excess.locator('.comparison-status')).toBeHidden();
+   await expect(excess.locator('.comparison-status')).toHaveText('초과');
+   await expect(excess.locator('.comparison-status')).toBeVisible();
+   await expect(page.locator('#beamTerminal .inspection-results-card .inspection-results-body')).toHaveCSS('border-bottom-left-radius','0px');
+   await expect(page.locator('#beamTerminal .inspection-results-card .inspection-results-actions')).toHaveCSS('border-bottom-left-radius','0px');
    await expect(finish).toBeInViewport();
    await expect(share).toBeInViewport();
    const before=await finish.boundingBox(),dock=await page.locator('#scanform').boundingBox();

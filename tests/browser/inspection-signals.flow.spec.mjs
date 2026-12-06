@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { enterScan, openReturnsFixtureOrder, returnsInspection, test } from './beam-fixture.mjs';
+import { chooseReferenceFile, referenceSettings } from './reference-fixture.mjs';
 
 test('a possible Returns mix appears in the top bar and clears on undo', async ({beam:page}) => {
   const item={seller:'Fictional store',sku:'A',barcode:'0012345678901',name:'Jacket',returnChannel:'b2b'};
@@ -72,4 +73,19 @@ test('phone ASN count uses the top notice slot with no spare header row',async({
  await expect(count).toContainText('정상 1');
  await page.locator('#beamBack').click();
  await expect(count).toBeHidden();
+});
+
+test('reference errors use the common red top notice in both themes',async({beam:page})=>{
+ for(const theme of ['light','dark']){
+  if(theme==='dark')await page.locator('#theme').click();
+  await chooseReferenceFile(page,await referenceSettings(page),{
+   name:'invalid.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from('not a workbook'),
+  });
+  const notice=page.locator('#beamNoticeStrip');
+  await expect(notice).toHaveAttribute('data-scope','ui');
+  await expect(notice).toHaveAttribute('data-tone','error');
+  const face=notice.locator('.beam-notice-face:not(.beam-notice-next)');
+  await expect(face).toHaveCSS('background-color','rgb(224, 29, 47)');
+  await expect(face).toHaveCSS('color','rgb(255, 255, 255)');
+ }
 });

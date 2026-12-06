@@ -13,7 +13,7 @@
   html[data-theme] .beam-notice-strip[data-scope=inspection]{
    --notice-surface:var(--inspection-notice-caution);--notice-ink:var(--inspection-notice-ink);
   }
-  html[data-theme] .beam-notice-strip[data-scope=inspection][data-tone=error]{--notice-surface:var(--inspection-notice-danger-fill);--notice-ink:white}
+  html[data-theme] .beam-notice-strip[data-tone=error]{--notice-surface:var(--inspection-notice-danger-fill);--notice-ink:white}
  }
 
  .inspection-progress-notice{display:none}

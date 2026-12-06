@@ -730,7 +730,7 @@ test('a catalog brand stays legible inside the store-wide Returns warning', asyn
   await expect(warning).toHaveText('선택 매장 전체 ASN에 미등록');
   const row=page.locator('#rows tr[data-store-unregistered]'),recent=page.locator('#scanActivity tr[data-store-unregistered]');
   const signal='rgb(185, 18, 32)';
-  await expect(row.locator('.comparison-status')).toHaveText('?');
+  await expect(row.locator('.store-unregistered-emoji')).toHaveText('❓');
   await expect(recent.locator('.sheet-status')).toHaveText('?');
   await expect(page.locator('#returnMixNotice')).toHaveAttribute('data-tone','error');
   await expect(badge).toHaveText('Sample Studio');
@@ -739,7 +739,13 @@ test('a catalog brand stays legible inside the store-wide Returns warning', asyn
     await expect(card).toHaveClass(/store-unregistered/);
     await expect(warning).toBeVisible();
     await expect(warning).toHaveCSS('background-color',signal);
-    await expect(row.locator('.comparison-status span')).toHaveCSS('background-color',signal);
+    const emoji=row.locator('.store-unregistered-emoji'),glyph=row.locator('.store-unregistered-mark');
+    if(theme==='dark'){await expect(emoji).toBeHidden();await expect(row.locator('.store-unregistered-text')).toBeVisible();}
+    else await expect(emoji).toBeVisible();
+    const [delta,mark]=await Promise.all([row.locator('.results-delta').boundingBox(),glyph.boundingBox()]);
+    expect(mark.height).toBe(delta.height);
+    expect(Math.abs(mark.y-delta.y)).toBeLessThanOrEqual(1);
+    await expect(recent.locator('.status-symbol')).toHaveCSS('height','24px');
     await expect(recent.locator('.sheet-status')).toHaveCSS('background-color',signal);
     await expect(page.locator('#outsideDetails')).toHaveCSS('background-color',signal);
     await expect(badge).toHaveCSS('background-color',theme==='light'?'rgb(255, 255, 255)':'rgb(17, 17, 17)');
