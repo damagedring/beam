@@ -93,3 +93,27 @@
  #returnIntake .return-intake-identity{margin-block:0 12px}
  #returnIntake .return-intake-identity h1{font:740 clamp(22px,3vw,34px)/1.1 var(--font-ui)}
 }
+
+@media screen{
+ .scope-info-glyph{display:inline-block;flex:none;font:600 15px/1 system-ui,sans-serif}
+ #activeOrderInfo .scope-info-glyph{margin-inline-start:2px}
+ #cartonWorkspace[data-mode=inventory] #outboundScopeInfo,#outboundScopePopover[hidden]{display:none}
+ #outboundScopeInfo.scope-info-hit{position:static;display:inline-grid;place-items:center;min-inline-size:18px;padding:0;border:0;border-radius:0;background:none;color:inherit;box-shadow:none}
+ #cartonWorkspace[data-mode=outbound] #cartonScopeCapsule{cursor:pointer}
+ #outboundScopeInfo::before{content:none}
+ #outboundScopeInfo::after{content:none}
+ #cartonScopeCapsule:has(#outboundScopeInfo[aria-expanded=true]),#activeOrderInfo[aria-expanded=true]{filter:brightness(.95)}
+ html[data-theme=dark] :is(#cartonScopeCapsule:has(#outboundScopeInfo[aria-expanded=true]),#activeOrderInfo[aria-expanded=true]){filter:brightness(1.16)}
+ #cartonScopeCapsule:has(#outboundScopeInfo:focus-visible),#activeOrderInfo:focus-visible{box-shadow:inset 0 0 0 2px var(--beam-focus)}
+ #outboundScopePopover{
+  position:fixed;z-index:180;overflow:auto;padding:12px 14px;border-radius:15px;white-space:normal;background:var(--beam-float-fill,var(--beam-float-solid));
+  color:var(--beam-type);backdrop-filter:blur(18px);box-shadow:0 12px 34px var(--console-cast);font:520 13px/1.35 var(--font-ui)
+ }
+ #outboundScopePopover[data-preview=true]{pointer-events:none}
+ #outboundScopePopover header{position:static;display:flex;align-items:center;justify-content:space-between;gap:7px;margin:0 0 5px;padding:0;min-block-size:0;background:none}
+ #outboundScopeTitle{margin:0;font:720 18px/1.2 var(--font-ui)}
+ #outboundScopeClose{display:grid;place-items:center;inline-size:36px;block-size:36px;padding:0;border-radius:50%}
+ #outboundScopePopover[data-preview=true] #outboundScopeClose{visibility:hidden}
+ #outboundScopePopover :is(small,p){display:block;margin:4px 0 0;color:var(--beam-muted)}
+ #outboundScopePopover [hidden]{display:none}
+}

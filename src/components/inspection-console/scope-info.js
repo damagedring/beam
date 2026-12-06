@@ -1,0 +1,25 @@
+// The same capsule works as a passive mouse preview and a deliberate tap/key action.
+export function bindScopeInfo(host,{selector,open,leave,activate}){
+ const trigger=event=>event.target.closest?.(selector);
+ host.addEventListener('pointerover',event=>{
+  const button=trigger(event);
+  if(event.pointerType==='mouse'&&button&&!button.disabled&&!button.contains(event.relatedTarget))open(button);
+ });
+ host.addEventListener('pointerout',event=>{
+  const button=trigger(event);
+  if(event.pointerType==='mouse'&&button&&!button.contains(event.relatedTarget))leave(button);
+ });
+ host.addEventListener('click',event=>{
+  const button=trigger(event);
+  if(button&&!button.disabled)activate(button);
+ });
+}
+
+export function positionScopeInfo(pane,anchor,window,maxWidth=520){
+ const rect=anchor.getBoundingClientRect(),width=Math.min(maxWidth,window.innerWidth-24);
+ const top=Math.min(rect.bottom+8,Math.max(12,window.innerHeight-180));
+ Object.assign(pane.style,{
+  left:Math.max(12,Math.min(rect.left,window.innerWidth-width-12))+'px',top:top+'px',
+  width:width+'px',maxHeight:Math.max(140,Math.min(window.innerHeight-top-12,window.innerHeight*.7))+'px'
+ });
+}

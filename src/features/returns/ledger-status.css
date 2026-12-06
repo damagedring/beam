@@ -88,10 +88,10 @@
   color:var(--ledger-accepted,var(--complete-ink))!important;
  }
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results #rows .comparison-status[data-comparison-status=excess]{
-  background:var(--excess-bg)!important;color:var(--excess-ink)!important;
+  background:var(--ledger-comparison-status-fill,var(--excess-bg))!important;color:var(--excess-ink)!important;
  }
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results #rows .comparison-status[data-comparison-status=warning]{
-  background:var(--warning-bg)!important;color:var(--warning-ink)!important;
+  background:var(--ledger-comparison-status-fill,var(--warning-bg))!important;color:var(--warning-ink)!important;
  }
 }
 

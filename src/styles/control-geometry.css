@@ -6,12 +6,12 @@
    border-radius:9999px!important;
    background-clip:padding-box;
   }
-  :is(#theme,#fileMenuButton,#receiptBarcode,#receiptToggle,#activeOrderInfo,#asnShare,
+  :is(#theme,#fileMenuButton,#receiptBarcode,#receiptToggle,#asnShare,
       #asnPrevious,#asnNext,#beamPrev,#beamNext,#undo,#discrepancyClose,#activityExpand,
       #activityMinimize,#orderInfoClose,#receiptBarcodeClose,#reportClose,#activityClose,
       #dataClose,#dataEditorClose,#allocationClose,#newWorkClose,#helpClose,
       #asnShareClose,#addPhoneOrders,#addRaw,#addSku,#addLoc,
-      [data-order-info],[data-order-open],[data-order-barcode]){
+      [data-order-info]:not(.inspection-sheet-tab),[data-order-open],[data-order-barcode]){
    --beam-icon-size:34px;
    box-sizing:border-box!important;inline-size:var(--beam-icon-size)!important;
    block-size:var(--beam-icon-size)!important;min-inline-size:var(--beam-icon-size)!important;

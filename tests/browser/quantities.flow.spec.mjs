@@ -29,9 +29,9 @@ test('UX-27 desktop F2 previews quantities without moving scanner focus', async 
 test.describe('touch viewport', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('UX-27 phone quantity sheet virtualizes rows and resets on reopen', async ({ beam: page }) => {
-    const trigger = page.locator('#mobileExpectedQuantities');
-    await expect(trigger).toBeHidden();
+  test('UX-27 phone ASN capsule virtualizes rows and resets on reopen', async ({ beam: page }) => {
+    await expect(page.locator('#mobileExpectedQuantities')).toHaveCount(0);
+    const trigger = page.locator('#activeOrderInfo');
 
     const receipt = 'PHONE-ORDER';
     const raw = Array.from({ length: 80 }, (_, index) => {
@@ -42,14 +42,14 @@ test.describe('touch viewport', () => {
     await page.locator('#backup').setInputFiles({ name: 'phone-work.json', mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify({ version: 1, data: { raw, sku: [], loc: [] }, scans: [], receipt })) });
 
-    const dialog = page.locator('#mobileQuantityDialog');
-    const list = page.locator('#mobileQuantityList');
+    const dialog = page.locator('#orderInfoPopover');
+    const list = page.locator('#orderInfoList');
     const first = list.locator('[aria-posinset="1"]');
     const last = list.locator('[aria-posinset="80"]');
     await trigger.tap();
     await expect(dialog).toBeVisible();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('#mobileQuantityClose')).toBeFocused();
+    await expect(page.locator('#orderInfoClose')).toBeFocused();
     await expect(first).toHaveAttribute('aria-setsize', '80');
     await expect(first).toContainText('P-001');
     await expect(last).toHaveCount(0);
@@ -69,7 +69,7 @@ test.describe('touch viewport', () => {
     await trigger.tap();
     await expect(first.locator('.quest-count b')).toHaveText(/1\s*\/\s*3/);
     await expect(last).toHaveCount(0);
-    await page.locator('#mobileQuantityClose').tap();
+    await page.locator('#orderInfoClose').tap();
     await expect(trigger).toBeFocused();
   });
 });

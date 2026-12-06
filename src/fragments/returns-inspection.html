@@ -43,9 +43,6 @@
 <div id="orderTabs" class="inspection-sheet-tabs" role="group" aria-label="오더 시트" data-ko-label="오더 시트" data-en-label="Order sheets"></div>
 <div id="returnSheetTools" hidden role="group" aria-label="오더 시트 도구">
 <strong id="asnCoverage" class="beam-sr"></strong>
-<button type="button" class="order-sheet-action order-info-button" id="activeOrderInfo" data-order-info="" aria-expanded="false" aria-label="오더 검수 정보" aria-haspopup="dialog" aria-controls="orderInfoPopover">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg>
-</button>
 <button id="receiptBarcode" type="button" aria-label="Order ID PDA 바코드" title="Order ID PDA 바코드" aria-haspopup="dialog" aria-controls="receiptBarcodeDialog" disabled>
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-barcode"/></svg>
 </button>
@@ -151,7 +148,6 @@
 <div id="beamTerminal" class="inspection-console">
 <div class="inspection-glass-head">
 <div class="beam-term-bar">
-<button id="mobileExpectedQuantities" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="mobileQuantityDialog" data-ko="예정 수량" data-en="Expected quantities">예정 수량</button>
 </div>
 <section class="work-overview" aria-label="검수 대상과 진행 현황">
 <div class="overview-context">
@@ -310,7 +306,7 @@
 <summary>현재 오더 대조 결과</summary>
 <div class="tablebar">
 <div>
-<strong>예정 · 실물 대조</strong>
+<strong class="comparison-description">예정 · 실물 대조</strong>
 <span id="rowcount" class="small">
 </span>
 </div>

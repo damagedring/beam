@@ -30,7 +30,6 @@ export function checkStyleReferences(entries) {
   const managed = ['components/', 'features/', 'styles/tokens/', 'styles/receipt-paper.css'];
   const ownership = [
     [/#productLabel[\w-]*\b|\.product-label(?:[\w-]*)\b/, ['components/product-labels/view.css']],
-    [/#mobileQuantity[\w-]*\b|#mobileExpectedQuantities\b/, ['features/returns/quantities.css']],
     [/#printReport\b/, ['components/print/inspection-report.css', 'components/product-labels/view.css']],
     [/\.scan-brand-badge\b/, ['components/product-identity/view.css']],
   ];

@@ -32,7 +32,8 @@ for(const workflow of ['Returns','Outbound']){
     const sheet=page.locator('#orderTabs .return-active-sheet');
     await expect(sheet.locator('[aria-current=true]')).toBeVisible();
     const sheetTools=page.locator('#returnSheetRail > #returnSheetTools');
-    await expect(sheetTools.locator(':is(#activeOrderInfo,#receiptBarcode)')).toHaveCount(2);
+    await expect(sheet.locator('#activeOrderInfo .scope-info-glyph')).toHaveText('ⓘ');
+    await expect(sheetTools.locator('#receiptBarcode')).toHaveCount(1);
     await expect(sheet.locator('.sheet-progress-percent')).toHaveText('20%');
     await expect(sheet.locator('[aria-current=true]')).toHaveCSS('border-top-width','0px');
     const [tab,buttons]=await Promise.all([sheet.boundingBox(),sheetTools.boundingBox()]);

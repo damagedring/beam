@@ -1,79 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { attachMobileQuantities } from '../src/features/returns/quantities.js';
+import { bindScopeInfo } from '../src/components/inspection-console/scope-info.js';
 
-test('phone quantity sheet is safe on cold start and gives focus back to its trigger', () => {
-  const nodes = new Map();
-  let focused = null;
-  const element = id => {
-    if (!nodes.has(id)) nodes.set(id, {
-      open: false,
-      hidden: false,
-      textContent: '',
-      attributes: new Map(),
-      events: new Map(),
-      addEventListener(type, handler) { this.events.set(type, handler); },
-      replaceChildren() { this.cleared = true; },
-      focus() { focused = id; },
-      setAttribute(key, value) { this.attributes.set(key, value); },
-      showModal() { this.open = true; },
-      close() { this.open = false; this.onclose(); },
-    });
-    return nodes.get(id);
-  };
-  let receipt = '';
-  const rows = [{ sku: 'test' }];
-  const lists = new Map();
-  const rendered = [];
-  let overlaysClosed = 0;
-  const update = attachMobileQuantities({
-    element,
-    hasReceipt: () => Boolean(receipt),
-    getRows: () => rows,
-    closeOverlays: () => { overlaysClosed++; },
-    virtualList: {
-      set: (id, entries) => lists.set(id, entries),
-      render: id => rendered.push(id),
-      forget: id => lists.delete(id),
-    },
-  });
-  const trigger = element('mobileExpectedQuantities');
-  const dialog = element('mobileQuantityDialog');
-  const close = element('mobileQuantityClose');
-  const list = element('mobileQuantityList');
-  update();
-  assert(trigger.hidden);
-  trigger.onclick();
-  assert(!dialog.open);
-
-  receipt = 'return-1';
-  element('questTitle').textContent = 'Expected';
-  element('questSummary').textContent = '0 / 1';
-  update();
-  assert(!trigger.hidden);
-  trigger.onclick();
-  assert(dialog.open);
-  assert.equal(overlaysClosed, 1);
-  assert.equal(focused, 'mobileQuantityClose');
-  assert.equal(trigger.attributes.get('aria-expanded'), 'true');
-  assert.equal(lists.get('mobileQuantityList'), rows);
-  assert.equal(element('mobileQuantityTitle').textContent, 'Expected');
-  assert.equal(element('mobileQuantitySummary').textContent, '0 / 1');
-  list.events.get('scroll')();
-  assert.deepEqual(rendered, ['mobileQuantityList']);
-
-  close.onclick();
-  assert(!dialog.open);
-  assert.equal(trigger.attributes.get('aria-expanded'), 'false');
-  assert.equal(focused, 'mobileExpectedQuantities');
-  assert(list.cleared);
-  assert(!lists.has('mobileQuantityList'));
-
-  trigger.onclick();
-  receipt = '';
-  update();
-  assert(!dialog.open);
-  assert(trigger.hidden);
-  assert.equal(focused, 'mobileQuantityClose');
-  assert(!lists.has('mobileQuantityList'));
+test('the shared scope info binding previews on a mouse but opens touch or keyboard only on activation',()=>{
+ const listeners=new Map(),calls=[];
+ const child={},button={disabled:false,contains:node=>node===child};
+ const host={addEventListener:(type,fn)=>listeners.set(type,fn)};
+ const target={closest:()=>button};
+ bindScopeInfo(host,{selector:'button',
+  open:value=>calls.push(['preview',value]),leave:value=>calls.push(['leave',value]),activate:value=>calls.push(['activate',value]),
+ });
+ const event=(type,options)=>listeners.get(type)({target,...options});
+ event('pointerover',{pointerType:'touch'});
+ event('pointerover',{pointerType:'mouse',relatedTarget:child});
+ event('pointerover',{pointerType:'mouse',relatedTarget:null});
+ event('pointerout',{pointerType:'mouse',relatedTarget:null});
+ event('click',{detail:1});event('click',{detail:0});
+ button.disabled=true;event('click',{detail:1});
+ assert.deepEqual(calls,[['preview',button],['leave',button],['activate',button],['activate',button]]);
 });

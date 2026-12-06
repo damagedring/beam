@@ -101,19 +101,19 @@ test.describe('touch viewport', () => {
     await expect(page.locator('#beamQuery')).toBeFocused();
   });
 
-  test('UX-27 phone quantity sheet keeps its own focus and progress roles', async ({ beam: page }) => {
-    await expect(page.locator('#mobileExpectedQuantities')).toBeHidden();
+  test('UX-27 phone ASN capsule keeps its own focus and progress roles', async ({ beam: page }) => {
+    await expect(page.locator('#mobileExpectedQuantities')).toHaveCount(0);
     const data = { raw: [{ receipt: 'PHONE-ORDER', seller: '가상 센터', external: 'P-01',
       barcode: '00001', sku: 'P-001', name: '가상 상품 · A deliberately long product name for the quantity sheet', qty: 3 }], sku: [], loc: [] };
     await page.locator('#backup').setInputFiles({ name: 'phone-work.json', mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify({ version: 1, data, scans: [], receipt: 'PHONE-ORDER' })) });
-    const trigger = page.locator('#mobileExpectedQuantities');
+    const trigger = page.locator('#activeOrderInfo');
     await trigger.tap();
-    await expect(page.locator('#mobileQuantityClose')).toBeFocused();
-    await expect(page.locator('#mobileQuantityList')).toContainText('P-001');
+    await expect(page.locator('#orderInfoClose')).toBeFocused();
+    await expect(page.locator('#orderInfoList')).toContainText('P-001');
     await page.evaluate(() => document.fonts.ready);
     await expect(page).toHaveScreenshot('phone-quantities.png');
-    await page.locator('#mobileQuantityClose').tap();
+    await page.locator('#orderInfoClose').tap();
     await expect(trigger).toBeFocused();
   });
 });

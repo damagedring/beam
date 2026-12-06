@@ -34,7 +34,7 @@ test('screen information colors are sourced from the shared palette, including t
   assert.doesNotMatch(live,new RegExp(readSwatch(role),'i'));
  }
  assert.doesNotMatch(live,/--(?:complete|warning|shortage|progress|excess|lemon|coral|beam-error)-(?:bg|ink|fill|edge|alert)\s*:/);
- const quantities=await readFile(new URL('../src/features/returns/quantities.css',import.meta.url),'utf8');
+ const quantities=await readFile(new URL('../src/styles/order-settings.css',import.meta.url),'utf8');
  assert.match(quantities,/quest-item\[data-phase\]\{[^}]*background:transparent/);
  assert.match(quantities,/\[data-phase=complete\] \.quest-symbol\{color:var\(--complete-ink\)/);
  assert.match(quantities,/\[data-phase=excess\] \.quest-symbol\{color:var\(--excess-ink\)/);
@@ -99,12 +99,13 @@ test('switching inspection orders never regenerates a second action header',()=>
  const originalScan=state.scans[0];
  for(const [id,other] of [['i-1','i-2'],['i-2','i-1'],['i-1','i-2']]){
   assert.equal(api.switchOrderTab(id),true);
-  assert.equal($('activeOrderInfo').dataset.orderInfo,id);
+  assert.match($('orderTabs').innerHTML,new RegExp('id="activeOrderInfo"[^>]*data-order-info="'+id+'"'));
+  assert.equal(($('orderTabs').innerHTML.match(/data-order-info=/g)||[]).length,1);
   assert.equal($('returnSheetTools').hidden,false);
   assert.equal(($('orderTabs').innerHTML.match(/<button/g)||[]).length,2);
   assert.match($('orderTabs').innerHTML,new RegExp('data-order-tab="'+id+'"[^>]*aria-current="true"'));
   assert.match($('orderTabs').innerHTML,new RegExp('data-order-tab="'+other+'"'));
-  assert.doesNotMatch($('orderTabs').innerHTML,/data-order-info|data-order-open|data-order-barcode|type="text"/);
+  assert.doesNotMatch($('orderTabs').innerHTML,/data-order-open|data-order-barcode|type="text"/);
   assert.equal(($('orderTabs').innerHTML.match(/href="#beam-glyph-warning"/g)||[]).length,1);
   assert.strictEqual(state.scans[0],originalScan);
  }
@@ -164,10 +165,10 @@ test('Returns shows possible mix-ups in the shared top notice area and keeps ind
 test('Return sheet rail keeps order tools while the ASN list sits next to the party name',async()=>{
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const rail=html.slice(html.indexOf('id="returnSheetRail"'),html.indexOf('<input id="receipt"'));
- assert.match(rail,/id="orderTabs"[\s\S]+id="returnSheetTools"[\s\S]+id="activeOrderInfo"[\s\S]+id="receiptBarcode"/);
+ assert.match(rail,/id="orderTabs"[\s\S]+id="returnSheetTools"[\s\S]+id="receiptBarcode"/);
  assert.doesNotMatch(rail,/id="(?:receipt|receiptToggle)"/);
  assert.match(html,/<div class="beam-inspect-party inspection-party-pair">\s*<h1 id="beamWorkName"[\s\S]+?id="receiptToggle"[^>]*aria-controls="receiptList"[^>]*>[\s\S]+?href="#beam-glyph-info"\/>[\s\S]+?id="returnSheetRail"[\s\S]+?<input id="receipt"[\s\S]+?id="receiptList"/);
- for(const id of ['activeOrderInfo','receiptToggle','receiptBarcode'])assert.equal(html.split('id="'+id+'"').length,2);
+ for(const id of ['receiptToggle','receiptBarcode'])assert.equal(html.split('id="'+id+'"').length,2);
 });
 
 test('the Returns action says finish inspection in both outcomes and requires review for discrepancies',async()=>{

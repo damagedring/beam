@@ -55,3 +55,50 @@ test.describe('inspection context on touch', () => {
   await expect(page.locator('#cartonWorkspace')).toHaveAttribute('data-stage','inspection');
  });
 });
+
+test('desktop ASN capsule previews the active order while leaving store information separate',async({beam:page})=>{
+ await returnsInspection(page);
+ const trigger=page.locator('#activeOrderInfo'),pane=page.locator('#orderInfoPopover');
+ await expect(trigger.locator('.scope-info-glyph')).toHaveText('ⓘ');
+ expect((await trigger.boundingBox()).width).toBeGreaterThan(64);
+ await expect(page.locator('#receiptToggle')).toBeVisible();
+ await trigger.hover();
+ await expect(pane).toBeVisible();
+ await expect(pane).toHaveAttribute('data-preview','true');
+ await expect(page.locator('#orderInfoTitle')).toHaveText('EX-01');
+ await page.locator('#beamWorkName').hover();await expect(pane).toBeHidden();
+ await trigger.press('Enter');await expect(pane).toBeVisible();
+ await expect(page.locator('#orderInfoClose')).toBeFocused();
+ await page.keyboard.press('Escape');
+ await expect(trigger).toBeFocused();await expect(pane).toBeHidden();
+});
+test('desktop carton capsule previews box-only totals, independently of the order header',async({beam:page})=>{
+ await loadCartons(page,'Outbound');await chooseOutboundCarton(page,'OUT-1','BOX-1');
+ const capsule=page.locator('#cartonScopeCapsule'),pane=page.locator('#outboundScopePopover');
+ await expect(capsule.locator('.scope-info-glyph')).toHaveText('ⓘ');
+ await capsule.hover();await expect(pane).toBeVisible();
+ await expect(page.locator('#outboundScopeTitle')).toHaveText('BOX-1');
+ await expect(page.locator('#outboundScopeQuantity')).toContainText('전체 예정 3 EA');
+ await expect(page.locator('#beamContextPanel')).toBeHidden();
+ await page.locator('#cartonInspectionTitle').hover();await expect(pane).toBeHidden();
+});
+test.describe('tap the full scope capsule',()=>{
+ test.use({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
+ test('Returns pins order info and returns focus',async({beam:page})=>{
+  await returnsInspection(page);
+  await page.locator('#activeOrderInfo .order-key').tap();
+  await expect(page.locator('#orderInfoPopover')).toHaveAttribute('data-preview','false');
+  await page.locator('#orderInfoClose').tap();
+  await expect(page.locator('#activeOrderInfo')).toBeFocused();
+ });
+ test('Outbound taps the carton label without accidentally opening order details',async({beam:page})=>{
+  await loadCartons(page,'Outbound');await chooseOutboundCarton(page,'OUT-1','BOX-1');
+  await page.locator('#cartonCurrent').tap();
+  const pane=page.locator('#outboundScopePopover');
+  await expect(pane).toHaveAttribute('data-preview','false');
+  await expect(page.locator('#beamContextPanel')).toBeHidden();
+  await page.locator('#outboundScopeClose').tap();
+  await expect(pane).toBeHidden();
+  await expect(page.locator('#outboundScopeInfo')).toBeFocused();
+ });
+});

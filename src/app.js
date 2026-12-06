@@ -44,7 +44,6 @@ import { createNoticeStrips } from './ui/notice-strip.js';
 import { MappingCore, returnChannelExact, returnChannelKey, returnChannelValues } from './import/mapping/profiles.js';
 import { createPrintSession } from './platform/print.js';
 import { createNavigation } from './app/navigation.js';
-import { attachMobileQuantities } from './features/returns/quantities.js';
 import { attachReturnIntake } from './features/returns/intake.js';
 import { attachPhysicalReturns } from './features/returns/physical-count.js';
 import { createIntakeStore } from './features/returns/intake-store.js';
@@ -523,18 +522,10 @@ const peeks=createReturnsPeeks({
  $,document,window,esc,tr,isEnglish:()=>language==='en',getState:()=>state,rawRows,
  asnStoreKey:id=>asnStoreKey(id),selectedWorkStoreKey:()=>selectedWorkStoreKey(),reconcileView,
  receiptDisplay:id=>receiptDisplay(id),activityCellState:(...args)=>activityCellState(...args),beamIcon,
- updateMobileQuantities:()=>updateMobileQuantities(),
 });
 function closeOrderInfo(restore){peeks.closeOrderInfo(restore);}
 function endQuestPeek(){peeks.endQuestPeek();}
 function drawSkuQuest(rows){peeks.drawSkuQuest(rows);}
-const updateMobileQuantities = attachMobileQuantities({
- element: $,
- hasReceipt: () => Boolean(state.receipt),
- getRows: peeks.rows,
- closeOverlays: () => { closeOrderInfo(); endQuestPeek(); },
- virtualList: peeks.virtualList,
-});
 window.addEventListener('beforeunload',e=>{if(dirty || !physicalReturns.readiness().mayReload){e.preventDefault();e.returnValue='';}});draw();
 
 let theme='light';try{const pref=localStorage.getItem('returns-app-theme');theme=pref==='dark'||pref==='light'?pref:(window.matchMedia?.('(prefers-color-scheme: dark)').matches?'dark':'light');}catch{}

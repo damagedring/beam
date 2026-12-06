@@ -123,15 +123,13 @@ function drawOrderWorkspace(){
  launcher.setAttribute('aria-haspopup','dialog');launcher.setAttribute('aria-controls','beamFolderReceiptDialog');
  launcher.removeAttribute('aria-expanded');
  const active=$('activeOrderSheet');active.dataset.orderPeek=getState().receipt;
- const info=$('activeOrderInfo');info.dataset.orderInfo=getState().receipt;info.disabled=!getState().receipt;
- info.setAttribute('aria-label',(receiptDisplay(getState().receipt)||getState().receipt||'')+' · '+(getLanguage()==='en'?'Order inspection info':'오더 검수 정보'));
  active.classList.toggle('is-order-active',!!getState().receipt);
  active.setAttribute('aria-label',(getLanguage()==='en'?'Selected order: ':'선택 오더: ')+(receiptDisplay(getState().receipt)||getState().receipt||'External order ID'));
  const rail=$('orderTabs');
  const tabs=ids.map(id=>{
   const label=esc(receiptDisplay(id)||id),selected=id===getState().receipt;
-  const button='<button type="button" class="order-tab-link inspection-sheet-tab" data-order-tab="'+esc(id)+'" title="'+label+'" aria-controls="orderInspectionPanel"'+
-   (selected?' aria-current="true"':getState().receiptLocked?' disabled':'')+'><span class="order-key">'+label+'</span>'+(selected?'<span class="sheet-progress-percent" aria-hidden="true"></span>'+inspectionCapsuleOverageMark:'')+completionMark(id)+'</button>';
+  const button='<button type="button" class="order-tab-link inspection-sheet-tab" data-order-tab="'+esc(id)+'" title="'+label+'"'+
+   (selected?' id="activeOrderInfo" aria-current="true" aria-expanded="false" aria-haspopup="dialog" aria-controls="orderInfoPopover" data-order-info="'+esc(id)+'" aria-label="'+label+' · '+(getLanguage()==='en'?'Order inspection info':'오더 검수 정보')+'"':' aria-controls="orderInspectionPanel"'+(getState().receiptLocked?' disabled':''))+'><span class="order-key">'+label+'</span>'+(selected?'<span class="sheet-progress-percent" aria-hidden="true"></span>'+inspectionCapsuleOverageMark+'<span class="scope-info-glyph" aria-hidden="true">ⓘ</span>':'')+completionMark(id)+'</button>';
   return selected?'<div class="return-active-sheet">'+button+'</div>':button;
  }).join('');
  if(rail.beamMarkup!==tabs){

@@ -230,3 +230,19 @@ header .header-availability #availabilityNote{position:absolute;width:1px;height
 .phone-order-lookup>summary{min-height:36px}.phone-order-lookup[open]>summary{margin-bottom:8px}.phone-order-lookup[hidden]{display:none}
 .phone-order-candidates{list-style:none;margin:12px 0;padding:0;max-height:420px;overflow:auto}.phone-order-candidates li{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.phone-order-candidates li>div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.phone-order-candidates strong{font-size:14px}.phone-order-candidates p{margin:5px 0}.phone-order-candidates span{font-variant-numeric:tabular-nums;font-size:12px}
 .phone-mapping-dialog{width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:20px;background:var(--surface-panel);color:var(--ink);border:1px solid var(--line);border-radius:8px}.phone-mapping-dialog textarea{min-height:120px}.phone-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.phone-actions button,.phone-order-lookup button{min-height:44px}@media(max-width:600px){.phone-mapping-dialog{padding:14px}.phone-actions button{flex:1 1 auto}.phone-order-lookup{padding:10px}}
+/* Counts and symbols, not row tint, convey the order's quantity state. */
+@media screen{
+ html[data-theme] :is(#orderInfoList,#questPeekList) .quest-item[data-phase]{
+  color:var(--beam-type,var(--ink));background:transparent;border-bottom:1px solid var(--beam-rule,var(--line));
+ }
+ html[data-theme] :is(#orderInfoList,#questPeekList) .quest-item .quest-product :is(strong,.product-name){
+  color:inherit;
+ }
+ :is(#orderInfoList,#questPeekList) .quest-item .quest-symbol{
+  display:grid;place-items:center;color:var(--beam-muted,var(--muted));font:650 16px/1 var(--font-terminal);
+ }
+ :is(#orderInfoList,#questPeekList) .quest-item .quest-symbol svg{width:17px;height:17px}
+ html[data-theme] :is(#orderInfoList,#questPeekList) .quest-item[data-phase=complete] .quest-symbol{color:var(--complete-ink)}
+ html[data-theme] :is(#orderInfoList,#questPeekList) .quest-item[data-phase=excess] .quest-symbol{color:var(--excess-ink)}
+ html[data-theme] :is(#orderInfoList,#questPeekList) .quest-item .quest-count small{color:var(--beam-muted,var(--muted))}
+}
