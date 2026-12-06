@@ -132,3 +132,5 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 - Inspection Results: use the shared frosted surface next to Last Scanned at wide widths and as a selectable panel on phones. Only the product list scrolls inside Results; its workflow actions remain outside that viewport. Signed discrepancies omit duplicate labels, while unknown and held outcomes remain visible. Blind returns show physical counts and can export the selected completed waybill; B2C intake retains its automatic completion.
 
 - Last Scanned gives the product title a taller block while retaining its existing count band. SKU and barcode reuse the shared identifier badge in the folder and both inspection ledgers.
+
+- Inspection spacing: shared panel and row units align text and controls across recent scans and Results. Last Scanned displays bare identifier values, with field names retained in tooltips. Unidentified/review rows use the warning tone across the whole row, including hover, separately from red excess.

@@ -36,6 +36,7 @@ test.describe('inspection context on touch', () => {
   await page.screenshot({path:info.outputPath('comparison-ledger.png')});
   const filter=result.locator('#filter'), summary=result.locator(':scope > summary');
   await expect(filter).toBeInViewport();
+  await expect(filter).toHaveCSS('border-radius','999px');
   const [headRect,filterRect]=await Promise.all([summary.boundingBox(),filter.boundingBox()]);
   expect(Math.abs(headRect.y+headRect.height/2-filterRect.y-filterRect.height/2)).toBeLessThan(6);
   await filter.selectOption('ok');
@@ -162,6 +163,10 @@ for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
     await expect(logo).toHaveCSS('border-radius','0px');
     await expect(logo).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
    }
+   await expect(folder.locator('#lastScannedSku')).toHaveText('ITEM-0');
+   await expect(folder.locator('#lastScannedBarcode')).toHaveText(raw[0].barcode);
+   await expect(folder.locator('#lastScannedSku')).toHaveAttribute('title','SKU: ITEM-0');
+   await expect(page.locator('#activityExpand')).toHaveCSS('border-radius','999px');
    const card=page.locator('#beamTerminal .inspection-results-card');
    const list=card.locator('.inspection-results-scroll'), finish=card.locator('#confirmInspection'),share=card.locator('#asnShare');
    if(viewport.width<700)await page.locator('#beamTerminal .inspection-results-tabs').getByRole('button',{name:'Results'}).click();

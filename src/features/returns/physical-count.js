@@ -1,3 +1,4 @@
+import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { updateInspectionContext } from '../../app/inspection-context.js';
 import { paintScanIdentity } from '../../components/product-identity/view.js';
 import { attachMobileCamera, watchScanDock } from '../../platform/camera-scan.js';
@@ -412,6 +413,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const code=value.trim();
     if(!code || code.length>input.maxLength) return false;
     input.value = '';
+    if (isInnerBoxCommand(code)) return false;
     if (physicalWaybill(code) === active.waybill) { notice(l('반송장이 아닌 제품을 스캔해 주세요.', 'Scan the product, not the waybill.')); return false; }
     audio.unlock();
     const product = physicalProduct(code, Engine.getIndex(getState().data));

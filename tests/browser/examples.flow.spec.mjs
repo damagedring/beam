@@ -704,8 +704,8 @@ test('blind Returns displays catalog identity for both Cry Later scan codes and 
     await enterScan(scan,value);
     await expect(page.locator('#physicalLastBrand')).toHaveText(brand);
     await expect(page.locator('#physicalLastProduct')).toContainText(name);
-    await expect(page.locator('#physicalLastSku')).toHaveText('SKU · '+sku);
-    await expect(page.locator('#physicalLastBarcode')).toHaveText('상품 바코드 · '+barcode);
+    await expect(page.locator('#physicalLastSku')).toHaveText(sku);
+    await expect(page.locator('#physicalLastBarcode')).toHaveText(barcode);
   }
   await page.screenshot({path:info.outputPath('blind-cry-later-last-scanned.png')});
   await enterScan(scan,'CLB1101');

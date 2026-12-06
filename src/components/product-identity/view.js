@@ -18,6 +18,12 @@ export function paintScanIdentity({name,badge,sku,barcode}, item, {barcodeLabel,
  badge.hidden=!label.brand;
  badge.textContent=label.brand;
  name.textContent=item ? label.name||fallback : '';
- sku.textContent=item ? 'SKU · '+(item.sku||'—') : '';
- barcode.textContent=item ? barcodeLabel+' · '+(item.barcode||'—') : '';
+ paintScanCodes({sku,barcode},item,barcodeLabel);
+}
+
+export function paintScanCodes({sku,barcode},item,barcodeLabel='Barcode'){
+ for(const [node,label,value] of [[sku,'SKU',item?.sku],[barcode,barcodeLabel,item?.barcode]]){
+  node.textContent=value||'';
+  if(value)node.title=label+': '+value;else node.removeAttribute('title');
+ }
 }

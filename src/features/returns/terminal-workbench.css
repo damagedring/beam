@@ -24,7 +24,7 @@
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(#scanActivitySection,#results){border:0!important;border-radius:var(--ledger-panel-radius,0)!important;color:inherit;margin:0;min-width:0;padding:0}
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(#scanActivitySection .scan-activity-head,#results>summary){
   color:var(--term-ink)!important;background:var(--ledger-heading-fill,var(--term-head))!important;border-bottom:1px solid var(--term-edge)!important;
-  margin:0!important;padding:0 var(--ledger-heading-end,9px) 0 9px!important;max-width:none;min-height:var(--ledger-heading-height,31px)!important;box-sizing:border-box;line-height:1.2;font:650 12px/1.3 var(--font-terminal)
+  margin:0!important;padding:0 var(--ledger-heading-end,9px) 0 var(--ledger-heading-start,9px)!important;max-width:none;min-height:var(--ledger-heading-height,31px)!important;box-sizing:border-box;line-height:1.2;font:650 12px/1.3 var(--font-terminal)
  }
  #beamTerminal .inspection-workbench :is(#scanActivityTitle,#results>summary)::before{color:var(--term-dim);font-size:10px}
  #beamTerminal .inspection-workbench :is(.tablebar,#scanActivityViewport,.tablewrap){border-radius:0;background:var(--term-bg)!important}
@@ -63,7 +63,7 @@
  html[data-theme] body #sheetWorkspace #beamTerminal #scanform :is(#scanbutton,#undo),
  html[data-theme] body #sheetWorkspace #beamTerminal .inspection-workbench :is(#activityMinimize,#activityExpand,#filter),
  html[data-theme] body #sheetWorkspace #beamTerminal .output-tools #reset{
-  border-radius:0!important;box-shadow:none;
+  border-radius:var(--ledger-control-radius,0)!important;box-shadow:none;
  }
  html[data-theme] body #sheetWorkspace #beamTerminal #scanform :is(#scanbutton,#undo){min-height:44px;height:44px}
 
@@ -73,7 +73,7 @@
 }
 @layer beam-control-geometry{
  @media screen{
-  #beamTerminal :is(#activityMinimize,#activityExpand,#reset,.count-exceptions button){border-radius:5px!important}
+  #beamTerminal :is(#activityMinimize,#activityExpand,#reset,.count-exceptions button){border-radius:var(--ledger-control-radius,5px)!important}
   #beamTerminal #scanform :is(#scanbutton,#undo){border-radius:var(--beam-radius-pill)!important}
   #beamTerminal #undo{--beam-icon-size:44px}
  }
@@ -202,7 +202,7 @@
 /* Keep warning artwork as prominent as the ledger's large O, without taller rows. */
 @media screen{
  html[data-theme] :is(#scanActivitySection,#cartonHistory) .compact-activity td.sheet-status:is([data-cell-state=excess],:has(>.status-warning)){
-  padding-block:0!important;text-align:center;vertical-align:middle;line-height:0;
+  padding:0!important;text-align:center;vertical-align:middle;line-height:0;
  }
  html[data-theme] .activity-sheet td.sheet-status>.status-warning{
   display:inline-grid!important;place-items:center;padding:0!important;margin:0!important;min-width:0!important;

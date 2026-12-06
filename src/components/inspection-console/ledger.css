@@ -1,11 +1,24 @@
 /* Ledger highlights belong to the row. Excess stays red in every pointer state. */
 @layer beam-console {
  @media screen and (forced-colors:none) {
-  .inspection-ledger-deck :is(.inspection-recent-ledger,.comparison-ledger) tbody tr:hover:not(:has(>[data-cell-state=excess]))>td{
-   background:var(--term-select)!important;box-shadow:none!important;
+  .inspection-ledger-deck :is(.inspection-recent-ledger,.comparison-ledger) tbody tr:hover>td{
+   background:var(--ledger-row-signal,var(--term-select))!important;box-shadow:none!important;
   }
-  :is(#scanActivitySection,#cartonHistory) .compact-activity tr:has(>[data-cell-state=excess])>td{background:var(--inspection-input-error-fill)!important;color:white!important;box-shadow:none!important}
-  :is(#scanActivitySection,#cartonHistory) .compact-activity tr:has(>[data-cell-state=excess]) :is(.secondary-code,small,.status-symbol,.excess-move-trigger){color:inherit!important}
+  .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state=excess]){
+   --ledger-row-signal:var(--inspection-input-error-fill);--ledger-row-ink:white;
+  }
+  .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state=unknown],>[data-cell-state=review]){
+   --ledger-row-signal:var(--warning-bg);--ledger-row-ink:var(--warning-ink);--ledger-warning-symbol-fill:transparent;
+  }
+  .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review]))>td{
+   background:var(--ledger-row-signal)!important;color:var(--ledger-row-ink)!important;box-shadow:none!important;
+  }
+  .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])) :is(.secondary-code,small,.status-symbol,.excess-move-trigger){
+   color:inherit!important
+  }
+  .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])) :is(.status-symbol,.excess-move-trigger){
+   background:none;box-shadow:none;
+  }
  }
 }
 

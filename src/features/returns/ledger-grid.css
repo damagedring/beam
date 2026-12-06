@@ -144,7 +144,7 @@
  #scanActivitySection .compact-activity .sheet-qty b{font:inherit}
  #scanActivitySection .compact-activity .sheet-qty small{display:inline;margin-left:.3em;color:var(--tui-dim)}
  #scanActivitySection .compact-activity td.sheet-status{text-align:left;position:static}
- #scanActivitySection .compact-activity .status-symbol{display:inline-grid;place-items:center;padding:3px 5px;min-width:22px;border-radius:2px;font:600 11px/1.4 var(--font-ui);background:var(--warning-bg);color:var(--warning-ink)}
+ #scanActivitySection .compact-activity .status-symbol{display:inline-grid;place-items:center;padding:3px 5px;min-width:22px;border-radius:2px;font:600 11px/1.4 var(--font-ui);background:var(--ledger-warning-symbol-fill,var(--warning-bg));color:var(--warning-ink)}
  #scanActivitySection .compact-activity [data-cell-state="complete"] .status-symbol{background:var(--complete-bg);color:var(--complete-ink)}
  #scanActivitySection .compact-activity [data-cell-state="excess"] .status-symbol{background:var(--shortage-bg);color:var(--shortage-ink)}
  #scanActivitySection .compact-activity [data-cell-state="waiting"] .status-symbol{background:var(--tui-head);color:var(--tui-dim)}
@@ -186,7 +186,7 @@
  #scanActivitySection .compact-activity [data-cell-state="excess"] .status-symbol{background:var(--excess-bg);color:var(--excess-ink)}
  :root .activity-sheet tr[data-status="예정 외"] .sheet-status,
  :root #scanActivitySection .compact-activity tr[data-status="예정 외"] .status-symbol{
-  background:var(--warning-bg)!important;color:var(--warning-ink)!important;
+  background:var(--ledger-warning-symbol-fill,var(--warning-bg))!important;color:var(--warning-ink)!important;
  }
  #lastScannedBar[data-phase="progress"]{accent-color:var(--lemon-edge)}
  #lastScannedBar[data-phase="progress"]::-webkit-progress-value{background:var(--lemon-edge)}
@@ -270,10 +270,10 @@
  html[data-theme] #lastScannedBar::-webkit-progress-value{background:var(--beam-selection)!important}
  html[data-theme] #lastScannedBar::-moz-progress-bar{background:var(--beam-selection)!important}
  html[data-theme] :is(#scanActivitySection .compact-activity,.activity-sheet) tr[data-status="예정 외"] :is(.status-symbol,.sheet-status){
-  background:var(--lemon-alert)!important;color:var(--alert-ink)!important;
+  background:var(--ledger-warning-symbol-fill,var(--lemon-alert))!important;color:var(--alert-ink)!important;
  }
  html[data-theme] #sheetWorkspace .inspection-action-row #outsideDetails:has(#unregistered:not(.quiet)){
-  background:var(--lemon-alert)!important;color:var(--alert-ink)!important;
+  background:var(--ledger-warning-symbol-fill,var(--lemon-alert))!important;color:var(--alert-ink)!important;
  }
  html[data-theme] #sheetWorkspace .return-waybill-row .count-exceptions
  :is(#missingDetails:has(#missing:not(.quiet)),#excessDetails:has(#excess:not(.quiet)),#outsideDetails:has(#unregistered:not(.quiet)))

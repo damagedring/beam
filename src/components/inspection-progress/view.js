@@ -26,9 +26,14 @@ export function attachProgressMarkers(doc,isEnglish,icon,{track,markers:markerId
   for(let i=start;i<next;i++){
    const e=items[i],li=make('li'),dt=new Date(e.at),valid=Number.isFinite(dt.getTime());
    const clock=valid?new Intl.DateTimeFormat(isEnglish()?'en-GB':'ko-KR',{dateStyle:'short',timeStyle:'medium',hour12:false}).format(dt):'—';
-   li.append(make('strong',say(e.position+'번째 스캔 · '+clock,'Scan '+e.position+' · '+clock)));
+   const stamp=make('span',say(e.position+'번째 스캔 · '+clock,'Scan '+e.position+' · '+clock));
+   stamp.className='overage-scan-stamp';li.append(stamp);
    const product=scannedProductLabel(e.name,e.brand);
-   li.append(make('span',[product.name,e.code].filter(Boolean).join(' · ')));
+   const title=make('strong',product.name||e.code||say('상품 정보 없음','Product information unavailable'));
+   title.className='overage-product-name';li.append(title);
+   if(e.code&&e.code!==title.textContent){
+    const code=make('span',e.code);code.className='overage-product-code inspection-product-code';li.append(code);
+   }
    li.append(make('b',say('초과 +'+e.delta+' EA · 실물 '+e.actual+' / 예정 '+e.expected,'Excess +'+e.delta+' EA · counted '+e.actual+' / expected '+e.expected)));
    fragment.append(li);
   }

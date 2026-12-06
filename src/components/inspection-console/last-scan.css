@@ -24,12 +24,12 @@
   clip-path:path("M0 13 Q0 0 13 0 H116 Q123 0 129 6 L144 20 Q149 24 156 24 H159 V28 H0 Z");
  }
  html[data-theme] .inspection-console .scan-folder .last-scanned-heading{
-  display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin:0 0 6px;min-height:15px;
+  display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin:0 0 var(--inspection-u,4px);min-height:15px;
  }
  html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder .last-scanned-label{
   position:absolute;inset:5px auto auto 12px;color:var(--scan-folder-meta);font:630 12px/1.25 var(--font-ui);
  }
- html[data-theme] .inspection-console .scan-folder .scan-product-identity{color:inherit;min-width:0;overflow-wrap:anywhere;box-sizing:border-box;min-block-size:clamp(36px,3.6vw,49px);padding-block:6px 8px;align-content:center}
+ html[data-theme] .inspection-console .scan-folder .scan-product-identity{color:inherit;min-width:0;overflow-wrap:anywhere;box-sizing:border-box;min-block-size:clamp(36px,3.6vw,49px);padding-block:calc(var(--inspection-u,4px) * 2);align-content:center}
  html[data-theme] .inspection-console .scan-folder :is(#lastScannedName,#physicalLastProduct,#cartonLast){
   font:670 clamp(17px,2vw,23px)/1.17 var(--font-ui);font-family:var(--font-ui)!important;letter-spacing:-.035em;color:inherit;
  }
@@ -50,12 +50,12 @@
  }
  html[data-theme] .inspection-console .scan-folder :is(.last-scanned-codes,.carton-last-code){
   --inspection-code-fill:var(--scan-folder-text);--inspection-code-ink:var(--scan-folder-paper);
-  display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-block:4px 7px;
+  display:flex;flex-wrap:wrap;align-items:center;gap:var(--inspection-u,4px);margin-block:var(--inspection-u,4px) calc(var(--inspection-u,4px) * 2);
  }
  html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder :is(.scan-folder-sku,.scan-folder-barcode):not(:empty){
   color:var(--inspection-code-ink);
  }
- .scan-folder :is(.scan-folder-sku,.scan-folder-barcode):empty,.scan-folder #cartonLastCodeSeparator{display:none}
+ .scan-folder :is(.scan-folder-sku,.scan-folder-barcode):empty{display:none}
  .scan-folder .last-scanned-progress-group:is([data-phase=progress],[data-phase=shortage]){--scan-folder-band:var(--status-short)}
  .scan-folder .last-scanned-progress-group:is([data-phase=complete],[data-phase=matched],[data-phase=accepted]){--scan-folder-band:color-mix(in srgb,var(--status-match) 46%,white)}
  .scan-folder .last-scanned-progress-group[data-phase=excess]{--scan-folder-band:color-mix(in srgb,var(--status-over) 40%,white);--scan-folder-band-ink:rgb(131 21 33)}

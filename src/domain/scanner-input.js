@@ -22,6 +22,8 @@ export function createScannerBurst({ minimum = 6, maximum = 128, interval = 45, 
 }
 
 
+export const isInnerBoxCommand=value=>value==='['||value===']';
+
 // SKU alphabets vary by source: a shape hint never decides catalog membership.
 export function inspectScanShape(code, maxLength) {
  const value=String(code??'').trim();

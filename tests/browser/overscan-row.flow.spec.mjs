@@ -28,6 +28,10 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   await expect(page.locator('#outboundScopePopover')).toBeHidden();
   await marker.press('Escape');
  }
+ const beforeBoxCommand=await ledger.locator('.sheet-row').count();
+ for(const marker of ['[',']'])await enterScan(scan,marker);
+ await expect(scan).toHaveValue('');
+ await expect(ledger.locator('.sheet-row')).toHaveCount(beforeBoxCommand);
  await enterScan(scan,'OUTSIDE-42');
  for(const theme of ['light','dark']){
   if(theme==='dark')await page.locator('#theme').click();
@@ -42,17 +46,27 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   expect(Math.abs(box.x+box.width/2-icon.x-icon.width/2)).toBeLessThan(2);
   expect(Math.abs(box.y+box.height/2-icon.y-icon.height/2)).toBeLessThan(2);
   await expect(normal.first().locator('td').first()).not.toHaveCSS('background-color',red);
-  await normal.first().locator('td').first().hover();
+  await normal.first().locator('td:visible').first().hover();
   const hovered=await normal.first().locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor));
   expect(new Set(hovered).size).toBe(1);
   await expect(normal.first().locator('.status-symbol')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  await excess.first().locator('td').first().hover();
+  await excess.first().locator('td:visible').first().hover();
   expect(await excess.first().locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor))).toEqual(Array(5).fill(red));
-  await expect(ledger.locator('[data-cell-state=unknown]')).not.toHaveCSS('background-color',red);
+  const warning=ledger.locator('tr:has([data-cell-state=unknown])'),cells=warning.locator('td:visible');
+  const paints=()=>cells.evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).backgroundColor));
+  const idle=await paints();
+  expect(new Set(idle).size).toBe(1);
+  expect(idle[0]).not.toBe(red);
+  await cells.first().hover();
+  expect(await paints()).toEqual(idle);
+  await expect(warning.locator('.status-warning')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
  }
  await marker.focus();
  await expect(detail).toBeVisible();
  await expect(detail).toContainText('초과 +1 EA');
+ await expect(detail.locator('.overage-product-name')).toHaveText('Field jacket');
+ await expect(detail.locator('.overage-product-name')).toHaveCSS('font-size','14px');
+ await expect(detail.locator('.overage-product-code')).toHaveText(returns?'SKU-A':'SKU-1');
  await marker.press('Escape');
  await expect(detail).toBeHidden();
  for(let i=0;i<2;i++)await page.locator(returns?'#undo':'#cartonUndo').click();

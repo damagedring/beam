@@ -1,3 +1,4 @@
+import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { updateInspectionContext } from '../../app/inspection-context.js';
 import { paintInspectionCapsule } from '../../components/inspection-progress/view.js';
 import { intakeWaybill, makeIntakeCatalog, makeIntakePlan } from './intake-model.js';
@@ -128,6 +129,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     if (!current() || composing) return;
     const value = field.value.trim();
     if (!value) return;
+    if (isInnerBoxCommand(value)) { field.value = ''; return; }
     if (busy) { field.value = ''; status = 'busy'; render(); return; }
     const previous = active; update(b2c);
     if (previous && !active) return;

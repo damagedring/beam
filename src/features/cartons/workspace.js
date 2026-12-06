@@ -8,12 +8,12 @@ import { applyOutboundDemand, readOutboundDemand } from './reference.js';
 import { createCartonCompletionController } from './completion-controller.js';
 import { savedInventoryMethod } from '../../platform/inspection-completion-record.js';
 import { attachProgressMarkers, coverageReadout, paintInspectionCapsule } from '../../components/inspection-progress/view.js';
-import { createScannerBurst, inspectScanShape } from '../../domain/scanner-input.js';
+import { createScannerBurst, inspectScanShape,isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { inspectionCoverage } from '../../domain/reconcile.js';
 import { createCartonWork } from './model.js';
 import { createOutboundDrafts, draftCarton, matchingDraftCarton } from './drafts.js';
 import { createOutboundReceipts } from './outbound-receipts.js';
-import { productIdentityMarkup } from '../../components/product-identity/view.js';
+import { paintScanCodes, productIdentityMarkup } from '../../components/product-identity/view.js';
 import { compareProductNames, scannedProductLabel } from '../../domain/product-identity.js';
 import { catalogCasePacks, codeKey, inventoryCandidates, matchCartonScan, cartonCaseOptions, cartonCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
 
@@ -428,8 +428,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   readout.hidden=!last;readout.dataset.result=last?.result||'';
   badge.hidden=!item.brand;badge.textContent=item.brand;
   $('cartonLast').textContent=last?(item.name||last.value):'';
-  $('cartonLastBarcode').textContent=last?.barcode||'';$('cartonLastSku').textContent=last?.sku||'';
-  $('cartonLastCodeSeparator').hidden=!(last?.barcode&&last?.sku);
+  paintScanCodes({sku:$('cartonLastSku'),barcode:$('cartonLastBarcode')},last,l('상품 바코드','Barcode'));
   const location=$('cartonLastLocation');
   location.hidden=!last||locationMode()!==true;
   if(!location.hidden){
@@ -595,8 +594,9 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    warn(l('바코드 또는 SKU 형식을 확인해 주세요.','Check the barcode or SKU format.'));return;
   }
   if(!code)return;
+  if(isInnerBoxCommand(code)&&mode!=='outbound'){field.value='';return;}
   if(pendingCase){warn(l('최근 입력에서 대기 중인 스캔의 수량을 먼저 입력하세요.','Enter the pending scan quantity in Recent inputs first.'));return;}
-  if(mode==='outbound'&&(code==='['||code===']')){
+  if(isInnerBoxCommand(code)){
    flashScanFormat(field,false);
    $('cartonScan').value='';
    if(scanUnit!=='each'){warn(l('작은 박스는 낱개 모드에서 열고 닫아요.','Open or close inner boxes in Each mode.'));return;}

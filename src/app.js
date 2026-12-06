@@ -1,3 +1,4 @@
+import { isInnerBoxCommand } from './domain/scanner-input.js';
 import { updateInspectionContext } from './app/inspection-context.js';
 import { attachMobileCamera } from './platform/camera-scan.js';
 import { checkedWorkJSONSize as checkWorkJSONSize } from './features/returns/work-size.js';
@@ -430,7 +431,7 @@ const returnsScan = createReturnsScanCommands({
   },
  },
 });
-$('scanform').onsubmit=e=>{e.preventDefault();const barcode=$('barcode').value.trim();if(!barcode)return;if(returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'})){$('barcode').value='';focusBeamInput('barcode');}};
+$('scanform').onsubmit=e=>{e.preventDefault();const barcode=$('barcode').value.trim();if(!barcode)return;if(isInnerBoxCommand(barcode)||returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'})){$('barcode').value='';focusBeamInput('barcode');}};
 $('undo').onclick=()=>undoSheetEvent();
 $('reset').onclick=()=>{if(uiConfirm(`ASN ${state.receipt}의 스캔 기록만 초기화할까요? 저장된 작업파일은 바뀌지 않습니다.`)){returnsScan.reset();setUI('feedback','이 ASN의 스캔 기록을 초기화했습니다.',false,true);focusBeamInput('barcode');}};
 $('filter').onchange=draw;$('results').ontoggle=draw;
