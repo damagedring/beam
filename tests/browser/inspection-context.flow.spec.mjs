@@ -5,14 +5,14 @@ test.describe('inspection context on touch', () => {
  test.use({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
  test('shows the store and order scope before opening the detail and swipes live order comparisons', async ({beam:page},info)=>{
   await returnsInspection(page);
-  const nav=page.locator('#beamContextToggle'), context=page.locator('#beamContextPanel');
+  await expect(page.locator('#beamContextToggle')).toBeHidden();
   await expect(page.locator('#beamWorkName')).toBeVisible();
-  await expect(page.locator('.inspection-party-pair #orderTabs [aria-current=true]')).toBeVisible();
-  await nav.tap();
-  await expect(context).toContainText('오더 전체 검수');
-  await nav.press('Escape');
-  await expect(context).toBeHidden();
-  await expect(nav).toBeFocused();
+  const scope=page.locator('.inspection-party-pair #orderTabs [aria-current=true]');
+  await expect(scope).toBeVisible();
+  await scope.tap();
+  await expect(page.locator('#orderInfoPopover')).toBeVisible();
+  await page.locator('#orderInfoClose').tap();
+  await expect(scope).toBeFocused();
   await enterScan(page.locator('#barcode'),'0012345678901');
   const deck=page.locator('#beamTerminal .inspection-ledger-deck');
   const recent=deck.locator('#scanActivitySection'), result=deck.locator('#results');
@@ -223,6 +223,29 @@ for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
    await page.keyboard.press('Escape');
    await expect(share).toBeFocused();
    await page.screenshot({path:info.outputPath('results-'+viewport.width+'.png')});
+  });
+ });
+}
+
+for(const width of [390,1440]){
+ test.describe('Returns sticky navigation at '+width,()=>{
+  test.use({viewport:{width,height:480},hasTouch:width===390,isMobile:width===390});
+  test('keeps back, settings and scan in reach without a duplicate details button',async({beam:page},info)=>{
+   await returnsInspection(page);
+   const header=page.locator('body>header'), back=header.locator('#beamBack'), tools=header.locator('#fileMenuButton');
+   const field=page.locator('#barcode');
+   await expect(header.locator('#beamContextToggle')).toBeHidden();
+   for(let n=0;n<5;n++)await enterScan(field,'0012345678901');
+   await expect(header).toHaveCSS('position','sticky');
+   await page.evaluate(()=>window.scrollTo({top:document.scrollingElement.scrollHeight,behavior:'instant'}));
+   expect(await page.evaluate(()=>window.scrollY)).toBeGreaterThan(15);
+   const [bar,scan]=await Promise.all([header.boundingBox(),field.boundingBox()]);
+   expect(Math.abs(bar.y)).toBeLessThanOrEqual(1);
+   expect(bar.y+bar.height).toBeLessThan(scan.y);
+   await expect(back).toBeInViewport({ratio:1});
+   await expect(tools).toBeInViewport({ratio:1});
+   await expect(field).toBeInViewport({ratio:1});
+   await page.screenshot({path:info.outputPath('sticky-returns-'+width+'.png'),animations:'disabled'});
   });
  });
 }

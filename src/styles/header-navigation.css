@@ -109,3 +109,12 @@
   #beamWorkNav:has(#beamInspectionContext:not([hidden])){max-inline-size:calc(100vw - 18px);--beam-work-pad:9px;--beam-context-max:37vw;--beam-context-pad:9px}
  }
 }
+
+/* Keep inspection navigation reachable without adding a second bar to the layout. */
+@media screen {
+ html[data-theme] body:is([data-beam-view=inspection],[data-beam-view=physical])>header,
+ html[data-theme] body[data-beam-view=carton]:has(#cartonWorkspace[data-stage=inspection]:not([hidden]))>header,
+ html[data-theme] body[data-beam-view=search]:has(#returnIntake:not([hidden]))>header{
+  position:sticky;inset-block-start:0;z-index:32;
+ }
+}
