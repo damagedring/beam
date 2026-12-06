@@ -157,9 +157,11 @@ test('Returns shows possible mix-ups in the shared top notice area and keeps ind
  assert.doesNotMatch(html,/id="(?:otherAsnDetails|allocationNotice)"/);
  assert.match(html,/id="beamNoticeSlot">[\s\S]*?id="returnMixNotice"[^>]*data-tone="warning"[^>]*>\s*<p id="returnMixHint"/);
  assert.doesNotMatch(html,/id="returnExceptionStack">\s*<p id="returnMixHint"/);
+ assert.match(html,/<footer class="inspection-results-actions">\s*<div id="returnResultsProgress"[^>]*>\s*<strong id="asnCoverageQuantity"/);
+ assert.equal(html.match(/id="asnCoverageQuantity"/g).length,1);
  assert.match(rail,/\.beam-coverage \.beam-coverage-meter\{color:color-mix\(in srgb,var\(--status-info\) 78%,var\(--info-ink\)\)/);
  assert.doesNotMatch(rail,/#orderCoverage\[data-phase/);
- assert.match(rail,/\.beam-progress-markers button[\s\S]*?color:var\(--coral-edge\)/);
+ assert.match(rail,/\.beam-progress-markers button[\s\S]*?color:var\(--return-overage-ink,var\(--coral-edge\)\)/);
  assert.doesNotMatch(workspace,/#beamRawProgress,#asnProgressBar/);
 });
 
