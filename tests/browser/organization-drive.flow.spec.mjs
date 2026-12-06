@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {createOrganizationDriveRouter} from '../../server/organization-drive.mjs';
 import {digest, organizationDriveError} from '../../server/organization-drive-provider.mjs';
+import {beamContentPolicy} from '../../tools/browser-policy.mjs';
 import {chooseInventoryScope, chooseOutboundCarton, enterScan, openCartons} from './beam-fixture.mjs';
 import {binding, config, denied, event, organization, origin, profile, sibling, syntheticProvider, workerA, workerB} from '../fixtures/organization-drive.mjs';
 
@@ -444,4 +445,26 @@ test('eligible blind Finish publishes a pseudonymous recorded revision without R
     expect(actor.errors).toEqual([]);
     expect(actor.outside).toEqual([]);
   } finally {await actor.context.close();}
+});
+
+test('configured organization artifact has the controlled host policy', async ({request}) => {
+  test.skip(!enabled, 'Run after building the Shared Drive variant');
+  const response = await request.get('./');
+  expect(response.ok()).toBe(true);
+  expect(response.headers()).toMatchObject({
+    'content-type': 'text/html; charset=utf-8',
+    'content-security-policy': "frame-ancestors 'none'",
+    'x-frame-options': 'DENY',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+  });
+  const html = await response.text();
+  expect(html).toContain('<meta http-equiv="Content-Security-Policy" content="' + beamContentPolicy(true) + '">');
+  const fixture = syntheticProvider(profileDocument('Synthetic mapping'));
+  const router = createOrganizationDriveRouter({...config, ...fixture});
+  const unauthenticated = await router(new Request(origin + apiPrefix + 'session?organization=' + organization));
+  expect(unauthenticated.status).toBe(401);
+  expect(unauthenticated.headers.get('cache-control')).toBe('no-store');
+  const callback = await router(new Request(origin + apiPrefix + 'callback'));
+  expect(callback.headers.get('cache-control')).toBe('no-store');
 });

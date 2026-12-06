@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
+import { beamResponseHeaders } from '../server/http-response-policy.mjs';
 
 const types = new Map([['.html','text/html; charset=utf-8'],['.js','text/javascript; charset=utf-8'],['.css','text/css; charset=utf-8'],['.woff2','font/woff2'],['.txt','text/plain; charset=utf-8'],['.webp','image/webp'],['.svg','image/svg+xml'],['.png','image/png'],['.webmanifest','application/manifest+json; charset=utf-8']]);
 const base = new URL('../dist/', import.meta.url);
@@ -21,7 +22,7 @@ createServer(async (request, response) => {
   }
   try {
     const data = await readFile(new URL(relative, base));
-    response.writeHead(200, { 'content-type': contentType, 'x-content-type-options': 'nosniff' });
+    response.writeHead(200, { ...beamResponseHeaders(contentType), 'Content-Type': contentType });
     response.end(request.method === 'GET' ? data : undefined);
   } catch {
     response.writeHead(404).end();

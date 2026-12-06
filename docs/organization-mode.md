@@ -4,7 +4,7 @@ Organization mode is opt-in and has its own runtime. The default Pages build rem
 
 ## Run the pilot
 
-1. Use Node 22.13 or newer (or Node 24 LTS). Build with `BEAM_ORGANIZATION_MODE=1 npm run build`. Use a single service instance with a persistent, private SQLite volume.
+1. Use a patched Node 24 LTS release. Build with `BEAM_ORGANIZATION_MODE=1 npm run build`. Use a single service instance with a persistent, private SQLite volume.
 2. Configure a Google OAuth **web client** for the organization host. Set its exact callback to `https://YOUR-BEAM-HOST/auth/google/callback`. Sign-in requests identity scopes (`openid email`), not Drive content, and the browser never receives Google credentials. Use your organization's approved Google users/audience.
 3. Set `BEAM_ORG_ORIGIN` to the exact HTTPS origin, `BEAM_ORG_DB_PATH` to the private SQLite file, and `BEAM_ORG_GOOGLE_CLIENT_ID` and `BEAM_ORG_GOOGLE_CLIENT_SECRET` in the server's private environment. Optionally set `PORT` (default 8787) and `BEAM_ORG_BIND` (default 127.0.0.1). Run `node organization-server/index.mjs` behind HTTPS at the same origin. Do not expose the port, secret, or SQLite files directly; back up the private volume. In-memory sign-in sessions expire after eight hours or on restart; organization records persist.
 4. Verify on the real host using synthetic inspections and approved pilot accounts before adding live operators. In particular, confirm an assigned worker can open the intended folder in Google, and a separate brand account without permission cannot open it.
@@ -29,14 +29,15 @@ OAuth client. The default Beam entry path is `/beam/` and the organization
 link adds `?organization=<approved-locator>`.
 
 The router takes the organization's confidential OAuth configuration and
-`resolveAssignment(locator, permissionId)`. Resolve the permission ID from the
+`resolveAssignment(locator, permissionId, {signal} = {})`. Resolve the permission ID from the
 actor's own Drive grant and return the approved organization and workspace IDs,
 name, and canonical profile target. Return the actor's worker target, the
 manager's explicit authorized stream targets, or both as applicable. Each
 target provides `driveId`, `folderId`, and `fileId`. Each worker stream also
 provides its worker's `account` (Drive permission ID) and display `label`.
 Return an empty manager stream list when an authorized manager has no assigned
-streams. Return no assignment for any unauthorized actor.
+streams. Return no assignment for any unauthorized actor. Honor the optional
+abort signal on pending assignment lookups.
 
 Use a single-profile JSON file validated by Beam's existing profile reader.
 Workers must have read access and no edit capability on that file. Grant
@@ -64,3 +65,48 @@ exact provider revision read by Beam and preserves the file and its scope.
 The client leaves unacknowledged entries in its existing IndexedDB outbox and
 resumes matching entries when Beam is open. The organization owns Drive
 history and OAuth sessions. The integration does not run background jobs.
+
+### Host and managed browser setup
+
+Use a dedicated, approved HTTPS origin for the app and organization API. Serve
+only trusted Beam assets and API routes there. Host previews, unrelated sites,
+user uploads and exporter code on other origins. Sibling paths on the same
+origin share browser storage. Moving the app to another origin leaves IndexedDB
+data on the original origin. Separate deployment work must verify recovery and
+transfer for profiles, work checkpoints, completions, pending deliveries, blind
+counts and work folders before switching users.
+
+Set these headers on Beam HTML responses at the organization's host or proxy.
+The controlled Node preview and hosted runtimes use the values in
+`server/http-response-policy.mjs`. Configure the same policy at the approved
+Shared Drive host.
+
+- `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`
+- `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`
+- `Permissions-Policy: camera=(self), microphone=(), geolocation=(), display-capture=(), payment=(), usb=()`
+
+Keep the artifact's early document CSP, use correct MIME types and preserve
+`Cache-Control: no-store` on organization API and OAuth callback responses.
+Terminate TLS with a certificate for the approved hostname and configure HSTS
+at that layer after verifying HTTPS coverage. Keep popup exporter and identity
+flows compatible with their opener requirements. Verify response headers,
+framing denial, camera and print behavior on the final host. The organization
+deployment administrator owns these checks. Public GitHub Pages response
+headers are controlled by GitHub Pages.
+
+Use an approved managed Chrome work profile or dedicated device. The browser
+administrator keeps Chrome and the OS current, approves extensions and uses
+Chrome's site access settings for extensions, including
+`ExtensionSettings` runtime host restrictions where applicable. A web page has
+limited visibility into browser extensions. Follow the approved URL and
+certificate identity on warehouse Wi-Fi. A hostile access point can still
+observe traffic metadata, and a VPN does not change extension privileges.
+Escalate certificate errors to the administrator. Trusted interception roots
+can decrypt otherwise valid HTTPS traffic.
+
+Workers open the approved organization URL, authenticate when needed, and
+inspect as usual. Revocation and expiration stop further publication once
+observed. An interrupted response can follow a completed remote write. Beam
+keeps the original pending event and confirms it by readback under matching
+current authorization. Organization and Drive permission changes remain
+independent checks, with the provider's revision guard at the point of commit.

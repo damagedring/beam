@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { validateModuleGraph, versionModule } from './module-graph.mjs';
 import { checkStyleReferences } from './style-metrics.mjs';
 import { copyBeamLicense } from './copy-license.mjs';
+import { applyBeamContentPolicy } from './browser-policy.mjs';
 import { installIconAssets } from './install-assets.mjs';
 import { assembleMarkup, consoleStyles, readStyleGroup, workspaceStyles } from './source-assets.mjs';
 
@@ -114,7 +115,8 @@ try {
   checkStyleReferences(new Map(styles.map((name, i) => [name, css[i].toString('utf8')])));
   const stylesheet = Buffer.concat(css.flatMap((data) => [data, Buffer.from('\n')]));
   const revision = createHash('sha256').update(stylesheet).digest('hex').slice(0, 12);
-  let markup = await assembleMarkup(readSource);
+  let markup = applyBeamContentPolicy(await assembleMarkup(readSource),
+    organizationDriveEnabled || organizationEnabled || driveSessionEnabled);
   const versionMarker = '<meta name="beam-version" content="">';
   if (!markup.includes(versionMarker) || !markup.includes('<title>Beam</title>')) throw Error('Missing Beam release markup');
   markup = markup.replace(versionMarker, `<meta name="beam-version" content="${version}">`)
@@ -126,28 +128,26 @@ try {
   if (organizationDriveEnabled) {
     const reference = '<div class="panel" id="dataPanel">';
     const launcher = 'id="beamOrganizationLauncher"';
-    if (!markup.includes(reference) || !markup.includes(launcher) || !markup.includes("connect-src 'none'")) {
+    if (!markup.includes(reference) || !markup.includes(launcher)) {
       throw Error('Missing Beam organization Drive build markers');
     }
     const organizationDriveMarkup = await readSource('fragments/organization-drive.html');
     markup = markup.replace(reference, () => organizationDriveMarkup.toString('utf8') + reference)
-      .replace("connect-src 'none'", "connect-src 'self'")
       .replace('<title>Beam '+releaseLabel+'</title>', '<title>Beam 0.15a</title>');
   }
   if (organizationEnabled) {
     const launcher = 'id="beamOrganizationLauncher"';
-    if (!markup.includes(launcher) || !markup.includes("connect-src 'none'")) throw Error('Missing Beam organization build markers');
+    if (!markup.includes(launcher)) throw Error('Missing Beam organization build markers');
     const organizationMarkup = await readSource('fragments/organization.html');
     markup = markup.replace(launcher, launcher + ' data-enabled="1" aria-haspopup="dialog" aria-controls="beamOrganizationDialog"')
-      .replace("connect-src 'none'", "connect-src 'self'")
       .replace('</body>', () => organizationMarkup.toString('utf8') + '</body>');
   }
   const driveExporter = process.env.BEAM_DRIVE_EXPORTER_ORIGIN ?? '';
   if(driveSessionEnabled){
     if(driveExporter||process.env.BEAM_DRIVE_AUTOSAVE==='1'||process.env.BEAM_ORGANIZATION_MODE==='1')throw Error('The Drive session preview is a separate hosted build');
     const marker='data-export-origin=""';
-    if(!markup.includes(marker)||!markup.includes("connect-src 'none'"))throw Error('Missing Drive session markers');
-    markup=markup.replace(marker,marker+' data-drive-session="1" data-autosave="1"').replace("connect-src 'none'","connect-src 'self'");
+    if(!markup.includes(marker))throw Error('Missing Drive session markers');
+    markup=markup.replace(marker,marker+' data-drive-session="1" data-autosave="1"');
   }
   if(process.env.BEAM_DRIVE_AUTOSAVE==='1'&&!driveExporter)throw Error('Auto-save requires the dedicated Google Drive exporter');
   if (driveExporter) {

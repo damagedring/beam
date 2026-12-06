@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
+import { beamContentPolicy } from '../tools/browser-policy.mjs';
 import { checkDependency, localModuleTarget, moduleReferences, versionModule } from '../tools/module-graph.mjs';
 
 const dist = new URL('../dist/',import.meta.url);
@@ -83,7 +84,10 @@ test('no runtime network submissions, private branding, or external resource lin
   const html=await read('index.html');
   const css=await read('app.css');
   const modules=await Promise.all(files.filter(name=>name.endsWith('.js')).map(read));
+  assert.ok(html.includes('<meta http-equiv="Content-Security-Policy" content="' + beamContentPolicy() + '">'));
   for(const policy of ["default-src 'none'","connect-src 'none'","form-action 'none'","script-src-attr 'none'","base-uri 'none'"])assert.ok(html.includes(policy));
+  assert.match(await read('app/organization-drive.js'), /organizationDriveAvailable = false/);
+  assert.match(await read('app/drive-session-client.js'), /driveSessionAvailable = false/);
   assert.match(html,/<script type="module" src="\.\/app\.js\?v=[a-f0-9]{12}"><\/script>/);
   assert.doesNotMatch(html,/\s(?:src|href)=["'](?:https?:)?\/\//i);
   assert.doesNotMatch(css,/@import\b|url\s*\(\s*["']?(?:https?:)?\/\//i);

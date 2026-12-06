@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createOrgAuth, normalizeOrganizationOrigin } from './auth.mjs';
 import { createOrganizationRouter } from './router.mjs';
 import { createOrganizationStore } from './store.mjs';
+import { beamResponseHeaders } from '../server/http-response-policy.mjs';
 
 const dist=fileURLToPath(new URL('../dist/',import.meta.url));
 const mime={
@@ -57,7 +58,8 @@ export async function serveOrganizations(environment=process.env){
    if(!file.startsWith(resolve(dist)+sep)||!Object.hasOwn(mime,extname(file))){res.writeHead(404).end();return;}
    const info=await stat(file).catch(()=>null);
    if(!info?.isFile()){res.writeHead(404).end();return;}
-   res.writeHead(200,{'Content-Type':mime[extname(file)],'Content-Length':info.size,'Cache-Control':'no-cache'});
+   const contentType=mime[extname(file)];
+   res.writeHead(200,{...beamResponseHeaders(contentType),'Content-Type':contentType,'Content-Length':info.size,'Cache-Control':'no-cache'});
    if(method==='HEAD')res.end();
    else createReadStream(file).on('error',()=>res.destroy()).pipe(res);
   }catch{if(!res.headersSent)res.writeHead(500);res.end();}
