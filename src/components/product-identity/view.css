@@ -24,7 +24,7 @@
 }
 @media screen and (forced-colors:none){
  .inspection-console .scan-folder .scan-brand-badge:not([hidden]){
-  background:white!important;color:rgb(23 23 23)!important;padding:2px 6px;
+  background:white!important;color:rgb(23 23 23)!important;padding:2px 6px;text-transform:none;letter-spacing:0;
  }
  html[data-theme=dark] .inspection-console .scan-folder .scan-brand-badge:not([hidden]){
   background:rgb(17 17 17)!important;color:white!important;

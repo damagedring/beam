@@ -44,7 +44,17 @@
  .beam-capsule-markers:not([hidden]){position:static;display:flex}
  #returnProgressMarkers{padding-inline-end:8px}
  html[data-theme] .beam-capsule-markers button{position:static;translate:none;min-inline-size:29px}
- .beam-capsule-note{position:fixed;inset:auto;inline-size:min(290px,calc(100vw - 24px));z-index:181}
+ .beam-capsule-note{position:fixed;inset:auto;inline-size:min(290px,calc(100vw - 24px));z-index:181;margin:0;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)
+ }
+ .beam-capsule-note::backdrop{
+  pointer-events:none;background:color-mix(in srgb,var(--beam-paper) 14%,transparent);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)
+ }
+ @media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  .beam-capsule-note,.beam-capsule-note::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .beam-capsule-note::backdrop{background:none}
+ }
  @media(forced-colors:active){.inspection-sheet-tabs .return-scope-progress{outline:1px solid Highlight;outline-offset:-1px}}
  #returnSheetRail #orderTabs{padding-block:4px}
  .sheet-progress-percent{font:700 12px/1.2 var(--font-terminal);white-space:nowrap}

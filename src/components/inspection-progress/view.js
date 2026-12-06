@@ -14,9 +14,13 @@ export function groupOverageMarkers(events,expected,width){
 export function attachProgressMarkers(doc,isEnglish,icon,{track,markers:markerId,note:noteId,capsule=false}){
  const rail=doc.getElementById(track),markers=doc.getElementById(markerId),note=doc.getElementById(noteId);
  const say=(ko,en)=>isEnglish()?en:ko,make=(tag,text)=>{const n=doc.createElement(tag);if(text)n.textContent=text;return n;};
+ const hasTopLayer=capsule&&typeof note.showPopover==='function';
+ if(hasTopLayer)note.setAttribute('popover','manual');
  let model=null,groups=[],active=null,pinned=false;
  function close(restoreFocus=false){
-  const previous=active;active=null;pinned=false;note.hidden=true;note.replaceChildren();
+  const previous=active;active=null;pinned=false;
+  if(hasTopLayer&&note.matches(':popover-open'))note.hidePopover();
+  note.hidden=true;note.replaceChildren();
   previous?.setAttribute('aria-expanded','false');
   if(restoreFocus&&previous?.isConnected)previous.focus({preventScroll:true});
  }
@@ -53,6 +57,7 @@ export function attachProgressMarkers(doc,isEnglish,icon,{track,markers:markerId
    note.append(next);
   }else if(cursor<items.length)note.append(make('small',say('눌러서 나머지 기록 보기','Click to see more scans')));
   note.style.setProperty('--overage-anchor',trigger.style.left);note.hidden=false;
+  if(hasTopLayer&&note.isConnected)note.showPopover();
   if(capsule){
    const rect=trigger.getBoundingClientRect(),view=doc.documentElement;
    note.style.left=Math.max(12,Math.min(rect.left,view.clientWidth-note.offsetWidth-12))+'px';

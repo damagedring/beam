@@ -172,7 +172,6 @@
  #cartonWorkspace[data-stage=inspection] #cartonLastItem:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:3px 10px}
  #cartonWorkspace[data-stage=inspection] #cartonLastItem :is(.carton-last-code,.carton-last-location,.last-scanned-heading){grid-column:1/-1}
  #cartonWorkspace[data-stage=inspection] #cartonLastQuantity{font-size:clamp(18px,1.6vw,23px)}
- #cartonWorkspace[data-stage=inspection] #cartonLastItem .last-scanned-label{font:600 .6875rem/1.3 var(--font-terminal)}
  #outboundOrderCoverage>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-block-size:38px;list-style:none;cursor:pointer;color:var(--term-dim);font:650 .75rem/1.3 var(--font-ui)}
  #outboundOrderCoverage>summary::-webkit-details-marker{display:none}
  #outboundOrderCoverage>summary::after{content:none}

@@ -134,3 +134,7 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 - Last Scanned gives the product title a taller block while retaining its existing count band. SKU and barcode reuse the shared identifier badge in the folder and both inspection ledgers.
 
 - Inspection spacing: shared panel and row units align text and controls across recent scans and Results. Last Scanned displays bare identifier values, with field names retained in tooltips. Unidentified/review rows use the warning tone across the whole row, including hover, separately from red excess.
+
+- The ASN inspection shell does not reserve room for an empty order-controls strip and has no outer drop shadow. The rounded ledger headers keep their existing contours with additional side clearance.
+- Last Scanned aligns the folder label, brand, product title and counts to one inset. The title and brand read as one group below the tab; the separate count band keeps its existing height and signal colors.
+- Excess scan details appear over a blurred canvas, without intercepting the rest of the workspace or changing hover, keyboard, or tap activation.

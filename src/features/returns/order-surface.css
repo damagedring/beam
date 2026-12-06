@@ -3,10 +3,16 @@
  html[data-theme] #sheetWorkspace #inspectionOrderSurface{
   --order-inset:clamp(12px,2.2vw,27px);
   position:relative;isolation:isolate;min-width:0;
-  margin-inline:clamp(8px,1.8vw,24px);color:var(--beam-type);
+  margin-inline:clamp(8px,1.8vw,24px);color:var(--beam-type);box-shadow:none;
  }
  html[data-theme] #sheetWorkspace #inspectionOrderSurface #orderWorkspace{
   position:relative;z-index:2;padding:8px var(--order-inset) 0;border:0;background:none;
+ }
+ /* The live metadata stays available; reserve space only for actionable content. */
+ html[data-theme] #sheetWorkspace #inspectionOrderSurface #orderWorkspace:not(:has(
+  #newreceipt:not([hidden]),#selectedExternalKey:not([hidden]):not(:empty)
+ )){
+  block-size:0;padding-block:0;overflow:clip;
  }
  html[data-theme] #sheetWorkspace #inspectionOrderSurface #orderWorkspace .order-workspace-top{
   display:grid;grid-template-columns:minmax(0,1fr);gap:5px;overflow:visible;

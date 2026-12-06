@@ -118,7 +118,7 @@
   --console-cast:#2c3e321c;
   --console-inset:#ffffff9c;
   background:var(--console-blend);border:0;border-radius:12px;
-  box-shadow:inset 0 1px 0 var(--console-inset),0 9px 27px var(--console-cast);
+  box-shadow:inset 0 1px 0 var(--console-inset);
  }
  html[data-theme=dark] #sheetWorkspace #beamTerminal{
   --term-bg:#262726;

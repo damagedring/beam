@@ -1,6 +1,6 @@
 /* A Results surface owns the list viewport, not the workflow actions it contains. */
 @media screen {
- .inspection-console{--inspection-u:4px;--inspection-row-inset:calc(var(--inspection-u) * 4);--inspection-controls-gap:calc(var(--inspection-u) * 2)}
+ .inspection-console{--inspection-u:4px;--inspection-row-inset:calc(var(--inspection-u) * 4);--inspection-controls-gap:calc(var(--inspection-u) * 2);--inspection-heading-inset:calc(var(--inspection-row-inset) + var(--inspection-u))}
  .inspection-results-workspace,.inspection-intake-results{
   --results-glass:color-mix(in srgb,var(--beam-paper) 72%,transparent);
   --results-ink:var(--beam-type);--results-muted:var(--beam-muted);
@@ -8,7 +8,7 @@
   --results-control:color-mix(in srgb,var(--results-ink) 9%,transparent);
  }
  html[data-theme] .inspection-results-workspace .inspection-ledger-deck:has(>.inspection-results-card){
-  --inspection-glass-fill:var(--results-glass);--ledger-panel-radius:24px;
+  --inspection-glass-fill:var(--results-glass);--ledger-panel-radius:24px;--ledger-heading-start:var(--inspection-heading-inset);
   --ledger-heading-fill:transparent;--ledger-control-fill:var(--results-control);
   gap:calc(var(--inspection-u) * 3);
  }
@@ -20,7 +20,7 @@
   --term-bg:transparent;--term-ink:var(--results-ink);--term-dim:var(--results-muted);
   --term-head:transparent;--term-rule:var(--results-rule);--term-edge:var(--results-rule);
   --console-sticky-head:var(--beam-paper);--ledger-list-min:0px;
-  --ledger-heading-height:64px;--ledger-heading-end:112px;
+  --ledger-heading-height:64px;--ledger-heading-end:var(--inspection-heading-inset);
   --ledger-comparison-status-fill:transparent;
   box-shadow:0 22px 46px -25px var(--console-cast);
  }
@@ -200,8 +200,7 @@
   margin-inline:var(--results-inset);width:auto;
  }
  html[data-theme] :is(#beamTerminal,#cartonInspection) .inspection-results-card .inspection-results-body>summary{
-  padding-inline-start:var(--results-inset);
-  padding-inline-end:var(--results-inset);
+  padding-inline:var(--inspection-heading-inset);
  }
  .inspection-results-card .inspection-results-scroll>table{border-collapse:collapse}
  .inspection-results-card .comparison-ledger tr[data-results-delta]>td:last-child{border-block-end:1px solid var(--results-rule)}
@@ -226,11 +225,8 @@
  .inspection-results-workspace :is(.inspection-recent-ledger,.comparison-ledger) :is(td,th):nth-child(2){text-align:start}
  .inspection-results-workspace .inspection-recent-ledger{margin-inline:var(--inspection-row-inset);width:auto}
  .inspection-results-workspace .inspection-recent-ledger>table{width:100%;min-width:0}
- html[data-theme] #beamTerminal .inspection-workbench #scanActivitySection .scan-activity-head{
-  --ledger-heading-start:var(--inspection-row-inset);
- }
  html[data-theme] #cartonInspection .carton-history>summary,
- html[data-theme] #physicalActive .physical-workbench>details>summary{padding-inline:var(--inspection-row-inset)}
+ html[data-theme] #physicalActive .physical-workbench>details>summary{padding-inline:var(--inspection-heading-inset)}
  html[data-theme] #beamTerminal .inspection-results-card #results>.inspection-ledger-filter #filter{
   border-radius:var(--beam-radius-pill);min-height:32px;font:620 12px/1.25 var(--font-ui);padding-inline:10px;
  }

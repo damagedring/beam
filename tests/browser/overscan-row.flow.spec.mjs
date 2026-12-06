@@ -64,6 +64,8 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
  await marker.focus();
  await expect(detail).toBeVisible();
  await expect(detail).toContainText('초과 +1 EA');
+ expect(await detail.evaluate(el=>el.matches(':popover-open'))).toBe(true);
+ expect(await detail.evaluate(el=>getComputedStyle(el,'::backdrop').backdropFilter)).toBe('blur(8px)');
  await expect(detail.locator('.overage-product-name')).toHaveText('Field jacket');
  await expect(detail.locator('.overage-product-name')).toHaveCSS('font-size','14px');
  await expect(detail.locator('.overage-product-code')).toHaveText(returns?'SKU-A':'SKU-1');
