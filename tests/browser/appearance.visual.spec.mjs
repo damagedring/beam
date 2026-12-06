@@ -50,7 +50,7 @@ test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: pag
   await expect(page.locator('#cartonMeter')).toHaveCSS('color', await page.locator('#outboundOrderMeter').evaluate(m => getComputedStyle(m).color));
   const flaggedFolder=page.locator('#cartonLastItem');
   await expect(flaggedFolder).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  expect(await flaggedFolder.evaluate(el=>getComputedStyle(el,'::before').borderTopRightRadius)).toBe('18px');
+  expect(await flaggedFolder.evaluate(el=>getComputedStyle(el,'::before').borderTopRightRadius)).toBe('13px');
   const capsule=page.locator('#cartonScopeCapsule');
   await expect(capsule.locator('.sheet-progress-warning')).toBeVisible();
   await expect(capsule).toHaveCSS('background-image', /rgb\(249, 180, 184\)/);

@@ -35,14 +35,16 @@ test('lemon information fill and red overscan triangle render in the active caps
   await page.locator('#theme').click();
   await expect(page.locator('#lastScanned')).toHaveCSS('--scan-folder-paper','rgb(253 253 253)');
   const paperCorner=()=>page.locator('#lastScanned').evaluate(el=>getComputedStyle(el,'::before').borderTopRightRadius);
-  expect(await paperCorner()).toBe('18px');
+  expect(await paperCorner()).toBe('13px');
+  const shoulder=await page.locator('#lastScanned').evaluate(el=>getComputedStyle(el,'::after').clipPath);
+  expect(shoulder.match(/Q/g)).toHaveLength(3);
   await expect(page.locator('#lastScannedBarcode')).toHaveCSS('color','rgb(230, 230, 230)');
   await expect(page.locator('#lastScannedProgress')).toHaveCSS('color','rgb(22, 22, 22)');
   const band=page.locator('#lastScannedProgressGroup');
   await expect(band).toHaveCSS('background-color','rgb(247, 252, 161)');
   expect((await band.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await page.locator('#theme').click();
-  expect(await paperCorner()).toBe('18px');
+  expect(await paperCorner()).toBe('13px');
   await expect(capsule).toHaveCSS('background-image',/rgb\(247, 252, 161\)/);
   await expect(warning).toBeHidden();
   for(let i=0;i<3;i++)await enterScan(scan,'0012345678901');
