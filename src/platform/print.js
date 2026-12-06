@@ -7,10 +7,13 @@ export function createPrintSession({ browser, document, root, nativeTarget }) {
   }
 
   function reset() {
-    if (!active) return;
-    document.title = active.title;
-    active.page?.remove();
-    active = undefined;
+    root.innerHTML = '';
+    delete root.dataset.paper;
+    if (active) {
+      document.title = active.title;
+      active.page?.remove();
+      active = undefined;
+    }
   }
 
   function open(target, { title, size, defer = true, beforePrint, onError, stillCurrent = () => true }) {
@@ -25,7 +28,8 @@ export function createPrintSession({ browser, document, root, nativeTarget }) {
     const session = { title: document.title, page };
     active = session;
     document.title = title;
-    beforePrint?.();
+    try { beforePrint?.(); }
+    catch (error) { reset(); onError?.(error); return; }
     const print = () => {
       if (active !== session) return;
       if (!stillCurrent()) { reset(); return; }
