@@ -48,10 +48,10 @@
  header :is(#storeSearchField,#customerSearchField) .target-field>label{margin:0;white-space:nowrap}
  header :is(#store,#customerQuery){box-sizing:border-box;width:100%;max-width:none;min-width:0;height:44px;min-height:44px;margin:0}
  @media(max-width:360px){header :is(#storeSearchField,#customerSearchField) .target-field{grid-template-columns:7ch minmax(0,1fr)}}
- #overviewTracking[hidden],#scanReadout[hidden],#recentActivityBar[hidden]{display:none!important}
- #overviewTracking{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 9px;margin:8px 0 0;font-size:11px;line-height:1.45;color:var(--muted)}
- #overviewTrackingValues{display:flex;flex-wrap:wrap;gap:2px 10px;min-width:0;color:var(--ink);font-variant-numeric:tabular-nums}
- #overviewTrackingValues>span{overflow-wrap:anywhere;min-width:0}
+ .inspection-waybill[hidden],#scanReadout[hidden],#recentActivityBar[hidden]{display:none!important}
+ .inspection-waybill{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 9px;margin:8px 0 0;font-size:11px;line-height:1.45;color:var(--muted)}
+ .inspection-waybill-values{display:flex;flex-wrap:wrap;gap:2px 10px;min-width:0;color:var(--ink);font-variant-numeric:tabular-nums}
+ .inspection-waybill-values>span{overflow-wrap:anywhere;min-width:0}
 }
 @media screen{
  header>.beam-mark{display:flex;align-items:center;justify-content:center;width:36px;height:36px;flex:0 0 36px;color:inherit}

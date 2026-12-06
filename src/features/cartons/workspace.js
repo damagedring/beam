@@ -1,4 +1,4 @@
-import { bindOutboundScopeInfo,refreshOutboundScopeInfo } from './scope-info.js';
+import { bindOutboundScopeInfo,drawOutboundShipment,refreshOutboundScopeInfo } from './scope-info.js';
 import { updateInspectionContext } from '../../app/inspection-context.js';
 import { flashScanFormat } from '../../platform/inspection-input.js';
 import { attachMobileCamera } from '../../platform/camera-scan.js';
@@ -378,6 +378,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   $('cartonOrderMeta').hidden=!outbound;
   panel.hidden=!ready;
   updateInspectionContext(document,{view:'carton',key:ready?JSON.stringify([mode,group.id,box]):'',label:outbound?(group?.external||group?.id||''):l('Location 정보','Location details'),title:group?.id,outbound,rows:outbound?[]:[[l('검수 범위','Inspection scope'),box??l('Location 전체','Whole location')]]});
+  drawOutboundShipment(document,ready&&outbound?group:null,box,l);
   if(!ready||!outbound){showOutboundOverage();refreshOutboundScopeInfo(document,'');}
   if(!group)return;
   $('cartonGroupTitle').textContent=group.external||group.id;

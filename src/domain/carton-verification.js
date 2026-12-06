@@ -1,7 +1,9 @@
 import { quantityOutcome } from './reconcile.js';
+import { trackingKey } from './search-keys.js';
 import { catalogBrandResolver, catalogProductBarcodes, mergeProductBrands } from './product-identity.js';
 const LIMIT=200000;
-export const fields=['receipt','id','external','store','country','barcode','sku','name','brand','qty','das','verificationUnit','unitsPerCase','caseBarcode'];
+export const fields=['receipt','id','external','store','country','barcode','sku','name','brand','qty','das','verificationUnit','unitsPerCase','caseBarcode','shippingMethod','trackingNo'];
+export const outboundOnlyFields=['external','store','country','das','verificationUnit','unitsPerCase','caseBarcode','shippingMethod','trackingNo'];
 export const aliases={
  receipt:['orderid','originalorderid','outboundorderid','location','주문번호','오더번호','로케이션'],
  id:['boxlabelid','cartonlabelid','cartonid','boxid','cartonlpn','박스라벨번호','박스번호'],
@@ -12,6 +14,8 @@ export const aliases={
  verificationUnit:['verificationunit','inspectionunit','검수단위'],
  unitsPerCase:['unitspercase','casepackquantity','박스입수'],
  caseBarcode:['casebarcode','productcasebarcode','제품박스바코드'],
+ shippingMethod:['shippingmethod','shipmentmethod','dispatchmethod','deliverymethod','출고방식','배송방식','운송방식'],
+ trackingNo:['trackingno','trackingnumber','outboundtracking','waybill','waybillno','송장번호','운송장번호'],
  das:['dasorderid','dasid','dasbatchid','dasassignmentid','das오더번호','das오더id','das할당번호','das식별자'],
  sku:['sku','상품코드'],brand:['brand','brandname','브랜드','브랜드명'],name:['productname','name','상품명','제품명'],qty:['expectedunits','plannedunits','onhand','quantity','qty','예정수량','수량']
 };
@@ -21,6 +25,27 @@ export function cartonQuantityAliases(mode,headers){
  return mode==='outbound'&&headers.some(v=>pickedUnitsAliases.includes(cartonHeaderKey(v)))?pickedUnitsAliases:aliases.qty;
 }
 export const codeKey=value=>String(value??'').trim();
+const parcelMethods=new Set(['parcel','courier','택배','택배출고']);
+const dedicatedMethods=new Set(['dedicated','dedicateddispatch','dedicatedvehicle','별도배차','배차','별도배차출고']);
+function shippingMethod(value){
+ const key=cartonHeaderKey(value);
+ return !key?'':parcelMethods.has(key)?'parcel':dedicatedMethods.has(key)?'dedicated':'unknown';
+}
+function addShipmentInfo(group,line){
+ if(!line.shippingMethod)return;
+ group.shipments??=new Map();
+ let shipment=group.shipments.get(line.box);
+ if(!shipment){shipment={method:line.shippingMethod,tracking:new Map()};group.shipments.set(line.box,shipment);}
+ if(shipment.method!==line.shippingMethod)shipment.method='unknown';
+ if(shipment.method!=='parcel'||!line.trackingNo)return;
+ const key=trackingKey(line.trackingNo)||line.trackingNo,known=shipment.tracking.get(key);
+ if(!known||(!known.includes('-')&&line.trackingNo.includes('-')))shipment.tracking.set(key,line.trackingNo);
+}
+export function cartonShipmentInfo(group,box){
+ const shipment=group?.shipments?.get(box);
+ return shipment?.method==='parcel'?{method:'parcel',tracking:[...shipment.tracking.values()]}:
+  shipment?.method==='dedicated'?{method:'dedicated',tracking:[]}:null;
+}
 export function cartonLocation(value,box,separator){
  const full=codeKey(value);
  if(box||!separator)return [full,box];
@@ -68,6 +93,7 @@ export function cartonAdapter(mode,separator='',packs=new Map()){
    let group=read(r,'receipt'),box=read(r,'id');
    if(inventory)[group,box]=cartonLocation(group,box,mapping.columns.id===undefined?separator:'');
    const das=inventory?'':read(r,'das');
+   const method=inventory?'':shippingMethod(read(r,'shippingMethod')),tracking=inventory?'':read(r,'trackingNo');
    const picked=read(r,'qty'),qty=Number(picked);
    // Exports can include unpicked request rows. They are not evidence of a carton.
    if(!inventory&&!box&&(!picked||qty===0))return null;
@@ -80,7 +106,7 @@ export function cartonAdapter(mode,separator='',packs=new Map()){
    const caseCode=read(r,'caseBarcode'),caseBarcode=caseCode.length<=200?caseCode:'';
    const verification=declared==='each'?{unit:'each'}:declared==='case'&&verifiedPack&&qty%unitsPerCase===0?{unit:'case',unitsPerCase,...(caseBarcode?{caseBarcode}:{})}:undefined;
    const caseInput=declared==='case'&&caseBarcode?{code:caseBarcode,hint:cartonCaseUnitCount(pickedPack)||master||null}:null;
-   return {group,box,external,sku,barcode,name,qty,...(caseInput?{caseInput}:{}),...(verification?{verification}:{}),...(das?{das}:{}),...(brand?{brand}:{}),...(store?{store}:{}),...(country?{country}:{})};
+   return {group,box,external,sku,barcode,name,qty,...(caseInput?{caseInput}:{}),...(verification?{verification}:{}),...(das?{das}:{}),...(method?{shippingMethod:method}:{}),...(method==='parcel'&&tracking.length<=200&&tracking?{trackingNo:tracking}:{}),...(brand?{brand}:{}),...(store?{store}:{}),...(country?{country}:{})};
   }).filter(r=>r&&r.qty>0);
  }
  return {validateColumns,table};
@@ -106,6 +132,7 @@ export function createCartonIndex(lines,{productCatalog=[],inferBarcode=true}={}
   }
   if(line.store)group.stores.add(line.store);
   if(line.country)group.countries.add(line.country);
+  addShipmentInfo(group,line);
   if(!group.boxes.has(line.box))group.boxes.set(line.box,new Map());
   if(line.box){if(!boxes.has(line.box))boxes.set(line.box,new Set());boxes.get(line.box).add(line.group);}
   add(group.boxes.get(line.box),line);add(group.totals,line);

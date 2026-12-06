@@ -184,7 +184,9 @@
             "das": "DAS Order ID",
             "verificationUnit": "Verification Unit",
             "unitsPerCase": "Units per Case",
-            "caseBarcode": "Case Barcode"
+            "caseBarcode": "Case Barcode",
+            "shippingMethod": "Shipping Method",
+            "trackingNo": "Tracking No."
           }
         },
         "inventory": {

@@ -1,4 +1,4 @@
-import { aliases, cartonAdapter, cartonQuantityAliases, codeKey, createCartonIndex, fields } from '../../domain/carton-verification.js';
+import { aliases, cartonAdapter, cartonQuantityAliases, codeKey, createCartonIndex, fields, outboundOnlyFields } from '../../domain/carton-verification.js';
 import { createWorkbookSource } from '../../import/workbook.js';
 import { cartonSheetChoice, matchCartonHeaders, readOutboundDemand } from './reference.js';
 
@@ -29,6 +29,7 @@ export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine
   verificationUnit:l('검수 단위 (선택)','Verification unit (optional)'),unitsPerCase:l('박스 입수 (선택)','Units per case (optional)'),
   caseBarcode:l('제품 박스 바코드 (선택)','Product case barcode (optional)'),
   das:l('DAS 주문 식별자 (선택)','DAS order ID (optional)'),
+  shippingMethod:l('출고 방식 (선택)','Shipping method (optional)'),trackingNo:l('택배 송장번호 (선택)','Parcel tracking number (optional)'),
   qty:mode==='inventory'?l('예정 수량','Expected quantity'):l('피킹 수량','Picked quantity'),name:l('제품명','Product name'),brand:l('브랜드 (선택)','Brand (optional)'),sku:'SKU',barcode:l('상품 바코드','Product barcode')
  });
 
@@ -79,12 +80,12 @@ export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine
       map.replaceChildren();controls.clear();
       const head=rows[readHeader()],quantityAliases=cartonQuantityAliases(target,head);
       for(const field of fields){
-       if(target==='inventory'&&['external','store','country','das','verificationUnit','unitsPerCase','caseBarcode'].includes(field))continue;
+       if(target==='inventory'&&outboundOnlyFields.includes(field))continue;
        const label=make('label',captions(target)[field]),select=make('select',null);
        select.append(new Option(l('연결 안 함','Not mapped'),''));
        head.forEach((c,i)=>{if(codeKey(c))select.append(new Option(codeKey(c),String(i)));});
        const matches=remembered&&Object.hasOwn(remembered,field)?byHeader(head,remembered[field]):
-        previous>=0&&!['brand','das','verificationUnit','unitsPerCase','caseBarcode'].includes(field)?[]:
+        previous>=0&&!['brand','das','verificationUnit','unitsPerCase','caseBarcode','shippingMethod','trackingNo'].includes(field)?[]:
         head.flatMap((c,i)=>(field==='qty'?quantityAliases:aliases[field]).includes(clean(c))?[i]:[]);
        if(matches.length===1)select.value=String(matches[0]);
        label.append(select);map.append(label);controls.set(field,select);

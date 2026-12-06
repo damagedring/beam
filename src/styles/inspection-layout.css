@@ -25,7 +25,10 @@
  #beamTerminal #overviewStatus .beam-inspect-identity #asnPosition{position:static;display:block;text-align:start;justify-self:start;margin:5px 0 0}
  #beamTerminal #recentActivityBar:not(:has(#unassignedActivity:not([hidden]))){display:none}
  .return-waybill-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-block-start:6px}
- .inspection-party-head .return-waybill-row #overviewTracking{margin:0;min-width:0;align-items:center}
+ .inspection-party-head .return-waybill-row .inspection-waybill{margin:0;min-width:0;align-items:center}
+ #outboundShipment[hidden]{display:none}
+ #outboundShipment .shipment-method{font:650 12px/1.3 var(--font-ui);color:var(--beam-muted)}
+ #outboundShipment .inspection-waybill-values{font:675 clamp(13px,2vw,19px)/1.25 var(--font-terminal);color:var(--beam-type);user-select:text}
  .inspection-action-row{justify-content:flex-end}
  #overviewTrackingLabel{white-space:nowrap}
  #beamTerminal .beam-term-bar{display:none}
