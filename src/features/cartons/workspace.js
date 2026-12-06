@@ -41,6 +41,10 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   onError:kind=>notice(kind==='conflict'?
   l('다른 창의 미완료 검수는 덮어쓰지 않았어요.','Unfinished work in the other tab was not overwritten.'):
   l('미완료 검수를 이 브라우저에 저장하지 못했어요.','Could not save the unfinished inspection in this browser.'),'warning')});
+ let draftLoad;
+ // Only offer automatic recovery from the opening snapshot, not from work
+ // another tab starts after this one has already entered Outbound.
+ function loadDrafts(){return draftLoad??=drafts.load();}
  function checkpoint(g=group,b=box){
   if(mode!=='outbound'||!g||!b)return;
   const run=hasLiveCarton(g,b)?persistence.run(view()):null;
@@ -302,7 +306,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    const current=()=>version===selectionVersion&&!root.hidden&&mode==='outbound'&&stage==='search'&&view()===source;
    if(!work.latest('outbound',g,boxMatch)){
     try{
-     await drafts.load();
+     await loadDrafts();
      if(!current())return;
      const saved=await drafts.resolve(g.id,boxMatch);
      if(!current())return;
@@ -311,7 +315,6 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
        notice(l('미완료 검수를 읽을 수 없어요.','The unfinished inspection could not be read.'),'warning');return;
       }
       drafts.claim(saved);
-      checkpoint(g,boxMatch);
      }
     }catch{
      if(current())notice(l('미완료 기록의 상태를 확인할 수 없어요.','The unfinished inspection could not be verified.'),'warning');
@@ -739,7 +742,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   open(newMode){invalidateSelection();mode=newMode;outboundKind='single';group=null;box=null;page=0;stage='search';warn('');$('cartonBoxQuery').value=$('cartonQuery').value='';receiptPicker.update(searchIndex(),'',null,{reset:true,mode:newMode});root.hidden=false;root.inert=false;render();
    if(mode==='outbound'){
     if(!view()&&!combinedReference)notice(l('기준 데이터 연결이 필요해요','Connect reference data'));
-    void drafts.load();
+    void loadDrafts();
    }
    if(mode==='outbound'&&matchMedia('(any-pointer: fine)').matches)focusStage('cartonQuery');
    else root.focus({preventScroll:true});
@@ -757,7 +760,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    if(!await persistence.advancedRun(kind,source,current))return false;
    invalidateSelection();work.reset(kind);
    group=null;box=null;receiptPicker.refreshCompletionMarks();showStage('search');
-   if(kind==='outbound')void drafts.load();
+   if(kind==='outbound')draftLoad=drafts.load();
    return true;
   },
   locationMode,
