@@ -47,11 +47,12 @@
    <div class="beam-coverage-head" aria-live="polite" aria-atomic="true"><span id="cartonCoverageLabel" class="beam-coverage-title"></span><strong id="cartonCount" class="beam-coverage-quantity"></strong></div>
    <div id="cartonScopeCapsule" class="inspection-scope-capsule">
     <span id="cartonCurrent"></span><span class="sheet-progress-percent" aria-hidden="true"></span>
-    <div id="cartonProgressTrack" class="beam-progress-track">
+    <span class="sheet-progress-warning" aria-hidden="true" hidden><svg viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-warning"/></svg></span>
+   </div>
+   <div id="cartonProgressTrack" class="beam-progress-track">
     <progress id="cartonMeter" class="beam-coverage-meter" value="0" max="1" aria-labelledby="cartonCoverageLabel"></progress>
     <div id="cartonProgressMarkers" class="beam-progress-markers" role="group" aria-label="초과 스캔 지점" data-ko-label="초과 스캔 지점" data-en-label="Excess scan points" hidden></div>
     <div id="cartonProgressNote" class="beam-progress-note" role="region" aria-label="초과 스캔 상세" data-ko-label="초과 스캔 상세" data-en-label="Excess scan details" tabindex="-1" hidden></div>
-   </div>
    </div>
    <span id="cartonCoverageDetails" class="beam-coverage-details"></span>
   </section>
@@ -75,7 +76,7 @@
 
   <div class="carton-last-item scan-folder" id="cartonLastItem" hidden>
    <div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span><span id="cartonLastBrand" class="scan-brand-badge" hidden></span></div><div class="scan-product-identity"><output id="cartonLast"></output></div>
-   <p id="cartonLastCode" class="carton-last-code"></p>
+   <p id="cartonLastCode" class="carton-last-code"><span id="cartonLastBarcode" class="scan-folder-barcode"></span><span id="cartonLastCodeSeparator" aria-hidden="true"> · </span><span id="cartonLastSku" class="scan-folder-sku"></span></p>
    <div id="cartonLastProgress" class="last-scanned-progress-group" hidden>
     <strong id="cartonLastQuantity"></strong><span id="cartonLastPercent"></span>
     <progress id="cartonLastMeter" max="100" value="0" aria-label="최근 스캔 상품 검수 진행률" data-ko-label="최근 스캔 상품 검수 진행률" data-en-label="Last scanned item progress"></progress>

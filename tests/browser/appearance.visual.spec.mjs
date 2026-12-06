@@ -48,6 +48,9 @@ test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: pag
   await enterScan(page.locator('#cartonScan'), 'fictional-unknown');
   await expect(page.locator('#cartonMeter')).toHaveAttribute('data-phase', 'excess');
   await expect(page.locator('#cartonMeter')).toHaveCSS('color', await page.locator('#outboundOrderMeter').evaluate(m => getComputedStyle(m).color));
+  const capsule=page.locator('#cartonScopeCapsule');
+  await expect(capsule.locator('.sheet-progress-warning')).toBeVisible();
+  await expect(capsule).toHaveCSS('background-image', /rgb\(249, 180, 184\)/);
   await expect(page.locator('#cartonProgressMarkers button')).toHaveCount(1);
   await expect(page.locator('#cartonCount')).toContainText('초과 1 + 확인 필요 1');
   const exposeExcess=async()=>{
@@ -59,6 +62,7 @@ test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: pag
   await expect(page).toHaveScreenshot('outbound-excess.png');
   await page.locator('#theme').click();
   await exposeExcess();
+  await expect(capsule).toHaveCSS('background-image', /rgb\(110, 43, 51\)/);
   await expect(page).toHaveScreenshot('outbound-excess-dark.png');
 });
 

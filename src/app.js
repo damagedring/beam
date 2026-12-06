@@ -193,7 +193,7 @@ function audit(action,events=[],receipt='',note=''){state.audit??=[];state.audit
 const noticeStrips=createNoticeStrips(document,$('beamNoticeStrip'));
 const actionable=/확인|필요|선택|오류|없|불가|경고|다시|verify|warning|cannot|not found|select|required|unavailable|try again/i;
 for(const [id,options] of Object.entries({
- feedback:{transient:true,scope:'inspection',tone:inspectionNoticeTone,accept:text=>!text.includes('개 등록')||/ASN 변경|배정 확인/.test(text)},
+ feedback:{transient:true,scope:'inspection',tone:inspectionNoticeTone,accept:text=>!text.includes('개 등록')||/ASN 변경/.test(text)},
  cartonFeedback:{transient:true,scope:'inspection',tone:inspectionNoticeTone},
  beamDriveExportStatus:{container:'beamDriveNotice'},beamOneDriveExportStatus:{container:'beamOneDriveNotice'},
  cartonSearchNote:{container:'cartonFind',tone:'warning',accept:()=>$('cartonWorkspace').dataset.mode==='outbound'},cartonSource:{accept:text=>actionable.test(text)},
@@ -225,7 +225,7 @@ function notice(msg,severity='info',reason=''){
 }
 const {allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey, currentOrderComparison,
  drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode,
- excessAllocationSource, openAllocation, positionReturnMixHint, routeUniqueOrder, selectedWorkStoreKey,
+ excessAllocationSource, openAllocation, routeUniqueOrder, selectedWorkStoreKey,
  stageOutsideScans, switchOrderTab, wmsUnverifiedEntries}=attachReturnsAllocation({
  $, document, Engine, audit, beamL:(ko,en)=>beamL(ko,en), candidateReceipts, changed,
  completionMark:id=>completionMark(id), draw, entryOutcome, esc, excessEntrySet, focusBeamInput,
@@ -367,7 +367,7 @@ const replaceData=createReferenceDataApplier({
  validateSession:Engine.validateSession,reconcileView,rawRows,audit,rememberLatest:key=>{lastBarcode=key;},lastKey,changed,draw,
 });
 function lastKey(ev){const rows=reconcileView(state.data,state.receipt,state.scans),matched=rows.filter(r=>!r.unregistered&&matchesReference(r,ev));return matched.length===1?matched[0].key:(ev.kind==='sku'?'M:':'X:')+Engine.eventCode(ev);}
-function assignReceipt(id,automatic=false,keepStoreFocus=false){if(isB2C())return selectCustomerOrder(id);if(state.receiptLocked&&id!==state.receipt){notice('검수 대상 고정을 먼저 해제해 주세요.','warning');return false;}if(!workAllowsReceipt(id))return workContextWarning();let pending=(state.pending||[]).filter(e=>!e.holdForStore);const held=(state.pending||[]).filter(e=>e.holdForStore);const moving=[];if(moving.length){/* Explicit target selection re-evaluates this batch without changing its scanned content. */const prior=state.receipt;audit('ASN 연결 수정',moving,prior,'변경 ASN: '+id);state.scans=state.scans.filter(e=>!moving.includes(e));pending=[...pending,...moving.map(({receipt,...e})=>e)];}/* An explicit ASN choice accepts pending scans for reconciliation, including outside-ASN items. */state.currentBatch??=makeId();audit(automatic?'ASN 자동 연결':'ASN 수동 연결',pending,id);state.receipt=id;state.assignment=automatic?'자동 연결':'수동 연결';state.autoPaused=false;for(const scan of pending)state.scans.push({...scan,receipt:id,scanOutcome:entryOutcome(state.data,id,state.scans,scan),batch:scan.batch||state.currentBatch});lastBarcode=pending.at(-1)?lastKey(pending.at(-1)):'';state.pending=held;stageOutsideScans();changed();draw();if($('message').dataset.reason==='asn-selection')notice('');setUI('feedback','ASN '+id+' · '+state.assignment,false,true);if(!keepStoreFocus)focusBeamInput('barcode');return true;}
+function assignReceipt(id,automatic=false,keepStoreFocus=false){if(isB2C())return selectCustomerOrder(id);if(state.receiptLocked&&id!==state.receipt){notice('검수 대상 고정을 먼저 해제해 주세요.','warning');return false;}if(!workAllowsReceipt(id))return workContextWarning();let pending=(state.pending||[]).filter(e=>!e.holdForStore);const held=(state.pending||[]).filter(e=>e.holdForStore);const moving=[];if(moving.length){/* Explicit target selection re-evaluates this batch without changing its scanned content. */const prior=state.receipt;audit('ASN 연결 수정',moving,prior,'변경 ASN: '+id);state.scans=state.scans.filter(e=>!moving.includes(e));pending=[...pending,...moving.map(({receipt,...e})=>e)];}/* An explicit ASN choice accepts pending scans for reconciliation, including outside-ASN items. */state.currentBatch??=makeId();audit(automatic?'ASN 자동 연결':'ASN 수동 연결',pending,id);state.receipt=id;state.assignment=automatic?'자동 연결':'수동 연결';state.autoPaused=false;for(const scan of pending)state.scans.push({...scan,receipt:id,scanOutcome:entryOutcome(state.data,id,state.scans,scan),batch:scan.batch||state.currentBatch});lastBarcode=pending.at(-1)?lastKey(pending.at(-1)):'';state.pending=held;stageOutsideScans();changed();draw();if($('message').dataset.reason==='asn-selection')notice('');if(!keepStoreFocus)focusBeamInput('barcode');return true;}
 function autoAssign(keepStoreFocus=false){if(state.receiptLocked||state.receipt||state.autoPaused)return false;const ids=getCandidates();return ids.length===1?assignReceipt(ids[0],true,keepStoreFocus):false;}
 function releaseBatch(){if(state.receiptLocked){notice('검수 대상 고정을 먼저 해제해 주세요.','warning');return;}const events=state.scans.filter(e=>e.receipt===state.receipt&&e.batch&&e.batch===state.currentBatch&&!e.allocationConfirmed);if(!state.receipt)return;if(!uiConfirm('현재 묶음 '+events.reduce((n,e)=>n+Engine.units(e),0)+'개를 보류로 돌리고 ASN을 수정할까요? 이전 묶음은 유지됩니다.'))return;const old=state.receipt;audit('ASN 연결 수정',events,old,'현재 묶음을 보류로 이동');state.scans=state.scans.filter(e=>!events.includes(e));state.pending??=[];state.pending.push(...events.map(({receipt,...e})=>e));state.receipt='';state.assignment='수정 중';state.autoPaused=true;lastBarcode='';changed();draw();$('receipt').focus();};
 function drawTargetLock(){
@@ -633,10 +633,6 @@ $('receiptToggle').onkeydown=e=>{
  else if(e.key==='Escape'){e.preventDefault();closeReceiptList();}
 };
 
-if(typeof ResizeObserver==='function'){
- const repositionMixHint=new ResizeObserver(positionReturnMixHint);
- repositionMixHint.observe($('returnExceptionStack'));repositionMixHint.observe($('excessDetails'));
-}
 $('availabilityToggle').onclick=()=>{if(cartonWorkspace.toggleLocation())return;state.availabilityEnabled=state.availabilityEnabled!==true;changed();draw();};
 
 function receiptBarcodeValue(id=state.receipt){return typeof id==='string'&&/^[\x20-\x7e]{1,80}$/.test(id)&&rawRows(id).length>0?id:'';}

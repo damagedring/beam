@@ -1,0 +1,52 @@
+import { expect } from '@playwright/test';
+import { enterScan, openReturnsFixtureOrder, returnsInspection, test } from './beam-fixture.mjs';
+
+test('a possible Returns mix appears in the top bar and clears on undo', async ({beam:page}) => {
+  const item={seller:'Fictional store',sku:'A',barcode:'0012345678901',name:'Jacket',returnChannel:'b2b'};
+  const raw=[
+    {...item,receipt:'DEMO-001',external:'EX-01',returnTracking:'1111-2222-3333',qty:3},
+    {...item,receipt:'DEMO-002',external:'EX-02',qty:2},
+  ];
+  await page.locator('#backup').setInputFiles({name:'fictional-mix.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[]}))});
+  await openReturnsFixtureOrder(page);
+  const mix = page.locator('#beamNoticeSlot #returnMixNotice');
+  const scanner = page.locator('#barcode');
+  await expect(page.locator('#beamNoticeSlot')).not.toContainText(/수동 연결|자동 연결/);
+  await expect(mix).toBeHidden();
+  for (let i=0;i<3;i++) await enterScan(scanner,'0012345678901');
+  await expect(mix).toBeHidden(); // The SKU exists in another ASN, but this one is not over.
+  await enterScan(scanner,'0012345678901');
+  await expect(mix).toBeVisible();
+  await expect(mix).toContainText('다른 ASN에 포함된 제품이 섞였을 수 있어요.');
+  await expect(page.locator('#excess')).toHaveText('1');
+  await expect(page.locator('#orderTabs [aria-current=true]')).toHaveAttribute('data-order-tab','DEMO-001');
+  await page.locator('#undo').click();
+  await expect(mix).toBeHidden();
+  await expect(page.locator('#excess')).toHaveText('0');
+});
+
+test('lemon information fill and red overscan triangle render in the active capsule', async ({beam:page}) => {
+  await returnsInspection(page,{singleOrder:true});
+  const capsule = page.locator('#orderTabs [aria-current=true]');
+  const warning=capsule.locator('.sheet-progress-warning');
+  const scan=page.locator('#barcode');
+  await enterScan(scan,'0012345678901');
+  await page.locator('#theme').click();
+  await expect(page.locator('#lastScanned')).toHaveCSS('--scan-folder-paper','rgb(253 253 253)');
+  await expect(page.locator('#lastScannedBarcode')).toHaveCSS('color','rgb(230, 230, 230)');
+  await expect(page.locator('#lastScannedProgress')).toHaveCSS('color','rgb(22, 22, 22)');
+  await expect(page.locator('#lastScannedProgress').locator('..')).toHaveCSS('background-color','rgb(247, 252, 161)');
+  await page.locator('#theme').click();
+  await expect(capsule).toHaveCSS('background-image',/rgb\(247, 252, 161\)/);
+  await expect(warning).toBeHidden();
+  for(let i=0;i<3;i++)await enterScan(scan,'0012345678901');
+  await expect(capsule.locator('.sheet-progress-percent')).toHaveText('133%');
+  await expect(capsule).toHaveCSS('background-image',/rgb\(249, 180, 184\)/);
+  await expect(warning).toBeVisible();
+  await expect(page.locator('#returnMixNotice')).toBeHidden();
+  await page.locator('#theme').click();
+  await expect(capsule).toHaveCSS('background-image',/rgb\(110, 43, 51\)/);
+  await page.locator('#undo').click();
+  await expect(warning).toBeHidden();
+});

@@ -27,7 +27,9 @@ test('the scanner and ledger use independent material roles and shared status in
 test('screen information colors are sourced from the shared palette, including the order popover',async()=>{
  const glass=await readFile(new URL('../src/styles/glass.css',import.meta.url),'utf8');
  const live=css+'\n'+glass+'\n'+consoleCss;
- for(const role of ['match','short','over','info']){
+ assert.match(palette,/--status-info:var\(--status-short\);/);
+ assert.equal([...palette.matchAll(/--status-info:/g)].length,1);
+ for(const role of ['match','short','over']){
   assert.equal([...palette.matchAll(new RegExp('--status-'+role+':','g'))].length,1);
   assert.doesNotMatch(live,new RegExp(readSwatch(role),'i'));
  }
@@ -102,7 +104,8 @@ test('switching inspection orders never regenerates a second action header',()=>
   assert.equal(($('orderTabs').innerHTML.match(/<button/g)||[]).length,2);
   assert.match($('orderTabs').innerHTML,new RegExp('data-order-tab="'+id+'"[^>]*aria-current="true"'));
   assert.match($('orderTabs').innerHTML,new RegExp('data-order-tab="'+other+'"'));
-  assert.doesNotMatch($('orderTabs').innerHTML,/data-order-info|data-order-open|data-order-barcode|<svg|type="text"/);
+  assert.doesNotMatch($('orderTabs').innerHTML,/data-order-info|data-order-open|data-order-barcode|type="text"/);
+  assert.equal(($('orderTabs').innerHTML.match(/href="#beam-glyph-warning"/g)||[]).length,1);
   assert.strictEqual(state.scans[0],originalScan);
  }
  assert.equal($('barcode').focused,true);
@@ -147,10 +150,11 @@ test('the selected Returns sheet owns one progress meter and its labeled summary
  assert.equal(html.match(/id="asnProgressBar"/g).length,1);
 });
 
-test('Returns anchors the candidate callout to excess and keeps the blue progress fill independent of status',async()=>{
+test('Returns shows possible mix-ups in the shared top notice area and keeps individual scan details',async()=>{
  const [html,rail,workspace]=await Promise.all([readFile(new URL('../dist/index.html',import.meta.url),'utf8'),readFile(new URL('../src/styles/inspection-rail.css',import.meta.url),'utf8'),Promise.resolve(css)]);
  assert.doesNotMatch(html,/id="(?:otherAsnDetails|allocationNotice)"/);
- assert.match(html,/id="returnExceptionStack">\s*<p id="returnMixHint"[\s\S]*?id="excessDetails"/);
+ assert.match(html,/id="beamNoticeSlot">[\s\S]*?id="returnMixNotice"[^>]*data-tone="warning"[^>]*>\s*<p id="returnMixHint"/);
+ assert.doesNotMatch(html,/id="returnExceptionStack">\s*<p id="returnMixHint"/);
  assert.match(rail,/\.beam-coverage \.beam-coverage-meter\{color:color-mix\(in srgb,var\(--status-info\) 78%,var\(--info-ink\)\)/);
  assert.doesNotMatch(rail,/#orderCoverage\[data-phase/);
  assert.match(rail,/\.beam-progress-markers button[\s\S]*?color:var\(--coral-edge\)/);

@@ -1,6 +1,6 @@
 /* The long edge is the hinge: adjacent printed faces move together. */
 @media screen {
- .beam-notice-strip[hidden],#outboundOverageNotice>.beam-notice-face[hidden]{display:none!important}
+ body:not([data-beam-view=inspection]) #returnMixNotice, .beam-notice-strip[hidden],#outboundOverageNotice>.beam-notice-face[hidden]{display:none!important}
  .beam-notice-strip{
   --notice-hold:6800ms;--notice-depth:16px;--notice-turn:560ms;--notice-exit:560ms;
   --notice-surface:#000;--notice-ink:#fff;

@@ -1,3 +1,4 @@
+import {inspectionCapsuleOverageMark} from '../../components/inspection-progress/view.js';
 import {returnsSheetScope} from './work-session.js';
 
 export function attachReturnsAllocation({ $, document, Engine, audit, beamL, candidateReceipts, changed, completionMark, draw,
@@ -130,7 +131,7 @@ function drawOrderWorkspace(){
  const tabs=ids.map(id=>{
   const label=esc(receiptDisplay(id)||id),selected=id===getState().receipt;
   const button='<button type="button" class="order-tab-link inspection-sheet-tab" data-order-tab="'+esc(id)+'" title="'+label+'" aria-controls="orderInspectionPanel"'+
-   (selected?' aria-current="true"':getState().receiptLocked?' disabled':'')+'><span class="order-key">'+label+'</span>'+(selected?'<span class="sheet-progress-percent" aria-hidden="true"></span>':'')+completionMark(id)+'</button>';
+   (selected?' aria-current="true"':getState().receiptLocked?' disabled':'')+'><span class="order-key">'+label+'</span>'+(selected?'<span class="sheet-progress-percent" aria-hidden="true"></span>'+inspectionCapsuleOverageMark:'')+completionMark(id)+'</button>';
   return selected?'<div class="return-active-sheet">'+button+'</div>':button;
  }).join('');
  if(rail.beamMarkup!==tabs){
@@ -213,24 +214,14 @@ function allocationReviewEntries(){if(getReadCache()?.has('allocation-entries'))
 // Allocation dialogs are transient: bind to the immutable reference revision, not a persisted digest.
 function allocationFingerprint(){return JSON.stringify([referenceFingerprintState().revision,getState().scans,getState().pending,getState().receipt,getState().currentBatch,getState().receiptLocked]);}
 function drawReturnMixHint(rows){
- const hint=$('returnMixHint'),excess=$('excessDetails'),receipt=getState().receipt;
+ const notice=$('returnMixNotice'),face=$('returnMixHint'),receipt=getState().receipt;
  const pending=receipt&&allocationReviewEntries().some(e=>e.holdOrigin===receipt);
  const eligible=receipt&&rows.some(r=>!r.unregistered&&r.excess>0)
   &&(readScanIndex(getState().scans).byReceipt.get(receipt)||[]).some(e=>e.scanOutcome!=='accepted'&&hasOtherAsnCandidate(e));
  const show=!!(receipt&&(pending||eligible)&&!inspectionCompletion(receipt));
- hint.hidden=!show;
- const message=show?beamL('다른 ASN에 포함된 제품이 혼입되었을 가능성이 있습니다','An item may belong to another ASN.'):'';
- if(hint.textContent!==message)hint.textContent=message;
- if(show)excess.setAttribute('aria-describedby','returnMixHint');else excess.removeAttribute('aria-describedby');
- if(show)positionReturnMixHint();
-}
-function positionReturnMixHint(){
- const stack=$('returnExceptionStack'),hint=$('returnMixHint'),target=$('excessDetails');
- if(hint.hidden||!stack.clientWidth||!hint.offsetWidth)return;
- const mid=target.getBoundingClientRect().left+target.offsetWidth/2-stack.getBoundingClientRect().left;
- const width=hint.offsetWidth,left=Math.max(0,Math.min(mid-width/2,stack.clientWidth-width));
- hint.style.setProperty('--mix-left',left+'px');
- hint.style.setProperty('--mix-tail',Math.max(8,Math.min(mid-left,width-8))+'px');
+ notice.hidden=!show;
+ const message=show?beamL('다른 ASN에 포함된 제품이 섞였을 수 있어요.','An item may belong to another ASN.'):'';
+ if(face.textContent!==message)face.textContent=message;
 }
 function openAllocation(id,origin=null){const e=allocationEvent(id),options=allocationOptions(e);if(!options.some(o=>o.fits)||getState().receiptLocked)return;
  const excess=!!e.receipt;
@@ -269,6 +260,6 @@ for(const id of ['scanActivity','activityHistory'])$(id).onclick=e=>{const b=e.t
 
 return {allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey, currentOrderComparison,
  drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode,
- excessAllocationSource, openAllocation, positionReturnMixHint, routeUniqueOrder, selectedWorkStoreKey,
+ excessAllocationSource, openAllocation, routeUniqueOrder, selectedWorkStoreKey,
  stageOutsideScans, switchOrderTab, wmsUnverifiedEntries};
 }

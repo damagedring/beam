@@ -104,6 +104,8 @@ export function coverageReadout(p,english,{unverified=0,locked=false,waiting,inl
  return {quantity,quantityBadge,percent,details,fill:p.expected?Math.min(100,p.covered/p.expected*100):0};
 }
 
+export const inspectionCapsuleOverageMark='<span class="sheet-progress-warning" aria-hidden="true" hidden><svg viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-warning"/></svg></span>';
+
 // The workflow owns the counts. The capsule only paints the existing scope.
 export function paintInspectionCapsule(capsule, {fill, percent}, phase) {
  if(!capsule)return;
@@ -111,4 +113,6 @@ export function paintInspectionCapsule(capsule, {fill, percent}, phase) {
  capsule.dataset.phase=phase||'';
  const label=capsule.querySelector('.sheet-progress-percent');
  if(label)label.textContent=percent==='—'?'':percent;
+ const warning=capsule.querySelector('.sheet-progress-warning');
+ if(warning)warning.hidden=percent==='—';
 }

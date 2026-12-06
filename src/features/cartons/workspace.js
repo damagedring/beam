@@ -432,7 +432,8 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   readout.hidden=!last;readout.dataset.result=last?.result||'';
   badge.hidden=!item.brand;badge.textContent=item.brand;
   $('cartonLast').textContent=last?(item.name||last.value):'';
-  $('cartonLastCode').textContent=last?[last.barcode,last.sku].filter(Boolean).join(' · '):'';
+  $('cartonLastBarcode').textContent=last?.barcode||'';$('cartonLastSku').textContent=last?.sku||'';
+  $('cartonLastCodeSeparator').hidden=!(last?.barcode&&last?.sku);
   const location=$('cartonLastLocation');
   location.hidden=!last||locationMode()!==true;
   if(!location.hidden){

@@ -2,11 +2,15 @@
 @media screen and (forced-colors:none){
  html[data-theme] .inspection-console .scan-folder{
   --scan-folder-paper:rgb(23 23 23);--scan-folder-text:rgb(245 245 245);
+  --scan-folder-meta:rgb(204 204 204);
   --scan-folder-band:rgb(233 233 233);--scan-folder-band-ink:rgb(22 22 22);
   position:relative;isolation:isolate;min-inline-size:0;inline-size:min(100%,435px);
   box-sizing:border-box;padding:24px 12px 0;margin-block-start:0;
   border:0;border-radius:0 13px 13px 13px;background:none;
   color:var(--scan-folder-text);
+ }
+ html[data-theme=dark] .inspection-console .scan-folder{
+  --scan-folder-paper:rgb(253 253 253);--scan-folder-text:rgb(17 17 17);--scan-folder-meta:rgb(105 105 105);
  }
  .inspection-console .scan-folder::before{
   content:"";position:absolute;z-index:-1;inset:24px 0 0;border-radius:0 13px 13px 13px;background:var(--scan-folder-paper);
@@ -19,13 +23,13 @@
   display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin:0 0 4px;min-height:15px;
  }
  html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder .last-scanned-label{
-  position:absolute;inset:5px auto auto 12px;color:rgb(204 204 204);font:630 12px/1.25 var(--font-ui);
+  position:absolute;inset:5px auto auto 12px;color:var(--scan-folder-meta);font:630 12px/1.25 var(--font-ui);
  }
  html[data-theme] .inspection-console .scan-folder .scan-product-identity{color:inherit;min-width:0;overflow-wrap:anywhere}
  html[data-theme] .inspection-console .scan-folder :is(#lastScannedName,#physicalLastProduct,#cartonLast){
   font:670 clamp(17px,2vw,23px)/1.17 var(--font-ui);font-family:var(--font-ui)!important;letter-spacing:-.035em;color:inherit;
  }
- html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder :is(.last-scanned-codes,.carton-last-code){color:rgb(204 204 204);font:550 10px/1.35 var(--font-terminal);margin-block:4px 5px}
+ html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder :is(.last-scanned-codes,.carton-last-code){color:var(--scan-folder-meta);font:550 10px/1.35 var(--font-terminal);margin-block:4px 5px}
  html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder :is(.last-scanned-codes,.carton-last-code) span{color:inherit}
  html[data-theme] .inspection-console .scan-folder :is(.last-scanned-progress-group,.physical-last-quantity):not([hidden]){
   position:relative;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;
@@ -35,6 +39,22 @@
  html[data-theme] .inspection-console .scan-folder :is(#lastScannedProgress,#cartonLastQuantity,#physicalLastQuantity){
   font:750 clamp(23px,3vw,32px)/1.08 var(--font-ui);font-variant-numeric:tabular-nums;color:inherit;
  }
+ /* A separate SKU and barcode keep the white folder readable at inspection density. */
+ html[data-theme=dark] .inspection-console .scan-folder:not(.store-unregistered):has(.scan-folder-sku:not(:empty)){
+  padding-block-start:40px;
+ }
+ html[data-theme=dark] .inspection-console .scan-folder:not(.store-unregistered) .scan-folder-sku{
+  position:absolute;inset-block-start:26px;inset-inline-end:12px;max-inline-size:calc(100% - 24px);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ }
+ html[data-theme=dark] .inspection-console .scan-folder:not(.store-unregistered) :is(.last-scanned-codes,.carton-last-code){
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-block-end:0;
+ }
+ html[data-theme=dark] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder:not(.store-unregistered) .scan-folder-barcode:not(:empty){
+  order:1;margin-inline-start:auto;margin-block-end:-3px;padding:1px 5px;
+  background:rgb(17 17 17);color:rgb(230 230 230);overflow-wrap:anywhere;
+ }
+ html[data-theme=dark] .scan-folder #cartonLastCodeSeparator{display:none}
  .scan-folder .last-scanned-progress-group:is([data-phase=progress],[data-phase=shortage]){--scan-folder-band:var(--status-short)}
  .scan-folder .last-scanned-progress-group:is([data-phase=complete],[data-phase=matched],[data-phase=accepted]){--scan-folder-band:color-mix(in srgb,var(--status-match) 46%,white)}
  .scan-folder .last-scanned-progress-group[data-phase=excess]{--scan-folder-band:color-mix(in srgb,var(--status-over) 40%,white);--scan-folder-band-ink:rgb(131 21 33)}
