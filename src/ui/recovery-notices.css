@@ -51,3 +51,21 @@
  .beam-recovery-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px}
  .beam-recovery-dialog-actions button{min-height:44px;padding-inline:16px}
 }
+
+
+@media screen{
+ #beamRecoveryResultFace[hidden]{display:none}
+ #beamRecoveryPanel.is-handing-off .beam-notice-prism{
+  animation:beamRecoveryToResult 440ms cubic-bezier(.35,.02,.24,1) both;
+ }
+ #beamRecoveryPanel.is-handing-off .beam-notice-face{
+  min-block-size:var(--notice-carried-height);
+ }
+ #beamRecoveryResultFace{
+  transform:rotateX(-180deg) translateZ(var(--notice-depth));
+ }
+ @keyframes beamRecoveryToResult{
+  from{transform:translateZ(calc(var(--notice-depth) * -1)) rotateX(90deg)}
+  to{transform:translateZ(calc(var(--notice-depth) * -1)) rotateX(180deg)}
+ }
+}

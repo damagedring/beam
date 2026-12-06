@@ -2,6 +2,7 @@
 // Existing live regions stay in charge of screen-reader announcements and actions.
 export function createNoticeStrips(doc,globalStrip) {
  const states=new WeakMap(),sources=new Map();
+ let recoveryHandoff=null;
  const visible=node=>!node.closest('[hidden],[inert],.hidden,dialog:not([open])');
  const playing=strip=>{
   let state=states.get(strip);
@@ -20,15 +21,17 @@ export function createNoticeStrips(doc,globalStrip) {
  function reset(strip){
   const s=playing(strip);s.pending.length=0;end(strip);
  }
- function start(strip,notice){
+ function start(strip,notice,carriedHeight=0){
   const s=playing(strip);s.active=notice;
   const prism=strip.firstElementChild;
   const [face,nextFace]=prism.children;
   const ms=holdTime(notice.text);
   const reduce=doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches;
   clearTimeout(s.timer);
-  strip.hidden=true;face.textContent=nextFace.textContent=notice.text;
+  face.textContent=nextFace.textContent=notice.text;
   strip.dataset.tone=notice.tone;strip.dataset.scope=notice.scope;strip.classList.remove('is-running');
+  strip.classList.toggle('is-carried',carriedHeight>0);
+  strip.style.setProperty('--notice-carried-height',carriedHeight?carriedHeight+'px':'');
   strip.style.setProperty('--notice-hold',ms+'ms');
   strip.hidden=false;
   strip.style.setProperty('--notice-depth',face.offsetHeight/2+'px');
@@ -56,11 +59,48 @@ export function createNoticeStrips(doc,globalStrip) {
   if(s.active?.text===text&&s.active?.tone===tone)return;
   if(announce)doc.getElementById('beamNoticeAnnounce').textContent=text;
   if(key)s.pending=s.pending.filter(item=>item.key!==key);
-  if(!s.active||key&&s.active.key===key||tone!=='info'&&s.active.tone==='info'){start(strip,next);return;}
+  if(!(strip===globalStrip&&recoveryHandoff)&&(!s.active||key&&s.active.key===key||tone!=='info'&&s.active.tone==='info')){start(strip,next);return;}
   if(origin)s.pending=s.pending.filter(item=>item.origin!==origin);
   s.pending=s.pending.filter(item=>item.text!==text);
   if(s.pending.length===3)s.pending.shift();
   s.pending.push(next);
+ }
+ function clearRecoveryHandoff(){
+  if(!recoveryHandoff)return;
+  const {panel,result,timer}=recoveryHandoff;
+  recoveryHandoff=null;clearTimeout(timer);
+  panel.classList.remove('is-handing-off');panel.inert=false;
+  result.hidden=true;result.textContent='';
+ }
+ function syncRecovery(panel,open,resultNotice){
+  if(open){clearRecoveryHandoff();panel.hidden=false;return;}
+  if(recoveryHandoff)return;
+  if(!resultNotice){panel.hidden=true;return;}
+  const {text,tone}=resultNotice,view=doc.body.dataset.beamView;
+  const notice={text,tone,scope:'ui',key:'recovery-result',view};
+  const height=Math.ceil(panel.getBoundingClientRect().height);
+  const reduce=doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const state=playing(globalStrip);
+  doc.getElementById('beamNoticeAnnounce').textContent=text;
+  clearTimeout(state.timer);
+  if(state.active&&state.active.view===view&&state.active.key!==notice.key){
+   state.pending.unshift(state.active);
+   state.pending.length=Math.min(3,state.pending.length);
+  }
+  if(!height||reduce){panel.hidden=true;start(globalStrip,notice);return;}
+  state.active=null;globalStrip.hidden=true;
+  const result=doc.getElementById('beamRecoveryResultFace');
+  result.hidden=false;result.textContent=text;
+  panel.style.setProperty('--notice-depth',height/2+'px');
+  panel.style.setProperty('--notice-carried-height',height+'px');
+  panel.inert=true;panel.classList.add('is-handing-off');
+  const finish=()=>{
+   if(recoveryHandoff?.panel!==panel)return;
+   panel.hidden=true;clearRecoveryHandoff();
+   if(doc.body.dataset.beamView===view)start(globalStrip,notice,height);
+   else reset(globalStrip);
+  };
+  recoveryHandoff={panel,result,finish,timer:setTimeout(finish,600)};
  }
  const read=node=>{
   if(!visible(node))return;
@@ -81,7 +121,8 @@ export function createNoticeStrips(doc,globalStrip) {
   }
  }
  doc.addEventListener('animationend',event=>{
-  if(event.target.classList?.contains('beam-notice-strip')&&['beamNoticeVerticalShutter','beamNoticeHide'].includes(event.animationName))end(event.target);
+  if(event.animationName==='beamRecoveryToResult'&&event.target.parentElement===recoveryHandoff?.panel){recoveryHandoff.finish();return;}
+  if(event.target.classList?.contains('beam-notice-strip')&&['beamNoticeVerticalShutter','beamNoticeCarriedExit','beamNoticeHide'].includes(event.animationName))end(event.target);
  });
  doc.addEventListener('close',event=>{
   const strip=event.target.querySelector?.(':scope > .beam-notice-strip');if(strip)reset(strip);
@@ -89,5 +130,5 @@ export function createNoticeStrips(doc,globalStrip) {
  },true);
  // Changes of workflow should not replay announcements from the previous view.
  new MutationObserver(()=>{const s=playing(globalStrip);if(s.active&&s.active.view!==doc.body.dataset.beamView)reset(globalStrip);}).observe(doc.body,{attributes:true,attributeFilter:['data-beam-view']});
- return {show,bind};
+ return {show,bind,syncRecovery};
 }

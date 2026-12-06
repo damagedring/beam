@@ -25,14 +25,15 @@ function paintBrowserRecovery({kind,draft}){
  const canRecover=!!draft&&!needsRaw&&['offer','restore-error','discard-error'].includes(kind);
  const canDiscard=typeof draft?.revision==='string';
  const persistent=needsRaw||canDiscard;
- panel.hidden=!persistent;
- if(message.textContent!==(persistent?text:''))message.textContent=persistent?text:'';
- connect.hidden=!needsRaw;restore.hidden=!canRecover;keep.hidden=!canRecover||!hasBrowserRecoveryWork();discard.hidden=!canDiscard;
+ const result=!persistent&&text&&lastRecoveryNotice!==kind?{text,tone:kind==='discarded'||kind==='restored'?'info':'warning'}:null;
+ noticeStrips.syncRecovery(panel,persistent,result);
+ const turning=panel.classList.contains('is-handing-off');
+ if(!turning&&message.textContent!==(persistent?text:''))message.textContent=persistent?text:'';
+ if(!turning){connect.hidden=!needsRaw;restore.hidden=!canRecover;keep.hidden=!canRecover||!hasBrowserRecoveryWork();discard.hidden=!canDiscard;}
  connect.textContent=beamL('기준 자료 연결','Connect reference data');
  restore.textContent=beamL('작업 복구','Recover work');
  keep.textContent=beamL('현재 작업으로 대체','Replace with current work');
  discard.textContent=beamL('복구본 폐기','Discard recovery');
- if(!persistent&&text&&lastRecoveryNotice!==kind)noticeStrips.show(text,{tone:kind==='discarded'||kind==='restored'?'info':'warning',announce:true});
  lastRecoveryNotice=kind;
  const announce=kind==='saved'?beamL('이 브라우저에 검수 기록 자동 저장됨','Inspection records autosaved in this browser.'):'';
  if(saved.textContent!==announce)saved.textContent=announce;
@@ -78,7 +79,7 @@ $('beamRecoverDraft').onclick=()=>browserRecovery.recover();
 $('beamKeepDraft').onclick=()=>browserRecovery.replace();
 $('beamRecoveryConnect').onclick=()=>openUtilityDialog('dataDialog','beamRecoveryConnect','openWorkbook');
 $('beamDiscardDraft').onclick=async()=>{
- if(await browserRecovery.discard()&&$('beamRecoveryPanel').hidden){
+ if(await browserRecovery.discard()&&($('beamRecoveryPanel').hidden||$('beamRecoveryPanel').inert)){
   const toggle=$('workSidebarToggle');
   (toggle.hidden?$('beamHome'):toggle).focus({preventScroll:true});
  }

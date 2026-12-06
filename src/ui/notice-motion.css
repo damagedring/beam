@@ -49,13 +49,25 @@
    beamNoticeContact var(--notice-exit) var(--notice-leave) forwards;
  }
  .beam-notice-strip.is-running{animation:beamNoticeVerticalShutter var(--notice-exit) var(--notice-leave) linear forwards}
+ .beam-notice-strip.is-running.is-carried .beam-notice-prism{
+  animation:none;transform:translateZ(calc(var(--notice-depth) * -1))
+ }
+ .beam-notice-strip.is-carried .beam-notice-face{min-block-size:var(--notice-carried-height)}
+ .beam-notice-strip.is-carried .beam-notice-next,.beam-notice-strip.is-carried .beam-notice-face::after{display:none}
+ @media(prefers-reduced-motion:no-preference){
+  .beam-notice-strip.is-running.is-carried{animation-name:beamNoticeCarriedExit}
+ }
+ @keyframes beamNoticeCarriedExit{
+  from{clip-path:inset(0);block-size:var(--notice-carried-height)}
+  to{clip-path:inset(0 0 100% 0);block-size:0}
+ }
  @keyframes beamNoticeFaceTurn{
   from{transform:translateZ(calc(var(--notice-depth) * -1)) rotateX(0deg)}
   to{transform:translateZ(calc(var(--notice-depth) * -1)) rotateX(90deg)}
  }
  /* Continue the roll around the upper rail. The closing wall enters
     from that rail before contact, so the silhouette never reopens. */
- .beam-notice-strip.is-running::after{
+ .beam-notice-strip.is-running:not(.is-carried)::after{
   content:"";position:absolute;inset:calc(var(--notice-depth) * -2) 0 auto;
   block-size:calc(var(--notice-depth) * 2);transform-origin:50% 100%;
   background:color-mix(in srgb,var(--notice-surface) 91%,var(--notice-ink));
