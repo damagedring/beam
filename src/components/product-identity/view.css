@@ -43,3 +43,10 @@
 @media screen and (forced-colors:active){
  .inspection-product-code,.scan-folder :is(.scan-folder-sku,.scan-folder-barcode):not(:empty){border:1px solid CanvasText}
 }
+
+@media screen and (max-width:760px){
+ .scan-folder .scan-brand-badge:not([hidden]){
+  grid-area:1/1;justify-self:start;min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+ }
+ .scan-folder:not(:has(.scan-brand-badge:not([hidden]))) :is(.last-scanned-codes,.carton-last-code){grid-column:1/-1!important}
+}

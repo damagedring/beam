@@ -32,6 +32,15 @@
   .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])) :is(.status-symbol,.excess-move-trigger){
    background:none;box-shadow:none;
   }
+  @media(max-width:760px){
+   .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])),
+   .inspection-ledger-deck .inspection-recent-ledger tr[data-store-unregistered]{
+    background:var(--ledger-row-signal);color:var(--ledger-row-ink);border-radius:7px;
+   }
+   .inspection-ledger-deck .inspection-recent-ledger tr:is([data-store-unregistered],:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])))>td{
+    background:transparent!important;
+   }
+  }
  }
 }
 

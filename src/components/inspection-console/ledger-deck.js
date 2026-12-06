@@ -46,6 +46,16 @@ export function bindInspectionLedgerDecks(document) {
    return button;
   });
   deck.before(tabs);
+  const comparison=panels[1].querySelector('.comparison-ledger');
+  if(comparison){
+   const guide=document.createElement('p');
+   guide.className='inspection-ledger-guide';
+   guide.dataset.ko='실물 / 예정 · 차이';
+   guide.dataset.en='Counted / Expected · Delta';
+   guide.textContent=document.documentElement.lang==='en'?guide.dataset.en:guide.dataset.ko;
+   guide.setAttribute('aria-hidden','true');
+   comparison.before(guide);
+  }
   setActive(0);
   deck.addEventListener('scroll',()=>{
    if(compact.matches&&deck.clientWidth)setActive(deck.scrollLeft>getPosition(1)/2?1:0);

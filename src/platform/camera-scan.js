@@ -80,13 +80,17 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
  }
  function alignViewport(target){
   const scroll=document.scrollingElement;
-  if(scroll&&space){
-   // Short inspections need extra scroll room to place the viewfinder near the visible top.
-   const inset=parseFloat(getComputedStyle(target).scrollMarginBlockStart)||0;
-   const lack=target.getBoundingClientRect().top-inset-(scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop);
+  if(!scroll)return;
+  const header=document.querySelector('body > header');
+  const pinned=header&&getComputedStyle(header).position==='sticky';
+  const inset=(pinned?header.offsetHeight:0)+(parseFloat(getComputedStyle(target).scrollMarginBlockStart)||0);
+  const delta=target.getBoundingClientRect().top-inset;
+  if(space){
+   // Let even a short inspection bring the viewfinder below the sticky navigation.
+   const lack=delta-(scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop);
    if(lack>0)space.style.setProperty('--camera-align-space',Math.ceil(lack+2)+'px');
   }
-  target.scrollIntoView({block:'start',behavior:'instant'});
+  window.scrollBy({top:delta,behavior:'instant'});
  }
  function confirm(run){
   if(!owns(run))return;
@@ -187,28 +191,46 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
 }
 
 export function watchScanDock(form,space,signal){
- const viewport=window.visualViewport;
- let frame=0;
- const resize=()=>{
+ const viewport=window.visualViewport,compact=window.matchMedia('(max-width: 760px)');
+ const card=space.querySelector('.scan-folder');
+ let frame=0,align=false,previousHeight=0;
+ function refresh(){
+  frame=0;
   const height=form.offsetHeight;
   if(height)space.style.setProperty('--scan-dock-height',height+'px');
-  const focused=form.contains(document.activeElement);
-  const keyboard=focused&&viewport&&viewport.scale===1?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop):0;
-  space.style.setProperty('--scan-keyboard-inset',Math.round(keyboard)+'px');
- };
- const observer=new ResizeObserver(resize);
+  const focused=form.contains(document.activeElement),wasOpen=space.hasAttribute('data-scan-keyboard');
+  const field=focused&&document.activeElement.matches('input:not([readonly]):not(:disabled)');
+  const inset=focused&&viewport?.scale===1 ? Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop) : 0;
+  const open=compact.matches&&(field||(focused&&wasOpen))&&viewport?.scale===1&&window.innerHeight-viewport.height>80;
+  space.style.setProperty('--scan-keyboard-inset',Math.round(inset)+'px');
+  const shouldAlign=open&&(align||!wasOpen||previousHeight!==viewport.height);
+  space.toggleAttribute('data-scan-keyboard',open);
+  align=false;
+  previousHeight=open?viewport.height:0;
+  if(!shouldAlign||!card?.getClientRects().length)return;
+  const top=Math.max(viewport.offsetTop,document.querySelector('body > header')?.getBoundingClientRect().bottom||0)+6;
+  const bottom=Math.min(viewport.offsetTop+viewport.height,form.getBoundingClientRect().top)-6;
+  const target=card.getBoundingClientRect();
+  if(bottom<=top)return;
+  // Keep the whole card above the dock when it fits. Never move DOM focus off the scanner.
+  const delta=target.height>bottom-top||target.top<top ? target.top-top : Math.max(0,target.bottom-bottom);
+  if(Math.abs(delta)>1)window.scrollBy({top:delta,behavior:'instant'});
+ }
+ function queue(){if(!frame)frame=requestAnimationFrame(refresh);}
+ const observer=new ResizeObserver(()=>{align=true;queue();});
  observer.observe(form);
- viewport?.addEventListener('resize',resize,{signal});
- viewport?.addEventListener('scroll',resize,{signal});
- form.addEventListener('focusin',resize,{signal});
- form.addEventListener('focusout',()=>{
-  cancelAnimationFrame(frame);
-  frame=requestAnimationFrame(resize);
- },{signal});
+ if(card)observer.observe(card);
+ viewport?.addEventListener('resize',queue,{signal});
+ viewport?.addEventListener('scroll',queue,{signal});
+ compact.addEventListener('change',queue,{signal});
+ form.addEventListener('focusin',queue,{signal});
+ form.addEventListener('focusout',queue,{signal});
  signal.addEventListener('abort',()=>{
   observer.disconnect();
   cancelAnimationFrame(frame);
+  space.removeAttribute('data-scan-keyboard');
   space.style.removeProperty('--scan-keyboard-inset');
   space.style.removeProperty('--scan-dock-height');
  },{once:true});
+ queue();
 }
