@@ -251,7 +251,7 @@
  #sheetWorkspace .inspection-workbench :is(#scanActivitySection .scan-activity-head,#results>summary){width:100%!important}
  #sheetWorkspace .inspection-workbench #scanActivityTitle{color:inherit}
  #sheetWorkspace .inspection-workbench :is(#scanActivityTitle,#results>summary)::before{font-family:var(--font-terminal);font-size:11px;opacity:.72}
- #sheetWorkspace .inspection-workbench :is(.activity-sheet,#results table) tbody tr:nth-child(odd)>td{background:var(--beam-row)!important}
+ #sheetWorkspace .inspection-workbench .activity-sheet tbody tr:nth-child(odd)>td{background:var(--beam-row)!important}
  #sheetWorkspace .inspection-workbench :is(.activity-sheet,#results table) tbody tr>td{border-bottom-color:transparent!important}
  #sheetWorkspace .inspection-workbench :is(.activity-sheet,#results table) tbody tr:hover>td{background:var(--beam-face)!important;box-shadow:none!important}
  #sheetWorkspace .inspection-workbench #rows td:nth-child(3),#sheetWorkspace .inspection-workbench .sheet-product{font-family:var(--font-ui)}

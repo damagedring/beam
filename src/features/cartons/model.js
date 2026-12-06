@@ -1,5 +1,5 @@
 import { cartonRows, codeKey, matchCartonScan, matchCapturedCartonProduct, pieceVerificationEvidence } from '../../domain/carton-verification.js';
-import { quantityOutcome } from '../../domain/reconcile.js';
+import { getIndex, masterInfo, quantityOutcome } from '../../domain/reconcile.js';
 import { maxCompletionEvents, validCapturedProduct, validInnerBox, validCaseQuantity } from '../../platform/inspection-completion-record.js';
 
 const methodFor = box => box === null ? 'whole' : 'box';
@@ -9,6 +9,24 @@ const emptyScope = () => ({ ...emptyCounts(), unknownCount: 0, events: [], progr
 const emptyJob = box => ({ method: methodFor(box), scopes: new Map(), events: [], totals: emptyCounts(), progress: emptyProgress(), done: new Set(), reviewed: new Set() });
 const noMarkers = [];
 const totalProgress = progress => progress.covered + progress.excess + progress.unverified;
+
+// Product identity is a display lookup only; a known out-of-scope item still counts as unexpected.
+export function createCartonProductReadout(getCatalog){
+  let reference;
+  return row=>{
+    if(!row||(!row.unregistered&&row.result!=='unexpected'))return row;
+    const sku=getCatalog();
+    if(!sku?.length)return row;
+    if(reference?.sku!==sku)reference={sku};
+    const code=row.value||row.barcode;
+    if(!code)return row;
+    const product=masterInfo(reference,{kind:'code',barcode:code});
+    if(!product.found||product.conflict)return row;
+    return {...row,name:product.name||row.name,brand:product.brand||row.brand,sku:product.sku||row.sku,
+      barcode:getIndex(reference).catalogBarcodes.get(product.sku)||row.barcode||(code===product.sku?'':code)};
+  };
+}
+
 
 function addProgress(target, contribution, direction = 1) {
   for (const key of Object.keys(target)) target[key] += direction * contribution[key];

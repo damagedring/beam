@@ -129,7 +129,7 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 - Waybill and exception counts share a row when space permits. Only shortage details offer label printing. Report text is reviewed and copied from the share menu alongside PDF actions.
 - Shared Last Scanned cards use a taller count band and wider vertical separation without changing palette or scan state. On desktop, a single recommended Returns location aligns with the folder body, not the tab or quantity band alone.
 
-- Inspection Results: use the shared frosted surface next to Last Scanned at wide widths and as a selectable panel on phones. Only the product list scrolls inside Results; its workflow actions remain outside that viewport. Signed discrepancies omit duplicate labels, while unknown and held outcomes remain visible. Blind returns show physical counts and can export the selected completed waybill; B2C intake retains its automatic completion.
+- Inspection Results: use the shared frosted surface next to Last Scanned at wide widths and as a selectable panel on phones. Only the product list scrolls inside Results; its workflow actions remain outside that viewport. Signed differences stand alone in the Delta column; excess is explicitly labeled in Status. Unknown and held outcomes remain visible. Blind returns show physical counts and can export the selected completed waybill; B2C intake retains its automatic completion.
 
 - Last Scanned gives the product title a taller block while retaining its existing count band. SKU and barcode reuse the shared identifier badge in the folder and both inspection ledgers.
 
@@ -138,3 +138,5 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 - The ASN inspection shell does not reserve room for an empty order-controls strip and has no outer drop shadow. The rounded ledger headers keep their existing contours with additional side clearance.
 - Last Scanned aligns the folder label, brand, product title and counts to one inset. The title and brand read as one group below the tab; the separate count band keeps its existing height and signal colors.
 - Excess scan details appear over a blurred canvas, without intercepting the rest of the workspace or changing hover, keyboard, or tap activation.
+- Reference imports can run during blind Returns without leaving the active waybill. Existing counts, grade and pending input are retained; the new product catalog is used for display and subsequent scans.
+- Outbound and Inventory display a uniquely identified catalog item even when it is outside the selected carton or location. The item remains out of scope and does not increase planned or matched quantities.

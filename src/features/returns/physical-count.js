@@ -509,5 +509,5 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   function currentScope(publication = capturePublication?.()) {
     return physicalWorkspaceFor(publication?.routes?.find(route=>route.provider==='organization-drive'),workspaceId);
   }
-  return { update, readiness, currentScope };
+  return { update, readiness, currentScope, refreshReference:()=>{if(navigation.isPhysical()&&active)render();} };
 }

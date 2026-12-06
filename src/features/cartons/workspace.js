@@ -10,7 +10,7 @@ import { savedInventoryMethod } from '../../platform/inspection-completion-recor
 import { attachProgressMarkers, coverageReadout, paintInspectionCapsule } from '../../components/inspection-progress/view.js';
 import { createScannerBurst, inspectScanShape,isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { inspectionCoverage } from '../../domain/reconcile.js';
-import { createCartonWork } from './model.js';
+import { createCartonProductReadout, createCartonWork } from './model.js';
 import { createOutboundDrafts, draftCarton, matchingDraftCarton } from './drafts.js';
 import { createOutboundReceipts } from './outbound-receipts.js';
 import { paintScanCodes, productIdentityMarkup } from '../../components/product-identity/view.js';
@@ -155,7 +155,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  const locationMode=()=>!root.hidden&&mode==='outbound'?outboundLocationOn:null;
  const view=()=>work.reference(mode);
  const searchIndex=()=>mode==='outbound'?outboundSearchScope(view()?.index,outboundKind):view()?.index;
- const rowList=()=>group?work.rows(mode,group,box):[];
+ const rowList=()=>group?work.rows(mode,group,box):[], productReadout=createCartonProductReadout(getProductCatalog);
  const inspectionActive=()=>!root.hidden&&!!group&&(mode==='inventory'||(stage==='inspection'&&box!==null));
  const inspectionContext=()=>({
   mode,orderId:group.id,externalId:group.external,
@@ -423,7 +423,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   ].filter(Boolean).join(' · ');
 
   if(outbound)refreshOutboundScopeInfo(document,scopeKey());
-  const last=work.latest(mode,group,box),readout=$('cartonLastItem');
+  const last=productReadout(work.latest(mode,group,box)),readout=$('cartonLastItem');
   const item=scannedProductLabel(last?.name,last?.brand),badge=$('cartonLastBrand');
   readout.hidden=!last;readout.dataset.result=last?.result||'';
   badge.hidden=!item.brand;badge.textContent=item.brand;
@@ -469,7 +469,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   else if(issue==='stale')warn(l('다른 창에서 검수 회차를 변경했어요. 다시 연결하면 현재 회차를 열 수 있어요.','The inspection run changed in another tab. Reconnect to open the active run.'));
   else if(issue==='unavailable')warn(l('완료 상태 저장소에 연결할 수 없어요.','Completion storage is unavailable.'));
   const body=$('cartonRows');body.replaceChildren();
-  const recent=work.recent(mode,group,box).slice(0,5).reverse().map(e=>({
+  const recent=work.recent(mode,group,box).slice(0,5).reverse().map(productReadout).map(e=>({
    ...e,scope:'carton',qty:e.qty,at:new Date(e.at).toISOString(),code:e.value,
    name:e.name||l('미확인 바코드','Unverified barcode'),
    barcode:e.barcode||(!e.sku?e.value:''),scanOutcome:e.result==='unexpected'?'unknown':e.result,
@@ -481,9 +481,9 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   $('cartonPrev').disabled=page===0;$('cartonNext').disabled=(page+1)*60>=rows.length;
   const start=page*60,end=start+60;
   const resultPage=outbound?rows.slice(start,end):inventoryResultPage(rows,box===null?group.totals:group.boxes.get(box),start,end);
-  for(const r of resultPage){
-   const tr=make('tr'), state=r.unregistered||r.conflict?'warning':r.actual>r.expected?'excess':r.actual===r.expected?'ok':'progress';
-   const status=make('td',l(...({ok:['일치','Match'],excess:['초과','Excess'],warning:r.conflict?['정보 충돌','Conflict']:['미확인','Unknown'],progress:['부족','Short']}[state])));
+  for(const sourceRow of resultPage){
+   const r=productReadout(sourceRow),tr=make('tr'), state=r.unregistered||r.conflict?'warning':r.actual>r.expected?'excess':r.actual===r.expected?'ok':'progress';
+   const status=make('td',l(...({ok:['일치','Match'],excess:['초과','Excess'],warning:r.conflict?['정보 충돌','Conflict']:r.sku?(box?['현재 박스에 없음','Not in this carton']:['현재 로케이션에 없음','Not at this location']):['미확인','Unknown'],progress:['부족','Short']}[state])));
    status.className='carton-row-status';
    const identifiers=make('td',null,{className:'sheet-code activity-code-pair'});
    for(const [code,cls] of [[r.barcode,'primary-code'],[r.sku,'secondary-code']])if(code)identifiers.append(make('span',code,{className:cls}));

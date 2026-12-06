@@ -28,6 +28,13 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   await expect(page.locator('#outboundScopePopover')).toBeHidden();
   await marker.press('Escape');
  }
+ await enterScan(scan,code);
+ const result=page.locator((returns?'#rows':'#cartonRows')+' tr[data-results-delta=over]');
+ await expect(result.locator('.results-delta')).toHaveText('+2');
+ await expect(result.locator(returns?'.comparison-status':'.carton-row-status')).toBeVisible();
+ await expect(result.locator(returns?'.comparison-status':'.carton-row-status')).toHaveText('초과');
+ await page.locator(returns?'#undo':'#cartonUndo').click();
+ await expect(excess).toHaveCount(1);
  const beforeBoxCommand=await ledger.locator('.sheet-row').count();
  for(const marker of ['[',']'])await enterScan(scan,marker);
  await expect(scan).toHaveValue('');

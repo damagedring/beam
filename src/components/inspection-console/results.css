@@ -99,14 +99,15 @@
  .inspection-results-card .comparison-ledger td:is(.num,.sheet-qty):nth-child(5){font-weight:690}
  .inspection-results-card .comparison-ledger [data-results-delta=over] td:nth-child(5){color:var(--excess-ink)}
  .inspection-results-card .comparison-ledger [data-results-delta=short] td:nth-child(5){color:var(--shortage-ink)}
- /* The signed figure already names the discrepancy. Keep other outcomes and notes. */
- .inspection-results-card .comparison-ledger tr[data-results-delta] :is(.status-cell,.carton-row-status){
+ .inspection-results-card .comparison-ledger tr[data-results-delta=over] :is(.comparison-status,.carton-row-status){color:var(--excess-ink)}
+ /* Keep excess explicit in Status; shortages use the signed count alone. */
+ .inspection-results-card .comparison-ledger tr[data-results-delta=short] :is(.status-cell,.carton-row-status){
   visibility:hidden
  }
- .inspection-results-card .comparison-ledger tr[data-results-delta] .status-cell:has(.comparison-held){
+ .inspection-results-card .comparison-ledger tr[data-results-delta=short] .status-cell:has(.comparison-held){
   visibility:visible
  }
- .inspection-results-card .comparison-ledger tr[data-results-delta] .status-cell:has(.comparison-held)>span:first-child{display:none}
+ .inspection-results-card .comparison-ledger tr[data-results-delta=short] .status-cell:has(.comparison-held)>span:first-child{display:none}
  @media(max-width:760px){
   html[data-theme] :is(#results,#cartonInspection) .inspection-results-card .comparison-ledger tbody tr,
   html[data-theme] #results .comparison-ledger tbody tr{
@@ -119,7 +120,7 @@
   .inspection-results-card .comparison-ledger tr>:nth-child(4){grid-area:1/3/3/4}
   .inspection-results-card .comparison-ledger tr>:nth-child(5){grid-area:1/4/3/5}
   .inspection-results-card .comparison-ledger tr>:nth-child(6){grid-area:3/1/4/5}
-  .inspection-results-card .comparison-ledger tr[data-results-delta]>:nth-child(6):not(:has(.comparison-held)){display:none}
+  .inspection-results-card .comparison-ledger tr[data-results-delta=short]>:nth-child(6):not(:has(.comparison-held)){display:none}
   .inspection-results-card .comparison-ledger tr>:nth-child(2) .product-name-inline{font-size:12px}
   .inspection-results-card .comparison-ledger tbody td[data-comparison-label]{text-align:end}
   .inspection-results-card .comparison-ledger .comparison-code{font-size:10px}
