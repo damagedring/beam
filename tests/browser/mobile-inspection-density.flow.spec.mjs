@@ -39,6 +39,8 @@ for(const workflow of ['returns','blind','outbound','inventory']){
   const scan=root.locator('.scan-folder'), dock=root.locator('.inspection-scan-dock');
   for(let i=0;i<5;i++)await enterScan(field,scope.code);
   await expect(root.locator('.inspection-recent-ledger .sheet-row')).toHaveCount(5);
+  const codeRow=scan.locator(':is(.last-scanned-codes,.carton-last-code)');
+  expect((await codeRow.boundingBox()).y).toBeLessThan((await scan.locator('.scan-product-identity').boundingBox()).y);
   const rows=root.locator('.inspection-recent-ledger .sheet-row');
   await expect(rows.first().locator('.sheet-time')).toBeVisible();
   await expect.poll(async()=>Math.ceil((await rows.first().boundingBox()).height)).toBeLessThanOrEqual(68);
