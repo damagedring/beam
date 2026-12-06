@@ -1,10 +1,9 @@
 import { updateInspectionContext } from '../../app/inspection-context.js';
 import { paintScanIdentity } from '../../components/product-identity/view.js';
-import { scannedProductLabel } from '../../domain/product-identity.js';
 import { attachMobileCamera, watchScanDock } from '../../platform/camera-scan.js';
 import { appendPhysicalEvents, correctPhysicalAllocations, newPhysicalCount, physicalExportRows, physicalGrade, physicalGradeSheets, physicalReturnOrderLines, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
 import { createPhysicalCountStore, scopedPhysicalCountKey } from './physical-count-store.js';
-import {physicalReviewRow} from './physical-review-view.js';
+import {physicalRecentRow,physicalReviewRow} from './physical-review-view.js';
 import {physicalAdmission, physicalRevision, physicalWorkspaceFor} from './physical-publication.js';
 
 export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, navigation, audio, drawPhysicalPickingLocation, workspaceId, capturePublication, publicationQueued }) {
@@ -211,7 +210,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const finished = !!active.finishedAt;
     $('physicalStoreName').textContent = active.store;
     $('physicalWaybillName').textContent = active.waybill;
-    updateInspectionContext(document,{view:'physical',key:JSON.stringify([active.store,active.waybill]),label:l('이 반송장 정보','Waybill details'),title:active.waybill,rows:[[l('매장','Store'),active.store],[l('실물 수량','Physical count'),total.toLocaleString()+' EA']]});
+    updateInspectionContext(document,{view:'physical',key:JSON.stringify([active.store,active.waybill]),label:l('반품 정보','Return details'),title:active.waybill,rows:[[l('매장','Store'),active.store],[l('실물 수량','Physical count'),total.toLocaleString()+' EA']]});
     renderSheets(finished);
     const events = active.events.filter(e => !selectedGrade || e.grade === selectedGrade);
     const last = events.at(-1);
@@ -231,21 +230,12 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     $('physicalLastQuantity').textContent=last ? skuTotal.toLocaleString()+' EA' : '';
     $('physicalLastCountScope').textContent=selectedGrade ? l('이 등급 실물','Counted in this grade') : l('실물','Counted');
     $('physicalLast').title=last ? l('마지막 입력: ','Last input: ')+last.code : '';
-    const clock = new Intl.DateTimeFormat(l('ko-KR','en'),{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
-    $('physicalRecent').replaceChildren(...events.slice(-5).reverse().map(e=>{
-      const tr=node('tr'), code=node('td',e.code);
-      if(e.sku && e.sku!==e.code)code.append(node('small',e.sku));
-      const stamp=Number.isFinite(Date.parse(e.at))?clock.format(new Date(e.at)):'';
-      const item=itemFor(e), product=node('td');
-      const name=scannedProductLabel(item.name,item.brand).name||e.sku||'—';
-      product.title=name;product.append(node('span',name));
-      tr.append(code,product,
-        node('td',String(e.qty)),node('td',stamp),node('td',e.grade||'—'));
-      return tr;
-    }));
+    $('physicalRecent').replaceChildren(...events.slice(-5).reverse().map(e=>physicalRecentRow(e,{document,item:itemFor(e),l})));
     $('physicalTotal').textContent = l('실물 ', 'Counted ') + total.toLocaleString() + l('개', ' units');
     const reviewStatus = $('physicalReviewStatus');
-    if (reviewStatus) reviewStatus.textContent = finished ? l('검수 완료','Recorded') :
+    reviewStatus.hidden = !finished && !review;
+    reviewStatus.dataset.review = String(!finished && review > 0);
+    reviewStatus.textContent = finished ? l('검수 완료','Recorded') :
       review ? l('확인 필요 ','To review: ') + review.toLocaleString() : '';
     $('physicalScanForm').hidden = finished;
     screen.dataset.complete = String(finished);
@@ -254,7 +244,6 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     $('physicalUndo').hidden = finished;
     $('physicalUndo').disabled = !active.events.some(e => !e.source);
     $('physicalReopen').hidden = !finished;
-    if (!finished && review && !queue.length && !$('physicalNotice').textContent) notice(l('확인할 제품이 있어요: ', 'Units to review: ') + review);
     const imports = finished ? new Map() : candidates();
     const old = choice.value;
     choice.replaceChildren(node('option', l('기존 검수 선택', 'Select earlier inspection')), ...[...imports].map(([id, entries]) => {
@@ -267,7 +256,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     $('physicalImport').hidden = !imports.size;
     const reviewView={finished,node,l,sheets:physicalGradeSheets(active),conditionLabel,onCorrect:correctRows};
     $('physicalRows').replaceChildren(...rows.filter(row => !selectedGrade || row.grade === selectedGrade).reverse()
-      .map(row => physicalReviewRow(row,reviewView)));
+      .map(row => physicalReviewRow(row,{...reviewView,item:itemFor(row)})));
   }
   function correctRows(ids, correction) {
     void run(async () => {
@@ -403,9 +392,8 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
         }
         if (!active.events.some(e => e.id === entry.event.id) && !await save(appendPhysicalEvents(active, [entry.event]))) break;
         queue.shift();
-        const {sku,grade} = entry.event;
-        notice(!sku ? l('목록에서 SKU를 확인해 주세요.', 'Confirm the SKU in the list.')
-          : !grade ? l('기록했어요. 목록에서 제품 등급을 선택해 주세요.', 'Recorded. Choose a product grade in the list.') : '');
+        const {sku} = entry.event;
+        notice('');
         audio.play(sku ? 'accepted' : 'review');
       }
     } catch {

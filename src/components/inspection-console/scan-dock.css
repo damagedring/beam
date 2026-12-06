@@ -58,3 +58,10 @@
   background:var(--beam-type)!important;color:var(--beam-canvas)!important
  }
 }}
+
+@layer beam-console{@media screen{
+ html[data-theme] body #physicalActive #physicalScanForm #physicalScanSubmit:not(:disabled){
+  --satin-state:var(--console-go,var(--term-ink));--control-frost:var(--console-go,var(--term-ink));
+  --frost-ink:var(--console-go-ink,var(--beam-canvas));
+ }
+}}

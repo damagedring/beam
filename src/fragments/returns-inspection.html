@@ -283,7 +283,7 @@
 </form>
 <div class="inspection-workbench inspection-ledger-deck" tabindex="0" role="region" data-ko-label="입력 기록과 검수 대조" data-en-label="Recent scans and inspection comparison" aria-label="입력 기록과 검수 대조">
 <section id="scanActivitySection" class="scan-activity inspection-glass-ledger" aria-labelledby="scanActivityTitle">
-<div class="scan-activity-head">
+<div class="scan-activity-head inspection-ledger-heading">
 <div class="activity-heading-text">
 <span id="scanActivityTitle">최근 입력 5건</span>
 </div>
@@ -299,13 +299,13 @@
 </div>
 </div>
 <div id="scanActivityViewport" tabindex="0" role="region" aria-label="입력 기록">
-<div id="scanActivity" aria-live="off">
+<div id="scanActivity" class="inspection-recent-ledger" aria-live="off">
 </div>
 </div>
 </section>
 <details class="tablepanel inspection-glass-ledger" id="results" open>
-<summary>현재 오더 대조 결과</summary>
-<div class="tablebar">
+<summary class="inspection-ledger-heading">현재 오더 대조 결과</summary>
+<div class="inspection-ledger-filter">
 <select id="filter" aria-label="검수 결과 필터">
 <option value="all">전체</option>
 <option value="mismatch">불일치만</option>
@@ -317,10 +317,10 @@
 <thead>
 <tr>
 <th>바코드 / SKU</th>
-<th data-ko="상품명 · 피킹 위치" data-en="Product · Picking location">상품명 · 피킹 위치</th>
-<th class="num">전산 수량</th>
+<th data-ko="제품명" data-en="Product">제품명</th>
+<th class="num">예정</th>
 <th class="num">실물</th>
-<th class="num">차이량</th>
+<th class="num">차이</th>
 <th class="comparison-status" scope="col">상태</th>
 </tr>
 </thead>

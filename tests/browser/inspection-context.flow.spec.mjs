@@ -34,6 +34,15 @@ test.describe('inspection context on touch', () => {
   await expect(result.locator('[data-comparison-label=실물]').first()).toHaveText('1');
   await expect.poll(()=>result.locator('.comparison-ledger').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
   await page.screenshot({path:info.outputPath('comparison-ledger.png')});
+  const filter=result.locator('#filter'), summary=result.locator(':scope > summary');
+  await expect(filter).toBeInViewport();
+  const [headRect,filterRect]=await Promise.all([summary.boundingBox(),filter.boundingBox()]);
+  expect(Math.abs(headRect.y+headRect.height/2-filterRect.y-filterRect.height/2)).toBeLessThan(6);
+  await filter.selectOption('ok');
+  await expect(result).toHaveAttribute('open','');
+  await expect(result.locator('[data-comparison-label=실물]')).toHaveCount(0);
+  await filter.selectOption('all');
+  await expect(result.locator('[data-comparison-label=실물]')).toHaveCount(2);
   await swipe(.2,1);
   await expect.poll(()=>deck.evaluate(el=>el.scrollLeft)).toBe(0);
   await expect(recent.locator('.sheet-row')).toHaveCount(1);
@@ -75,6 +84,12 @@ test('desktop ASN capsule previews the active order while leaving store informat
 test('desktop carton capsule previews box-only totals, independently of the order header',async({beam:page})=>{
  await loadCartons(page,'Outbound');await chooseOutboundCarton(page,'OUT-1','BOX-1');
  const capsule=page.locator('#cartonScopeCapsule'),pane=page.locator('#outboundScopePopover');
+ const orderContext=page.locator('#beamContextToggle'),bridge=page.locator('.beam-context-join');
+ await expect(bridge.locator('use')).toHaveAttribute('href','#beam-nav-context-bridge');
+ const [back,context,join]=await Promise.all([page.locator('#cartonBack').boundingBox(),orderContext.boundingBox(),bridge.boundingBox()]);
+ expect(join.x+join.width/2).toBeCloseTo((back.x+back.width+context.x)/2,0);
+ expect(join.y).toBeCloseTo(context.y,0);
+ expect(join.height).toBeCloseTo(context.height,0);
  await expect(capsule.locator('.scope-info-glyph use')).toHaveAttribute('href','#beam-glyph-info');
  await capsule.hover();await expect(pane).toBeVisible();
  await expect(page.locator('#outboundScopeTitle')).toHaveText('BOX-1');

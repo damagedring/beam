@@ -1,4 +1,4 @@
-function activityDateLabel(date,language){
+export function activityDateLabel(date,language){
  const day=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
  const weekday=date.toLocaleDateString(language==='ko'?'ko-KR':'en-GB',{weekday:'short'});
  return day+' ('+weekday+')';

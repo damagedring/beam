@@ -42,6 +42,12 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   expect(Math.abs(box.x+box.width/2-icon.x-icon.width/2)).toBeLessThan(2);
   expect(Math.abs(box.y+box.height/2-icon.y-icon.height/2)).toBeLessThan(2);
   await expect(normal.first().locator('td').first()).not.toHaveCSS('background-color',red);
+  await normal.first().locator('td').first().hover();
+  const hovered=await normal.first().locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor));
+  expect(new Set(hovered).size).toBe(1);
+  await expect(normal.first().locator('.status-symbol')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await excess.first().locator('td').first().hover();
+  expect(await excess.first().locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor))).toEqual(Array(5).fill(red));
   await expect(ledger.locator('[data-cell-state=unknown]')).not.toHaveCSS('background-color',red);
  }
  await marker.focus();

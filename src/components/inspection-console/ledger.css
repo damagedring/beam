@@ -1,6 +1,9 @@
-/* Both inspection ledgers use the progress-marker warning for the recorded excess row. */
+/* Ledger highlights belong to the row. Excess stays red in every pointer state. */
 @layer beam-console {
  @media screen and (forced-colors:none) {
+  .inspection-ledger-deck :is(.inspection-recent-ledger,.comparison-ledger) tbody tr:hover:not(:has(>[data-cell-state=excess]))>td{
+   background:var(--term-select)!important;box-shadow:none!important;
+  }
   :is(#scanActivitySection,#cartonHistory) .compact-activity tr:has(>[data-cell-state=excess])>td{background:var(--inspection-input-error-fill)!important;color:white!important;box-shadow:none!important}
   :is(#scanActivitySection,#cartonHistory) .compact-activity tr:has(>[data-cell-state=excess]) :is(.secondary-code,small,.status-symbol,.excess-move-trigger){color:inherit!important}
  }
@@ -24,7 +27,6 @@
  .inspection-ledger-table{table-layout:fixed;width:100%;font:500 12px/1.35 var(--font-terminal);color:var(--term-ink)}
  .inspection-ledger-table :is(th,td){padding:5px 6px;background:transparent;border-block-end:1px solid var(--term-rule);overflow-wrap:anywhere;white-space:normal}
  .inspection-ledger-table th{position:sticky;top:0;background:var(--console-sticky-head);color:var(--term-dim);font-weight:650}
- .inspection-ledger-table tr:hover td{background:var(--term-select)}
  @media(max-width:1060px){
   html[data-theme] .inspection-console .inspection-workbench:has(>.inspection-ledger-panel){grid-template-columns:minmax(0,1fr)}
   .inspection-ledger-panel+.inspection-ledger-panel{border-inline-start:0;border-block-start:1px solid var(--term-rule)}
@@ -43,3 +45,21 @@
  .inspection-ledger-deck #recentActivityBar:not(:has(#unassignedActivity:not([hidden]))){display:none}
  .inspection-ledger-deck #results .tablebar{justify-content:flex-end}
 }
+
+/* Keep optional controls in the same header band instead of adding a toolbar row. */
+@layer beam-console{@media screen{
+ .inspection-ledger-deck>.inspection-glass-ledger{position:relative}
+ #results[open]{--ledger-heading-end:125px}
+ html[data-theme] body #sheetWorkspace #beamTerminal .inspection-ledger-deck #results>.inspection-ledger-filter{
+  position:absolute;z-index:1;inset:0 28px auto auto;display:flex;align-items:center;justify-content:flex-end;
+  width:auto;height:var(--ledger-heading-height,34px);min-height:0;max-width:40%;margin:0;padding:0;
+  border:0;background:none;box-shadow:none;border-radius:0;
+ }
+ html[data-theme] body #sheetWorkspace #beamTerminal .inspection-ledger-deck #results:not([open])>.inspection-ledger-filter{display:none}
+ html[data-theme] body #sheetWorkspace #beamTerminal .inspection-ledger-deck #results .inspection-ledger-filter #filter{
+  width:auto;max-width:100%;min-height:30px;margin:0;padding-block:0;border:0;
+  color:var(--term-ink);
+ }
+ .inspection-recent-ledger :is(.primary-code,.secondary-code,.sheet-time span,.sheet-time small){display:block}
+ .inspection-recent-ledger .sheet-name .product-name-inline{overflow-wrap:anywhere}
+}}

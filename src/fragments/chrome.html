@@ -1,5 +1,6 @@
 <div id="beamNoticeSlot">
-<div id="returnProgressNotice" role="status" aria-atomic="true"><strong id="asnCoverageQuantity"></strong></div>
+<div id="returnProgressNotice" class="inspection-progress-notice" role="status" aria-atomic="true"><strong id="asnCoverageQuantity"></strong></div>
+<div id="physicalProgressNotice" class="inspection-progress-notice" role="status" aria-atomic="true"><strong id="physicalTotal"></strong></div>
 <section id="beamRecoveryPanel" class="beam-notice-strip beam-recovery-prism" hidden aria-label="브라우저 작업 복구">
  <div class="beam-notice-prism">
   <div class="beam-notice-face" aria-hidden="true"></div>
@@ -30,7 +31,7 @@
 <button type="button" id="beamBack" hidden aria-controls="beamSearch" aria-label="반품 주문 검색으로 돌아가기" data-ko-label="반품 주문 검색으로 돌아가기" data-en-label="Back to return order search"><svg class="beam-nav-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-left"/></svg><span lang="en">Returns</span><small lang="ko">반품</small></button>
 <button type="button" id="cartonBack" hidden aria-controls="cartonFind" aria-label="출고 검색으로 돌아가기"><svg class="beam-nav-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-left"/></svg><span lang="en">Outbound</span><small lang="ko">출고</small></button>
 <div id="beamInspectionContext" hidden>
- <svg class="beam-context-join" viewBox="0 0 34 44" aria-hidden="true" focusable="false"><use href="#beam-nav-bridge"/></svg>
+ <svg class="beam-context-join" viewBox="0 0 34 44" aria-hidden="true" focusable="false"><use href="#beam-nav-context-bridge"/></svg>
  <button id="beamContextToggle" type="button" aria-expanded="false" aria-controls="beamContextPanel"><span id="beamContextLabel"></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-chevron-down"/></svg></button>
  <div id="beamContextPanel" role="group" aria-labelledby="beamContextLabel" hidden>
   <h2 id="beamContextTitle"></h2>
