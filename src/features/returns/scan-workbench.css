@@ -495,8 +495,6 @@ html:not([data-theme="dark"]) .inspection-workbench #results tbody tr:nth-child(
 #lastScannedName{font-size:19px;line-height:1.4}
 }
 /* Store-wide unknown product alert, distinct from a different order or identity conflict. */
-#lastScanned.store-unregistered{background:var(--lemon-alert)!important;color:var(--alert-ink)!important;padding:12px;border-radius:6px}
-#lastScanned.store-unregistered .last-scanned-store-warning{color:var(--warning-ink)}
 /* Focus hierarchy and latest-record marker from multi-pane terminal tools.
    No new keymap, command prompt, graph decoration, or replacement of status-cell colors. */
 .inspection-workbench :is(#scanActivitySection,#results){border-radius:3px!important;border:1px solid var(--line)!important}

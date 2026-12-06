@@ -180,7 +180,6 @@
   --tui-edge:#456066;--tui-rule:#293F44;--tui-head:#142427;--tui-surface:#0F1A1C;
   --tui-dim:#AFBEC0;--tui-selected:#20383D;--tui-code:#A8CED2;
  }
- #lastScanned.store-unregistered{background:var(--lemon-alert)!important;color:var(--alert-ink)!important}
  :root .activity-sheet .sheet-status[data-cell-state="complete"]{background:var(--complete-bg)!important;color:var(--complete-ink)!important}
  :root .activity-sheet .sheet-status:is([data-cell-state="progress"],[data-cell-state="review"],[data-cell-state="hold"]){background:var(--warning-bg)!important;color:var(--warning-ink)!important}
  :root .activity-sheet .sheet-status[data-cell-state="excess"]{background:var(--excess-bg)!important;color:var(--excess-ink)!important}

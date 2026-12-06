@@ -5,12 +5,12 @@
   #beamWorkNav::before,#beamWorkNav::after{content:"";position:absolute;inset-block:0;z-index:-1;background:var(--nav-fill);border-radius:999px;pointer-events:none}
   #beamWorkNav::before{inset-inline-start:0;inline-size:44px}
   #beamWorkNav::after{inset-inline:45px 0}
-  .beam-nav-join{position:absolute;inset-inline-start:32px;z-index:-1;width:34px;height:44px;fill:var(--nav-fill);pointer-events:none}
+  .beam-nav-join{position:absolute;inset-block-start:0;inset-inline-start:32px;z-index:-1;width:34px;height:44px;fill:var(--nav-fill);pointer-events:none}
   html[data-theme] :is(#beamHomeBack,#beamBack,#cartonBack):not([hidden]){all:unset!important;box-sizing:border-box!important;cursor:pointer!important}
   html[data-theme] #beamWorkNav>button:not([hidden]),#beamWorkStatus:not([hidden]){display:flex!important;align-items:center!important;justify-content:center!important;color:var(--nav-ink)!important;min-block-size:44px!important;position:relative!important}
   #beamWorkNav>button::before,#beamWorkNav>button::after{display:none!important}
   html[data-theme] #beamWorkNav #beamHomeBack{inline-size:44px!important;border-radius:50%!important}
-  #beamHomeBack svg{width:23px;height:auto;pointer-events:none}
+  #beamHomeBack>svg:not(.beam-nav-join){width:23px;height:auto;pointer-events:none}
   html[data-theme] #beamWorkNav :is(#beamBack,#cartonBack,#beamWorkStatus){padding-inline:var(--beam-work-pad,17px)!important;border-radius:999px!important;font:630 13px/1 var(--font-display)!important;letter-spacing:-.025em!important}
   html[data-theme] #beamWorkNav #beamWorkStatus{padding-inline:var(--beam-work-pad,27px)!important}
   #beamWorkNav :is(#beamBack,#cartonBack) span{display:inline;color:inherit}

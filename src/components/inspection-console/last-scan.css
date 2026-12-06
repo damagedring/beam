@@ -12,6 +12,13 @@
  html[data-theme=dark] .inspection-console .scan-folder{
   --scan-folder-paper:rgb(253 253 253);--scan-folder-text:rgb(17 17 17);--scan-folder-meta:rgb(105 105 105);
  }
+ /* The alert is the folder paper, not a rectangle under the folder. */
+ html[data-theme] .inspection-console .scan-folder:is(.store-unregistered,[data-result=unexpected]){
+  --scan-folder-paper:var(--lemon-alert);--scan-folder-text:var(--alert-ink);--scan-folder-meta:var(--alert-ink);
+ }
+ .inspection-console .scan-folder .last-scanned-store-warning:not([hidden]){
+  display:block;margin-block:3px 5px;font:680 .75rem/1.35 var(--font-ui);color:inherit;
+ }
  .inspection-console .scan-folder::before{
   content:"";position:absolute;z-index:-1;inset:24px 0 0;border-radius:0 13px 13px 13px;background:var(--scan-folder-paper);
  }
