@@ -7,6 +7,7 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   const raw=[
     {...item,receipt:'DEMO-001',external:'EX-01',returnTracking:'1111-2222-3333',qty:3},
     {...item,receipt:'DEMO-002',external:'EX-02',qty:2},
+    {...item,receipt:'DEMO-003',external:'EX-03',qty:5},
   ];
   await page.locator('#backup').setInputFiles({name:'fictional-mix.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[]}))});
@@ -40,8 +41,16 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   await page.screenshot({path:info.outputPath('returns-mix-recent-mobile-dark.png')});
   await expect(page.locator("#returnResultsProgress")).toContainText("초과 1");
   await expect(mix).toContainText('다른 ASN에 포함된 제품이 섞였을 수 있어요.');
+  await expect(mix).toContainText('A · EX-02 입고 예정 2 EA');
+  await expect(mix).toContainText('A · EX-03 입고 예정 5 EA');
   await expect(page.locator('#excess')).toHaveText('1');
   await expect(page.locator('#orderTabs [aria-current=true]')).toHaveAttribute('data-order-tab','DEMO-001');
+  await enterScan(scanner,'0012345678901');
+  const noticeText=await mix.textContent();
+  expect(noticeText.match(/EX-02 입고 예정 2 EA/g)).toHaveLength(1);
+  expect(noticeText.match(/EX-03 입고 예정 5 EA/g)).toHaveLength(1);
+  await page.locator('#undo').click();
+  await expect(mix).toBeVisible();
   await page.locator('#undo').click();
   await expect(mix).toBeHidden();
   await expect(recent).toHaveCount(0);

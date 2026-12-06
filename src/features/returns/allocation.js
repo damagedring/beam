@@ -210,7 +210,7 @@ function allocationOptions(event){
    const {row,actual}=inspectEntry(getState().data,id,getState().scans,event);
    if(!row||row.unresolved||row.conflict)continue;
    const remaining=Math.max(0,row.expected-actual);
-   options.push({id,expected:row.expected,remaining,fits:remaining>=Engine.units(event)});
+   options.push({id,expected:row.expected,remaining,fits:remaining>=Engine.units(event),productKey:row.key,productCode:row.sku||row.barcode||Engine.eventCode(event)});
   }
  }
  options.sort((a,b)=>Number(b.fits)-Number(a.fits)||a.remaining-b.remaining||a.id.localeCompare(b.id));
@@ -220,15 +220,43 @@ function allocationOptions(event){
 function allocationReviewEntries(){if(getReadCache()?.has('allocation-entries'))return getReadCache().get('allocation-entries');const result=(getState().pending||[]).filter(e=>allocationOptions(e).some(o=>o.fits)).sort((a,b)=>(a.sequence||0)-(b.sequence||0)||Date.parse(a.at)-Date.parse(b.at));getReadCache()?.set('allocation-entries',result);return result;}
 // Allocation dialogs are transient: bind to the immutable reference revision, not a persisted digest.
 function allocationFingerprint(){return JSON.stringify([referenceFingerprintState().revision,getState().scans,getState().pending,getState().receipt,getState().currentBatch,getState().receiptLocked]);}
+function otherAsnPlans(receipt,rows){
+ const pending=allocationReviewEntries().filter(event=>event.holdOrigin===receipt);
+ const assigned=rows.some(row=>!row.unregistered&&row.excess>0)
+  ?(readScanIndex(getState().scans).byReceipt.get(receipt)||[]):[];
+ const plans=new Map(),seen=new Set();
+ // Snapshot each scan signature once; the candidate capacity and planned totals are live.
+ for(const events of [pending,assigned])for(let i=events.length-1;i>=0;i--){
+  const event=events[i];
+  if(event.scanOutcome==='accepted'||event.receipt&&!excessAllocationSource(event))continue;
+  const signature=JSON.stringify([event.receipt,event.kind,Engine.eventCode(event),Engine.units(event)]);
+  if(seen.has(signature))continue;
+  seen.add(signature);
+  for(const option of allocationOptions(event)){
+   if(!option.fits||option.id===receipt)continue;
+   const key=JSON.stringify([option.id,option.productKey||option.productCode]);
+   if(!plans.has(key))plans.set(key,option);
+  }
+ }
+ return [...plans.values()];
+}
 function drawReturnMixHint(rows){
  const notice=$('returnMixNotice'),face=$('returnMixHint'),receipt=getState().receipt;
- const pending=receipt&&allocationReviewEntries().some(e=>e.holdOrigin===receipt);
- const eligible=receipt&&rows.some(r=>!r.unregistered&&r.excess>0)
-  &&(readScanIndex(getState().scans).byReceipt.get(receipt)||[]).some(e=>e.scanOutcome!=='accepted'&&hasOtherAsnCandidate(e));
- const outside=receipt&&wmsUnverifiedEntries().filter(entry=>entry.outsideStore).reduce((total,entry)=>total+entry.qty,0);
- const visible=receipt&&!inspectionCompletion(receipt),mix=visible&&(pending||eligible);
- notice.hidden=!(visible&&(outside||mix));notice.dataset.tone=mix?'warning':'neutral';
- const message=[visible&&outside?beamL('선택 매장 전체 ASN에 미등록 · '+outside+' EA','Not on any ASN for this store · '+outside+' EA'):'',mix?beamL('다른 ASN에 포함된 제품이 섞였을 수 있어요.','An item may belong to another ASN.'):''].filter(Boolean).join(' · ');
+ const visible=receipt&&!inspectionCompletion(receipt),plans=visible?otherAsnPlans(receipt,rows):[];
+ const outside=visible&&wmsUnverifiedEntries().filter(entry=>entry.outsideStore).reduce((total,entry)=>total+entry.qty,0);
+ const mix=plans.length>0;
+ notice.hidden=!(outside||mix);notice.dataset.tone=mix?'warning':'neutral';
+ const locale=getLanguage()==='en'?'en':'ko';
+ const summary=plans.slice(0,3).map(({id,expected,productCode})=>{
+  const label=receiptDisplay(id)||id,qty=expected.toLocaleString(locale);
+  return beamL(productCode+' · '+label+' 입고 예정 '+qty+' EA',productCode+' · '+label+': '+qty+' EA expected');
+ });
+ if(plans.length>3)summary.push(beamL('외 '+(plans.length-3).toLocaleString(locale)+'건','+'+(plans.length-3).toLocaleString(locale)+' more'));
+ const message=[
+  outside?beamL('선택 매장 전체 ASN에 미등록 · '+outside+' EA','Not on any ASN for this store · '+outside+' EA'):'',
+  mix?beamL('다른 ASN에 포함된 제품이 섞였을 수 있어요.','An item may belong to another ASN.'):'',
+  ...summary,
+ ].filter(Boolean).join(' · ');
  if(face.textContent!==message)face.textContent=message;
 }
 function openAllocation(id,origin=null){const e=allocationEvent(id),options=allocationOptions(e);if(!options.some(o=>o.fits)||getState().receiptLocked)return;
