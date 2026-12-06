@@ -57,6 +57,7 @@
  }
  .inspection-results-actions:has(#currentAsnActions[hidden]){display:none}
  .inspection-results-actions button:not([hidden]){min-block-size:var(--touch-target-size);border-radius:var(--beam-radius-pill)}
+ html[data-theme=dark] .inspection-results-workspace{--results-button-ink:var(--scan-well)}
  .inspection-results-actions :is(#confirmInspection,#cartonFinish,#physicalFinish){
   --satin-state:var(--results-ink);--control-frost:var(--results-ink);--frost-ink:var(--beam-paper);
  }
@@ -125,9 +126,9 @@
 }
 
 @layer beam-console{@media screen{
- html[data-theme] body .inspection-results-actions :is(#confirmInspection,#cartonFinish,#physicalFinish):not(:disabled):not([data-mode="confirmed"],[data-mode="report"],[data-mode="allocation"]){
+ html[data-theme] body .inspection-results-actions :is(#confirmInspection,#cartonFinish,#physicalFinish):not(:disabled){
   --button-ink:var(--beam-paper);--button-finish:var(--results-ink);
-  color:var(--beam-paper)!important;background:var(--results-ink)!important;
+  color:var(--results-button-ink,white)!important;background:var(--results-ink)!important;
  }
 }}
 @media screen{
@@ -166,5 +167,54 @@
  @media(max-width:760px){
   .inspection-results-workspace .inspection-recent-ledger .sheet-row .sheet-name{grid-row:1/3}
   .inspection-results-card .comparison-ledger tr>:nth-child(2){grid-area:1/1/3/2}
+ }
+}
+
+@media screen{
+ html[data-theme] #beamTerminal .inspection-results-card #results,
+ html[data-theme] #cartonInspection .inspection-results-card .carton-comparison{
+  overflow:visible;max-height:none;
+ }
+ html[data-theme] #beamTerminal .inspection-results-card #results>summary{position:relative;inset:auto}
+ .inspection-results-card .inspection-results-actions #confirmInspection{
+  --satin-spatial-light:transparent;--satin-lowlight:transparent;
+ }
+}
+
+@media screen and (max-width:760px){
+ html[data-theme] .inspection-results-workspace :is(.inspection-recent-ledger,.inspection-results-card .comparison-ledger) tr:has(.inspection-product-identity)>td:first-child{display:none}
+}
+
+@media screen {
+ html[data-theme] .inspection-results-workspace .inspection-ledger-deck:has(>.inspection-results-card){
+  --recent-sticky:transparent;--term-head:transparent;
+ }
+ html[data-theme] .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{
+  --ledger-control-radius:var(--beam-radius-pill);--results-inset:clamp(13px,1.7vw,24px);
+  --console-sticky-head:color-mix(in srgb,var(--beam-paper) 88%,var(--surface-canvas));
+  --recent-sticky:var(--console-sticky-head);
+  margin-block:0;
+ }
+ html[data-theme] .inspection-results-workspace .inspection-results-card .inspection-results-body{border:0}
+ html[data-theme] #beamTerminal .inspection-results-card #results>.inspection-results-scroll,
+ html[data-theme] #cartonInspection .inspection-results-card .inspection-results-scroll{
+  margin-inline:var(--results-inset);width:auto;
+ }
+ html[data-theme] :is(#beamTerminal,#cartonInspection) .inspection-results-card .inspection-results-body>summary{
+  padding-inline-start:var(--results-inset);
+  padding-inline-end:var(--results-inset);
+ }
+ .inspection-results-card .inspection-results-scroll>table{border-collapse:collapse}
+ .inspection-results-card .comparison-ledger tr[data-results-delta]>td:last-child{border-block-end:1px solid var(--results-rule)}
+ .inspection-results-card .comparison-ledger .carton-row-status{background:transparent}
+ .inspection-results-card .results-delta{display:inline-flex;padding:2px 5px;border-radius:5px}
+ .inspection-results-card [data-results-delta=short] .results-delta{color:var(--shortage-ink);background:var(--shortage-bg)}
+ .inspection-results-card [data-results-delta=over] .results-delta{color:var(--excess-ink);background:var(--excess-bg)}
+ .inspection-results-actions #confirmInspection::before,.inspection-results-actions #confirmInspection::after{display:none}
+ html[data-theme] #beamTerminal .inspection-reset-actions #reset{margin-inline-start:0}
+ @media(max-width:760px){
+  html[data-theme] #beamTerminal .inspection-results-card #results>.inspection-results-scroll,
+  html[data-theme] #cartonInspection .inspection-results-card .inspection-results-scroll{margin-inline:9px}
+  .inspection-results-card .comparison-ledger tbody tr{min-height:0}
  }
 }

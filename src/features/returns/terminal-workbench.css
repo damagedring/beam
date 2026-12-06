@@ -29,7 +29,7 @@
  #beamTerminal .inspection-workbench :is(#scanActivityTitle,#results>summary)::before{color:var(--term-dim);font-size:10px}
  #beamTerminal .inspection-workbench :is(.tablebar,#scanActivityViewport,.tablewrap){border-radius:0;background:var(--term-bg)!important}
  #beamTerminal .inspection-workbench :is(#scanActivityViewport,#results .tablewrap){min-height:var(--ledger-list-min,126px);max-height:420px}
- #beamTerminal .inspection-workbench :is(#activityMinimize,#activityExpand,#filter){border-radius:0!important;min-height:26px;background:var(--ledger-control-fill,transparent)!important;color:var(--term-ink)!important}
+ #beamTerminal .inspection-workbench :is(#activityMinimize,#activityExpand,#filter){border-radius:var(--ledger-control-radius,0)!important;min-height:26px;background:var(--ledger-control-fill,transparent)!important;color:var(--term-ink)!important}
  #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet){font:500 11px/1.35 var(--font-terminal);color:var(--term-ink)}
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet) th{
   padding:5px 6px!important;border-bottom:1px solid var(--term-edge)!important;background:var(--term-head)!important;color:var(--term-dim)!important;font:650 11px/1.2 var(--font-terminal)

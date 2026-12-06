@@ -29,6 +29,7 @@ export function bindInspectionLedgerDecks(document) {
     return button;
    });
    const update=()=>{
+    if(deck.scrollTop)deck.scrollTop=0;
     const index=deck.scrollWidth>deck.clientWidth&&deck.scrollLeft>(deck.scrollWidth-deck.clientWidth)/2?1:0;
     buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
    };

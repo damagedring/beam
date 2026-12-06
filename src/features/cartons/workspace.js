@@ -494,7 +494,11 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
     if(locations.length)product.append(make('div','Location · '+locations.join(' · '),{className:'carton-row-location'}));
    }
    const delta=r.actual-r.expected;
-   tr.append(identifiers,product,...[r.expected,r.actual,delta>0?'+'+delta:delta].map((v,i)=>make('td',String(v),{className:'sheet-qty',dataset:{comparisonLabel:l(...[['예정','Expected'],['실물','Counted'],['차이','Delta']][i])}})),status);
+   tr.append(identifiers,product,...[r.expected,r.actual,delta>0?'+'+delta:delta].map((v,i)=>{
+    const cell=make('td',i===2?null:String(v),{className:'sheet-qty',dataset:{comparisonLabel:l(...[['예정','Expected'],['실물','Counted'],['차이','Delta']][i])}});
+    if(i===2)cell.append(make('span',String(v),{className:'results-delta'}));
+    return cell;
+   }),status);
    tr.dataset.state=state;
    if(state==='excess'||state==='progress')tr.dataset.resultsDelta=state==='excess'?'over':'short';
    body.append(tr);
