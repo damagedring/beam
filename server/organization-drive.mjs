@@ -25,8 +25,14 @@ function assignmentFor(config, account) {
       (streams !== null && (!Array.isArray(streams) || streams.length > maxStreams || !streams.every(valid) ||
        new Set(streams.map(file => file.fileId)).size !== streams.length ||
        new Set(streams.map(file => file.account)).size !== streams.length))) throw fail(403, 'denied');
-  return {organization, workspace, name, profile, worker, streams};
+  return {organization, workspace, name, profile: {...profile}, worker: worker && {...worker},
+    streams: streams?.map(file => ({...file})) ?? null};
 }
+
+const targetIds = ({driveId, folderId, fileId}) => [driveId, folderId, fileId];
+const profileScope = ({organization, workspace, profile, worker}, account) =>
+  digest(JSON.stringify([organization, workspace, account, targetIds(profile),
+    worker && [...targetIds(worker), worker.reserved === true]]));
 
 const historyScope = ({organization, workspace, profile, streams}) => streams &&
   digest(JSON.stringify([organization, workspace, profile.fileId,
@@ -43,6 +49,29 @@ export function createOrganizationDriveRouter({
   const provider = createOrganizationDriveProvider({request, conditionalReplace, createReserved});
   const transactions = new Map();
   const sessions = new Map();
+
+  function revoke(id) {
+    const session = sessions.get(id);
+    if (!session) return;
+    sessions.delete(id);
+    clearTimeout(session.timer);
+    session.controller.abort(fail(401, 'expired'));
+  }
+
+  function requireSession(id, session) {
+    if (session && sessions.get(id) === session && now() < session.expiresAt) return;
+    revoke(id);
+    throw fail(401, 'expired');
+  }
+
+  async function currentAssignment(account, signal) {
+    const resolved = await resolveAssignment(organization, account, {signal});
+    signal?.throwIfAborted();
+    const assignment = assignmentFor(resolved, account);
+    if (assignment.organization !== organization) throw fail(403, 'denied');
+    return assignment;
+  }
+
   const returnPath = entryPath + '?organization=' + encodeURIComponent(organization);
   const redirect = createGoogleDriveRedirect({
     origin, clientId, clientSecret, stateSecret, request, now, prefix, returnPath, authorizeResponse: true,
@@ -58,13 +87,15 @@ export function createOrganizationDriveRouter({
     },
     async beginSession(grant) {
       const account = await provider.account(grant.accessToken);
-      const assignment = assignmentFor(await resolveAssignment(organization, account), account);
-      if (assignment.organization !== organization) throw fail(403, 'denied');
-      for (const [id, session] of sessions) if (now() >= session.expiresAt) sessions.delete(id);
-      if (sessions.size >= 1024 || grant.expiresAt - now() < 1000) throw Error('capacity');
+      await currentAssignment(account);
+      for (const [id, session] of sessions) if (now() >= session.expiresAt) revoke(id);
+      const remaining = grant.expiresAt - now();
+      if (sessions.size >= 1024 || remaining < 1000) throw Error('capacity');
       const id = secret();
-      sessions.set(id, {...grant, account, generation: secret()});
-      return sessionCookie(id, Math.min(3600, Math.floor((grant.expiresAt - now()) / 1000)));
+      const timer = setTimeout(() => revoke(id), remaining);
+      timer.unref();
+      sessions.set(id, {...grant, account, generation: secret(), controller: new AbortController(), timer});
+      return sessionCookie(id, Math.min(3600, Math.floor(remaining / 1000)));
     },
     sessionCookieName: sessionName,
   });
@@ -86,54 +117,93 @@ export function createOrganizationDriveRouter({
       if (route === 'start') {
         if (req.method !== 'POST' || url.searchParams.getAll('organization').length !== 1 ||
             url.searchParams.get('organization') !== organization) throw fail(403, 'denied');
-        sessions.delete(cookieId(req));
+        revoke(cookieId(req));
         return redirect(req);
       }
       if (!['session', 'profile', 'history', 'publish', 'disconnect'].includes(route)) throw fail(404, 'denied');
       if (req.method !== (['publish', 'disconnect'].includes(route) ? 'POST' : 'GET')) throw fail(405, 'method');
       const id = cookieId(req);
       const session = sessions.get(id);
-      if (!session || now() >= session.expiresAt) {
-        sessions.delete(id);
-        throw fail(401, 'expired');
-      }
+      requireSession(id, session);
       const {account, accessToken, generation} = session;
       if (route !== 'session' && generation !== req.headers.get('x-beam-organization-session')) throw fail(409, 'session-changed');
       if (route === 'disconnect') {
-        sessions.delete(id);
+        revoke(id);
         return json({}, 200, {'Set-Cookie': sessionCookie('', 0)});
       }
       if (url.searchParams.get('organization') !== organization) throw fail(403, 'denied');
-      const assignment = assignmentFor(await resolveAssignment(organization, account), account);
-      if (assignment.organization !== organization) throw fail(403, 'denied');
+      const admittedController = session.controller;
+      const signal = AbortSignal.any([req.signal, admittedController.signal]);
+      async function assigned() {
+        try {
+          const assignment = await currentAssignment(account, signal);
+          requireSession(id, session);
+          signal.throwIfAborted();
+          return assignment;
+        } catch (error) {
+          if (error.status === 403) revoke(id);
+          throw error;
+        }
+      }
+
+      const assignment = await assigned();
+      signal.throwIfAborted();
+      const admittedProfile = profileScope(assignment, account);
+      const approvedHistory = historyScope(assignment);
+      async function revalidate() {
+        const current = await assigned();
+        const history = route === 'history';
+        if (profileScope(current, account) === admittedProfile &&
+            (!history || historyScope(current) === approvedHistory)) return;
+        const error = fail(409, history ? 'history-scope-changed' : 'assignment-changed');
+        // Allow session discovery to refresh the assignment while retiring admitted operations.
+        if (session.controller === admittedController) {
+          session.controller = new AbortController();
+          admittedController.abort(error);
+        }
+        throw error;
+      }
+
       const {profile, worker, streams, workspace, name} = assignment;
       const destination = worker ? streamBinding(organization, workspace, account, worker) : null;
       if (route === 'session') {
         return json({organization, workspace, name, profileFileId: profile.fileId, generation, destination,
-          workerFileId: worker?.fileId ?? null, manager: streams !== null, historyScope: historyScope(assignment)});
+          workerFileId: worker?.fileId ?? null, manager: streams !== null, historyScope: approvedHistory,
+          profileScope: admittedProfile});
       }
-      if (route === 'profile') return json(await provider.profile(accessToken, assignment, req.signal));
+      if (route === 'profile') {
+        if (req.headers.get('x-beam-profile-scope') !== admittedProfile) throw fail(409, 'assignment-changed');
+        const result = await provider.profile(accessToken, assignment, signal);
+        await revalidate();
+        signal.throwIfAborted();
+        return json(result);
+      }
       if (route === 'publish') {
         if (!worker) throw fail(403, 'denied');
         let packet;
-        try { packet = JSON.parse(await readBoundedText(req, 4096)); }
-        catch { throw fail(422, 'malformed'); }
-        if (packet?.destination !== destination || !validOrganizationEvent(packet.event, profile.fileId)) {
+        try { packet = JSON.parse(await readBoundedText(req, 4096, undefined, signal)); }
+        catch {
+          signal.throwIfAborted();
+          throw fail(422, 'malformed');
+        }
+        if (packet?.destination !== destination || Object.keys(packet).length !== 2 ||
+            !validOrganizationEvent(packet.event, profile.fileId)) {
           throw fail(403, 'denied');
         }
-        const result = await provider.append(accessToken, assignment, packet.event, req.signal);
+        const result = await provider.append(accessToken, assignment, packet.event, signal, revalidate);
+        await revalidate();
+        signal.throwIfAborted();
         return json(result);
       }
       if (streams === null) throw fail(403, 'denied');
-      const approvedScope = historyScope(assignment);
-      if (req.headers.get('x-beam-history-scope') !== approvedScope) throw fail(409, 'history-scope-changed');
+      if (req.headers.get('x-beam-history-scope') !== approvedHistory) throw fail(409, 'history-scope-changed');
       const cursor = url.searchParams.get('cursor') ?? '0';
       if (!/^(0|[1-9][0-9]{0,2})$/.test(cursor) || Number(cursor) > streams.length) throw fail(422, 'malformed');
       const start = Number(cursor);
       const covers = streams.slice(start, start + pageSize);
       const results = await Promise.all(covers.map(async target => {
         try {
-          const {events, current} = await provider.stream(accessToken, assignment, target, req.signal);
+          const {events, current} = await provider.stream(accessToken, assignment, target, signal);
           return {worker: target.label, streamId: target.fileId, revision: current.headRevisionId, events};
         } catch (error) {
           if (error.status === 401) throw error;
@@ -141,13 +211,13 @@ export function createOrganizationDriveRouter({
           return {worker: target.label, streamId: target.fileId, issue};
         }
       }));
-      const current = assignmentFor(await resolveAssignment(organization, account), account);
-      if (sessions.get(id)?.generation !== generation || now() >= session.expiresAt) throw fail(401, 'expired');
-      if (historyScope(current) !== approvedScope) throw fail(409, 'history-scope-changed');
+      await revalidate();
+      signal.throwIfAborted();
       const next = start + covers.length;
       return json({complete: next === streams.length, next: next === streams.length ? null : next, results});
     } catch (error) {
       const status = error.status ?? 503;
+      if (status === 401) revoke(cookieId(req));
       return json({reason: status === 503 ? 'unavailable' : error.message}, status);
     }
   };

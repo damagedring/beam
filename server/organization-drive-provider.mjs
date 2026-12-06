@@ -8,16 +8,20 @@ const api = 'https://www.googleapis.com/drive/v3/';
 const fields = 'id,driveId,parents,mimeType,trashed,size,version,headRevisionId,capabilities(canEdit),appProperties';
 export const digest = text => createHash('sha256').update(text).digest('hex');
 
-export async function readBoundedText(response, limit, expected) {
+export async function readBoundedText(response, limit, expected, signal) {
   const length = response.headers.get('content-length');
   if (!response.body || (length !== null && Number(length) > limit)) throw fail(422, 'malformed');
   const reader = response.body.getReader();
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  signal?.addEventListener('abort', cancel, {once: true});
   const decoder = new TextDecoder('utf-8', {fatal: true});
   let count = 0;
   const chunks = [];
   try {
+    signal?.throwIfAborted();
     for (;;) {
       const {done, value} = await reader.read();
+      signal?.throwIfAborted();
       if (done) break;
       count += value.byteLength;
       if (count > limit || (expected !== undefined && count > expected)) throw fail(422, 'malformed');
@@ -31,16 +35,19 @@ export async function readBoundedText(response, limit, expected) {
     if (error instanceof TypeError) throw fail(422, 'malformed');
     throw error;
   } finally {
+    signal?.removeEventListener('abort', cancel);
     reader.releaseLock();
   }
 }
 
 export function createOrganizationDriveProvider({request = globalThis.fetch, conditionalReplace, createReserved} = {}) {
   async function get(token, path, params, signal) {
+    signal?.throwIfAborted();
     const response = await request(api + path + '?' + new URLSearchParams(params), {
       headers: {Authorization: 'Bearer ' + token}, redirect: 'error', cache: 'no-store',
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12_000)]) : AbortSignal.timeout(12_000),
     });
+    signal?.throwIfAborted();
     if (response.status === 401) throw fail(401, 'expired');
     if (response.status === 403 || response.status === 404) throw fail(response.status, 'denied');
     if (!response.ok) throw fail(503, 'unavailable');
@@ -72,7 +79,7 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     if (!Number.isSafeInteger(size) || size < 1 || size > limit) throw fail(422, 'malformed');
     const params = {alt: 'media', supportsAllDrives: 'true'};
     const response = await get(token, 'files/' + target.fileId, params, signal);
-    const text = await readBoundedText(response, limit, size);
+    const text = await readBoundedText(response, limit, size, signal);
     const after = await metadata(token, target, signal);
     verify(after);
     if (after.version !== before.version || after.headRevisionId !== before.headRevisionId ||
@@ -101,7 +108,7 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     }
   }
 
-  async function append(token, assignment, event, signal) {
+  async function append(token, assignment, event, signal, authorize) {
     const target = assignment.worker;
     const profile = await metadata(token, assignment.profile, signal);
     if (profile.capabilities?.canEdit !== false) throw fail(403, 'profile-permission');
@@ -114,6 +121,8 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
       const binding = streamBinding(assignment.organization, assignment.workspace, target.account, target);
       if (event.previousRevision) throw fail(409, 'missing-previous');
       const text = JSON.stringify(historyStream(binding, [event]));
+      await authorize?.();
+      signal?.throwIfAborted();
       try { await createReserved({token, target, streamTag: digest(binding), text, signal}); }
       catch (conflict) {
         if (conflict.status !== 409) throw conflict;
@@ -136,6 +145,8 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     catch { throw fail(409, 'event-conflict'); }
     // The organization transport must CAS the exact revision, resource and capabilities at commit.
     // A plain Drive files.update call is deliberately unavailable here.
+    await authorize?.();
+    signal?.throwIfAborted();
     await conditionalReplace({token, target, current: before.current, text, signal});
     const after = await stream(token, assignment, target, signal, true);
     const observed = new Map(after.events.map(row => [row.id, row]));

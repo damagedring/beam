@@ -136,18 +136,29 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
       read(records.get(acknowledgementKey(destination)), record => finish(acknowledgementTime(record))));
   }
 
-  /** @param {DeliveryEntry} entry @param {number} [confirmedAt] @returns {Promise<number | null>} */
-  function acknowledge(entry, confirmedAt) {
+  /** @param {DeliveryEntry} entry @param {number} [confirmedAt] @param {AbortSignal} [signal] @returns {Promise<number | null>} */
+  function acknowledge(entry, confirmedAt, signal) {
     const key = entry.route.provider === 'organization-drive' && validAcknowledgementTime(confirmedAt)
       ? acknowledgementKey(entry.route.destination) : null;
     return store.transact('readwrite',(records,finish)=>{
+      if (signal) {
+        if (signal.aborted) {finish(null);return;}
+        const tx = records.transaction;
+        const cancel = () => {
+          try { tx.abort(); } catch (error) { if (!(error instanceof DOMException) || error.name !== 'InvalidStateError') throw error; }
+        };
+        const cleanup = () => signal.removeEventListener('abort', cancel);
+        signal.addEventListener('abort', cancel, {once: true});
+        tx.addEventListener('complete', cleanup, {once: true});
+        tx.addEventListener('abort', cleanup, {once: true});
+      }
       read(records.get(entry.key),current=>{
         if(!current||current.kind!=='completion-delivery'){
           if(key)read(records.get(key), record => finish(acknowledgementTime(record)));
           else finish(null);
           return;
         }
-        if(key&&!authorized(current,entry.route,true)){finish(null);return;}
+        if(key&&(!authorized(current,entry.route,false)||current.text!==entry.text)){finish(null);return;}
         read(records.get(budgetKey),budget=>{
           records.delete(entry.key);
           records.put({key:budgetKey,kind:'completion-delivery-budget',
