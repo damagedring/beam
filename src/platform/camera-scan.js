@@ -192,69 +192,106 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
 
 export function watchScanDock(form,space,signal){
  const viewport=window.visualViewport,compact=window.matchMedia('(max-width: 760px)');
- const touch=window.matchMedia('(any-pointer: coarse)'),card=space.querySelector('.scan-folder');
- const header=document.querySelector('body > header');
- let frame=0,settled=0,align=false,previousHeight=0,lastWidth=0,restHeight=0,settlingUntil=0;
- function refresh(){
-  frame=0;
+ const card=space.querySelector('.scan-folder'),header=document.querySelector('body > header');
+ const scanInput='input:not([readonly]):not(:disabled)';
+ const activeField=()=>form.contains(document.activeElement)&&document.activeElement.matches(scanInput);
+ let frame=0,timer=0,lastWidth=0,restHeight=0,armed=false,wasReadingCard=false,gestureAt=-Infinity;
+ function updateDock(){
   const height=form.offsetHeight;
   if(height)space.style.setProperty('--scan-dock-height',height+'px');
   const focused=form.contains(document.activeElement),wasOpen=space.hasAttribute('data-scan-keyboard');
-  const field=focused&&document.activeElement.matches('input:not([readonly]):not(:disabled)');
   const unzoomed=viewport&&Math.abs(viewport.scale-1)<.02;
-  if(lastWidth!==window.innerWidth||!focused){
+  if(lastWidth!==window.innerWidth){
    lastWidth=window.innerWidth;
-   restHeight=Math.max(window.innerHeight,viewport?.height||0);
+   restHeight=window.innerHeight;
+  }else if(!focused){
+   restHeight=Math.max(restHeight,window.innerHeight,viewport?.height||0);
   }
   const inset=focused&&unzoomed ? Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop) : 0;
-  const open=compact.matches&&(field||(focused&&wasOpen))&&unzoomed&&Math.max(restHeight,window.innerHeight)-viewport.height>80;
+  const open=compact.matches&&(activeField()||(focused&&wasOpen))&&unzoomed&&Math.max(restHeight,window.innerHeight)-viewport.height>80;
   space.style.setProperty('--scan-keyboard-inset',Math.round(inset)+'px');
   space.toggleAttribute('data-scan-keyboard',open);
-  const transitioning=performance.now()<settlingUntil;
-  const scannable=!!(compact.matches&&field&&unzoomed&&(open||(touch.matches&&transitioning)));
-  const shouldAlign=scannable&&(align||transitioning||!wasOpen||previousHeight!==viewport.height);
-  align=false;
-  previousHeight=open?viewport.height:0;
-  if(!shouldAlign||!form.getClientRects().length||!card?.getClientRects().length)return;
-  const top=Math.max(viewport.offsetTop,header?.getBoundingClientRect().bottom||0)+5;
-  const bottom=Math.min(viewport.offsetTop+viewport.height,form.getBoundingClientRect().top)-8;
-  const target=card.getBoundingClientRect();
+  if(!open)space.style.removeProperty('--scan-reveal-space');
+  return open;
+ }
+ function queueDock(){
+  if(!frame)frame=requestAnimationFrame(()=>{frame=0;updateDock();});
+ }
+ function visibleTop(){
+  return Math.max(viewport?.offsetTop||0,header?.getBoundingClientRect().bottom||0);
+ }
+ function rememberView(){
+  const bounds=card?.getBoundingClientRect();
+  wasReadingCard=!!(bounds?.height&&bounds.bottom>visibleTop()&&bounds.top<form.getBoundingClientRect().top);
+ }
+ function revealAfterKeyboard(){
+  // Follow keyboard frames with the fixed dock, not repeated page scrolls. Correct once after it settles.
+  if(!armed||!updateDock()||!activeField())return;
+  armed=false;
+  if(!wasReadingCard||!card?.getClientRects().length)return;
+  const top=visibleTop()+5,bottom=Math.min(viewport.offsetTop+viewport.height,form.getBoundingClientRect().top)-8;
   if(bottom<=top)return;
-  // Trust the actual dock edge. Safari can move it again after the first viewport event.
-  const delta=target.height>bottom-top ? target.bottom-bottom
-   : target.bottom>bottom ? target.bottom-bottom : Math.min(0,target.top-top);
-  if(Math.abs(delta)>1)window.scrollBy({top:delta,behavior:'instant'});
+  const target=card.getBoundingClientRect();
+  const delta=target.bottom>bottom ? target.bottom-bottom
+   : target.height<=bottom-top ? Math.min(0,target.top-top) : 0;
+  if(Math.abs(delta)<=1)return;
+  const scroll=document.scrollingElement;
+  if(delta>0&&scroll){
+   const room=scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop;
+   if(delta>room){
+    // scrollHeight is floored at the layout viewport, even when the content ends much earlier.
+    const workspaceEnd=space.getBoundingClientRect().bottom;
+    const extra=Math.ceil(Math.max(delta-room,scroll.clientHeight+delta-workspaceEnd)+2);
+    space.style.setProperty('--scan-reveal-space',extra+'px');
+   }
+  }
+  window.scrollBy({top:delta,behavior:'instant'});
  }
- function queue(){if(!frame)frame=requestAnimationFrame(refresh);}
- function settle(){
-  queue();
-  if(!compact.matches||!form.contains(document.activeElement))return;
-  settlingUntil=performance.now()+520;
-  clearTimeout(settled);
-  settled=setTimeout(()=>{align=true;queue();},360);
+ function viewportChanged(){
+  queueDock();
+  if(!armed)return;
+  clearTimeout(timer);
+  timer=setTimeout(revealAfterKeyboard,160);
  }
- function leave(){
-  settlingUntil=0;
-  clearTimeout(settled);
-  queue();
+ function start(){
+  if(!compact.matches||!activeField()){queueDock();return;}
+  if(!space.hasAttribute('data-scan-keyboard')){
+   if(performance.now()-gestureAt>750)rememberView();
+   armed=true;
+  }
+  viewportChanged();
  }
- const observer=new ResizeObserver(()=>{align=true;queue();});
+ function rememberTap(event){
+  if(!compact.matches||space.hasAttribute('data-scan-keyboard')||!event.target.matches?.(scanInput))return;
+  gestureAt=performance.now();
+  rememberView();
+  // iOS can leave the scan field focused when the keyboard is dismissed.
+  if(activeField()){armed=true;viewportChanged();}
+ }
+ function cancel(){
+  armed=false;
+  gestureAt=-Infinity;
+  clearTimeout(timer);
+  queueDock();
+ }
+ const observer=new ResizeObserver(queueDock);
  observer.observe(form);
- if(card)observer.observe(card);
- viewport?.addEventListener('resize',settle,{signal});
- viewport?.addEventListener('scroll',queue,{signal});
- compact.addEventListener('change',queue,{signal});
- form.addEventListener('focusin',settle,{signal});
- form.addEventListener('focusout',leave,{signal});
- // Let intentional touch scrolling take over as soon as it starts.
- window.addEventListener('touchmove',leave,{signal,passive:true});
+ viewport?.addEventListener('resize',viewportChanged,{signal});
+ viewport?.addEventListener('scroll',viewportChanged,{signal});
+ compact.addEventListener('change',cancel,{signal});
+ form.addEventListener('pointerdown',rememberTap,{signal,passive:true});
+ form.addEventListener('focusin',start,{signal});
+ form.addEventListener('focusout',cancel,{signal});
+ // An intentional gesture wins over bringing a card into view.
+ window.addEventListener('touchmove',cancel,{signal,passive:true});
  signal.addEventListener('abort',()=>{
   observer.disconnect();
-  clearTimeout(settled);
+  clearTimeout(timer);
   cancelAnimationFrame(frame);
   space.removeAttribute('data-scan-keyboard');
   space.style.removeProperty('--scan-keyboard-inset');
   space.style.removeProperty('--scan-dock-height');
+  space.style.removeProperty('--scan-reveal-space');
  },{once:true});
- queue();
+ queueDock();
 }

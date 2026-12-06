@@ -84,7 +84,17 @@ test('long ASN scope is compact before focus and the quantity survives a late vi
  expect(Math.abs(center(await scope.boundingBox())-center(await party.boundingBox()))).toBeLessThan(8);
  const closed=await page.locator('.beam-inspect-identity.inspection-party-head').boundingBox();
  await page.screenshot({path:info.outputPath('long-asn-closed.png')});
+ await page.evaluate(()=>{
+  const original=window.scrollBy.bind(window);
+  window.inspectionScrollCorrections=[];
+  window.scrollBy=(...args)=>{window.inspectionScrollCorrections.push(args[0]);original(...args);};
+ });
  await field.focus();
+ // The keyboard and Safari chrome can report several intermediate heights.
+ for(const height of [655,490,395]){
+  await keyboardMetrics(page,height);
+  expect(await page.evaluate(()=>window.inspectionScrollCorrections)).toEqual([]);
+ }
  await keyboardMetrics(page,365);
  await expect(page.locator('#sheetWorkspace')).toHaveAttribute('data-scan-keyboard','');
  await page.evaluate(()=>{
@@ -93,9 +103,35 @@ test('long ASN scope is compact before focus and the quantity survives a late vi
  });
  await expect.poll(async()=>await band.evaluate(el=>el.getBoundingClientRect().bottom-document.querySelector('#scanform').getBoundingClientRect().top)).toBeLessThanOrEqual(-4);
  await expect(field).toBeFocused();
+ await expect.poll(()=>page.evaluate(()=>window.inspectionScrollCorrections.length)).toBe(1);
  const opened=await page.locator('.beam-inspect-identity.inspection-party-head').boundingBox();
  expect(opened.height).toBeCloseTo(closed.height,0);
  const nav=await page.locator('body>header').boundingBox(),store=await party.boundingBox();
  expect(store.y+store.height).toBeGreaterThan(nav.y+nav.height+8);
  await page.screenshot({path:info.outputPath('long-asn-keyboard.png')});
+ await keyboardMetrics(page,null);
+ await expect(page.locator('#sheetWorkspace')).not.toHaveAttribute('data-scan-keyboard','');
+ expect(await page.evaluate(()=>window.inspectionScrollCorrections.length)).toBe(1);
+});
+
+test('opening the keyboard from farther down the console does not jump back to Last Scanned',async({beam:page})=>{
+ await returnsInspection(page);
+ const field=page.locator('#barcode');
+ await enterScan(field,'0012345678901');
+ await page.evaluate(()=>{
+  const tail=document.createElement('div');tail.style.height='1000px';document.body.append(tail);
+  const card=document.querySelector('#lastScanned');
+  window.scrollTo(0,card.getBoundingClientRect().bottom+scrollY+15);
+  document.activeElement.blur();
+  window.inspectionScrollCorrections=0;
+  const scrollBy=window.scrollBy.bind(window);
+  window.scrollBy=(...args)=>{window.inspectionScrollCorrections++;scrollBy(...args);};
+ });
+ const before=await page.evaluate(()=>scrollY);
+ await field.evaluate(el=>el.focus({preventScroll:true}));
+ await keyboardMetrics(page,365);
+ await expect(page.locator('#sheetWorkspace')).toHaveAttribute('data-scan-keyboard','');
+ await page.waitForTimeout(230);
+ expect(await page.evaluate(()=>[window.inspectionScrollCorrections,scrollY])).toEqual([0,before]);
+ await expect(field).toBeFocused();
 });
