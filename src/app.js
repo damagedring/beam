@@ -1,3 +1,4 @@
+import { updateInspectionContext } from './app/inspection-context.js';
 import { attachMobileCamera } from './platform/camera-scan.js';
 import { checkedWorkJSONSize as checkWorkJSONSize } from './features/returns/work-size.js';
 import { createActivityProjection } from './features/returns/activity-projection.js';
@@ -172,6 +173,7 @@ function drawAsnProgress(){
  details.textContent=p.percent===null?(english?'Waiting for order data':'오더 기준 대기'):readout.details;
  bar.value=readout.fill;
  paintInspectionCapsule($('orderTabs').querySelector('[aria-current=true]'),readout,p.phase);
+ if(document.body.dataset.beamView==='inspection')updateInspectionContext(document,{view:'inspection',key:state.receipt?JSON.stringify([state.currentBatch,state.receipt]):'',label:english?'Return details':'반품 정보',title:receiptDisplay(state.receipt)||state.receipt,rows:[[english?'Store':'매장',state.store||resolvedStoreName()],[english?'Waybill':'반송장',$('overviewTrackingValues').textContent.trim()],[english?'Order progress':'오더 전체 검수',qty.textContent]]});
  bar.setAttribute('aria-valuetext',[qty.textContent,coverage.textContent,details.textContent].filter(Boolean).join(' · '));
  $('asnBatchCount').textContent=tr('현재 묶음')+' '+p.batch.toLocaleString()+' · '+tr('미배정 입력')+' '+p.unassigned.toLocaleString();
 }

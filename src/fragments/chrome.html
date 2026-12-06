@@ -28,6 +28,32 @@
 <span class="beam-work-status" id="beamWorkStatus"><span lang="en">Returns</span><small lang="ko">반품</small></span>
 <button type="button" id="beamBack" hidden aria-controls="beamSearch" aria-label="반품 주문 검색으로 돌아가기" data-ko-label="반품 주문 검색으로 돌아가기" data-en-label="Back to return order search"><svg class="beam-nav-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-left"/></svg><span lang="en">Returns</span><small lang="ko">반품</small></button>
 <button type="button" id="cartonBack" hidden aria-controls="cartonFind" aria-label="출고 검색으로 돌아가기"><svg class="beam-nav-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-left"/></svg><span lang="en">Outbound</span><small lang="ko">출고</small></button>
+<div id="beamInspectionContext" hidden>
+ <svg class="beam-context-join" viewBox="32 0 34 44" aria-hidden="true"><use href="#beam-shape-join"/></svg>
+ <button id="beamContextToggle" type="button" aria-expanded="false" aria-controls="beamContextPanel"><span id="beamContextLabel"></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-chevron-down"/></svg></button>
+ <div id="beamContextPanel" role="group" aria-labelledby="beamContextLabel" hidden>
+  <h2 id="beamContextTitle"></h2>
+  <dl id="beamContextFacts"></dl>
+  <div id="beamContextOutbound" hidden>
+ <section id="cartonOrder" aria-labelledby="cartonGroupTitle" hidden>
+  <h2 id="cartonGroupTitle" tabindex="-1"></h2>
+  <div id="cartonOrderMeta" hidden>
+   <strong id="cartonPercent" class="beam-coverage-percent beam-sr" hidden></strong>
+   <button id="cartonDispatch" type="button" data-ko="출고 명세서" data-en="Shipment summary">출고 명세서</button>
+  </div>
+  <p id="cartonOrderDetails" hidden></p>
+ </section>
+  <details id="outboundOrderCoverage" class="carton-order-coverage" hidden>
+   <summary><span id="outboundOrderCoverageLabel" data-ko="오더 전체 진행 · 이 브라우저" data-en="Order progress · This browser">오더 전체 진행 · 이 브라우저</span><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
+   <div id="outboundOrderBreakdown" class="beam-coverage" hidden>
+    <div class="beam-coverage-head" aria-live="polite" aria-atomic="true"><strong id="outboundOrderQuantity" class="beam-coverage-quantity"></strong><strong id="outboundOrderPercent" class="beam-coverage-percent"></strong></div>
+    <progress id="outboundOrderMeter" class="beam-coverage-meter" value="0" max="100" aria-labelledby="outboundOrderCoverageLabel"></progress>
+    <span id="outboundOrderDetails" class="beam-coverage-details"></span>
+   </div>
+  </details>
+  </div>
+ </div>
+</div>
 </nav>
 <span class="sr-only saved" id="saved" role="status">저장 전</span>
 </div>

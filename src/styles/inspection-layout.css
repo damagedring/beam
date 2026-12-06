@@ -86,3 +86,44 @@
   #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr)}
  }
 }
+
+/* Use the live comparison rows as a horizontal reel on phones; keep their normal desktop table. */
+@media screen and (max-width:760px){
+ html[data-theme] :is(#results,#cartonInspection) .comparison-swipe{overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;min-inline-size:0;max-inline-size:100%;scroll-padding-inline:8px}
+ html[data-theme] :is(#results,#cartonInspection) .comparison-swipe>table{display:block;width:max-content;min-inline-size:100%;max-inline-size:none;margin:0}
+ .comparison-swipe>table>thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ .comparison-swipe>table>tbody{display:flex;align-items:stretch;gap:8px;padding:8px}
+ html[data-theme] :is(#results,#cartonInspection) .comparison-swipe tbody tr{
+  display:grid;flex:none;width:min(calc(100vw - 62px),340px);grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;
+  padding:12px;border-radius:14px;scroll-snap-align:start;background:color-mix(in srgb,var(--term-ink) 7%,var(--term-bg));
+ }
+ html[data-theme] :is(#results,#cartonInspection) .comparison-swipe tbody td{display:block;min-inline-size:0;margin:0;padding:0;border:0;text-align:start;white-space:normal;overflow-wrap:anywhere;font-size:13px}
+ .comparison-swipe tr>:nth-child(1){grid-area:2/1/3/4}
+ .comparison-swipe tr>:nth-child(2){grid-area:1/1/2/4}
+ .comparison-swipe tr>:nth-child(3){grid-area:3/1}
+ .comparison-swipe tr>:nth-child(4){grid-area:3/2}
+ .comparison-swipe tr>:nth-child(5){grid-area:3/3}
+ .comparison-swipe tr>:nth-child(6){grid-area:4/1/5/4;font-weight:670}
+ html[data-theme] :is(#results,#cartonInspection) .comparison-swipe tr>:nth-child(2){font-size:15px;font-weight:710}
+ .comparison-swipe td[data-comparison-label]::before{content:attr(data-comparison-label);display:block;font:550 11px/1.3 var(--font-ui);opacity:.8}
+ html[data-theme] :is(#scanActivity,#cartonHistory) .compact-activity{display:block;inline-size:100%;min-inline-size:0!important}
+ :is(#scanActivity,#cartonHistory) .compact-activity>thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ :is(#scanActivity,#cartonHistory) .compact-activity>tbody{display:block;inline-size:100%}
+ html[data-theme] :is(#scanActivity,#cartonHistory) .compact-activity tbody tr.sheet-row{
+  display:grid;grid-template-columns:minmax(0,1fr) max-content max-content;gap:0 5px;padding:7px 8px;border-block-end:1px solid var(--term-rule)
+ }
+ html[data-theme] :is(#scanActivity,#cartonHistory) .compact-activity tbody .sheet-row>td{
+  width:auto;padding:2px 3px!important;border:0;overflow-wrap:anywhere;white-space:normal;min-inline-size:0;font-size:13px
+ }
+ :is(#scanActivity,#cartonHistory) .compact-activity :is(.sheet-name,.activity-code-pair){display:block;grid-column:1;grid-row:1}
+ :is(#scanActivity,#cartonHistory) .compact-activity .activity-code-pair{grid-row:2}
+ :is(#scanActivity,#cartonHistory) .compact-activity .sheet-qty{grid-area:1/2}
+ :is(#scanActivity,#cartonHistory) .compact-activity .sheet-time{grid-area:2/2/3/4;text-align:end}
+ :is(#scanActivity,#cartonHistory) .compact-activity .sheet-status{grid-area:1/3}
+ :is(#scanActivity,#cartonHistory) .compact-activity .sheet-name .product-name{font-size:14px}
+ :is(#scanActivity,#cartonHistory) .compact-activity .sheet-row:has(>[data-cell-state=excess]){background:var(--inspection-input-error-fill);color:white}
+}
+
+@media screen and (max-width:760px){
+ html[data-theme] :is(#results,#cartonInspection) .comparison-swipe:focus-visible{box-shadow:inset 0 0 0 2px var(--beam-focus)}
+}

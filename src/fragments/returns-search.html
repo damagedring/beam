@@ -29,6 +29,7 @@
   <button id="returnIntakeMode" type="button" aria-controls="returnIntake" aria-pressed="false" data-ko="입고내역 기록" data-en="Intake log">입고내역 기록</button>
  </div>
  <section id="returnIntake" class="inspection-console" tabindex="-1" aria-labelledby="returnIntakeTarget" hidden inert>
+  <div class="inspection-party-pair return-intake-identity"><h1 data-ko="반품 입고" data-en="Return intake">반품 입고</h1><p id="returnIntakeProgress" class="inspection-scope-capsule" role="status" hidden></p></div>
   <form id="returnIntakeForm">
    <label id="returnIntakeTarget" for="returnIntakeScan">반송장번호 스캔</label>
    <div>
@@ -36,7 +37,6 @@
     <button type="submit" data-ko="기록" data-en="Record">기록</button>
    </div>
   </form>
-  <p id="returnIntakeProgress" class="inspection-scope-capsule" role="status" hidden></p>
   <p id="returnIntakeNotice" role="status" aria-live="polite"></p>
   <button id="returnIntakeCancel" type="button" data-ko="이 반송장 나가기" data-en="Leave this waybill" hidden>이 반송장 나가기</button>
   <details id="returnIntakeHistory" class="inspection-glass-ledger">

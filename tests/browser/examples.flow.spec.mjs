@@ -318,7 +318,7 @@ test('Cry Later Help guides piece scans, case labels, and catalog SKU packs', as
   await chooseOutboundCarton(page, 'CL-OB-DEMO-TRY', 'TRY-01');
   await expect(details).not.toHaveAttribute('open');
   await expect(orderTotal).toBeHidden();
-  await details.locator('summary').press('Space');
+  await page.locator('#beamContextToggle').press('Space');
   await expect(orderTotal).toBeVisible();
   await expect(each).toHaveAttribute('aria-pressed', 'true');
   await expect(fullCase).toBeEnabled();

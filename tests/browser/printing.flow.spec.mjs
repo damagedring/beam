@@ -137,6 +137,7 @@ test('UX-32/33 Outbound shipment summary stays separate from scoped, rotated A4 
   await chooseOutboundCarton(page,'OUT-1','BOX-1');
   await interceptPrint(page);
   const report = page.locator('#printReport');
+  if(await page.locator('#beamContextPanel').isHidden())await page.locator('#beamContextToggle').click();
   await page.locator('#cartonDispatch').click();
   await expect(report.locator('h1')).toHaveText('Outbound Shipment Summary');
   await expect(report.locator('.pr-external-value')).toHaveText('EXT-1');
@@ -167,10 +168,12 @@ test('UX-32 failed browser print restores the title and permits retry', async ({
   await chooseOutboundCarton(page,'OUT-1','BOX-1');
   const originalTitle = await page.title();
   await page.evaluate(() => { window.print = () => { throw Error('Fixture printer unavailable'); }; });
+  if(await page.locator('#beamContextPanel').isHidden())await page.locator('#beamContextToggle').click();
   await page.locator('#cartonDispatch').click();
   await expect(page.locator('#beamNoticeStrip')).toContainText('Fixture printer unavailable');
   await expect(page).toHaveTitle(originalTitle);
   await interceptPrint(page);
+  if(await page.locator('#beamContextPanel').isHidden())await page.locator('#beamContextToggle').click();
   await page.locator('#cartonDispatch').click();
   await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
 });
@@ -263,8 +266,8 @@ test('Inventory uses the shared inspection surfaces at phone and desktop widths'
   await expect(panel.locator('.inspection-scan-dock')).toHaveCSS('position','fixed');
   await expect(panel.locator('#cartonScan')).toHaveCSS('border-radius','999px');
   await expect(workbench).toHaveCSS('color-scheme','light');
-  await expect(panel.locator('#cartonCurrent')).toHaveText('Location 전체');
-  await expect(panel.locator('#cartonCurrent')).toBeVisible();
+  await expect(page.locator('.inspection-party-pair #cartonCurrent')).toHaveText('Location 전체');
+  await expect(page.locator('.inspection-party-pair #cartonCurrent')).toBeVisible();
   await expect(page.locator('#cartonSheet .inspection-sheet-tab')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   const dock = panel.locator('.inspection-scan-dock');

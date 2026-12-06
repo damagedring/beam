@@ -79,3 +79,17 @@
  #beamTerminal .inspection-workbench{margin-block-start:1px}
  html[data-theme] #inspectionOrderSurface #orderCoverage{margin-block-start:3px}
 }
+
+@media screen{
+ .inspection-party-pair,.beam-inspect-identity .beam-inspect-party.inspection-party-pair{display:flex;align-items:center;flex-wrap:wrap;column-gap:10px;row-gap:4px;min-inline-size:0}
+ .inspection-party-pair :is(h1,h2){min-inline-size:0;margin:0;overflow-wrap:anywhere}
+ .inspection-party-pair .inspection-scope-capsule{max-inline-size:100%;margin:0}
+ .inspection-party-pair #returnSheetRail{min-inline-size:0;max-inline-size:100%;gap:4px}
+ .inspection-party-pair #returnSheetRail #orderTabs{padding-inline:0;min-inline-size:0}
+ .inspection-party-pair #returnSheetTools{padding-inline:0}
+ .inspection-party-pair .physical-waybill-meta{color:inherit}
+ #cartonWorkspace[data-stage=inspection]>.carton-sheet-head{display:block}
+ #cartonWorkspace[data-stage=inspection]>.carton-sheet-head #cartonCurrent{margin:0;font:700 14px/1.15 var(--font-terminal)}
+ #returnIntake .return-intake-identity{margin-block:0 12px}
+ #returnIntake .return-intake-identity h1{font:740 clamp(22px,3vw,34px)/1.1 var(--font-ui)}
+}

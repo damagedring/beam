@@ -1,3 +1,4 @@
+import { updateInspectionContext } from '../../app/inspection-context.js';
 import { paintInspectionCapsule } from '../../components/inspection-progress/view.js';
 import { intakeWaybill, makeIntakeCatalog, makeIntakePlan } from './intake-model.js';
 
@@ -32,7 +33,8 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     cancel.hidden = !product;
     cancel.disabled = busy;
     progress.hidden = !active;
-    progress.textContent = active ? (active.label || active.waybill) + ' · ' + active.receipt + ' · ' + active.recorded + ' / ' + active.expected + ' EA' : '';
+    progress.textContent = active ? (active.label || active.waybill) + ' · ' + active.recorded + ' / ' + active.expected + ' EA' : '';
+    updateInspectionContext(document,{view:'search',key:active?.waybill||'intake',label:l('입고 기록','Intake log'),title:active?.label||active?.waybill||l('반품 입고','Return intake'),rows:active?[[l('ASN','ASN'),active.receipt],[l('입고 수량','Recorded quantity'),active.recorded+' / '+active.expected+' EA']]:[]});
     paintInspectionCapsule(progress,{fill:active?.expected ? active.recorded/active.expected*100 : 0,percent:'—'},'progress');
     const messages = {
       changed: l('기준 데이터가 바뀌었어요. 반송장번호를 다시 스캔해 주세요.', 'Reference data changed. Scan the waybill again.'),
@@ -67,7 +69,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     search.hidden = search.inert = next;
     if (finder) finder.dataset.intake = String(next);
     panel.hidden = panel.inert = !next;
-    if (!next) return false;
+    if (!next) { updateInspectionContext(document,{view:'search',key:''}); return false; }
     const nextContext = scope();
     if (lastContext && (lastContext.raw !== nextContext.raw || lastContext.catalog !== nextContext.catalog || lastContext.profile !== nextContext.profile)) {
       active = null; field.value = ''; status = 'changed'; records = []; loadVersion++; renderHistory();

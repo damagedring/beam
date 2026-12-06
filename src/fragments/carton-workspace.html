@@ -30,25 +30,18 @@
  <div id="outboundReceiptHost" hidden></div>
  </div>
    <header class="carton-sheet-head inspection-party-head">
-   <div><h2 id="cartonInspectionTitle" tabindex="-1"></h2><small id="cartonVerificationPlan" hidden></small></div>
-  </header>
- <div id="cartonSheet" class="inspection-sheet" hidden>
- <section id="cartonOrder" aria-labelledby="cartonGroupTitle" hidden>
-  <h2 id="cartonGroupTitle" tabindex="-1"></h2>
-  <div id="cartonOrderMeta" hidden>
-   <strong id="cartonPercent" class="beam-coverage-percent beam-sr" hidden></strong>
-   <button id="cartonDispatch" type="button" data-ko="출고 명세서" data-en="Shipment summary">출고 명세서</button>
-  </div>
-  <p id="cartonOrderDetails" hidden></p>
- </section>
- <section id="cartonInspection" class="inspection-console" aria-labelledby="cartonInspectionTitle cartonCurrent" hidden>
-  <div class="inspection-glass-head">
-  <section class="carton-coverage beam-coverage" aria-labelledby="cartonCoverageLabel">
-   <div class="beam-coverage-head" aria-live="polite" aria-atomic="true"><span id="cartonCoverageLabel" class="beam-coverage-title"></span><strong id="cartonCount" class="beam-coverage-quantity"></strong></div>
+   <div class="inspection-party-pair"><h2 id="cartonInspectionTitle" tabindex="-1"></h2>
    <div id="cartonScopeCapsule" class="inspection-scope-capsule">
     <span id="cartonCurrent"></span><span class="sheet-progress-percent" aria-hidden="true"></span>
     <span class="sheet-progress-warning" aria-hidden="true" hidden><svg viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-warning"/></svg></span>
    </div>
+</div><small id="cartonVerificationPlan" hidden></small>
+  </header>
+ <div id="cartonSheet" class="inspection-sheet" hidden>
+ <section id="cartonInspection" class="inspection-console" aria-labelledby="cartonInspectionTitle cartonCurrent" hidden>
+  <div class="inspection-glass-head">
+  <section class="carton-coverage beam-coverage" aria-labelledby="cartonCoverageLabel">
+   <div class="beam-coverage-head" aria-live="polite" aria-atomic="true"><span id="cartonCoverageLabel" class="beam-coverage-title"></span><strong id="cartonCount" class="beam-coverage-quantity"></strong></div>
    <div id="cartonProgressTrack" class="beam-progress-track">
     <progress id="cartonMeter" class="beam-coverage-meter" value="0" max="1" aria-labelledby="cartonCoverageLabel"></progress>
     <div id="cartonProgressMarkers" class="beam-progress-markers" role="group" aria-label="초과 스캔 지점" data-ko-label="초과 스캔 지점" data-en-label="Excess scan points" hidden></div>
@@ -56,14 +49,6 @@
    </div>
    <span id="cartonCoverageDetails" class="beam-coverage-details"></span>
   </section>
-  <details id="outboundOrderCoverage" class="carton-order-coverage" hidden>
-   <summary><span id="outboundOrderCoverageLabel" data-ko="오더 전체 진행 · 이 브라우저" data-en="Order progress · This browser">오더 전체 진행 · 이 브라우저</span><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
-   <div id="outboundOrderBreakdown" class="beam-coverage" hidden>
-    <div class="beam-coverage-head" aria-live="polite" aria-atomic="true"><strong id="outboundOrderQuantity" class="beam-coverage-quantity"></strong><strong id="outboundOrderPercent" class="beam-coverage-percent"></strong></div>
-    <progress id="outboundOrderMeter" class="beam-coverage-meter" value="0" max="100" aria-labelledby="outboundOrderCoverageLabel"></progress>
-    <span id="outboundOrderDetails" class="beam-coverage-details"></span>
-   </div>
-  </details>
   <div class="carton-action-strip">
    <div class="carton-sheet-tools">
     <button id="cartonLabelTrigger" type="button" aria-haspopup="dialog" aria-controls="productLabelDialog" data-ko="미스캔 라벨" data-en="Unscanned labels">미스캔 라벨</button>
@@ -103,7 +88,7 @@
   <details class="carton-history inspection-glass-ledger" id="cartonHistoryPanel" open><summary data-ko="최근 입력 5건" data-en="Recent 5">최근 입력 5건</summary><div id="cartonHistory" class="tablewrap"></div></details>
   <section class="carton-comparison inspection-glass-ledger" aria-labelledby="cartonComparisonTitle">
   <h4 id="cartonComparisonTitle" data-ko="현재 박스 대조결과" data-en="Carton comparison">현재 박스 대조결과</h4>
-  <div class="carton-table"><table>
+  <div class="carton-table comparison-swipe" tabindex="0" role="region" aria-labelledby="cartonComparisonTitle"><table role="table">
    <thead><tr><th class="carton-col-code">Barcode / SKU</th><th class="carton-col-product" data-ko="제품명" data-en="Product">제품명</th><th class="carton-col-qty" data-ko="예정" data-en="Expected">예정</th><th class="carton-col-qty" data-ko="실물" data-en="Counted">실물</th><th class="carton-col-qty" data-ko="차이" data-en="Delta">차이</th><th class="carton-col-status" data-ko="상태" data-en="Status">상태</th></tr></thead>
    <tbody id="cartonRows"></tbody>
   </table></div>

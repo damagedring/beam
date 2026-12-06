@@ -1,3 +1,4 @@
+import { updateInspectionContext } from '../../app/inspection-context.js';
 import { flashScanFormat } from '../../platform/inspection-input.js';
 import { attachMobileCamera } from '../../platform/camera-scan.js';
 import { createWorkbookSource } from '../../import/workbook.js';
@@ -215,7 +216,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   $('cartonFileButton').disabled=loading;
  }
  function make(tag,value,attrs={}){
-  const el=document.createElement(tag);Object.assign(el,attrs);if(value!==null)el.textContent=value;return el;
+  const {dataset,...props}=attrs,el=document.createElement(tag);Object.assign(el,props);if(dataset)Object.assign(el.dataset,dataset);if(value!==null)el.textContent=value;return el;
  }
  const referenceImporter=createCartonReferenceImporter({$,l,make,readWorkbook,engine,isEnglish});
  let referenceRequest=null,demandRequest=null;
@@ -269,7 +270,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  }
  function showInspection(){
   stage='inspection';page=0;scanUnit='each';warn('');clearScanner();$('cartonScan').value='';render();window.scrollTo(0,0);
-  focusStage(matchMedia('(pointer:fine)').matches&&!$('cartonScan').disabled?'cartonScan':mode==='inventory'?'cartonInspectionTitle':'cartonGroupTitle');
+  focusStage(matchMedia('(pointer:fine)').matches&&!$('cartonScan').disabled?'cartonScan':'cartonInspectionTitle');
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
    const panel=$('cartonInspection');panel.classList.remove('beam-entering');void panel.offsetWidth;panel.classList.add('beam-entering');
   }
@@ -383,6 +384,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   $('cartonOrder').hidden=!group||!outbound;
   $('cartonOrderMeta').hidden=!outbound;
   panel.hidden=!ready;
+  updateInspectionContext(document,{view:'carton',key:ready?JSON.stringify([mode,group.id,box]):'',label:outbound?(group?.external||group?.id||''):l('Location 정보','Location details'),title:group?.id,outbound,rows:outbound?[]:[[l('검수 범위','Inspection scope'),box??l('Location 전체','Whole location')]]});
   if(!ready||!outbound)showOutboundOverage();
   if(!group)return;
   $('cartonGroupTitle').textContent=group.external||group.id;
@@ -497,7 +499,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
     if(locations.length)product.append(make('div','Location · '+locations.join(' · '),{className:'carton-row-location'}));
    }
    const delta=r.actual-r.expected;
-   tr.append(identifiers,product,...[r.expected,r.actual,delta>0?'+'+delta:delta].map(v=>make('td',String(v),{className:'sheet-qty'})),status);
+   tr.append(identifiers,product,...[r.expected,r.actual,delta>0?'+'+delta:delta].map((v,i)=>make('td',String(v),{className:'sheet-qty',dataset:{comparisonLabel:l(...[['예정','Expected'],['실물','Counted'],['차이','Delta']][i])}})),status);
    tr.dataset.state=state;body.append(tr);
   }
  }

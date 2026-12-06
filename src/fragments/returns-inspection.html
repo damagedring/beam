@@ -33,12 +33,24 @@
 </div>
 </div>
 <div class="beam-inspect-identity inspection-party-head">
-<div class="beam-inspect-party">
+<div class="beam-inspect-party inspection-party-pair">
 <h1 id="beamWorkName" hidden>
 </h1>
 <button id="receiptToggle" type="button" aria-label="ASN 목록" title="ASN 목록" aria-haspopup="listbox" aria-controls="receiptList" aria-expanded="false">
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg>
 </button>
+<div id="returnSheetRail">
+<div id="orderTabs" class="inspection-sheet-tabs" role="group" aria-label="오더 시트" data-ko-label="오더 시트" data-en-label="Order sheets"></div>
+<div id="returnSheetTools" hidden role="group" aria-label="오더 시트 도구">
+<strong id="asnCoverage" class="beam-sr"></strong>
+<button type="button" class="order-sheet-action order-info-button" id="activeOrderInfo" data-order-info="" aria-expanded="false" aria-label="오더 검수 정보" aria-haspopup="dialog" aria-controls="orderInfoPopover">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg>
+</button>
+<button id="receiptBarcode" type="button" aria-label="Order ID PDA 바코드" title="Order ID PDA 바코드" aria-haspopup="dialog" aria-controls="receiptBarcodeDialog" disabled>
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-barcode"/></svg>
+</button>
+</div>
+</div>
 </div>
 <input id="receipt" role="combobox" aria-label="External order ID" aria-describedby="selectedExternalKey" aria-expanded="false" aria-controls="receiptList" aria-autocomplete="list" autocomplete="off" placeholder="주문번호 또는 고객명 검색">
 <div id="receiptList" role="listbox" aria-label="ASN 목록" class="hidden">
@@ -54,18 +66,6 @@
 <section id="inspectionOrderSurface" class="inspection-sheet" aria-label="선택 주문 검수 시트" data-ko-label="선택 주문 검수 시트" data-en-label="Selected order inspection sheet">
 <section id="orderWorkspace" aria-label="현재 작업 안의 ASN">
 <div class="order-workspace-top">
-<div id="returnSheetRail">
-<div id="orderTabs" class="inspection-sheet-tabs" role="group" aria-label="오더 시트" data-ko-label="오더 시트" data-en-label="Order sheets"></div>
-<div id="returnSheetTools" hidden role="group" aria-label="오더 시트 도구">
-<strong id="asnCoverage" class="beam-sr"></strong>
-<button type="button" class="order-sheet-action order-info-button" id="activeOrderInfo" data-order-info="" aria-expanded="false" aria-label="오더 검수 정보" aria-haspopup="dialog" aria-controls="orderInfoPopover">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg>
-</button>
-<button id="receiptBarcode" type="button" aria-label="Order ID PDA 바코드" title="Order ID PDA 바코드" aria-haspopup="dialog" aria-controls="receiptBarcodeDialog" disabled>
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-barcode"/></svg>
-</button>
-</div>
-</div>
 <section id="orderCoverage" class="asn-coverage beam-coverage" aria-labelledby="orderCoverageTitle">
 <span id="orderCoverageTitle" class="beam-sr" data-ko="오더 전체 진행" data-en="Order progress">오더 전체 진행</span>
 <div class="beam-progress-track" id="returnProgressTrack">
@@ -320,8 +320,8 @@
 <option value="ok">일치만</option>
 </select>
 </div>
-<div class="tablewrap" tabindex="0" role="region" aria-label="현재 오더 대조 결과">
-<table>
+<div class="tablewrap comparison-swipe" tabindex="0" role="region" aria-label="현재 오더 대조 결과" data-ko-label="현재 오더 대조 결과" data-en-label="Order comparison">
+<table role="table">
 <thead>
 <tr>
 <th>바코드 / SKU</th>
@@ -335,6 +335,7 @@
 <tbody id="rows">
 </tbody>
 </table>
+</div>
 <div class="data-pager" id="resultPager" hidden>
 <button id="resultPrev" type="button">이전</button>
 <span id="resultPageLabel" role="status" aria-live="polite">
@@ -343,7 +344,6 @@
 </div>
 <div class="empty" id="empty">
 <strong>검수할 ASN을 기다리고 있어요.</strong>Settings에서 기준 데이터를 불러와 주세요.</div>
-</div>
 </details>
 </div>
 <div class="toolbar output-tools">

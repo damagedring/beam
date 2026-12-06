@@ -10,7 +10,7 @@ async function openOrderProgress(page) {
   await expect(details).not.toHaveAttribute('open');
   await expect(page.locator('#outboundOrderMeter')).toBeHidden();
   await expect(page.locator('#cartonMeter')).toBeVisible();
-  await details.locator('summary').press('Enter');
+  await page.locator('#beamContextToggle').press('Enter');
   await expect(details).toHaveAttribute('open', '');
   await expect(page.locator('#outboundOrderMeter')).toBeVisible();
 }
@@ -172,10 +172,10 @@ test.describe('touch Outbound progress disclosure', () => {
     await loadCartons(page, 'Outbound');
     await chooseOutboundCarton(page, 'OUT-1', 'BOX-1');
     const details = page.locator('#outboundOrderCoverage');
-    const summary = details.locator('summary');
+    const summary = page.locator('#beamContextToggle');
     const total = page.locator('#outboundOrderMeter');
     const carton = page.locator('#cartonMeter');
-    await expect(details).not.toHaveAttribute('open');
+    await expect(summary).toHaveAttribute('aria-expanded','false');
     expect(await summary.evaluate(element => getComputedStyle(element, '::after').content)).toBe('none');
     const dock = page.locator('#cartonScanForm');
     await expect(dock).toHaveCSS('position', 'fixed');
@@ -190,7 +190,7 @@ test.describe('touch Outbound progress disclosure', () => {
     await enterScan(page.locator('#cartonScan'), barcode);
     await expect(page.locator('#outboundOrderPercent')).toHaveText('20%');
     for (const theme of ['light', 'dark']) {
-      if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('#theme').tap();
+      if (await page.locator('html').getAttribute('data-theme') !== theme) { await page.locator('#theme').tap(); await summary.tap(); }
       for (const width of [320, 375, 390]) {
         await page.setViewportSize({ width, height: 844 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

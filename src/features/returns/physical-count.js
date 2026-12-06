@@ -1,3 +1,4 @@
+import { updateInspectionContext } from '../../app/inspection-context.js';
 import { paintScanIdentity } from '../../components/product-identity/view.js';
 import { scannedProductLabel } from '../../domain/product-identity.js';
 import { attachMobileCamera, watchScanDock } from '../../platform/camera-scan.js';
@@ -210,6 +211,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const finished = !!active.finishedAt;
     $('physicalStoreName').textContent = active.store;
     $('physicalWaybillName').textContent = active.waybill;
+    updateInspectionContext(document,{view:'physical',key:JSON.stringify([active.store,active.waybill]),label:l('이 반송장 정보','Waybill details'),title:active.waybill,rows:[[l('매장','Store'),active.store],[l('실물 수량','Physical count'),total.toLocaleString()+' EA']]});
     renderSheets(finished);
     const events = active.events.filter(e => !selectedGrade || e.grade === selectedGrade);
     const last = events.at(-1);

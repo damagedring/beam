@@ -1,12 +1,15 @@
+import { attachInspectionContext } from './inspection-context.js';
 export function createNavigation(doc, cartons) {
   const element = id => doc.getElementById(id);
   const screens = { home: element('beamHome'), search: element('beamSearch'), inspection: element('sheetWorkspace'), physical: element('physicalActive'), folders: element('workFolderScreen') };
+  const context=attachInspectionContext(doc);
   let view = 'home';
   const viewListeners = new Set();
   let mayLeavePhysical = () => true;
 
   function show(next, cartonMode) {
     if (view === 'physical' && next !== view && !mayLeavePhysical()) return false;
+    if (next !== view) context.clear();
     if (next !== 'carton') cartons.hide();
     view = next;
     for (const [name, screen] of Object.entries(screens)) {
