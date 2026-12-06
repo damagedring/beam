@@ -20,7 +20,7 @@
   --scope-excess:rgb(110 43 51);--scope-warning-icon:var(--status-over);
  }
  html[data-theme] #sheetWorkspace .inspection-sheet-tabs{
-  --scope-excess:var(--return-variance-bg);--scope-warning-icon:var(--return-variance-ink);
+  --scope-excess:var(--return-overage-bg);--scope-warning-icon:var(--return-overage-ink);
  }
  .inspection-scope-capsule,
  html[data-theme] body .inspection-sheet-tabs button.inspection-sheet-tab:is([aria-current=true],[aria-pressed=true]){

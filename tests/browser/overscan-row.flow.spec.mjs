@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 const red='rgb(185, 18, 32)';
+const coral=(page,token)=>page.evaluate(name=>{const el=document.createElement('span');el.style.color='var('+name+')';document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;},token);
 for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the recent input rows that exceeded quantity',async({beam:page},info)=>{
  const returns=workflow==='Returns';
  await page.setViewportSize({width:1152,height:860});
@@ -19,8 +20,8 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
  await expect(excess).toHaveCount(1);
  if(returns){
   const notice=page.locator('#beamNoticeStrip');
-  await expect(notice).toHaveAttribute('data-tone','neutral');
-  await expect(notice.locator('.beam-notice-face:not(.beam-notice-next)')).toHaveCSS('background-color','rgb(232, 232, 232)');
+  await expect(notice).toHaveAttribute('data-tone','overage');
+  await expect(notice.locator('.beam-notice-face:not(.beam-notice-next)')).toHaveCSS('background-color',await coral(page,'--coral-fill'));
   await expect(page.locator('.return-active-sheet .return-scope-progress #returnProgressMarkers button')).toBeVisible();
   await expect(page.locator('#inspectionOrderSurface #returnProgressMarkers')).toHaveCount(0);
  }else{
@@ -46,8 +47,8 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
  for(const theme of ['light','dark']){
   if(theme==='dark')await page.locator('#theme').click();
   await expect(excess).toHaveCount(1);
-  const fill=returns?(theme==='light'?'rgb(232, 232, 232)':'rgb(48, 48, 48)'):red;
-  const ink=returns?(theme==='light'?'rgb(80, 80, 80)':'rgb(210, 210, 210)'):'rgb(255, 255, 255)';
+  const fill=returns?await coral(page,'--coral-fill'):red;
+  const ink=returns?await coral(page,'--coral-ink'):'rgb(255, 255, 255)';
   await expect(marker.locator('svg')).toHaveCSS('color',returns?ink:red);
   await expect(marker.locator('svg')).toHaveCSS('width','22px');
   await expect(marker.locator('svg')).toHaveCSS('height','22px');
@@ -68,7 +69,7 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   const paints=()=>cells.evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).backgroundColor));
   const idle=await paints();
   expect(new Set(idle).size).toBe(1);
-  if(returns)expect(idle[0]).toBe(fill);else expect(idle[0]).not.toBe(red);
+  if(returns)expect(idle[0]).toBe(theme==='light'?'rgb(232, 232, 232)':'rgb(48, 48, 48)');else expect(idle[0]).not.toBe(red);
   await cells.first().hover();
   expect(await paints()).toEqual(idle);
   await expect(warning.locator('.status-symbol')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');

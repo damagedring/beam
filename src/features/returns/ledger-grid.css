@@ -228,7 +228,7 @@
 @media screen {
  :is(#sheetWorkspace,#activityDialog,#discrepancyPopover,#returnProgressNote){
   --return-variance-bg:var(--status-neutral-bg);--return-variance-ink:var(--status-neutral-ink);
-  --excess-bg:var(--return-variance-bg);--excess-ink:var(--return-variance-ink);
+  --return-overage-bg:var(--excess-bg);--return-overage-ink:var(--excess-ink);
  }
  #sheetWorkspace .return-waybill-row .count-exceptions :is(#missingDetails:has(#missing:not(.quiet)),#outsideDetails:has(#unregistered:not(.quiet))){background:var(--warning-bg)!important;color:var(--warning-ink)!important}
  #sheetWorkspace .return-waybill-row .count-exceptions #outsideDetails[data-store-unregistered]:has(#unregistered:not(.quiet)){

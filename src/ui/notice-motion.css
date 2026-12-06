@@ -16,11 +16,13 @@
   html[data-theme] .beam-notice-strip[data-scope=inspection][data-tone=neutral]{
    --notice-surface:var(--status-neutral-bg);--notice-ink:var(--status-neutral-ink);
   }
+  html[data-theme] .beam-notice-strip[data-scope=inspection][data-tone=overage]{
+   --notice-surface:var(--excess-bg);--notice-ink:var(--excess-ink);
+  }
   html[data-theme] .beam-notice-strip[data-tone=error]{--notice-surface:var(--inspection-notice-danger-fill);--notice-ink:white}
  }
 
  .inspection-progress-notice{display:none}
- body[data-beam-view=inspection]:has(#sheetWorkspace:not([hidden])) #beamNoticeSlot:not(:has(>#beamRecoveryPanel:not([hidden]),>#returnMixNotice:not([hidden]),>#beamNoticeStrip:not([hidden]),>#outboundOverageNotice>.beam-notice-face:not([hidden])))>#returnProgressNotice,
  body[data-beam-view=physical]:has(#physicalActive:not([hidden])) #beamNoticeSlot:not(:has(>#beamRecoveryPanel:not([hidden]),>#beamNoticeStrip:not([hidden])))>#physicalProgressNotice{
   display:block;text-align:center;padding:2px 16px;color:var(--beam-type);overflow-wrap:anywhere;
   font:720 .8125rem/1.25 var(--font-inspection);font-variant-numeric:tabular-nums;
