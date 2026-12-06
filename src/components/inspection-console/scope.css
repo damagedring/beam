@@ -1,6 +1,8 @@
 /* A scope chip is neutral when selected but has no denominator; only a real plan can fill it. */
 @media screen{
  .inspection-party-head{position:relative;z-index:3;margin:clamp(8px,1.7vw,22px) clamp(12px,3vw,40px) 12px}
+ html[data-theme] body[data-beam-view=inspection] #sheetWorkspace:not([hidden]){margin-block-start:0}
+ html[data-theme] #sheetWorkspace .inspection-party-head{margin-block-start:3px}
  .inspection-party-head :is(#beamWorkName,#cartonInspectionTitle){font:780 clamp(25px,3vw,38px)/1.1 var(--font-ui);letter-spacing:-.04em;overflow-wrap:anywhere}
  .inspection-party-head #receiptToggle{display:grid;place-items:center;min-inline-size:44px;min-block-size:44px;padding:0}
  .inspection-party-head #overviewTracking{margin-block-start:6px;font-size:clamp(12px,1.3vw,15px)}
@@ -95,7 +97,7 @@
 }
 
 @media screen{
- .scope-info-glyph{display:inline-block;flex:none;font:600 15px/1 system-ui,sans-serif}
+ .scope-info-glyph{display:inline-block;flex:none;width:17px;height:17px}
  #activeOrderInfo .scope-info-glyph{margin-inline-start:2px}
  #cartonWorkspace[data-mode=inventory] #outboundScopeInfo,#outboundScopePopover[hidden]{display:none}
  #outboundScopeInfo.scope-info-hit{position:static;display:inline-grid;place-items:center;min-inline-size:18px;padding:0;border:0;border-radius:0;background:none;color:inherit;box-shadow:none}

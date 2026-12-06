@@ -18,6 +18,7 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   await expect(mix).toBeHidden(); // The SKU exists in another ASN, but this one is not over.
   await enterScan(scanner,'0012345678901');
   await expect(mix).toBeVisible();
+  await expect(page.locator("#returnProgressNotice")).toBeHidden();
   await expect(mix).toContainText('다른 ASN에 포함된 제품이 섞였을 수 있어요.');
   await expect(page.locator('#excess')).toHaveText('1');
   await expect(page.locator('#orderTabs [aria-current=true]')).toHaveAttribute('data-order-tab','DEMO-001');
@@ -56,4 +57,18 @@ test('lemon information fill and red overscan triangle render in the active caps
   await expect(capsule).toHaveCSS('background-image',/rgb\(110, 43, 51\)/);
   await page.locator('#undo').click();
   await expect(warning).toBeHidden();
+});
+
+test('phone ASN count uses the top notice slot with no spare header row',async({beam:page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await returnsInspection(page);
+ const count=page.locator('#beamNoticeSlot #asnCoverageQuantity'),heading=page.locator('#beamWorkName');
+ await expect(count).toBeVisible();
+ await expect(page.locator('header #asnCoverageQuantity')).toHaveCount(0);
+ const header=await page.locator('body>header').boundingBox();
+ expect((await heading.boundingBox()).y-header.y-header.height).toBeLessThan(16);
+ await enterScan(page.locator('#barcode'),'0012345678901');
+ await expect(count).toContainText('정상 1');
+ await page.locator('#beamBack').click();
+ await expect(count).toBeHidden();
 });

@@ -59,7 +59,7 @@ test.describe('inspection context on touch', () => {
 test('desktop ASN capsule previews the active order while leaving store information separate',async({beam:page})=>{
  await returnsInspection(page);
  const trigger=page.locator('#activeOrderInfo'),pane=page.locator('#orderInfoPopover');
- await expect(trigger.locator('.scope-info-glyph')).toHaveText('ⓘ');
+ await expect(trigger.locator('.scope-info-glyph use')).toHaveAttribute('href','#beam-glyph-info');
  expect((await trigger.boundingBox()).width).toBeGreaterThan(64);
  await expect(page.locator('#receiptToggle')).toBeVisible();
  await trigger.hover();
@@ -75,7 +75,7 @@ test('desktop ASN capsule previews the active order while leaving store informat
 test('desktop carton capsule previews box-only totals, independently of the order header',async({beam:page})=>{
  await loadCartons(page,'Outbound');await chooseOutboundCarton(page,'OUT-1','BOX-1');
  const capsule=page.locator('#cartonScopeCapsule'),pane=page.locator('#outboundScopePopover');
- await expect(capsule.locator('.scope-info-glyph')).toHaveText('ⓘ');
+ await expect(capsule.locator('.scope-info-glyph use')).toHaveAttribute('href','#beam-glyph-info');
  await capsule.hover();await expect(pane).toBeVisible();
  await expect(page.locator('#outboundScopeTitle')).toHaveText('BOX-1');
  await expect(page.locator('#outboundScopeQuantity')).toContainText('전체 예정 3 EA');

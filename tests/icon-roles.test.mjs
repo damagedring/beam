@@ -19,7 +19,7 @@ test('the functional icon family is local, complete and keeps control semantics'
   assert.match(button(id),/aria-label="[^"]+"/,id);
   assert.match(button(id),/<svg\b[^>]*aria-hidden="true"[^>]*focusable="false"/,id);
  }
- assert.match(button('outboundScopeInfo'),/aria-label="[^"]+"[\s\S]*aria-hidden="true">ⓘ/);
+ assert.match(button('outboundScopeInfo'),/aria-label="[^"]+"[\s\S]*aria-hidden="true"[\s\S]*href="#beam-glyph-info"/);
  assert.match(button('availabilityToggle'),/role="switch".*aria-checked="false"/);
  assert.match(button('availabilityToggle'),/<span class="beam-sr" lang="en">Location<\/span>/);
  assert.match(button('availabilityToggle'),/beam-glyph-eye-open.*beam-glyph-eye-closed/);
