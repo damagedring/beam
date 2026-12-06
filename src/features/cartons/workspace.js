@@ -299,7 +299,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(mode==='outbound'){
    if(!boxMatch||!g.boxes.has(boxMatch))return;
    $('outboundOrderCoverage').open=false;
-   $('cartonHistoryPanel').open=!phoneLayout.matches;
+   $('cartonHistoryPanel').open=true;
   }
   invalidateSelection();group=g;box=boxMatch??null;
   verifySelection();

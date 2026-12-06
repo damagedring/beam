@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { checkDependency, localModuleTarget, moduleReferences, versionModule } from '../tools/module-graph.mjs';
 
 const dist = new URL('../dist/',import.meta.url);
-const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js','app/inspection-context.js','assets/OFL-Geist.txt','assets/OFL-Pretendard.txt','assets/OFL-SourceCodePro.txt',
+const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js','app/inspection-context.js','components/inspection-console/ledger-deck.js','assets/OFL-Geist.txt','assets/OFL-Pretendard.txt','assets/OFL-SourceCodePro.txt',
   'assets/beam-app-192.png','assets/beam-app-512.png','assets/beam-app.svg','assets/geist-variable.woff2','assets/pretendard-variable.woff2','assets/source-code-pro.woff2','assets/work-folders/folder.svg','assets/work-folders/receipt.svg',
   'components/folder-reel/touch.js','components/folder-reel/view.js','components/inspection-progress/view.js','components/print/barcode.js','components/print/inspection-report.js','components/print/print-identity.js','components/product-identity/view.js','components/product-labels/view.js',
   'domain/carton-verification.js','domain/code128.js','domain/expected-inventory-status.js','domain/original-order-lookup.js','domain/product-identity.js','domain/product-labels.js',

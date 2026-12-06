@@ -22,7 +22,7 @@ test('home ↔ returns toggles inert regions and does not write inspection or re
  const mark={};
  const nodes=new Map();
  const $=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,inert:false,dataset:{},querySelectorAll:()=>[{},{}],offsetWidth:({beamHomeInbound:310,beamHomeOutbound:405,beamHomeInventory:392,beamHomeReturns:285})[id]||0,style:{setProperty(key,value){this[key]=value}},setAttribute(key,value){this[key]=value},classList:{remove(){},add(){}},focus(){mark.focus=id}});return nodes.get(id)};
- const document={body:{dataset:{}},getElementById:$,addEventListener(type,listener){mark[type]=listener;},querySelector(){return mark.dialog??null;}};
+ const document={body:{dataset:{}},getElementById:$,addEventListener(type,listener){mark[type]=listener;},querySelector(){return mark.dialog??null;},querySelectorAll(){return [];}};
  const navigation=createNavigation(document,{hide(){},open(mode){mark.mode=mode;}});
  const window={scrollTo(){}};
  const matchMedia=()=>({matches:true});

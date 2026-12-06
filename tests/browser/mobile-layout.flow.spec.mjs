@@ -113,22 +113,16 @@ test('coarse-pointer Outbound keeps its scoped actions and scanner reachable', a
   await page.locator('#language').click();
   await page.locator('#fileMenuButton').click();
   await expect(finish).toHaveText('Finish inspection');
-  await page.locator('#cartonHistoryPanel > summary').click();
-  const tables = page.locator('#cartonHistory .activity-sheet, #cartonInspection .carton-table table');
-  expect(await tables.count()).toBe(2);
-  for (const table of await tables.all()) {
-    expect((await table.boundingBox()).width).toBeGreaterThanOrEqual(640);
-  }
+  const deck=page.locator('#cartonInspection .inspection-ledger-deck');
+  await expect(deck.locator(':scope > .inspection-glass-ledger')).toHaveCount(2);
+  await expect(deck.locator('#cartonHistoryPanel')).toHaveAttribute('open','');
   await checkLayout(page, info, 'outbound-inspection-english');
-  for (const selector of ['#cartonHistory', '#cartonInspection .carton-table']) {
-    const scroll = await page.locator(selector).evaluate(element => {
-      element.scrollLeft = element.scrollWidth;
-      return {offset: element.scrollLeft, width: element.clientWidth, content: element.scrollWidth};
-    });
-    expect(scroll.content).toBeGreaterThan(scroll.width);
-    expect(scroll.offset).toBeGreaterThan(0);
+  await deck.evaluate(el=>el.scrollTo({left:el.scrollWidth,behavior:'instant'}));
+  await expect.poll(()=>deck.evaluate(el=>el.scrollLeft)).toBeGreaterThan(200);
+  for(const selector of ['#cartonHistory','#cartonInspection .carton-table']){
+    expect(await page.locator(selector).evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
   }
-  await page.screenshot({path: info.outputPath('outbound-tables-scrolled.png'), fullPage: true});
+  await page.screenshot({path: info.outputPath('outbound-comparison-card.png'),fullPage:true});
 });
 
 test('coarse-pointer Outbound keeps case quantity editing and inner-box controls usable', async ({beam: page}, info) => {
@@ -147,7 +141,7 @@ test('coarse-pointer Outbound keeps case quantity editing and inner-box controls
   await enterScan(scanner, 'CLCASE00110');
   const quantity = history.getByRole('textbox', {name: '박스당 수량', exact: true});
   await expect(page.locator('#cartonLastDetail')).toContainText('FULL +10 EA');
-  await page.locator('#cartonHistoryPanel > summary').click();
+  await expect(page.locator('#cartonHistoryPanel')).toHaveAttribute('open','');
   await history.getByRole('button', {name: /박스당 수량 수정/}).click();
   await expect(quantity).toHaveValue('10');
   await checkLayout(page, info, 'case-quantity-edit');

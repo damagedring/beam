@@ -21,7 +21,7 @@
 
  #beamTerminal .inspection-workbench{--tui-dim:var(--term-dim);--tui-head:var(--term-head);--tui-edge:var(--term-edge);--tui-rule:var(--term-rule);--tui-surface:var(--term-bg);--tui-focus:var(--term-focus)}
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench{grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);margin:0;padding:0;gap:1px;background:var(--term-edge);color:var(--term-ink);align-items:stretch;border-block:1px solid var(--term-edge);border-radius:0}
- html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(#scanActivitySection,#results){border:0!important;border-radius:0!important;color:inherit;margin:0;min-width:0;padding:0}
+ html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(#scanActivitySection,#results){border:0!important;border-radius:var(--ledger-panel-radius,0)!important;color:inherit;margin:0;min-width:0;padding:0}
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(#scanActivitySection .scan-activity-head,#results>summary){
   color:var(--term-ink)!important;background:var(--term-head)!important;border-bottom:1px solid var(--term-edge)!important;
   margin:0!important;padding:0 9px!important;max-width:none;min-height:31px!important;box-sizing:border-box;line-height:1.2;font:650 12px/1.3 var(--font-terminal)
@@ -34,9 +34,9 @@
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet) th{
   padding:5px 6px!important;border-bottom:1px solid var(--term-edge)!important;background:var(--term-head)!important;color:var(--term-dim)!important;font:650 11px/1.2 var(--font-terminal)
  }
- html[data-theme] #sheetWorkspace #beamTerminal #scanActivitySection .compact-activity tbody td{border-bottom:1px solid var(--term-rule)!important}
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivitySection .compact-activity tbody td{border-bottom:var(--ledger-cell-rule,1px solid var(--term-rule))!important}
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet) tbody tr>td:not(.sheet-status):not(.status-cell){
-  background:var(--term-bg)!important;color:var(--term-ink);border-bottom:1px solid var(--term-rule)!important;padding:5px 6px!important
+  background:var(--term-bg)!important;color:var(--term-ink);border-bottom:var(--ledger-cell-rule,1px solid var(--term-rule))!important;padding:var(--ledger-cell-padding,5px 6px)!important
  }
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet) tbody tr:hover>td:not(.sheet-status):not(.status-cell){background:var(--term-select)!important}
  #beamTerminal .inspection-workbench :is(.sheet-code,.sheet-time,.sheet-qty,.num,.status-cell,.sheet-status){font-family:var(--font-terminal);font-variant-numeric:tabular-nums}

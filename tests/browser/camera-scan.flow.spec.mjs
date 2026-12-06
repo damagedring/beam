@@ -226,7 +226,7 @@ test('mobile Outbound docks scanning and aligns the inline camera once', async (
   await expect(form).toHaveCSS("position","fixed");
   expect((await form.boundingBox()).y).toBeGreaterThan((await coverage.boundingBox()).y);
   expect((await coverage.boundingBox()).y).toBeLessThan((await tools.boundingBox()).y);
-  await expect(page.locator('#cartonHistoryPanel')).not.toHaveAttribute('open', '');
+  await expect(page.locator('#cartonHistoryPanel')).toHaveAttribute('open', '');
   if(process.env.BEAM_CAMERA_CAPTURE)await page.screenshot({path:process.env.BEAM_CAMERA_CAPTURE+'-closed.png'});
   await page.getByRole('button',{name:'카메라 스캔',exact:true}).click();
   await expect(camera.locator('.beam-camera-close')).toBeVisible();

@@ -1,8 +1,10 @@
 import { attachInspectionContext } from './inspection-context.js';
+import { bindInspectionLedgerDecks } from '../components/inspection-console/ledger-deck.js';
 export function createNavigation(doc, cartons) {
   const element = id => doc.getElementById(id);
   const screens = { home: element('beamHome'), search: element('beamSearch'), inspection: element('sheetWorkspace'), physical: element('physicalActive'), folders: element('workFolderScreen') };
   const context=attachInspectionContext(doc);
+  bindInspectionLedgerDecks(doc);
   let view = 'home';
   const viewListeners = new Set();
   let mayLeavePhysical = () => true;

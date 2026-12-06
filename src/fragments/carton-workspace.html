@@ -84,11 +84,11 @@
    <button id="cartonAdd" type="submit" data-ko="스캔" data-en="Scan">스캔</button>
    <button id="cartonUndo" type="button" data-ko="되돌리기" data-en="Undo">되돌리기</button>
   </form>
-  <div class="carton-console inspection-workbench">
+  <div class="carton-console inspection-workbench inspection-ledger-deck" tabindex="0" role="region" data-ko-label="입력 기록과 검수 대조" data-en-label="Recent scans and inspection comparison" aria-label="입력 기록과 검수 대조">
   <details class="carton-history inspection-glass-ledger" id="cartonHistoryPanel" open><summary data-ko="최근 입력 5건" data-en="Recent 5">최근 입력 5건</summary><div id="cartonHistory" class="tablewrap"></div></details>
   <section class="carton-comparison inspection-glass-ledger" aria-labelledby="cartonComparisonTitle">
   <h4 id="cartonComparisonTitle" data-ko="현재 박스 대조결과" data-en="Carton comparison">현재 박스 대조결과</h4>
-  <div class="carton-table comparison-swipe" tabindex="0" role="region" aria-labelledby="cartonComparisonTitle"><table role="table">
+  <div class="carton-table comparison-ledger" tabindex="0" role="region" aria-labelledby="cartonComparisonTitle"><table role="table">
    <thead><tr><th class="carton-col-code">Barcode / SKU</th><th class="carton-col-product" data-ko="제품명" data-en="Product">제품명</th><th class="carton-col-qty" data-ko="예정" data-en="Expected">예정</th><th class="carton-col-qty" data-ko="실물" data-en="Counted">실물</th><th class="carton-col-qty" data-ko="차이" data-en="Delta">차이</th><th class="carton-col-status" data-ko="상태" data-en="Status">상태</th></tr></thead>
    <tbody id="cartonRows"></tbody>
   </table></div>
