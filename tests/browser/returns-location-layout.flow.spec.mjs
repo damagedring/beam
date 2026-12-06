@@ -16,7 +16,7 @@ test('Returns leaves width for the Location code without side navigation',async(
  const rack=page.locator('#overviewPutaway .picking-zone-single'),folder=page.locator('#lastScanned');
  await expect(rack).toBeVisible();
  await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*6/);
- for(const width of [1440,1280,1100,390]){
+ for(const width of [1440,1280,1201,1100,390]){
   await page.setViewportSize({width,height:900});
   const [a,b]=await Promise.all([folder.boundingBox(),rack.boundingBox()]);
   expect(await rack.locator('strong').evaluate(node=>{

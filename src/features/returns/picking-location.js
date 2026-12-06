@@ -45,7 +45,10 @@ function pickingLocationLine(item){if(getState().availabilityEnabled!==true)retu
 function pickingLocationInfo(last){
  if(!last)return {reason:'마지막 입력 없음',groups:[]};
  if(!last.sku||last.status==='정보 충돌')return {reason:'SKU 확인 필요',groups:[]};
- if(!getState().receipt||last.assignedReceipt!==getState().receipt||last.pending)return {reason:'현재 오더에 배정된 상품의 위치를 확인하세요',groups:[]};
+ const receipt=getState().receipt;
+ const assigned=receipt&&last.assignedReceipt===receipt&&!last.pending;
+ // Store-wide exceptions can still have a known SKU and an eligible location.
+ if(!assigned&&!(receipt&&last.outsideStore))return {reason:'현재 오더에 배정된 상품의 위치를 확인하세요',groups:[]};
  return pickingLocationData(last);
 }
 function appendRackRoute(node,pack){

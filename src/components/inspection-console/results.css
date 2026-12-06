@@ -83,7 +83,7 @@
   .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{grid-area:1/2/4/3;align-self:start;min-inline-size:0}
   .inspection-results-workspace>:is(.inspection-reset-actions,#physicalImport){grid-area:3/1}
  }
- @media(min-width:1061px) and (max-width:1279px){
+ @media(min-width:1061px) and (max-width:1200px){
   html[data-theme] #beamTerminal.inspection-results-workspace{--inspection-results-columns:minmax(0,1fr)}
   html[data-theme] #beamTerminal .inspection-ledger-deck>.inspection-results-card{grid-area:4/1}
  }
