@@ -26,7 +26,7 @@ test('the functional icon family is local, complete and keeps control semantics'
  assert.match(button('theme'),/beam-glyph-moon.*beam-glyph-sun/);
  assert.match(button('fileMenuButton'),/beam-glyph-header-settings/);
  assert.match(activity,/class="status-symbol.*beamIcon\('warning'\)/);
- assert.match(panel,/beamIcon\(minimized\?'add':'minus'\)/);
+ assert.match(panel,/minimize\.setAttribute\('aria-expanded',String\(!minimized\)\)/);
  assert.match(completion,/role="img" aria-label="'\+label[^\n]+beamIcon\('check'\)/);
 });
 

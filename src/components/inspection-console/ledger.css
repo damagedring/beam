@@ -30,3 +30,16 @@
   .inspection-ledger-panel+.inspection-ledger-panel{border-inline-start:0;border-block-start:1px solid var(--term-rule)}
  }
 }
+
+/* Quiet disclosure in the existing inspection ledger headers. */
+@media screen{
+ .inspection-ledger-deck :is(#scanActivityTitle,#results>summary)::before{content:none}
+ html[data-theme] .inspection-console .inspection-ledger-deck>details>summary::after{
+  content:'';display:block;box-sizing:border-box;width:7px;height:7px;flex:none;margin-inline:auto 5px;
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;opacity:.7;transform:rotate(45deg)
+ }
+ html[data-theme] .inspection-console .inspection-ledger-deck>details[open]>summary::after{transform:rotate(225deg)}
+ .inspection-ledger-deck #activityMinimize[aria-expanded=true] svg{transform:rotate(180deg)}
+ .inspection-ledger-deck #recentActivityBar:not(:has(#unassignedActivity:not([hidden]))){display:none}
+ .inspection-ledger-deck #results .tablebar{justify-content:flex-end}
+}

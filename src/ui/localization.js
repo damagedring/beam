@@ -41,7 +41,7 @@ export function createLocalization({ document, getLanguage, getState, getIndex }
   if (document.createTreeWalker) {
     const tree = document.createTreeWalker(document.body, 4);
     for (let node; node = tree.nextNode();) {
-      if (node.parentElement?.closest('script,style,#rows,#history,#meta,#lastsku,#lastname,#lastbarcode,#location,#receipt,#sources,#message,#feedback,#saved,#assignment,#candidates,#heading,#subtitle,#rowcount,#laststatus,#remaininglabel,#lastcount,#itemdelta,#empty')) continue;
+      if (node.parentElement?.closest('script,style,#rows,#history,#meta,#lastsku,#lastname,#lastbarcode,#location,#receipt,#sources,#message,#feedback,#saved,#assignment,#candidates,#heading,#subtitle,#laststatus,#remaininglabel,#lastcount,#itemdelta,#empty')) continue;
       if (korean.test(node.nodeValue)) staticText.push([node, node.nodeValue]);
     }
     for (const element of document.querySelectorAll('[placeholder],[aria-label],[title]')) {

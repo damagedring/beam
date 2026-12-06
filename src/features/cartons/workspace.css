@@ -104,11 +104,9 @@
  #cartonInspection .carton-console{grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);gap:0;align-items:stretch;margin-block-start:6px;border-radius:12px;overflow:clip;background:var(--term-bg)}
  #cartonInspection .carton-console :is(.carton-history,.carton-comparison){border-radius:0;padding:0;margin:0;background:var(--term-bg,var(--sheet-paper));border:1px solid var(--term-rule)}
  #cartonInspection .carton-comparison{border-inline-start:0}
- #cartonInspection .carton-console :is(summary,h4){padding:9px 10px;border-block-end:1px solid var(--term-rule);background:var(--ledger-heading-fill,var(--term-head));font:690 12px/1.3 var(--font-terminal)}
+ #cartonInspection .carton-console summary{padding:9px 10px;border-block-end:1px solid var(--term-rule);background:var(--ledger-heading-fill,var(--term-head));font:690 12px/1.3 var(--font-terminal)}
  #cartonInspection .carton-history summary{display:flex;justify-content:flex-start;gap:.6em}
- #cartonInspection .carton-history summary::before{content:"01 / ";opacity:.68}
  #cartonInspection .carton-history summary::after{margin-inline-start:auto}
- #cartonInspection .carton-comparison h4::before{content:"02 / ";opacity:.68}
  #cartonHistory,#cartonInspection .carton-table{max-block-size:min(520px,55dvh);overflow:auto;min-width:0}
  #cartonHistory .activity-sheet{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;color:inherit}
  #cartonHistory .activity-sheet :is(td,th){white-space:normal}

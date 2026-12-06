@@ -57,7 +57,6 @@ function drawComparison(rows){
  const filter=$('filter').value;
  const comparison=currentOrderComparison(rows);
  const filtered=comparison.filter(r=>filter==='all'||(filter==='ok'?r.status==='일치':r.status!=='일치'));
- setUI('rowcount',` · ${rows.length}개 바코드 / 일치 ${rows.filter(r=>r.status==='일치').length}개`,false,false);
  const pageKey=getState().receipt+'|'+filter;
  if(resultPageKey!==pageKey){resultPage=0;resultPageKey=pageKey;}
  resultPage=Math.min(resultPage,Math.max(0,Math.ceil(filtered.length/200)-1));

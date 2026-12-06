@@ -10,7 +10,6 @@
   --tui-dim:var(--term-dim);--muted:var(--term-dim);--tui-surface:var(--recent-surface);
   color:var(--term-ink);
  }
- #beamTerminal #scanActivitySection #recentActivityRef{color:var(--term-dim)}
  html[data-theme] #sheetWorkspace #beamTerminal #scanActivitySection .compact-activity td.sheet-status[data-cell-state=accepted]{
   background:var(--recent-surface,transparent)!important;color:var(--ledger-accepted,var(--complete-ink))!important;
  }

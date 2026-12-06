@@ -287,11 +287,9 @@
 <button type="button" id="activityExpand" aria-expanded="false" aria-controls="activityDialog" aria-haspopup="dialog" aria-label="입력 기록 펼치기" title="입력 기록 펼치기">
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-expand"/></svg>
 </button>
-<button type="button" id="activityMinimize" aria-expanded="true" aria-controls="scanActivityViewport" aria-label="최근 입력 최소화" title="최근 입력 최소화"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-minus"/></svg></button>
+<button type="button" id="activityMinimize" aria-expanded="true" aria-controls="scanActivityViewport" aria-label="최근 입력 최소화" title="최근 입력 최소화"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></button>
 </div>
 <div id="recentActivityBar" class="tablebar">
-<span id="recentActivityRef">
-</span>
 <div class="recent-tools">
 <button type="button" id="unassignedActivity" hidden aria-controls="activityDialog" aria-haspopup="dialog">매장 미배정</button>
 
@@ -305,11 +303,6 @@
 <details class="tablepanel inspection-glass-ledger" id="results" open>
 <summary>현재 오더 대조 결과</summary>
 <div class="tablebar">
-<div>
-<strong class="comparison-description">예정 · 실물 대조</strong>
-<span id="rowcount" class="small">
-</span>
-</div>
 <select id="filter" aria-label="검수 결과 필터">
 <option value="all">전체</option>
 <option value="mismatch">불일치만</option>
@@ -342,7 +335,7 @@
 <strong>검수할 ASN을 기다리고 있어요.</strong>Settings에서 기준 데이터를 불러와 주세요.</div>
 </details>
 </div>
-<div class="toolbar output-tools">
+<div class="toolbar output-tools inspection-reset-actions">
 <button id="reset" class="danger" disabled>스캔 초기화</button>
 </div>
 </div>

@@ -102,3 +102,30 @@ test.describe('tap the full scope capsule',()=>{
   await expect(page.locator('#outboundScopeInfo')).toBeFocused();
  });
 });
+
+test('ledger controls collapse, expand, and preserve the inspected totals', async ({beam:page})=>{
+ await returnsInspection(page);
+ await page.setViewportSize({width:390,height:844});
+ await enterScan(page.locator('#barcode'),'0012345678901');
+ const recent=page.locator('#scanActivityViewport'),fold=page.locator('#activityMinimize');
+ await fold.click();await expect(recent).toBeHidden();
+ await expect(fold).toHaveAttribute('aria-expanded','false');
+ await fold.click();await expect(recent.locator('.sheet-row')).toHaveCount(1);
+ await page.locator('#activityExpand').click();
+ await expect(page.locator('#activityDialog')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(page.locator('#activityExpand')).toBeFocused();
+ const row=page.locator('.inspection-reset-actions'), reset=page.locator('#reset');
+ expect((await reset.boundingBox()).x-(await row.boundingBox()).x).toBeLessThan(20);
+ await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 1');
+});
+
+test('outbound comparison folds independently of recent history', async ({beam:page})=>{
+ await loadCartons(page,'Outbound');await chooseOutboundCarton(page,'OUT-1','BOX-1');
+ await enterScan(page.locator('#cartonScan'),'0001234567890');
+ const comparison=page.locator('#cartonComparisonTitle');
+ await comparison.press('Space');await expect(page.locator('#cartonRows')).toBeHidden();
+ await expect(page.locator('#cartonHistory .sheet-row')).toHaveCount(1);
+ await comparison.press('Space');
+ await expect(page.locator('#cartonRows [data-comparison-label=실물]').first()).toHaveText('1');
+});

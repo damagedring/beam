@@ -21,7 +21,6 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  function syncVisibility(){
   element('scanActivityViewport').hidden=minimized;
   element('recentActivityBar').hidden=minimized;
-  minimize.innerHTML=beamIcon(minimized?'add':'minus');
   minimize.setAttribute('aria-expanded',String(!minimized));
   const text=minimized?label('최근 입력 복원','Restore recent entries'):label('최근 입력 최소화','Minimize recent entries');
   minimize.setAttribute('aria-label',text);minimize.setAttribute('title',text);
@@ -30,8 +29,6 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
   syncVisibility();
   element('scanActivity').innerHTML=markup(scanActivityRows(rows),true);
   element('scanActivityTitle').textContent=label('최근 입력 5건','Recent 5');
-  const receipt=currentReceipt();
-  element('recentActivityRef').textContent=receipt?'· '+receipt:'';
   const pending=sheetEvents(false,'pending'),count=pending.reduce((sum,event)=>sum+units(event),0);
   unassigned.hidden=!count;
   unassigned.textContent=label('매장 미배정 ','Store unassigned ')+count+' EA'+
