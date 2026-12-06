@@ -285,12 +285,13 @@
  @media(pointer:coarse){#discrepancyPopover .discrepancy-label{inline-size:44px;min-block-size:44px}}
 }
 
-/* Quantity semantics: shortage = red; excess/unexpected = yellow. */
+/* Quantity and discrepancy signal ink is owned by the status tokens. */
 @media screen{
  .counts #missing:not(.quiet),.scan-activity-row[data-status="부족"] .activity-status,
  #discrepancyPopover[data-mode="missing"] .discrepancy-product b{color:var(--shortage-ink)!important}
  .scan-activity-row[data-status="초과"] .activity-status,.scan-activity-row[data-status="예정 외"] .activity-status,
  #discrepancyPopover[data-mode="excess"] .discrepancy-product b{color:var(--excess-ink)!important}
+ #discrepancyPopover .discrepancy-product[data-store-unregistered] b{background:var(--inspection-input-error-fill);color:white;padding:2px 5px;border-radius:5px}
  body #message.notice-error{background:var(--shortage-bg);color:var(--shortage-ink);border-left-color:var(--shortage-ink)}
 }
 

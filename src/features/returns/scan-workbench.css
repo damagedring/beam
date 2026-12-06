@@ -16,7 +16,7 @@
 }
 @layer beam-console {
  html[data-theme] body #asnProgress[data-phase="excess"] #asnProgressStatus {color:var(--excess-ink)!important}
- html[data-theme] body #sheetWorkspace .activity-sheet .sheet-status[data-cell-state="unknown"] {background:var(--warning-bg)!important;color:var(--warning-ink)!important}
+ html[data-theme] body #sheetWorkspace .activity-sheet tr:not([data-store-unregistered]) .sheet-status[data-cell-state="unknown"] {background:var(--warning-bg)!important;color:var(--warning-ink)!important}
 }
 
 .scanresult{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:30px;align-items:center;min-height:266px;margin:16px -24px 0;padding:32px;background:#fff;border-top:1px solid #e5e5e5;border-bottom:1px solid #e5e5e5}

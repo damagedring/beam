@@ -2,7 +2,7 @@ export function createActivityProjection({ $, Engine, allocationOptions, candida
  excessAllocationSource, focusBeamInput, getHistoryPage, setHistoryPage, inspectEntry,
  resetComparisonPage, getLanguage, setLastBarcode, lastKey, latestScanEvent, matchesReference,
  matchesStore, mergeProductBrands, receiptDisplay, recentScanEvents, reconcileView,
- getReadCache, undoScan, scanHistoryPage, selectedWorkStoreKey, setUI, getState, tr,
+ getReadCache, undoScan, scanHistoryPage, selectedWorkStoreKey, storeUnregistered, setUI, getState, tr,
  getViewedSheetKey, setViewedSheetKey }) {
 function sheetEvents(_all=false,scope='order'){
  const cache=getReadCache(),key='sheet-events:'+scope;
@@ -73,7 +73,7 @@ function scanActivityRows(rows,all=false){
   const scanOutcome=e.scanOutcome??(historical??=legacyScanOutcomes(events)).get(e);
   const held=pending&&!!e.holdForStore;
   const reallocatable=scanOutcome==='excess'&&!pending&&excessAllocationSource(e)&&allocationOptions(e).some(o=>o.fits);
-  return {sku:!conflict&&matched.length===1?(matched[0].sku||master.sku||''):(!conflict?master.sku||'':''),barcode:!conflict&&matched.length===1?(matched[0].barcode||''):(!conflict&&e.kind!=='sku'?e.barcode||'':''),expected:matched.length===1?matched[0].expected:null,actual:matched.length===1?matched[0].actual:null,id:e.id,name,brand,code:Engine.eventCode(e),qty:Engine.units(e),at:e.at,pending,status,scanOutcome,priorWork:e.batch!==getState().currentBatch,assignedReceipt:e.receipt||'',held,reallocatable,canAssign:!getState().receiptLocked&&(reallocatable||held&&allocationOptions(e).some(o=>o.fits))};
+  return {outsideStore:external&&!conflict&&storeUnregistered?.(e),sku:!conflict&&matched.length===1?(matched[0].sku||master.sku||''):(!conflict?master.sku||'':''),barcode:!conflict&&matched.length===1?(matched[0].barcode||''):(!conflict&&e.kind!=='sku'?e.barcode||'':''),expected:matched.length===1?matched[0].expected:null,actual:matched.length===1?matched[0].actual:null,id:e.id,name,brand,code:Engine.eventCode(e),qty:Engine.units(e),at:e.at,pending,status,scanOutcome,priorWork:e.batch!==getState().currentBatch,assignedReceipt:e.receipt||'',held,reallocatable,canAssign:!getState().receiptLocked&&(reallocatable||held&&allocationOptions(e).some(o=>o.fits))};
  });
  getReadCache()?.set(cacheKey,values);return values;
 }

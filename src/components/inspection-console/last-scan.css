@@ -44,6 +44,9 @@
   font:750 clamp(27px,3vw,34px)/1.08 var(--font-ui);font-variant-numeric:tabular-nums;color:inherit;
  }
  .scan-folder .physical-last-quantity{--scan-folder-band:rgb(216 239 240)}
+ .scan-folder.store-unregistered .last-scanned-warning-band{
+  --scan-folder-band:var(--inspection-input-error-fill);--scan-folder-band-ink:white;
+ }
  .scan-folder .last-scanned-warning-band{
   --scan-folder-band:var(--lemon-alert);--scan-folder-band-ink:var(--alert-ink);
   font:680 .75rem/1.35 var(--font-ui);

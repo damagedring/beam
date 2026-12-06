@@ -184,8 +184,8 @@
  :root .activity-sheet .sheet-status:is([data-cell-state="progress"],[data-cell-state="review"],[data-cell-state="hold"]){background:var(--warning-bg)!important;color:var(--warning-ink)!important}
  :root .activity-sheet .sheet-status[data-cell-state="excess"]{background:var(--excess-bg)!important;color:var(--excess-ink)!important}
  #scanActivitySection .compact-activity [data-cell-state="excess"] .status-symbol{background:var(--excess-bg);color:var(--excess-ink)}
- :root .activity-sheet tr[data-status="예정 외"] .sheet-status,
- :root #scanActivitySection .compact-activity tr[data-status="예정 외"] .status-symbol{
+ :root .activity-sheet tr[data-status="예정 외"]:not([data-store-unregistered]) .sheet-status,
+ :root #scanActivitySection .compact-activity tr[data-status="예정 외"]:not([data-store-unregistered]) .status-symbol{
   background:var(--ledger-warning-symbol-fill,var(--warning-bg))!important;color:var(--warning-ink)!important;
  }
  #lastScannedBar[data-phase="progress"]{accent-color:var(--lemon-edge)}
@@ -234,6 +234,9 @@
 }
 @media screen {
  #sheetWorkspace .return-waybill-row .count-exceptions :is(#missingDetails:has(#missing:not(.quiet)),#outsideDetails:has(#unregistered:not(.quiet))){background:var(--warning-bg)!important;color:var(--warning-ink)!important}
+ #sheetWorkspace .return-waybill-row .count-exceptions #outsideDetails[data-store-unregistered]:has(#unregistered:not(.quiet)){
+  background:var(--inspection-input-error-fill)!important;color:white!important;
+ }
  #sheetWorkspace .return-waybill-row .count-exceptions #excessDetails:has(#excess:not(.quiet)){background:var(--excess-bg)!important;color:var(--excess-ink)!important}
  #sheetWorkspace .return-waybill-row .count-exceptions button :is(b,.metric-unit){color:inherit!important}
  #sheetWorkspace #overviewStatus{border:0!important;background:var(--beam-canvas)!important;box-shadow:none!important;border-radius:0!important}
@@ -269,7 +272,7 @@
 @media screen and (forced-colors:none){
  html[data-theme] #lastScannedBar::-webkit-progress-value{background:var(--beam-selection)!important}
  html[data-theme] #lastScannedBar::-moz-progress-bar{background:var(--beam-selection)!important}
- html[data-theme] :is(#scanActivitySection .compact-activity,.activity-sheet) tr[data-status="예정 외"] :is(.status-symbol,.sheet-status){
+ html[data-theme] :is(#scanActivitySection .compact-activity,.activity-sheet) tr[data-status="예정 외"]:not([data-store-unregistered]) :is(.status-symbol,.sheet-status){
   background:var(--ledger-warning-symbol-fill,var(--lemon-alert))!important;color:var(--alert-ink)!important;
  }
  html[data-theme] #sheetWorkspace .inspection-action-row #outsideDetails:has(#unregistered:not(.quiet)){

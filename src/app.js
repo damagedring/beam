@@ -228,7 +228,7 @@ function notice(msg,severity='info',reason=''){
 const {allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey, currentOrderComparison,
  drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode,
  excessAllocationSource, openAllocation, routeUniqueOrder, selectedWorkStoreKey,
- stageOutsideScans, switchOrderTab, wmsUnverifiedEntries}=attachReturnsAllocation({
+ stageOutsideScans, storeUnregistered, switchOrderTab, wmsUnverifiedEntries}=attachReturnsAllocation({
  $, document, Engine, audit, beamL:(ko,en)=>beamL(ko,en), candidateReceipts, changed,
  completionMark:id=>completionMark(id), draw, entryOutcome, esc, excessEntrySet, focusBeamInput,
  inspectEntry, inspectionCompletion:id=>inspectionCompletion(id), inspectionReportState:()=>inspectionReportState(),
@@ -287,7 +287,7 @@ const {latestSheetEvent,scanActivityRows,sheetEvents,syncSheetView,undoSheetEven
  resetComparisonPage:()=>inspectionView.resetPage(), getLanguage:()=>language, setLastBarcode:value=>{lastBarcode=value;},
  lastKey, latestScanEvent, matchesReference, matchesStore, mergeProductBrands, receiptDisplay, recentScanEvents,
  reconcileView, getReadCache:()=>renderReadCache, undoScan:event=>returnsScan.undo(event), scanHistoryPage,
- selectedWorkStoreKey, setUI, getState:()=>state, tr, getViewedSheetKey:()=>viewedSheetKey,
+ selectedWorkStoreKey, storeUnregistered, setUI, getState:()=>state, tr, getViewedSheetKey:()=>viewedSheetKey,
  setViewedSheetKey:value=>{viewedSheetKey=value;},
 });
 const activity=attachReturnsActivityPanel({element:$,getState:()=>state,getLanguage:()=>language,tr,esc,beamIcon,units:Engine.units,
@@ -603,7 +603,6 @@ function syncAvailabilitySetting(){const on=cartonWorkspace.locationMode()??(sta
 // Display-only picking projection; reference rows and all original Loc values remain intact.
 function drawLastScanned(rows){
  return renderLastScanned(rows,{element:$,getState:()=>state,getLanguage:()=>language,scanActivityRows,
-  selectedWorkStoreKey,asnStoreKey,masterInfo:Engine.masterInfo,candidateReceipts,modeAllowsReceipt,
   drawPickingLocation,activityCellState});
 }
 

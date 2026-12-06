@@ -58,10 +58,17 @@ function selectedWorkStoreKey(){
  if(!getState().store?.trim())return '';
  const keys=[...new Set(storeReceiptCandidates().map(asnStoreKey).filter(Boolean))];return keys.length===1?keys[0]:'';
 }
+function storeUnregistered(event,key=selectedWorkStoreKey()){
+ if(!key)return false;
+ const origin=event.receipt||event.holdOrigin;
+ if((origin?asnStoreKey(origin):event.holdForStore||event.workStoreKey)!==key)return false;
+ if(Engine.masterInfo(getState().data,event).conflict)return false;
+ return ![...candidateReceipts(getState().data,event,{allowMasterSku:true})].some(id=>modeAllowsReceipt(id)&&asnStoreKey(id)===key);
+}
 function wmsUnverifiedEntries(){
  if(getReadCache()?.has('wms-entries'))return getReadCache().get('wms-entries');
  const key=selectedWorkStoreKey(),batch=getState().currentBatch,seen=new Set(),items=[],assignedIds=new Set(getState().scans.map(e=>e.id).filter(Boolean));
- const add=(e,held=false)=>{const token=e.id||e;if(seen.has(token))return;seen.add(token);const master=Engine.masterInfo(getState().data,e);items.push({event:e,qty:Engine.units(e),name:master.name||e.name||'상품 정보 없음',brand:master.brand,sku:master.sku||e.sku||'',barcode:Engine.eventCode(e),receipt:e.receipt||'',held});};
+ const add=(e,held=false)=>{const token=e.id||e;if(seen.has(token))return;seen.add(token);const master=Engine.masterInfo(getState().data,e);items.push({event:e,qty:Engine.units(e),name:master.name||e.name||'상품 정보 없음',brand:master.brand,sku:master.sku||e.sku||'',barcode:Engine.eventCode(e),receipt:e.receipt||'',held,outsideStore:storeUnregistered(e,key)});};
  // Union, never addition of two overlapping counters. Selected ASN includes saved history.
  if(getState().receipt){
   const outside=new Set(reconcileView(getState().data,getState().receipt,getState().scans).filter(row=>row.unregistered&&!row.matchedInAsn).map(row=>row.key));
@@ -77,17 +84,20 @@ function currentOrderComparison(rows=reconcileView(getState().data,getState().re
  if(!getState().receipt)return rows;
  // Older sessions can contain a no-candidate scan held against this ASN.
  // Show it in this order only, without turning pending input into an assigned scan.
- const pending=new Map(),key=selectedWorkStoreKey();
+ const pending=new Map(),unknown=new Set(),key=selectedWorkStoreKey();
  if(!key)return rows;
- for(const {event:e,qty,name,brand,sku,barcode,held} of wmsUnverifiedEntries()){
+ for(const {event:e,qty,name,brand,sku,barcode,held,outsideStore} of wmsUnverifiedEntries()){
+  const id=(e.kind==='sku'?'M:':'X:')+Engine.eventCode(e);
+  if(outsideStore)unknown.add(id);
   if(!held||e.holdOrigin!==getState().receipt)continue;
-  const id=(e.kind==='sku'?'M:':'X:')+Engine.eventCode(e),prior=pending.get(id);
+  const prior=pending.get(id);
   if(prior)prior.actual+=qty;
   else pending.set(id,{key:id,barcode:e.kind==='sku'?'':barcode,sku,name,brand,expected:0,actual:qty,missing:0,excess:0,unregistered:true,heldDisplay:true,status:'예정 외'});
  }
- if(!pending.size)return rows;
+ if(!pending.size&&!unknown.size)return rows;
  const present=new Set();
- return [...rows.map(r=>{const held=pending.get(r.key);if(!r.unregistered||!held)return r;present.add(r.key);return {...r,actual:r.actual+held.actual,heldDisplay:true};}),...[...pending.values()].filter(x=>!present.has(x.key))];
+ const signal=r=>r.unregistered&&unknown.has(r.key)?{...r,outsideStore:true}:r;
+ return [...rows.map(r=>{const held=pending.get(r.key);if(!r.unregistered||!held)return signal(r);present.add(r.key);return signal({...r,actual:r.actual+held.actual,heldDisplay:true});}),...[...pending.values()].filter(x=>!present.has(x.key)).map(signal)];
 }
 
 function routeUniqueOrder(id){
@@ -157,6 +167,7 @@ function drawWorkUnverified(){
  const entries=wmsUnverifiedEntries(),value=entries.reduce((n,x)=>n+x.qty,0);
  $('unregistered').textContent=value.toLocaleString();$('unverifiedScope').textContent='';
  const info=(getLanguage()==='en'?'Unverified barcode':'미확인 바코드')+' '+value+' EA · '+(getLanguage()==='en'?'No assignable order found; entries counted once.':'배정 가능한 오더를 찾지 못한 입력 · 같은 입력은 한 번만 집계');
+ $('outsideDetails').toggleAttribute('data-store-unregistered',entries.some(entry=>entry.outsideStore));
  $('outsideDetails').setAttribute('title',info);$('outsideDetails').setAttribute('aria-label',info);
 }
 
@@ -218,9 +229,10 @@ function drawReturnMixHint(rows){
  const pending=receipt&&allocationReviewEntries().some(e=>e.holdOrigin===receipt);
  const eligible=receipt&&rows.some(r=>!r.unregistered&&r.excess>0)
   &&(readScanIndex(getState().scans).byReceipt.get(receipt)||[]).some(e=>e.scanOutcome!=='accepted'&&hasOtherAsnCandidate(e));
- const show=!!(receipt&&(pending||eligible)&&!inspectionCompletion(receipt));
- notice.hidden=!show;
- const message=show?beamL('다른 ASN에 포함된 제품이 섞였을 수 있어요.','An item may belong to another ASN.'):'';
+ const outside=receipt&&wmsUnverifiedEntries().filter(entry=>entry.outsideStore).reduce((total,entry)=>total+entry.qty,0);
+ const visible=receipt&&!inspectionCompletion(receipt),mix=visible&&(pending||eligible);
+ notice.hidden=!(visible&&(outside||mix));notice.dataset.tone=outside?'error':'warning';
+ const message=[visible&&outside?beamL('선택 매장 전체 ASN에 미등록 · '+outside+' EA','Not on any ASN for this store · '+outside+' EA'):'',mix?beamL('다른 ASN에 포함된 제품이 섞였을 수 있어요.','An item may belong to another ASN.'):''].filter(Boolean).join(' · ');
  if(face.textContent!==message)face.textContent=message;
 }
 function openAllocation(id,origin=null){const e=allocationEvent(id),options=allocationOptions(e);if(!options.some(o=>o.fits)||getState().receiptLocked)return;
@@ -260,5 +272,5 @@ for(const id of ['scanActivity','activityHistory'])$(id).onclick=e=>{const b=e.t
 return {allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey, currentOrderComparison,
  drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode,
  excessAllocationSource, openAllocation, routeUniqueOrder, selectedWorkStoreKey,
- stageOutsideScans, switchOrderTab, wmsUnverifiedEntries};
+ stageOutsideScans, storeUnregistered, switchOrderTab, wmsUnverifiedEntries};
 }

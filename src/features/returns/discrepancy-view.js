@@ -19,7 +19,7 @@ export function attachReturnsDiscrepancy({element,window,comparison,unverified,i
  function previewRows(mode){
   if(mode==='outside')return unverified().map(entry=>({
    name:entry.name,brand:entry.brand,sku:entry.sku,barcode:entry.barcode,actual:entry.qty,expected:0,
-   status:entry.held?'보류':isEnglish()?'Unverified barcode':'미확인 바코드',
+   outsideStore:entry.outsideStore,status:entry.outsideStore?(isEnglish()?'Not on any store ASN':'매장 전체 ASN에 없음'):entry.held?'보류':isEnglish()?'Unverified barcode':'미확인 바코드',
   }));
   return comparison().filter(row=>mode==='missing'?row.missing>0:!row.unregistered&&row.excess>0);
  }
@@ -30,7 +30,7 @@ export function attachReturnsDiscrepancy({element,window,comparison,unverified,i
   const label=isEnglish()?'Print label for '+uiData(row.name):uiData(row.name)+' 라벨 출력';
   const printAction=mode==='missing'&&row.key&&row.barcode&&!row.conflict&&!row.unresolved?
    '<button type="button" class="discrepancy-label" data-return-label="'+esc(row.key)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" aria-haspopup="dialog" aria-controls="productLabelDialog"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-barcode"/></svg></button>':'';
-  return '<div class="discrepancy-product"><div class="discrepancy-product-head"><span>'+productIdentityMarkup(uiData(row.name),row.conflict?null:row.brand)+'</span>'+printAction+'</div>'+
+  return '<div class="discrepancy-product"'+(row.outsideStore?' data-store-unregistered':'')+'><div class="discrepancy-product-head"><span>'+productIdentityMarkup(uiData(row.name),row.conflict?null:row.brand)+'</span>'+printAction+'</div>'+
    '<b>'+(delta>0?'+':'')+delta+'</b><small>'+esc(details)+'</small></div>';
  }
  function show(mode,pin=false){

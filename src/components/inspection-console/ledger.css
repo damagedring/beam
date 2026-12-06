@@ -10,6 +10,13 @@
   .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state=unknown],>[data-cell-state=review]){
    --ledger-row-signal:var(--warning-bg);--ledger-row-ink:var(--warning-ink);--ledger-warning-symbol-fill:transparent;
   }
+  .inspection-ledger-deck .inspection-recent-ledger tr[data-store-unregistered],
+  #activityHistory tr[data-store-unregistered]{
+   --ledger-row-signal:var(--inspection-input-error-fill);--ledger-row-ink:white;
+  }
+  #activityHistory tr[data-store-unregistered]>:is(td,th){
+   background:var(--ledger-row-signal);color:var(--ledger-row-ink);
+  }
   .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review]))>td{
    background:var(--ledger-row-signal)!important;color:var(--ledger-row-ink)!important;box-shadow:none!important;
   }
@@ -19,6 +26,12 @@
   .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])) :is(.status-symbol,.excess-move-trigger){
    background:none;box-shadow:none;
   }
+ }
+}
+
+@media screen{
+ :is(#scanActivitySection,#activityHistory) .activity-sheet tr[data-store-unregistered] .sheet-status>.status-symbol{
+  background:transparent;color:inherit;font:760 18px/1 var(--font-ui);
  }
 }
 

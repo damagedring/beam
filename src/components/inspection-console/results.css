@@ -209,6 +209,10 @@
  .inspection-results-card .results-delta{display:inline-flex;padding:2px 5px;border-radius:5px}
  .inspection-results-card [data-results-delta=short] .results-delta{color:var(--shortage-ink);background:var(--shortage-bg)}
  .inspection-results-card [data-results-delta=over] .results-delta{color:var(--excess-ink);background:var(--excess-bg)}
+ .inspection-results-card tr[data-store-unregistered] :is(.results-delta,.comparison-status>span){
+  display:inline-flex;justify-content:center;min-inline-size:20px;border-radius:5px;padding:2px 5px;
+  color:white;background:var(--inspection-input-error-fill);font-weight:760
+ }
  .inspection-results-actions #confirmInspection::before,.inspection-results-actions #confirmInspection::after{display:none}
  html[data-theme] #beamTerminal .inspection-reset-actions #reset{margin-inline-start:0}
  @media(max-width:760px){

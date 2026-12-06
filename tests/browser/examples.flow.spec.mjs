@@ -727,15 +727,24 @@ test('a catalog brand stays legible inside the store-wide Returns warning', asyn
   await expect(input).toBeEnabled();
   await enterScan(input,'0012345678999');
   const card=page.locator('#lastScanned'),warning=page.locator('#lastScannedStoreWarning');
-  await expect(warning).toHaveText('선택 매장 전체 오더에 미등록');
+  await expect(warning).toHaveText('선택 매장 전체 ASN에 미등록');
+  const row=page.locator('#rows tr[data-store-unregistered]'),recent=page.locator('#scanActivity tr[data-store-unregistered]');
+  const signal='rgb(185, 18, 32)';
+  await expect(row.locator('.comparison-status')).toHaveText('?');
+  await expect(recent.locator('.sheet-status')).toHaveText('?');
+  await expect(page.locator('#returnMixNotice')).toHaveAttribute('data-tone','error');
   await expect(badge).toHaveText('Sample Studio');
   for(const theme of ['light','dark']){
     if(theme==='dark')await page.locator('#theme').click();
     await expect(card).toHaveClass(/store-unregistered/);
     await expect(warning).toBeVisible();
+    await expect(warning).toHaveCSS('background-color',signal);
+    await expect(row.locator('.comparison-status span')).toHaveCSS('background-color',signal);
+    await expect(recent.locator('.sheet-status')).toHaveCSS('background-color',signal);
+    await expect(page.locator('#outsideDetails')).toHaveCSS('background-color',signal);
     await expect(badge).toHaveCSS('background-color',theme==='light'?'rgb(255, 255, 255)':'rgb(17, 17, 17)');
     await expect(badge).toHaveCSS('color',theme==='light'?'rgb(23, 23, 23)':'rgb(255, 255, 255)');
-    await card.screenshot({path:info.outputPath('brand-alert-'+theme+'.png'),animations:'disabled'});
+    await page.screenshot({path:info.outputPath('brand-alert-'+theme+'.png'),animations:'disabled'});
   }
 });
 

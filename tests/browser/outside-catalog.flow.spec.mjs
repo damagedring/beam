@@ -15,7 +15,8 @@ test('catalog identity is kept separate from being on the current plan', async (
   await expect(page.locator('#lastScannedName')).toHaveText(product);
   const returnRow = page.locator('#rows tr').filter({ hasText: product });
   await expect(returnRow.locator('[data-comparison-label=예정]')).toHaveText('0');
-  await expect(returnRow.locator('.comparison-status')).toHaveText('현재 ASN에 없음');
+  await expect(returnRow.locator('.comparison-status')).toHaveText('?');
+  await expect(returnRow.locator('.comparison-status')).toHaveAttribute('aria-label','매장 전체 ASN에 없음');
   await page.locator('#beamBack').click();
   await page.locator('#beamHomeBack').click();
 

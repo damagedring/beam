@@ -140,3 +140,4 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 - Excess scan details appear over a blurred canvas, without intercepting the rest of the workspace or changing hover, keyboard, or tap activation.
 - Reference imports can run during blind Returns without leaving the active waybill. Existing counts, grade and pending input are retained; the new product catalog is used for display and subsequent scans.
 - Outbound and Inventory display a uniquely identified catalog item even when it is outside the selected carton or location. The item remains out of scope and does not increase planned or matched quantities.
+- A scan absent from every ASN for the selected store uses red on the notice, exception counter, Last Scanned and ledgers. Results and scan history use a question mark with an accessible explanation. This is a display signal, not an excess classification or a new routing rule.
