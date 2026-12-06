@@ -192,10 +192,11 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
 
 export function watchScanDock(form,space,signal){
  const viewport=window.visualViewport,compact=window.matchMedia('(max-width: 760px)');
- const card=space.querySelector('.scan-folder'),header=document.querySelector('body > header');
+ const card=space.querySelector('.scan-folder'),ledger=space.querySelector('.inspection-ledger-deck');
+ const header=document.querySelector('body > header');
  const scanInput='input:not([readonly]):not(:disabled)';
  const activeField=()=>form.contains(document.activeElement)&&document.activeElement.matches(scanInput);
- let frame=0,timer=0,lastWidth=0,restHeight=0,armed=false,wasReadingCard=false,restScroll=0,gestureAt=-Infinity;
+ let frame=0,timer=0,lastWidth=0,restHeight=0,armed=false,restScroll=0,revealFromLedger=false,gestureAt=-Infinity;
  function updateDock(){
   const height=form.offsetHeight;
   if(height)space.style.setProperty('--scan-dock-height',height+'px');
@@ -211,56 +212,42 @@ export function watchScanDock(form,space,signal){
   const open=compact.matches&&(activeField()||(focused&&wasOpen))&&unzoomed&&Math.max(restHeight,window.innerHeight)-viewport.height>80;
   space.style.setProperty('--scan-keyboard-inset',Math.round(inset)+'px');
   space.toggleAttribute('data-scan-keyboard',open);
-  if(!open)space.style.removeProperty('--scan-reveal-space');
   return open;
  }
  function queueDock(){
   if(!frame)frame=requestAnimationFrame(()=>{frame=0;updateDock();});
  }
  function visibleTop(){
-  return Math.max(viewport?.offsetTop||0,header?.getBoundingClientRect().bottom||0);
+  return Math.max(viewport.offsetTop,header?.getBoundingClientRect().bottom||0);
  }
- function rememberView(){
-  restScroll=window.scrollY;
-  const bounds=card?.getBoundingClientRect();
-  wasReadingCard=!!(bounds?.height&&bounds.bottom>visibleTop()&&bounds.top<form.getBoundingClientRect().top);
+ function ledgerInView(){
+  if(!viewport||!card?.getClientRects().length||!ledger?.getClientRects().length)return false;
+  const top=visibleTop(),bounds=ledger.getBoundingClientRect();
+  return card.getBoundingClientRect().bottom<=top&&bounds.bottom>top&&bounds.top<form.getBoundingClientRect().top;
  }
- function revealAfterKeyboard(){
-  // Follow keyboard frames with the fixed dock, not repeated page scrolls. Correct once after it settles.
+ function settleFocus(){
   if(!armed||!updateDock()||!activeField())return;
   armed=false;
-  const restore=restScroll-window.scrollY;
-  let delta=restore;
-  if(wasReadingCard&&card?.getClientRects().length){
-   const top=visibleTop()+5,bottom=Math.min(viewport.offsetTop+viewport.height,form.getBoundingClientRect().top)-8;
-   const target=card.getBoundingClientRect();
-   // Use the pre-focus reading position, not the position Safari scrolled to for the input.
-   if(bottom>top)delta+=target.bottom-restore>bottom ? target.bottom-restore-bottom
-    : target.height<=bottom-top ? Math.min(0,target.top-restore-top) : 0;
+  let target=restScroll;
+  // An explicit tap from the ledger returns to Last Scanned once. Otherwise undo only native drift.
+  if(revealFromLedger&&card?.getClientRects().length){
+   target=Math.max(0,window.scrollY+card.getBoundingClientRect().top-visibleTop()-5);
   }
-  if(Math.abs(delta)<=1)return;
-  const scroll=document.scrollingElement;
-  if(delta>0&&scroll){
-   const room=scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop;
-   if(delta>room){
-    // scrollHeight is floored at the layout viewport, even when the content ends much earlier.
-    const workspaceEnd=space.getBoundingClientRect().bottom;
-    const extra=Math.ceil(Math.max(delta-room,scroll.clientHeight+delta-workspaceEnd)+2);
-    space.style.setProperty('--scan-reveal-space',extra+'px');
-   }
-  }
-  window.scrollBy({top:delta,behavior:'instant'});
+  if(Math.abs(target-window.scrollY)>1)window.scrollTo({top:target,behavior:'instant'});
  }
  function viewportChanged(){
   queueDock();
   if(!armed)return;
   clearTimeout(timer);
-  timer=setTimeout(revealAfterKeyboard,160);
+  timer=setTimeout(settleFocus,160);
  }
  function start(){
   if(!compact.matches||!activeField()){queueDock();return;}
   if(!space.hasAttribute('data-scan-keyboard')){
-   if(performance.now()-gestureAt>750)rememberView();
+   if(performance.now()-gestureAt>750){
+    restScroll=window.scrollY;
+    revealFromLedger=false;
+   }
    armed=true;
   }
   viewportChanged();
@@ -268,7 +255,8 @@ export function watchScanDock(form,space,signal){
  function rememberTap(event){
   if(!compact.matches||space.hasAttribute('data-scan-keyboard')||!event.target.matches?.(scanInput))return;
   gestureAt=performance.now();
-  rememberView();
+  restScroll=window.scrollY;
+  revealFromLedger=ledgerInView();
   // Suppress touch's compatibility mousedown focus; a tap still delivers click.
   // Focusing within that user gesture opens the keyboard without native focus scrolling.
   if(event.pointerType==='touch'&&!activeField())event.preventDefault();
@@ -295,7 +283,7 @@ export function watchScanDock(form,space,signal){
  window.addEventListener('scroll',viewportChanged,{signal,passive:true});
  form.addEventListener('focusin',start,{signal});
  form.addEventListener('focusout',cancel,{signal});
- // An intentional gesture wins over bringing a card into view.
+ // Never restore scroll after the operator deliberately starts a gesture.
  window.addEventListener('touchmove',cancel,{signal,passive:true});
  signal.addEventListener('abort',()=>{
   observer.disconnect();
@@ -304,7 +292,6 @@ export function watchScanDock(form,space,signal){
   space.removeAttribute('data-scan-keyboard');
   space.style.removeProperty('--scan-keyboard-inset');
   space.style.removeProperty('--scan-dock-height');
-  space.style.removeProperty('--scan-reveal-space');
  },{once:true});
  queueDock();
 }

@@ -51,14 +51,19 @@ for(const workflow of ['returns','blind','outbound','inventory']){
   const finish=page.locator(scope.finish);
   await expect(finish).toBeInViewport();
   await page.screenshot({path:info.outputPath('results.png')});
+  const anchor=await scan.boundingBox();
+  const scrollBefore=await page.evaluate(()=>scrollY);
   await field.focus();
   await keyboardMetrics(page,438);
   await expect(page.locator(scope.space)).toHaveAttribute('data-scan-keyboard','');
   await expect(field).toBeFocused();
   await expect.poll(async()=>{
-   const [card,fixed,header]=await Promise.all([scan.boundingBox(),dock.boundingBox(),page.locator('body>header').boundingBox()]);
-   return card.y>=header.y+header.height-2&&card.y+card.height<=fixed.y+2&&fixed.y+fixed.height<=438;
+   const fixed=await dock.boundingBox();
+   return fixed.y+fixed.height<=438;
   }).toBe(true);
+  await page.waitForTimeout(230);
+  expect(await page.evaluate(()=>scrollY)).toBe(scrollBefore);
+  expect((await scan.boundingBox()).y).toBeCloseTo(anchor.y,0);
   await page.screenshot({path:info.outputPath('keyboard.png')});
   await keyboardMetrics(page,null);
   await expect(page.locator(scope.space)).not.toHaveAttribute('data-scan-keyboard','');
@@ -66,7 +71,7 @@ for(const workflow of ['returns','blind','outbound','inventory']){
  });
 }
 
-test('long ASN scope is compact before focus and the quantity survives a late viewport pan',async({beam:page},info)=>{
+test('long ASN scope stays in place during a late viewport pan',async({beam:page},info)=>{
  const raw=[{receipt:'HANNAM-1',external:'CL-RET-DEMO-HANNAM',seller:'Cry Later 한남',returnTracking:'0003-0099-7099',
   barcode:'CLB01301',sku:'US013-MNG-PRO63',brand:'Urban Slophistication',name:'Cloudshell Case / Midnight Grid / Pro 6.3-inch',qty:1}];
  await page.locator('#backup').setInputFiles({name:'compact-scope.json',mimeType:'application/json',
@@ -84,16 +89,13 @@ test('long ASN scope is compact before focus and the quantity survives a late vi
  expect(Math.abs(center(await scope.boundingBox())-center(await party.boundingBox()))).toBeLessThan(8);
  const closed=await page.locator('.beam-inspect-identity.inspection-party-head').boundingBox();
  await page.screenshot({path:info.outputPath('long-asn-closed.png')});
- await page.evaluate(()=>{
-  const original=window.scrollBy.bind(window);
-  window.inspectionScrollCorrections=[];
-  window.scrollBy=(...args)=>{window.inspectionScrollCorrections.push(args[0]);original(...args);};
- });
+ const initial=await page.evaluate(()=>scrollY);
+ const initialBand=await band.boundingBox();
  await field.focus();
  // The keyboard and Safari chrome can report several intermediate heights.
  for(const height of [655,490,395]){
   await keyboardMetrics(page,height);
-  expect(await page.evaluate(()=>window.inspectionScrollCorrections)).toEqual([]);
+  expect(await page.evaluate(()=>scrollY)).toBe(initial);
  }
  await keyboardMetrics(page,365);
  await expect(page.locator('#sheetWorkspace')).toHaveAttribute('data-scan-keyboard','');
@@ -101,9 +103,14 @@ test('long ASN scope is compact before focus and the quantity survives a late vi
   Object.defineProperty(visualViewport,'offsetTop',{configurable:true,get:()=>18});
   visualViewport.dispatchEvent(new Event('scroll'));
  });
- await expect.poll(async()=>await band.evaluate(el=>el.getBoundingClientRect().bottom-document.querySelector('#scanform').getBoundingClientRect().top)).toBeLessThanOrEqual(-4);
+ await expect.poll(async()=>{
+  const dock=await page.locator('#scanform').boundingBox();
+  return dock.y+dock.height;
+ }).toBeCloseTo(365+18-7,0);
+ await page.waitForTimeout(230);
+ expect(await page.evaluate(()=>scrollY)).toBe(initial);
+ expect((await band.boundingBox()).y).toBeCloseTo(initialBand.y,0);
  await expect(field).toBeFocused();
- await expect.poll(()=>page.evaluate(()=>window.inspectionScrollCorrections.length)).toBe(1);
  const opened=await page.locator('.beam-inspect-identity.inspection-party-head').boundingBox();
  expect(opened.height).toBeCloseTo(closed.height,0);
  const nav=await page.locator('body>header').boundingBox(),store=await party.boundingBox();
@@ -111,10 +118,10 @@ test('long ASN scope is compact before focus and the quantity survives a late vi
  await page.screenshot({path:info.outputPath('long-asn-keyboard.png')});
  await keyboardMetrics(page,null);
  await expect(page.locator('#sheetWorkspace')).not.toHaveAttribute('data-scan-keyboard','');
- expect(await page.evaluate(()=>window.inspectionScrollCorrections.length)).toBe(1);
+ expect(await page.evaluate(()=>scrollY)).toBe(initial);
 });
 
-test('opening the keyboard from farther down the console does not jump back to Last Scanned',async({beam:page})=>{
+test('programmatic focus from farther down does not jump back to Last Scanned',async({beam:page})=>{
  await returnsInspection(page);
  const field=page.locator('#barcode');
  await enterScan(field,'0012345678901');
@@ -123,27 +130,24 @@ test('opening the keyboard from farther down the console does not jump back to L
   const card=document.querySelector('#lastScanned');
   window.scrollTo(0,card.getBoundingClientRect().bottom+scrollY+15);
   document.activeElement.blur();
-  window.inspectionScrollCorrections=0;
-  const scrollBy=window.scrollBy.bind(window);
-  window.scrollBy=(...args)=>{window.inspectionScrollCorrections++;scrollBy(...args);};
  });
  const before=await page.evaluate(()=>scrollY);
  await field.evaluate(el=>el.focus({preventScroll:true}));
  await keyboardMetrics(page,365);
  await expect(page.locator('#sheetWorkspace')).toHaveAttribute('data-scan-keyboard','');
  await page.waitForTimeout(230);
- expect(await page.evaluate(()=>[window.inspectionScrollCorrections,scrollY])).toEqual([0,before]);
+ expect(await page.evaluate(()=>scrollY)).toBe(before);
  await expect(field).toBeFocused();
 });
 
-test('a touch focus recovers Last Scanned if Safari pans the document toward the dock',async({beam:page},info)=>{
+test('a touch focus restores the exact reading position if Safari scrolls the document',async({beam:page},info)=>{
  await returnsInspection(page);
  const field=page.locator('#barcode'),card=page.locator('#lastScanned');
  await enterScan(field,'0012345678901');
  await field.blur();
  await page.evaluate(()=>{
   const tail=document.createElement('div');tail.style.height='1000px';document.body.append(tail);
-  window.scrollTo(0,0);
+  window.scrollTo(0,90);
   window.scanFocusPreventedScroll=[];
   const scan=document.querySelector('#barcode'),focus=scan.focus.bind(scan);
   scan.focus=options=>{window.scanFocusPreventedScroll.push(options?.preventScroll===true);focus(options);};
@@ -153,12 +157,43 @@ test('a touch focus recovers Last Scanned if Safari pans the document toward the
  await expect(field).toBeFocused();
  expect(await page.evaluate(()=>window.scanFocusPreventedScroll)).toContain(true);
  await keyboardMetrics(page,410);
- await expect.poll(async()=>{
-  const [scan,dock,header]=await Promise.all([card.boundingBox(),page.locator('#scanform').boundingBox(),page.locator('body>header').boundingBox()]);
-  return scan.y>=header.y+header.height-2&&scan.y+scan.height<=dock.y+1;
- }).toBe(true);
+ await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(90);
  await page.screenshot({path:info.outputPath('after-safari-pan.png')});
  await field.fill('0012345678901');
  await field.press('Enter');
  await expect(card).toContainText('2 /');
 });
+
+
+for(const panel of ['Recent Input','Results']){
+ test('touching the scan field from '+panel+' returns focus to Last Scanned after the keyboard settles',async({beam:page},info)=>{
+  await returnsInspection(page);
+  const field=page.locator('#barcode'),card=page.locator('#lastScanned');
+  await enterScan(field,'0012345678901');
+  await field.blur();
+  if(panel==='Results')await page.getByRole('button',{name:'Results',exact:true}).click();
+  await page.evaluate(()=>{
+   const tail=document.createElement('div');tail.style.height='1000px';document.body.append(tail);
+   const card=document.querySelector('#lastScanned');
+   window.scrollTo(0,card.getBoundingClientRect().bottom+scrollY+20);
+   window.dockFocusJumps=[];
+   const scrollTo=window.scrollTo.bind(window);
+   window.scrollTo=(...args)=>{window.dockFocusJumps.push(args[0]);scrollTo(...args);};
+  });
+  await field.tap();
+  await expect(field).toBeFocused();
+  expect(await page.evaluate(()=>window.dockFocusJumps)).toEqual([]);
+  await keyboardMetrics(page,590);
+  expect(await page.evaluate(()=>window.dockFocusJumps)).toEqual([]);
+  await keyboardMetrics(page,410);
+  await expect.poll(async()=>{
+   const [scan,dock,header]=await Promise.all([card.boundingBox(),page.locator('#scanform').boundingBox(),page.locator('body>header').boundingBox()]);
+   return scan.y>=header.y+header.height-2&&scan.y+scan.height<=dock.y;
+  }).toBe(true);
+  expect(await page.evaluate(()=>window.dockFocusJumps.length)).toBe(1);
+  await page.screenshot({path:info.outputPath('ledger-to-scan-focus.png')});
+  await field.fill('0012345678901');
+  await field.press('Enter');
+  await expect(card).toContainText('2 /');
+ });
+}

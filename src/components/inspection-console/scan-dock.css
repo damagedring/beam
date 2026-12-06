@@ -1,11 +1,11 @@
 /* Reserve space for the dock in flow; only the fixed dock tracks the keyboard inset. */
 @media screen {
  html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection],#physicalActive){
-  --scan-dock-height:56px;--scan-keyboard-inset:0px;--camera-align-space:0px;--scan-reveal-space:0px;
+  --scan-dock-height:56px;--scan-keyboard-inset:0px;--camera-align-space:0px;
   --scan-dock-reserve:calc(var(--scan-dock-height) + 16px + env(safe-area-inset-bottom));
  }
  html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection],#physicalActive)::after{
-  content:"";display:block;height:calc(var(--scan-dock-reserve) + var(--camera-align-space,0px) + var(--scan-reveal-space,0px));
+  content:"";display:block;height:calc(var(--scan-dock-reserve) + var(--camera-align-space,0px));
  }
  #physicalActive[data-complete=true]::after{height:0}
  html:has([data-scan-keyboard]:not([hidden])){overflow-anchor:none}

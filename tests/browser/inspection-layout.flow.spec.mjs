@@ -126,7 +126,7 @@ test('Outbound recent status cells clear the fixed dock after ordinary scrolling
 });
 
 for(const workflow of ['Returns','Outbound']){
- test(workflow+' reserves the dock and emulated keyboard inset in the active scroll surface',async({beam:page})=>{
+ test(workflow+' moves the dock without changing the reserved document space',async({beam:page})=>{
   await page.setViewportSize({width:390,height:844});
   const returns=workflow==='Returns';
   if(returns)await returnsInspection(page);
@@ -143,7 +143,7 @@ for(const workflow of ['Returns','Outbound']){
   const dockBounds=await dock.boundingBox();
   expect(dockBounds.y+dockBounds.height).toBeCloseTo(513,0);
   const reserved=await crop.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height));
-  expect(reserved-old).toBeCloseTo(324,0);
+  expect(reserved).toBe(old);
   await scanner.blur();
   await expect.poll(()=>crop.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height))).toBe(old);
  });
