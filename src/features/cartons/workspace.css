@@ -196,3 +196,10 @@
  #cartonWorkspace[data-mode=inventory] .inspection-glass-head>:is(.carton-coverage,.carton-action-strip){align-self:center} #cartonWorkspace[data-mode=inventory] #cartonFeedback{grid-column:1/-1}
  #cartonWorkspace[data-mode=inventory] #cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr);padding:0 var(--sheet-pad) 10px;border:0}
 }
+
+/* Results already occupies the right column on compact desktop. */
+@media screen and (min-width:1201px) and (max-height:800px){
+ html[data-theme] #cartonWorkspace[data-mode=inventory] #cartonInspection .inspection-glass-head{display:block}
+ html[data-theme] #cartonWorkspace[data-mode=inventory] #cartonInspection .carton-overview{padding-block:4px 0}
+ html[data-theme] #cartonWorkspace[data-mode=inventory] #cartonInspection .carton-coverage:not([hidden]){margin-block-start:0}
+}

@@ -3,6 +3,7 @@ import { enterScan, loadCartons, loadReturnsFixture, openReturnsFixtureOrder, te
 
 async function checkLayout(page, info, workflow, width) {
   await page.setViewportSize({width, height: 900});
+  if (width <= 760) await page.getByRole('button', {name: 'Results', exact: true}).click();
   const result = await page.evaluate(workflow => {
     const selector = workflow === 'returns' ? '#currentAsnActions button' : '.carton-sheet-tools button';
     const controls = [...document.querySelectorAll(selector)].map(button => {

@@ -13,6 +13,7 @@ for(const workflow of ['Returns','Outbound']){
   const last=page.locator(returns?'#lastScanned':'#cartonLastItem');
   const ledger=page.locator(returns?'#beamTerminal .inspection-workbench':'#cartonInspection .inspection-workbench');
   const tools=page.locator(returns?'#currentAsnActions':'.carton-sheet-tools');
+  const recent=ledger.locator(returns?'#scanActivitySection':'#cartonHistoryPanel');
   let desktop;
   for(const theme of ['light','dark']){
    if(theme==='dark')await page.locator('#theme').click();
@@ -20,13 +21,13 @@ for(const workflow of ['Returns','Outbound']){
    await expect(count).toBeVisible();
    await expect(last).toBeVisible();
    await expect(ledger).toBeVisible();
-   const [fieldBox,lastBox,ledgerBox,toolBox,countBox]=await Promise.all([field,last,ledger,tools,count].map(x=>x.boundingBox()));
+   const [fieldBox,lastBox,ledgerBox,toolBox,countBox]=await Promise.all([field,last,recent,tools,count].map(x=>x.boundingBox()));
    expect(fieldBox.y).toBeGreaterThan(lastBox.y);
    expect(fieldBox.y+fieldBox.height).toBeGreaterThan(1070);
    await expect(field).toHaveCSS("border-radius","999px");
    await expect(ledger).toHaveCSS("color",theme==="light"?"rgb(23, 23, 23)":"rgb(245, 245, 245)");
    expect(toolBox.y).toBeLessThan(fieldBox.y);
-   expect(ledgerBox.y).toBeGreaterThan(lastBox.y);
+   expect(ledgerBox.y).toBeGreaterThanOrEqual(lastBox.y+lastBox.height-1);
    expect(countBox.x).toBeLessThan(toolBox.x);
    if(returns){
     const sheet=page.locator('#orderTabs .return-active-sheet');
