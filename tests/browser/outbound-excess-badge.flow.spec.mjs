@@ -27,8 +27,8 @@ test('UX-11 Outbound highlights excess in the existing quantity line', async ({ 
   await expect(page.locator('#cartonMeter')).toHaveAttribute('aria-valuetext', /초과 10/);
   await expect(page.locator('#cartonProgressMarkers button')).toHaveCount(1);
   const alert = page.locator('#outboundOverageNotice .beam-notice-face');
-  const sku = (await page.locator('#cartonLastCode').textContent()).split(' · ').at(-1);
-  expect(sku).toBeTruthy();
+  const sku = 'CL-RO-01-01';
+  await expect(page.locator('#cartonLastSku')).toHaveText(sku);
   await expect(alert).toBeVisible();
   await expect(alert).toHaveText('초과 스캔 · '+sku+' +10 EA');
   await expect(page.locator('#beamNoticeStrip')).not.toContainText('예정 수량 초과');

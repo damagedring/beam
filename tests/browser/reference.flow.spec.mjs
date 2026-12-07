@@ -494,7 +494,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await expect(full).toBeEnabled();
   await expect(page.locator('#cartonScanForm').getByLabel('박스당 수량')).toHaveCount(0);
   await full.click();
-  await expect(page.locator('#cartonScanUnitNote')).toContainText('스캔 후 표시');
+  await expect(page.locator('#cartonScanUnitNote')).toBeHidden();
   await enterScan(scan,'0001234567890');
   await expect(count).toContainText('정상 10 / 전체 예정 10');
   await history.getByRole('button',{name:'박스당 수량 수정 · SKU-A'}).click();

@@ -233,7 +233,7 @@ for (const { carton, scope, expected } of [
     await expect(button).toBeHidden();
     await chooseInventoryScope(page, 'LOC-1', carton);
     await enterScan(page.locator('#cartonScan'), '0001234567890');
-    await expect(page.locator('#cartonHeaderCount')).toContainText('1 / ' + expected);
+    await expect(page.locator('#cartonResultsCount')).toContainText('1 / ' + expected);
     await interceptPrint(page);
     await button.click();
     await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);

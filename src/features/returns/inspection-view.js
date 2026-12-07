@@ -1,3 +1,5 @@
+import { filterComparisonRows } from '../../components/inspection-console/ledger-deck.js';
+
 export function createInspectionView({ $, getState, getLanguage, setReceiptIds, enforceActiveMode, syncSearchMode, referenceFingerprintState,
  closeOrderInfo, syncAvailabilitySetting, endQuestPeek, closeDiscrepancyPreview, modeReceiptIds, isB2C,
  storeReceiptCandidates, workReceiptGate, receiptDisplay, closeReceiptList, syncStoreDisplay, drawWorkTabs,
@@ -56,7 +58,7 @@ function drawInspectionTotals(rows){
 function drawComparison(rows){
  const filter=$('filter').value;
  const comparison=currentOrderComparison(rows);
- const filtered=comparison.filter(r=>filter==='all'||(filter==='ok'?r.status==='일치':r.status!=='일치'));
+ const filtered=filterComparisonRows(comparison,filter,row=>row.status==='일치');
  const pageKey=getState().receipt+'|'+filter;
  if(resultPageKey!==pageKey){resultPage=0;resultPageKey=pageKey;}
  resultPage=Math.min(resultPage,Math.max(0,Math.ceil(filtered.length/200)-1));
@@ -65,11 +67,12 @@ function drawComparison(rows){
  $('resultPageLabel').textContent=(filtered.length?(resultPage*200+1)+'–'+Math.min(filtered.length,(resultPage+1)*200):'0')+' / '+filtered.length;
  const visible=$('results').open?sortProductRows(filtered).slice(resultPage*200,(resultPage+1)*200):[];
  setMarkup('rows',visible.map(r=>{
-  const status=r.status==='예정 외'?(getLanguage()==='en'?'Not on this ASN':'현재 ASN에 없음'):tr(r.status);
+  const status=r.outsideStore?(getLanguage()==='en'?'Not on any store ASN':'매장 전체 ASN에 없음'):r.status==='예정 외'?(getLanguage()==='en'?'Not on this ASN':'현재 ASN에 없음'):tr(r.status);
   const tone=r.status==='일치'?'accepted':r.status==='초과'?'excess':'warning';
   const held=r.heldDisplay?'<small class="comparison-held">'+esc(getLanguage()==='en'?'Includes held input':'보류 입력 포함')+'</small>':'';
   const delta=r.actual-r.expected, labels=getLanguage()==='en'?['Expected','Counted','Delta']:['예정','실물','차이'];
-  return `<tr><td class="mono comparison-code">${esc(r.barcode)}<div class="small">${esc(r.sku)}</div></td><td class="name">${productIdentityMarkup(uiData(r.name),r.conflict?null:r.brand)}${pickingLocationLine(r)}</td>${['expected','actual'].map((k,i)=>`<td class="num" data-comparison-label="${labels[i]}">${r[k].toLocaleString()}</td>`).join('')}<td class="num" data-comparison-label="${labels[2]}">${delta>0?'+':''}${delta.toLocaleString()}</td><td class="status-cell comparison-status" data-comparison-status="${tone}"><span>${esc(status)}</span>${held}</td></tr>`;
+  const deltaTone=r.status==='초과'?'over':r.status==='부족'?'short':'';
+  return `<tr${r.outsideStore?' data-store-unregistered':''}${deltaTone?' data-results-delta="'+deltaTone+'"':''}><td class="mono comparison-code">${esc(r.barcode)}<div class="small">${esc(r.sku)}</div></td><td class="name">${productIdentityMarkup(uiData(r.name),r.conflict?null:r.brand,{identifiers:{sku:r.sku,barcode:r.barcode,barcodeLabel:getLanguage()==='en'?'Barcode':'상품 바코드'}})}${pickingLocationLine(r)}</td>${['expected','actual'].map((k,i)=>`<td class="num" data-comparison-label="${labels[i]}">${r[k].toLocaleString()}</td>`).join('')}<td class="num" data-comparison-label="${labels[2]}"><span class="results-delta">${delta>0?'+':''}${delta.toLocaleString()}</span></td><td class="status-cell comparison-status" data-comparison-status="${tone}"${r.outsideStore?' title="'+esc(status)+'" aria-label="'+esc(status)+'"':''}>${r.outsideStore?'<span class="store-unregistered-mark" aria-hidden="true">?</span>':'<span>'+esc(status)+'</span>'}${held}</td></tr>`;
  }).join(''));
  $('empty').style.display=filtered.length?'none':'block';
  setUI('empty',getState().receipt?'<strong>이 조건에 해당하는 항목이 없습니다.</strong>전체 필터에서 다시 확인하세요.':'<strong>검수할 ASN을 기다리고 있어요.</strong>설정에서 기준 데이터를 불러와 주세요.',true,false);

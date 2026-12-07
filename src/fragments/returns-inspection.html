@@ -45,8 +45,8 @@
 <span id="orderCoverageTitle" class="beam-sr" data-ko="오더 전체 진행" data-en="Order progress">오더 전체 진행</span>
 <div class="beam-progress-track" id="returnProgressTrack">
 <progress id="asnProgressBar" class="beam-coverage-meter" max="100" value="0" aria-label="오더 전체 진행률" data-ko-label="오더 전체 진행률" data-en-label="Overall order progress"></progress>
-<div id="returnProgressMarkers" class="beam-progress-markers" role="group" aria-label="초과 스캔 지점" hidden></div>
-<div id="returnProgressNote" class="beam-progress-note" role="region" aria-label="초과 스캔 상세" tabindex="-1" hidden></div>
+<div id="returnProgressMarkers" class="beam-progress-markers beam-capsule-markers" role="group" aria-label="초과 스캔 지점" hidden></div>
+<div id="returnProgressNote" class="beam-progress-note beam-capsule-note" role="region" aria-label="초과 스캔 상세" tabindex="-1" hidden></div>
 </div>
 <span id="asnCoverageDetails" class="beam-sr"></span>
 </section>
@@ -63,31 +63,30 @@
 <div id="receiptList" role="listbox" aria-label="ASN 목록" class="hidden">
 </div>
 <div class="return-waybill-row">
-<div id="overviewTracking" hidden>
+<div id="overviewTracking" class="inspection-waybill" hidden>
 <span id="overviewTrackingLabel">Tracking no.</span>
-<span id="overviewTrackingValues">
+<span id="overviewTrackingValues" class="inspection-waybill-values">
 </span>
 </div>
+<div id="returnBarcodeTouchSlot"></div>
 <div id="returnExceptionStack">
 <div class="count-exceptions" role="group" aria-label="확인할 항목">
 <button class="metric discrepancy-trigger" id="missingDetails" type="button" aria-expanded="false" aria-controls="discrepancyPopover">
-<span>부족 수량</span>
+<span class="exception-label" data-ko="부족 수량" data-en="Shortage">부족 수량</span><span class="exception-short" aria-hidden="true" data-ko="부족" data-en="Short">부족</span>
 <span class="metric-quantity">
 <b id="missing">0</b>
 <span class="metric-unit">EA</span>
 </span>
 </button>
 <button class="metric discrepancy-trigger" id="excessDetails" type="button" aria-expanded="false" aria-controls="discrepancyPopover">
-<span>초과 수량</span>
+<span class="exception-label" data-ko="초과 수량" data-en="Excess">초과 수량</span><span class="exception-short" aria-hidden="true" data-ko="초과" data-en="Over">초과</span>
 <span class="metric-quantity">
 <b id="excess">0</b>
 <span class="metric-unit">EA</span>
 </span>
 </button>
 <button class="metric discrepancy-trigger" id="outsideDetails" type="button" aria-expanded="false" aria-controls="discrepancyPopover">
-<span>미확인 바코드<small id="unverifiedScope" class="sheet-scope-note">
-</small>
-</span>
+<span class="exception-label" data-ko="미확인 바코드" data-en="Unverified barcode">미확인 바코드</span><span class="exception-short" aria-hidden="true" data-ko="미확인" data-en="Unverified">미확인</span><small id="unverifiedScope" class="sheet-scope-note"></small>
 <span class="metric-quantity">
 <b id="unregistered">0</b>
 <span class="metric-unit">EA</span>
@@ -118,15 +117,7 @@
 <span id="activeAsnMark">
 </span>
 <button id="newreceipt" class="header-target-lock" hidden type="button" aria-pressed="false">검수 대상 고정</button>
-<div id="currentAsnActions" role="group" aria-label="현재 ASN 검수 작업" hidden>
-<button id="orderMixReview" type="button" aria-haspopup="dialog" aria-controls="allocationDialog" hidden>배정 검토</button>
-<button id="confirmInspection" type="button" aria-describedby="confirmHint" disabled>검수 완료</button>
-<button id="asnShare" type="button" title="공유" aria-label="현재 ASN 공유" data-ko-label="현재 ASN 공유" data-en-label="Share selected ASN" data-ko-title="공유" data-en-title="Share" aria-haspopup="dialog" aria-controls="asnShareDialog">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-share"/></svg>
-</button>
-<span id="confirmHint" role="status">
-</span>
-</div>
+
 </div>
 
 <span id="selectedExternalKey" class="asn-external-key">
@@ -146,16 +137,13 @@
 <main id="orderInspectionPanel">
 <div id="message" role="alert">
 </div>
-<div id="beamTerminal" class="inspection-console">
+<div id="beamTerminal" class="inspection-console inspection-results-workspace">
 <div class="inspection-glass-head">
 <div class="beam-term-bar">
 </div>
 <section class="work-overview" aria-label="검수 대상과 진행 현황">
 <div class="overview-context">
 <div class="overview-status" id="overviewStatus" tabindex="0" role="region" aria-label="ASN 검수 현황 · 좌우 방향키로 탐색">
-<button class="overview-arrow" id="asnPrevious" type="button" aria-label="이전 ASN">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-left"/></svg>
-</button>
 <div class="overview-content">
 <div class="receipt-title">
 <div>
@@ -253,9 +241,6 @@
 <span id="expected" hidden>0</span>
 
 </div>
-<button class="overview-arrow" id="asnNext" type="button" aria-label="다음 ASN">
-<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-right"/></svg>
-</button>
 </div>
 </div>
 </section>
@@ -263,11 +248,12 @@
 <div class="discrepancy-top">
 <strong id="discrepancyTitle">
 </strong>
+<div class="discrepancy-actions">
+<button id="productLabelTrigger" type="button" hidden aria-haspopup="dialog" aria-controls="productLabelDialog" aria-label="전체 라벨 출력" data-ko-label="전체 라벨 출력" data-en-label="Print all labels"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-barcode"/></svg></button>
 <button id="discrepancyClose" type="button" aria-label="닫기" title="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
-</div>
+</div></div>
 <div id="discrepancyProducts">
 </div>
-<button id="productLabelTrigger" type="button" hidden aria-haspopup="dialog" aria-controls="productLabelDialog" data-ko="라벨 출력" data-en="Print labels">라벨 출력</button>
 
 </section>
 </div>
@@ -282,7 +268,7 @@
 </form>
 <div class="inspection-workbench inspection-ledger-deck" tabindex="0" role="region" data-ko-label="입력 기록과 검수 대조" data-en-label="Recent scans and inspection comparison" aria-label="입력 기록과 검수 대조">
 <section id="scanActivitySection" class="scan-activity inspection-glass-ledger" aria-labelledby="scanActivityTitle">
-<div class="scan-activity-head">
+<div class="scan-activity-head inspection-ledger-heading">
 <div class="activity-heading-text">
 <span id="scanActivityTitle">최근 입력 5건</span>
 </div>
@@ -298,28 +284,30 @@
 </div>
 </div>
 <div id="scanActivityViewport" tabindex="0" role="region" aria-label="입력 기록">
-<div id="scanActivity" aria-live="off">
+<div id="scanActivity" class="inspection-recent-ledger" aria-live="off">
 </div>
 </div>
 </section>
-<details class="tablepanel inspection-glass-ledger" id="results" open>
-<summary>현재 오더 대조 결과</summary>
-<div class="tablebar">
+<section class="inspection-glass-ledger inspection-results-card" aria-label="Results">
+<details class="tablepanel inspection-results-body inspection-results-filtered" id="results" open>
+<summary><span class="inspection-results-title" lang="en">Results</span><small data-ko="현재 오더 대조" data-en="Order comparison">현재 오더 대조</small><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
+<div class="inspection-ledger-filter">
 <select id="filter" aria-label="검수 결과 필터">
 <option value="all">전체</option>
 <option value="mismatch">불일치만</option>
 <option value="ok">일치만</option>
 </select>
+<svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg>
 </div>
-<div class="tablewrap comparison-ledger" tabindex="0" role="region" aria-label="현재 오더 대조 결과" data-ko-label="현재 오더 대조 결과" data-en-label="Order comparison">
+<div class="tablewrap comparison-ledger inspection-results-scroll" tabindex="0" role="region" aria-label="현재 오더 대조 결과" data-ko-label="현재 오더 대조 결과" data-en-label="Order comparison">
 <table role="table">
 <thead>
 <tr>
 <th>바코드 / SKU</th>
-<th data-ko="상품명 · 피킹 위치" data-en="Product · Picking location">상품명 · 피킹 위치</th>
-<th class="num">전산 수량</th>
+<th data-ko="제품명" data-en="Product">제품명</th>
+<th class="num">예정</th>
 <th class="num">실물</th>
-<th class="num">차이량</th>
+<th class="num">차이</th>
 <th class="comparison-status" scope="col">상태</th>
 </tr>
 </thead>
@@ -336,6 +324,16 @@
 <div class="empty" id="empty">
 <strong>검수할 ASN을 기다리고 있어요.</strong>Settings에서 기준 데이터를 불러와 주세요.</div>
 </details>
+<footer class="inspection-results-actions"><div id="returnResultsProgress" class="inspection-results-progress" role="status" aria-atomic="true"><strong id="asnCoverageQuantity"></strong></div><div id="currentAsnActions" role="group" aria-label="현재 ASN 검수 작업" hidden>
+<button id="orderMixReview" type="button" aria-haspopup="dialog" aria-controls="allocationDialog" hidden>배정 검토</button>
+<button id="confirmInspection" type="button" aria-describedby="confirmHint" disabled>검수 완료</button>
+<button id="asnShare" type="button" title="공유" aria-label="현재 ASN 공유" data-ko-label="현재 ASN 공유" data-en-label="Share selected ASN" data-ko-title="공유" data-en-title="Share" aria-haspopup="dialog" aria-controls="asnShareDialog">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-share"/></svg>
+</button>
+<span id="confirmHint" role="status">
+</span>
+</div></footer>
+</section>
 </div>
 <div class="toolbar output-tools inspection-reset-actions">
 <button id="reset" class="danger" disabled>스캔 초기화</button>

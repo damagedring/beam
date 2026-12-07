@@ -19,7 +19,8 @@
 .carton-table{overflow:auto}
 .carton-table table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left}
 .carton-table :is(td,th){padding:8px 5px;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);font-size:.83rem;overflow-wrap:anywhere}
-.carton-pages{display:flex;justify-content:flex-end;align-items:center;gap:9px;margin-top:9px}
+.carton-pages[hidden]{display:none}
+.carton-pages:not([hidden]){display:flex;justify-content:flex-end;align-items:center;gap:9px;margin-top:9px}
 .carton-history{font-size:.88rem;margin-top:10px}
 #cartonImportFields select{width:100%;min-width:0}
 @media(max-width:480px){.carton-table :is(td,th){font-size:.74rem}.carton-top{align-items:start}}
@@ -146,23 +147,12 @@
  }
 }
 @media screen{
- #cartonInspection .carton-last-location{margin-block:8px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 9px;overflow-wrap:anywhere}
- #cartonInspection .carton-last-location[hidden]{display:none}
- #cartonInspection .carton-last-location strong{font-size:.75rem;color:var(--term-dim,var(--muted))}
- #cartonInspection #cartonLastLocationValue{font-size:.9rem;font-weight:650}
  #cartonInspection .carton-row-location{margin-block-start:3px;font-size:.75rem;color:var(--term-dim,var(--muted));overflow-wrap:anywhere}
 }
 
 @media screen{
- #cartonScanForm .carton-scan-modes:not([hidden]){
-  grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-block-end:4px;
- }
  #cartonHistory .case-edit{margin-inline-start:.25rem;min-block-size:32px;font:inherit;white-space:nowrap} #cartonHistory .case-edit-input{inline-size:4rem;min-block-size:36px;font-size:1rem;font-variant-numeric:tabular-nums} #cartonHistory .case-pending td{padding:.5rem;font-weight:650}
- #cartonScanForm .carton-scan-modes button{min-height:40px;font-size:.8125rem}
- html[data-theme] body #cartonScanForm .carton-scan-modes button[aria-pressed=true]:not(:disabled){
-  background:var(--term-ink,var(--beam-type))!important;color:var(--term-bg,var(--beam-canvas))!important;
- }
- #cartonScanUnitNote,#cartonInnerBoxCount{margin-inline-start:4px;font:650 .75rem/1.4 var(--font-ui);color:var(--term-dim,var(--muted))}
+
 }
 /* Carton and location inspection share the full-width console used beside the receipt rail. */
 @media screen{
@@ -177,9 +167,8 @@
  #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-overview{grid-template-columns:minmax(0,46%) minmax(0,1fr);gap:clamp(12px,2.4vw,30px);padding:14px clamp(10px,4.25vw,61px) 22px}
  #cartonWorkspace[data-stage=inspection] #cartonScanForm{max-inline-size:none;font:670 11px/1.2 var(--font-terminal)}
  #cartonWorkspace[data-stage=inspection] #cartonLastItem:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:3px 10px}
- #cartonWorkspace[data-stage=inspection] #cartonLastItem :is(.carton-last-code,.carton-last-location,.last-scanned-heading){grid-column:1/-1}
+ #cartonWorkspace[data-stage=inspection] #cartonLastItem :is(.carton-last-code,.last-scanned-heading){grid-column:1/-1}
  #cartonWorkspace[data-stage=inspection] #cartonLastQuantity{font-size:clamp(18px,1.6vw,23px)}
- #cartonWorkspace[data-stage=inspection] #cartonLastItem .last-scanned-label{font:600 .6875rem/1.3 var(--font-terminal)}
  #outboundOrderCoverage>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-block-size:38px;list-style:none;cursor:pointer;color:var(--term-dim);font:650 .75rem/1.3 var(--font-ui)}
  #outboundOrderCoverage>summary::-webkit-details-marker{display:none}
  #outboundOrderCoverage>summary::after{content:none}
@@ -206,4 +195,11 @@
  #cartonWorkspace[data-mode=inventory] .inspection-glass-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
  #cartonWorkspace[data-mode=inventory] .inspection-glass-head>:is(.carton-coverage,.carton-action-strip){align-self:center} #cartonWorkspace[data-mode=inventory] #cartonFeedback{grid-column:1/-1}
  #cartonWorkspace[data-mode=inventory] #cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr);padding:0 var(--sheet-pad) 10px;border:0}
+}
+
+/* Results already occupies the right column on compact desktop. */
+@media screen and (min-width:1201px) and (max-height:800px){
+ html[data-theme] #cartonWorkspace[data-mode=inventory] #cartonInspection .inspection-glass-head{display:block}
+ html[data-theme] #cartonWorkspace[data-mode=inventory] #cartonInspection .carton-overview{padding-block:4px 0}
+ html[data-theme] #cartonWorkspace[data-mode=inventory] #cartonInspection .carton-coverage:not([hidden]){margin-block-start:0}
 }

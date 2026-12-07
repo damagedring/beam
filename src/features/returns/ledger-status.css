@@ -65,6 +65,18 @@
   :is(#beamTerminal #overviewPutaway #lastScannedPicking,#physicalActive #physicalPutaway #physicalLastPicking) .picking-zone-group{outline:1px solid CanvasText;outline-offset:-1px}
  }
  @media(min-width:761px){
+  #beamTerminal #overviewStatus #scanReadout:has(#overviewPutaway .picking-route){
+   --returns-location-track:minmax(220px,255px);
+  }
+  #beamTerminal #overviewPutaway .picking-route:has(.picking-zone-single){
+   width:100%;grid-template-columns:max-content 24px minmax(112px,1fr);
+  }
+  #beamTerminal #overviewPutaway #lastScannedPicking .picking-zone-single{
+   inline-size:min(100%,160px);
+  }
+  #beamTerminal #overviewPutaway #lastScannedPicking .picking-zone-single strong{
+   font-size:clamp(27px,2.65vw,38px);word-break:normal;overflow-wrap:normal;
+  }
   :is(#beamTerminal #overviewStatus #scanReadout #overviewPutaway,#physicalActive #physicalPutaway):has(.picking-zone-single):not(:has(.picking-note)){
    align-self:stretch;margin-block-start:var(--scan-folder-shoulder);
   }
@@ -117,7 +129,7 @@
    box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
   }
   .excess-move-trigger .beam-ui-icon{display:block;width:clamp(20px,2.1vw,26px);height:clamp(20px,2.1vw,26px)}
-  html[data-theme] .activity-sheet .excess-move-trigger:is(:hover,:focus-visible){background:color-mix(in srgb,currentColor 11%,transparent)!important}
+  html[data-theme] .activity-sheet .excess-move-trigger:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
   @media(pointer:coarse){html[data-theme] .activity-sheet .excess-move-trigger{min-block-size:44px}}
  }
 }

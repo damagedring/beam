@@ -1,13 +1,14 @@
-/* Reserved flow space tracks the fixed dock and the visible keyboard inset. */
+/* Reserve space for the dock in flow; only the fixed dock tracks the keyboard inset. */
 @media screen {
  html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection],#physicalActive){
   --scan-dock-height:56px;--scan-keyboard-inset:0px;--camera-align-space:0px;
-  --scan-dock-reserve:calc(var(--scan-dock-height) + 16px + env(safe-area-inset-bottom) + var(--scan-keyboard-inset));
+  --scan-dock-reserve:calc(var(--scan-dock-height) + 16px + env(safe-area-inset-bottom));
  }
  html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection],#physicalActive)::after{
   content:"";display:block;height:calc(var(--scan-dock-reserve) + var(--camera-align-space,0px));
  }
  #physicalActive[data-complete=true]::after{height:0}
+ html:has([data-scan-keyboard]:not([hidden])){overflow-anchor:none}
  .inspection-workbench :is(button,summary,a,[tabindex="0"],tbody tr){scroll-margin-block-end:var(--scan-dock-reserve)}
  html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#physicalActive .physical-dock-zone).inspection-scan-dock{
   --inspection-action-radius:var(--beam-radius-pill);--scan-dock-gap:5px;position:fixed;z-index:30;inset:auto auto calc(7px + env(safe-area-inset-bottom) + var(--scan-keyboard-inset,0px)) 50%;transform:translateX(-50%);
@@ -15,7 +16,52 @@
   grid-template-columns:minmax(0,1fr) 54px var(--touch-target-size);border-radius:27px;background:var(--scan-dock-background,var(--console-blend));box-shadow:var(--scan-dock-shadow,0 4px 16px var(--console-cast));
  }
  html[data-theme] body #cartonInspection #cartonScanForm.inspection-scan-dock{grid-template-columns:minmax(0,1fr) auto auto}
- #cartonScanForm .carton-scan-modes:not([hidden]){padding-inline:5px;margin:0}
+ html[data-theme] body #cartonWorkspace[data-mode=outbound] #cartonScanForm.inspection-scan-dock{
+  grid-template-columns:auto minmax(0,1fr) auto var(--touch-target-size)
+ }
+ #cartonScanForm .carton-scan-modes:not([hidden]){
+  display:flex;grid-row:1;grid-column:1;align-items:center;padding:2px;
+  border-radius:var(--beam-radius-pill);background:var(--scope-idle,var(--console-blend));
+ }
+ #cartonWorkspace[data-mode=outbound] #cartonScanForm .beam-scan-entry{grid-column:2;grid-row:1}
+ #cartonWorkspace[data-mode=outbound] #cartonAdd{grid-column:3;grid-row:1}
+ #cartonWorkspace[data-mode=outbound] #cartonUndo{grid-column:4;grid-row:1}
+ #cartonWorkspace[data-mode=inventory] #cartonUndo svg,#cartonWorkspace[data-mode=outbound] #cartonUndo span{display:none}
+ #cartonWorkspace[data-mode=outbound] #cartonUndo{display:grid;place-items:center;width:var(--touch-target-size);padding:0}
+ @media(max-width:760px){
+  #returnIntake:not([hidden])::after{
+   content:"";display:block;height:var(--scan-dock-reserve);
+   --scan-dock-reserve:calc(var(--scan-dock-height,56px) + 16px + env(safe-area-inset-bottom));
+  }
+  html[data-theme] body #returnIntakeForm.inspection-scan-dock{
+   --scan-dock-gap:5px;position:fixed;z-index:30;inset:auto auto calc(7px + env(safe-area-inset-bottom) + var(--scan-keyboard-inset,0px)) 50%;
+   transform:translateX(-50%);box-sizing:border-box;width:min(570px,calc(100% - 22px));margin:0;padding:var(--scan-dock-gap);
+   border-radius:27px;background:var(--scan-dock-background,var(--console-blend));box-shadow:var(--scan-dock-shadow,0 4px 16px var(--console-cast));
+  }
+  #returnIntakeForm>label{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #returnIntakeForm>.inspection-inline-scan{gap:var(--scan-dock-gap)}
+  #returnIntakeForm .inspection-inline-scan>input{font-size:16px}
+  @media(forced-colors:none){
+   html[data-theme] #returnIntakeForm .inspection-inline-scan>input{
+    background:var(--scan-well)!important;color:var(--scan-text)!important;caret-color:var(--scan-text);
+   }
+   html[data-theme] #returnIntakeForm .inspection-inline-scan>input::placeholder{color:var(--scan-hint)}
+  }
+ }
+ @media(max-width:760px){
+  html[data-theme] body #cartonWorkspace[data-mode=inventory] #cartonScanForm.inspection-scan-dock{
+   grid-template-columns:minmax(0,1fr) auto var(--touch-target-size)
+  }
+  #cartonWorkspace[data-mode=inventory] #cartonScanForm #cartonUndo{display:grid;place-items:center;width:var(--touch-target-size);padding:0}
+  #cartonWorkspace[data-mode=inventory] #cartonScanForm #cartonUndo svg{display:block}
+  #cartonWorkspace[data-mode=inventory] #cartonScanForm #cartonUndo span{display:none}
+ }
+ @media(max-width:360px){
+  #cartonWorkspace[data-mode=outbound] #cartonScanForm .beam-scan-entry{grid-column:2/-1;grid-row:1}
+  #cartonWorkspace[data-mode=outbound] #cartonAdd{grid-column:3;grid-row:2}
+  #cartonWorkspace[data-mode=outbound] #cartonUndo{grid-column:4;grid-row:2}
+ }
+
  #cartonInspection .carton-overview{grid-template-columns:minmax(0,1fr)}
  html[data-theme] body #cartonInspection .inspection-scan-dock :is(input,button),html[data-theme] body #beamTerminal #scanform :is(input,button){border-radius:var(--beam-radius-pill)!important;min-height:var(--touch-target-size)}
  html[data-theme] body #beamTerminal #scanform #undo{width:var(--touch-target-size);height:var(--touch-target-size)}
@@ -30,3 +76,21 @@
  html[data-theme] body .inspection-scan-dock :is(input,button):focus-visible{outline:2px solid var(--beam-focus,Highlight)!important;outline-offset:-2px}
 }
 @layer beam-control-geometry{@media screen{#cartonInspection #cartonScanForm :is(#cartonAdd,#cartonUndo,#cartonScanModes button){border-radius:var(--beam-radius-pill)!important}}}
+
+@layer beam-console{@media screen{
+ #cartonScanForm #cartonScanModes button{
+  min-inline-size:44px;padding-inline:7px;border:0!important;background:none!important;box-shadow:none!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  font:650 11px/1 var(--font-terminal);
+ }
+ #cartonScanForm #cartonScanModes button[aria-pressed=true]{
+  background:var(--beam-type)!important;color:var(--beam-canvas)!important
+ }
+}}
+
+@layer beam-console{@media screen{
+ html[data-theme] body #physicalActive #physicalScanForm #physicalScanSubmit:not(:disabled){
+  --satin-state:var(--console-go,var(--term-ink));--control-frost:var(--console-go,var(--term-ink));
+  --frost-ink:var(--console-go-ink,var(--beam-canvas));
+ }
+}}

@@ -52,7 +52,8 @@ test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: pag
   await expect(flaggedFolder).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   expect(await flaggedFolder.evaluate(el=>getComputedStyle(el,'::before').borderTopRightRadius)).toBe('13px');
   const capsule=page.locator('#cartonScopeCapsule');
-  await expect(capsule.locator('.sheet-progress-warning')).toBeVisible();
+  await expect(capsule.locator('#cartonProgressMarkers button')).toBeVisible();
+  await expect(page.locator('#cartonProgressTrack button')).toHaveCount(0);
   await expect(capsule).toHaveCSS('background-image', /rgb\(249, 180, 184\)/);
   await expect(page.locator('#cartonProgressMarkers button')).toHaveCount(1);
   await expect(page.locator('#cartonCount')).toContainText('초과 1 + 확인 필요 1');

@@ -66,6 +66,7 @@ async function openIntake(page) {
   await expect(page.locator('#beamQuery')).toBeVisible();
   await page.locator('#returnIntakeMode').click();
   await expect(page.locator('#returnIntakeScan')).toBeVisible();
+  await expect(page.locator('#returnIntakeHistory summary')).toContainText('Results');
   await expect(page.locator('#beamQuery')).toBeHidden();
 }
 
@@ -128,12 +129,37 @@ test.describe('touch viewport', () => {
   test('at 390px the intake controls fit and ASN lookup stays a separate route', async ({ beam: page }, info) => {
     await attachReference(page, ...workbook());
     await openIntake(page);
-    const field=page.locator('#returnIntakeScan');
+    const field=page.locator('#returnIntakeScan'),dock=page.locator('#returnIntakeForm'),panel=page.locator('#returnIntake');
+    await expect(field).not.toBeFocused();
+    await expect(dock).toHaveCSS('position','fixed');
+    await expect(field).toHaveCSS('background-color','rgb(21, 21, 21)');
     await field.tap();
+    await expect(field).toBeFocused();
+    const position=await page.evaluate(()=>scrollY);
+    const reserved=await panel.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height));
+    await page.evaluate(()=>{
+      Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>410});
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await expect(panel).toHaveAttribute('data-scan-keyboard','');
+    await expect.poll(async()=>{const box=await dock.boundingBox();return box.y+box.height;}).toBeCloseTo(403,0);
+    await page.waitForTimeout(220);
+    expect(await page.evaluate(()=>scrollY)).toBe(position);
+    expect(await panel.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height))).toBe(reserved);
     await enterScan(field,'001234');
     await expect(page.locator('#returnIntakeProgress')).toBeVisible();
     const targets=await page.locator('#returnIntakeForm :is(input,button)').evaluateAll(elements => elements.map(el=>{const b=el.getBoundingClientRect();return [b.x,b.right,b.height];}));
     expect(targets.every(([left,right,height])=>left>=0&&right<=390&&height>=44)).toBe(true);
+    await enterScan(field,'PKG002');
+    await expect(page.locator('#returnIntakeProgress')).toContainText('0 / 2 EA');
+    await enterScan(field,'0000001');
+    await expect(page.locator('#returnIntakeProgress')).toContainText('1 / 2 EA');
+    await page.screenshot({path:info.outputPath('b2c-intake-keyboard.png')});
+    await page.evaluate(()=>{
+      Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>innerHeight});
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await expect(panel).not.toHaveAttribute('data-scan-keyboard','');
     await page.screenshot({path:info.outputPath('b2c-intake-phone.png')});
     await page.locator('#returnLookupMode').tap();
     await expect(page.locator('#beamQuery')).toBeVisible();

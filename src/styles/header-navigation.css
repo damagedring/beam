@@ -1,6 +1,6 @@
 @layer beam-work-navigation {
  @media screen{
-  #beamWorkNav{--nav-fill:#191919;--nav-line:#494949;--nav-ink:#fff;--nav-sub:#c6c6c6;display:inline-flex;align-items:center;position:relative;isolation:isolate;gap:5px;white-space:nowrap}
+  #beamWorkNav{--nav-fill:#191919;--nav-line:#494949;--nav-ink:#fff;--nav-sub:#c6c6c6;display:inline-flex;align-items:center;position:relative;isolation:isolate;--beam-nav-gap:5px;gap:var(--beam-nav-gap);white-space:nowrap}
   #beamWorkNav [hidden],#beamWorkNav[hidden],html:not([lang=ko]) #beamWorkNav small{display:none!important}
   #beamWorkNav::before,#beamWorkNav::after{content:"";position:absolute;inset-block:0;z-index:-1;background:var(--nav-fill);border-radius:999px;pointer-events:none}
   #beamWorkNav::before{inset-inline-start:0;inline-size:44px}
@@ -74,7 +74,7 @@
   #beamWorkNav:has(#beamInspectionContext:not([hidden]))::after{display:none}
   html[data-theme] #beamWorkNav:has(#beamInspectionContext:not([hidden])) :is(#beamWorkStatus,#beamBack,#cartonBack){background:var(--nav-fill)!important}
   #beamInspectionContext{position:relative;isolation:isolate;min-inline-size:0}
-  .beam-context-join{position:absolute;inset-inline-start:-20px;inline-size:34px;block-size:44px;z-index:-1;fill:var(--nav-fill);pointer-events:none}
+  .beam-context-join{position:absolute;inset-block-start:0;inset-inline-start:calc(-17px - var(--beam-nav-gap,5px) / 2);inline-size:34px;block-size:44px;z-index:-1;fill:var(--nav-fill);pointer-events:none}
   html[data-theme] #beamContextToggle{all:unset!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;gap:7px!important;min-block-size:44px!important;max-inline-size:var(--beam-context-max,min(216px,44vw))!important;padding-inline:var(--beam-context-pad,13px)!important;border-radius:999px!important;background:var(--nav-fill)!important;color:var(--nav-ink)!important;font:630 13px/1 var(--font-display)!important;cursor:pointer!important}
   #beamContextLabel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #beamContextToggle svg{inline-size:13px;block-size:13px;flex:none;pointer-events:none}
@@ -107,5 +107,14 @@
 @layer beam-work-navigation {
  @media screen and (max-width:380px){
   #beamWorkNav:has(#beamInspectionContext:not([hidden])){max-inline-size:calc(100vw - 18px);--beam-work-pad:9px;--beam-context-max:37vw;--beam-context-pad:9px}
+ }
+}
+
+/* Keep inspection navigation reachable without adding a second bar to the layout. */
+@media screen {
+ html[data-theme] body:is([data-beam-view=inspection],[data-beam-view=physical])>header,
+ html[data-theme] body[data-beam-view=carton]:has(#cartonWorkspace[data-stage=inspection]:not([hidden]))>header,
+ html[data-theme] body[data-beam-view=search]:has(#returnIntake:not([hidden]))>header{
+  position:sticky;inset-block-start:0;z-index:32;
  }
 }

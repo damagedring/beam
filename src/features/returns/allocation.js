@@ -7,6 +7,12 @@ export function attachReturnsAllocation({ $, document, Engine, audit, beamL, can
  refreshReportDialog, getReadCache, startNewWork, getState, setState, storeReceiptCandidates,
  tr, uiIndex, workAllowsReceipt, workReceiptGate }) {
 var allocationEventId='',allocationSnapshot='',allocationReturnFocus=null;
+const phoneScope=document.defaultView?.matchMedia('(max-width: 760px)');
+function placeBarcodeTool(selected=$('orderTabs').querySelector('.return-active-sheet')){
+ const tools=$('returnSheetTools'),host=phoneScope?.matches?$('returnBarcodeTouchSlot'):selected||$('returnSheetRail');
+ if(tools.parentElement!==host)host.append(tools);
+}
+phoneScope?.addEventListener('change',()=>placeBarcodeTool());
 function asnStoreKey(id){return Engine.getIndex(getState().data).receiptStoreKey.get(id)||'';}
 function sameStoreAsns(key){const ids=key?(Engine.getIndex(getState().data).storeReceipts.get(key)||[]):[];const allow=workReceiptGate(),b=isB2C();return ids.filter(id=>allow(id)&&(!b||id===getState().receipt));}
 $('newWork').onclick=()=>openUtilityDialog('newWorkDialog','newWork','newWorkClose');
@@ -38,9 +44,7 @@ function workAsnNavigation(){
  return list.sort((a,b)=>b.fit-a.fit||b.matches-a.matches||asnOrderCollator().compare(a.id,b.id));
 }
 function asnOrderCollator(){return (asnOrderCollator.value??=new Intl.Collator('en',{numeric:true}));}
-function drawAsnNavigation(){const list=workAsnNavigation(),index=list.findIndex(o=>o.id===getState().receipt),locked=!!getState().receiptLocked;
- $('asnPrevious').disabled=locked||index<=0;$('asnNext').disabled=locked||!list.length||index>=list.length-1;
- $('asnPrevious').setAttribute('title',tr(locked?'고정 해제 후 ASN을 탐색할 수 있습니다.':!list.length?'선택 매장 ASN 없음':index<=0?'이전 ASN 없음':'이전 ASN'));$('asnNext').setAttribute('title',tr(locked?'고정 해제 후 ASN을 탐색할 수 있습니다.':!list.length?'선택 매장 ASN 없음':index>=list.length-1?'다음 ASN 없음':'다음 ASN'));
+function drawAsnNavigation(){const list=workAsnNavigation(),index=list.findIndex(o=>o.id===getState().receipt);
  $('asnPosition').textContent=(index<0?'—':String(index+1))+' / '+list.length+' ASN';
  const o=list[index],reason=$('asnNavigationReason');reason.textContent=o?.evidence.length?(getLanguage()==='en'?'Assignable here: ':'현재 ASN 배정 가능: ')+o.evidence.join(' / '):'';reason.hidden=!reason.textContent;
 }
@@ -50,18 +54,23 @@ function navigateWorkAsn(direction){
  // Viewing another ASN must never allocate or move pending/scanned entries.
  getState().receipt=list[next].id;getState().assignment='선택됨';getState().autoPaused=true;setLastBarcode('');changed();draw();return true;
 }
-$('asnPrevious').onclick=()=>{if(navigateWorkAsn(-1))$('overviewStatus').focus();};
-$('asnNext').onclick=()=>{if(navigateWorkAsn(1))$('overviewStatus').focus();};
 $('overviewStatus').onkeydown=e=>{if(e.target!==$('overviewStatus')||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();navigateWorkAsn(e.key==='ArrowRight'?1:-1);}};
 function selectedWorkStoreKey(){
  if(getState().receipt)return asnStoreKey(getState().receipt);
  if(!getState().store?.trim())return '';
  const keys=[...new Set(storeReceiptCandidates().map(asnStoreKey).filter(Boolean))];return keys.length===1?keys[0]:'';
 }
+function storeUnregistered(event,key=selectedWorkStoreKey()){
+ if(!key)return false;
+ const origin=event.receipt||event.holdOrigin;
+ if((origin?asnStoreKey(origin):event.holdForStore||event.workStoreKey)!==key)return false;
+ if(Engine.masterInfo(getState().data,event).conflict)return false;
+ return ![...candidateReceipts(getState().data,event,{allowMasterSku:true})].some(id=>modeAllowsReceipt(id)&&asnStoreKey(id)===key);
+}
 function wmsUnverifiedEntries(){
  if(getReadCache()?.has('wms-entries'))return getReadCache().get('wms-entries');
  const key=selectedWorkStoreKey(),batch=getState().currentBatch,seen=new Set(),items=[],assignedIds=new Set(getState().scans.map(e=>e.id).filter(Boolean));
- const add=(e,held=false)=>{const token=e.id||e;if(seen.has(token))return;seen.add(token);const master=Engine.masterInfo(getState().data,e);items.push({event:e,qty:Engine.units(e),name:master.name||e.name||'상품 정보 없음',brand:master.brand,sku:master.sku||e.sku||'',barcode:Engine.eventCode(e),receipt:e.receipt||'',held});};
+ const add=(e,held=false)=>{const token=e.id||e;if(seen.has(token))return;seen.add(token);const master=Engine.masterInfo(getState().data,e);items.push({event:e,qty:Engine.units(e),name:master.name||e.name||'상품 정보 없음',brand:master.brand,sku:master.sku||e.sku||'',barcode:Engine.eventCode(e),receipt:e.receipt||'',held,outsideStore:storeUnregistered(e,key)});};
  // Union, never addition of two overlapping counters. Selected ASN includes saved history.
  if(getState().receipt){
   const outside=new Set(reconcileView(getState().data,getState().receipt,getState().scans).filter(row=>row.unregistered&&!row.matchedInAsn).map(row=>row.key));
@@ -77,17 +86,20 @@ function currentOrderComparison(rows=reconcileView(getState().data,getState().re
  if(!getState().receipt)return rows;
  // Older sessions can contain a no-candidate scan held against this ASN.
  // Show it in this order only, without turning pending input into an assigned scan.
- const pending=new Map(),key=selectedWorkStoreKey();
+ const pending=new Map(),unknown=new Set(),key=selectedWorkStoreKey();
  if(!key)return rows;
- for(const {event:e,qty,name,brand,sku,barcode,held} of wmsUnverifiedEntries()){
+ for(const {event:e,qty,name,brand,sku,barcode,held,outsideStore} of wmsUnverifiedEntries()){
+  const id=(e.kind==='sku'?'M:':'X:')+Engine.eventCode(e);
+  if(outsideStore)unknown.add(id);
   if(!held||e.holdOrigin!==getState().receipt)continue;
-  const id=(e.kind==='sku'?'M:':'X:')+Engine.eventCode(e),prior=pending.get(id);
+  const prior=pending.get(id);
   if(prior)prior.actual+=qty;
   else pending.set(id,{key:id,barcode:e.kind==='sku'?'':barcode,sku,name,brand,expected:0,actual:qty,missing:0,excess:0,unregistered:true,heldDisplay:true,status:'예정 외'});
  }
- if(!pending.size)return rows;
+ if(!pending.size&&!unknown.size)return rows;
  const present=new Set();
- return [...rows.map(r=>{const held=pending.get(r.key);if(!r.unregistered||!held)return r;present.add(r.key);return {...r,actual:r.actual+held.actual,heldDisplay:true};}),...[...pending.values()].filter(x=>!present.has(x.key))];
+ const signal=r=>r.unregistered&&unknown.has(r.key)?{...r,outsideStore:true}:r;
+ return [...rows.map(r=>{const held=pending.get(r.key);if(!r.unregistered||!held)return signal(r);present.add(r.key);return signal({...r,actual:r.actual+held.actual,heldDisplay:true});}),...[...pending.values()].filter(x=>!present.has(x.key)).map(signal)];
 }
 
 function routeUniqueOrder(id){
@@ -137,7 +149,8 @@ function drawOrderWorkspace(){
   $('returnSheetRail').append(coverage,tools);
   rail.beamMarkup=tabs;rail.innerHTML=tabs;
   const selected=rail.querySelector('.return-active-sheet');tools.hidden=!selected;
-  if(selected){selected.querySelector('.return-scope-progress').append(coverage);selected.append(tools);}
+  if(selected)selected.querySelector('.return-scope-progress').append(coverage);
+  placeBarcodeTool(selected);
   if(selected&&rail.clientWidth&&rail.scrollWidth>rail.clientWidth){
    const r=rail.getBoundingClientRect(),tab=selected.getBoundingClientRect();
    if(tab.left<r.left)rail.scrollLeft+=tab.left-r.left-6;
@@ -157,6 +170,7 @@ function drawWorkUnverified(){
  const entries=wmsUnverifiedEntries(),value=entries.reduce((n,x)=>n+x.qty,0);
  $('unregistered').textContent=value.toLocaleString();$('unverifiedScope').textContent='';
  const info=(getLanguage()==='en'?'Unverified barcode':'미확인 바코드')+' '+value+' EA · '+(getLanguage()==='en'?'No assignable order found; entries counted once.':'배정 가능한 오더를 찾지 못한 입력 · 같은 입력은 한 번만 집계');
+ $('outsideDetails').toggleAttribute('data-store-unregistered',entries.some(entry=>entry.outsideStore));
  $('outsideDetails').setAttribute('title',info);$('outsideDetails').setAttribute('aria-label',info);
 }
 
@@ -203,7 +217,7 @@ function allocationOptions(event){
    const {row,actual}=inspectEntry(getState().data,id,getState().scans,event);
    if(!row||row.unresolved||row.conflict)continue;
    const remaining=Math.max(0,row.expected-actual);
-   options.push({id,expected:row.expected,remaining,fits:remaining>=Engine.units(event)});
+   options.push({id,expected:row.expected,remaining,fits:remaining>=Engine.units(event),productKey:row.key,productCode:row.sku||row.barcode||Engine.eventCode(event)});
   }
  }
  options.sort((a,b)=>Number(b.fits)-Number(a.fits)||a.remaining-b.remaining||a.id.localeCompare(b.id));
@@ -213,14 +227,43 @@ function allocationOptions(event){
 function allocationReviewEntries(){if(getReadCache()?.has('allocation-entries'))return getReadCache().get('allocation-entries');const result=(getState().pending||[]).filter(e=>allocationOptions(e).some(o=>o.fits)).sort((a,b)=>(a.sequence||0)-(b.sequence||0)||Date.parse(a.at)-Date.parse(b.at));getReadCache()?.set('allocation-entries',result);return result;}
 // Allocation dialogs are transient: bind to the immutable reference revision, not a persisted digest.
 function allocationFingerprint(){return JSON.stringify([referenceFingerprintState().revision,getState().scans,getState().pending,getState().receipt,getState().currentBatch,getState().receiptLocked]);}
+function otherAsnPlans(receipt,rows){
+ const pending=allocationReviewEntries().filter(event=>event.holdOrigin===receipt);
+ const assigned=rows.some(row=>!row.unregistered&&row.excess>0)
+  ?(readScanIndex(getState().scans).byReceipt.get(receipt)||[]):[];
+ const plans=new Map(),seen=new Set();
+ // Snapshot each scan signature once; the candidate capacity and planned totals are live.
+ for(const events of [pending,assigned])for(let i=events.length-1;i>=0;i--){
+  const event=events[i];
+  if(event.scanOutcome==='accepted'||event.receipt&&!excessAllocationSource(event))continue;
+  const signature=JSON.stringify([event.receipt,event.kind,Engine.eventCode(event),Engine.units(event)]);
+  if(seen.has(signature))continue;
+  seen.add(signature);
+  for(const option of allocationOptions(event)){
+   if(!option.fits||option.id===receipt)continue;
+   const key=JSON.stringify([option.id,option.productKey||option.productCode]);
+   if(!plans.has(key))plans.set(key,option);
+  }
+ }
+ return [...plans.values()];
+}
 function drawReturnMixHint(rows){
  const notice=$('returnMixNotice'),face=$('returnMixHint'),receipt=getState().receipt;
- const pending=receipt&&allocationReviewEntries().some(e=>e.holdOrigin===receipt);
- const eligible=receipt&&rows.some(r=>!r.unregistered&&r.excess>0)
-  &&(readScanIndex(getState().scans).byReceipt.get(receipt)||[]).some(e=>e.scanOutcome!=='accepted'&&hasOtherAsnCandidate(e));
- const show=!!(receipt&&(pending||eligible)&&!inspectionCompletion(receipt));
- notice.hidden=!show;
- const message=show?beamL('다른 ASN에 포함된 제품이 섞였을 수 있어요.','An item may belong to another ASN.'):'';
+ const visible=receipt&&!inspectionCompletion(receipt),plans=visible?otherAsnPlans(receipt,rows):[];
+ const outside=visible&&wmsUnverifiedEntries().filter(entry=>entry.outsideStore).reduce((total,entry)=>total+entry.qty,0);
+ const mix=plans.length>0;
+ notice.hidden=!(outside||mix);notice.dataset.tone=mix?'warning':'neutral';
+ const locale=getLanguage()==='en'?'en':'ko';
+ const summary=plans.slice(0,3).map(({id,expected,productCode})=>{
+  const label=receiptDisplay(id)||id,qty=expected.toLocaleString(locale);
+  return beamL(productCode+' · '+label+' 입고 예정 '+qty+' EA',productCode+' · '+label+': '+qty+' EA expected');
+ });
+ if(plans.length>3)summary.push(beamL('외 '+(plans.length-3).toLocaleString(locale)+'건','+'+(plans.length-3).toLocaleString(locale)+' more'));
+ const message=[
+  outside?beamL('선택 매장 전체 ASN에 미등록 · '+outside+' EA','Not on any ASN for this store · '+outside+' EA'):'',
+  mix?beamL('다른 ASN에 포함된 제품이 섞였을 수 있어요.','An item may belong to another ASN.'):'',
+  ...summary,
+ ].filter(Boolean).join(' · ');
  if(face.textContent!==message)face.textContent=message;
 }
 function openAllocation(id,origin=null){const e=allocationEvent(id),options=allocationOptions(e);if(!options.some(o=>o.fits)||getState().receiptLocked)return;
@@ -260,5 +303,5 @@ for(const id of ['scanActivity','activityHistory'])$(id).onclick=e=>{const b=e.t
 return {allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey, currentOrderComparison,
  drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode,
  excessAllocationSource, openAllocation, routeUniqueOrder, selectedWorkStoreKey,
- stageOutsideScans, switchOrderTab, wmsUnverifiedEntries};
+ stageOutsideScans, storeUnregistered, switchOrderTab, wmsUnverifiedEntries};
 }

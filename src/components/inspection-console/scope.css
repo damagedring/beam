@@ -1,9 +1,10 @@
 /* A scope chip is neutral when selected but has no denominator; only a real plan can fill it. */
 @media screen{
+ :root{--inspection-display-tracking:-.04em}
  .inspection-party-head{position:relative;z-index:3;margin:clamp(8px,1.7vw,22px) clamp(12px,3vw,40px) 12px}
  html[data-theme] body[data-beam-view=inspection] #sheetWorkspace:not([hidden]){margin-block-start:0}
  html[data-theme] #sheetWorkspace .inspection-party-head{margin-block-start:3px}
- .inspection-party-head :is(#beamWorkName,#cartonInspectionTitle){font:780 clamp(25px,3vw,38px)/1.1 var(--font-ui);letter-spacing:-.04em;overflow-wrap:anywhere}
+ .inspection-party-head :is(#beamWorkName,#cartonInspectionTitle,#physicalStoreName){font:780 clamp(25px,3vw,38px)/1.1 var(--font-ui);letter-spacing:var(--inspection-display-tracking);overflow-wrap:anywhere}
  .inspection-party-head #receiptToggle{display:grid;place-items:center;min-inline-size:44px;min-block-size:44px;padding:0}
  .inspection-party-head #overviewTracking{margin-block-start:6px;font-size:clamp(12px,1.3vw,15px)}
  .inspection-party-head #asnPosition:not(:focus){position:absolute;clip-path:inset(50%);inline-size:1px;block-size:1px;overflow:hidden}
@@ -18,6 +19,9 @@
   /* Quantize the dark fill so a solid band is not dithered as a gradient. */
   --scope-progress:rgb(91 91 55);
   --scope-excess:rgb(110 43 51);--scope-warning-icon:var(--status-over);
+ }
+ html[data-theme] #sheetWorkspace .inspection-sheet-tabs{
+  --scope-excess:var(--return-overage-bg);--scope-warning-icon:var(--return-overage-ink);
  }
  .inspection-scope-capsule,
  html[data-theme] body .inspection-sheet-tabs button.inspection-sheet-tab:is([aria-current=true],[aria-pressed=true]){
@@ -41,9 +45,20 @@
  .return-scope-progress[data-phase=excess]{--scope-progress:var(--scope-excess)}
  #orderCoverage:not(:has(#returnProgressMarkers:not([hidden]))){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0;padding:0;border:0}
  #returnProgressTrack:has(#returnProgressMarkers:not([hidden])){padding:0;min-block-size:0}
- #returnProgressMarkers:not([hidden]){position:static;display:flex;padding-inline-end:8px}
- html[data-theme] #returnProgressMarkers button{position:static;translate:none;min-inline-size:29px}
- #returnProgressNote{position:fixed;inset:auto;inline-size:min(290px,calc(100vw - 24px));z-index:181}
+ .beam-capsule-markers:not([hidden]){position:static;display:flex}
+ #returnProgressMarkers{padding-inline-end:8px}
+ html[data-theme] .beam-capsule-markers button{position:static;translate:none;min-inline-size:29px}
+ .beam-capsule-note{position:fixed;inset:auto;inline-size:min(290px,calc(100vw - 24px));z-index:181;margin:0;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)
+ }
+ .beam-capsule-note::backdrop{
+  pointer-events:none;background:color-mix(in srgb,var(--beam-paper) 14%,transparent);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)
+ }
+ @media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  .beam-capsule-note,.beam-capsule-note::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .beam-capsule-note::backdrop{background:none}
+ }
  @media(forced-colors:active){.inspection-sheet-tabs .return-scope-progress{outline:1px solid Highlight;outline-offset:-1px}}
  #returnSheetRail #orderTabs{padding-block:4px}
  .sheet-progress-percent{font:700 12px/1.2 var(--font-terminal);white-space:nowrap}
@@ -57,10 +72,10 @@
   display:inline-flex;position:relative;align-items:center;gap:10px;min-block-size:38px;padding:6px 14px;
   border-radius:999px;color:var(--beam-type);font:700 13px/1.3 var(--font-inspection);overflow-wrap:anywhere;
  }
- :is(#orderCoverage,#cartonProgressTrack):not(:has(.beam-progress-markers:not([hidden]))){min-block-size:0}
  html[data-theme] #inspectionOrderSurface #orderCoverage{margin:0;padding:0;border:0}
- #cartonProgressTrack{grid-column:1/-1;inline-size:min(270px,100%)}
- #cartonProgressTrack:not(:has(.beam-progress-markers:not([hidden]))){position:absolute;height:0;padding:0}
+ #cartonProgressTrack{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+ #cartonWorkspace[data-mode=outbound] #inventoryScopeWarning{display:none}
+ #cartonWorkspace[data-mode=outbound][data-stage=inspection] #cartonInspection .carton-coverage{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
  :is(#returnProgressTrack,#cartonProgressTrack) progress{
   position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;
  }
@@ -100,7 +115,7 @@
  .inspection-party-pair #returnSheetRail{min-inline-size:0;max-inline-size:100%;gap:4px}
  .inspection-party-pair #returnSheetRail #orderTabs{padding-inline:0;min-inline-size:0}
  .inspection-party-pair #returnSheetTools{padding-inline:0}
- .inspection-party-pair .physical-waybill-meta{color:inherit}
+ .inspection-party-head .inspection-waybill-values{font-variant-numeric:tabular-nums}
  #cartonWorkspace[data-stage=inspection]>.carton-sheet-head{display:block}
  #cartonWorkspace[data-stage=inspection]>.carton-sheet-head #cartonCurrent{margin:0;font:700 14px/1.15 var(--font-terminal)}
  #returnIntake .return-intake-identity{margin-block:0 12px}

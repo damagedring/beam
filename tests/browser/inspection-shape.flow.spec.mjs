@@ -3,7 +3,7 @@ import { chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, ope
 
 test.use({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
 
-async function joinedNav(page){
+async function joinedNav(page,{context=false}={}){
  const nav=page.locator('#beamWorkNav'),logo=nav.locator('#beamHomeBack'),bridge=logo.locator('.beam-nav-join');
  const [a,b]=await Promise.all([logo.boundingBox(),bridge.boundingBox()]);
  expect(b.y).toBeCloseTo(a.y,0);
@@ -11,7 +11,7 @@ async function joinedNav(page){
  expect(a.x+a.width).toBeGreaterThan(b.x);
  const right=await nav.locator(':is(#beamBack,#cartonBack,#beamWorkStatus):visible').boundingBox();
  expect(b.x+b.width).toBeGreaterThan(right.x);
- await expect(nav.locator('#beamContextToggle')).toBeVisible();
+ await expect(nav.locator('#beamContextToggle'))[context?'toBeVisible':'toBeHidden']();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 }
 
@@ -75,7 +75,7 @@ for(const mode of ['Outbound','Inventory']){
   await clearFolder(page,'#cartonLastItem',false);
   await enterScan(page.locator('#cartonScan'),'not-in-reference');
   await expect(page.locator('#cartonLastItem')).toHaveAttribute('data-result','unexpected');
-  await joinedNav(page);
+  await joinedNav(page,{context:true});
   await clearFolder(page,'#cartonLastItem',true);
   await page.screenshot({path:info.outputPath(mode.toLowerCase()+'-unknown.png')});
  });

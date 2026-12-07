@@ -1,3 +1,4 @@
+import { cartonShipmentInfo } from '../../domain/carton-verification.js';
 import { bindScopeInfo,positionScopeInfo } from '../../components/inspection-console/scope-info.js';
 
 const controllers=new WeakMap();
@@ -28,10 +29,10 @@ export function bindOutboundScopeInfo(document){
   if(pin)$('outboundScopeClose').focus({preventScroll:true});
  }
  bindScopeInfo(capsule,{selector:'#cartonWorkspace[data-mode=outbound] #cartonScopeCapsule',
-  open:()=>open(false),leave:()=>{if(!pinned)close();},activate:()=>{if(pinned)close(true);else open(true);}});
+  ignore:'#cartonProgressMarkers,#cartonProgressNote',open:()=>open(false),leave:()=>{if(!pinned)close();},activate:()=>{if(pinned)close(true);else open(true);}});
  $('outboundScopeClose').onclick=()=>close(true);
  document.addEventListener('pointerdown',event=>{
-  if(!capsule.contains(event.target)&&!pane.contains(event.target))close();
+  if(event.target.closest?.('#cartonProgressMarkers,#cartonProgressNote')||(!capsule.contains(event.target)&&!pane.contains(event.target)))close();
  });
  document.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||pane.hidden||event.defaultPrevented||document.querySelector('dialog[open]'))return;
@@ -45,3 +46,18 @@ export function bindOutboundScopeInfo(document){
  });
 }
 export function refreshOutboundScopeInfo(document,key){controllers.get(document)?.(key);}
+
+const shipmentDrawings=new WeakMap();
+export function drawOutboundShipment(document,group,box,l){
+ const previous=shipmentDrawings.get(document),parcel=l('택배','Parcel');
+ if(previous?.group===group&&previous.box===box&&previous.parcel===parcel)return;
+ shipmentDrawings.set(document,{group,box,parcel});
+ const row=document.getElementById('outboundShipment'),method=row.firstElementChild,waybill=row.lastElementChild;
+ const shipment=cartonShipmentInfo(group,box);
+ row.hidden=!shipment;waybill.hidden=!shipment?.tracking.length;
+ method.textContent=shipment?.method==='parcel'?parcel:shipment?l('별도 배차','Dedicated dispatch'):'';
+ const values=waybill.lastElementChild;
+ values.replaceChildren(...(shipment?.tracking??[]).map(value=>{
+  const span=document.createElement('span');span.textContent=value;return span;
+ }));
+}

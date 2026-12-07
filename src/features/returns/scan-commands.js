@@ -1,10 +1,11 @@
 import { entryOutcome, eventCode, readScanIndex } from '../../domain/reconcile.js';
 
-import { inspectScanShape } from '../../domain/scanner-input.js';
+import { inspectScanShape,isInnerBoxCommand } from '../../domain/scanner-input.js';
 
 export function createReturnsScanCommands({ current, identity, routing, effects }) {
   function register(input) {
-    if (!routing.canRegister()) return false;
+    const value = eventCode(input);
+    if (isInnerBoxCommand(value) || !routing.canRegister()) return false;
     const work = current();
     const assigned = readScanIndex(work.scans);
     const pending = work.pending ??= [];
@@ -13,7 +14,6 @@ export function createReturnsScanCommands({ current, identity, routing, effects 
       effects.notice('입력 수량을 확인하세요.', 'error');
       return false;
     }
-    const value = eventCode(input);
     const shape=inspectScanShape(value,128);
     if (shape==='empty'||shape==='invalid') {
       if(shape==='invalid')effects.scanFormat?.(true);

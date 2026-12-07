@@ -9,10 +9,11 @@ for(const workflow of ['Returns','Outbound']){
   else{await loadCartons(page,workflow);await chooseOutboundCarton(page,'OUT-1','BOX-1');}
   const field=page.locator(returns?'#barcode':'#cartonScan');
   await enterScan(field,returns?'0012345678901':'0001234567890');
-  const count=page.locator(returns?'#asnCoverageQuantity':'#cartonHeaderCount');
+  const count=page.locator(returns?'#asnCoverageQuantity':'#cartonResultsCount');
   const last=page.locator(returns?'#lastScanned':'#cartonLastItem');
   const ledger=page.locator(returns?'#beamTerminal .inspection-workbench':'#cartonInspection .inspection-workbench');
   const tools=page.locator(returns?'#currentAsnActions':'.carton-sheet-tools');
+  const recent=ledger.locator(returns?'#scanActivitySection':'#cartonHistoryPanel');
   let desktop;
   for(const theme of ['light','dark']){
    if(theme==='dark')await page.locator('#theme').click();
@@ -20,14 +21,14 @@ for(const workflow of ['Returns','Outbound']){
    await expect(count).toBeVisible();
    await expect(last).toBeVisible();
    await expect(ledger).toBeVisible();
-   const [fieldBox,lastBox,ledgerBox,toolBox,countBox]=await Promise.all([field,last,ledger,tools,count].map(x=>x.boundingBox()));
+   const [fieldBox,lastBox,ledgerBox,toolBox,countBox]=await Promise.all([field,last,recent,tools,count].map(x=>x.boundingBox()));
    expect(fieldBox.y).toBeGreaterThan(lastBox.y);
    expect(fieldBox.y+fieldBox.height).toBeGreaterThan(1070);
    await expect(field).toHaveCSS("border-radius","999px");
    await expect(ledger).toHaveCSS("color",theme==="light"?"rgb(23, 23, 23)":"rgb(245, 245, 245)");
    expect(toolBox.y).toBeLessThan(fieldBox.y);
-   expect(ledgerBox.y).toBeGreaterThan(lastBox.y);
-   expect(countBox.x+countBox.width/2).toBeCloseTo(720,0);
+   expect(ledgerBox.y).toBeGreaterThanOrEqual(lastBox.y+lastBox.height-1);
+   expect(countBox.x).toBeLessThan(toolBox.x);
    if(returns){
     const sheet=page.locator('#orderTabs .return-active-sheet');
     await expect(sheet.locator('[aria-current=true]')).toBeVisible();
@@ -125,7 +126,7 @@ test('Outbound recent status cells clear the fixed dock after ordinary scrolling
 });
 
 for(const workflow of ['Returns','Outbound']){
- test(workflow+' reserves the dock and emulated keyboard inset in the active scroll surface',async({beam:page})=>{
+ test(workflow+' moves the dock without changing the reserved document space',async({beam:page})=>{
   await page.setViewportSize({width:390,height:844});
   const returns=workflow==='Returns';
   if(returns)await returnsInspection(page);
@@ -142,7 +143,7 @@ for(const workflow of ['Returns','Outbound']){
   const dockBounds=await dock.boundingBox();
   expect(dockBounds.y+dockBounds.height).toBeCloseTo(513,0);
   const reserved=await crop.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height));
-  expect(reserved-old).toBeCloseTo(324,0);
+  expect(reserved).toBe(old);
   await scanner.blur();
   await expect.poll(()=>crop.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height))).toBe(old);
  });
@@ -209,6 +210,6 @@ for(const width of [390,1440])test('Returns header actions follow the selected A
  await expect(page.locator('#productLabelTrigger')).toBeHidden();
  await page.locator('#discrepancyClose').click();
  await page.locator('#missingDetails').click();
- await expect(page.locator('#productLabelTrigger')).toBeVisible();
+ await expect(page.locator('[data-return-label]').first()).toBeVisible();
  await page.screenshot({path:info.outputPath('returns-shortage-actions.png')});
 });

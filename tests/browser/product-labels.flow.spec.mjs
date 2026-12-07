@@ -102,7 +102,14 @@ test('label search fits a narrow dialog and prints only the displayed result wit
   await expect(sample.locator('.product-label-stock')).toHaveText('ASN 미기재');
   await search.fill('');
   await expect(print).toHaveText('6장 인쇄');
-  await search.fill('000124');
+  await dialog.locator('#productLabelClose').click();
+  await page.locator("#missingDetails").click();
+  const gloves=page.getByRole('button',{name:'Field gloves 라벨 출력',exact:true});
+  await expect(gloves.locator('svg use')).toHaveAttribute('href','#beam-glyph-barcode');
+  const name=gloves.locator('..').locator(':scope > span');
+  expect((await gloves.boundingBox()).x).toBeGreaterThanOrEqual((await name.boundingBox()).x);
+  await gloves.click();
+  await expect(dialog.locator('#productLabelCount')).toHaveText('4장 · 1개 품목');
   await expect(sample.locator('.product-label-store')).toHaveText('Fictional store');
   await expect(sample.locator('.product-label-stock')).toHaveText('ASN 가용 1 · 불용 1 · 미기재 1 · 값 없음 1');
   await dialog.screenshot({path:info.outputPath('mobile-search.png')});

@@ -44,13 +44,13 @@
  #cartonInspection .carton-console th{position:sticky;top:0;z-index:1;background:var(--console-sticky-head)}
  @media(min-width:1061px){
   html[data-theme] #cartonInspection .inspection-workbench{grid-template-columns:repeat(2,minmax(0,1fr))}
-  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results,#cartonWorkspace #cartonInspection .carton-console .carton-comparison{
+  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results:not(.inspection-results-body),#cartonWorkspace #cartonInspection .carton-console .carton-comparison:not(.inspection-results-body){
    border-inline-start:1px solid var(--term-rule)!important;
   }
  }
  @media(max-width:1060px){
   #cartonWorkspace #cartonInspection .carton-console{grid-template-columns:minmax(0,1fr)}
-  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results,#cartonWorkspace #cartonInspection .carton-console .carton-comparison{
+  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results:not(.inspection-results-body),#cartonWorkspace #cartonInspection .carton-console .carton-comparison:not(.inspection-results-body){
    border-top:1px solid var(--term-rule)!important;
   }
  }
@@ -79,4 +79,13 @@
  html[data-theme] #returnIntakeHistory.inspection-glass-ledger{
   background:var(--term-bg,var(--beam-float-solid))!important;backdrop-filter:none;-webkit-backdrop-filter:none;
  }
+}
+
+/* A staged intake uses the same input and action surfaces. */
+@media screen and (forced-colors:none){
+ html[data-theme] .inspection-inline-scan>input{
+  border:0!important;border-radius:var(--beam-radius-pill);
+  background:var(--scan-well);color:var(--scan-text);padding-inline:16px;
+ }
+ html[data-theme] .inspection-inline-scan>button{border-radius:var(--beam-radius-pill);white-space:nowrap}
 }

@@ -1,8 +1,56 @@
-/* Both inspection ledgers use the progress-marker warning for the recorded excess row. */
+/* Ledger highlights belong to the row and persist across pointer states. */
 @layer beam-console {
  @media screen and (forced-colors:none) {
-  :is(#scanActivitySection,#cartonHistory) .compact-activity tr:has(>[data-cell-state=excess])>td{background:var(--inspection-input-error-fill)!important;color:white!important;box-shadow:none!important}
-  :is(#scanActivitySection,#cartonHistory) .compact-activity tr:has(>[data-cell-state=excess]) :is(.secondary-code,small,.status-symbol,.excess-move-trigger){color:inherit!important}
+  .inspection-ledger-deck :is(.inspection-recent-ledger,.comparison-ledger) tbody tr:hover>td{
+   background:var(--ledger-row-signal,var(--term-select))!important;box-shadow:none!important;
+  }
+  .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state=excess]){
+   --ledger-row-signal:var(--return-overage-bg,var(--inspection-input-error-fill));--ledger-row-ink:var(--return-overage-ink,white);
+  }
+  .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state=unknown],>[data-cell-state=review]){
+   --ledger-row-signal:var(--warning-bg);--ledger-row-ink:var(--warning-ink);--ledger-warning-symbol-fill:transparent;
+  }
+  #activityHistory tr:has(>[data-cell-state=excess]){
+   --ledger-row-signal:var(--return-overage-bg);--ledger-row-ink:var(--return-overage-ink);
+  }
+  .inspection-ledger-deck .inspection-recent-ledger tr[data-store-unregistered],
+  #activityHistory tr[data-store-unregistered]{
+   --ledger-row-signal:var(--return-variance-bg);--ledger-row-ink:var(--return-variance-ink);
+  }
+  .inspection-ledger-deck .inspection-recent-ledger tr[data-mix-candidate]:has(>[data-cell-state=excess]){
+   --ledger-row-signal:var(--lemon-alert);--ledger-row-ink:var(--alert-ink);
+  }
+  #activityHistory tr:is([data-store-unregistered],:has(>[data-cell-state=excess]))>:is(td,th){
+   background:var(--ledger-row-signal);color:var(--ledger-row-ink);
+  }
+  .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review]))>td{
+   background:var(--ledger-row-signal)!important;color:var(--ledger-row-ink)!important;box-shadow:none!important;
+  }
+  .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])) :is(.secondary-code,small,.status-symbol,.excess-move-trigger){
+   color:inherit!important
+  }
+  .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])) :is(.status-symbol,.excess-move-trigger){
+   background:none;box-shadow:none;
+  }
+  @media(max-width:760px){
+   .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])),
+   .inspection-ledger-deck .inspection-recent-ledger tr[data-store-unregistered]{
+    background:var(--ledger-row-signal);color:var(--ledger-row-ink);border-radius:7px;
+   }
+   .inspection-ledger-deck .inspection-recent-ledger tr:is([data-store-unregistered],:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])))>td{
+    background:transparent!important;
+   }
+  }
+ }
+}
+
+@media screen{
+ :is(#scanActivitySection,#activityHistory) .activity-sheet tr[data-store-unregistered] .sheet-status{
+  text-align:center;vertical-align:middle;
+ }
+ :is(#scanActivitySection,#activityHistory) .activity-sheet tr[data-store-unregistered] .sheet-status>.status-symbol{
+  display:inline-grid;place-items:center;box-sizing:border-box;vertical-align:middle;
+  inline-size:24px;block-size:24px;padding:0;background:transparent;color:inherit;font:760 18px/1 var(--font-ui);
  }
 }
 
@@ -24,7 +72,6 @@
  .inspection-ledger-table{table-layout:fixed;width:100%;font:500 12px/1.35 var(--font-terminal);color:var(--term-ink)}
  .inspection-ledger-table :is(th,td){padding:5px 6px;background:transparent;border-block-end:1px solid var(--term-rule);overflow-wrap:anywhere;white-space:normal}
  .inspection-ledger-table th{position:sticky;top:0;background:var(--console-sticky-head);color:var(--term-dim);font-weight:650}
- .inspection-ledger-table tr:hover td{background:var(--term-select)}
  @media(max-width:1060px){
   html[data-theme] .inspection-console .inspection-workbench:has(>.inspection-ledger-panel){grid-template-columns:minmax(0,1fr)}
   .inspection-ledger-panel+.inspection-ledger-panel{border-inline-start:0;border-block-start:1px solid var(--term-rule)}
@@ -34,12 +81,19 @@
 /* Quiet disclosure in the existing inspection ledger headers. */
 @media screen{
  .inspection-ledger-deck :is(#scanActivityTitle,#results>summary)::before{content:none}
- html[data-theme] .inspection-console .inspection-ledger-deck>details>summary::after{
-  content:'';display:block;box-sizing:border-box;width:7px;height:7px;flex:none;margin-inline:auto 5px;
-  border:solid currentColor;border-width:0 1.5px 1.5px 0;opacity:.7;transform:rotate(45deg)
+ .inspection-ledger-deck>details>summary:has(>.inspection-recent-chevron)::after{content:none!important}
+ .inspection-recent-chevron{
+  flex:none;margin-inline-start:auto;align-self:center;inline-size:18px;block-size:18px;color:currentColor;
  }
- html[data-theme] .inspection-console .inspection-ledger-deck>details[open]>summary::after{transform:rotate(225deg)}
+ .inspection-ledger-deck>details[open]>summary>.inspection-recent-chevron{transform:rotate(180deg)}
  .inspection-ledger-deck #activityMinimize[aria-expanded=true] svg{transform:rotate(180deg)}
  .inspection-ledger-deck #recentActivityBar:not(:has(#unassignedActivity:not([hidden]))){display:none}
  .inspection-ledger-deck #results .tablebar{justify-content:flex-end}
 }
+
+/* Keep optional controls in the same header band instead of adding a toolbar row. */
+@layer beam-console{@media screen{
+ .inspection-ledger-deck>.inspection-glass-ledger{position:relative}
+ .inspection-recent-ledger :is(.primary-code,.secondary-code,.sheet-time span,.sheet-time small){display:block}
+ .inspection-recent-ledger .sheet-name .product-name-inline{overflow-wrap:anywhere}
+}}

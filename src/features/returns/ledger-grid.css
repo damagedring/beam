@@ -101,20 +101,13 @@
  :is(#scanReadout #lastScannedPicking,#physicalActive #physicalLastPicking){display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;max-height:144px;overflow:auto;margin:0;padding:0;border:0}
  :is(#scanReadout #lastScannedPicking,#physicalActive #physicalLastPicking) .picking-zone-group{display:grid;justify-content:stretch;justify-items:start;gap:4px;flex:none;margin:0;padding:9px 10px;border-radius:5px;text-align:left;background:var(--surface-panel);border:1px solid var(--line);color:var(--ink)}
  :is(#scanReadout #lastScannedPicking,#physicalActive #physicalLastPicking) .picking-note{flex:none;margin:0}
- #overviewStatus{--asn-nav-size:52px;grid-template-columns:var(--asn-nav-size) minmax(0,1fr) var(--asn-nav-size)}
- #overviewStatus>.overview-arrow{width:var(--asn-nav-size);height:var(--asn-nav-size);min-width:var(--asn-nav-size);min-height:var(--asn-nav-size);justify-self:center;transform:none}
- #overviewStatus>.overview-arrow svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:27px;height:27px;flex:none}
- #overviewStatus>.overview-arrow:not(:disabled){background:var(--surface-raised)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:7px}
- #overviewStatus>.overview-arrow:hover:not(:disabled){border-color:currentColor!important}
- #overviewStatus>.overview-arrow:disabled{opacity:.3}
+ #overviewStatus{grid-template-columns:minmax(0,1fr)}
  #overviewStatus #asnPosition{justify-self:end;white-space:nowrap;align-self:center}
  @media(max-width:1200px){
   #overviewStatus #scanReadout{grid-column:1 / -1;grid-row:2}
   #overviewStatus #asnPosition{grid-column:2;grid-row:3}
  }
  @media(max-width:640px){
-  #overviewStatus{--asn-nav-size:44px}
-  #overviewStatus>.overview-arrow svg{width:24px;height:24px}
   #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:minmax(0,1fr)}
   #overviewStatus #scanReadout #overviewPutaway{border-left:0!important}
   #scanform{gap:6px}
@@ -144,7 +137,7 @@
  #scanActivitySection .compact-activity .sheet-qty b{font:inherit}
  #scanActivitySection .compact-activity .sheet-qty small{display:inline;margin-left:.3em;color:var(--tui-dim)}
  #scanActivitySection .compact-activity td.sheet-status{text-align:left;position:static}
- #scanActivitySection .compact-activity .status-symbol{display:inline-grid;place-items:center;padding:3px 5px;min-width:22px;border-radius:2px;font:600 11px/1.4 var(--font-ui);background:var(--warning-bg);color:var(--warning-ink)}
+ #scanActivitySection .compact-activity .status-symbol{display:inline-grid;place-items:center;padding:3px 5px;min-width:22px;border-radius:2px;font:600 11px/1.4 var(--font-ui);background:var(--ledger-warning-symbol-fill,var(--warning-bg));color:var(--warning-ink)}
  #scanActivitySection .compact-activity [data-cell-state="complete"] .status-symbol{background:var(--complete-bg);color:var(--complete-ink)}
  #scanActivitySection .compact-activity [data-cell-state="excess"] .status-symbol{background:var(--shortage-bg);color:var(--shortage-ink)}
  #scanActivitySection .compact-activity [data-cell-state="waiting"] .status-symbol{background:var(--tui-head);color:var(--tui-dim)}
@@ -184,9 +177,9 @@
  :root .activity-sheet .sheet-status:is([data-cell-state="progress"],[data-cell-state="review"],[data-cell-state="hold"]){background:var(--warning-bg)!important;color:var(--warning-ink)!important}
  :root .activity-sheet .sheet-status[data-cell-state="excess"]{background:var(--excess-bg)!important;color:var(--excess-ink)!important}
  #scanActivitySection .compact-activity [data-cell-state="excess"] .status-symbol{background:var(--excess-bg);color:var(--excess-ink)}
- :root .activity-sheet tr[data-status="예정 외"] .sheet-status,
- :root #scanActivitySection .compact-activity tr[data-status="예정 외"] .status-symbol{
-  background:var(--warning-bg)!important;color:var(--warning-ink)!important;
+ :root .activity-sheet tr[data-status="예정 외"]:not([data-store-unregistered]) .sheet-status,
+ :root #scanActivitySection .compact-activity tr[data-status="예정 외"]:not([data-store-unregistered]) .status-symbol{
+  background:var(--ledger-warning-symbol-fill,var(--warning-bg))!important;color:var(--warning-ink)!important;
  }
  #lastScannedBar[data-phase="progress"]{accent-color:var(--lemon-edge)}
  #lastScannedBar[data-phase="progress"]::-webkit-progress-value{background:var(--lemon-edge)}
@@ -233,7 +226,14 @@
  }
 }
 @media screen {
+ :is(#sheetWorkspace,#activityDialog,#discrepancyPopover,#returnProgressNote){
+  --return-variance-bg:var(--status-neutral-bg);--return-variance-ink:var(--status-neutral-ink);
+  --return-overage-bg:var(--excess-bg);--return-overage-ink:var(--excess-ink);
+ }
  #sheetWorkspace .return-waybill-row .count-exceptions :is(#missingDetails:has(#missing:not(.quiet)),#outsideDetails:has(#unregistered:not(.quiet))){background:var(--warning-bg)!important;color:var(--warning-ink)!important}
+ #sheetWorkspace .return-waybill-row .count-exceptions #outsideDetails[data-store-unregistered]:has(#unregistered:not(.quiet)){
+  background:var(--return-variance-bg)!important;color:var(--return-variance-ink)!important;
+ }
  #sheetWorkspace .return-waybill-row .count-exceptions #excessDetails:has(#excess:not(.quiet)){background:var(--excess-bg)!important;color:var(--excess-ink)!important}
  #sheetWorkspace .return-waybill-row .count-exceptions button :is(b,.metric-unit){color:inherit!important}
  #sheetWorkspace #overviewStatus{border:0!important;background:var(--beam-canvas)!important;box-shadow:none!important;border-radius:0!important}
@@ -251,7 +251,7 @@
  #sheetWorkspace .inspection-workbench :is(#scanActivitySection .scan-activity-head,#results>summary){width:100%!important}
  #sheetWorkspace .inspection-workbench #scanActivityTitle{color:inherit}
  #sheetWorkspace .inspection-workbench :is(#scanActivityTitle,#results>summary)::before{font-family:var(--font-terminal);font-size:11px;opacity:.72}
- #sheetWorkspace .inspection-workbench :is(.activity-sheet,#results table) tbody tr:nth-child(odd)>td{background:var(--beam-row)!important}
+ #sheetWorkspace .inspection-workbench .activity-sheet tbody tr:nth-child(odd)>td{background:var(--beam-row)!important}
  #sheetWorkspace .inspection-workbench :is(.activity-sheet,#results table) tbody tr>td{border-bottom-color:transparent!important}
  #sheetWorkspace .inspection-workbench :is(.activity-sheet,#results table) tbody tr:hover>td{background:var(--beam-face)!important;box-shadow:none!important}
  #sheetWorkspace .inspection-workbench #rows td:nth-child(3),#sheetWorkspace .inspection-workbench .sheet-product{font-family:var(--font-ui)}
@@ -269,11 +269,11 @@
 @media screen and (forced-colors:none){
  html[data-theme] #lastScannedBar::-webkit-progress-value{background:var(--beam-selection)!important}
  html[data-theme] #lastScannedBar::-moz-progress-bar{background:var(--beam-selection)!important}
- html[data-theme] :is(#scanActivitySection .compact-activity,.activity-sheet) tr[data-status="예정 외"] :is(.status-symbol,.sheet-status){
-  background:var(--lemon-alert)!important;color:var(--alert-ink)!important;
+ html[data-theme] :is(#scanActivitySection .compact-activity,.activity-sheet) tr[data-status="예정 외"]:not([data-store-unregistered]) :is(.status-symbol,.sheet-status){
+  background:var(--ledger-warning-symbol-fill,var(--lemon-alert))!important;color:var(--alert-ink)!important;
  }
  html[data-theme] #sheetWorkspace .inspection-action-row #outsideDetails:has(#unregistered:not(.quiet)){
-  background:var(--lemon-alert)!important;color:var(--alert-ink)!important;
+  background:var(--ledger-warning-symbol-fill,var(--lemon-alert))!important;color:var(--alert-ink)!important;
  }
  html[data-theme] #sheetWorkspace .return-waybill-row .count-exceptions
  :is(#missingDetails:has(#missing:not(.quiet)),#excessDetails:has(#excess:not(.quiet)),#outsideDetails:has(#unregistered:not(.quiet)))

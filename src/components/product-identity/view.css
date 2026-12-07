@@ -24,9 +24,29 @@
 }
 @media screen and (forced-colors:none){
  .inspection-console .scan-folder .scan-brand-badge:not([hidden]){
-  background:white!important;color:rgb(23 23 23)!important;padding:2px 6px;
+  background:white!important;color:rgb(23 23 23)!important;padding:2px 6px;text-transform:none;letter-spacing:0;
  }
  html[data-theme=dark] .inspection-console .scan-folder .scan-brand-badge:not([hidden]){
   background:rgb(17 17 17)!important;color:white!important;
  }
+}
+
+/* Brand remains the darkest badge; identifiers share its square silhouette. */
+@media screen{
+ .inspection-product-code,.scan-folder :is(.scan-folder-sku,.scan-folder-barcode):not(:empty){
+  display:inline-block;max-inline-size:100%;padding:2px 5px;border-radius:0;
+  box-sizing:border-box;background:var(--inspection-code-fill,color-mix(in srgb,currentColor 10%,transparent));
+  color:var(--inspection-code-ink,inherit);font:640 10px/1.3 var(--font-ui);
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+ }
+}
+@media screen and (forced-colors:active){
+ .inspection-product-code,.scan-folder :is(.scan-folder-sku,.scan-folder-barcode):not(:empty){border:1px solid CanvasText}
+}
+
+@media screen and (max-width:760px){
+ .scan-folder .scan-brand-badge:not([hidden]){
+  grid-area:1/1;justify-self:start;min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+ }
+ .scan-folder:not(:has(.scan-brand-badge:not([hidden]))) :is(.last-scanned-codes,.carton-last-code){grid-column:1/-1!important}
 }

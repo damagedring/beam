@@ -36,7 +36,7 @@ test('a durable Finish never reopens the exact checkpoint left by interrupted cl
 
   await page.reload();
   await openCartons(page, 'Outbound');
-  await expect(page.locator('#outboundDrafts')).toBeHidden();
+  await expect(page.locator('#outboundDrafts')).toHaveCount(0);
   await expect.poll(() => draftExists(page)).toBe(false);
 });
 
@@ -51,9 +51,8 @@ test('a second tab keeps the edited FULL draft when an older quantity is complet
   await second.clock.setFixedTime(new Date('2026-04-20T02:30:00Z'));
   await second.goto(first.url());
   await openCaseFixture(second);
-  const drafts = second.locator('#outboundDrafts');
-  await drafts.locator('summary').click();
-  await drafts.getByRole('button', {name: 'TRY-02'}).click();
+  await expect(second.locator('#outboundDrafts')).toHaveCount(0);
+  await chooseOutboundCarton(second, 'CL-OB-DEMO-TRY', 'TRY-02');
   const history = second.locator('#cartonHistory');
   await history.getByRole('button', {name: /박스당 수량 수정/}).click();
   const units = history.getByRole('textbox', {name: '박스당 수량'});

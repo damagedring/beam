@@ -2,7 +2,8 @@ import { expect } from '@playwright/test';
 import { chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 const red='rgb(185, 18, 32)';
-for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the recent input rows that exceeded quantity',async({beam:page})=>{
+const coral=(page,token)=>page.evaluate(name=>{const el=document.createElement('span');el.style.color='var('+name+')';document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;},token);
+for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the recent input rows that exceeded quantity',async({beam:page},info)=>{
  const returns=workflow==='Returns';
  await page.setViewportSize({width:1152,height:860});
  if(returns)await returnsInspection(page,{singleOrder:true});
@@ -18,28 +19,73 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
  await enterScan(scan,code);
  await expect(excess).toHaveCount(1);
  if(returns){
+  const notice=page.locator('#beamNoticeStrip');
+  await expect(notice).toHaveAttribute('data-tone','overage');
+  await expect(notice.locator('.beam-notice-face:not(.beam-notice-next)')).toHaveCSS('background-color',await coral(page,'--coral-fill'));
   await expect(page.locator('.return-active-sheet .return-scope-progress #returnProgressMarkers button')).toBeVisible();
   await expect(page.locator('#inspectionOrderSurface #returnProgressMarkers')).toHaveCount(0);
+ }else{
+  await expect(page.locator('#cartonScopeCapsule #cartonProgressMarkers button')).toBeVisible();
+  await expect(page.locator('#cartonProgressTrack button')).toHaveCount(0);
+  await marker.click();
+  await expect(detail).toBeVisible();
+  await expect(page.locator('#outboundScopePopover')).toBeHidden();
+  await marker.press('Escape');
  }
+ await enterScan(scan,code);
+ const result=page.locator((returns?'#rows':'#cartonRows')+' tr[data-results-delta=over]');
+ await expect(result.locator('.results-delta')).toHaveText('+2');
+ await expect(result.locator(returns?'.comparison-status':'.carton-row-status')).toBeVisible();
+ await expect(result.locator(returns?'.comparison-status':'.carton-row-status')).toHaveText('초과');
+ await page.locator(returns?'#undo':'#cartonUndo').click();
+ await expect(excess).toHaveCount(1);
+ const beforeBoxCommand=await ledger.locator('.sheet-row').count();
+ for(const marker of ['[',']'])await enterScan(scan,marker);
+ await expect(scan).toHaveValue('');
+ await expect(ledger.locator('.sheet-row')).toHaveCount(beforeBoxCommand);
  await enterScan(scan,'OUTSIDE-42');
  for(const theme of ['light','dark']){
   if(theme==='dark')await page.locator('#theme').click();
   await expect(excess).toHaveCount(1);
-  await expect(marker.locator('svg')).toHaveCSS('color',red);
+  const fill=returns?await coral(page,'--coral-fill'):red;
+  const ink=returns?await coral(page,'--coral-ink'):'rgb(255, 255, 255)';
+  await expect(marker.locator('svg')).toHaveCSS('color',returns?ink:red);
   await expect(marker.locator('svg')).toHaveCSS('width','22px');
   await expect(marker.locator('svg')).toHaveCSS('height','22px');
-  expect(await excess.locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor))).toEqual(Array(5).fill(red));
+  expect(await excess.locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor))).toEqual(Array(5).fill(fill));
   const cell=excess.locator('td.sheet-status');
-  await expect(cell).toHaveCSS('color','rgb(255, 255, 255)');
+  await expect(cell).toHaveCSS('color',ink);
   const [box,icon]=await Promise.all([cell.boundingBox(),cell.locator('svg').boundingBox()]);
   expect(Math.abs(box.x+box.width/2-icon.x-icon.width/2)).toBeLessThan(2);
   expect(Math.abs(box.y+box.height/2-icon.y-icon.height/2)).toBeLessThan(2);
   await expect(normal.first().locator('td').first()).not.toHaveCSS('background-color',red);
-  await expect(ledger.locator('[data-cell-state=unknown]')).not.toHaveCSS('background-color',red);
+  await normal.first().locator('td:visible').first().hover();
+  const hovered=await normal.first().locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor));
+  expect(new Set(hovered).size).toBe(1);
+  await expect(normal.first().locator('.status-symbol')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await excess.first().locator('td:visible').first().hover();
+  expect(await excess.first().locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor))).toEqual(Array(5).fill(fill));
+  const warning=ledger.locator('tr:has([data-cell-state=unknown])'),cells=warning.locator('td:visible');
+  const paints=()=>cells.evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).backgroundColor));
+  const idle=await paints();
+  expect(new Set(idle).size).toBe(1);
+  if(returns)expect(idle[0]).toBe(theme==='light'?'rgb(232, 232, 232)':'rgb(48, 48, 48)');else expect(idle[0]).not.toBe(red);
+  await cells.first().hover();
+  expect(await paints()).toEqual(idle);
+  await expect(warning.locator('.status-symbol')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  if(returns){
+   await expect(result.locator('.results-delta')).toHaveCSS('background-color',fill);
+   await page.screenshot({path:info.outputPath('returns-overage-'+theme+'.png')});
+  }
  }
  await marker.focus();
  await expect(detail).toBeVisible();
  await expect(detail).toContainText('초과 +1 EA');
+ expect(await detail.evaluate(el=>el.matches(':popover-open'))).toBe(true);
+ expect(await detail.evaluate(el=>getComputedStyle(el,'::backdrop').backdropFilter)).toBe('blur(8px)');
+ await expect(detail.locator('.overage-product-name')).toHaveText('Field jacket');
+ await expect(detail.locator('.overage-product-name')).toHaveCSS('font-size','14px');
+ await expect(detail.locator('.overage-product-code')).toHaveText(returns?'SKU-A':'SKU-1');
  await marker.press('Escape');
  await expect(detail).toBeHidden();
  for(let i=0;i<2;i++)await page.locator(returns?'#undo':'#cartonUndo').click();

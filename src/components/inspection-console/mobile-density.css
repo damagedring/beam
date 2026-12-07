@@ -1,0 +1,186 @@
+.inspection-ledger-guide,.exception-short{display:none}
+#returnBarcodeTouchSlot{display:contents}
+/* Mobile workbench: compact identity, preserved scan card, one dense ledger at a time. */
+@media screen and (max-width:760px){
+ html[data-theme] .inspection-party-head{
+  margin-block:3px 8px;margin-inline:clamp(10px,3vw,16px);
+ }
+ html[data-theme] .inspection-party-head .inspection-party-pair{gap:3px 5px}
+ html[data-theme] .inspection-party-head :is(#beamWorkName,#cartonInspectionTitle,#physicalStoreName){
+  font:780 clamp(17px,4.6vw,22px)/1.14 var(--font-ui);letter-spacing:var(--inspection-display-tracking);
+ }
+ .inspection-party-head .return-waybill-row{margin-block-start:2px;gap:3px 7px}
+ html[data-theme] .inspection-party-head .return-waybill-row :is(#overviewTracking,.inspection-waybill){gap:5px;font-size:11px}
+ html[data-theme] .inspection-party-head :is(.inspection-waybill-values,#outboundShipment .inspection-waybill-values){font-size:12px}
+ html[data-theme] .inspection-party-head #returnSheetRail #orderTabs{padding-block:0}
+ /* Keep the active scope on the party row when there is room. Only its identifier can ellipsize. */
+ html[data-theme] #sheetWorkspace>.inspection-party-head{margin-inline:0}
+ html[data-theme] #sheetWorkspace>.inspection-party-head .inspection-party-pair{column-gap:4px}
+ html[data-theme] #sheetWorkspace>.inspection-party-head #beamWorkName{max-inline-size:min(42vw,11rem)}
+ html[data-theme] #sheetWorkspace>.inspection-party-head #returnSheetRail{
+  flex:1 1 144px;max-inline-size:100%;margin:0;justify-content:flex-end;
+ }
+ html[data-theme] #sheetWorkspace>.inspection-party-head #orderTabs{flex:0 1 auto;max-inline-size:100%}
+ html[data-theme] #sheetWorkspace>.inspection-party-head :is(.return-active-sheet,.return-scope-progress){flex:0 1 auto;min-inline-size:0}
+ html[data-theme] body #sheetWorkspace>.inspection-party-head #activeOrderInfo{
+  flex:1 1 auto;gap:4px;padding-inline:8px;max-inline-size:100%;min-inline-size:62px;font-size:11px;
+ }
+ #sheetWorkspace>.inspection-party-head #activeOrderInfo :is(.sheet-progress-percent,.scope-info-glyph){flex:none}
+ #sheetWorkspace>.inspection-party-head #activeOrderInfo .scope-info-glyph{width:14px;height:14px;margin:0}
+ #sheetWorkspace>.inspection-party-head #returnProgressMarkers{padding-inline-end:4px}
+ html[data-theme] #sheetWorkspace>.inspection-party-head #orderCoverage:has(#returnProgressMarkers:not([hidden])){
+  flex:0 0 auto;inline-size:auto;
+ }
+ html[data-theme] #sheetWorkspace>.inspection-party-head .exception-short{display:inline}
+ #sheetWorkspace>.inspection-party-head :is(.exception-label,.metric-unit){
+  position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);
+ }
+ #sheetWorkspace>.inspection-party-head .sheet-scope-note:empty{display:none}
+ html[data-theme] #sheetWorkspace>.inspection-party-head #returnSheetTools{padding-inline:0}
+
+ html[data-theme] #cartonWorkspace[data-stage=inspection]>.carton-sheet-head #cartonCurrent{font-size:12px}
+ .inspection-party-head .return-waybill-row .count-exceptions{gap:3px}
+ html[data-theme] .inspection-party-head .return-waybill-row .count-exceptions .metric{
+  gap:3px;padding:3px 7px;font-size:10px;
+ }
+ .inspection-party-head .return-waybill-row .count-exceptions .metric span{font-size:inherit}
+ /* The painted surface is shorter than the hit area; match the two rounded capsule heights. */
+ .inspection-party-head :is(.return-scope-progress,.inspection-scope-capsule){
+  position:relative;isolation:isolate;background:none;
+ }
+ .inspection-party-head :is(.return-scope-progress,.inspection-scope-capsule)::before{
+  content:"";position:absolute;z-index:-1;inset:7px 0;border-radius:var(--beam-radius-pill);pointer-events:none;
+  background:linear-gradient(90deg,var(--scope-progress) var(--scope-fill),var(--scope-idle) var(--scope-fill));
+ }
+ html[data-theme] #sheetWorkspace>.inspection-party-head .return-waybill-row{column-gap:3px}
+ html[data-theme] #sheetWorkspace>.inspection-party-head #returnExceptionStack{margin-inline-start:auto}
+ @layer beam-console{
+  html[data-theme] #sheetWorkspace>.inspection-party-head :is(#receiptToggle,#receiptBarcode){
+   background:none!important;box-shadow:none;padding:0;backdrop-filter:none;
+  }
+  html[data-theme] #sheetWorkspace>.inspection-party-head :is(#receiptToggle,#receiptBarcode)::before,
+  html[data-theme] #sheetWorkspace>.inspection-party-head :is(#receiptToggle,#receiptBarcode)::after{content:none}
+  html[data-theme] #sheetWorkspace>.inspection-party-head .count-exceptions .metric{
+   --mobile-metric-fill:color-mix(in srgb,var(--beam-type) 8%,var(--beam-paper));
+   position:relative;isolation:isolate;min-block-size:38px;padding:3px 5px;
+   background:none!important;box-shadow:none;
+  }
+  html[data-theme] #sheetWorkspace>.inspection-party-head .count-exceptions :is(#missingDetails:has(#missing:not(.quiet)),#outsideDetails:has(#unregistered:not(.quiet))){
+   --mobile-metric-fill:var(--warning-bg);
+  }
+  html[data-theme] #sheetWorkspace>.inspection-party-head .count-exceptions #outsideDetails[data-store-unregistered]{--mobile-metric-fill:var(--return-variance-bg)}
+  html[data-theme] #sheetWorkspace>.inspection-party-head .count-exceptions #excessDetails:has(#excess:not(.quiet)){--mobile-metric-fill:var(--excess-bg)}
+  html[data-theme] #sheetWorkspace>.inspection-party-head .count-exceptions .metric::before{
+   content:"";position:absolute;z-index:-1;display:block;inset:8px 0;min-height:0;pointer-events:none;
+   border:0;border-radius:var(--beam-radius-pill);background:var(--mobile-metric-fill);transform:none;
+  }
+  html[data-theme] #sheetWorkspace>.inspection-party-head .count-exceptions .metric::after{content:none}
+ }
+ html[data-theme] #sheetWorkspace>.inspection-party-head :is(#receiptToggle,#receiptBarcode) svg{width:15px;height:15px}
+ html[data-theme] #sheetWorkspace>.inspection-party-head #receiptBarcode{width:30px;min-width:30px;height:42px;min-height:42px}
+ @media(forced-colors:active){
+  .inspection-party-head :is(.return-scope-progress,.inspection-scope-capsule)::before{background:Canvas}
+ }
+
+ .inspection-console{--scan-folder-inset:13px;--scan-folder-shoulder:25px}
+ html[data-theme] :is(.inspection-console,#asnProgress) .scan-folder:not([hidden]){
+  display:grid;grid-template-columns:fit-content(42%) minmax(0,1fr);align-items:center;column-gap:4px;inline-size:100%;
+ }
+ html[data-theme] .inspection-console .scan-folder[hidden]{display:none}
+ html[data-theme] .inspection-console .scan-folder .last-scanned-heading,
+ html[data-theme] #beamTerminal #lastScanned :is(.last-scanned-item-layout,.last-scanned-item-copy,.last-scanned-product-line){display:contents}
+ html[data-theme] .inspection-console .scan-folder :is(.last-scanned-codes,.carton-last-code){grid-area:1/2;min-inline-size:0;gap:3px;margin:5px 0 0}
+ html[data-theme] .inspection-console .scan-folder .scan-product-identity{
+  grid-area:2/1/3/-1;min-block-size:36px;padding-block:4px 6px;
+ }
+ html[data-theme] .inspection-console .scan-folder :is(#lastScannedName,#physicalLastProduct,#cartonLast){font-size:clamp(17px,4.6vw,21px)}
+ html[data-theme] .inspection-console .scan-folder :is(.last-scanned-progress-group,.physical-last-quantity,.last-scanned-warning-band):not([hidden]){
+  grid-column:1/-1;min-block-size:41px;margin-block-start:0;padding-block:5px;
+ }
+ /* Place three long metadata values on two lines rather than clipping at narrow widths. */
+ @media(max-width:360px){
+  html[data-theme] :is(.inspection-console,#asnProgress) .scan-folder:not([hidden]){grid-template-columns:minmax(0,1fr)}
+  html[data-theme] .inspection-console .scan-folder :is(.last-scanned-codes,.carton-last-code){
+   grid-area:2/1;align-self:start;margin-block:3px 0;
+  }
+  html[data-theme] .inspection-console .scan-folder .scan-product-identity{grid-area:3/1}
+ }
+ html[data-theme] #physicalActive .physical-last-context{margin-block:3px}
+ html[data-theme] #cartonInspection .carton-overview:not(:has(.beam-camera-window:not([hidden]))){padding-block:3px}
+ html[data-theme] .inspection-results-tabs:not([hidden]){margin-block:5px 2px}
+ html[data-theme] .inspection-results-tabs button[aria-pressed=false]{background:transparent;color:var(--results-muted)}
+ html[data-theme] .inspection-results-tabs button[aria-pressed=true]{background:var(--results-ink)!important;color:var(--beam-canvas)!important}
+ html[data-theme] .inspection-results-tabs button[aria-pressed=false]{box-shadow:none!important}
+ html[data-theme] :is(#sheetWorkspace,#cartonWorkspace,#physicalActive) .inspection-ledger-deck .inspection-glass-ledger{
+  --ledger-heading-height:44px;--results-filter-width:78px;--inspection-heading-inset:10px;
+ }
+ html[data-theme] .inspection-ledger-deck .inspection-results-title{font-size:17px}
+ html[data-theme] .inspection-ledger-deck .inspection-results-card .inspection-results-actions{
+  height:auto;min-block-size:var(--touch-target-size);padding:4px 8px;gap:4px;background:var(--beam-paper);
+ }
+ .inspection-results-actions .inspection-results-progress{font-size:11px}
+ html[data-theme] .inspection-results-actions :is(#currentAsnActions,.carton-sheet-tools,.inspection-sheet-actions){
+  order:-1;margin:0;gap:3px;max-inline-size:min(100%,15rem);
+ }
+ html[data-theme] .inspection-results-actions .inspection-results-progress{text-align:end}
+ html[data-theme] .inspection-ledger-deck .inspection-results-card .inspection-results-scroll{
+  max-block-size:clamp(110px,calc(100dvh - 500px),350px);
+ }
+ .inspection-ledger-deck .inspection-results-body>summary small{display:none}
+ .inspection-ledger-deck :is(.inspection-recent-ledger,.inspection-results-scroll){--ledger-cell-padding:0 2px}
+ .inspection-ledger-deck .inspection-product-identity{gap:3px}
+ .inspection-ledger-guide{
+  display:block;margin:0 8px;padding:2px 0 3px;text-align:end;color:var(--results-muted);font:550 10px/1.25 var(--font-ui);
+ }
+ .inspection-ledger-deck .inspection-product-meta{gap:2px 3px}
+ html[data-theme] .inspection-ledger-deck .product-name-inline{font:660 13px/1.18 var(--font-ui);overflow-wrap:anywhere}
+ .inspection-ledger-deck .inspection-product-meta :is(.product-brand-inline,.inspection-product-code){
+  max-inline-size:100%;font-size:10px;line-height:1.16;
+ }
+ html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tbody tr.sheet-row{
+  grid-template-columns:minmax(0,1fr) minmax(44px,max-content) minmax(22px,max-content);
+  grid-template-rows:auto auto;column-gap:5px;row-gap:0;padding:4px 7px;min-block-size:43px;
+ }
+ html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tbody .sheet-row>td{padding:0 2px!important}
+ html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tbody .sheet-row:has(.inspection-product-identity)>td:first-child{display:none}
+ .inspection-recent-ledger .sheet-row .sheet-name{grid-area:1/1/3/2}
+ .inspection-recent-ledger .sheet-row .sheet-status{grid-area:1/3/3/4}
+ html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity .sheet-row .sheet-qty{
+  grid-area:1/2;align-self:end;text-align:end;line-height:1.15;
+ }
+ html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity .sheet-row .sheet-time{
+  position:static;width:auto;height:auto;overflow:visible;clip-path:none;grid-area:2/2;align-self:start;text-align:end;font-size:10px;
+ }
+ html[data-theme] .inspection-ledger-deck #scanActivitySection .compact-activity .sheet-qty small{display:inline;margin-inline-start:.3em}
+ .inspection-recent-ledger .sheet-time time{font:500 10px/1.15 var(--font-ui);font-variant-numeric:tabular-nums}
+ .inspection-recent-ledger .sheet-time time>small{
+  position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:hidden;
+ }
+ html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tbody tr:has(.inspection-product-identity){
+  grid-template-columns:minmax(0,1fr) minmax(18px,max-content) minmax(16px,max-content) minmax(22px,max-content);
+  align-items:center;column-gap:4px;padding:4px 7px;min-block-size:43px;
+ }
+ html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(2){grid-area:1/1/3/2}
+ html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(3){grid-area:1/3}
+ html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(4){grid-area:1/2}
+ html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(5){grid-area:1/4;text-align:end}
+ html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(6){
+  grid-area:2/2/3/5;text-align:end;font-size:10px;
+ }
+ html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:is(:nth-child(3),:nth-child(4),:nth-child(5))::before{display:none}
+ .inspection-ledger-deck .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(4)::after{content:" /";color:var(--term-dim)}
+ html[data-theme] .inspection-ledger-deck .comparison-ledger tr[data-results-delta=over]{background:var(--excess-bg);border-radius:7px}
+ html[data-theme] #physicalActive .physical-row{padding-block:4px;gap:2px 5px}
+ html[data-theme] #physicalActive .physical-row details>summary{min-block-size:var(--touch-target-size)}
+ #returnIntakeLog details{margin-block:0;padding-block:0}
+ #returnIntakeLog summary{font:600 12px/1.25 var(--font-ui)}
+ /* Under the iOS keyboard, preserve the visible readout and make the sticky navigation legible. */
+ html[data-theme] body:has([data-scan-keyboard]:not([hidden]))>header{background:var(--beam-canvas)!important}
+ html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .inspection-glass-head:not(:has(.beam-camera-window:not([hidden]))){padding-block:0}
+ /* A text scan's confirmation follows the readout. The camera and suggestion flows keep their existing placement. */
+ html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .overview-content:has(#lastScanned:not([hidden])):not(:has(.beam-camera-window:not([hidden]),.beam-camera-state:not([hidden]),#scanSuggestions:not(.hidden)))>.scan{grid-row:2}
+ html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .overview-content:has(#lastScanned:not([hidden])):not(:has(.beam-camera-window:not([hidden]),.beam-camera-state:not([hidden]),#scanSuggestions:not(.hidden))) #scanReadout{
+  grid-row:1;padding-block-start:0;
+ }
+
+}

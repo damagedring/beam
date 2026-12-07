@@ -1,3 +1,5 @@
+import { watchScanDock } from '../../platform/camera-scan.js';
+import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { updateInspectionContext } from '../../app/inspection-context.js';
 import { paintInspectionCapsule } from '../../components/inspection-progress/view.js';
 import { intakeWaybill, makeIntakeCatalog, makeIntakePlan } from './intake-model.js';
@@ -10,7 +12,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
   const history = $('returnIntakeHistory'), filter = $('returnIntakeFilter'), log = $('returnIntakeLog');
   const referenceTip = $('returnIntakeReference');
   const l = (ko, en) => isEnglish() ? en : ko;
-  let enabled = false, b2c = false, active = null, busy = false, composing = false;
+  let enabled = false, b2c = false, active = null, busy = false, composing = false, dockLifetime;
   let lastContext = null, loadedCatalog = null, catalog = null, records = [], loadVersion = 0, status = '';
   const current = () => enabled && b2c && isVisible();
   const matchesContext = context => {
@@ -69,6 +71,13 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     search.hidden = search.inert = next;
     if (finder) finder.dataset.intake = String(next);
     panel.hidden = panel.inert = !next;
+    if (next && !dockLifetime) {
+      dockLifetime = new AbortController();
+      watchScanDock(form, panel, dockLifetime.signal);
+    } else if (!next && dockLifetime) {
+      dockLifetime.abort();
+      dockLifetime = null;
+    }
     if (!next) { updateInspectionContext(document,{view:'search',key:''}); return false; }
     const nextContext = scope();
     if (lastContext && (lastContext.raw !== nextContext.raw || lastContext.catalog !== nextContext.catalog || lastContext.profile !== nextContext.profile)) {
@@ -128,6 +137,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     if (!current() || composing) return;
     const value = field.value.trim();
     if (!value) return;
+    if (isInnerBoxCommand(value)) { field.value = ''; return; }
     if (busy) { field.value = ''; status = 'busy'; render(); return; }
     const previous = active; update(b2c);
     if (previous && !active) return;

@@ -20,33 +20,52 @@
  }
  #physicalActive{width:min(1400px,calc(100% - 48px));margin:12px auto 24px;padding:0;min-width:0}
  #physicalActive .physical-console-head{padding:0 var(--sheet-pad) 9px}
+ #physicalActive .inspection-sheet-summary{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding-block:7px;margin:0}
  #physicalActive .physical-last-context:not(:has(> :not([hidden]))){display:none}
- #physicalActive .physical-last-context{margin-block:4px 0}
- #physicalActive .physical-last-context:has(#physicalPutaway:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:8px 14px;align-items:start;max-inline-size:min(100%,760px)}
- #physicalActive .physical-last-context:has(#physicalPutaway:not([hidden])) #physicalLast{min-width:0;overflow-wrap:anywhere}
- #physicalActive #physicalPutaway:not([hidden]){width:min(100%,240px);max-width:clamp(148px,56vw,240px)}
- #physicalActive .physical-sheet-rail{display:flex;align-items:stretch;gap:6px;margin:0;padding-inline-end:7px;background:var(--sheet-rail);border-radius:var(--sheet-radius) var(--sheet-radius) 0 0}
- #physicalSheets{flex:1;min-width:0;padding-inline:7px}
+ #physicalActive .physical-last-context{margin:7px clamp(4px,2.4vw,34px) 3px}
+ #physicalActive .physical-last-context:has(#physicalPutaway:not([hidden])){display:grid;grid-template-columns:minmax(0,435px) minmax(0,240px);gap:8px 14px;align-items:start}
+ #physicalActive .physical-sheet-rail{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;flex:1}
+ #physicalSheets{min-width:0;padding-inline:0}
  #physicalActive #physicalAddGrade{flex:none;align-self:center;border-radius:var(--beam-radius-pill)}
- #physicalActive .physical-waybill-header{padding:0 2px 10px}
- #physicalActive .physical-waybill-meta{margin:3px 0 0}
+ #physicalActive .physical-waybill-header{margin-block-start:3px}
  #physicalActive .beam-inspect-identity{min-width:0;margin:0;padding:0;overflow-wrap:anywhere}
- #physicalStoreName,#physicalLastProduct{font:650 clamp(17px,3vw,23px)/1.2 var(--font-ui)}
- #physicalWaybillName,#physicalLastCode{font:500 12px/1.4 var(--font-terminal);overflow-wrap:anywhere;color:var(--term-dim)}
- #physicalActive .physical-workbench{margin-inline:var(--sheet-pad)}
+ #physicalActive .inspection-waybill-values{font:675 clamp(13px,2vw,19px)/1.25 var(--font-terminal);color:var(--beam-type);user-select:text}
+ #physicalActive .physical-review-status{border-radius:999px;padding:5px 9px;background:var(--term-head);color:var(--beam-type);font:620 11px/1.3 var(--font-ui)}
+ #physicalActive .physical-review-status[data-review=true]{background:var(--shortage-bg);color:var(--shortage-ink)}
+ #physicalActive .physical-workbench{margin:0}
  #physicalActive #physicalRows{margin:0;padding:0 9px}
- #physicalRecent td:nth-child(2)>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
- #physicalRecent small{display:block;color:var(--term-dim)}
- #physicalRecentLedger col:nth-child(-n+2){width:23%}
- #physicalRecentLedger col:nth-child(3){width:12%}
- #physicalRecentLedger col:nth-child(4){width:22%}
- #physicalRecentLedger :is(th,td):nth-child(4){white-space:nowrap}
- #physicalRecentLedger td:nth-child(4){font-size:10px;font-variant-numeric:tabular-nums}
- #physicalActive .physical-row{padding:7px 0;border-block-end:1px solid var(--term-rule);border-block-start:0;overflow-wrap:anywhere;font:500 12px/1.45 var(--font-terminal)}
+ #physicalRecentViewport{margin:0;border:0;border-radius:0;background:none;box-shadow:none}
+ #physicalRecentViewport #physicalRecentLedger{inline-size:100%;min-inline-size:0!important;table-layout:fixed}
+ #physicalRecentLedger .activity-code-pair>span{display:block}
+ #physicalRecentLedger th{background:var(--term-head);font:600 11px/1.2 var(--font-ui)}
+ #physicalRecentLedger col:nth-child(1){width:19%}
+ #physicalRecentLedger col:nth-child(3){width:8%}
+ #physicalRecentLedger col:nth-child(4){width:19%}
+ #physicalRecentLedger col:nth-child(5){width:10%}
+ #physicalRecentLedger .sheet-name{font-family:var(--font-ui);font-weight:610}
+ #physicalRecentLedger .sheet-status[data-cell-state=review]{color:var(--shortage-ink);font-weight:670}
+ #physicalRecentLedger .sheet-status{overflow-wrap:anywhere}
+ #physicalActive .physical-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:8px 3px;border-block-end:1px solid var(--term-rule);border-block-start:0;overflow-wrap:anywhere;font:500 12px/1.45 var(--font-terminal)}
+ #physicalActive .physical-row .physical-product-identity{grid-column:1;font:650 14px/1.35 var(--font-ui)}
+ #physicalActive .physical-row>strong{grid-column:1;font:550 11px/1.25 var(--font-terminal);color:var(--term-dim)}
+ #physicalActive .physical-row details{grid-column:2;grid-row:1/3;margin:0}
+ #physicalActive .physical-row details[open]{grid-column:1/-1;grid-row:auto}
+ #physicalActive .physical-row details>summary{min-height:32px;padding:0 8px;border-radius:var(--beam-radius-pill);font:600 12px/1.2 var(--font-ui)}
+ #physicalActive .physical-row details>summary::after{display:none}
  #physicalActive .inspection-ledger-panel label:has(input[type=number]){flex:0 1 94px}
+ @media(max-width:760px){
+  #physicalActive .physical-last-context:has(#physicalPutaway:not([hidden])){grid-template-columns:minmax(0,1fr)}
+  #physicalActive .physical-last-context:has(#physicalPutaway:not([hidden]) .picking-zone-single):not(:has(.picking-note)){grid-template-columns:minmax(0,1fr) minmax(0,max-content)}
+  #physicalActive #physicalPutaway:has(.picking-zone-single){max-inline-size:clamp(126px,43vw,185px)}
+  #physicalActive .physical-sheet-rail{flex-basis:132px}
+  #physicalRecentViewport .compact-activity tbody .sheet-row>td{border-block-end:0!important}
+  #physicalActive .inspection-sheet-actions{margin-inline-start:auto}
+ }
  #physicalActive #physicalImport{margin:8px var(--sheet-pad) 0}
- #physicalActive .physical-console-sheet{padding-block-end:var(--sheet-pad)}
+ #physicalActive .physical-console-sheet{padding-block-end:8px}
  #physicalActive .physical-dock-zone{--scan-dock-background:transparent;--scan-dock-shadow:none}
+ html[data-theme] body #physicalActive .physical-dock-zone.inspection-scan-dock{padding:0}
+ html[data-theme] body #physicalActive .inspection-scan-fields{margin:0;grid-template-columns:minmax(0,1fr) 54px var(--touch-target-size)}
  :is(#physicalDockStatus,#physicalGateStatus) #physicalNotice:empty{display:none}
  #physicalDockStatus #physicalNotice{margin:0;padding:4px 10px 0;min-height:0}
  #physicalScanForm input{padding-inline-start:29px}

@@ -141,7 +141,8 @@ test('Cry Later mapped return reason codes support the documented ASN-free grade
     await page.locator('#physicalGradeForm button').click();
     for (let i=0;i<count;i++) await enterScan(page.locator('#physicalScan'),'CLB00602');
     await expect(page.locator('#physicalTotal')).toHaveText('실물 '+total+'개');
-    await expect(page.locator('#physicalRows .physical-row > strong')).toHaveText('CL-IM-06-02 · '+code+' · × '+count);
+    await expect(page.locator('#physicalRows .inspection-product-meta')).toContainText('CL-IM-06-02');
+    await expect(page.locator('#physicalRows .physical-row > strong')).toHaveText(code+' · × '+count);
   }
   await page.locator('#physicalFinish').click();
   const saved = page.waitForEvent('download');
@@ -294,7 +295,7 @@ test('explicit Settings reconnect accepts new case mapping while retaining Outbo
   await expect(scan).toBeEnabled();
   await expect(fullCase).toBeEnabled();
   await fullCase.click();
-  await expect(unitNote).toContainText('스캔 후 표시');
+  await expect(unitNote).toBeHidden();
 });
 
 test('Cry Later Help guides piece scans, case labels, and catalog SKU packs', async ({ beam: page }) => {
@@ -527,6 +528,21 @@ test('UX-35/36 DAS groups assigned orders, restores its selected receipt, and ke
   await expect(page.locator('#cartonCurrent')).toHaveText('CL-SHIP-B2C-0002 BOX 01');
   await expect(page.locator('#cartonSheet .inspection-sheet-tab')).toHaveCount(0);
   await expect(page.locator('#cartonOrderDetails')).toContainText('DAS · CL-DAS-0001');
+  await page.setViewportSize({width:390,height:844});
+  const dock=page.locator('#cartonScanForm'),scan=page.locator('#cartonScan');
+  await expect(dock).toHaveCSS('position','fixed');
+  await scan.focus();
+  await page.evaluate(()=>{
+    Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>425});
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await expect(page.locator('#cartonWorkspace')).toHaveAttribute('data-scan-keyboard','');
+  await expect.poll(async()=>{const box=await dock.boundingBox();return box.y+box.height;}).toBeCloseTo(418,0);
+  await page.evaluate(()=>{
+    Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>innerHeight});
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await page.setViewportSize({width:1440,height:900});
   const code=await page.locator('#cartonRows .primary-code').first().innerText();
   await enterScan(page.locator('#cartonScan'),code);
   await expect(page.locator('#cartonLastLocation')).toBeVisible();
@@ -703,8 +719,8 @@ test('blind Returns displays catalog identity for both Cry Later scan codes and 
     await enterScan(scan,value);
     await expect(page.locator('#physicalLastBrand')).toHaveText(brand);
     await expect(page.locator('#physicalLastProduct')).toContainText(name);
-    await expect(page.locator('#physicalLastSku')).toHaveText('SKU · '+sku);
-    await expect(page.locator('#physicalLastBarcode')).toHaveText('상품 바코드 · '+barcode);
+    await expect(page.locator('#physicalLastSku')).toHaveText(sku);
+    await expect(page.locator('#physicalLastBarcode')).toHaveText(barcode);
   }
   await page.screenshot({path:info.outputPath('blind-cry-later-last-scanned.png')});
   await enterScan(scan,'CLB1101');
@@ -714,11 +730,14 @@ test('blind Returns displays catalog identity for both Cry Later scan codes and 
 });
 
 test('a catalog brand stays legible inside the store-wide Returns warning', async ({beam:page},info)=>{
+  await installFixtureProfile(page);
   const raw=[{receipt:'DEMO-ASN',seller:'Fiction Store',returnTracking:'1111-2222-3333',barcode:'0012345678901',
     sku:'SKU-PLAN',name:'Planned shirt',qty:3,returnChannel:'b2b'}];
   const sku=[{barcode:'0012345678999',sku:'SKU-EXTRA',name:'Unlisted shirt',brand:'Sample Studio'}];
+  const loc=[{sku:'SKU-EXTRA',barcode:'0012345678999',warehouse:'W1',zone:'42',loc:'42-A-03',locationType:'RESERVE'},
+    {sku:'SKU-EXTRA',barcode:'0012345678999',warehouse:'W1',zone:'43',loc:'43-B-02',locationType:'HOLD'}];
   await page.locator('#backup').setInputFiles({name:'fictional-brand.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku,loc:[]},scans:[]}))});
+    buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku,loc},scans:[]}))});
   const query=page.locator('#beamQuery');
   await expect(query).toBeVisible();
   await query.fill('1111-2222-3333');await query.press('Enter');
@@ -726,14 +745,74 @@ test('a catalog brand stays legible inside the store-wide Returns warning', asyn
   await expect(input).toBeEnabled();
   await enterScan(input,'0012345678999');
   const card=page.locator('#lastScanned'),warning=page.locator('#lastScannedStoreWarning');
-  await expect(warning).toHaveText('선택 매장 전체 오더에 미등록');
+  await expect(warning).toHaveText('선택 매장 전체 ASN에 미등록');
+  const row=page.locator('#rows tr[data-store-unregistered]'),recent=page.locator('#scanActivity tr[data-store-unregistered]');
+  const rack=page.locator('#overviewPutaway');
+  await expect(rack).toBeHidden();
+  await page.locator('#availabilityToggle').click();
+  await expect(rack.locator('.picking-loc')).toHaveText(['42-A-03']);
+  await expect(page.locator('#lastScannedProgressGroup')).toBeHidden();
+  await expect(row.locator('.store-unregistered-mark')).toHaveText('?');
+  await expect(recent.locator('.sheet-status')).toHaveText('?');
+  await expect(page.locator('#returnMixNotice')).toHaveAttribute('data-tone','neutral');
   await expect(badge).toHaveText('Sample Studio');
   for(const theme of ['light','dark']){
     if(theme==='dark')await page.locator('#theme').click();
+    await expect(rack.locator('.picking-loc')).toBeVisible();
+    const signal=theme==='light'?'rgb(232, 232, 232)':'rgb(48, 48, 48)';
+    await expect(page.locator('#returnMixHint')).toHaveCSS('background-color',signal);
+    await expect(row.locator('.results-delta')).toHaveCSS('background-color',signal);
     await expect(card).toHaveClass(/store-unregistered/);
     await expect(warning).toBeVisible();
+    await expect(warning).toHaveCSS('background-color',signal);
+    const glyph=row.locator('.store-unregistered-mark');
+    await expect(glyph).toBeVisible();
+    const [delta,mark]=await Promise.all([row.locator('.results-delta').boundingBox(),glyph.boundingBox()]);
+    expect(mark.height).toBe(delta.height);
+    expect(Math.abs(mark.y-delta.y)).toBeLessThanOrEqual(1);
+    await expect(recent.locator('.status-symbol')).toHaveCSS('height','24px');
+    await expect(recent.locator('.sheet-status')).toHaveCSS('background-color',signal);
+    await expect(page.locator('#outsideDetails')).toHaveCSS('background-color',signal);
     await expect(badge).toHaveCSS('background-color',theme==='light'?'rgb(255, 255, 255)':'rgb(17, 17, 17)');
     await expect(badge).toHaveCSS('color',theme==='light'?'rgb(23, 23, 23)':'rgb(255, 255, 255)');
-    await card.screenshot({path:info.outputPath('brand-alert-'+theme+'.png'),animations:'disabled'});
+    await page.screenshot({path:info.outputPath('brand-alert-'+theme+'.png'),animations:'disabled'});
   }
+  await page.setViewportSize({width:390,height:844});
+  await expect(rack.locator('.picking-loc')).toBeVisible();
+  await page.screenshot({path:info.outputPath('unregistered-rack-phone-dark.png'),animations:'disabled'});
+  await enterScan(input,'0012345678988');
+  await expect(rack.locator('.picking-loc')).toHaveCount(0);
+  await expect(rack).toContainText('SKU 확인 필요');
+  await page.locator('#undo').click();
+  await expect(rack.locator('.picking-loc')).toHaveText(['42-A-03']);
+  await page.locator('#availabilityToggle').click();
+  await expect(rack).toBeHidden();
+  await expect(warning).toBeVisible();
+});
+
+test('switching from the bundled example to the same RAW preserves active Returns scans',async({beam:page})=>{
+ const profile=await openReference(page);
+ await chooseReference(page,profile,new URL('../../src/features/examples/cry-later-profile.json',import.meta.url).pathname);
+ await confirmProfileImport(page);
+ await profile.getByRole('button',{name:'닫기',exact:true}).click();
+ const help=await openHelp(page);
+ await help.getByRole('button',{name:demoButtonName}).click();
+ await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+ await help.getByRole('button',{name:'닫기',exact:true}).click();
+ await page.locator('#beamQuery').fill('0003-0001-7001');
+ await page.locator('#beamQuery').press('Enter');
+ await enterScan(page.locator('#barcode'),'CLB00602');
+ await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(1);
+ const before=await page.locator('#lastScannedSku').textContent();
+ const reference=await openReference(page);
+ await chooseReference(page,reference,new URL('../../src/features/examples/cry-later-demo.xlsx',import.meta.url).pathname);
+ await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+ await expect(page.locator('#beamQuery')).toBeVisible();
+ await page.locator('#beamQuery').fill('0003-0001-7001');
+ await page.locator('#beamQuery').press('Enter');
+ await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(1);
+ await expect(page.locator('#scanActivity .inspection-product-meta')).toContainText('CLB00602');
+ await enterScan(page.locator('#barcode'),'CLB00602');
+ await expect(page.locator('#lastScannedSku')).toHaveText(before);
+ await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(2);
 });

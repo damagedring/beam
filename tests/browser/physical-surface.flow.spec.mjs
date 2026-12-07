@@ -13,19 +13,22 @@ test('blind Returns uses the shared sheet composition without an ASN target', as
   const identity=active.locator('.physical-waybill-header');
   await expect(identity.getByRole('heading')).toHaveText('가상 거래처');
   await expect(identity.locator('#physicalWaybillName')).toHaveText('00001234567890');
-  await expect(identity.locator('output,button,[role=status]')).toHaveCount(0);
+  await expect(identity.locator('.inspection-waybill')).toBeVisible();
+  await expect(identity.locator('#physicalReviewStatus')).toBeHidden();
   await expect(sheet.locator('progress')).toHaveCount(0);
-  await expect(sheet.locator('#physicalTotal')).toHaveText('실물 0개');
+  await expect(page.locator('.inspection-results-progress #physicalTotal')).toHaveText('실물 0개');
   for (let i=0;i<5;i++) {
     await enterScan(field,'ITEM-REVIEW-'+i);
-    await expect(sheet.locator('#physicalTotal')).toHaveText('실물 '+(i+1)+'개');
+    await expect(page.locator('.inspection-results-progress #physicalTotal')).toHaveText('실물 '+(i+1)+'개');
   }
   await expect(sheet.locator('#physicalLastQuantity')).toHaveText('1 EA');
   await enterScan(field,'ITEM-REVIEW-4');
   await expect(sheet.locator('#physicalLastQuantity')).toHaveText('2 EA');
-  await expect(sheet.locator('#physicalTotal')).toHaveText('실물 6개');
-  await expect(sheet.locator('#physicalReviewStatus')).toContainText('6');
+  await expect(page.locator('.inspection-results-progress #physicalTotal')).toHaveText('실물 6개');
+  await expect(identity.locator('#physicalReviewStatus')).toContainText('6');
   await expect(sheet.locator('#physicalRecent tr')).toHaveCount(5);
+  await expect(sheet.locator('#physicalRecent tr .sheet-status')).toHaveText(Array(5).fill('미확인'));
+  await expect(active.locator('#physicalDockStatus')).not.toContainText('기록했어요');
   await expect(sheet.locator('#physicalFinish')).toBeInViewport();
   for (const [name,width,height,theme] of [['desktop',1440,900,'light'],['narrow',390,844,'dark']]) {
     await page.setViewportSize({width,height});
@@ -41,13 +44,58 @@ test('blind Returns uses the shared sheet composition without an ASN target', as
     expect(fieldBox.y+fieldBox.height).toBeLessThan(height);
     const panels=sheet.locator('.inspection-ledger-panel');
     const recent=await panels.nth(0).boundingBox(), counted=await panels.nth(1).boundingBox();
-    if (name==='desktop') expect(recent.y).toBeCloseTo(counted.y,0);
-    else expect(recent.y+recent.height).toBeLessThanOrEqual(counted.y);
+    if(name==='desktop'){
+      const scan=await sheet.locator('.inspection-glass-head').boundingBox();
+      expect(counted.y).toBeCloseTo(scan.y,0);
+      expect(counted.x).toBeGreaterThan(recent.x+recent.width);
+    }else expect(recent.y).toBeCloseTo(counted.y,0);
+    const table=sheet.locator('#physicalRecentLedger');
+    const ledger=sheet.locator('#physicalRecentViewport');
+    expect((await table.boundingBox()).width).toBeLessThanOrEqual((await ledger.boundingBox()).width+1);
+    if (name==='narrow'){
+      const deck=sheet.locator('.inspection-ledger-deck');
+      expect(counted.x).toBeGreaterThan(recent.x+recent.width);
+      expect(await deck.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeGreaterThan(100);
+      await deck.evaluate(el=>el.scrollTo({left:el.scrollWidth,behavior:'instant'}));
+      await expect(sheet.locator('#physicalReview')).toBeInViewport();
+      await deck.evaluate(el=>el.scrollTo({left:0,behavior:'instant'}));
+    }
     expect(await active.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await active.evaluate(el=>el.clientWidth));
     const screenshot=info.outputPath('blind-'+name+'.png');
     await page.screenshot({path:screenshot,animations:'disabled'});
     await info.attach('blind-'+name,{path:screenshot,contentType:'image/png'});
   }
+});
+
+test.describe('blind Returns ledger on touch',()=>{
+ test.use({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ test('swipes between live panels and keeps the count and scan dock stable',async({beam:page})=>{
+  await loadReturnsFixture(page);
+  await page.locator('#physicalReturnsLaunch').tap();
+  await page.locator('#physicalStore').fill('가상 거래처');
+  await page.getByRole('button',{name:'가상 거래처',exact:true}).tap();
+  await page.locator('#physicalWaybill').fill('00001234567890');
+  await page.locator('#physicalWaybillForm button[type=submit]').tap();
+  const active=page.locator('#physicalActive');
+  const deck=active.locator('.inspection-ledger-deck'),scan=active.locator('#physicalScan');
+  await enterScan(scan,'0012345678901');
+  await expect(page.locator('#physicalTotal')).toHaveText('실물 1개');
+  await deck.scrollIntoViewIfNeeded();
+  const bounds=await deck.boundingBox(),before=await scan.boundingBox();
+  const touch=await page.context().newCDPSession(page);
+  const swipe=(from,direction)=>touch.send('Input.synthesizeScrollGesture',{
+   x:Math.round(bounds.x+from*bounds.width),y:Math.round(bounds.y+56),xDistance:direction*Math.round(bounds.width*.68),
+   yDistance:0,gestureSourceType:'touch',speed:500,preventFling:true
+  });
+  await swipe(.8,-1);
+  await expect.poll(()=>deck.evaluate(el=>el.scrollLeft)).toBeGreaterThan(200);
+  await expect(active.locator('#physicalRows .physical-row')).toHaveCount(1);
+  await expect(active.locator('#physicalRows .product-name-inline')).toBeVisible();
+  await swipe(.2,1);
+  await expect.poll(()=>deck.evaluate(el=>el.scrollLeft)).toBe(0);
+  await expect(active.locator('#physicalRecent .sheet-row')).toHaveCount(1);
+  expect((await scan.boundingBox()).y).toBeCloseTo(before.y,0);
+ });
 });
 
 test('work folder keeps a visible keyboard focus and returns it to the launcher', async ({beam:page}, info) => {

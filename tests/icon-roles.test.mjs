@@ -15,10 +15,12 @@ test('the functional icon family is local, complete and keeps control semantics'
  for(const role of directRoles)assert.ok(roles.has(role),role);
  for(const role of [...(js+activity+completion+panel).matchAll(/beamIcon\('([\w-]+)'\)/g)].map(m=>m[1]))assert.ok(roles.has(role),role);
  const button=(id)=>html.match(new RegExp('<button\\b[^>]*id="'+id+'"[^>]*>[\\s\\S]*?<\\/button>'))?.[0]??'';
- for(const id of ['workSidebarToggle','beamBack','theme','fileMenuButton','beamPrev','beamNext','receiptBarcode','receiptToggle','asnShare','asnPrevious','asnNext','undo','activityMinimize','activityExpand','dataClose','addRaw']){
+ for(const id of ['workSidebarToggle','beamBack','theme','fileMenuButton','beamPrev','beamNext','receiptBarcode','receiptToggle','asnShare','cartonLabelTrigger','undo','activityMinimize','activityExpand','dataClose','addRaw']){
   assert.match(button(id),/aria-label="[^"]+"/,id);
   assert.match(button(id),/<svg\b[^>]*aria-hidden="true"[^>]*focusable="false"/,id);
  }
+ assert.doesNotMatch(html,/id="asn(?:Previous|Next)"/);
+ assert.match(button('cartonLabelTrigger'),/href="#beam-glyph-barcode"/);
  assert.match(button('outboundScopeInfo'),/aria-label="[^"]+"[\s\S]*aria-hidden="true"[\s\S]*href="#beam-glyph-info"/);
  assert.match(button('availabilityToggle'),/role="switch".*aria-checked="false"/);
  assert.match(button('availabilityToggle'),/<span class="beam-sr" lang="en">Location<\/span>/);

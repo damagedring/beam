@@ -1,4 +1,4 @@
-import { updateInspectionContext } from './app/inspection-context.js';
+import { isInnerBoxCommand } from './domain/scanner-input.js';
 import { attachMobileCamera } from './platform/camera-scan.js';
 import { checkedWorkJSONSize as checkWorkJSONSize } from './features/returns/work-size.js';
 import { createActivityProjection } from './features/returns/activity-projection.js';
@@ -172,7 +172,6 @@ function drawAsnProgress(){
  details.textContent=p.percent===null?(english?'Waiting for order data':'오더 기준 대기'):readout.details;
  bar.value=readout.fill;
  paintInspectionCapsule($('orderTabs').querySelector('[aria-current=true]'),readout,p.phase,true);
- if(document.body.dataset.beamView==='inspection')updateInspectionContext(document,{view:'inspection',key:state.receipt?JSON.stringify([state.currentBatch,state.receipt]):'',label:english?'Return details':'반품 정보',title:receiptDisplay(state.receipt)||state.receipt,rows:[[english?'Store':'매장',state.store||resolvedStoreName()],[english?'Waybill':'반송장',$('overviewTrackingValues').textContent.trim()],[english?'Order progress':'오더 전체 검수',qty.textContent]]});
  bar.setAttribute('aria-valuetext',[qty.textContent,coverage.textContent,details.textContent].filter(Boolean).join(' · '));
  $('asnBatchCount').textContent=tr('현재 묶음')+' '+p.batch.toLocaleString()+' · '+tr('미배정 입력')+' '+p.unassigned.toLocaleString();
 }
@@ -194,7 +193,7 @@ function audit(action,events=[],receipt='',note=''){state.audit??=[];state.audit
 const noticeStrips=createNoticeStrips(document,$('beamNoticeStrip'));
 const actionable=/확인|필요|선택|오류|없|불가|경고|다시|verify|warning|cannot|not found|select|required|unavailable|try again/i;
 for(const [id,options] of Object.entries({
- feedback:{transient:true,scope:'inspection',tone:inspectionNoticeTone,accept:text=>!text.includes('개 등록')||/ASN 변경/.test(text)},
+ feedback:{transient:true,scope:'inspection',tone:node=>/ · (?:초과|Excess)(?:[ ·]|$)/i.test(node.textContent)?'overage':inspectionNoticeTone(node),accept:text=>!text.includes('개 등록')||/ASN 변경/.test(text)},
  cartonFeedback:{transient:true,scope:'inspection',tone:inspectionNoticeTone},
  beamDriveExportStatus:{container:'beamDriveNotice'},beamOneDriveExportStatus:{container:'beamOneDriveNotice'},
  cartonSearchNote:{container:'cartonFind',tone:'warning',accept:()=>$('cartonWorkspace').dataset.mode==='outbound'},cartonSource:{accept:text=>actionable.test(text)},
@@ -227,7 +226,7 @@ function notice(msg,severity='info',reason=''){
 const {allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey, currentOrderComparison,
  drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode,
  excessAllocationSource, openAllocation, routeUniqueOrder, selectedWorkStoreKey,
- stageOutsideScans, switchOrderTab, wmsUnverifiedEntries}=attachReturnsAllocation({
+ stageOutsideScans, storeUnregistered, switchOrderTab, wmsUnverifiedEntries}=attachReturnsAllocation({
  $, document, Engine, audit, beamL:(ko,en)=>beamL(ko,en), candidateReceipts, changed,
  completionMark:id=>completionMark(id), draw, entryOutcome, esc, excessEntrySet, focusBeamInput,
  inspectEntry, inspectionCompletion:id=>inspectionCompletion(id), inspectionReportState:()=>inspectionReportState(),
@@ -286,7 +285,7 @@ const {latestSheetEvent,scanActivityRows,sheetEvents,syncSheetView,undoSheetEven
  resetComparisonPage:()=>inspectionView.resetPage(), getLanguage:()=>language, setLastBarcode:value=>{lastBarcode=value;},
  lastKey, latestScanEvent, matchesReference, matchesStore, mergeProductBrands, receiptDisplay, recentScanEvents,
  reconcileView, getReadCache:()=>renderReadCache, undoScan:event=>returnsScan.undo(event), scanHistoryPage,
- selectedWorkStoreKey, setUI, getState:()=>state, tr, getViewedSheetKey:()=>viewedSheetKey,
+ selectedWorkStoreKey, storeUnregistered, setUI, getState:()=>state, tr, getViewedSheetKey:()=>viewedSheetKey,
  setViewedSheetKey:value=>{viewedSheetKey=value;},
 });
 const activity=attachReturnsActivityPanel({element:$,getState:()=>state,getLanguage:()=>language,tr,esc,beamIcon,units:Engine.units,
@@ -425,12 +424,12 @@ const returnsScan = createReturnsScanCommands({
     const sku=row.sku||value;
     noticeStrips.show(beamL('초과 · SKU '+sku+' 실물 전량 '+row.actual+'개를 찾기 쉬운 박스에 따로 모아 주세요. 필요하면 사진을 남겨 주세요.',
      'Overage · Set all '+row.actual+' units of SKU '+sku+' aside together in an easy-to-find carton. Take a photo if needed.'),
-     {tone:'error',scope:'inspection',key:'return-overage',announce:true});
+     {tone:'overage',scope:'inspection',key:'return-overage',announce:true});
    }
   },
  },
 });
-$('scanform').onsubmit=e=>{e.preventDefault();const barcode=$('barcode').value.trim();if(!barcode)return;if(returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'})){$('barcode').value='';focusBeamInput('barcode');}};
+$('scanform').onsubmit=e=>{e.preventDefault();const barcode=$('barcode').value.trim();if(!barcode)return;if(isInnerBoxCommand(barcode)||returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'})){$('barcode').value='';focusBeamInput('barcode');}};
 $('undo').onclick=()=>undoSheetEvent();
 $('reset').onclick=()=>{if(uiConfirm(`ASN ${state.receipt}의 스캔 기록만 초기화할까요? 저장된 작업파일은 바뀌지 않습니다.`)){returnsScan.reset();setUI('feedback','이 ASN의 스캔 기록을 초기화했습니다.',false,true);focusBeamInput('barcode');}};
 $('filter').onchange=draw;$('results').ontoggle=draw;
@@ -602,7 +601,6 @@ function syncAvailabilitySetting(){const on=cartonWorkspace.locationMode()??(sta
 // Display-only picking projection; reference rows and all original Loc values remain intact.
 function drawLastScanned(rows){
  return renderLastScanned(rows,{element:$,getState:()=>state,getLanguage:()=>language,scanActivityRows,
-  selectedWorkStoreKey,asnStoreKey,masterInfo:Engine.masterInfo,candidateReceipts,modeAllowsReceipt,
   drawPickingLocation,activityCellState});
 }
 
@@ -655,14 +653,14 @@ $('resultNext').onclick=()=>{inspectionView.nextPage();draw();$('results').query
 $('orderTabs').onclick=e=>{const tab=e.target.closest?.('[data-order-tab]');if(tab&&!tab.disabled&&tab.dataset.orderTab!==state.receipt)switchOrderTab(tab.dataset.orderTab);};
 $('orderTabs').onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const list=[...$('orderTabs').querySelectorAll('[data-order-tab]:not(:disabled)')],at=list.indexOf(e.target);if(at<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?list.length-1:(at+(e.key==='ArrowRight'?1:-1)+list.length)%list.length;list[n].focus();};
 const referenceImport=attachReferenceImport({
- $,document,isEnglish:()=>language==='en',getState:()=>state,isBusy:()=>dataImportBusy||navigation.isPhysical(),setBusy:value=>{dataImportBusy=value;},
+ $,document,isEnglish:()=>language==='en',getState:()=>state,isBusy:()=>dataImportBusy,setBusy:value=>{dataImportBusy=value;},
  closeSettings(){
   const settings=$('dataDialog');
   if(settings.open){skipWorkbookDataDialogFocusRestore=true;settings.close();}
  },
  Engine,MappingUI,MappingCore,PhoneOrderCore,PhoneOrderUI,readWorkbook,readSpreadsheet,prepareCartonReferences,cartonWorkspace,
  noticeStrips,notice,showImportNotice,tr,closeReceiptList,closeStoreList,changed,draw,replaceData,updateDataRows,updateDataApply,
- finishDataImport,dataImportError,beamResetSelection:()=>beamResetSelection(),beamView:(...args)=>beamView(...args),beamRender:()=>beamRender(),openUtilityDialog,navigation,focusBeamInput,dataDefinitions,showImportProgress,
+ finishDataImport,dataImportError,refreshPhysicalReference:()=>physicalReturns.refreshReference(),beamResetSelection:()=>beamResetSelection(),beamView:(...args)=>beamView(...args),beamRender:()=>beamRender(),openUtilityDialog,navigation,focusBeamInput,dataDefinitions,showImportProgress,
 });
 function applyLiveChannelProfile(...args){return referenceImport.applyLiveChannelProfile(...args);}
 function prepareReferencePhones(parsed){return referenceImport.prepareReferencePhones(parsed);}

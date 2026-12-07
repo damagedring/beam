@@ -14,9 +14,13 @@ export function groupOverageMarkers(events,expected,width){
 export function attachProgressMarkers(doc,isEnglish,icon,{track,markers:markerId,note:noteId,capsule=false}){
  const rail=doc.getElementById(track),markers=doc.getElementById(markerId),note=doc.getElementById(noteId);
  const say=(ko,en)=>isEnglish()?en:ko,make=(tag,text)=>{const n=doc.createElement(tag);if(text)n.textContent=text;return n;};
+ const hasTopLayer=capsule&&typeof note.showPopover==='function';
+ if(hasTopLayer)note.setAttribute('popover','manual');
  let model=null,groups=[],active=null,pinned=false;
  function close(restoreFocus=false){
-  const previous=active;active=null;pinned=false;note.hidden=true;note.replaceChildren();
+  const previous=active;active=null;pinned=false;
+  if(hasTopLayer&&note.matches(':popover-open'))note.hidePopover();
+  note.hidden=true;note.replaceChildren();
   previous?.setAttribute('aria-expanded','false');
   if(restoreFocus&&previous?.isConnected)previous.focus({preventScroll:true});
  }
@@ -26,9 +30,14 @@ export function attachProgressMarkers(doc,isEnglish,icon,{track,markers:markerId
   for(let i=start;i<next;i++){
    const e=items[i],li=make('li'),dt=new Date(e.at),valid=Number.isFinite(dt.getTime());
    const clock=valid?new Intl.DateTimeFormat(isEnglish()?'en-GB':'ko-KR',{dateStyle:'short',timeStyle:'medium',hour12:false}).format(dt):'—';
-   li.append(make('strong',say(e.position+'번째 스캔 · '+clock,'Scan '+e.position+' · '+clock)));
+   const stamp=make('span',say(e.position+'번째 스캔 · '+clock,'Scan '+e.position+' · '+clock));
+   stamp.className='overage-scan-stamp';li.append(stamp);
    const product=scannedProductLabel(e.name,e.brand);
-   li.append(make('span',[product.name,e.code].filter(Boolean).join(' · ')));
+   const title=make('strong',product.name||e.code||say('상품 정보 없음','Product information unavailable'));
+   title.className='overage-product-name';li.append(title);
+   if(e.code&&e.code!==title.textContent){
+    const code=make('span',e.code);code.className='overage-product-code inspection-product-code';li.append(code);
+   }
    li.append(make('b',say('초과 +'+e.delta+' EA · 실물 '+e.actual+' / 예정 '+e.expected,'Excess +'+e.delta+' EA · counted '+e.actual+' / expected '+e.expected)));
    fragment.append(li);
   }
@@ -48,6 +57,7 @@ export function attachProgressMarkers(doc,isEnglish,icon,{track,markers:markerId
    note.append(next);
   }else if(cursor<items.length)note.append(make('small',say('눌러서 나머지 기록 보기','Click to see more scans')));
   note.style.setProperty('--overage-anchor',trigger.style.left);note.hidden=false;
+  if(hasTopLayer&&note.isConnected)note.showPopover();
   if(capsule){
    const rect=trigger.getBoundingClientRect(),view=doc.documentElement;
    note.style.left=Math.max(12,Math.min(rect.left,view.clientWidth-note.offsetWidth-12))+'px';

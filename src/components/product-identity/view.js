@@ -1,11 +1,16 @@
 import { scannedProductLabel } from '../../domain/product-identity.js';
 
 // Product titles and badges in receipts, inspection lists and reports use one rule.
-export function productIdentityMarkup(name,brand,{fallback='—'}={}){
+export function productIdentityMarkup(name,brand,{fallback='—',identifiers}={}){
  const item=scannedProductLabel(name,brand);
  const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- return (item.brand?'<span class="scan-brand-badge product-brand-inline">'+escape(item.brand)+'</span>':'')+
-  '<span class="product-name-inline">'+escape(item.name||fallback)+'</span>';
+ const badge=item.brand?'<span class="scan-brand-badge product-brand-inline">'+escape(item.brand)+'</span>':'';
+ const title='<span class="product-name-inline">'+escape(item.name||fallback)+'</span>';
+ if(!identifiers)return badge+title;
+ const {sku,barcode,barcodeLabel='Barcode'}=identifiers;
+ const code=(label,value)=>value ? '<span class="inspection-product-code" title="'+escape(label+': '+value)+'"><span class="beam-sr">'+escape(label)+': </span>'+escape(value)+'</span>' : '';
+ const meta=badge+code('SKU',sku)+code(barcodeLabel,barcode);
+ return '<span class="inspection-product-identity">'+(meta?'<span class="inspection-product-meta">'+meta+'</span>':'')+title+'</span>';
 }
 
 export function paintScanIdentity({name,badge,sku,barcode}, item, {barcodeLabel,fallback=''}) {
@@ -13,6 +18,12 @@ export function paintScanIdentity({name,badge,sku,barcode}, item, {barcodeLabel,
  badge.hidden=!label.brand;
  badge.textContent=label.brand;
  name.textContent=item ? label.name||fallback : '';
- sku.textContent=item ? 'SKU · '+(item.sku||'—') : '';
- barcode.textContent=item ? barcodeLabel+' · '+(item.barcode||'—') : '';
+ paintScanCodes({sku,barcode},item,barcodeLabel);
+}
+
+export function paintScanCodes({sku,barcode},item,barcodeLabel='Barcode'){
+ for(const [node,label,value] of [[sku,'SKU',item?.sku],[barcode,barcodeLabel,item?.barcode]]){
+  node.textContent=value||'';
+  if(value)node.title=label+': '+value;else node.removeAttribute('title');
+ }
 }
