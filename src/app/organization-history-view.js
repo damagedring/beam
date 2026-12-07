@@ -1,9 +1,19 @@
-import {isDriveId, maxHistoryRows, validOrganizationEvent} from '../platform/organization-history.js';
+import {docsHistoryUnits, historyBytes, isDriveId, maxHistoryRows, validOrganizationEvent} from '../platform/organization-history.js';
 
 const pageSize = 20;
 const sourcesPerPage = 2;
 const maxSources = 100;
 const sourceIssues = ['denied', 'unavailable', 'malformed'];
+const capacityLimits = new Map([['events',maxHistoryRows],['utf8-bytes',historyBytes],['utf16-units',docsHistoryUnits]]);
+function projectCapacity(worker, capacity) {
+  if (!['near-full','full'].includes(capacity?.state) || !Array.isArray(capacity.measures) ||
+      capacity.measures.length < 2 || capacity.measures.length > 3) return null;
+  const valid = row => capacityLimits.get(row?.unit) === row?.limit && Number.isSafeInteger(row?.used) &&
+    row.used >= 0 && row.used <= row.limit;
+  if (!capacity.measures.every(valid) || new Set(capacity.measures.map(row=>row.unit)).size!==capacity.measures.length) return null;
+  const key = capacity.measures.reduce((a,b)=>a.used/a.limit >= b.used/b.limit?a:b);
+  return {worker,ratio:Math.floor(100*key.used/key.limit),unit:key.unit,used:key.used,limit:key.limit};
+}
 const normalText = value => value.normalize('NFKC').toLocaleLowerCase();
 
 function projectSource(source, profileFileId) {
@@ -19,7 +29,7 @@ function projectSource(source, profileFileId) {
     seen.add(event.id);
     if (event.previousRevision) superseded.add(event.previousRevision);
   }
-  return {rows: source.events.filter(event => !superseded.has(event.id)).map(event => ({
+  return {capacity:projectCapacity(source.worker,source.capacity),rows: source.events.filter(event => !superseded.has(event.id)).map(event => ({
     ...event, worker: source.worker, search: normalText([source.worker, event.work, event.carton].filter(Boolean).join(' ')),
   }))};
 }
@@ -40,7 +50,7 @@ function projectPage(data, cursor, seen, profileFileId) {
 // One bounded window. Prefetch only one extra page and only when fewer than
 // one visible page survives revision reduction. Filters never fetch by typing.
 export async function readHistoryWindow({profileFileId, cursor, fetchPage}) {
-  const seen = new Set(), rows = [], issues = [];
+  const seen = new Set(), rows = [], issues = [], capacity = [];
   let next = cursor, checked = null, interrupted = false;
   for (let page = 0; page < 2; page++) {
     try {
@@ -48,7 +58,7 @@ export async function readHistoryWindow({profileFileId, cursor, fetchPage}) {
       const projected = projectPage(data, next, seen, profileFileId);
       for (const source of projected) {
         if (source.issue) issues.push(source.issue);
-        else rows.push(...source.rows);
+        else { rows.push(...source.rows); if(source.capacity)capacity.push(source.capacity); }
       }
       checked = new Date().toISOString();
       next = data.next;
@@ -60,7 +70,7 @@ export async function readHistoryWindow({profileFileId, cursor, fetchPage}) {
     }
   }
   rows.sort((a, b) => b.at.localeCompare(a.at));
-  return {rows, issues, checked, next, interrupted};
+  return {rows, issues, checked, next, interrupted, capacity};
 }
 
 export function attachOrganizationHistory({$, document, l}) {
@@ -82,7 +92,7 @@ export function attachOrganizationHistory({$, document, l}) {
     const date = new Date(value);
     return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n, i) => String(n).padStart(i ? 2 : 4, '0')).join('-');
   };
-  let rows = [], offset = 0, checked = null, issues = [], phase = '', next = null, previous = null;
+  let rows = [], offset = 0, checked = null, issues = [], capacity = [], phase = '', next = null, previous = null;
   const make = (tag, text) => Object.assign(document.createElement(tag), {textContent: text});
   function render() {
     const [query, workflow, date, outcome] = filters.map(control => control.value.trim());
@@ -103,8 +113,10 @@ export function attachOrganizationHistory({$, document, l}) {
     const empty = paged && !matched.length && l(
       hasMoreSources || phase === 'partial' ? '현재 자료에 검색 결과가 없어요.' : '조건에 맞는 검수 이력이 없어요.',
       hasMoreSources || phase === 'partial' ? 'No matches in the current sources.' : 'No matching inspections.');
+    const units = {events:l('건','events'),'utf8-bytes':'UTF-8 B','utf16-units':l('UTF-16 단위','UTF-16 units')};
+    const limits = capacity.map(row=>row.worker+' · '+l('저장 한도','Capacity')+' '+row.used.toLocaleString()+' / '+row.limit.toLocaleString()+' '+units[row.unit]);
     const text = [state[phase], coverage, empty, checked && l('마지막 확인 ', 'Last checked ') + time(checked),
-      ...issues.map(issue => issue.worker + ' · ' + label(issue.issue))].filter(Boolean).join(' · ');
+      ...issues.map(issue => issue.worker + ' · ' + label(issue.issue)), ...limits].filter(Boolean).join(' · ');
     if (status.textContent !== text) status.textContent = text;
     container.replaceChildren(...matched.slice(offset, offset + pageSize).map(event => {
       const details = document.createElement('details');
@@ -136,7 +148,7 @@ export function attachOrganizationHistory({$, document, l}) {
   return {
     reset() {
       region.hidden = true;
-      checked = null; rows = []; issues = []; phase = ''; offset = 0; next = null; previous = null;
+      checked = null; rows = []; issues = []; capacity = []; phase = ''; offset = 0; next = null; previous = null;
       for (const control of filters) control.value = '';
       render();
     },
@@ -144,7 +156,7 @@ export function attachOrganizationHistory({$, document, l}) {
       region.hidden = false;
       phase = state;
       offset = 0;
-      ({rows = [], checked = null, issues = [], next = null, previous = null} = result ?? {});
+      ({rows = [], checked = null, issues = [], capacity = [], next = null, previous = null} = result ?? {});
       render();
     },
     setSourceNavigation(onNext, onPrevious) {

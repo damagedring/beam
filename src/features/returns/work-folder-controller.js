@@ -158,7 +158,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       const exportedAt=result.at.slice(0,19).replaceAll(':','-');
       download('Beam-inspections-'+exportedAt+'Z.json',result.json,'application/json');
       error(result.partial
-        ?l('읽을 수 있는 기록만 내보냈어요. 파일의 제외 목록을 확인해 주세요.','Available records downloaded. Check the file for unavailable sources.')
+        ?l('일부 기록이나 항목이 빠졌어요. 내보낸 파일에서 제외 정보를 확인해 주세요.','Some records or fields were omitted. Check the downloaded file for details.')
         :l('검수 기록을 JSON 한 파일로 내보냈어요.','Inspection records JSON downloaded.'));
     }),'work-folder-tertiary'));
     if(focusSearch)search.focus({preventScroll:true});

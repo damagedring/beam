@@ -7,7 +7,7 @@ import {beamContentPolicy} from '../../tools/browser-policy.mjs';
 import {chooseInventoryScope, chooseOutboundCarton, enterScan, openCartons} from './beam-fixture.mjs';
 import {binding, config, denied, event, organization, origin, profile, sibling, syntheticProvider, workerA, workerB} from '../fixtures/organization-drive.mjs';
 
-import {historyStream} from '../../src/platform/organization-history.js';
+import {historyBytes, historyStream} from '../../src/platform/organization-history.js';
 
 const enabled = process.env.BEAM_ORGANIZATION_DRIVE === '1';
 const entry = origin + '/beam/?organization=' + organization;
@@ -138,7 +138,7 @@ test('organization link connects in the same tab, pins profiles, publishes all w
   await a.page.locator('#confirmInspection').click();
   await expect(a.page.locator('#confirmInspection')).toBeHidden();
   await showReference(a.page);
-  await expect(status(a.page)).toContainText('공유 드라이브 기록을 확인할 수 없어');
+  await expect(status(a.page)).toContainText('저장 연결을 확인할 수 없어');
   await expect(status(a.page)).not.toContainText('마지막 전송');
   expect(fixture.rows(workerA)).toEqual([]);
   fixture.allowWrites();
@@ -268,6 +268,83 @@ test('organization outbox capacity preserves existing entries and permits the sa
   expect(evidence).toMatchObject({filled: {enrolled: true}, full: {enrolled: false},
     blockedRecovery: null, wrongAccount: null, oldest: 'aaaabbbb-1111-2222-3333-000000000000',
     admitted: {enrolled: true}, recovered: {signature: 'second'}});
+});
+
+test('provider full keeps the finished record; queue full blocks a different Finish before sign-off',async({browser})=>{
+  test.skip(!enabled,'Run after building the Shared Drive variant');
+  test.setTimeout(90_000);
+  const profileText=profileDocument('Warehouse Mapping');
+  const fixture=syntheticProvider(profileText);
+  fixture.allowWrites();
+  const sample=event('F',digest(profileText));
+  const room=historyBytes-Buffer.byteLength(JSON.stringify(historyStream(binding(workerA))));
+  const fit=Math.floor(room/(Buffer.byteLength(JSON.stringify(sample))+1));
+  const full=Array.from({length:fit},()=>event('F',digest(profileText)));
+  fixture.seed(workerA,JSON.stringify(historyStream(binding(workerA),full)));
+  const actor=await syntheticBrowser(browser,createOrganizationDriveRouter({...config,...fixture}),workerA.account);
+  const {page}=actor;
+  await connect(page);
+  await expect(visibleProfile(page)).toHaveText('Warehouse Mapping');
+  await page.locator('#workbookFile').setInputFiles(files('reference-original.xlsx'));
+  await enterScan(page.locator('#beamQuery'),'0011-2233-4455');
+  for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
+  await page.locator('#confirmInspection').click();
+  await expect(page.locator('#barcode')).toBeDisabled();
+  await showReference(page);
+  await expect(status(page)).toContainText('이력 파일에 이 기록을 더 저장할 수 없어요');
+  await expect(status(page)).not.toContainText('마지막 전송');
+  expect(fixture.rows(workerA)).toHaveLength(full.length);
+  const queue=async seed=>page.evaluate(async ({seed,original})=>{
+    const {createCompletionDeliveryStore,completionDelivery}=await import(new URL('platform/completion-deliveries.js',document.baseURI));
+    const store=createCompletionDeliveryStore();
+    const route={provider:'organization-drive',destination:original,generation:'reconnected'};
+    const other={...route,destination:'unrelated-stream'};
+    if(seed){
+      const now=new Date().toISOString(),location={workspaceId:'fixture',receipt:'OTHER',runId:'other'};
+      const rows=Array.from({length:149},(_,i)=>completionDelivery(other,{
+        workspaceId:'fixture',workflow:'return',runId:'other',revision:'aaaabbbb-1111-2222-3333-'+String(i).padStart(12,'0'),
+      },now,'{}'));
+      const result=await store.saveReturn(location,{receipt:'OTHER',batch:'other',signature:'until-later',at:now,outcome:'matched'},rows);
+      if(!result.enrolled)throw Error('queue fixture not admitted');
+    }
+    return {current:(await store.next(route,true))?.owner.revision??null,other:(await store.next(other,true))?.owner.revision??null};
+  },{seed,original:binding(workerA)});
+  const before=await queue(true);
+  expect(before.current).not.toBeNull();
+  expect(before.other).not.toBeNull();
+  await page.locator('#dataClose').click();
+  await page.locator('#beamHomeBack').click();
+  await cartons(page,'Outbound');
+  await chooseOutboundCarton(page,'OUT-1','BOX-1');
+  const scan=page.locator('#cartonScan');
+  for(let i=0;i<3;i++)await enterScan(scan,'0001234567890');
+  const draftExists=()=>page.evaluate(async()=>{
+    const {createIndexedRecoveryStore}=await import(new URL('platform/indexed-recovery.js',document.baseURI));
+    return createIndexedRecoveryStore(undefined,'beam-outbound-drafts').hasDraft();
+  });
+  await expect.poll(draftExists).toBe(true);
+  await page.locator('#cartonFinish').click();
+  await expect(page.locator('#cartonCount')).toContainText('3 / 3');
+  await expect(page.locator('#message')).toContainText('동기화 공간을 확보');
+  await expect(scan).toBeEnabled();
+  await page.reload();
+  await expect(status(page)).toContainText('이력 파일에 이 기록을 더 저장할 수 없어요');
+  expect(await queue(false)).toEqual(before);
+  await page.locator('#dataClose').click();
+  await cartons(page,'Outbound');
+  await chooseOutboundCarton(page,'OUT-1','BOX-1');
+  await expect(page.locator('#cartonCount')).toContainText('3 / 3');
+  await expect(scan).toBeEnabled();
+  // Test-only relief from the synthetic cap; do not change destination or production retention.
+  fixture.seed(workerA,JSON.stringify(historyStream(binding(workerA),full.slice(0,-1))));
+  await showReference(page);
+  await page.locator('#organizationDriveRetry').click();
+  await expect(status(page)).toContainText('마지막 전송');
+  expect(fixture.rows(workerA).at(-1).id).toBe(before.current);
+  expect(await queue(false)).toEqual({current:null,other:before.other});
+  expect(actor.errors).toEqual([]);
+  expect(actor.outside).toEqual([]);
+  await actor.context.close();
 });
 
 test('expired organization connection can reload clean references while unfinished Inventory stays in the tab', async ({browser}) => {
