@@ -140,8 +140,11 @@ for(const workflow of ['Returns','Outbound']){
    Object.defineProperty(window.visualViewport,'height',{configurable:true,get:()=>520});
    window.visualViewport.dispatchEvent(new Event('resize'));
   });
-  const dockBounds=await dock.boundingBox();
-  expect(dockBounds.y+dockBounds.height).toBeCloseTo(513,0);
+  // The dock applies viewport changes on the next animation frame.
+  await expect.poll(async()=>{
+   const dockBounds=await dock.boundingBox();
+   return dockBounds.y+dockBounds.height;
+  }).toBeCloseTo(513,0);
   const reserved=await crop.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height));
   expect(reserved).toBe(old);
   await scanner.blur();
