@@ -1,0 +1,54 @@
+import { expect } from '@playwright/test';
+import { chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
+import { combinedWorkbook } from './reference-fixture.mjs';
+
+const location = 'A-27-REPLENISHMENT-ANNEX';
+const barcode = '0012345678901';
+const sku = 'SKU-SYNTHETIC-RAIN-JACKET-SEASON-MIDNIGHT-GRID-XXL';
+const brand = 'Warehouse Goods Studio';
+const name = 'Cloudshell Rain Jacket / Midnight Grid / Reversible Shell, Extra Long';
+const workbook = combinedWorkbook({ inventory: [
+  ['Location', 'Carton ID', 'Barcode', 'SKU', 'Product Name', 'Brand', 'Quantity'],
+  [location, 'BOX-DEMO-0001000003', barcode, sku, name, brand, 3],
+] });
+
+test.use({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+
+test('UX-49 Location keeps long Last Scanned identifiers clear of the brand and product', async ({ beam: page }, info) => {
+  await openCartons(page, 'Inventory');
+  await page.locator('#cartonFile').setInputFiles(workbook);
+  const dialog = page.locator('#cartonImportDialog');
+  await dialog.locator('select').selectOption({ label: 'Inventory Cartons' });
+  await page.locator('#cartonImportApply').click();
+  await expect(dialog.locator('.mapping-fields')).toBeVisible();
+  await page.locator('#cartonImportApply').click();
+  await chooseInventoryScope(page, location);
+
+  const scan = page.locator('#cartonScan');
+  await enterScan(scan, barcode);
+  await scan.blur();
+  await expect(page.locator('#cartonLast')).toHaveText(name);
+  await expect(page.locator('#cartonLastBrand')).toHaveText(brand);
+  await expect(page.locator('#cartonLastSku')).toHaveText(sku);
+  await expect(page.locator('#cartonLastQuantity')).toHaveText('1 / 3 EA');
+
+  const disjoint = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x ||
+    a.y + a.height <= b.y || b.y + b.height <= a.y;
+  for (const width of [393, 320]) {
+    await page.setViewportSize({ width, height: 852 });
+    for (const theme of ['light', 'dark']) {
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const box = selector => page.locator(selector).boundingBox();
+      const [badge, ...children] = await Promise.all([
+        '#cartonLastBrand', '#cartonLastSku', '#cartonLastBarcode',
+        '#cartonLastItem .scan-product-identity', '#cartonLastProgress',
+      ].map(box));
+      await page.screenshot({ path: info.outputPath('location-' + width + '-' + theme + '.png') });
+      for (const child of children) expect(disjoint(badge, child)).toBe(true);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+      await page.locator('#theme').tap();
+    }
+  }
+  await page.locator('#cartonUndo').tap();
+  await expect(page.locator('#cartonResultsCount')).toContainText('0 / 3');
+});
