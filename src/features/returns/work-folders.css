@@ -39,6 +39,7 @@ body #workFolderDialog[open] {display:flex;flex-direction:column;--beam-pane-vei
 #workFolderDialog .work-folder-select-row > label {display:grid;place-items:center;cursor:pointer;}
 #workFolderDialog :is(.work-folder-select-all,.work-folder-select-row) input {width:18px;height:18px;justify-self:center;accent-color:rgb(66 66 71);}
 #workFolderDialog .work-folder-row-copy {display:grid;gap:3px;}
+#workFolderDialog .work-folder-archive-entry {padding:9px 4px;min-width:0;overflow-wrap:anywhere;border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);}
 #workFolderDialog .work-folder-receipt-icon {width:28px;height:37px;object-fit:contain;display:block;}
 #workFolderDialog :is(small,p) {font-size:13px;}
 #workFolderDialog p {margin:0;line-height:1.4;}
