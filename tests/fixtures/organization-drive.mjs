@@ -23,16 +23,17 @@ export function event(work, revision, extras = {}) {
   };
 }
 
-export function syntheticProvider(initialProfile, managerStreams = [workerA, workerB]) {
+export function syntheticProvider(initialProfile, managerStreams = [workerA, workerB], {ownerId} = {}) {
   const files = new Map(), calls = [], permissions = new Map();
+  const targetFor = ({driveId, ...target}) => ownerId ? {...target, ownerId} : {...target, driveId};
   let writesHeld = true;
   function seed(target, text, info = {}) {
     const version = (files.get(target.fileId)?.version ?? 0) + 1;
-    files.set(target.fileId, {target, text, version, info});
+    files.set(target.fileId, {target: targetFor(target), text, version, info});
   }
   seed(profile, initialProfile);
   for (const worker of [workerA, workerB, sibling, denied]) {
-    seed(worker, JSON.stringify(historyStream(binding(worker))));
+    seed(worker, JSON.stringify(historyStream(binding(targetFor(worker)))));
   }
   const assignments = new Map([
     [workerA.account, {worker: workerA}], [workerB.account, {worker: workerB}],
@@ -58,7 +59,8 @@ export function syntheticProvider(initialProfile, managerStreams = [workerA, wor
     if (!file || !permissions.get(actor)?.has(id)) return Response.json({}, {status: 404});
     if (media) return new Response(file.text);
     return Response.json({
-      id, driveId: file.target.driveId, parents: [file.target.folderId], trashed: false,
+      id, ...(ownerId ? {owners: [{permissionId: file.target.ownerId}]} : {driveId: file.target.driveId}),
+      parents: [file.target.folderId], trashed: false,
       mimeType: 'application/json', size: String(Buffer.byteLength(file.text)), version: String(file.version),
       headRevisionId: 'revision-' + file.version, capabilities: {canEdit: actor === file.target.account || actor === 'manager' && id === profile.fileId},
       appProperties: {beamOrganizationStream: digest(binding(file.target))}, ...file.info,
@@ -74,7 +76,11 @@ export function syntheticProvider(initialProfile, managerStreams = [workerA, wor
   }
   function resolveAssignment(locator, account) {
     const assignment = assignments.get(account);
-    return assignment&&locator===organization?{organization, workspace, name: 'Synthetic Warehouse', profile, ...assignment}:null;
+    if (!assignment || locator !== organization) return null;
+    return {organization, workspace, name: 'Synthetic Warehouse', profile: targetFor(assignment.profile ?? profile),
+      ...(assignment.worker && {worker: targetFor(assignment.worker)}),
+      ...(assignment.streams && {streams: assignment.streams.map(targetFor)}),
+    };
   }
   return {files, calls, permissions, assignments, seed, request, conditionalReplace, resolveAssignment,
     allowWrites() {writesHeld = false;},

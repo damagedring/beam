@@ -1,6 +1,6 @@
 # Beam organization mode
 
-The intended organization deployment is the **Organization Shared Drive** variant below, on the organization’s approved HTTPS origin. The older SQLite pilot is a separate legacy runtime, not a prerequisite or an automatic substitute. The default Pages build remains local and does not contact an organization API or activate either deployment. No existing personal inspection is imported automatically.
+The intended organization deployment is the **Organization Google Drive** variant below, on the organization’s approved HTTPS origin. The older SQLite pilot is a separate legacy runtime, not a prerequisite or an automatic substitute. The default Pages build remains local and does not contact an organization API or activate either deployment. No existing personal inspection is imported automatically.
 
 ## Legacy SQLite pilot
 
@@ -18,7 +18,7 @@ The intended organization deployment is the **Organization Shared Drive** varian
 - Create and share the worker's folder in your organization's Google Shared Drive first. A manager registers the direct folder URL for that exact site / brand / worker assignment. Beam checks that its own user can see the link and Google checks folder access when it opens. Beam does not verify the folder belongs to a Shared Drive, create folders, edit Google permissions or upload inspection files to them. A mapped link is not evidence a file was written. Review inherited sharing at the actual Drive level before using it with sensitive records.
 - Member removal, transfer of ownership, history export/retention policy and automatic writing to assigned shared folders are not included in this pilot. Do not use it as a production identity-management or audit service.
 
-## Organization Shared Drive build
+## Organization Google Drive build
 
 Build this variant with `BEAM_ORGANIZATION_DRIVE=1 npm run build`. Serve the
 built Beam app and `createOrganizationDriveRouter` from
@@ -58,7 +58,7 @@ an account database or a copy of inspection history. Example (synthetic IDs):
 
 Use the Google Drive permission ID, not email domain or display name.
 Assignment is explicit; a manager has no worker stream unless explicitly given
-one. The roster pins one Shared Drive via the profile ID binding, and refreshes
+one. The roster pins one storage authority via the profile ID binding, and refreshes
 on service restart. Map only people and history streams approved by the site or
 brand manager. Set and test Drive sharing for the approved group and for each
 worker stream; using a Workspace domain or letting a person open some other
@@ -69,6 +69,31 @@ rechecks before serving scoped data. Removing the actual profile grant blocks
 subsequent access even if a roster entry still exists. Verify inherited Drive
 permissions with actual pilot accounts: Beam scope checks don't override what
 a person with direct Drive access can open in Google's UI.
+
+### Personal My Drive folder
+
+A team without Google Workspace Shared Drive can opt into selected folders in
+a personal Google account. In the roster profile, replace `"driveId"` with
+`"ownerId"` (the configured Google Drive owner's permission ID, **not** their
+email or Google profile ID). Keep the exact profile folder and file IDs.
+The app verifies that each accessed profile or stream is outside any Shared
+Drive, has the exact parent and file IDs, and names only the configured owner.
+The worker and manager assignments and the actor's OAuth file grants still
+apply. A link or login alone does not authorize the workspace.
+
+Keep an administrator-only parent for history. Use a separate read-only profile
+folder and a distinct history folder per worker; grant access only to that worker
+and the intended managers. Do not share the common history parent broadly, or
+rely on Beam to hide inherited access in Google's interface. Use a separate
+worker account for the read-only profile role: its owner is inherently an
+editor. The personal owner retains control and can revoke access; this option
+is **not** organization-owned storage. For continuity independent of one account,
+keep using an organization-managed Shared Drive.
+
+The personal binding is distinct from a Shared Drive binding and pins the
+owner. Moving files to another owner, a different approved parent, or a Shared
+Drive does not retarget pending inspections. Set up and verify a new authorized
+destination rather than replaying old entries automatically.
 
 The starter host deliberately does **not** wire a Drive writer. A separate
 approved host adapter may supply the existing conditional-replace interface
@@ -81,7 +106,7 @@ The router takes the organization's confidential OAuth configuration and
 actor's own Drive grant and return the approved organization and workspace IDs,
 name, and canonical profile target. Return the actor's worker target, the
 manager's explicit authorized stream targets, or both as applicable. Each
-target provides `driveId`, `folderId`, and `fileId`. Each worker stream also
+target provides either `driveId` or `ownerId`, plus `folderId` and `fileId`. Each worker stream also
 provides its worker's `account` (Drive permission ID) and display `label`.
 Return an empty manager stream list when an authorized manager has no assigned
 streams. Return no assignment for any unauthorized actor. Honor the optional

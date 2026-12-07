@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createOrganizationDriveRouter } from '../server/organization-drive.mjs';
 import { createOrganizationDriveProvider, digest, organizationDriveError } from '../server/organization-drive-provider.mjs';
-import { historyStream } from '../src/platform/organization-history.js';
-import { binding, config, denied, event, organization, origin, profile, sibling, syntheticProvider, workerA, workerB } from './fixtures/organization-drive.mjs';
+import { historyStream, validStreamBinding } from '../src/platform/organization-history.js';
+import { binding, config, denied, event, organization, origin, profile, sibling, syntheticProvider, workspace, workerA, workerB } from './fixtures/organization-drive.mjs';
 
 const initial = '{"test":"profile"}';
 const rev = digest(initial);
@@ -274,4 +274,52 @@ test('same-scope reconnection confirms an already committed event by readback', 
   const retry = await call(router, 'publish' + query, {...current, method: 'POST', body});
   assert.deepEqual(await retry.json(), {id: record.id, fileId: workerA.fileId});
   assert.equal(mutations, 1);
+});
+
+
+test('a personal folder publishes only to the correct owner and account, without rebinding Shared Drive history', async () => {
+  const ownerId = 'workspace-owner';
+  const fixture = syntheticProvider(initial, [workerA], {ownerId});
+  const router = createOrganizationDriveRouter({...config, ...fixture});
+  const worker = await signIn(router, workerA.account);
+  const dest = worker.session.destination;
+  assert.equal(dest, JSON.stringify([organization, workspace, workerA.account, 'owner:' + ownerId,
+    workerA.folderId, workerA.fileId]));
+  assert.equal(validStreamBinding(dest, organization, workspace, workerA.fileId), true);
+  assert.equal(validStreamBinding(binding(workerA), organization, workspace, workerA.fileId), true);
+  assert.notEqual(dest, binding(workerA));
+  const publish = (record, destination = dest) => call(router, 'publish' + query, {...worker, method: 'POST',
+    body: {destination, event: record}});
+  const record = event('PERSONAL', rev);
+  fixture.allowWrites();
+  assert.equal((await publish(record, binding(workerA))).status, 403);
+  assert.equal((await publish(record)).status, 200);
+  assert.equal((await publish(record)).status, 200);
+  assert.deepEqual(fixture.rows(workerA), [record]);
+  const manager = await signIn(router, 'manager');
+  const result = await (await call(router, 'history' + query, manager)).json();
+  assert.deepEqual(result.results.map(row => row.streamId), [workerA.fileId]);
+  assert.ok(!fixture.calls.some(row => row.id === workerB.fileId));
+
+  fixture.seed(workerA, JSON.stringify(historyStream(dest, [record])), {owners: [{permissionId: 'new-owner'}]});
+  assert.equal((await publish(event('AFTER-TRANSFER', rev))).status, 403);
+  fixture.seed(profile, initial, {owners: [{permissionId: 'new-owner'}]});
+  assert.equal((await call(router, 'session' + query, worker)).status, 403);
+  assert.deepEqual(fixture.rows(workerA), [record]);
+});
+
+test('a personal folder cannot establish a session without the pinned owner and parent', async () => {
+  for (const metadata of [
+    {owners: []},
+    {owners: [{permissionId: 'workspace-owner'}], driveId: 'unrelated-drive'},
+    {owners: [{permissionId: 'workspace-owner'}], parents: ['other-folder']},
+  ]) {
+    const fixture = syntheticProvider(initial, [workerA], {ownerId: 'workspace-owner'});
+    fixture.seed(profile, initial, metadata);
+    const router = createOrganizationDriveRouter({...config, ...fixture});
+    const tx = await start(router);
+    const reply = await call(router, 'callback?state=' + tx.state + '&code=' + workerA.account, tx);
+    assert.match(reply.headers.get('location'), /drive=failed$/);
+    assert.equal(reply.headers.getSetCookie().length, 1);
+  }
 });

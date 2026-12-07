@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createGoogleDriveRedirect } from './google-drive-redirect.mjs';
 import { createOrganizationDriveProvider, digest, organizationDriveError, readBoundedText } from './organization-drive-provider.mjs';
-import { isDriveId, streamBinding, validFileTarget, validOrganizationEvent } from '../src/platform/organization-history.js';
+import { isDriveId, storageIdentity, streamBinding, validFileTarget, validOrganizationEvent } from '../src/platform/organization-history.js';
 
 const prefix = '/integrations/organization-drive/';
 const sessionName = '__Host-beam-organization-drive';
@@ -19,7 +19,8 @@ export function assignmentFor(config, account) {
   const {organization, workspace, name, profile, worker = null, streams = null} = config ?? {};
   if (!(isDriveId(organization) && isDriveId(workspace) && safeLabel(name) && validFileTarget(profile)) ||
       (worker === null && streams === null)) throw fail(403, 'denied');
-  const valid = file => validFileTarget(file) && file.driveId === profile.driveId && file.fileId !== profile.fileId &&
+  const valid = file => validFileTarget(file) && storageIdentity(file) === storageIdentity(profile) &&
+    file.fileId !== profile.fileId && (!profile.ownerId || file.folderId !== profile.folderId) &&
     isDriveId(file.account) && safeLabel(file.label);
   if ((worker && (!valid(worker) || account !== worker.account)) ||
       (streams !== null && (!Array.isArray(streams) || streams.length > maxStreams || !streams.every(valid) ||
@@ -29,14 +30,14 @@ export function assignmentFor(config, account) {
     streams: streams?.map(file => ({...file})) ?? null};
 }
 
-const targetIds = ({driveId, folderId, fileId}) => [driveId, folderId, fileId];
+const targetIds = target => [storageIdentity(target), target.folderId, target.fileId];
 const profileScope = ({organization, workspace, profile, worker}, account) =>
   digest(JSON.stringify([organization, workspace, account, targetIds(profile),
     worker && [...targetIds(worker), worker.reserved === true]]));
 
 const historyScope = ({organization, workspace, profile, streams}) => streams &&
   digest(JSON.stringify([organization, workspace, profile.fileId,
-    streams.map(({account, driveId, folderId, fileId, label}) => [account, driveId, folderId, fileId, label])]));
+    streams.map(target => [target.account, ...targetIds(target), target.label])]));
 
 // Deploy this router at the organization-owned callback origin. It keeps only bounded OAuth
 // transactions and short-lived sessions in memory. Assignment storage stays organization-owned.

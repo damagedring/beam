@@ -5,7 +5,7 @@ import { historyBytes, historyStream, isDriveId, maxHistoryRows, profileBytes, r
 export const organizationDriveError = (status, reason) => Object.assign(Error(reason), {status});
 const fail = organizationDriveError;
 const api = 'https://www.googleapis.com/drive/v3/';
-const fields = 'id,driveId,parents,mimeType,trashed,size,version,headRevisionId,capabilities(canEdit),appProperties';
+const fields = 'id,driveId,parents,mimeType,trashed,size,version,headRevisionId,capabilities(canEdit),owners(permissionId),appProperties';
 export const digest = text => createHash('sha256').update(text).digest('hex');
 
 export async function readBoundedText(response, limit, expected, signal) {
@@ -63,7 +63,11 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
 
   async function metadata(token, target, signal) {
     const data = await (await get(token, 'files/' + target.fileId, {fields, supportsAllDrives: 'true'}, signal)).json();
-    if (data.id !== target.fileId || data.driveId !== target.driveId || data.parents?.length !== 1 ||
+    const rightStorage = target.ownerId
+      ? data.driveId === undefined && Array.isArray(data.owners) && data.owners.length === 1 &&
+        data.owners[0]?.permissionId === target.ownerId
+      : data.driveId === target.driveId;
+    if (data.id !== target.fileId || !rightStorage || data.parents?.length !== 1 ||
         data.parents[0] !== target.folderId || data.trashed !== false || data.mimeType !== 'application/json') {
       throw fail(403, 'denied');
     }

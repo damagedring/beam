@@ -403,49 +403,51 @@ test('manager can search the next authorized worker sources without growing rend
   await manager.context.close();
 });
 
-test('eligible blind Finish publishes a pseudonymous recorded revision without RAW', async ({browser}) => {
-  test.skip(!enabled, 'Run after building the Shared Drive variant');
-  test.setTimeout(45_000);
-  const canonical = profileDocument('Blind test mapping');
-  const fixture = syntheticProvider(canonical, [workerA, workerB]);
-  fixture.allowWrites();
-  const router = createOrganizationDriveRouter({...config,...fixture});
-  const actor = await syntheticBrowser(browser, router, workerA.account);
-  const {page} = actor;
-  try {
-    await connect(page);
-    await expect(visibleProfile(page)).toHaveText('Blind test mapping');
-    await page.locator('#dataClose').click();
-    const card = page.locator('#beamHomeReturns');
-    await card.click();
-    if (await page.locator('#beamHome').isVisible()) await card.press('Enter');
-    await expect(page.locator('#physicalReturnsLaunch')).toBeVisible();
-    await page.locator('#physicalReturnsLaunch').click();
-    await page.locator('#physicalStore').fill('Private store');
-    await page.locator('#physicalStoreOptions').getByRole('button',{name:/Private store/}).click();
-    await page.locator('#physicalWaybill').fill('001234567890');
-    await page.locator('#physicalWaybillForm button[type=submit]').click();
-    await page.locator('#physicalAddGrade').click();
-    await page.locator('#physicalCondition').selectOption('SELLABLE');
-    await page.locator('#physicalGrade').fill('A');
-    await page.locator('#physicalGradeForm button').click();
-    await expect(page.locator('#physicalSheets [aria-pressed=true]')).toContainText('A');
-    await enterScan(page.locator('#physicalScan'),'PRIVATE-CODE');
-    const row = page.locator('#physicalRows .physical-row');
-    await row.locator('summary').click();
-    await row.getByRole('textbox',{name:'SKU'}).fill('PRIVATE-SKU');
-    await row.getByRole('button',{name:'수정 저장'}).click();
-    await expect(row).toContainText('PRIVATE-SKU');
-    await page.locator('#physicalFinish').click();
-    await expect.poll(()=>fixture.rows(workerA).length).toBe(1);
-    const record = fixture.rows(workerA)[0];
-    expect(record).toMatchObject({version:2,workflow:'blind-return',outcome:'recorded',scanCount:1,reference:null,
-      profile:{fileId:profile.fileId,revision:digest(canonical)}});
-    expect(JSON.stringify(record)).not.toMatch(/Private store|001234567890|PRIVATE-SKU|PRIVATE-CODE/);
-    expect(actor.errors).toEqual([]);
-    expect(actor.outside).toEqual([]);
-  } finally {await actor.context.close();}
-});
+for (const [label, ownerId] of [['Shared Drive', undefined], ['personal shared folder', 'fixture-owner']]) {
+  test('eligible blind Finish publishes a pseudonymous revision without RAW: ' + label, async ({browser}) => {
+    test.skip(!enabled, 'Run after building the Shared Drive variant');
+    test.setTimeout(45_000);
+    const canonical = profileDocument('Blind test mapping');
+    const fixture = syntheticProvider(canonical, [workerA, workerB], {ownerId});
+    fixture.allowWrites();
+    const router = createOrganizationDriveRouter({...config,...fixture});
+    const actor = await syntheticBrowser(browser, router, workerA.account);
+    const {page} = actor;
+    try {
+      await connect(page);
+      await expect(visibleProfile(page)).toHaveText('Blind test mapping');
+      await page.locator('#dataClose').click();
+      const card = page.locator('#beamHomeReturns');
+      await card.click();
+      if (await page.locator('#beamHome').isVisible()) await card.press('Enter');
+      await expect(page.locator('#physicalReturnsLaunch')).toBeVisible();
+      await page.locator('#physicalReturnsLaunch').click();
+      await page.locator('#physicalStore').fill('Private store');
+      await page.locator('#physicalStoreOptions').getByRole('button',{name:/Private store/}).click();
+      await page.locator('#physicalWaybill').fill('001234567890');
+      await page.locator('#physicalWaybillForm button[type=submit]').click();
+      await page.locator('#physicalAddGrade').click();
+      await page.locator('#physicalCondition').selectOption('SELLABLE');
+      await page.locator('#physicalGrade').fill('A');
+      await page.locator('#physicalGradeForm button').click();
+      await expect(page.locator('#physicalSheets [aria-pressed=true]')).toContainText('A');
+      await enterScan(page.locator('#physicalScan'),'PRIVATE-CODE');
+      const row = page.locator('#physicalRows .physical-row');
+      await row.locator('summary').click();
+      await row.getByRole('textbox',{name:'SKU'}).fill('PRIVATE-SKU');
+      await row.getByRole('button',{name:'수정 저장'}).click();
+      await expect(row).toContainText('PRIVATE-SKU');
+      await page.locator('#physicalFinish').click();
+      await expect.poll(()=>fixture.rows(workerA).length).toBe(1);
+      const record = fixture.rows(workerA)[0];
+      expect(record).toMatchObject({version:2,workflow:'blind-return',outcome:'recorded',scanCount:1,reference:null,
+        profile:{fileId:profile.fileId,revision:digest(canonical)}});
+      expect(JSON.stringify(record)).not.toMatch(/Private store|001234567890|PRIVATE-SKU|PRIVATE-CODE/);
+      expect(actor.errors).toEqual([]);
+      expect(actor.outside).toEqual([]);
+    } finally {await actor.context.close();}
+  });
+}
 
 test('configured organization artifact has the controlled host policy', async ({request}) => {
   test.skip(!enabled, 'Run after building the Shared Drive variant');

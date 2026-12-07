@@ -98,3 +98,22 @@ test('the organization host serves only its built app and gates its Google sessi
   assert.equal(limited.headers.get('cache-control'), 'no-store');
   assert.equal(fixture.calls.filter(call => call.type === 'replace').length, 0);
 });
+
+
+test('personal folder roster is explicit about its owner and keeps history folders separate', () => {
+  const {driveId, ...path} = profile;
+  const ownerId = 'workspace-owner';
+  const personal = {...roster, profile: {...path, ownerId}};
+  const {resolveAssignment} = createOrganizationDriveRoster(personal);
+  const worker = resolveAssignment(organization, workerA.account);
+  assert.equal(worker.profile.ownerId, ownerId);
+  assert.equal(worker.worker.ownerId, ownerId);
+  assert.equal(worker.worker.driveId, undefined);
+  assert.throws(() => createOrganizationDriveRoster({...personal, profile: {...personal.profile, driveId}}));
+  assert.throws(() => createOrganizationDriveRoster({...personal, members: [
+    account({...workerA, folderId: profile.folderId}),
+  ]}));
+  assert.throws(() => createOrganizationDriveRoster({...personal, members: [
+    account(workerA), account({...workerB, folderId: workerA.folderId}),
+  ]}));
+});
