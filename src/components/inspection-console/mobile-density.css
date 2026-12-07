@@ -88,7 +88,7 @@
  }
  html[data-theme] .inspection-console .scan-folder[hidden]{display:none}
  html[data-theme] .inspection-console .scan-folder .last-scanned-heading,
- html[data-theme] #beamTerminal #lastScanned :is(.last-scanned-item-layout,.last-scanned-item-copy,.last-scanned-product-line){display:contents}
+ html[data-theme] #beamTerminal #lastScanned:not([data-scan-empty]) :is(.last-scanned-item-layout,.last-scanned-item-copy,.last-scanned-product-line){display:contents}
  html[data-theme] .inspection-console .scan-folder :is(.last-scanned-codes,.carton-last-code){grid-area:1/2;min-inline-size:0;gap:3px;margin:5px 0 0}
  html[data-theme] .inspection-console .scan-folder .scan-product-identity{
   grid-area:2/1/3/-1;min-block-size:36px;padding-block:4px 6px;
@@ -178,8 +178,8 @@
  html[data-theme] body:has([data-scan-keyboard]:not([hidden]))>header{background:var(--beam-canvas)!important}
  html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .inspection-glass-head:not(:has(.beam-camera-window:not([hidden]))){padding-block:0}
  /* A text scan's confirmation follows the readout. The camera and suggestion flows keep their existing placement. */
- html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .overview-content:has(#lastScanned:not([hidden])):not(:has(.beam-camera-window:not([hidden]),.beam-camera-state:not([hidden]),#scanSuggestions:not(.hidden)))>.scan{grid-row:2}
- html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .overview-content:has(#lastScanned:not([hidden])):not(:has(.beam-camera-window:not([hidden]),.beam-camera-state:not([hidden]),#scanSuggestions:not(.hidden))) #scanReadout{
+ html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .overview-content:has(#lastScanned:not([data-scan-empty])):not(:has(.beam-camera-window:not([hidden]),.beam-camera-state:not([hidden]),#scanSuggestions:not(.hidden)))>.scan{grid-row:2}
+ html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus .overview-content:has(#lastScanned:not([data-scan-empty])):not(:has(.beam-camera-window:not([hidden]),.beam-camera-state:not([hidden]),#scanSuggestions:not(.hidden))) #scanReadout{
   grid-row:1;padding-block-start:0;
  }
 

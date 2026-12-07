@@ -161,7 +161,8 @@
     <button type="submit" data-ko="시트 추가" data-en="Add sheet">시트 추가</button>
    </form>
    <div class="physical-last-context">
-   <section id="physicalLast" class="last-scanned scan-folder" aria-live="polite" aria-atomic="true" hidden>
+   <section id="physicalLast" class="last-scanned scan-folder" data-scan-empty aria-live="polite" aria-atomic="true">
+   <p class="last-scanned-empty" data-ko="아직 스캔한 상품이 없어요." data-en="No items scanned yet.">아직 스캔한 상품이 없어요.</p>
     <div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span><span id="physicalLastBrand" class="scan-brand-badge" hidden></span></div>
     <div class="scan-product-identity"><strong id="physicalLastProduct"></strong></div>
     <div class="last-scanned-codes" id="physicalLastCode"><span id="physicalLastSku" class="scan-folder-sku"></span><span id="physicalLastBarcode" class="scan-folder-barcode"></span><span id="physicalLastGrade"></span></div>

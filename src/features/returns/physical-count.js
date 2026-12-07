@@ -215,7 +215,8 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     renderSheets(finished);
     const events = active.events.filter(e => !selectedGrade || e.grade === selectedGrade);
     const last = events.at(-1);
-    $('physicalLast').hidden = !last;
+    $('physicalLast').toggleAttribute('data-scan-empty', !last);
+    $('physicalLastQuantity').parentElement.hidden = !last;
     renderLastLocation(last);
     const index=Engine.getIndex(getState().data);
     const itemFor=e=>{
