@@ -79,7 +79,7 @@ test('organization and Drive grants both scope worker writes and paginated manag
   const stale = await call(router, 'history' + query + '&cursor=2', manager);
   assert.equal(stale.status, 409);
   assert.equal((await stale.json()).reason, 'history-scope-changed');
-  assert.equal(provider.calls.length, before);
+  assert.deepEqual(provider.calls.slice(before), [{type: 'meta', actor: 'manager', id: profile.fileId}]);
   const authorized = await (await call(router, 'session' + query, manager)).json();
   assert.equal(authorized.generation, manager.generation);
   assert.notEqual(authorized.historyScope, manager.session.historyScope);
@@ -172,7 +172,7 @@ function pauseRequest(fixture, matches) {
 }
 
 test('profile disclosure requires a continuous session and the admitted profile scope', async t => {
-  for (const change of ['disconnect', 'replace-session', 'remove-assignment', 'move-profile']) {
+  for (const change of ['disconnect', 'replace-session', 'remove-assignment', 'move-profile', 'remove-drive-grant']) {
     await t.test(change, async () => {
       const fixture = syntheticProvider(initial);
       const pause = pauseRequest(fixture, url =>
@@ -189,12 +189,14 @@ test('profile disclosure requires a continuous session and the admitted profile 
         assert.equal(signal.aborted, true);
       } else if (change === 'remove-assignment') {
         fixture.assignments.delete(workerA.account);
+      } else if (change === 'remove-drive-grant') {
+        fixture.permissions.get(workerA.account).delete(profile.fileId);
       } else {
         fixture.assignments.set(workerA.account, {worker: workerA, profile: {...profile, folderId: 'new-folder'}});
       }
       pause.resume();
       const response = await pending;
-      assert.equal(response.status, {disconnect: 401, 'replace-session': 401, 'remove-assignment': 403, 'move-profile': 409}[change]);
+      assert.equal(response.status, {disconnect: 401, 'replace-session': 401, 'remove-assignment': 403, 'move-profile': 403, 'remove-drive-grant': 403}[change]);
       assert.deepEqual(Object.keys(await response.json()), ['reason']);
       assert.equal(signal.aborted, true);
       if (change === 'move-profile') assert.equal((await call(router, 'profile' + query, worker)).status, 409);

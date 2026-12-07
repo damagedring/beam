@@ -28,6 +28,54 @@ Route `/integrations/organization-drive/*` to that router. Register its exact
 OAuth client. The default Beam entry path is `/beam/` and the organization
 link adds `?organization=<approved-locator>`.
 
+### Dedicated host and the approved work group
+
+For a single-organization pilot, run `node server/organization-drive-host.mjs`
+on patched Node 24, behind the approved HTTPS reverse proxy. It binds to
+`127.0.0.1` (port 8789 by default, or `PORT`). Set the exact HTTPS origin in
+`BEAM_ORG_DRIVE_ORIGIN`, the approved OAuth web-client credentials in
+`BEAM_ORG_DRIVE_CLIENT_ID` and `BEAM_ORG_DRIVE_CLIENT_SECRET`, and a fresh
+32-byte base64url secret in `BEAM_ORG_DRIVE_STATE_SECRET`. The callback above
+must be registered for this host. Opening the host root leads to the configured
+workspace on the same tab. The public Pages build does not use this host.
+
+Set `BEAM_ORG_DRIVE_ROSTER` to an absolute path to an organization-administered
+JSON file outside `dist`. Keep it on the private host; it is configuration, not
+an account database or a copy of inspection history. Example (synthetic IDs):
+
+```json
+{
+  "organization": "warehouse",
+  "workspace": "returns-hub",
+  "name": "Warehouse Returns",
+  "profile": {"driveId": "approved-drive", "folderId": "profiles", "fileId": "returns-profile"},
+  "members": [
+    {"account": "worker-permission-id", "worker": {"folderId": "worker-folder", "fileId": "worker-history", "label": "Worker A"}},
+    {"account": "manager-permission-id", "manages": ["worker-permission-id"]}
+  ]
+}
+```
+
+Use the Google Drive permission ID, not email domain or display name.
+Assignment is explicit; a manager has no worker stream unless explicitly given
+one. The roster pins one Shared Drive via the profile ID binding, and refreshes
+on service restart. Map only people and history streams approved by the site or
+brand manager. Set and test Drive sharing for the approved group and for each
+worker stream; using a Workspace domain or letting a person open some other
+Drive file does not grant Beam membership. The profile is the access gate and
+must be granted to the app for each worker's `drive.file` grant. The same login
+must have both a roster assignment and live access to that profile, which Beam
+rechecks before serving scoped data. Removing the actual profile grant blocks
+subsequent access even if a roster entry still exists. Verify inherited Drive
+permissions with actual pilot accounts: Beam scope checks don't override what
+a person with direct Drive access can open in Google's UI.
+
+The starter host deliberately does **not** wire a Drive writer. A separate
+approved host adapter may supply the existing conditional-replace interface
+only after establishing the provider's exact revision guarantee; do not
+substitute an unconditional Google Drive upload. No file count, history format,
+or offline outbox behavior changes in this pilot.
+
 The router takes the organization's confidential OAuth configuration and
 `resolveAssignment(locator, permissionId, {signal} = {})`. Resolve the permission ID from the
 actor's own Drive grant and return the approved organization and workspace IDs,
@@ -78,6 +126,13 @@ the browser. Keep the backend reachable only by the trusted ingress; strip or
 overwrite incoming client-address headers. Keep callbacks, sign-out and normal
 work routes out of the login-start quota. Use a non-cacheable `429` with
 `Retry-After` on limit responses; do not send the user to OAuth while limited.
+
+The organization pilot listener also keeps an in-process cap of 12 starts per
+source and 120 across the host per ten minutes. It accepts a client address
+only from the socket or one explicitly configured trusted proxy. For
+per-operator use behind a proxy, set `BEAM_ORG_TRUSTED_PROXY` to its socket IP,
+have it overwrite `X-Beam-Client-IP`, and deny direct access to the listener.
+This does not replace limits at the actual HTTPS ingress.
 
 Budget accepted starts below the backing router’s outstanding sign-in capacity
 across its state lifetime, leaving room for legitimate users. Tune the

@@ -87,12 +87,31 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     return {text, current: after};
   }
 
+  function verifyProfileAccess(file, assignment) {
+    if (assignment.worker && file.capabilities?.canEdit !== false) throw fail(403, 'profile-permission');
+  }
+
+  async function checkProfileAccess(token, assignment, signal) {
+    try {
+      verifyProfileAccess(await metadata(token, assignment.profile, signal), assignment);
+    } catch (error) {
+      // A missing profile and a permission-denied profile must not distinguish membership.
+      if (error.status === 404) throw fail(403, 'denied');
+      throw error;
+    }
+  }
+
   async function profile(token, assignment, signal) {
     const target = assignment.profile;
-    const {text} = await readFile(token, target, profileBytes, signal, file => {
-      if (assignment.worker && file.capabilities?.canEdit !== false) throw fail(403, 'profile-permission');
-    });
-    return {fileId: target.fileId, revision: digest(text), text};
+    try {
+      const {text} = await readFile(token, target, profileBytes, signal, file => {
+        verifyProfileAccess(file, assignment);
+      });
+      return {fileId: target.fileId, revision: digest(text), text};
+    } catch (error) {
+      if (error.status === 404) throw fail(403, 'denied');
+      throw error;
+    }
   }
 
   async function stream(token, assignment, target, signal, write = false) {
@@ -110,8 +129,7 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
 
   async function append(token, assignment, event, signal, authorize) {
     const target = assignment.worker;
-    const profile = await metadata(token, assignment.profile, signal);
-    if (profile.capabilities?.canEdit !== false) throw fail(403, 'profile-permission');
+    await checkProfileAccess(token, assignment, signal);
     let before;
     try {
       before = await stream(token, assignment, target, signal, true);
@@ -156,5 +174,5 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     return {id: event.id, fileId: target.fileId};
   }
 
-  return {account, profile, stream, append};
+  return {account, checkProfileAccess, profile, stream, append};
 }

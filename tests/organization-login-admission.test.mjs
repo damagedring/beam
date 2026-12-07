@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createOrgAuth } from '../organization-server/auth.mjs';
-import { createLoginAdmission, createLoginClientResolver } from '../organization-server/login-admission.mjs';
+import { createLoginAdmission, createLoginClientResolver } from '../server/login-admission.mjs';
 import { createOrganizationRouter } from '../organization-server/router.mjs';
 
 test('legacy sign-in budget counts ordinary starts, not callback or API traffic', async () => {

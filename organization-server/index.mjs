@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createOrgAuth, normalizeOrganizationOrigin } from './auth.mjs';
 import { createOrganizationRouter } from './router.mjs';
-import { createLoginAdmission, createLoginClientResolver } from './login-admission.mjs';
+import { createLoginAdmission, createLoginClientResolver } from '../server/login-admission.mjs';
 import { createOrganizationStore } from './store.mjs';
 import { beamResponseHeaders } from '../server/http-response-policy.mjs';
 

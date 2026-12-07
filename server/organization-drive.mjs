@@ -15,7 +15,7 @@ const fail = organizationDriveError;
 const pageSize = 2;
 const maxStreams = 100;
 
-function assignmentFor(config, account) {
+export function assignmentFor(config, account) {
   const {organization, workspace, name, profile, worker = null, streams = null} = config ?? {};
   if (!(isDriveId(organization) && isDriveId(workspace) && safeLabel(name) && validFileTarget(profile)) ||
       (worker === null && streams === null)) throw fail(403, 'denied');
@@ -42,7 +42,7 @@ const historyScope = ({organization, workspace, profile, streams}) => streams &&
 // transactions and short-lived sessions in memory. Assignment storage stays organization-owned.
 export function createOrganizationDriveRouter({
   origin, entryPath = '/beam/', organization, resolveAssignment, clientId, clientSecret, stateSecret,
-  now = Date.now, request = globalThis.fetch, conditionalReplace, createReserved,
+  now = Date.now, request = globalThis.fetch, conditionalReplace, createReserved, admitLogin,
 }) {
   if (!isDriveId(organization) || typeof resolveAssignment !== 'function' ||
       !/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(entryPath)) throw Error('Invalid organization Drive configuration');
@@ -64,11 +64,13 @@ export function createOrganizationDriveRouter({
     throw fail(401, 'expired');
   }
 
-  async function currentAssignment(account, signal) {
+  async function currentAssignment(account, accessToken, signal) {
     const resolved = await resolveAssignment(organization, account, {signal});
     signal?.throwIfAborted();
     const assignment = assignmentFor(resolved, account);
     if (assignment.organization !== organization) throw fail(403, 'denied');
+    await provider.checkProfileAccess(accessToken, assignment, signal);
+    signal?.throwIfAborted();
     return assignment;
   }
 
@@ -87,7 +89,7 @@ export function createOrganizationDriveRouter({
     },
     async beginSession(grant) {
       const account = await provider.account(grant.accessToken);
-      await currentAssignment(account);
+      await currentAssignment(account, grant.accessToken);
       for (const [id, session] of sessions) if (now() >= session.expiresAt) revoke(id);
       const remaining = grant.expiresAt - now();
       if (sessions.size >= 1024 || remaining < 1000) throw Error('capacity');
@@ -106,7 +108,7 @@ export function createOrganizationDriveRouter({
     return values.length === 1 ? values[0].slice(sessionName.length + 1) : '';
   }
 
-  return async function handle(req) {
+  return async function handle(req, loginClient) {
     const url = new URL(req.url);
     if (url.origin !== origin || !url.pathname.startsWith(prefix)) return null;
     const route = url.pathname.slice(prefix.length);
@@ -117,6 +119,11 @@ export function createOrganizationDriveRouter({
       if (route === 'start') {
         if (req.method !== 'POST' || url.searchParams.getAll('organization').length !== 1 ||
             url.searchParams.get('organization') !== organization) throw fail(403, 'denied');
+        if (admitLogin) {
+          if (!loginClient) throw fail(400, 'invalid-ingress');
+          const retry = admitLogin(loginClient);
+          if (retry) return json({reason: 'too-many-requests'}, 429, {'Retry-After': String(retry)});
+        }
         revoke(cookieId(req));
         return redirect(req);
       }
@@ -140,7 +147,7 @@ export function createOrganizationDriveRouter({
       const signal = AbortSignal.any([req.signal, admittedController.signal]);
       async function assigned() {
         try {
-          const assignment = await currentAssignment(account, signal);
+          const assignment = await currentAssignment(account, accessToken, signal);
           requireSession(id, session);
           signal.throwIfAborted();
           return assignment;
@@ -184,7 +191,12 @@ export function createOrganizationDriveRouter({
       }
       if (route === 'profile') {
         if (req.headers.get('x-beam-profile-scope') !== admittedProfile) throw fail(409, 'assignment-changed');
-        const result = await provider.profile(accessToken, assignment, signal);
+        let result;
+        try { result = await provider.profile(accessToken, assignment, signal); }
+        catch (error) {
+          if (error.status === 403) await assigned();
+          throw error;
+        }
         await revalidate();
         signal.throwIfAborted();
         return json(result);
