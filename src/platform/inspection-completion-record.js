@@ -5,7 +5,7 @@
 /** @typedef {InspectionReference & {runId: string, generation: string, legacy: boolean}} InspectionRun */
 /** @typedef {InspectionRun & {groupId: string, box: string | null}} InspectionScope */
 /** @typedef {{sku: string, barcode: string, name: string, brand?: string, known: boolean}} CapturedProduct */
-/** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case', caseUnitsOverride?: number, innerBox?: number, product?: CapturedProduct}} InspectionEvent */
+/** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case', caseUnitsOverride?: number, recordedCaseQuantity?: number, innerBox?: number, product?: CapturedProduct}} InspectionEvent */
 /** @typedef {{covered: number, excess: number, unverified: number}} InspectionProgress */
 /** @typedef {{key: string, revision: string}} DraftRevision */
 /** @typedef {DraftRevision & {run?: {referenceId: string, runId: string}}} ScopedDraftRevision */
@@ -100,7 +100,10 @@ export function decodeInspectionEvents(entries, workflow, legacyPrefix) {
     const product=entry.product;
     if (product !== undefined && (legacy || workflow !== 'outbound' || !validCapturedProduct(product) ||
         (unit === 'case' && units === undefined))) return null;
-    events.push({ id, value: entry.value, at: entry.at, unit, ...(units === undefined ? {} : {caseUnitsOverride:units}), ...(innerBox === undefined ? {} : {innerBox}), ...(product === undefined ? {} : {product}) });
+    // Display evidence is optional and must never change replay interpretation.
+    const captured=entry.recordedCaseQuantity;
+    const recorded=!legacy && unit==='case' && units===undefined && validCaseQuantity(captured) ? {recordedCaseQuantity:captured} : {};
+    events.push({ id, value: entry.value, at: entry.at, unit, ...recorded, ...(units === undefined ? {} : {caseUnitsOverride:units}), ...(innerBox === undefined ? {} : {innerBox}), ...(product === undefined ? {} : {product}) });
   }
   return events;
 }

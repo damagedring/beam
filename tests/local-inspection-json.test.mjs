@@ -41,3 +41,17 @@ test('an empty current copy does not resurrect the same saved batch, and partial
  assert.equal(result.partial,true);
  assert.deepEqual(JSON.parse(result.json).unavailableSources,['completed-cartons']);
 });
+
+test('FULL export distinguishes captured physical quantity from unknown old quantities',()=>{
+ const events=[
+  {id:'captured',at:Date.parse(date),value:'CASE',unit:'case',recordedCaseQuantity:6},
+  {id:'legacy',at:Date.parse(date),value:'CASE',unit:'case'},
+  {id:'each',at:Date.parse(date),value:'ITEM',unit:'each'},
+ ];
+ const result=localInspectionJSON({completed:[{entry:{kind:'outbound'},record:{
+  events, snapshot:{items:[['A','ITEM','Example',7,7,'']]}, completedAt:date,outcome:'matched',
+ }}],at:date});
+ const record=JSON.parse(result.json).records.completedOutbound[0];
+ assert.deepEqual(record.scans.map(scan=>scan.quantity),[6,null,1]);
+ assert.equal(record.comparison[0].actual,7);
+});

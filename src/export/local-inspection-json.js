@@ -15,7 +15,7 @@ function scan(event,kind){
  const input=code(event.value??event.code??event.barcode??event.sku);
  return {id,at,code:input,sku,
   ...(kind==='carton'
-   ? {quantity:event.unit==='case'?count(event.caseUnitsOverride):1,unit:event.unit==='case'?'case':'each',innerBox:count(event.innerBox)}
+   ? {quantity:event.unit==='case'?count(event.caseUnitsOverride??event.recordedCaseQuantity):1,unit:event.unit==='case'?'case':'each',innerBox:count(event.innerBox)}
    : {quantity:count(event.qty)??1})};
 }
 function returnSheet(sheet){

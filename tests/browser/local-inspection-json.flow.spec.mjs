@@ -2,12 +2,23 @@ import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 import { chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openWorkFolderManager, test } from './beam-fixture.mjs';
 
+import { combinedWorkbook } from './reference-fixture.mjs';
+
 const action='검수 기록 내보내기';
 
 test('a phone-sized Work folders download includes both blind and completed Outbound records in one local file',async({beam:page},info)=>{
- await loadCartons(page,'Outbound');
+ const workbook=combinedWorkbook({pickingName:'Outbound Carton',picking:[
+  ['Order ID','Carton Label ID','Product Barcode','SKU','Product Name','Picked Units','Destination Store','Verification Unit','Units per Case','Case Barcode'],
+  ['OUT-1','BOX-1','0001234567890','SKU-A','Fictional article','6','Gamma Annex','CASE','6','CASE-SIX'],
+  ['OUT-1','BOX-1','0001234567891','SKU-B','Second article','1','Gamma Annex','EACH','',''],
+ ]});
+ await loadCartons(page,'Outbound',workbook);
  await chooseOutboundCarton(page,'OUT-1','BOX-1');
- for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
+ await page.locator('#cartonScanCase').click();
+ await enterScan(page.locator('#cartonScan'),'CASE-SIX');
+ await expect(page.locator('#cartonLastDetail')).toContainText('FULL +6 EA');
+ await page.locator('#cartonScanEach').click();
+ await enterScan(page.locator('#cartonScan'),'0001234567891');
  page.once('dialog',dialog=>dialog.accept());
  await page.locator('#cartonFinish').click();
  await expect(page.locator('#cartonFeedback')).toContainText(/검수를 완료했어요|실물 확인/);
@@ -33,8 +44,8 @@ test('a phone-sized Work folders download includes both blind and completed Outb
  expect(payload.importSupported).toBe(false);
  expect(payload.unavailableSources).toEqual([]);
  expect(payload.records.blindReturns[0].scans[0].code).toBe('0012345678901');
- expect(payload.records.completedOutbound[0].scans).toHaveLength(3);
- expect(payload.records.completedOutbound[0].comparison[0].actual).toBe(3);
+ expect(payload.records.completedOutbound[0].scans.map(scan=>[scan.unit,scan.quantity])).toEqual([['case',6],['each',1]]);
+ expect(payload.records.completedOutbound[0].comparison.reduce((sum,row)=>sum+row.actual,0)).toBe(7);
  expect(raw).not.toContain('00001234567890');
  expect(raw).not.toContain('가상 거래처');
  await expect(page.locator('#workFolderDialog').getByRole('status')).toContainText('JSON 한 파일');
