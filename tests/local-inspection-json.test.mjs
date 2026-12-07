@@ -55,3 +55,16 @@ test('FULL export distinguishes captured physical quantity from unknown old quan
  assert.deepEqual(record.scans.map(scan=>scan.quantity),[6,null,1]);
  assert.equal(record.comparison[0].actual,7);
 });
+
+test('review JSON keeps accepted identifiers verbatim and discloses omitted fields',()=>{
+ const exact=['00123','SYNTHETIC SKU 01','SYNTHETIC(01)','품목(01)'];
+ const result=localInspectionJSON({at:date,active:{scans:[
+  ...exact.map((value,index)=>({...scan,id:'id-'+index,barcode:value,sku:value})),
+  {...scan,id:'invalid',barcode:'UNSUPPORTED\nFIELD',sku:''},
+ ]}});
+ const data=JSON.parse(result.json);
+ assert.deepEqual(data.records.returns[0].scans.slice(0,4).map(row=>[row.code,row.sku]),exact.map(value=>[value,value]));
+ assert.equal(data.records.returns[0].scans[4].code,null);
+ assert.equal(data.omittedIdentifierFields,1);
+ assert.equal(result.partial,true);
+});

@@ -100,3 +100,22 @@ test('an unexpected document layout is not edited',async()=>{
   const adapter=createOrganizationDocsTransport({request,fail:organizationDriveError,readBoundedText});
   await assert.rejects(adapter.read(viewer,target),error=>error.status===422);
 });
+
+test('Docs admission rechecks changes during the final policy wait before dispatch',async()=>{
+ const f=providerFixture();
+ const pending=Promise.withResolvers(), resume=Promise.withResolvers();
+ let approved=true;
+ const p=createOrganizationDriveProvider({...f,protectedHistory:true,authorizeDocsPublication:async()=>{
+  pending.resolve();
+  await resume.promise;
+  return true;
+ }});
+ const append=p.append(viewer,assignment,summary('ADMISSION-CHECK'),undefined,()=>{
+  if(!approved)throw organizationDriveError(403,'denied');
+ });
+ await pending.promise;
+ approved=false;
+ resume.resolve();
+ await assert.rejects(append,{status:403});
+ assert.equal(f.writes.length,0);
+});
