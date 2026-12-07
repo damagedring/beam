@@ -185,19 +185,20 @@ test('Returns scan dock stays at the viewport bottom during animated entry and w
  await expectDock();
 });
 
-for(const width of [390,1440])test('Returns header actions follow the selected ASN at '+width,async({beam:page},info)=>{
+for(const width of [320,390,1440])test('Returns header actions follow the selected ASN at '+width,async({beam:page},info)=>{
  await page.setViewportSize({width,height:850});
  const item={seller:'Fictional store',sku:'A',barcode:'0012345678901',name:'Field jacket',qty:3,returnChannel:'b2b'};
  const raw=['FIRST','SECOND','THIRD'].map((receipt,i)=>({...item,receipt,external:'ASN-0'+(i+1),returnTracking:'0000-'+(i+1)+'-0101'}));
  await page.locator('#backup').setInputFiles({name:'sheet-tools.json',mimeType:'application/json',
   buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[],receipt:'FIRST',orderTabs:raw.map(r=>r.receipt)}))});
  const sheet=page.locator('#orderTabs .return-active-sheet');
- const barcode=sheet.locator('#receiptBarcode'),exceptions=page.locator('.return-waybill-row .count-exceptions');
+ const barcode=(width<761?page.locator('#returnBarcodeTouchSlot'):sheet).locator('#receiptBarcode'),exceptions=page.locator('.return-waybill-row .count-exceptions');
  await expect(page.locator('#orderTabs [data-order-tab]')).toHaveCount(3);
  for(const id of ['FIRST','SECOND','FIRST']){
   if((await sheet.locator('[aria-current=true]').getAttribute('data-order-tab'))!==id)await page.locator('[data-order-tab='+id+']').click();
-  const [capsule,tool]=await Promise.all([sheet.locator('.return-scope-progress').boundingBox(),barcode.boundingBox()]);
-  expect(tool.x-capsule.x-capsule.width).toBeLessThan(10);
+  const [anchor,tool]=await Promise.all([(width<761?page.locator('#overviewTracking'):sheet.locator('.return-scope-progress')).boundingBox(),barcode.boundingBox()]);
+  if(width<761){await expect(barcode).toBeInViewport();expect(tool.x).toBeGreaterThanOrEqual(anchor.x);expect(Math.abs(tool.y+tool.height/2-anchor.y-anchor.height/2)).toBeLessThan(4);}
+  else expect(tool.x-anchor.x-anchor.width).toBeLessThan(10);
   await barcode.click();
   await expect(page.locator('#receiptBarcodeTicket .beam-ticket-pda')).toContainText(id);
   await page.locator('#receiptBarcodeClose').click();

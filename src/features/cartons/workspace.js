@@ -1,5 +1,5 @@
+import { renderCartonHistory,renderCartonReadout,renderCartonResults } from './inspection-view.js';
 import { bindOutboundScopeInfo,drawOutboundShipment,refreshOutboundScopeInfo } from './scope-info.js';
-import { filterComparisonRows } from '../../components/inspection-console/ledger-deck.js';
 import { updateInspectionContext } from '../../app/inspection-context.js';
 import { flashScanFormat } from '../../platform/inspection-input.js';
 import { attachMobileCamera } from '../../platform/camera-scan.js';
@@ -14,23 +14,7 @@ import { inspectionCoverage } from '../../domain/reconcile.js';
 import { createCartonProductReadout, createCartonWork } from './model.js';
 import { createOutboundDrafts, draftCarton, matchingDraftCarton } from './drafts.js';
 import { createOutboundReceipts } from './outbound-receipts.js';
-import { paintScanCodes, productIdentityMarkup } from '../../components/product-identity/view.js';
-import { compareProductNames, scannedProductLabel } from '../../domain/product-identity.js';
 import { catalogCasePacks, codeKey, inventoryCandidates, matchCartonScan, cartonCaseOptions, cartonCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
-
-// The planned Map is stable for a given reference and scope. Scan counts are not.
-const inventoryDisplayOrder=new WeakMap();
-function inventoryResultPage(rows,planned,start,end){
- if(!planned)return rows.slice(start,end);
- let order=inventoryDisplayOrder.get(planned);
- if(!order){
-  order=rows.slice(0,planned.size).map((row,i)=>({i,name:scannedProductLabel(row.name,row.conflict?null:row.brand).name}))
-   .sort((a,b)=>Number(!a.name)-Number(!b.name)||compareProductNames(a.name,b.name)).map(({i})=>i);
-  inventoryDisplayOrder.set(planned,order);
- }
- const page=order.slice(start,end).map(i=>rows[i]);
- return page.concat(rows.slice(Math.max(start,planned.size),Math.max(end,planned.size)));
-}
 
 export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
@@ -41,11 +25,8 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   onCleaned:d=>completions.acknowledgeDraftCleanup(workspaceId,d),
   onError:kind=>notice(kind==='conflict'?
   l('다른 창의 미완료 검수는 덮어쓰지 않았어요.','Unfinished work in the other tab was not overwritten.'):
+  kind==='read-unavailable'?l('미완료 검수를 불러오지 못했어요. 박스를 다시 선택해 주세요.','Could not load unfinished work. Select the carton again to retry.'):
   l('미완료 검수를 이 브라우저에 저장하지 못했어요.','Could not save the unfinished inspection in this browser.'),'warning')});
- let draftLoad;
- // Only offer automatic recovery from the opening snapshot, not from work
- // another tab starts after this one has already entered Outbound.
- function loadDrafts(){return draftLoad??=drafts.load();}
  function checkpoint(g=group,b=box){
   if(mode!=='outbound'||!g||!b)return;
   const run=hasLiveCarton(g,b)?persistence.run(view()):null;
@@ -150,7 +131,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  }
  function selection(){return {version:selectionVersion,clearGeneration:persistence.generation(),mode,group,box,source:view()};}
  const matchesSelection=s=>s.version===selectionVersion&&s.mode===mode&&s.group===group&&s.box===box&&s.source===view()&&inspectionActive();
- let combinedReference=null,outboundDemand=[],loadingDemand=false;
+ let combinedReference=null,outboundDemand=[],loadingDemand=false,searchIntent=0;
  const receiptPicker=createOutboundReceipts($('outboundReceiptHost'),{l,onChoose:select,onDispatch:printDispatch,isComplete:(g,key)=>persistence.isSaved('outbound',g,key)});
  let mode=null,group=null,box=null,loading=false,page=0,stage='search',outboundLocationOn=true,outboundKind='single',scanUnit='each',pendingCase=null;
  const locationMode=()=>!root.hidden&&mode==='outbound'?outboundLocationOn:null;
@@ -302,12 +283,11 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   invalidateSelection();
   const version=selectionVersion;
   if(mode==='outbound'){
-   const source=view();
-   const current=()=>version===selectionVersion&&!root.hidden&&mode==='outbound'&&stage==='search'&&view()===source;
+   const source=view(),intent=searchIntent;
+   const current=()=>intent===searchIntent&&version===selectionVersion&&!root.hidden&&mode==='outbound'&&stage==='search'&&view()===source;
    if(!work.latest('outbound',g,boxMatch)){
     try{
-     await loadDrafts();
-     if(!current())return;
+     if(!await drafts.load()||!current())return;
      const saved=await drafts.resolve(g.id,boxMatch);
      if(!current())return;
      if(saved&&matchingDraftCarton(source?.index,g.id,boxMatch,{external:saved.rows[0]?.external})===g){
@@ -340,6 +320,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
     focusStage(matchMedia('(pointer:fine)').matches?'cartonQuery':'cartonTitle');
    return;
   }
+  if(mode==='outbound')searchIntent++;
   if(receiptPicker.back())return;
   showHome();
  }
@@ -424,32 +405,8 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   ].filter(Boolean).join(' · ');
 
   if(outbound)refreshOutboundScopeInfo(document,scopeKey());
-  const last=productReadout(work.latest(mode,group,box)),readout=$('cartonLastItem');
-  const item=scannedProductLabel(last?.name,last?.brand),badge=$('cartonLastBrand');
-  readout.hidden=!last;readout.dataset.result=last?.result||'';
-  badge.hidden=!item.brand;badge.textContent=item.brand;
-  $('cartonLast').textContent=last?(item.name||last.value):'';
-  paintScanCodes({sku:$('cartonLastSku'),barcode:$('cartonLastBarcode')},last,l('상품 바코드','Barcode'));
-  const location=$('cartonLastLocation');
-  location.hidden=!last||locationMode()!==true;
-  if(!location.hidden){
-   const locations=locationFor(last);
-   location.toggleAttribute('data-location-known',locations.length>0);
-   $('cartonLastLocationValue').textContent=locations.join(' · ')||l('확인된 피킹 위치 없음','No verified picking location');
-  }
-  const progress=$('cartonLastProgress'),bar=$('cartonLastMeter'),valid=!!last?.expected;
-  progress.hidden=!valid;
-  $('cartonLastWarning').hidden=last?.result!=='unexpected';
-  if(valid){
-   const label=quantityLabel(last.count,last.expected,isEnglish());
-   progress.dataset.phase=last.count===last.expected?'complete':last.count>last.expected?'excess':'progress';
-   $('cartonLastQuantity').textContent=label.quantity;
-   $('cartonLastPercent').textContent=Math.floor(last.count/last.expected*100)+'%';
-   const detail=last.unit==='case'?'FULL +'+last.qty.toLocaleString()+' EA · '+label.detail:label.detail;
-   $('cartonLastDetail').textContent=detail;
-   bar.value=Math.min(100,last.count/last.expected*100);
-   bar.setAttribute('aria-valuetext',label.quantity+' · '+detail);
-  }
+  const last=productReadout(work.latest(mode,group,box));
+  renderCartonReadout({$,l,last,showLocations:locationMode()===true,locationFor,quantityLabel,english:isEnglish()});
   const method=savedMethod(),allowed=scopeAllowed(),saving=persistence.saving();
   const issue=persistence.issue();
   root.dataset.persistence=verifying?'reading':saving?'saving':issue||'idle';
@@ -470,71 +427,10 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   else if(issue==='invalid')warn(l('저장된 완료 기록을 확인할 수 없어요.','The saved completion could not be verified.'));
   else if(issue==='stale')warn(l('다른 창에서 검수 회차를 변경했어요. 다시 연결하면 현재 회차를 열 수 있어요.','The inspection run changed in another tab. Reconnect to open the active run.'));
   else if(issue==='unavailable')warn(l('완료 상태 저장소에 연결할 수 없어요.','Completion storage is unavailable.'));
-  const body=$('cartonRows');body.replaceChildren();
-  const recent=work.recent(mode,group,box).slice(0,5).reverse().map(productReadout).map(e=>({
-   ...e,scope:'carton',qty:e.qty,at:new Date(e.at).toISOString(),code:e.value,
-   name:e.name||l('미확인 바코드','Unverified barcode'),
-   barcode:e.barcode||(!e.sku?e.value:''),scanOutcome:e.result==='unexpected'?'unknown':e.result,
-   status:e.result==='unexpected'?'예정 외':e.result==='excess'?'초과':'정상',
-  }));
-  renderCartonHistory(recent);
-  const filter=$('cartonFilter').value,planned=outbound?null:box===null?group.totals:group.boxes.get(box);
-  // View-only filter: progress, completion, labels and reports use the unfiltered rows.
-  const shown=filter==='all'?rows:filterComparisonRows(inventoryResultPage(rows,planned,0,rows.length),filter,
-   row=>!row.unregistered&&!row.conflict&&row.actual===row.expected);
-  const pages=Math.max(1,Math.ceil(shown.length/60));
-  page=Math.min(page,pages-1);
-  $('cartonPager').hidden=pages===1;
-  $('cartonPage').textContent=(page+1)+' / '+pages;
-  $('cartonPrev').disabled=page===0;$('cartonNext').disabled=page+1>=pages;
-  const start=page*60,end=start+60;
-  const resultPage=filter==='all'?inventoryResultPage(rows,planned,start,end):shown.slice(start,end);
-  if(!resultPage.length){
-   const row=make('tr');row.append(make('td',l('조건에 맞는 상품이 없어요.','No products match this filter.'),{colSpan:6,className:'sheet-empty'}));body.append(row);
-  }
-  for(const sourceRow of resultPage){
-   const r=productReadout(sourceRow),tr=make('tr'), state=r.unregistered||r.conflict?'warning':r.actual>r.expected?'excess':r.actual===r.expected?'ok':'progress';
-   const status=make('td',l(...({ok:['일치','Match'],excess:['초과','Excess'],warning:r.conflict?['정보 충돌','Conflict']:r.sku?(box?['현재 박스에 없음','Not in this carton']:['현재 로케이션에 없음','Not at this location']):['미확인','Unknown'],progress:['부족','Short']}[state])));
-   status.className='carton-row-status';
-   const identifiers=make('td',null,{className:'sheet-code activity-code-pair'});
-   for(const [code,cls] of [[r.barcode,'primary-code'],[r.sku,'secondary-code']])if(code)identifiers.append(make('span',code,{className:cls}));
-   const product=make('td',null);product.innerHTML=productIdentityMarkup(r.name,r.conflict?null:r.brand,{fallback:l('미확인 바코드','Unverified barcode'),identifiers:{sku:r.sku,barcode:r.barcode,barcodeLabel:l('상품 바코드','Barcode')}});
-   if(locationMode()===true){
-    const locations=locationFor(r.unregistered?{...r,value:r.barcode}:r);
-    if(locations.length)product.append(make('div','Location · '+locations.join(' · '),{className:'carton-row-location'}));
-   }
-   const delta=r.actual-r.expected;
-   tr.append(identifiers,product,...[r.expected,r.actual,delta>0?'+'+delta:delta].map((v,i)=>{
-    const cell=make('td',i===2?null:String(v),{className:'sheet-qty',dataset:{comparisonLabel:l(...[['예정','Expected'],['실물','Counted'],['차이','Delta']][i])}});
-    if(i===2)cell.append(make('span',String(v),{className:'results-delta'}));
-    return cell;
-   }),status);
-   tr.dataset.state=state;
-   if(state==='excess'||state==='progress')tr.dataset.resultsDelta=state==='excess'?'over':'short';
-   body.append(tr);
-  }
- }
- function renderCartonHistory(recent){
-  const history=$('cartonHistory');
-  history.innerHTML=renderActivity(recent);
-  if(mode!=='outbound')return;
-  const rows=history.querySelectorAll('tbody tr.sheet-row');
-  for(const [i,event] of recent.entries()){
-   if(event.innerBox!==undefined)rows[i]?.querySelector('.sheet-name')?.append(make('small',l('작은 박스 ','Inner box ')+innerNumber(event.innerBox),{className:'original-input'}));
-   if(event.unit!=='case'||$('cartonScan').disabled)continue;
-   const cell=rows[i]?.querySelector('.sheet-qty');
-   if(!cell)continue;
-   const button=make('button',l('수정','Edit'),{type:'button',className:'case-edit',ariaLabel:l('박스당 수량 수정','Edit units per case')+' · '+event.sku});
-   button.onclick=()=>editCaseHistory(cell,event);
-   cell.append(button);
-  }
-  if(pendingCase&&!$('cartonScan').disabled){
-   const row=make('tr',null,{className:'case-pending'});
-   const label=make('td',pendingCase.item.name+' · '+(pendingCase.item.sku||pendingCase.value),{colSpan:2});
-   const cell=make('td',null,{colSpan:3});
-   row.append(label,cell);history.querySelector('tbody').prepend(row);
-   editCaseHistory(cell,null);
-  }
+  renderCartonHistory({$,l,make,events:work.recent(mode,group,box).slice(0,5).reverse().map(productReadout),renderActivity,
+   outbound,editable:!$('cartonScan').disabled,pendingCase,innerNumber,onCaseEdit:editCaseHistory});
+  const planned=outbound?null:box===null?group.totals:group.boxes.get(box);
+  page=renderCartonResults({$,l,make,rows,page,planned,box,productReadout,showLocations:locationMode()===true,locationFor});
  }
  function editCaseHistory(cell,event){
   const input=make('input',null,{type:'text',inputMode:'numeric',enterKeyHint:'done',autocomplete:'off',className:'case-edit-input',ariaLabel:l('박스당 수량','Units per case')});
@@ -647,6 +543,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   const query=$('cartonQuery').value,index=searchIndex();
   if(!index||stage!=='search')return;
   if(mode==='outbound'){
+   searchIntent++;
    const result=outboundCandidates(index,query);
    if(result.exact&&result.carton)select(result.exact,result.carton);
    else if(result.openOrder)receiptPicker.openCartons(result.exact,{expand:true});
@@ -669,7 +566,10 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(mode==='inventory'&&e.key==='Enter'&&(e.repeat||e.isComposing||e.keyCode===229)){e.preventDefault();return;}
   if(e.key==='ArrowDown'&&!e.isComposing&&e.keyCode!==229&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();receiptPicker.focus();}
  };
- $('cartonBoxQuery').oninput=$('cartonQuery').oninput=renderSearch;
+ $('cartonBoxQuery').oninput=$('cartonQuery').oninput=()=>{
+  if(mode==='outbound'&&stage==='search')searchIntent++;
+  renderSearch();
+ };
  for(const [id,unit] of [['cartonScanEach','each'],['cartonScanCase','case']]){
   $(id).onclick=()=>{
    if($(id).disabled||!inspectionActive()||scanUnit===unit)return;
@@ -760,7 +660,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   open(newMode){invalidateSelection();mode=newMode;outboundKind='single';group=null;box=null;page=0;stage='search';warn('');$('cartonBoxQuery').value=$('cartonQuery').value='';receiptPicker.update(searchIndex(),'',null,{reset:true,mode:newMode});root.hidden=false;root.inert=false;render();
    if(mode==='outbound'){
     if(!view()&&!combinedReference)notice(l('기준 데이터 연결이 필요해요','Connect reference data'));
-    void loadDrafts();
+    void drafts.load();
    }
    if(mode==='outbound'&&matchMedia('(any-pointer: fine)').matches)focusStage('cartonQuery');
    else root.focus({preventScroll:true});
@@ -778,7 +678,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    if(!await persistence.advancedRun(kind,source,current))return false;
    invalidateSelection();work.reset(kind);
    group=null;box=null;receiptPicker.refreshCompletionMarks();showStage('search');
-   if(kind==='outbound')draftLoad=drafts.load();
+   if(kind==='outbound')void drafts.load({refresh:true});
    return true;
   },
   locationMode,

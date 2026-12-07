@@ -34,8 +34,11 @@ for(const kind of ['Outbound','Inventory'])test(kind+' shares Results controls w
    expect((await scope.locator('#cartonUndo').boundingBox()).width).toBeGreaterThanOrEqual(44);
   }
   await expect(count).toBeInViewport();
-  const [a,b]=await Promise.all([count.boundingBox(),scope.locator('#cartonFinish').boundingBox()]);
-  expect(a.x+a.width).toBeLessThanOrEqual(b.x);
+  const finish=scope.locator('#cartonFinish');
+  await expect(finish).toBeInViewport();
+  const [a,b]=await Promise.all([count.boundingBox(),finish.boundingBox()]);
+  if(width<761)expect(b.x+b.width).toBeLessThanOrEqual(a.x);
+  else expect(a.x+a.width).toBeLessThanOrEqual(b.x);
   await page.screenshot({path:info.outputPath(kind.toLowerCase()+'-'+width+'.png'),animations:'disabled'});
  }
  await scope.locator('#cartonUndo').click();

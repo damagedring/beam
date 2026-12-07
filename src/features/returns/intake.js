@@ -1,4 +1,4 @@
-import { watchScanDock } from '../../platform/camera-scan.js';
+import { watchScanDock } from '../../platform/scan-dock.js';
 import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { updateInspectionContext } from '../../app/inspection-context.js';
 import { paintInspectionCapsule } from '../../components/inspection-progress/view.js';

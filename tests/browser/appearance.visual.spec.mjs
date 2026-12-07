@@ -13,9 +13,9 @@ async function loadReturnsAppearance(page) {
 
 test('UX-28/30 desktop home and settings', async ({ beam: page }) => {
   await page.evaluate(() => document.fonts.ready);
-  await expect(page).toHaveScreenshot('home.png');
+  await expect.soft(page).toHaveScreenshot('home.png');
   await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(page).toHaveScreenshot('settings.png');
+  await expect.soft(page).toHaveScreenshot('settings.png');
 });
 
 test('UX-22/28 Returns inspection in both themes', async ({ beam: page }) => {
@@ -24,23 +24,23 @@ test('UX-22/28 Returns inspection in both themes', async ({ beam: page }) => {
   await enterScan(page.locator('#barcode'), '0012345678901');
   await page.locator('#beamWorkName').hover();
   await page.evaluate(() => document.fonts.ready);
-  await expect(page).toHaveScreenshot('returns-light.png');
+  await expect.soft(page).toHaveScreenshot('returns-light.png');
   await page.locator('#theme').click();
-  await expect(page).toHaveScreenshot('returns-dark.png');
+  await expect.soft(page).toHaveScreenshot('returns-dark.png');
 });
 
 test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: page }) => {
   await loadCartons(page, 'Outbound');
   await page.evaluate(() => document.fonts.ready);
-  await expect(page).toHaveScreenshot('outbound-receipts.png');
+  await expect.soft(page).toHaveScreenshot('outbound-receipts.png');
   await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await expect(page.locator('.outbound-ticket-dialog')).toBeVisible();
-  await expect(page).toHaveScreenshot('outbound-expanded-receipt.png');
+  await expect.soft(page).toHaveScreenshot('outbound-expanded-receipt.png');
   await page.locator('.outbound-carton').filter({hasText:'BOX-1'}).first().click();
   await enterScan(page.locator('#cartonScan'), '0001234567890');
-  await expect(page).toHaveScreenshot('outbound-inspection.png');
+  await expect.soft(page).toHaveScreenshot('outbound-inspection.png');
   await page.locator('#cartonLabelTrigger').click();
-  await expect(page).toHaveScreenshot('outbound-labels.png');
+  await expect.soft(page).toHaveScreenshot('outbound-labels.png');
   await page.locator('#productLabelClose').click();
   // The close handler clears the preview and returns focus before scanning resumes.
   await expect(page.locator('#productLabelPreview')).toBeEmpty();
@@ -63,11 +63,11 @@ test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: pag
     await expect(page.locator('#cartonHistory td[data-cell-state=unknown]')).toBeInViewport({ratio:.9});
   };
   await exposeExcess();
-  await expect(page).toHaveScreenshot('outbound-excess.png');
+  await expect.soft(page).toHaveScreenshot('outbound-excess.png');
   await page.locator('#theme').click();
   await exposeExcess();
   await expect(capsule).toHaveCSS('background-image', /rgb\(110, 43, 51\)/);
-  await expect(page).toHaveScreenshot('outbound-excess-dark.png');
+  await expect.soft(page).toHaveScreenshot('outbound-excess-dark.png');
 });
 
 test.describe('1280 × 720 viewport', () => {
@@ -79,11 +79,11 @@ test.describe('1280 × 720 viewport', () => {
     await query.fill('가상 거래처');
     await expect(query).toBeFocused();
     await page.evaluate(() => document.fonts.ready);
-    await expect(page).toHaveScreenshot('returns-folders.png');
+    await expect.soft(page).toHaveScreenshot('returns-folders.png');
     await query.press('Enter');
     await page.locator('#beamFolderReceiptOpen').press('Space');
     await expect(page.locator('#beamFolderReceiptDialog')).toBeVisible();
-    await expect(page).toHaveScreenshot('returns-folder-receipt.png');
+    await expect.soft(page).toHaveScreenshot('returns-folder-receipt.png');
     await page.keyboard.press('Escape');
     await expect(page.locator('#beamFolderReceiptOpen')).toBeFocused();
   });
@@ -94,10 +94,10 @@ test.describe('touch viewport', () => {
   test('UX-26/28 coarse-pointer home and search', async ({ beam: page }) => {
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     await page.evaluate(() => document.fonts.ready);
-    await expect(page).toHaveScreenshot('phone-home.png');
+    await expect.soft(page).toHaveScreenshot('phone-home.png');
     await page.getByRole('button', { name: /Returns/ }).tap();
     await expect(page.locator('#beamQuery')).not.toBeFocused();
-    await expect(page).toHaveScreenshot('phone-search.png');
+    await expect.soft(page).toHaveScreenshot('phone-search.png');
     await page.locator('#beamQuery').tap();
     await expect(page.locator('#beamQuery')).toBeFocused();
   });
@@ -113,7 +113,7 @@ test.describe('touch viewport', () => {
     await expect(page.locator('#orderInfoClose')).toBeFocused();
     await expect(page.locator('#orderInfoList')).toContainText('P-001');
     await page.evaluate(() => document.fonts.ready);
-    await expect(page).toHaveScreenshot('phone-quantities.png');
+    await expect.soft(page).toHaveScreenshot('phone-quantities.png');
     await page.locator('#orderInfoClose').tap();
     await expect(trigger).toBeFocused();
   });

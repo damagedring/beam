@@ -29,32 +29,51 @@ jobs:
       - id: build
         run: npm run build
         timeout-minutes: 5
-      - run: npm run test:unit && npm run test:flow
-        timeout-minutes: 15
-      - id: visual
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: npm run test:visual
+      - name: Default unit tests
+        run: |
+          set -o pipefail
+          mkdir -p evidence/default-unit
+          npm run test:unit 2>&1 | tee evidence/default-unit/check.log
         timeout-minutes: 10
-      - if: failure() && steps.build.outcome == 'success'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: beam-verification-evidence
-          path: |
-            test-results/
-            playwright-report/
-          if-no-files-found: ignore
-          retention-days: 7
+      - name: Default browser flows
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          mkdir -p evidence/default-flow
+          npm run test:flow -- --output=evidence/default-flow/results --reporter=list,html 2>&1 | tee evidence/default-flow/check.log
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: evidence/default-flow/report
+          PLAYWRIGHT_HTML_OPEN: never
+        timeout-minutes: 15
+      - name: Default visual tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          mkdir -p evidence/default-visual
+          npm run test:visual -- --output=evidence/default-visual/results --reporter=list,html 2>&1 | tee evidence/default-visual/check.log
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: evidence/default-visual/report
+          PLAYWRIGHT_HTML_OPEN: never
+        timeout-minutes: 10
       - name: Verify configured organization build with synthetic provider
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          BEAM_ORGANIZATION_DRIVE=1 npm run build
-          BEAM_ORGANIZATION_DRIVE=1 npx playwright test organization-drive.flow.spec.mjs
-      - if: failure() && steps.build.outcome == 'success'
+          set -o pipefail
+          mkdir -p evidence/configured
+          npm run build 2>&1 | tee evidence/configured/build.log
+          npx playwright test organization-drive.flow.spec.mjs --output=evidence/configured/results --reporter=list,html 2>&1 | tee evidence/configured/check.log
+        env:
+          BEAM_ORGANIZATION_DRIVE: '1'
+          PLAYWRIGHT_HTML_OUTPUT_DIR: evidence/configured/report
+          PLAYWRIGHT_HTML_OPEN: never
+        timeout-minutes: 15
+      - name: Retain separate verification evidence
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: beam-configured-verification-evidence
-          path: test-results/
-          if-no-files-found: ignore
+          name: beam-verification-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
           retention-days: 7
       - name: Build the unconfigured public artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

@@ -26,7 +26,7 @@ export function matchingDraftCarton(index,order,box,baseline){
 
 export function createOutboundDrafts(workspace, {store=createOutboundDraftRepository(), disposition=async()=>({completed:new Set(),retired:new Set()}), onCleaned=async()=>{}, onError=()=>{}}={}){
   const known=new Map(), owned=new Map(), pending=new Map(), dirty=new Set(), blocked=new Set(), identityConflicts=new Set();
-  let chain=Promise.resolve(),timer,loading,retiredRevisions=new Set();
+  let chain=Promise.resolve(),timer,loading,opened=false,retiredRevisions=new Set();
   const materialize=e=>{
     if(!e)return null;
     if(e.entry!==undefined)return e.entry;
@@ -109,8 +109,12 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     for(const [key,change] of pending){try{all.set(key,materialize(change));}catch{}}
     return [...all.values()].filter(entry=>entry&&!retiredRevisions.has(entry.revision)).sort((a,b)=>b.savedAt-a.savedAt);
   }
-  function load(){
+  function load({refresh=false}={}){
     if(loading)return loading;
+    // Pin the first successful view of other tabs' work, even if empty.
+    // Starting a new run explicitly permits refreshing that view.
+    if(opened&&!refresh)return Promise.resolve(true);
+    opened=false;
     loading=flush().then(()=>store.transact('readonly',(records,finish)=>{
       const lower=JSON.stringify(['outbound-draft',workspace]).slice(0,-1)+',';
       const cursor=records.openCursor(IDBKeyRange.bound(lower,lower+'\uffff'));
@@ -136,7 +140,12 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
         if(owned.get(entry.key)===entry.revision&&!pending.has(entry.key))owned.delete(entry.key);
         await deleteCheckpoint(entry).catch(()=>onError('unavailable'));
       }
-    }).catch(()=>onError('unavailable')).finally(()=>{loading=null;});
+      opened=true;
+      return true;
+    }).catch(()=>{
+      onError('read-unavailable');
+      return false;
+    }).finally(()=>{loading=null;});
     chain=loading;
     return loading;
   }

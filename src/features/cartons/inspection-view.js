@@ -1,0 +1,115 @@
+import { filterComparisonRows } from '../../components/inspection-console/ledger-deck.js';
+import { paintScanCodes, productIdentityMarkup } from '../../components/product-identity/view.js';
+import { compareProductNames, scannedProductLabel } from '../../domain/product-identity.js';
+
+// The planned Map is stable for a given reference and scope. Scan counts are not.
+const inventoryDisplayOrder=new WeakMap();
+function inventoryResultPage(rows,planned,start,end){
+ if(!planned)return rows.slice(start,end);
+ let order=inventoryDisplayOrder.get(planned);
+ if(!order){
+  order=rows.slice(0,planned.size).map((row,i)=>({i,name:scannedProductLabel(row.name,row.conflict?null:row.brand).name}))
+   .sort((a,b)=>Number(!a.name)-Number(!b.name)||compareProductNames(a.name,b.name)).map(({i})=>i);
+  inventoryDisplayOrder.set(planned,order);
+ }
+ const page=order.slice(start,end).map(i=>rows[i]);
+ return page.concat(rows.slice(Math.max(start,planned.size),Math.max(end,planned.size)));
+}
+
+export function renderCartonReadout({$,l,last,showLocations,locationFor,quantityLabel,english}){
+  const readout=$('cartonLastItem');
+  const item=scannedProductLabel(last?.name,last?.brand),badge=$('cartonLastBrand');
+  readout.hidden=!last;readout.dataset.result=last?.result||'';
+  badge.hidden=!item.brand;badge.textContent=item.brand;
+  $('cartonLast').textContent=last?(item.name||last.value):'';
+  paintScanCodes({sku:$('cartonLastSku'),barcode:$('cartonLastBarcode')},last,l('상품 바코드','Barcode'));
+  const location=$('cartonLastLocation');
+  location.hidden=!last||!showLocations;
+  if(!location.hidden){
+   const locations=locationFor(last);
+   location.toggleAttribute('data-location-known',locations.length>0);
+   $('cartonLastLocationValue').textContent=locations.join(' · ')||l('확인된 피킹 위치 없음','No verified picking location');
+  }
+  const progress=$('cartonLastProgress'),bar=$('cartonLastMeter'),valid=!!last?.expected;
+  progress.hidden=!valid;
+  $('cartonLastWarning').hidden=last?.result!=='unexpected';
+  if(valid){
+   const label=quantityLabel(last.count,last.expected,english);
+   progress.dataset.phase=last.count===last.expected?'complete':last.count>last.expected?'excess':'progress';
+   $('cartonLastQuantity').textContent=label.quantity;
+   $('cartonLastPercent').textContent=Math.floor(last.count/last.expected*100)+'%';
+   const detail=last.unit==='case'?'FULL +'+last.qty.toLocaleString()+' EA · '+label.detail:label.detail;
+   $('cartonLastDetail').textContent=detail;
+   bar.value=Math.min(100,last.count/last.expected*100);
+   bar.setAttribute('aria-valuetext',label.quantity+' · '+detail);
+  }
+}
+
+export function renderCartonResults({$,l,make,rows,page,planned,box,productReadout,showLocations,locationFor}){
+  const body=$('cartonRows');body.replaceChildren();
+  const filter=$('cartonFilter').value;
+  // View-only filter: progress, completion, labels and reports use the unfiltered rows.
+  const shown=filter==='all'?rows:filterComparisonRows(inventoryResultPage(rows,planned,0,rows.length),filter,
+   row=>!row.unregistered&&!row.conflict&&row.actual===row.expected);
+  const pages=Math.max(1,Math.ceil(shown.length/60));
+  page=Math.min(page,pages-1);
+  $('cartonPager').hidden=pages===1;
+  $('cartonPage').textContent=(page+1)+' / '+pages;
+  $('cartonPrev').disabled=page===0;$('cartonNext').disabled=page+1>=pages;
+  const start=page*60,end=start+60;
+  const resultPage=filter==='all'?inventoryResultPage(rows,planned,start,end):shown.slice(start,end);
+  if(!resultPage.length){
+   const row=make('tr');row.append(make('td',l('조건에 맞는 상품이 없어요.','No products match this filter.'),{colSpan:6,className:'sheet-empty'}));body.append(row);
+  }
+  for(const sourceRow of resultPage){
+   const r=productReadout(sourceRow),tr=make('tr'), state=r.unregistered||r.conflict?'warning':r.actual>r.expected?'excess':r.actual===r.expected?'ok':'progress';
+   const status=make('td',l(...({ok:['일치','Match'],excess:['초과','Excess'],warning:r.conflict?['정보 충돌','Conflict']:r.sku?(box?['현재 박스에 없음','Not in this carton']:['현재 로케이션에 없음','Not at this location']):['미확인','Unknown'],progress:['부족','Short']}[state])));
+   status.className='carton-row-status';
+   const identifiers=make('td',null,{className:'sheet-code activity-code-pair'});
+   for(const [code,cls] of [[r.barcode,'primary-code'],[r.sku,'secondary-code']])if(code)identifiers.append(make('span',code,{className:cls}));
+   const product=make('td',null);product.innerHTML=productIdentityMarkup(r.name,r.conflict?null:r.brand,{fallback:l('미확인 바코드','Unverified barcode'),identifiers:{sku:r.sku,barcode:r.barcode,barcodeLabel:l('상품 바코드','Barcode')}});
+   if(showLocations){
+    const locations=locationFor(r.unregistered?{...r,value:r.barcode}:r);
+    if(locations.length)product.append(make('div','Location · '+locations.join(' · '),{className:'carton-row-location'}));
+   }
+   const delta=r.actual-r.expected;
+   tr.append(identifiers,product,...[r.expected,r.actual,delta>0?'+'+delta:delta].map((v,i)=>{
+    const cell=make('td',i===2?null:String(v),{className:'sheet-qty',dataset:{comparisonLabel:l(...[['예정','Expected'],['실물','Counted'],['차이','Delta']][i])}});
+    if(i===2)cell.append(make('span',String(v),{className:'results-delta'}));
+    return cell;
+   }),status);
+   tr.dataset.state=state;
+   if(state==='excess'||state==='progress')tr.dataset.resultsDelta=state==='excess'?'over':'short';
+   body.append(tr);
+  }
+  return page;
+}
+
+export function renderCartonHistory({$,l,make,events,renderActivity,outbound,editable,pendingCase,innerNumber,onCaseEdit}){
+  const recent=events.map(e=>({
+   ...e,scope:'carton',qty:e.qty,at:new Date(e.at).toISOString(),code:e.value,
+   name:e.name||l('미확인 바코드','Unverified barcode'),
+   barcode:e.barcode||(!e.sku?e.value:''),scanOutcome:e.result==='unexpected'?'unknown':e.result,
+   status:e.result==='unexpected'?'예정 외':e.result==='excess'?'초과':'정상',
+  }));
+  const history=$('cartonHistory');
+  history.innerHTML=renderActivity(recent);
+  if(!outbound)return;
+  const rows=history.querySelectorAll('tbody tr.sheet-row');
+  for(const [i,event] of recent.entries()){
+   if(event.innerBox!==undefined)rows[i]?.querySelector('.sheet-name')?.append(make('small',l('작은 박스 ','Inner box ')+innerNumber(event.innerBox),{className:'original-input'}));
+   if(event.unit!=='case'||!editable)continue;
+   const cell=rows[i]?.querySelector('.sheet-qty');
+   if(!cell)continue;
+   const button=make('button',l('수정','Edit'),{type:'button',className:'case-edit',ariaLabel:l('박스당 수량 수정','Edit units per case')+' · '+event.sku});
+   button.onclick=()=>onCaseEdit(cell,event);
+   cell.append(button);
+  }
+  if(pendingCase&&editable){
+   const row=make('tr',null,{className:'case-pending'});
+   const label=make('td',pendingCase.item.name+' · '+(pendingCase.item.sku||pendingCase.value),{colSpan:2});
+   const cell=make('td',null,{colSpan:3});
+   row.append(label,cell);history.querySelector('tbody').prepend(row);
+   onCaseEdit(cell,null);
+  }
+ }

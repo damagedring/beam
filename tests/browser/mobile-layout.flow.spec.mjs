@@ -110,8 +110,9 @@ test('coarse-pointer Outbound keeps its scoped actions and scanner reachable', a
   const footerBounds = await footer.boundingBox();
   expect(footerBounds.y).toBeCloseTo(baseline, 0);
   expect(isolated.x + isolated.width).toBeLessThanOrEqual(footerBounds.x + footerBounds.width);
+  await expect(page.locator('#cartonResultsCount')).toBeInViewport();
   const count = await page.locator('#cartonResultsCount').boundingBox();
-  expect(count.x + count.width).toBeLessThanOrEqual(isolated.x);
+  expect(isolated.x + isolated.width).toBeLessThanOrEqual(count.x);
   await page.evaluate(() => {
     document.getElementById('cartonLabelTrigger').hidden = false;
     document.getElementById('cartonReport').hidden = false;

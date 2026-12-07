@@ -119,3 +119,78 @@ test('an earlier interpretation migrates compatible content once with its origin
   expect(states.later).toBeNull();
   expect([states.before,states.linked,states.after,states.wrongRevision]).toEqual([false,true,true,false]);
 });
+
+test('a failed Outbound opening read retries on the next carton selection', async ({ beam: page }) => {
+  await loadCartons(page, 'Outbound');
+  await chooseOutboundCarton(page, 'OUT-1', 'BOX-2');
+  await enterScan(page.locator('#cartonScan'), '0001234567890');
+  await expect.poll(() => draftExists(page)).toBe(true);
+
+  await page.addInitScript(() => {
+    const openCursor = IDBObjectStore.prototype.openCursor;
+    window.outboundOpeningReads = 0;
+    IDBObjectStore.prototype.openCursor = function (range, ...args) {
+      if (range && this.transaction.db.name === 'beam-outbound-drafts' && ++window.outboundOpeningReads === 1) {
+        throw Error('Synthetic unavailable opening read');
+      }
+      return openCursor.call(this, range, ...args);
+    };
+  });
+  await page.reload();
+  await loadCartons(page, 'Outbound');
+  await expect.poll(() => page.evaluate(() => window.outboundOpeningReads)).toBe(1);
+  await chooseOutboundCarton(page, 'OUT-1', 'BOX-2');
+  await expect(page.locator('#cartonPercent')).toHaveText('50%');
+  await expect(page.locator('#cartonHistory [data-result]')).toHaveCount(1);
+  expect(await page.evaluate(() => window.outboundOpeningReads)).toBe(2);
+});
+
+test('a delayed draft retry cannot reopen a carton after the operator changes the search', async ({ beam: page }) => {
+  await loadCartons(page, 'Outbound');
+  await chooseOutboundCarton(page, 'OUT-1', 'BOX-2');
+  await enterScan(page.locator('#cartonScan'), '0001234567890');
+  await expect.poll(() => draftExists(page)).toBe(true);
+
+  await page.addInitScript(() => {
+    const { openCursor, get } = IDBObjectStore.prototype;
+    window.outboundOpeningReads = 0;
+    IDBObjectStore.prototype.openCursor = function (range, ...args) {
+      if (range && this.transaction.db.name === 'beam-outbound-drafts') {
+        if (++window.outboundOpeningReads === 1) throw Error('Synthetic unavailable opening read');
+        if (window.outboundOpeningReads === 2) {
+          const transaction = this.transaction, complete = transaction.oncomplete;
+          transaction.oncomplete = event => {
+            window.releaseDraftRead = () => complete.call(transaction, event);
+          };
+        }
+      }
+      return openCursor.call(this, range, ...args);
+    };
+    IDBObjectStore.prototype.get = function (key) {
+      if (typeof key === 'string' && key.startsWith('["outbound-draft-completed",')) {
+        this.transaction.addEventListener('complete', () => {
+          window.draftDispositionConfirmed = true;
+        }, { once:true });
+      }
+      return get.call(this, key);
+    };
+  });
+  await page.reload();
+  await loadCartons(page, 'Outbound');
+  await expect.poll(() => page.evaluate(() => window.outboundOpeningReads)).toBe(1);
+  const query = page.locator('#cartonQuery');
+  await query.fill('OUT-1');
+  await query.press('Enter');
+  await page.locator('.outbound-carton').filter({ hasText:'BOX-2' }).click();
+  await expect.poll(() => page.evaluate(() => typeof window.releaseDraftRead)).toBe('function');
+  await query.fill('OUT-2');
+  await page.evaluate(() => window.releaseDraftRead());
+  await expect.poll(() => page.evaluate(() => window.draftDispositionConfirmed)).toBe(true);
+  await expect(query).toHaveValue('OUT-2');
+  await expect(page.locator('#cartonInspection')).toBeHidden();
+  await expect(page.locator('#cartonCurrent')).toBeEmpty();
+
+  await chooseOutboundCarton(page, 'OUT-1', 'BOX-2');
+  await expect(page.locator('#cartonPercent')).toHaveText('50%');
+  await expect(page.locator('#cartonHistory [data-result]')).toHaveCount(1);
+});

@@ -207,3 +207,58 @@ test('a display-only brand refresh can still reconcile a legacy completion witho
   assert(work.restoreDraft(groupFor(refreshed), box, draft));
   assert(work.matchesCompletion('outbound', groupFor(refreshed), box, saved));
 });
+
+test('opening a draft retries a failed admission, coalesces retries and pins successful snapshots', async t => {
+  const priorKeyRange = globalThis.IDBKeyRange;
+  globalThis.IDBKeyRange = { bound: (lower, upper) => [lower, upper] };
+  t.after(() => { if (priorKeyRange) globalThis.IDBKeyRange = priorKeyRange; else delete globalThis.IDBKeyRange; });
+  const errors = [], source = new Map();
+  const store = {
+    write(entry) { source.set(entry.key, entry); return true; },
+    read: key => source.get(key),
+    transact(_mode, run) {
+      const rows = source.values();
+      return new Promise(resolve => run({ openCursor() {
+        const request = { result: null };
+        function advance() {
+          const { value } = rows.next();
+          request.result = value ? { value, primaryKey: value.key, continue: () => queueMicrotask(advance) } : null;
+          request.onsuccess();
+        }
+        queueMicrotask(advance);
+        return request;
+      } }, resolve));
+    },
+  };
+  const producer = createOutboundDrafts('workspace', { store });
+  const group = groupFor(build());
+  producer.queue(group, box, () => ({ events: [captured], innerOpen: 0, innerNext: 1 }));
+  await producer.flush();
+  let checks = 0, releaseRetry;
+  const retry = new Promise(resolve => { releaseRetry = resolve; });
+  const reader = createOutboundDrafts('workspace', { store, onError: kind => errors.push(kind), async disposition() {
+    if (++checks === 1) throw Error('Transient disposition read');
+    await retry;
+    return { completed: new Set(), retired: new Set() };
+  } });
+  assert.equal(await reader.load(), false);
+  assert.deepEqual(reader.list(), []);
+  const pending = reader.load();
+  assert.equal(reader.load(), pending);
+  releaseRetry();
+  assert.equal(await pending, true);
+  assert.equal(reader.list()[0]?.events[0]?.id, captured.id);
+  assert.equal(await reader.load(), true);
+  assert.equal(checks, 2);
+  assert.deepEqual(errors, ['read-unavailable']);
+
+  source.clear();
+  const empty = createOutboundDrafts('workspace', { store });
+  assert.equal(await empty.load(), true);
+  producer.queue(group, box, () => ({ events: [captured], innerOpen: 0, innerNext: 1 }));
+  await producer.flush();
+  assert.equal(await empty.load(), true);
+  assert.deepEqual(empty.list(), []);
+  assert.equal(await empty.load({ refresh: true }), true);
+  assert.equal(empty.list().length, 1);
+});

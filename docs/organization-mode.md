@@ -1,15 +1,15 @@
 # Beam organization mode
 
-Organization mode is opt-in and has its own runtime. The default Pages build remains local and does not contact the organization API. No existing personal inspection is imported automatically.
+The intended organization deployment is the **Organization Shared Drive** variant below, on the organization’s approved HTTPS origin. The older SQLite pilot is a separate legacy runtime, not a prerequisite or an automatic substitute. The default Pages build remains local and does not contact an organization API or activate either deployment. No existing personal inspection is imported automatically.
 
-## Run the pilot
+## Legacy SQLite pilot
 
 1. Use a patched Node 24 LTS release. Build with `BEAM_ORGANIZATION_MODE=1 npm run build`. Use a single service instance with a persistent, private SQLite volume.
 2. Configure a Google OAuth **web client** for the organization host. Set its exact callback to `https://YOUR-BEAM-HOST/auth/google/callback`. Sign-in requests identity scopes (`openid email`), not Drive content, and the browser never receives Google credentials. Use your organization's approved Google users/audience.
 3. Set `BEAM_ORG_ORIGIN` to the exact HTTPS origin, `BEAM_ORG_DB_PATH` to the private SQLite file, and `BEAM_ORG_GOOGLE_CLIENT_ID` and `BEAM_ORG_GOOGLE_CLIENT_SECRET` in the server's private environment. Optionally set `PORT` (default 8787) and `BEAM_ORG_BIND` (default 127.0.0.1). Run `node organization-server/index.mjs` behind HTTPS at the same origin. Do not expose the port, secret, or SQLite files directly; back up the private volume. In-memory sign-in sessions expire after eight hours or on restart; organization records persist.
 4. Verify on the real host using synthetic inspections and approved pilot accounts before adding live operators. In particular, confirm an assigned worker can open the intended folder in Google, and a separate brand account without permission cannot open it.
 
-## Organization and folders
+### Legacy SQLite scopes and links
 
 - Either a brand manager or site lead can create a workspace. The creator starts as owner, then creates site × brand scopes. The owner can delegate site admins across the matching site or brand admins across the matching brand. Managers can invite workers and assign folder links only in their own scope. Workers receive only their assignments and their own completion summaries. Work as a manager requires a separate worker assignment in that scope.
 - Share the one-use invite yourself with the intended verified email; Beam does not send it. Invites expire after seven days. Clipboard links carry the pending token as a URL fragment, not a server query. Organization scope returns to personal on reload or sign-out. Only explicit scope activation sends future completion summaries to Beam; personal auto-sync is not a substitute or fallback for the organization.
@@ -65,6 +65,10 @@ exact provider revision read by Beam and preserves the file and its scope.
 The client leaves unacknowledged entries in its existing IndexedDB outbox and
 resumes matching entries when Beam is open. The organization owns Drive
 history and OAuth sessions. The integration does not run background jobs.
+
+### Activation evidence
+
+Local integration uses synthetic assignments/provider responses. That evidence does not verify an actual tenant’s OAuth approval or Drive sharing, the provider’s conditional write at the committed revision, or an operator’s ability to finish a real deployment flow. Keep organization activation held until an authorized worker can Finish through the configured router to the original provider and the scoped completion can be read back. Verify on the approved host; do not infer that GitHub Pages supplies the custom response policy.
 
 ### Host and managed browser setup
 

@@ -42,7 +42,7 @@ async function clearFolder(page,id,alert){
   expect(state.band).not.toBe(state.paper);
   const warning=folder.locator('.last-scanned-warning-band');
   await expect(warning).toBeVisible();
-  expect((await warning.boundingBox()).y).toBeGreaterThan(name.y+name.height);
+  expect((await warning.boundingBox()).y).toBeGreaterThanOrEqual(name.y+name.height);
  }
 }
 

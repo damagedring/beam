@@ -1,7 +1,9 @@
 import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { paintScanIdentity } from '../../components/product-identity/view.js';
-import { attachMobileCamera, watchScanDock } from '../../platform/camera-scan.js';
-import { appendPhysicalEvents, correctPhysicalAllocations, newPhysicalCount, physicalExportRows, physicalGrade, physicalGradeSheets, physicalReturnOrderLines, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
+import { attachMobileCamera } from '../../platform/camera-scan.js';
+import { watchScanDock } from '../../platform/scan-dock.js';
+import { downloadPhysicalCounts } from './physical-count-export.js';
+import { appendPhysicalEvents, correctPhysicalAllocations, newPhysicalCount, physicalGrade, physicalGradeSheets, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
 import { createPhysicalCountStore, scopedPhysicalCountKey } from './physical-count-store.js';
 import {physicalRecentRow,physicalReviewRow} from './physical-review-view.js';
 import {physicalAdmission, physicalRevision, physicalWorkspaceFor} from './physical-publication.js';
@@ -463,27 +465,13 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   $('physicalReopen').onclick = () => { void run(async () => {
     if (active?.finishedAt && await save({ ...active, finishedAt: null })) { notice(''); render(); await renderHistory(); focusScan(); }
   }, { allowPending: true }); };
-  async function downloadCounts(saved, isCurrent, host) {
-    const rows = physicalExportRows(saved);
-    if (!rows.length) return null;
-    const { physicalReturnsWorkbook, returnOrderWorkbook } = await import('../../export/physical-returns-xlsx.js');
-    const data = getState().data, layout = data.raw.returnOrderLayout, english = l('ko','en')==='en';
-    const ordered = layout && ['sku','qty','returnReasonCode'].every(role=>Number.isInteger(layout.columns[role]));
-    if (!isCurrent()) return null;
-    const blob = ordered ? returnOrderWorkbook(physicalReturnOrderLines(saved, Engine.getIndex(data)),layout,null,english)
-      : physicalReturnsWorkbook(rows,english);
-    const url = window.URL.createObjectURL(blob);
-    const a = node('a'); a.href = url; a.download = 'beam-return-counts-'+new Date().toISOString().slice(0,10)+'.xlsx';
-    host.append(a); a.click(); a.remove(); window.setTimeout(() => window.URL.revokeObjectURL(url), 30000);
-    return { fallback: layout && !ordered };
-  }
   $('physicalExport').onclick = () => { void run(async () => {
     const store = selectedStore;
     const saved = finishedForStore(await records.list(), store);
     const isCurrent = () => dialog.open && selectedStore === store && !active;
     if (!isCurrent()) return;
     if (!saved.length) { notice(l('이 매장의 완료된 검수가 없어요.', 'No finished counts for this store.')); return; }
-    const result = await downloadCounts(saved,isCurrent,dialog);
+    const result = await downloadPhysicalCounts({ saved, isCurrent, host:dialog, getData:()=>getState().data, language:()=>l('ko','en'), getIndex:Engine.getIndex });
     if (result) notice(result.fallback
       ? l('반품 사유 코드 열이 연결되지 않아 기본 검수 양식으로 내보냈어요.', 'Exported the count summary because the return reason code column is not mapped.')
       : l('선택한 매장의 완료 기록만 내보냈어요.', 'Exported finished counts for the selected store only.'));
@@ -491,7 +479,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   $('physicalExportCurrent').onclick = () => { void run(async () => {
     const record = active;
     if (!record?.finishedAt || screen.hidden) return;
-    const result = await downloadCounts([record],()=>active===record&&!screen.hidden,screen);
+    const result = await downloadPhysicalCounts({ saved:[record], isCurrent:()=>active===record&&!screen.hidden, host:screen, getData:()=>getState().data, language:()=>l('ko','en'), getIndex:Engine.getIndex });
     if (result) notice(result.fallback
       ? l('이 검수를 기본 검수 양식으로 저장했어요.', 'Downloaded this count in the summary format.')
       : l('이 검수만 저장했어요.', 'Downloaded this count only.'));
