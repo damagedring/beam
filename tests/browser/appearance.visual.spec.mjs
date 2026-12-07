@@ -64,7 +64,7 @@ test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: pag
     await expect(page.locator('#cartonHistory td[data-cell-state=unknown]')).toBeInViewport({ratio:.9});
   };
   await exposeExcess();
-  await expect.soft(page).toHaveScreenshot('outbound-excess.png');
+  await expectDesktopAppearance(page, 'outbound-excess.png');
   await page.locator('#theme').click();
   await exposeExcess();
   await expect(capsule).toHaveCSS('background-image', /rgb\(110, 43, 51\)/);
