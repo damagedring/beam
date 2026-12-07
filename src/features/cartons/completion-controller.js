@@ -101,7 +101,7 @@ export function createCartonCompletionController({
   return checkCompletion(selection);
  }
  async function finish(s,hasDifference,rows){
-  const events=work.completionSnapshot(s.mode,s.group,s.box);
+  const events=work.completionSnapshot(s.mode,s.group,s.box,true);
   const progress=work.scopeProgress(s.mode,s.group,s.box);
   const completion={id:'completion:'+events.at(-1)?.id,revision:crypto.randomUUID(),completedAt:new Date().toISOString(),outcome:hasDifference?'difference':'matched',events};
   const {routes,onLocalOnly}=delivery?.capture(s.source?.organizationAdmission)??{routes:[]};

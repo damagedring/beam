@@ -33,6 +33,7 @@ import { createReturnsView } from './features/returns/view-navigation.js';
 import { attachHome } from './app/home.js';
 import { createMappingUI } from './import/mapping/ui.js';
 import { createInspectionHistoryView } from './features/cartons/history-view.js';
+import { createLocalInspectionExport } from './app/local-inspection-export.js';
 import { attachReturnWorkFolders } from './features/returns/work-folder-controller.js';
 import { createWorkDelta } from './features/returns/work-delta.js';
 import { createOriginalOrderUI } from './features/returns/original-order-ui.js';
@@ -755,7 +756,7 @@ const workList=attachWorkList({
  navigation,receiptDisplay,beamL,beamView,switchWorkTab,switchOrderTab,notice,focusBeamInput,
 });
 attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download,workList,
- navigation,showHome:()=>beamShowHome(false),physicalWorkspace:physicalReturns.currentScope,historyView:createInspectionHistoryView,beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
+ navigation,showHome:()=>beamShowHome(false),physicalWorkspace:physicalReturns.currentScope,localExport:createLocalInspectionExport({workspaceId:defaultInspectionWorkspace,getState:()=>state,validateEnvelope:WorkDelta.validateEnvelope}),canLocalExport:()=>!isOrganizationInspection(),historyView:createInspectionHistoryView,beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
 function beamSaveState(){workList.updateSave();}
 workbenchReady=true;
 

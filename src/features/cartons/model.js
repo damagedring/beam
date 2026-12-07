@@ -216,8 +216,10 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     current.scopes.set(box, updated);
     return true;
   }
-  function completionSnapshot(mode, group, box) {
-    return scope(mode, group, box)?.events.map(({ id, value, at, unit, caseUnitsOverride, innerBox, product }) => ({ id, value, at, unit, ...(caseUnitsOverride === undefined ? {} : {caseUnitsOverride}), ...(innerBox === undefined ? {} : {innerBox}), ...(product ? {product} : {}) })) || [];
+  function completionSnapshot(mode, group, box, captureQuantity = false) {
+    return scope(mode, group, box)?.events.map(({ id, value, at, unit, qty, caseUnitsOverride, innerBox, product }) => ({ id, value, at, unit,
+      ...(captureQuantity && unit === 'case' && caseUnitsOverride === undefined ? { recordedCaseQuantity: qty } : {}),
+      ...(caseUnitsOverride === undefined ? {} : {caseUnitsOverride}), ...(innerBox === undefined ? {} : {innerBox}), ...(product ? {product} : {}) })) || [];
   }
   function snapshotDraft(active) {
     return {innerOpen:active.innerOpen,innerNext:active.innerNext,events:active.events.map(e=>({
