@@ -16,7 +16,11 @@ test('a discrepant physical count stays read-only while customer and adjustment 
   await expect(review.locator('#discrepancyReviewStatus')).toContainText('고객사 전달 필요');
   await page.screenshot({path:info.outputPath('discrepancy-follow-up.png')});
   const step = id => review.locator('[data-review-step="'+id+'"]');
-  await step('reported').click();
+  await step('reported').focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await expect(review.locator('#discrepancyReviewStatus')).toHaveText('고객사 전달 필요');
+  await page.keyboard.press('Control+Enter');
   await expect(review.locator('#discrepancyReviewStatus')).toHaveText('고객사 답변 대기');
   await step('confirmed-original').click();
   await expect(step('adjusted')).toHaveCount(0);
@@ -24,6 +28,12 @@ test('a discrepant physical count stays read-only while customer and adjustment 
   await step('adjusted').click();
   await expect(review.locator('#discrepancyReviewStatus')).toContainText('최종 완료');
   await page.locator('#discrepancyReviewClose').click();
+  await expect(page.locator('#actual')).toHaveText('1');
+  await page.locator('#returnRecheck').click();
+  await page.locator('#returnRecheckStart').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#returnRecheckDialog')).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.locator('#actual')).toHaveText('1');
   await page.locator('#returnRecheck').click();
   await page.locator('#returnRecheckStart').click();

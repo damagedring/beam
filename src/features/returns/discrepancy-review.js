@@ -1,3 +1,4 @@
+import {registerConfirmationAction} from '../../ui/action-confirmation.js';
 import {savedReturnConfirmation} from './work-session.js';
 
 // Follow-up is separate from physical evidence and never sends a message or writes WMS.
@@ -78,6 +79,7 @@ export function attachDiscrepancyReview({$,document,beamL,getState,isOrganizatio
   status.textContent=label;actions.dataset.stage=review.stage;
   actions.replaceChildren(...review.actions.map(([id,ko,en])=>{
    const button=document.createElement('button');button.type='button';button.dataset.reviewStep=id;button.textContent=beamL(ko,en);
+   registerConfirmationAction(button);
    return button;
   }));
  }

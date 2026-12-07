@@ -6,7 +6,7 @@ export function confirmationOpen(document) {
 }
 
 export function bindConfirmationKeys(document) {
-  document.querySelectorAll(guardedDialog + ' button').forEach(identifyShortcut);
+  document.querySelectorAll(guardedDialog + ' button').forEach(registerConfirmationAction);
 
   function protectAction(event) {
     if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -21,13 +21,13 @@ export function bindConfirmationKeys(document) {
     if (event.type !== 'keydown' || event.key !== 'Enter' || !event.ctrlKey ||
         event.altKey || event.metaKey || event.shiftKey || event.repeat || event.isComposing) return;
     const button = path.find(node => node.matches?.('button[aria-keyshortcuts]'));
-    if (button === document.activeElement && !button.disabled && dialog.contains(button)) button.click();
+    if (button && button === document.activeElement && !button.disabled && dialog.contains(button)) button.click();
   }
   document.addEventListener('keydown', protectAction, { capture: true });
   document.addEventListener('keyup', protectAction, { capture: true });
 }
 
-function identifyShortcut(button) {
+export function registerConfirmationAction(button) {
   button.setAttribute('aria-keyshortcuts', keyboardShortcut);
 }
 
@@ -62,7 +62,7 @@ export function createActionConfirmation(document, label) {
     actions.className = 'beam-recovery-dialog-actions';
     cancel.type = confirm.type = 'button';
     for (const button of [cancel, confirm]) {
-      identifyShortcut(button);
+      registerConfirmationAction(button);
       button.title = label('키보드: Ctrl+Enter', 'Keyboard: Ctrl+Enter');
     }
     cancel.autofocus = true;

@@ -202,6 +202,9 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
           throw fail(403,'denied');
         }
         if (await authorizeDocsPublication({assignment,target,event,signal})!==true) throw fail(403,'denied');
+        // The policy and metadata can wait. Observe current actor/profile authority again before dispatch.
+        await authorize?.();
+        signal?.throwIfAborted();
       }});
     } else {
       await conditionalReplace({token, target, current: before.current, text, signal});
