@@ -4,6 +4,7 @@ import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {consoleStyles, readStyleGroup, workspaceStyles} from '../tools/source-assets.mjs';
 import {coverageReadout,paintInspectionCapsule} from '../src/components/inspection-progress/view.js';
+import {paintReturnCompletion} from '../src/features/returns/completion-view.js';
 import {attachReturnsAllocation} from '../src/features/returns/allocation.js';
 
 const sourceBytes=path=>readFile(new URL('../src/'+path,import.meta.url));
@@ -186,7 +187,7 @@ test('the Returns action separates physical confirmation from matched finish and
   return nodes.get(id);
  };
  let mode='report',signature='snapshot';
- const ctx={$,state,language:'ko',receiptIds:['return-1'],URLSearchParams,organizationDriveAvailable:false,MappingUI:{},latestSheetEvent:()=>null,savedReturnConfirmation:()=>null,returnReadOnly:()=>false,discrepancyReview:()=>null,beamL:(ko,en)=>ctx.language==='ko'?ko:en,inspectionReportState:()=>({mode}),completionState:()=>({mode}),inspectionCompletion:()=>null,allocationReviewEntries:()=>[],referenceFingerprintState:()=>({status:'ready'}),confirmationSignature:()=>signature,confirmationFingerprintGuard:()=>true,openUtilityDialog:(...args)=>calls.push(args),completeLocalInspection:outcome=>calls.push(outcome),notice:()=>calls.push('warning')};
+ const ctx={$,state,paintReturnCompletion,completionMark:()=>'',refreshReportDialog:()=>{},paintDiscrepancyReview:()=>{},fingerprintReadinessMessage:()=>'',language:'ko',receiptIds:['return-1'],URLSearchParams,organizationDriveAvailable:false,MappingUI:{},latestSheetEvent:()=>null,savedReturnConfirmation:()=>null,returnReadOnly:()=>false,discrepancyReview:()=>null,beamL:(ko,en)=>ctx.language==='ko'?ko:en,inspectionReportState:()=>({mode}),completionState:()=>({mode}),inspectionCompletion:()=>null,allocationReviewEntries:()=>[],referenceFingerprintState:()=>({status:'ready'}),confirmationSignature:()=>signature,confirmationFingerprintGuard:()=>true,openUtilityDialog:(...args)=>calls.push(args),completeLocalInspection:outcome=>calls.push(outcome),notice:()=>calls.push('warning')};
  const api=runInNewContext(dialog+button+'\n({openDifferenceConfirm,updateConfirmButton})',ctx);
  api.updateConfirmButton();
  assert.equal($('confirmInspection').textContent,'실물 확인 완료');
