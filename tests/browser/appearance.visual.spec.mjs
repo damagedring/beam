@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { expectDesktopAppearance } from './observed-raster.mjs';
 import { enterScan, loadCartons, loadReturnsFixture, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
 
 async function loadReturnsAppearance(page) {
@@ -13,9 +14,9 @@ async function loadReturnsAppearance(page) {
 
 test('UX-28/30 desktop home and settings', async ({ beam: page }) => {
   await page.evaluate(() => document.fonts.ready);
-  await expect.soft(page).toHaveScreenshot('home.png');
+  await expectDesktopAppearance(page, 'home.png');
   await page.getByRole('button', { name: 'Settings' }).click();
-  await expect.soft(page).toHaveScreenshot('settings.png');
+  await expectDesktopAppearance(page, 'settings.png');
 });
 
 test('UX-22/28 Returns inspection in both themes', async ({ beam: page }) => {
@@ -32,10 +33,10 @@ test('UX-22/28 Returns inspection in both themes', async ({ beam: page }) => {
 test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: page }) => {
   await loadCartons(page, 'Outbound');
   await page.evaluate(() => document.fonts.ready);
-  await expect.soft(page).toHaveScreenshot('outbound-receipts.png');
+  await expectDesktopAppearance(page, 'outbound-receipts.png');
   await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await expect(page.locator('.outbound-ticket-dialog')).toBeVisible();
-  await expect.soft(page).toHaveScreenshot('outbound-expanded-receipt.png');
+  await expectDesktopAppearance(page, 'outbound-expanded-receipt.png');
   await page.locator('.outbound-carton').filter({hasText:'BOX-1'}).first().click();
   await enterScan(page.locator('#cartonScan'), '0001234567890');
   await expect.soft(page).toHaveScreenshot('outbound-inspection.png');
