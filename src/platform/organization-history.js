@@ -10,10 +10,30 @@ const identifier = value => typeof value === 'string' && value.length > 0 && val
 const keys = (object, fields) => object && typeof object === 'object' && !Array.isArray(object) &&
   Object.keys(object).length === fields.length && fields.every(key => Object.hasOwn(object, key));
 
-export const sameTarget = (a, b) => a?.driveId === b?.driveId && a?.folderId === b?.folderId && a?.fileId === b?.fileId;
-export const validFileTarget = target => [target?.driveId, target?.folderId, target?.fileId].every(isDriveId);
+// Preserve old Shared Drive bindings byte-for-byte. Personal folders are bound
+// to one canonical Google owner; the colon makes the two storage kinds disjoint.
+export const storageIdentity = target => {
+  if (isDriveId(target?.driveId) && target.ownerId === undefined) return target.driveId;
+  if (isDriveId(target?.ownerId) && target.driveId === undefined) return 'owner:' + target.ownerId;
+  return null;
+};
+export const validFileTarget = target => !!storageIdentity(target) &&
+  [target?.folderId, target?.fileId].every(isDriveId);
 export const streamBinding = (organization, workspace, account, target) =>
-  JSON.stringify([organization, workspace, account, target.driveId, target.folderId, target.fileId]);
+  JSON.stringify([organization, workspace, account, storageIdentity(target), target.folderId, target.fileId]);
+
+export function validStreamBinding(binding, organization, workspace, fileId) {
+  if (typeof binding !== 'string' || binding.length > 1120) return false;
+  try {
+    const parts = JSON.parse(binding);
+    if (!Array.isArray(parts) || parts.length !== 6) return false;
+    const [org, space, account, storage, folder, file] = parts;
+    const validStorage = isDriveId(storage) ||
+      typeof storage === 'string' && storage.startsWith('owner:') && isDriveId(storage.slice(6));
+    return [org, space, account, folder, file].every(isDriveId) && validStorage &&
+      org === organization && space === workspace && file === fileId && JSON.stringify(parts) === binding;
+  } catch { return false; }
+}
 export const validProfileIdentity = profile => keys(profile, ['fileId', 'revision']) &&
   isDriveId(profile.fileId) && isDigest(profile.revision);
 
