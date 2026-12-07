@@ -14,11 +14,12 @@ const labelFor=(p,l)=>p.link?.label || p.stores.join(' · ') || l('매장 미기
 const recordMeta=p=>[p.retainedLabel,p.link?.mode,...p.waybills,...p.asns,p.scanUnits?p.scanUnits+' Units':''].filter(Boolean).join(' · ');
 const normalizeCode=value=>/^[\p{L}\p{N}_.-]{1,40}$/u.test(value.trim()) ? value.trim() : '';
 
-export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId}) {
+export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId,historyView,localExport,canLocalExport}) {
   const dialog=$('workFolderDialog'), launcher=$('beamWorkFolder');
   const view=createWorkFolderView({document,l,dialog});
   const {body,el,input,row,button,moveRecordsButton,page:showPage,folder,receipt,folderRow,status}=view;
   const saveArea=$('workFolderSaveArea');
+  const history=historyView({view,l,workspaceId,run,page,isOpen:()=>dialog.open,matchFolderText});
   function page(title,back,unfiled=false){saveArea.hidden=!unfiled;showPage(title,back);}
   let afterClose=null;
   const reader=createReturnWorkReader({workDelta});
@@ -139,11 +140,27 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
           if(preset)picker(false,preset);else detail();
         })));
       const showInbox=!preset&&matchFolderText(l('미분류 작업','Unfiled work'),search.value);
-      list.replaceChildren(...(showInbox?[unfiled]:[]),...choices);
+      const showHistory=!preset&&matchFolderText(history.title(),search.value);
+      const archive=showHistory?[folderRow(history.title(),l('읽기 전용','Read only'),()=>void run(()=>history.directory(()=>void run(directory))))]:[];
+      list.replaceChildren(...(showInbox?[unfiled]:[]),...archive,...choices);
       if(!list.children.length)list.append(el('p',search.value ? l('검색 결과가 없어요.','No matching folders.') : l('아직 작업폴더가 없어요.','No work folders yet.')));
     }
     search.oninput=filter; filter();
     body.append(search,list,button(l('＋ 새 작업폴더','＋ New folder'),()=>picker(true,preset),'work-folder-primary'));
+    if(!preset&&canLocalExport())body.append(button(l('검수 기록 내보내기','Export inspection records'),()=>void run(async()=>{
+      const result=await localExport();
+      if(!dialog.open||!canLocalExport())return;
+      if(!result.size){
+        error(result.partial?l('저장된 기록을 모두 읽지 못했어요. 다시 시도해 주세요.','Some saved records could not be read. Try again.')
+          :l('내보낼 검수 기록이 없어요.','No inspection records to export.'));
+        return;
+      }
+      const exportedAt=result.at.slice(0,19).replaceAll(':','-');
+      download('Beam-inspections-'+exportedAt+'Z.json',result.json,'application/json');
+      error(result.partial
+        ?l('읽을 수 있는 기록만 내보냈어요. 파일의 제외 목록을 확인해 주세요.','Available records downloaded. Check the file for unavailable sources.')
+        :l('검수 기록을 JSON 한 파일로 내보냈어요.','Inspection records JSON downloaded.'));
+    }),'work-folder-tertiary'));
     if(focusSearch)search.focus({preventScroll:true});
   }
   $('workSidebarToggle').onclick=()=>{beforeShortcut();surface.showShortcut(() => void run(inbox),$('fileMenuButton'));};

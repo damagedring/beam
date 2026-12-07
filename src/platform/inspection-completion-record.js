@@ -5,14 +5,14 @@
 /** @typedef {InspectionReference & {runId: string, generation: string, legacy: boolean}} InspectionRun */
 /** @typedef {InspectionRun & {groupId: string, box: string | null}} InspectionScope */
 /** @typedef {{sku: string, barcode: string, name: string, brand?: string, known: boolean}} CapturedProduct */
-/** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case', caseUnitsOverride?: number, innerBox?: number, product?: CapturedProduct}} InspectionEvent */
+/** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case', caseUnitsOverride?: number, recordedCaseQuantity?: number, innerBox?: number, product?: CapturedProduct}} InspectionEvent */
 /** @typedef {{covered: number, excess: number, unverified: number}} InspectionProgress */
 /** @typedef {{key: string, revision: string}} DraftRevision */
 /** @typedef {DraftRevision & {run?: {referenceId: string, runId: string}}} ScopedDraftRevision */
 /** @typedef {{completed: Set<string>, retired: Set<string>}} OutboundDraftDisposition */
-/** @typedef {{id: string, revision: string, completedAt: string, outcome: 'matched' | 'difference', events: InspectionEvent[], drafts?: DraftRevision[]}} InspectionCompletion */
+/** @typedef {{id: string, revision: string, completedAt: string, outcome: 'matched' | 'difference', events: InspectionEvent[], archive?: ReturnType<typeof import('./inspection-history.js').captureInspectionHistory>, drafts?: DraftRevision[]}} InspectionCompletion */
 /** @typedef {InspectionCompletion & {schemaVersion: 2, key: string, status: 'complete'}} CompletionRecord */
-/** @typedef {{schemaVersion: 2, key: string, groupId: string, box: string | null, revision: string, completedAt: string, progress: InspectionProgress}} CompletionSummary */
+/** @typedef {{schemaVersion: 2, key: string, groupId: string, box: string | null, revision: string, completedAt: string, progress: InspectionProgress, external?: string}} CompletionSummary */
 /** @typedef {{key: string, box: string | null, referenceId: string, eventPrefix: string}} LegacyScope */
 /** @typedef {{status: 'missing'} | {status: 'unsupported'} | {status: 'ready', completion: InspectionCompletion}} DecodedCompletion */
 /** @typedef {{record: CompletionRecord | null, summaries: CompletionSummary[], issue: 'stale' | 'invalid' | 'legacy-interpretation' | null}} InspectionRead */
@@ -100,7 +100,10 @@ export function decodeInspectionEvents(entries, workflow, legacyPrefix) {
     const product=entry.product;
     if (product !== undefined && (legacy || workflow !== 'outbound' || !validCapturedProduct(product) ||
         (unit === 'case' && units === undefined))) return null;
-    events.push({ id, value: entry.value, at: entry.at, unit, ...(units === undefined ? {} : {caseUnitsOverride:units}), ...(innerBox === undefined ? {} : {innerBox}), ...(product === undefined ? {} : {product}) });
+    // Display evidence is optional and must never change replay interpretation.
+    const captured=entry.recordedCaseQuantity;
+    const recorded=!legacy && unit==='case' && units===undefined && validCaseQuantity(captured) ? {recordedCaseQuantity:captured} : {};
+    events.push({ id, value: entry.value, at: entry.at, unit, ...recorded, ...(units === undefined ? {} : {caseUnitsOverride:units}), ...(innerBox === undefined ? {} : {innerBox}), ...(product === undefined ? {} : {product}) });
   }
   return events;
 }
@@ -118,7 +121,7 @@ export function encodeInspectionCompletion(key, completion) {
 
 /** @param {string} key @param {InspectionScope} scope @param {InspectionCompletion} completion @param {InspectionProgress} progress @returns {CompletionSummary} */
 export function completionSummary(key, scope, completion, progress) {
-  return { key, schemaVersion: completionSchemaVersion, groupId: scope.groupId, box: scope.box, revision: completion.revision, completedAt: completion.completedAt, progress };
+  return { key, schemaVersion: completionSchemaVersion, groupId: scope.groupId, box: scope.box, revision: completion.revision, completedAt: completion.completedAt, progress, ...(completion.archive?.external ? {external:completion.archive.external} : {}) };
 }
 
 /** @param {CompletionSummary[]} summaries @returns {'whole' | 'box' | 'conflict' | null} */

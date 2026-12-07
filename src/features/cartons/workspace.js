@@ -613,7 +613,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if($('cartonFinish').disabled||!inspectionActive())return;
   const s=selection(),rows=rowList(),hasDifference=rows.some(r=>r.conflict||r.expected!==r.actual);
   if(hasDifference&&!window.confirm(l('실물 확인을 마칠까요? 차이는 아직 해결되지 않았어요.','Confirm the physical count? Discrepancies remain open.')))return;
-  await persistence.finish(s,hasDifference);
+  await persistence.finish(s,hasDifference,rows);
  };
  $('cartonFilter').onchange=()=>{page=0;render();};
  $('cartonPrev').onclick=()=>{page--;render();};$('cartonNext').onclick=()=>{page++;render();};
