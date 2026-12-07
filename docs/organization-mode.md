@@ -66,9 +66,62 @@ The client leaves unacknowledged entries in its existing IndexedDB outbox and
 resumes matching entries when Beam is open. The organization owns Drive
 history and OAuth sessions. The integration does not run background jobs.
 
+### Login admission at the HTTPS edge
+
+Enable admission limits before either organization deployment is exposed. At
+the trusted ingress, limit the **login-start** routes:
+`GET /auth/google/start` for legacy SQLite and
+`POST /integrations/organization-drive/start` for Shared Drive. Rate-limit by
+the peer/client identity verified by that ingress and add a service-wide budget,
+shared across replicas if applicable. Do not use a forwarded value supplied by
+the browser. Keep the backend reachable only by the trusted ingress; strip or
+overwrite incoming client-address headers. Keep callbacks, sign-out and normal
+work routes out of the login-start quota. Use a non-cacheable `429` with
+`Retry-After` on limit responses; do not send the user to OAuth while limited.
+
+Budget accepted starts below the backing router’s outstanding sign-in capacity
+across its state lifetime, leaving room for legitimate users. Tune the
+per-source budget around shared warehouse NAT and shift starts, not one browser
+in isolation. Watch rates and provider failures without logging cookies, OAuth
+query strings, credentials or raw client addresses. The Shared Drive router is
+mounted as a Fetch handler and does not infer a trustworthy client address from
+a header; edge enforcement must be verified at the actual mount.
+
+The legacy Node listener also has an in-process login-start limit as a fallback:
+60 requests in ten minutes per observed IPv4 address or IPv6 /64, with bounded
+memory and a retry hint. It uses the socket peer by default, so clients behind
+the same proxy will share a bucket. If the ingress can supply a verified address,
+set `BEAM_ORG_TRUSTED_PROXY` to its one literal socket IP and configure it to
+**overwrite** `X-Beam-Client-IP` with a single client IP. Deny direct backend
+access. An unexpected peer or missing, multiple or invalid address is rejected
+on login start. This fallback is per-process; it does not replace the ingress
+budgets or coordinated limits across an organization deployment.
+
 ### Activation evidence
 
-Local integration uses synthetic assignments/provider responses. That evidence does not verify an actual tenant’s OAuth approval or Drive sharing, the provider’s conditional write at the committed revision, or an operator’s ability to finish a real deployment flow. Keep organization activation held until an authorized worker can Finish through the configured router to the original provider and the scoped completion can be read back. Verify on the approved host; do not infer that GitHub Pages supplies the custom response policy.
+The local suite uses synthetic assignments and provider responses. Before
+enabling workers or real data, verify the following using approved pilot
+accounts and synthetic inspections on the intended host:
+
+1. The exact OAuth callback works after authorization by the tenant, with the
+   approved client and scopes. Verify the real ingress login-start limit,
+   retry response and normal sign-in/callback after recovery using a temporary
+   low staging quota, not traffic against production.
+2. A worker can read the intended profile without editing it, and a separate
+   account outside the authorized assignment cannot open that workspace or
+   history. A manager sees only the approved streams.
+3. An authorized worker can Finish through the configured router to the
+   original provider; the scoped result is read back at the committed
+   revision. Confirm provider-enforced conditional replacement and an
+   idempotent retry. Leave automatic writes off if the transport cannot prove
+   the revision guard.
+4. Record the artifact/version, host, tenant authorization, and evidence for
+   allowed and denied operations without storing live records, access tokens
+   or personal information.
+
+Keep organization activation held until these checks are complete. GitHub
+Pages does not provide evidence of the organization's ingress, controlled
+response headers or Drive permissions.
 
 ### Host and managed browser setup
 
@@ -78,7 +131,11 @@ user uploads and exporter code on other origins. Sibling paths on the same
 origin share browser storage. Moving the app to another origin leaves IndexedDB
 data on the original origin. Separate deployment work must verify recovery and
 transfer for profiles, work checkpoints, completions, pending deliveries, blind
-counts and work folders before switching users.
+counts and work folders before switching users. Verify ownership of the new
+hostname, DNS, HTTPS and OAuth callback registration before cutover. Rehearse
+supported export and restore with synthetic work first; keep access to the old
+origin and existing browser profile until the new origin's recovery is
+verified. Do not clear site storage or assume a redirect carries local records.
 
 Set these headers on Beam HTML responses at the organization's host or proxy.
 The controlled Node preview and hosted runtimes use the values in

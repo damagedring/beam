@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createOrgAuth, normalizeOrganizationOrigin } from './auth.mjs';
 import { createOrganizationRouter } from './router.mjs';
+import { createLoginAdmission, createLoginClientResolver } from './login-admission.mjs';
 import { createOrganizationStore } from './store.mjs';
 import { beamResponseHeaders } from '../server/http-response-policy.mjs';
 
@@ -31,9 +32,10 @@ export async function serveOrganizations(environment=process.env){
  if(dbPath===resolve(dist)||dbPath.startsWith(resolve(dist)+sep))throw Error('Organization database cannot be inside dist');
  const markup=await readFile(resolve(dist,'index.html'),'utf8');
  if(!markup.includes('connect-src &#39;self&#39;')&&!markup.includes("connect-src 'self'"))throw Error('Build Beam with BEAM_ORGANIZATION_MODE=1 first');
+ const loginClient=createLoginClientResolver(environment.BEAM_ORG_TRUSTED_PROXY);
  const auth=createOrgAuth({origin,clientId:environment.BEAM_ORG_GOOGLE_CLIENT_ID,clientSecret:environment.BEAM_ORG_GOOGLE_CLIENT_SECRET});
  const store=createOrganizationStore(dbPath);
- const route=createOrganizationRouter({origin,auth,store});
+ const route=createOrganizationRouter({origin,auth,store,loginAdmission:createLoginAdmission()});
  const server=createServer(async(req,res)=>{
   const method=req.method, url=address(req.url,origin);
   if(!url){res.writeHead(400).end();return;}
@@ -43,7 +45,7 @@ export async function serveOrganizations(environment=process.env){
   try{
    const hasBody=method!=='GET'&&method!=='HEAD';
    const incoming=new Request(url,{method,headers:req.headers,...(hasBody?{body:Readable.toWeb(req),duplex:'half'}:{})});
-   const api=await route(incoming);
+   const api=await route(incoming,()=>loginClient(req.socket.remoteAddress,req.headersDistinct['x-beam-client-ip']));
    if(api){
     const out=Object.fromEntries(api.headers),cookies=api.headers.getSetCookie();
     if(cookies.length)out['set-cookie']=cookies;
