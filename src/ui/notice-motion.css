@@ -30,6 +30,7 @@
   #returnMixNotice:not([hidden])+ #beamNoticeStrip:not([hidden]){grid-column:2;grid-row:1}
   #returnMixNotice{grid-column:1;grid-row:1}
  }
+ #reviewMixAsns:not([hidden]){pointer-events:auto;min-block-size:36px;margin-block:4px;margin-inline:12px;color:var(--ink);background:var(--surface);border-radius:999px}
  .beam-notice-prism{position:relative;transform-style:preserve-3d;transform:translateZ(calc(var(--notice-depth) * -1))}
  .beam-notice-face{
   position:relative;min-block-size:32px;box-sizing:border-box;margin:0;padding:6px 16px;

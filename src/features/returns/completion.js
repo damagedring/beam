@@ -1,3 +1,5 @@
+import {savedReturnConfirmation} from './work-session.js';
+
 export function createReturnsCompletion({getState, setState, getLanguage, getReadCache, selectedWorkStoreKey, readScanIndex,
  rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport, MappingUI,
  ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
@@ -68,8 +70,13 @@ function matchingConfirmation(c,context){
 }
 function invalidateConfirmations(){
  if(!getState().confirmations?.some(c=>c.batch===(getState().currentBatch||'')))return;
- const context=confirmationContext();if(!context)return; // Preserve existing records while pending/error; never treat them as verified.
- getState().confirmations=getState().confirmations.flatMap(c=>{if(c.batch!==context.batch)return [c];const signature=matchingConfirmation(c,context);return signature?[c.signature===signature?c:{...c,signature}]:[];});
+ const context=confirmationContext();if(!context)return;
+ // A changed reference invalidates the *comparison*, not the original sign-off.
+ getState().confirmations=getState().confirmations.map(c=>{
+  if(c.batch!==context.batch)return c;
+  const signature=matchingConfirmation(c,context);
+  return signature&&c.signature!==signature?{...c,signature}:c;
+ });
 }
 function inspectionCompletion(id=getState().receipt){
  const records=(getState().confirmations||[]).filter(c=>c.receipt===id&&c.batch===(getState().currentBatch||''));
@@ -78,8 +85,11 @@ function inspectionCompletion(id=getState().receipt){
  return records.find(c=>!!matchingConfirmation(c,ctx))||null;
 }
 function isInspectionConfirmed(){return !!inspectionCompletion();}
+function returnReadOnly(id=getState().receipt){
+ return !!savedReturnConfirmation(getState(),id)||finishing.has(JSON.stringify([getState().currentBatch||'',id]));
+}
 function completionLabel(record){
- return record?.outcome==='difference'?(getLanguage()==='en'?'Inspection complete · discrepancies recorded':'검수 완료 · 차이 기록 있음'):(getLanguage()==='en'?'Inspection complete · quantities matched':'검수 완료 · 수량 일치');
+ return record?.outcome==='difference'?(getLanguage()==='en'?'Physical count confirmed · discrepancies recorded':'실물 확인 완료 · 차이 있음'):(getLanguage()==='en'?'Inspection complete · quantities matched':'검수 완료 · 수량 일치');
 }
 function completionMark(id){
  const record=inspectionCompletion(id);if(!record)return '';
@@ -94,7 +104,7 @@ function completionState(){
  return result;
 }
 function completeLocalInspection(outcome){
- if(!confirmationFingerprintGuard())return false;if(isInspectionConfirmed())return true;
+ if(!confirmationFingerprintGuard())return false;if(returnReadOnly())return isInspectionConfirmed();
  const result=completionState();
  if(result.blocked||(outcome==='difference'?result.mode!=='report':result.mode!=='matched'))return false;
  const record={receipt:getState().receipt,batch:getState().currentBatch||'',signature:confirmationSignature(getState().receipt),at:new Date().toISOString(),outcome};
@@ -149,5 +159,5 @@ function confirmMatchedInspection(){return completeLocalInspection('matched');}
 
  return {inspectionReportState, referenceFingerprintState, awaitReferenceFingerprint, confirmationContext,
   confirmationSignature, invalidateConfirmations, inspectionCompletion, isInspectionConfirmed, completionLabel,
-  completionMark, completionState, completeLocalInspection, confirmMatchedInspection, recoverDelivery};
+  completionMark, completionState, completeLocalInspection, confirmMatchedInspection, recoverDelivery, returnReadOnly};
 }

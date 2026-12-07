@@ -323,3 +323,19 @@ test('a personal folder cannot establish a session without the pinned owner and 
     assert.equal(reply.headers.getSetCookie().length, 1);
   }
 });
+
+test('protected team history does not accept a worker’s editable Drive grant or a worker write adapter', async () => {
+  const fixture = syntheticProvider(initial, [workerA]);
+  const router = createOrganizationDriveRouter({...config,...fixture,protectedHistory:true,
+    conditionalReplace() {assert.fail('worker credential must not write protected history');}});
+  const worker = await signIn(router, workerA.account);
+  const send = record => call(router,'publish'+query,{...worker,method:'POST',
+    body:{destination:binding(workerA),event:record}});
+  const record=event('PROTECTED',rev);
+  assert.equal((await send(record)).status,403);
+  fixture.seed(workerA,JSON.stringify(historyStream(binding(workerA))),{capabilities:{canEdit:false}});
+  assert.equal((await send(record)).status,423);
+  fixture.seed(workerA,JSON.stringify(historyStream(binding(workerA),[record])),{capabilities:{canEdit:false}});
+  assert.equal((await send(record)).status,200);
+  assert.deepEqual(fixture.rows(workerA),[record]);
+});

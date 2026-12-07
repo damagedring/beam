@@ -95,11 +95,21 @@ owner. Moving files to another owner, a different approved parent, or a Shared
 Drive does not retarget pending inspections. Set up and verify a new authorized
 destination rather than replaying old entries automatically.
 
-The starter host deliberately does **not** wire a Drive writer. A separate
-approved host adapter may supply the existing conditional-replace interface
-only after establishing the provider's exact revision guarantee; do not
-substitute an unconditional Google Drive upload. No file count, history format,
-or offline outbox behavior changes in this pilot.
+The starter host uses protected history. Worker Google grants must be
+read-only on their completion file; an editable worker grant cannot be used
+for publication. The host does not wire a write adapter or allow a worker
+credential to modify completion history. Existing read-only destinations can
+acknowledge an exact already-present completion, not append a new entry. A
+future production writer must use a separate organization-controlled authority,
+pin the exact revision and append without overwriting a completion. Do not
+use the synthetic or legacy worker-credential adapter in production.
+
+Team draft ownership, explicit handoff, and administrator-reviewed corrections
+require durable authority checked on the server, not only buttons hidden in
+the browser or editable Drive files. They're not active in this host. The
+personal/local Returns follow-up is separately recorded against a saved
+physical count; it doesn't confer organization approval, send to customers,
+or adjust inventory.
 
 The router takes the organization's confidential OAuth configuration and
 `resolveAssignment(locator, permissionId, {signal} = {})`. Resolve the permission ID from the

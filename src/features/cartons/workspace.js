@@ -408,7 +408,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   const last=productReadout(work.latest(mode,group,box));
   renderCartonReadout({$,l,last,showLocations:locationMode()===true,locationFor,quantityLabel,english:isEnglish()});
   const method=savedMethod(),allowed=scopeAllowed(),saving=persistence.saving();
-  const issue=persistence.issue();
+  const issue=persistence.issue(),discrepant=rows.some(r=>r.conflict||r.expected!==r.actual);
   root.dataset.persistence=verifying?'reading':saving?'saving':issue||'idle';
   for(const id of ['cartonScan','cartonAdd'])$(id).disabled=!allowed||locked()||verifying||saving;
   $('cartonUndo').disabled=!allowed||locked()||!last||!!pendingCase||verifying||saving;
@@ -421,7 +421,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(method==='conflict')warn(l('저장된 실사 방식이 충돌합니다. 이 Location의 기록은 읽기 전용입니다.','Saved counting methods conflict. This Location is read-only.'));
   else if(!allowed)warn(method?l('이 Location은 이미 다른 실사 방식으로 완료했어요.','This Location was completed using the other counting method.'):
    l('중복 집계를 막기 위해 먼저 시작한 실사 방식에서만 입력할 수 있어요. 그 스캔을 모두 취소하면 방식을 바꿀 수 있어요.','To prevent double counting, use the counting method already started. Undo its scans to switch methods.'));
-  else if(locked())warn(persistence.isSaved(mode,group,box)?l('검수를 완료했어요.','Inspection complete.'):l('현재 탭의 검수 기록을 표시하고 있어요.','Showing inspection scans from this tab.'));
+  else if(locked())warn(persistence.isSaved(mode,group,box)?(discrepant?l('실물 확인 완료 · 차이 처리 필요','Physical count confirmed · discrepancies unresolved'):l('검수를 완료했어요.','Inspection complete.')):l('현재 탭의 검수 기록을 표시하고 있어요.','Showing inspection scans from this tab.'));
   else if(issue==='completion-conflict')warn(l('다른 창의 완료 기록과 현재 입력이 달라요. 현재 입력은 미완료로 유지됩니다.','The saved completion differs from these inputs. Your inputs remain unfinished.'));
   else if(issue==='legacy-interpretation')warn(l('이전 완료 기록의 FULL 해석을 확인할 수 없어요. 새 검수 회차를 시작하면 이전 기록은 보존됩니다.','The earlier FULL interpretation could not be verified. Start a new run to keep the earlier record.'));
   else if(issue==='invalid')warn(l('저장된 완료 기록을 확인할 수 없어요.','The saved completion could not be verified.'));
@@ -612,7 +612,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  $('cartonFinish').onclick=async()=>{
   if($('cartonFinish').disabled||!inspectionActive())return;
   const s=selection(),rows=rowList(),hasDifference=rows.some(r=>r.conflict||r.expected!==r.actual);
-  if(hasDifference&&!window.confirm(l('차이가 남아 있습니다. 이 범위의 검수를 완료할까요?','Differences remain. Finish inspection for this scope?')))return;
+  if(hasDifference&&!window.confirm(l('실물 확인을 마칠까요? 차이는 아직 해결되지 않았어요.','Confirm the physical count? Discrepancies remain open.')))return;
   await persistence.finish(s,hasDifference);
  };
  $('cartonFilter').onchange=()=>{page=0;render();};

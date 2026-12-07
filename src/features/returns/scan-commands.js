@@ -61,7 +61,7 @@ export function createReturnsScanCommands({ current, identity, routing, effects 
   }
 
   function undo(event) {
-    if (!event) return false;
+    if (!event || routing.readOnly?.(event.receipt || event.holdOrigin)) return false;
     const work = current();
     work.scans = work.scans.filter(candidate => candidate !== event);
     work.pending = (work.pending || []).filter(candidate => candidate !== event);
@@ -73,10 +73,12 @@ export function createReturnsScanCommands({ current, identity, routing, effects 
 
   function reset() {
     const work = current(), { receipt } = work;
+    if (routing.readOnly?.(receipt)) return false;
     effects.audit('ASN 스캔 초기화', work.scans.filter(event => event.receipt === receipt), receipt);
     work.scans = work.scans.filter(event => event.receipt !== receipt);
     effects.changed();
     effects.draw();
+    return true;
   }
 
   return { register, undo, reset };
