@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { MappingCore } from '../src/import/mapping/profiles.js';
-import { recognizedColumns, recognizeHeader, hasStandardReturnChannels } from '../src/import/mapping/column-recognition.js';
+import { recognizedColumns, recognizeHeader, hasStandardReturnChannels, planColumnRecognition } from '../src/import/mapping/column-recognition.js';
 
 test('exact role headings resolve complete layouts, including bilingual spellings', () => {
  const headers=['반품 주문번호','Expected Units','Product Barcode','Return Channel','Product Name'];
@@ -26,4 +26,16 @@ test('saved mappings outrank aliases and missing custom roles are not guessed', 
  const found=recognizeHeader('raw',[reordered],known,MappingCore);
  assert.deepEqual(found,{headerRow:0,complete:true,columns:{receipt:2,sku:0,returnTracking:3,qty:1}});
  assert.deepEqual(recognizedColumns('raw',['Return Order ID','Expected Units','Product Code'],{headerNames:{receipt:'Expected Units'}},{receipt:1}),{receipt:1});
+});
+
+test('column detection never skips review for explicit operational metadata it cannot safely map', () => {
+ for(const [role,headers] of [
+  ['sku',['SKU','Product Barcode','Units per Case']],
+  ['loc',['Location','SKU','Location Type']],
+  ['raw',['Return Order ID','SKU','Expected Units','Return Channel','Intake Item Type']],
+ ]){
+  const plan=planColumnRecognition(role,[headers,['A','1','2','B2C','PRODUCT']],null,MappingCore);
+  assert.equal(plan.inferred.complete,true);
+  assert.equal(plan.canApply,false);
+ }
 });

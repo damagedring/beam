@@ -67,9 +67,20 @@ export function hasStandardReturnChannels(rows, headerRow, column) {
  return values.length>0&&values.every(value=>['B2B','B2C'].includes(value));
 }
 
+const reviewOnly = {
+ raw:['Expected Inventory Status','Inventory Status','Return Condition','Return Reason','Return Reason Code','Return Code','Intake Item Type','Store Code','Internal Store Code','입고 예정 상태','가용 여부','반품 사유','반품 사유 코드','입고 구분','매장 코드'],
+ sku:['Units per Case','Case Pack','Pack Size','Intake Item Type','박스 입수','박스당 수량','입고 구분'],
+ loc:['Location Type','Location Category','Warehouse','Zone','Putaway Zone','위치 유형','로케이션 유형','창고','구역','적치 구역'],
+};
+const reviewKeys=Object.fromEntries(Object.entries(reviewOnly).map(([kind,headings])=>[kind,new Set(headings.map(key))]));
+
 export function planColumnRecognition(kind, rows, known, core) {
  const inferred=recognizeHeader(kind,rows,known,core);
  if(!inferred?.complete)return {inferred,canApply:false};
+ // Don't silently discard operationally significant optional fields on a new layout.
+ const used=new Set(Object.values(inferred.columns));
+ if(rows[inferred.headerRow].some((value,i)=>!used.has(i)&&reviewKeys[kind]?.has(key(value))))
+  return {inferred,canApply:false};
  if(kind!=='raw')return {inferred,canApply:true};
  const channel=inferred.columns.returnChannel;
  const savedChannel=known?.returnChannelReviewed===true&&(
