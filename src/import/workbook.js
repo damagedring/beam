@@ -1,3 +1,4 @@
+import { inferredReturnContacts, inferOriginalOrderMapping, looksLikeOriginalOrdersSheet } from "./original-order-inference.js";
 import { optionalBrandColumn } from "../domain/product-identity.js";
 import { createWorkbookSource } from "./workbook-source.js";
 import {
@@ -140,8 +141,30 @@ export async function readWorkbook(
       kinds.add(item.kind);
       sheetIds.add(item.sheetIndex);
     }
+    const infer = !wantedKind && !carton && !lookupAdapter && hooks.inferOriginalOrders && kinds.has("raw");
+    const possibleOrders = infer && !kinds.has("phoneOrders")
+      ? sheets.flatMap((s, i) => !sheetIds.has(i) && looksLikeOriginalOrdersSheet(s.getAttribute("name")) ? [i] : [])
+      : [];
     strings = await reader.strings();
-    for (const choice of selection) {
+    for (const choice of selection) await readChoice(choice);
+    // An optional sheet must not make the primary reference import fail.
+    // Keep the result only when exactly one sheet has a recognized layout.
+    if (possibleOrders.length <= 6) {
+      let detected;
+      for (const sheetIndex of possibleOrders) {
+        let records;
+        try { records = await readChoice({ kind: "phoneOrders", sheetIndex, inferred: true }); }
+        catch { reader.ensureOpen(); continue; }
+        if (!records?.length) continue;
+        if (detected) { detected = null; break; }
+        detected = { sheetIndex, records };
+      }
+      if (detected) {
+        result.reverseOrders = detected.records;
+        sheetIds.add(detected.sheetIndex);
+      }
+    }
+    async function readChoice(choice) {
       const kind = choice.kind,
         sheet = sheets[choice.sheetIndex],
         name = sheet.getAttribute("name") || "";
@@ -173,15 +196,16 @@ export async function readWorkbook(
         dataRows = 0;
       const rawTotals = new Map(),
         customerNames = new Map(),
-        phoneRecords = [];
+        phoneRecords = [], reverseContacts = [];
+      let contactCols;
       function flushRows() {
         if (!rows.length) return;
         let converted;
         try {
-          converted = workbookTable(kind, [headerRow, ...rows], {
-            ...mapping,
-            headerRow: 0,
-          });
+          const local = { ...mapping, headerRow: 0 };
+          converted = choice.inferred
+            ? PhoneOrderCore.table("orders", [headerRow, ...rows], local, { reverseOnly: true })
+            : workbookTable(kind, [headerRow, ...rows], local);
         } catch (error) {
           error.message = error.message.replace(
             /^(\d+)행:/,
@@ -237,7 +261,7 @@ export async function readWorkbook(
           if (col > 16383) throw Error("Excel 열 범위를 벗어났습니다.");
           nextCol = col + 1;
           c.col = col;
-          if (mapping && !columnRoles.has(col)) continue;
+          if (mapping && !columnRoles.has(col) && !optionalContacts.has(col)) continue;
           const v = c.v?.value || "";
           if (
             c.type === "s" &&
@@ -320,6 +344,7 @@ export async function readWorkbook(
                 c.type === "b" ? (v === "1" ? "TRUE" : "FALSE") : v;
             hasMapped = true;
           } catch (error) {
+            if (choice.inferred && ["phone","originalTracking"].includes(field)) continue;
             throw Error(
               item.number +
                 "행 " +
@@ -330,14 +355,35 @@ export async function readWorkbook(
           }
         }
         if (!hasMapped) return;
+        if (contactCols && values[mapping.columns.receipt]) {
+          const optional = (col, field) => {
+            if (col == null) return "";
+            if (!optionalContacts.has(col)) return values[col] ?? "";
+            const c = item.cells.find(cell => cell.col === col);
+            if (!c?.value || c.formula || ["e", "b", "d"].includes(c.type)) return "";
+            try {
+              const numeric = !c.type || c.type === "n", fmt = numberFormats[+(c.s || 0)] || "General";
+              if (field === "phone" && numeric) return PhoneOrderCore.excelPhone(c.value, fmt);
+              if (field === "tracking") return Engine.identifierValue(c.value, numeric, fmt);
+              return c.value;
+            } catch { return ""; }
+          };
+          const phone = optional(contactCols.customerPhone, "phone");
+          const record = PhoneOrderCore.contactRecord(values[mapping.columns.receipt], {
+            customerName: optional(contactCols.customerName).slice(0, 4096),
+            phone: PhoneOrderCore.normalizePhone(phone).status === "ok" ? phone : "",
+            originalTracking: optional(contactCols.originalTracking, "tracking").slice(0, 160),
+          });
+          if (record && reverseContacts.length < 200000) reverseContacts.push(record);
+        }
         dataRows++;
-        if (kind === "cartonLines" && dataRows > 200000)
+        if ((kind === "cartonLines" || choice.inferred) && dataRows > 200000)
           throw Error("Maximum 200,000 inspection lines.");
         rows.push(values);
         rowIds.push(item.number);
         if (rows.length >= 256) flushRows();
       }
-      const columnRoles = new Map(),
+      const columnRoles = new Map(), optionalContacts = new Set(),
         phoneFields = new Set(["customerPhone", "phone"]),
         codeFields = new Set([
           "receipt",
@@ -363,11 +409,9 @@ export async function readWorkbook(
         if (mapping || (!final && preview.length < 100)) return;
         const shown = preview.slice(0, 100);
         if (!shown.length) throw Error("시트에 제목 행이 없습니다.");
-        const selected = await hooks.selectColumns({
-          kind,
-          sheetName: name,
-          rows: shown.map((x) => x.values.slice()),
-          rowNumbers: shown.map((x) => x.number),
+        const previews = shown.map((x) => x.values.slice());
+        const selected = choice.inferred ? inferOriginalOrderMapping(previews) : await hooks.selectColumns({
+          kind, sheetName: name, rows: previews, rowNumbers: shown.map((x) => x.number),
         });
         reader.ensureOpen();
         if (
@@ -395,14 +439,22 @@ export async function readWorkbook(
         }
         mapping = {
           headerRow: selected.headerRow,
-          columns: workbookValidate(kind, headerRow, selected.columns),
+          columns: choice.inferred
+            ? PhoneOrderCore.validate("orders", headerRow, selected.columns, { reverseOnly:true })
+            : workbookValidate(kind, headerRow, selected.columns),
           returnChannelValues: selected.returnChannelValues,
         };
         if (kind === "raw" || kind === "sku") {
           const brand = optionalBrandColumn(headerRow, mapping.columns);
           if (brand !== undefined) mapping.columns.brand = brand;
         }
-        workbookTable(kind, [headerRow], { ...mapping, headerRow: 0 });
+        if (!choice.inferred) workbookTable(kind, [headerRow], { ...mapping, headerRow: 0 });
+        if (infer && kind === "raw") {
+          contactCols = inferredReturnContacts(headerRow, mapping.columns);
+          for (const [field, col] of Object.entries(contactCols))
+            if (col !== undefined && mapping.columns[field] !== col) optionalContacts.add(col);
+          if (!optionalContacts.size) contactCols = null;
+        }
         for (const [field, col] of Object.entries(mapping.columns))
           columnRoles.set(col, field);
         for (const item of preview) consume(item);
@@ -431,8 +483,9 @@ export async function readWorkbook(
       if (inspection)
         return { header: inspectSummary.header, codes: [...inspectionCodes] };
       flushRows();
-      if (!dataRows) headerOnlyKinds.push(kind);
+      if (!dataRows && !choice.inferred) headerOnlyKinds.push(kind);
       if (kind === "raw") {
+        if (reverseContacts.length) result.reverseContacts = reverseContacts;
         Object.defineProperty(records, "returnOrderLayout", {
           value: { header: Array.from(headerRow, value => value == null ? "" : String(value)), columns: { ...mapping.columns } },
         });
@@ -454,7 +507,7 @@ export async function readWorkbook(
           value: summary,
           enumerable: false,
         });
-      result[kind] = records;
+      if (!choice.inferred) result[kind] = records;
       if (typeof onProgress === "function")
         onProgress({
           phase: "sheet-complete",
@@ -462,6 +515,7 @@ export async function readWorkbook(
           rowsProcessed: processed,
           records: records.length,
         });
+      return records;
     }
     Object.defineProperty(result, "headerOnlyKinds", {
       value: headerOnlyKinds,

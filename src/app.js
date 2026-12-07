@@ -16,6 +16,7 @@ import { attachSettingsMenu } from './app/chrome.js';
 import { attachReturnsAllocation } from './features/returns/allocation.js';
 import { activityCellState as classifyActivity } from './features/returns/activity-view.js';
 import { attachReturnsActivityPanel } from './features/returns/activity-panel.js';
+import {attachDiscrepancyReview, discrepancyReview, discrepancyReviewLabel} from './features/returns/discrepancy-review.js';
 import { attachReturnsDiscrepancy } from './features/returns/discrepancy-view.js';
 import { parseDelimited, identifierValue, quantityValue, excelDateValue, orderDateText } from './import/cell-values.js';
 import { createReferenceRowAdapter, headerKey, headerIndex } from './import/return-reference-rows.js';
@@ -23,7 +24,7 @@ import { suggestExpectedProducts } from './features/returns/reference-suggestion
 import { validateReturnsWorkSession } from './features/returns/work-session-codec.js';
 import { createReturnsCompletion } from './features/returns/completion.js';
 import { attachReferenceImport } from './app/reference-import.js';
-import { createWorkSession, workFields } from './features/returns/work-session.js';
+import { createWorkSession, workFields, savedReturnConfirmation } from './features/returns/work-session.js';
 import { createPickingLocationView, locationTypeKey } from './features/returns/picking-location.js';
 import { lastScannedCountLabel, drawLastScanned as renderLastScanned } from './features/returns/last-scan.js';
 import { createReturnTracking } from './features/returns/tracking.js';
@@ -182,7 +183,7 @@ const returnProgressMarkers=attachProgressMarkers(document,() => language==='en'
 function beamPhoneUI(){return globalThis.matchMedia?.('(max-width: 760px) and (any-pointer: coarse)').matches===true;}
 function focusBeamInput(id,fallback){
  const field=$(id);
- if(!beamPhoneUI()||document.activeElement===field){field.focus({preventScroll:true});return;}
+ if(!field?.disabled&&(!beamPhoneUI()||document.activeElement===field)){field.focus({preventScroll:true});return;}
  if(fallback)$(fallback)?.focus({preventScroll:true});
 }
 const makeId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
@@ -224,7 +225,7 @@ function notice(msg,severity='info',reason=''){
  }
 }
 const {allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey, currentOrderComparison,
- drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode,
+ drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode, returnMixCovers,
  excessAllocationSource, openAllocation, routeUniqueOrder, selectedWorkStoreKey,
  stageOutsideScans, storeUnregistered, switchOrderTab, wmsUnverifiedEntries}=attachReturnsAllocation({
  $, document, Engine, audit, beamL:(ko,en)=>beamL(ko,en), candidateReceipts, changed,
@@ -236,6 +237,7 @@ const {allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey,
  getReadCache:()=>renderReadCache, startNewWork:(...args)=>startNewWork(...args),
  getState:()=>state, setState:value=>{state=value;}, storeReceiptCandidates,
  tr, uiIndex, workAllowsReceipt:id=>workAllowsReceipt(id), workReceiptGate:()=>workReceiptGate(),
+ returnReadOnly:id=>returnReadOnly(id),
 });
 const closeDiscrepancyPreview=attachReturnsDiscrepancy({element:$,window,comparison:()=>reconcileView(state.data,state.receipt,state.scans),
  unverified:wmsUnverifiedEntries,isEnglish:()=>language==='en',tr,esc,uiData});
@@ -262,7 +264,7 @@ const completionDelivery=createCompletionDeliveryCoordinator({connections:()=>({
 });
 const {inspectionReportState, referenceFingerprintState, awaitReferenceFingerprint, confirmationContext,
  confirmationSignature, invalidateConfirmations, inspectionCompletion, isInspectionConfirmed, completionLabel,
- completionMark, completionState, completeLocalInspection, confirmMatchedInspection, recoverDelivery}=createReturnsCompletion({
+ completionMark, completionState, completeLocalInspection, confirmMatchedInspection, recoverDelivery, returnReadOnly}=createReturnsCompletion({
  getState:()=>state, setState:value=>{state=value;}, getLanguage:()=>language, getReadCache:()=>renderReadCache,
  selectedWorkStoreKey, readScanIndex, rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport,
  MappingUI, ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
@@ -367,9 +369,9 @@ const replaceData=createReferenceDataApplier({
  validateSession:Engine.validateSession,reconcileView,rawRows,audit,rememberLatest:key=>{lastBarcode=key;},lastKey,changed,draw,
 });
 function lastKey(ev){const rows=reconcileView(state.data,state.receipt,state.scans),matched=rows.filter(r=>!r.unregistered&&matchesReference(r,ev));return matched.length===1?matched[0].key:(ev.kind==='sku'?'M:':'X:')+Engine.eventCode(ev);}
-function assignReceipt(id,automatic=false,keepStoreFocus=false){if(isB2C())return selectCustomerOrder(id);if(state.receiptLocked&&id!==state.receipt){notice('검수 대상 고정을 먼저 해제해 주세요.','warning');return false;}if(!workAllowsReceipt(id))return workContextWarning();let pending=(state.pending||[]).filter(e=>!e.holdForStore);const held=(state.pending||[]).filter(e=>e.holdForStore);const moving=[];if(moving.length){/* Explicit target selection re-evaluates this batch without changing its scanned content. */const prior=state.receipt;audit('ASN 연결 수정',moving,prior,'변경 ASN: '+id);state.scans=state.scans.filter(e=>!moving.includes(e));pending=[...pending,...moving.map(({receipt,...e})=>e)];}/* An explicit ASN choice accepts pending scans for reconciliation, including outside-ASN items. */state.currentBatch??=makeId();audit(automatic?'ASN 자동 연결':'ASN 수동 연결',pending,id);state.receipt=id;state.assignment=automatic?'자동 연결':'수동 연결';state.autoPaused=false;for(const scan of pending)state.scans.push({...scan,receipt:id,scanOutcome:entryOutcome(state.data,id,state.scans,scan),batch:scan.batch||state.currentBatch});lastBarcode=pending.at(-1)?lastKey(pending.at(-1)):'';state.pending=held;stageOutsideScans();changed();draw();if($('message').dataset.reason==='asn-selection')notice('');if(!keepStoreFocus)focusBeamInput('barcode');return true;}
+function assignReceipt(id,automatic=false,keepStoreFocus=false){if(isB2C())return selectCustomerOrder(id);if(state.receiptLocked&&id!==state.receipt){notice('검수 대상 고정을 먼저 해제해 주세요.','warning');return false;}if(!workAllowsReceipt(id))return workContextWarning();if(returnReadOnly(id))return switchOrderTab(id);let pending=(state.pending||[]).filter(e=>!e.holdForStore);const held=(state.pending||[]).filter(e=>e.holdForStore);const moving=[];if(moving.length){/* Explicit target selection re-evaluates this batch without changing its scanned content. */const prior=state.receipt;audit('ASN 연결 수정',moving,prior,'변경 ASN: '+id);state.scans=state.scans.filter(e=>!moving.includes(e));pending=[...pending,...moving.map(({receipt,...e})=>e)];}/* An explicit ASN choice accepts pending scans for reconciliation, including outside-ASN items. */state.currentBatch??=makeId();audit(automatic?'ASN 자동 연결':'ASN 수동 연결',pending,id);state.receipt=id;state.assignment=automatic?'자동 연결':'수동 연결';state.autoPaused=false;for(const scan of pending)state.scans.push({...scan,receipt:id,scanOutcome:entryOutcome(state.data,id,state.scans,scan),batch:scan.batch||state.currentBatch});lastBarcode=pending.at(-1)?lastKey(pending.at(-1)):'';state.pending=held;stageOutsideScans();changed();draw();if($('message').dataset.reason==='asn-selection')notice('');if(!keepStoreFocus)focusBeamInput('barcode');return true;}
 function autoAssign(keepStoreFocus=false){if(state.receiptLocked||state.receipt||state.autoPaused)return false;const ids=getCandidates();return ids.length===1?assignReceipt(ids[0],true,keepStoreFocus):false;}
-function releaseBatch(){if(state.receiptLocked){notice('검수 대상 고정을 먼저 해제해 주세요.','warning');return;}const events=state.scans.filter(e=>e.receipt===state.receipt&&e.batch&&e.batch===state.currentBatch&&!e.allocationConfirmed);if(!state.receipt)return;if(!uiConfirm('현재 묶음 '+events.reduce((n,e)=>n+Engine.units(e),0)+'개를 보류로 돌리고 ASN을 수정할까요? 이전 묶음은 유지됩니다.'))return;const old=state.receipt;audit('ASN 연결 수정',events,old,'현재 묶음을 보류로 이동');state.scans=state.scans.filter(e=>!events.includes(e));state.pending??=[];state.pending.push(...events.map(({receipt,...e})=>e));state.receipt='';state.assignment='수정 중';state.autoPaused=true;lastBarcode='';changed();draw();$('receipt').focus();};
+function releaseBatch(){if(returnReadOnly())return;if(state.receiptLocked){notice('검수 대상 고정을 먼저 해제해 주세요.','warning');return;}const events=state.scans.filter(e=>e.receipt===state.receipt&&e.batch&&e.batch===state.currentBatch&&!e.allocationConfirmed);if(!state.receipt)return;if(!uiConfirm('현재 묶음 '+events.reduce((n,e)=>n+Engine.units(e),0)+'개를 보류로 돌리고 ASN을 수정할까요? 이전 묶음은 유지됩니다.'))return;const old=state.receipt;audit('ASN 연결 수정',events,old,'현재 묶음을 보류로 이동');state.scans=state.scans.filter(e=>!events.includes(e));state.pending??=[];state.pending.push(...events.map(({receipt,...e})=>e));state.receipt='';state.assignment='수정 중';state.autoPaused=true;lastBarcode='';changed();draw();$('receipt').focus();};
 function drawTargetLock(){
  const locked=!!state.receiptLocked&&!!state.receipt,button=$('newreceipt');
  button.hidden=!locked&&!(state.receipt&&state.assignment==='자동 연결'&&!state.store?.trim()&&!state.storeSelection);button.disabled=!state.receipt;button.setAttribute('aria-pressed',String(locked));
@@ -392,6 +394,7 @@ $('newreceipt').onclick=()=>{
 $('barcode').onkeydown=e=>{if(e.key==='Enter'&&(e.repeat||e.isComposing))e.preventDefault();};
 const scanAudio = createScanAudio(window, () => localStorage);
 function canRegisterScan(){
+ if(returnReadOnly())return false;
  if(!state.receipt&&(isB2C()||!selectedWorkStoreKey())){
   notice(isB2C()?(language==='en'?'Select an order before scanning.':'오더를 선택한 뒤 스캔해 주세요.')
    :(language==='en'?'Select the store before scanning.':'매장을 선택한 뒤 스캔해 주세요.'),'warning');
@@ -407,7 +410,7 @@ const returnsScan = createReturnsScanCommands({
  current:()=>state,
  identity:{id:makeId,now:()=>new Date().toISOString()},
  routing:{
-  canRegister:canRegisterScan,storeKey:selectedWorkStoreKey,autoAssign,event:allocationEvent,
+  canRegister:canRegisterScan,readOnly:returnReadOnly,storeKey:selectedWorkStoreKey,autoAssign,event:allocationEvent,
   stageOutside:stageOutsideScans,moveUnique:routeUniqueOrder,
  },
  effects:{
@@ -415,12 +418,13 @@ const returnsScan = createReturnsScanCommands({
   lastEvent:event=>{lastBarcode=lastKey(event);},
   pendingFeedback:()=>setUI('feedback',state.autoPaused?'ASN을 선택해 주세요 · 입력 기록 유지':
    getCandidates().length?'상품을 더 스캔해 주세요 · 입력 기록 유지':'상품과 매장을 확인해 주세요 · 입력 기록 유지',false,true),
-  assignedFeedback:({value,quantity,moved,outcome})=>{
+  assignedFeedback:({value,quantity,moved,outcome,event})=>{
    const row=reconcileView(state.data,state.receipt,state.scans).find(item=>item.key===lastBarcode);
    const status=outcome==='held'?'ASN 배정 확인':row?.status||'확인 필요';
    setUI('feedback',value+' · '+quantity+'개 등록 · '+status+
     (moved?' · 검수 ASN 변경 '+(receiptDisplay(state.receipt)||state.receipt):''),false,true);
-   if(outcome==='excess'&&row?.excess>0){
+   // The actionable ASN notice already covers this scan. Keep unrelated warnings on their own.
+   if(outcome==='excess'&&row?.excess>0&&!returnMixCovers(event)){
     const sku=row.sku||value;
     noticeStrips.show(beamL('초과 · SKU '+sku+' 실물 전량 '+row.actual+'개를 찾기 쉬운 박스에 따로 모아 주세요. 필요하면 사진을 남겨 주세요.',
      'Overage · Set all '+row.actual+' units of SKU '+sku+' aside together in an easy-to-find carton. Take a photo if needed.'),
@@ -431,7 +435,7 @@ const returnsScan = createReturnsScanCommands({
 });
 $('scanform').onsubmit=e=>{e.preventDefault();const barcode=$('barcode').value.trim();if(!barcode)return;if(isInnerBoxCommand(barcode)||returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'})){$('barcode').value='';focusBeamInput('barcode');}};
 $('undo').onclick=()=>undoSheetEvent();
-$('reset').onclick=()=>{if(uiConfirm(`ASN ${state.receipt}의 스캔 기록만 초기화할까요? 저장된 작업파일은 바뀌지 않습니다.`)){returnsScan.reset();setUI('feedback','이 ASN의 스캔 기록을 초기화했습니다.',false,true);focusBeamInput('barcode');}};
+$('reset').onclick=()=>{if(returnReadOnly())return;if(uiConfirm(`ASN ${state.receipt}의 스캔 기록만 초기화할까요? 저장된 작업파일은 바뀌지 않습니다.`)){if(!returnsScan.reset())return;setUI('feedback','이 ASN의 스캔 기록을 초기화했습니다.',false,true);focusBeamInput('barcode');}};
 $('filter').onchange=draw;$('results').ontoggle=draw;
 function download(name,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 const date=()=>new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
@@ -525,6 +529,10 @@ const peeks=createReturnsPeeks({
 function closeOrderInfo(restore){peeks.closeOrderInfo(restore);}
 function endQuestPeek(){peeks.endQuestPeek();}
 function drawSkuQuest(rows){peeks.drawSkuQuest(rows);}
+const {refresh:paintDiscrepancyReview}=attachDiscrepancyReview({
+ $,document,beamL,getState:()=>state,isOrganizationInspection,openUtilityDialog,switchWorkTab,assignReceipt,
+ focusBeamInput,audit,changed,draw,
+});
 window.addEventListener('beforeunload',e=>{if(dirty || !physicalReturns.readiness().mayReload){e.preventDefault();e.returnValue='';}});draw();
 
 let theme='light';try{const pref=localStorage.getItem('returns-app-theme');theme=pref==='dark'||pref==='light'?pref:(window.matchMedia?.('(prefers-color-scheme: dark)').matches?'dark':'light');}catch{}
@@ -535,10 +543,10 @@ function switchLanguage(nextLanguage){const asnDraft=$('receipt').value;closeSto
 
 function openDifferenceConfirm(){
  const content=$('confirmDifferenceDialog'),result=inspectionReportState();
- if(result.blocked||result.mode!=='report')return false;
+ if(returnReadOnly()||result.blocked||result.mode!=='report')return false;
  content.dataset.scope=JSON.stringify([state.currentBatch,state.receipt,confirmationSignature(state.receipt)]);
- $('confirmDifferenceTitle').textContent=language==='en'?'The quantities or SKUs differ from the order. Finish the inspection after reviewing the differences?':'수량 또는 SKU 차이를 확인하고 검수를 완료할까요?';
- $('confirmDifferenceAccept').textContent=language==='en'?'Finish inspection':'검수 완료';
+ $('confirmDifferenceTitle').textContent=language==='en'?'Confirm the physical count? Order discrepancies remain open.':'실물 확인을 마칠까요? 전산과 다른 내역은 아직 해결되지 않았어요.';
+ $('confirmDifferenceAccept').textContent=beamL('실물 확인 완료','Confirm physical count');
  openUtilityDialog('confirmDifferenceDialog','confirmInspection','confirmDifferenceClose');return true;
 }
 $('confirmDifferenceAccept').onclick=()=>{
@@ -551,6 +559,10 @@ function fingerprintReadinessMessage(status){return language==='en'?(status==='e
 function confirmationFingerprintGuard(){const reference=referenceFingerprintState();if(reference.status==='ready')return true;notice(fingerprintReadinessMessage(reference.status),'warning');return false;}
 
 function openAsnReport(){
+ if(savedReturnConfirmation(state,state.receipt)&&!inspectionCompletion()){
+  notice(beamL('완료 당시 기준자료를 연결해야 이 기록의 보고용 내역을 볼 수 있어요.',
+   'Reconnect the original reference to produce the saved inspection report.'),'warning');return;
+ }
  const result=refreshReportDialog();
  if(result.blocked||result.mode!=='report'){notice(result.message,'warning');return;}
  openUtilityDialog('reportDialog','asnShare','confirmationText');
@@ -566,6 +578,7 @@ function refreshReportDialog(){
  return result;
 }
 $('confirmInspection').onclick=()=>{
+ if(returnReadOnly())return;
  const result=completionState();if(result.blocked){notice(result.message,'warning');return;}if(!confirmationFingerprintGuard())return;
  if(result.mode==='matched')confirmMatchedInspection();else openDifferenceConfirm();
 };
@@ -574,27 +587,46 @@ $('copyConfirmation').onclick=async()=>{const result=refreshReportDialog();if(re
 
 let skipWorkbookDataDialogFocusRestore=false;
 function openUtilityDialog(id,launcher,focusId){const d=$(id);d.returnFocus=launcher;if(typeof d.showModal==='function')d.showModal();else{notice('이 브라우저는 대화상자를 지원하지 않습니다. 최신 Chrome 또는 Edge에서 열어 주세요.','error');return;}if(id==='dataDialog')MappingUI.refresh();$(focusId).focus();}
-for(const [id,launcher,close,focusId]of [['dataDialog','dataLauncher','dataClose','openWorkbook'],['helpDialog','helpLauncher','helpClose','helpClose'],['activityDialog','activityExpand','activityClose','activityClose'],['reportDialog',null,'reportClose','confirmationText'],['confirmDifferenceDialog',null,'confirmDifferenceClose','confirmDifferenceClose'],['allocationDialog',null,'allocationClose','allocationClose'],['newWorkDialog',null,'newWorkClose','newWorkClose'],['clearCompletionsDialog','clearCompletionsLauncher','clearCompletionsCancel','clearCompletionsCancel']]){const d=$(id);if(launcher)$(launcher).onclick=()=>openUtilityDialog(id,launcher,focusId);$(close).onclick=()=>d.close();d.onclose=()=>{
+for(const [id,launcher,close,focusId]of [['dataDialog','dataLauncher','dataClose','openWorkbook'],['helpDialog','helpLauncher','helpClose','helpClose'],['activityDialog','activityExpand','activityClose','activityClose'],['reportDialog',null,'reportClose','confirmationText'],['confirmDifferenceDialog',null,'confirmDifferenceClose','confirmDifferenceClose'],['allocationDialog',null,'allocationClose','allocationClose'],['mixAsnDialog',null,'mixAsnClose','mixAsnClose'],['discrepancyReviewDialog',null,'discrepancyReviewClose','discrepancyReviewClose'],['returnRecheckDialog',null,'returnRecheckClose','returnRecheckClose'],['newWorkDialog',null,'newWorkClose','newWorkClose'],['clearCompletionsDialog','clearCompletionsLauncher','clearCompletionsCancel','clearCompletionsCancel']]){const d=$(id);if(launcher)$(launcher).onclick=()=>openUtilityDialog(id,launcher,focusId);$(close).onclick=()=>d.close();d.onclose=()=>{
  if(id==='dataDialog'&&skipWorkbookDataDialogFocusRestore){skipWorkbookDataDialogFocusRestore=false;return;}
  if(id==='dataDialog'&&dataImportBusy)return;
  const target=$(d.returnFocus||launcher);if(target&&!target.hidden&&!target.disabled)target.focus();else if(id==='confirmDifferenceDialog')focusBeamInput('barcode','receiptBarcode');};d.oncancel=e=>{e.preventDefault();d.close();};d.onkeydown=e=>{if(e.key!=='Tab')return;const nodes=Array.from(d.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,a[href],[tabindex="0"]')).filter(n=>n.getClientRects().length);if(!nodes.length){e.preventDefault();return;}const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}};}
 
 function updateConfirmButton(){
- const result=completionState(),button=$('confirmInspection'),report=$('directReport'),mix=$('orderMixReview'),record=inspectionCompletion();
+ const result=completionState(),button=$('confirmInspection'),report=$('directReport'),mix=$('orderMixReview');
+ const saved=savedReturnConfirmation(state,state.receipt),record=saved&&inspectionCompletion(),readOnly=returnReadOnly();
+ $('barcode').disabled=$('scanbutton').disabled=readOnly||!receiptIds.length;
+ $('undo').disabled=readOnly||!latestSheetEvent();
+ $('reset').disabled=readOnly||!state.receipt;
+ const review=discrepancyReview(saved,state.audit);
+ $('returnReview').hidden=!review||isOrganizationInspection();
+ $('returnRecheck').hidden=!saved||isOrganizationInspection();
+ $('returnRecheck').textContent=beamL('재검수 시작','Start reinspection');
  $('currentAsnActions').hidden=!state.receipt;
  $('activeAsnMark').innerHTML=record?completionMark(state.receipt):'';
  const isReport=inspectionReportState(true).mode==='report',reference=referenceFingerprintState();
- report.hidden=!isReport;
- button.hidden=!!record;button.disabled=result.blocked||reference.status!=='ready';
- button.textContent=language==='en'?'Finish inspection':'검수 완료';button.setAttribute('data-mode',result.mode);
+ report.hidden=!isReport||!!saved&&!record;
+ $('print').disabled=!state.receipt||!!saved&&!record;
+ button.hidden=!!saved;button.disabled=readOnly||result.blocked||reference.status!=='ready';
+ button.textContent=result.mode==='report'?beamL('실물 확인 완료','Confirm physical count'):beamL('검수 완료','Finish inspection');button.setAttribute('data-mode',result.mode);
  const hint=result.blocked?result.message:reference.status!=='ready'?fingerprintReadinessMessage(reference.status):result.mode==='report'?(language==='en'?'Complete inspection with discrepancies retained':'차이 기록을 남기고 검수 완료'):(language==='en'?'Finish matched inspection':'수량 일치 검수 완료');
- $('confirmHint').textContent=hint;button.title=hint;
+ const savedHint=!saved?'':saved.outcome==='difference'
+  ?discrepancyReviewLabel(review.stage,beamL)
+  :beamL('검수 완료 · 읽기 전용','Inspection complete · read only');
+ $('confirmHint').textContent=savedHint||hint;button.title=hint;
+ if(saved&&!record)$('confirmHint').textContent+=' · '+beamL('현재 기준자료와 별도로 저장된 기록','Record saved against earlier reference data');
  if(result.mode==='report'){button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','confirmDifferenceDialog');}else{button.removeAttribute('aria-haspopup');button.removeAttribute('aria-controls');}
  mix.hidden=!allocationReviewEntries().some(e=>(e.receipt||e.holdOrigin)===state.receipt);
- mix.disabled=!!state.receiptLocked;mix.textContent=language==='en'?'Assign':'배정 검토';
+ mix.disabled=readOnly||!!state.receiptLocked;mix.textContent=language==='en'?'Assign':'배정 검토';
  if($('reportDialog').open)refreshReportDialog();
+ if($('discrepancyReviewDialog').open)paintDiscrepancyReview();
 }
 
+
+function isOrganizationInspection(){
+ return organizationDriveAvailable&&new URLSearchParams(window.location.search).has('organization')||
+    !!MappingUI.organizationCartonProfile?.();
+}
 function activityCellState(e,ledger=false){return classifyActivity(e,ledger,language,tr);}
 
 function syncAvailabilitySetting(){const on=cartonWorkspace.locationMode()??(state.availabilityEnabled===true);$('availabilityToggle').setAttribute('aria-checked',String(on));$('availabilityState').textContent=on?'ON':'OFF';}

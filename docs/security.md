@@ -10,6 +10,19 @@ Beam’s public site is static. Default runtime policy denies connections and fo
 
 Continue applying browser, operating-system and build-tool updates. This review did not assess corporate workstations or optional integrations in a live tenant.
 
+## Keeping dependency updates current
+
+The repository includes a weekly Dependabot configuration for the root npm
+manifest and GitHub Actions. It groups routine minor and patch updates; version
+update PRs are limited to one per ecosystem. This configuration takes effect
+from the default branch. Separately confirm **Dependabot alerts** and
+**Dependabot security updates** in the repository settings; the file alone does
+not enable either setting. Treat repository visibility and access separately
+from update PRs. Do not auto-merge them. Keep Actions pinned to full commit SHAs
+and check the upstream release, lockfile or action diff, and the exact
+candidate's CI before merging. Continue checking Node, OS and browser updates
+independently.
+
 ## Build variants and pending delivery
 
 The default Pages build keeps `connect-src 'none'`. It contains no enabled hosted Drive or organization client. A configured provider exporter uses an isolated HTTPS origin and a message channel bound to the exact window, origin and nonce. Provider access tokens stay in the exporter or the hosted session. A configured hosted Drive build allows its own origin. The organization build allows its own organization API and validates current actor and assignment membership on writes.
@@ -22,8 +35,12 @@ Pending delivery records in browser IndexedDB contain only the approved completi
   `https://damagedring.github.io/beam/`. Other pages on
   `https://damagedring.github.io` share that origin. Branch or path names and
   IndexedDB database names do not provide isolation. A sensitive organization
-  deployment requires a dedicated trusted origin. The organization deployment
-  guide covers storage transfer and controlled response headers.
+  deployment requires a dedicated trusted origin. Until an approved dedicated
+  HTTPS host is ready, keep the existing Pages hostname Beam-only: do not
+  publish unrelated pages, external widgets/analytics, or unreviewed scripts
+  anywhere on that origin, and do not use it for new sensitive deployments.
+  The organization deployment guide covers storage transfer and controlled
+  response headers.
 - Imported RAW and contact lookups are processed in the tab. Browser recovery
   deliberately retains eligible inspection checkpoints and saved completions.
   Pending publication and local mapping preferences are stored separately. The

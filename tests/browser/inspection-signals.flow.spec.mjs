@@ -3,6 +3,7 @@ import { enterScan, openReturnsFixtureOrder, returnsInspection, test } from './b
 import { chooseReferenceFile, referenceSettings } from './reference-fixture.mjs';
 
 test('a possible Returns mix appears in the top bar and clears on undo', async ({beam:page}, info) => {
+  await page.setViewportSize({width:1440,height:760});
   const item={seller:'Fictional store',sku:'A',barcode:'0012345678901',name:'Jacket',returnChannel:'b2b'};
   const raw=[
     {...item,receipt:'DEMO-001',external:'EX-01',returnTracking:'1111-2222-3333',qty:3},
@@ -21,6 +22,20 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   await enterScan(scanner,'0012345678901');
   await expect(mix).toBeVisible();
   await expect(mix).toHaveAttribute('data-tone','warning');
+  const transient=page.locator('#beamNoticeStrip');
+  await expect(transient).toBeHidden();
+  const assertTopRail=async()=>{
+   const [banner,header,action]=await Promise.all([mix.boundingBox(),page.locator('body>header').boundingBox(),
+    page.locator('#reviewMixAsns').boundingBox()]);
+   expect(banner.width).toBeCloseTo(page.viewportSize().width,0);
+   expect(banner.y+banner.height).toBeLessThanOrEqual(header.y);
+   expect(action.x+action.width).toBeLessThanOrEqual(banner.x+banner.width);
+   const message=mix.locator('#returnMixHint'),box=await message.boundingBox();
+   await expect(message).toHaveCSS('text-align','center');
+   expect(box.x+box.width).toBeLessThanOrEqual(action.x);
+   if(page.viewportSize().width>760)expect(box.x+box.width/2).toBeCloseTo(banner.x+banner.width/2,0);
+  };
+  await assertTopRail();
   const recent=page.locator('#scanActivity tr[data-mix-candidate]');
   await expect(recent).toHaveCount(1);
   const high='rgb(247, 252, 161)';
@@ -36,6 +51,7 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   await page.screenshot({path:info.outputPath('returns-mix-recent-desktop.png')});
   await page.locator('#theme').click();
   await page.setViewportSize({width:390,height:844});
+  await assertTopRail();
   await expect(recent).toHaveCSS('background-color',high);
   await expect(status).toHaveCSS('color','rgb(21, 21, 21)');
   await page.screenshot({path:info.outputPath('returns-mix-recent-mobile-dark.png')});
@@ -87,6 +103,7 @@ test('lemon information fill and soft coral Returns overage triangle render in t
   expect(await color()).not.toBe('rgb(232, 232, 232)');
   await expect(warning).toBeVisible();
   await expect(page.locator('#returnMixNotice')).toBeHidden();
+  await expect(page.locator('#beamNoticeStrip').locator('.beam-notice-face').first()).toContainText('실물 전량');
   await page.locator('#theme').click();
   expect(await gradient()).toContain(await color());
   expect(await color()).not.toBe('rgb(48, 48, 48)');

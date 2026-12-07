@@ -211,3 +211,39 @@ test('decompression limits apply independently to each read even for reused entr
   assert.equal(b.total, 100_000_000);
   archive.dispose();
 });
+
+test('ordinary ZIP documents are not workbooks and never reach mapping', async () => {
+  const file = trackedFile(zip({ 'notes.txt': 'Warehouse shift notes.' }));
+  const hooks = {
+    selectSheets() { assert.fail('non-workbook reached sheet mapping'); },
+    selectColumns() { assert.fail('non-workbook reached column mapping'); },
+  };
+  await assert.rejects(readWorkbook(file, null, null, hooks, {
+    Engine: {}, MappingCore: {},
+  }), /Excel 통합문서를 찾지 못했습니다/);
+  assert.equal(file.reads, 1);
+});
+
+test('the workbook file size limit is checked without loading file bytes', async () => {
+  const file = {
+    size: 30 * 1024 * 1024 + 1,
+    async arrayBuffer() { assert.fail('file beyond the size limit was read'); },
+  };
+  await assert.rejects(openWorkbookArchive(file, () => {}), /30MB/);
+});
+
+test('a document type reported by the metadata parser is rejected', async () => {
+  // Mock the parser's document type classification without providing a DTD.
+  class MetadataParser {
+    parseFromString() {
+      return { doctype: { name: 'workbook' }, getElementsByTagNameNS: () => [] };
+    }
+  }
+  const source = createWorkbookSource(trackedFile(fixture()));
+  try {
+    const reader = await source.openRead({ language: 'en', MetadataParser });
+    await assert.rejects(reader.xml('xl/workbook.xml'), /Invalid metadata XML/);
+  } finally {
+    source.dispose();
+  }
+});

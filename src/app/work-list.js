@@ -1,3 +1,6 @@
+import {discrepancyReview,discrepancyReviewLabel} from '../features/returns/discrepancy-review.js';
+import {savedReturnConfirmation} from '../features/returns/work-session.js';
+
 export function attachWorkList({
  $,window,getState,isImportBusy,isDirty,beamKnownJobs,beamKnownAsns,workLabel,
  navigation,receiptDisplay,beamL,beamView,switchWorkTab,switchOrderTab,notice,focusBeamInput,
@@ -8,7 +11,11 @@ export function attachWorkList({
   return beamKnownJobs().filter(w=>w.currentBatch&&(w.receipt||w.store||w.scans?.length||w.pending?.length||w.audit?.length)).map(w=>({
    batch:w.currentBatch,number:w.workNumber||1,label:workLabel(w),mode:w.searchMode==='b2c'?'B2C':'B2B',
    active:w===state&&navigation.isInspection(),
-   orders:beamKnownAsns(w).map(id=>({id,label:receiptDisplay(id)||id,done:w.confirmations?.some(c=>c.receipt===id&&c.batch===w.currentBatch)})),
+   orders:beamKnownAsns(w).map(id=>{
+    const saved=savedReturnConfirmation(w,id),review=discrepancyReview(saved,w.audit);
+    const status=review?discrepancyReviewLabel(review.stage,beamL):saved?beamL('검수 완료','Inspection complete'):'';
+    return {id,label:receiptDisplay(id)||id,status};
+   }),
   }));
  }
  function open(batch,asn){

@@ -1,11 +1,11 @@
-import {returnsSheetScope} from './work-session.js';
+import {returnsSheetScope,savedReturnConfirmation} from './work-session.js';
 
 export function attachReturnsAllocation({ $, document, Engine, audit, beamL, candidateReceipts, changed, completionMark, draw,
  entryOutcome, esc, excessEntrySet, focusBeamInput, inspectEntry, inspectionCompletion,
  inspectionReportState, isB2C, getLanguage, setLastBarcode, lastKey, makeId, modeAllowsReceipt,
  notice, openUtilityDialog, readScanIndex, receiptDisplay, reconcileView, referenceFingerprintState,
  refreshReportDialog, getReadCache, startNewWork, getState, setState, storeReceiptCandidates,
- tr, uiIndex, workAllowsReceipt, workReceiptGate }) {
+ tr, uiIndex, workAllowsReceipt, workReceiptGate, returnReadOnly }) {
 var allocationEventId='',allocationSnapshot='',allocationReturnFocus=null;
 const phoneScope=document.defaultView?.matchMedia('(max-width: 760px)');
 function placeBarcodeTool(selected=$('orderTabs').querySelector('.return-active-sheet')){
@@ -103,10 +103,11 @@ function currentOrderComparison(rows=reconcileView(getState().data,getState().re
 }
 
 function routeUniqueOrder(id){
- if(getState().receiptLocked)return false;
+ if(getState().receiptLocked||returnReadOnly())return false;
  const all=[...getState().scans,...(getState().pending||[])];if(all.filter(e=>e.id===id).length!==1)return false;
  const e=allocationEvent(id);if(!e||e.receipt||e.batch!==getState().currentBatch)return false;
- const fits=allocationOptions(e).filter(o=>o.fits);if(fits.length!==1)return false;
+ const candidates=allocationOptions(e),fits=candidates.filter(o=>o.fits);
+ if(fits.length!==1||candidates.some(o=>o.closed))return false;
  const target=fits[0].id,origin=e.receipt||e.holdOrigin||getState().receipt;
  const {holdForStore,holdOrigin,...original}=e,routed={...original,receipt:target,scanOutcome:entryOutcome(getState().data,target,getState().scans,e),allocationConfirmed:true};
  const tabs=Array.isArray(getState().orderTabs)?getState().orderTabs:[];
@@ -165,7 +166,7 @@ function switchOrderTab(id){
  // Viewing a sheet is never authority to allocate held input or copy scan events.
  getState().receipt=id;getState().assignment='선택됨';getState().autoPaused=true;setLastBarcode('');changed();draw();focusBeamInput('barcode');return true;
 }
-function hasOtherAsnCandidate(e){return allocationOptions(e).some(o=>o.fits&&o.id!==(e.receipt||e.holdOrigin||getState().receipt));}
+function hasOtherAsnCandidate(e){return allocationOptions(e).some(o=>(o.fits||o.closed)&&o.id!==(e.receipt||e.holdOrigin||getState().receipt));}
 function drawWorkUnverified(){
  const entries=wmsUnverifiedEntries(),value=entries.reduce((n,x)=>n+x.qty,0);
  $('unregistered').textContent=value.toLocaleString();$('unverifiedScope').textContent='';
@@ -175,7 +176,7 @@ function drawWorkUnverified(){
 }
 
 function stageOutsideScans(newEntry=null){
- const key=asnStoreKey(getState().receipt);if(!getState().currentBatch||getState().receiptLocked||(Engine.getIndex(getState().data).storeReceipts.get(key)?.length||0)<2)return;
+ const key=asnStoreKey(getState().receipt);if(!getState().currentBatch||getState().receiptLocked||(Engine.getIndex(getState().data).storeReceipts.get(key)?.length||0)<2||returnReadOnly())return;
  const rows=reconcileView(getState().data,getState().receipt,getState().scans);
  const outsideKeys=new Set(rows.filter(r=>r.unregistered&&!r.matchedInAsn).map(r=>r.key));
  const outside=(newEntry?[newEntry]:(readScanIndex(getState().scans).byReceipt.get(getState().receipt)||[])).filter(e=>{
@@ -214,21 +215,40 @@ function allocationOptions(event){
   const allow=workReceiptGate();
   for(const id of candidateReceipts(getState().data,event)){
    if(id===event.receipt||asnStoreKey(id)!==store||!allow(id)||(isB2C()&&id!==getState().receipt))continue;
-   const {row,actual}=inspectEntry(getState().data,id,getState().scans,event);
+   const work=getState();
+   const active=returnReadOnly(id)||(readScanIndex(work.scans).byReceipt.get(id)||[]).length>0;
+   const prior=!active&&(work.workSheets||[]).reduce((latest,sheet)=>savedReturnConfirmation(sheet,id)&&
+    (!latest||sheet.workNumber>latest.workNumber)?sheet:latest,null);
+   const closed=returnReadOnly(id)||!!prior;
+   const {row,actual}=inspectEntry(work.data,id,prior?.scans||work.scans,event);
    if(!row||row.unresolved||row.conflict)continue;
    const remaining=Math.max(0,row.expected-actual);
-   options.push({id,expected:row.expected,remaining,fits:remaining>=Engine.units(event),productKey:row.key,productCode:row.sku||row.barcode||Engine.eventCode(event)});
+   options.push({id,expected:row.expected,actual,remaining,closed,
+     fits:remaining>=Engine.units(event)&&!closed,productKey:row.key,productCode:row.sku||row.barcode||Engine.eventCode(event)});
   }
  }
  options.sort((a,b)=>Number(b.fits)-Number(a.fits)||a.remaining-b.remaining||a.id.localeCompare(b.id));
  cache?.set(signature,options);
  return options;
 }
+function readOnlyMixEntries(){
+ const receipt=getState().receipt;
+ const pending=(getState().pending||[]).filter(event=>event.holdOrigin===receipt||
+  event.receipt===receipt);
+ return pending.filter(event=>allocationOptions(event).some(item=>item.closed));
+}
 function allocationReviewEntries(){if(getReadCache()?.has('allocation-entries'))return getReadCache().get('allocation-entries');const result=(getState().pending||[]).filter(e=>allocationOptions(e).some(o=>o.fits)).sort((a,b)=>(a.sequence||0)-(b.sequence||0)||Date.parse(a.at)-Date.parse(b.at));getReadCache()?.set('allocation-entries',result);return result;}
 // Allocation dialogs are transient: bind to the immutable reference revision, not a persisted digest.
 function allocationFingerprint(){return JSON.stringify([referenceFingerprintState().revision,getState().scans,getState().pending,getState().receipt,getState().currentBatch,getState().receiptLocked]);}
+function otherAsnReviewOptions(event,receipt){
+ return allocationOptions(event).filter(option=>(option.fits||option.closed)&&option.id!==receipt);
+}
+function returnMixCovers(event){
+ return !$('returnMixNotice').hidden&&event.receipt===getState().receipt&&
+  excessAllocationSource(event)&&otherAsnReviewOptions(event,event.receipt).length>0;
+}
 function otherAsnPlans(receipt,rows){
- const pending=allocationReviewEntries().filter(event=>event.holdOrigin===receipt);
+ const pending=[...new Set([...allocationReviewEntries(),...readOnlyMixEntries()])].filter(event=>event.holdOrigin===receipt);
  const assigned=rows.some(row=>!row.unregistered&&row.excess>0)
   ?(readScanIndex(getState().scans).byReceipt.get(receipt)||[]):[];
  const plans=new Map(),seen=new Set();
@@ -239,8 +259,7 @@ function otherAsnPlans(receipt,rows){
   const signature=JSON.stringify([event.receipt,event.kind,Engine.eventCode(event),Engine.units(event)]);
   if(seen.has(signature))continue;
   seen.add(signature);
-  for(const option of allocationOptions(event)){
-   if(!option.fits||option.id===receipt)continue;
+  for(const option of otherAsnReviewOptions(event,receipt)){
    const key=JSON.stringify([option.id,option.productKey||option.productCode]);
    if(!plans.has(key))plans.set(key,option);
   }
@@ -249,14 +268,16 @@ function otherAsnPlans(receipt,rows){
 }
 function drawReturnMixHint(rows){
  const notice=$('returnMixNotice'),face=$('returnMixHint'),receipt=getState().receipt;
- const visible=receipt&&!inspectionCompletion(receipt),plans=visible?otherAsnPlans(receipt,rows):[];
+ const visible=receipt&&!returnReadOnly(receipt),plans=visible?otherAsnPlans(receipt,rows):[];
  const outside=visible&&wmsUnverifiedEntries().filter(entry=>entry.outsideStore).reduce((total,entry)=>total+entry.qty,0);
  const mix=plans.length>0;
  notice.hidden=!(outside||mix);notice.dataset.tone=mix?'warning':'neutral';
  const locale=getLanguage()==='en'?'en':'ko';
- const summary=plans.slice(0,3).map(({id,expected,productCode})=>{
-  const label=receiptDisplay(id)||id,qty=expected.toLocaleString(locale);
-  return beamL(productCode+' · '+label+' 입고 예정 '+qty+' EA',productCode+' · '+label+': '+qty+' EA expected');
+ const summary=plans.slice(0,3).map(({id,expected,actual,closed,productCode})=>{
+  const label=receiptDisplay(id)||id,qty=expected.toLocaleString(locale),seen=actual.toLocaleString(locale);
+  const evidence=beamL(productCode+' · '+label+' 입고 예정 '+qty+' EA · 실물 '+seen+' EA',
+   productCode+' · '+label+': '+qty+' EA expected · '+seen+' EA counted');
+  return closed?evidence+beamL(' · 완료 기록',' · completed record'):evidence;
  });
  if(plans.length>3)summary.push(beamL('외 '+(plans.length-3).toLocaleString(locale)+'건','+'+(plans.length-3).toLocaleString(locale)+' more'));
  const message=[
@@ -265,8 +286,24 @@ function drawReturnMixHint(rows){
   ...summary,
  ].filter(Boolean).join(' · ');
  if(face.textContent!==message)face.textContent=message;
+ $('reviewMixAsns').hidden=!mix;
 }
-function openAllocation(id,origin=null){const e=allocationEvent(id),options=allocationOptions(e);if(!options.some(o=>o.fits)||getState().receiptLocked)return;
+function openMixPreview(){
+ const receipt=getState().receipt;
+ if(!receipt||returnReadOnly(receipt))return;
+ const plans=otherAsnPlans(receipt,reconcileView(getState().data,receipt,getState().scans));
+ if(!plans.length)return;
+ $('mixAsnRows').replaceChildren(...plans.map(({id,productCode,expected,actual,closed})=>{
+  const row=document.createElement('li');
+  row.textContent=[receiptDisplay(id)||id,productCode,
+   beamL('예정 '+expected+' EA · 실물 '+actual+' EA',expected+' EA expected · '+actual+' EA counted'),
+   ...(closed?[beamL('완료 기록 (읽기 전용)','Saved completion (read only)')]:[])].join(' · ');
+  return row;
+ }));
+ openUtilityDialog('mixAsnDialog','reviewMixAsns','mixAsnClose');
+}
+$('reviewMixAsns').onclick=openMixPreview;
+function openAllocation(id,origin=null){const e=allocationEvent(id),options=allocationOptions(e);if(!options.some(o=>o.fits)||getState().receiptLocked||returnReadOnly(e?.receipt||e?.holdOrigin))return;
  const excess=!!e.receipt;
  $('allocationTitle').textContent=excess?beamL('초과분 옮기기','Move excess units'):beamL('입력 ASN 배정','Assign entry to ASN');
  $('allocationReport').textContent=beamL('검수 Report','Inspection Report');
@@ -289,7 +326,7 @@ function assignHeldEvent(id,target){try{
  if(getState().receiptLocked)throw Error(tr('검수 대상 고정을 먼저 해제해 주세요.'));
  if(allocationSnapshot!==allocationFingerprint())throw Error(tr('검수 데이터가 바뀌었습니다. 창을 닫고 다시 검토하세요.'));
  const e=allocationEvent(id),option=allocationOptions(e).find(o=>o.id===target);
- if(!e||!option?.fits||[...getState().scans,...(getState().pending||[])].filter(s=>s.id===id).length!==1)throw Error(tr('배정 후보와 잔여 수량을 다시 확인하세요.'));
+ if(!e||!option?.fits||returnReadOnly(target)||returnReadOnly(e.receipt||e.holdOrigin)||[...getState().scans,...(getState().pending||[])].filter(s=>s.id===id).length!==1)throw Error(tr('배정 후보와 잔여 수량을 다시 확인하세요.'));
  const {holdForStore,holdOrigin,...originalEvent}=e;
  const next={...getState(),receipt:target,assignment:'수동 연결',autoPaused:true,scans:[...getState().scans.filter(s=>s.id!==id),{...originalEvent,receipt:target,scanOutcome:entryOutcome(getState().data,target,getState().scans,e),allocationConfirmed:true}],pending:(getState().pending||[]).filter(s=>s.id!==id)};
  next.audit=[...(getState().audit||[]),{id:makeId(),at:new Date().toISOString(),action:e.receipt?'초과 입력 ASN 재배정':'보류 입력 ASN 배정',events:[{...e}],receipt:target,note:target}];Engine.validateSession(next);setState(next);setLastBarcode(lastKey(getState().scans.find(s=>s.id===id)));changed();draw();allocationReturnFocus=$('overviewStatus');$('allocationDialog').close();$('overviewStatus').focus();return true;
@@ -301,7 +338,7 @@ for(const id of ['scanActivity','activityHistory'])$(id).onclick=e=>{const b=e.t
 
 
 return {allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey, currentOrderComparison,
- drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode,
+ drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode, returnMixCovers,
  excessAllocationSource, openAllocation, routeUniqueOrder, selectedWorkStoreKey,
  stageOutsideScans, storeUnregistered, switchOrderTab, wmsUnverifiedEntries};
 }

@@ -1,4 +1,4 @@
-import {isDigest, isDriveId, profileBytes, validProfileIdentity} from '../platform/organization-history.js';
+import {isDigest, isDriveId, profileBytes, validProfileIdentity, validStreamBinding} from '../platform/organization-history.js';
 import {attachOrganizationHistory, readHistoryWindow} from './organization-history-view.js';
 
 export const organizationDriveAvailable = true;
@@ -10,13 +10,7 @@ const errorCode = (status, reason) => Object.assign(Error(reason), {status});
 
 function validDestination({destination, organization, workspace, workerFileId}) {
   if (destination === null) return workerFileId === null;
-  if (typeof destination !== 'string' || destination.length > 1120) return false;
-  try {
-    const parts = JSON.parse(destination);
-    return Array.isArray(parts) && parts.length === 6 && parts.every(isDriveId) &&
-      parts[0] === organization && parts[1] === workspace && parts[5] === workerFileId &&
-      JSON.stringify(parts) === destination;
-  } catch { return false; }
+  return validStreamBinding(destination, organization, workspace, workerFileId);
 }
 
 export function attachOrganizationDrive({$, document, window, l, closeFileMenu, openReference, reconnectMode, reloadReference,

@@ -1,0 +1,113 @@
+import { expect } from '@playwright/test';
+import { test } from './beam-fixture.mjs';
+import { zip } from '../fixtures/scan-workload.mjs';
+import { demoButtonName, openHelp } from './examples-fixture.mjs';
+
+function references(sheets) {
+  const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const file = {};
+  const specs = sheets.map(({ kind, name, columns, rows, extraHeaders=[] }, i) => {
+    const headers = [...Object.values(columns), ...extraHeaders], id = i + 1;
+    if (kind) file[kind] = {version: 1, kind, sheetName: name, headerNames: columns, signature: [...headers].sort(), ...(kind === 'raw' ? {returnChannelReviewed: true} : {})};
+    const values = [headers, ...rows];
+    return { id, name, xml: `<worksheet xmlns="${main}"><sheetData>${values.map((row, n) => `<row r="${n + 1}">${row.map((value, c) => `<c r="${String.fromCharCode(65 + c)}${n + 1}" t="inlineStr"><is><t>${value}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>` };
+  });
+  const workbook = zip({
+    'xl/workbook.xml': `<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>${specs.map(s => `<sheet name="${s.name}" sheetId="${s.id}" r:id="rId${s.id}"/>`).join('')}</sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${specs.map(s => `<Relationship Id="rId${s.id}" Type="${rel}/worksheet" Target="worksheets/sheet${s.id}.xml"/>`).join('')}</Relationships>`,
+    ...Object.fromEntries(specs.map(s => [`xl/worksheets/sheet${s.id}.xml`, s.xml])),
+  });
+  return [
+    {name: 'catalog-fixture.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({version: 1, active: 'fixture', profiles: {fixture: {name: 'Original order fixture', file, paste: {}}}}))},
+    {name: 'catalog-fixture.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: workbook},
+  ];
+}
+
+
+const returns = {
+ kind:'raw', name:'Return Orders',
+ columns:{receipt:'ASN',external:'External Ref',sku:'SKU',qty:'Expected Units',returnChannel:'Channel',returnTracking:'Return Tracking'},
+ extraHeaders:['Customer Name','Customer Phone','Original Tracking Number'],
+ rows:[
+  ['RET-A','ASN-A','SKU-A','1','B2C','1111-2222-3333','Demo Customer','010-0000-1234'],
+  ['RET-B','ASN-B','SKU-A','1','B2C','2222-2222-3333','Demo Customer',''],
+  ['RET-C','ASN-C','SKU-A','1','B2C','3333-2222-3333','Wrong Customer','010-0000-1234'],
+  ['RET-D','ASN-D','SKU-B','1','B2C','4444-2222-3333','Demo Customer','010-0000-1234'],
+  ['RET-E','ASN-E','SKU-A','1','B2B','5555-2222-3333','Demo Customer','010-0000-1234'],
+  ['RET-F','ASN-F','SKU-A','1','B2C','6666-2222-3333','Phone only on order','010-0000-5555','0000-1234-5678'],
+ ],
+};
+const orders = {
+ name:'Original Orders',columns:{id:'Original Order Number',name:'Buyer Name',phone:'Phone Number',sku:'SKU',tracking:'Outbound Tracking Number'},
+ rows:[['00007','Demo Customer','+82 10 0000 1234','SKU-A'],['00008','','01000005555','SKU-A','0000-8888-7654']],
+};
+
+async function load(page, sheets, first=true) {
+ const [profile, workbook] = references(sheets);
+ if(first){
+  await page.locator('#workbookFile').setInputFiles([profile,workbook]);
+  await page.getByRole('dialog',{name:'프로필 가져오기'}).getByRole('button',{name:'불러오기',exact:true}).click();
+ }else{
+  await page.locator('#workbookFile').setInputFiles(workbook);
+ }
+ await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+}
+
+for (const width of [390,1440]) test(`B2C searches unmapped order and customer columns by original number at ${width}px`,async({beam:page})=>{
+ await page.setViewportSize({width,height:850});
+ await load(page,[returns, orders, {name:'Outbound Orders',columns:{id:'Order ID',sku:'SKU'},rows:[['OTHER','SKU-X']]}]);
+ await page.locator('[data-beam-mode=b2c]').click();
+ const query=page.locator('#beamQuery'), status=page.locator('#beamSearchStatus'), cards=page.locator('#beamStage [data-id]');
+ await expect(query).toHaveAttribute('placeholder',/원주문/);
+ await query.fill('00007');
+ await expect(status).toHaveText('원주문·원송장 검색 · ASN 후보 2건');
+ await expect(cards).toHaveCount(2);
+ await expect(cards.filter({hasText:'ASN-C'})).toHaveCount(0);
+ await query.fill('00008');
+ await expect(status).toHaveText('원주문·원송장 검색 · ASN 후보 1건');
+ await expect(cards.first()).toHaveAttribute('data-id','RET-F');
+ await query.fill('000088887654');
+ await expect(status).toHaveText('원주문·원송장 검색 · ASN 후보 1건');
+ await expect(cards.first()).toHaveAttribute('data-id','RET-F');
+ await query.fill('0000-1234-5678');
+ await expect(status).toHaveText('원주문·원송장 검색 · ASN 후보 1건');
+ await expect(cards.first()).toHaveAttribute('data-id','RET-F');
+ await query.press('Enter');
+ await expect(page.locator('#beamSearch')).toBeVisible();
+ await expect(page.locator('#barcode')).toBeHidden();
+ await page.locator('#beamEditSearch').click();
+ await query.fill('7');
+ await expect(page.locator('#beamEmpty')).toBeVisible();
+ await query.fill('1111-2222-3333');
+ await query.press('Enter');
+ await expect(page.locator('#barcode')).toBeVisible();
+ const saved = await page.evaluate(() => JSON.stringify(localStorage));
+ expect(saved).not.toContain('010-0000-1234');
+ expect(saved).not.toContain('00007');
+ expect(saved).not.toContain('customerPhone');
+});
+
+test('ambiguous candidate sheets leave both verified waybill searches intact',async({beam:page})=>{
+ await load(page,[returns, orders, {...orders,name:'B2C Orders'}]);
+ await page.locator('[data-beam-mode=b2c]').click();
+ const query=page.locator('#beamQuery');
+ await query.fill('00007');
+ await expect(page.locator('#beamEmpty')).toBeVisible();
+ await query.fill('000012345678');
+ await expect(page.locator('#beamStage [data-id=RET-F]')).toBeVisible();
+ await query.fill('1111-2222-3333');
+ await query.press('Enter');
+ await expect(page.locator('#barcode')).toBeVisible();
+});
+
+test('the bundled Cry Later workbook supports a repeatable original-order search',async({beam:page})=>{
+ const help=await openHelp(page);
+ await help.getByRole('button',{name:demoButtonName}).click();
+ await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+ await help.getByRole('button',{name:'닫기',exact:true}).click();
+ await page.locator('[data-beam-mode=b2c]').click();
+ await page.locator('#beamQuery').fill('CL-OC-0001');
+ await expect(page.locator('#beamSearchStatus')).toContainText('원주문·원송장 검색 · ASN 후보');
+ await expect(page.locator('#beamStage [data-id="CL-RC-0001"]')).toBeVisible();
+});

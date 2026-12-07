@@ -78,5 +78,7 @@ test('confirmation uses the current reference and scanned content and waits whil
  state.scans=[{...state.scans[0],qty:2}];
  cache=new Map();
  completion.invalidateConfirmations();
- assert.equal(state.confirmations.length,0);
+ assert.equal(state.confirmations.length,1);
+ assert.equal(completion.inspectionCompletion(),null);
+ assert.equal(completion.returnReadOnly(),true);
 });

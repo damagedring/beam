@@ -23,7 +23,7 @@
  #physicalActive .inspection-sheet-summary{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding-block:7px;margin:0}
  #physicalActive .physical-last-context:not(:has(> :not([hidden]))){display:none}
  #physicalActive .physical-last-context{margin:7px clamp(4px,2.4vw,34px) 3px}
- #physicalActive .physical-last-context:has(#physicalPutaway:not([hidden])){display:grid;grid-template-columns:minmax(0,435px) minmax(0,240px);gap:8px 14px;align-items:start}
+ #physicalActive .physical-last-context:has(#physicalPutaway:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,240px);gap:8px 14px;align-items:start}
  #physicalActive .physical-sheet-rail{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;flex:1}
  #physicalSheets{min-width:0;padding-inline:0}
  #physicalActive #physicalAddGrade{flex:none;align-self:center;border-radius:var(--beam-radius-pill)}
@@ -75,4 +75,9 @@
   #physicalActive{width:calc(100% - 14px)}
   #physicalRecentLedger :is(th,td){padding-inline:4px}
  }
+}
+
+@media screen and (min-width:761px){
+ #physicalActive #physicalRows{padding-inline:var(--inspection-heading-inset)}
+ #physicalActive .physical-row{padding-inline:0}
 }

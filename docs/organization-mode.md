@@ -1,6 +1,6 @@
 # Beam organization mode
 
-The intended organization deployment is the **Organization Shared Drive** variant below, on the organization’s approved HTTPS origin. The older SQLite pilot is a separate legacy runtime, not a prerequisite or an automatic substitute. The default Pages build remains local and does not contact an organization API or activate either deployment. No existing personal inspection is imported automatically.
+The intended organization deployment is the **Organization Google Drive** variant below, on the organization’s approved HTTPS origin. The older SQLite pilot is a separate legacy runtime, not a prerequisite or an automatic substitute. The default Pages build remains local and does not contact an organization API or activate either deployment. No existing personal inspection is imported automatically.
 
 ## Legacy SQLite pilot
 
@@ -18,7 +18,7 @@ The intended organization deployment is the **Organization Shared Drive** varian
 - Create and share the worker's folder in your organization's Google Shared Drive first. A manager registers the direct folder URL for that exact site / brand / worker assignment. Beam checks that its own user can see the link and Google checks folder access when it opens. Beam does not verify the folder belongs to a Shared Drive, create folders, edit Google permissions or upload inspection files to them. A mapped link is not evidence a file was written. Review inherited sharing at the actual Drive level before using it with sensitive records.
 - Member removal, transfer of ownership, history export/retention policy and automatic writing to assigned shared folders are not included in this pilot. Do not use it as a production identity-management or audit service.
 
-## Organization Shared Drive build
+## Organization Google Drive build
 
 Build this variant with `BEAM_ORGANIZATION_DRIVE=1 npm run build`. Serve the
 built Beam app and `createOrganizationDriveRouter` from
@@ -28,12 +28,95 @@ Route `/integrations/organization-drive/*` to that router. Register its exact
 OAuth client. The default Beam entry path is `/beam/` and the organization
 link adds `?organization=<approved-locator>`.
 
+### Dedicated host and the approved work group
+
+For a single-organization pilot, run `node server/organization-drive-host.mjs`
+on patched Node 24, behind the approved HTTPS reverse proxy. It binds to
+`127.0.0.1` (port 8789 by default, or `PORT`). Set the exact HTTPS origin in
+`BEAM_ORG_DRIVE_ORIGIN`, the approved OAuth web-client credentials in
+`BEAM_ORG_DRIVE_CLIENT_ID` and `BEAM_ORG_DRIVE_CLIENT_SECRET`, and a fresh
+32-byte base64url secret in `BEAM_ORG_DRIVE_STATE_SECRET`. The callback above
+must be registered for this host. Opening the host root leads to the configured
+workspace on the same tab. The public Pages build does not use this host.
+
+Set `BEAM_ORG_DRIVE_ROSTER` to an absolute path to an organization-administered
+JSON file outside `dist`. Keep it on the private host; it is configuration, not
+an account database or a copy of inspection history. Example (synthetic IDs):
+
+```json
+{
+  "organization": "warehouse",
+  "workspace": "returns-hub",
+  "name": "Warehouse Returns",
+  "profile": {"driveId": "approved-drive", "folderId": "profiles", "fileId": "returns-profile"},
+  "members": [
+    {"account": "worker-permission-id", "worker": {"folderId": "worker-folder", "fileId": "worker-history", "label": "Worker A"}},
+    {"account": "manager-permission-id", "manages": ["worker-permission-id"]}
+  ]
+}
+```
+
+Use the Google Drive permission ID, not email domain or display name.
+Assignment is explicit; a manager has no worker stream unless explicitly given
+one. The roster pins one storage authority via the profile ID binding, and refreshes
+on service restart. Map only people and history streams approved by the site or
+brand manager. Set and test Drive sharing for the approved group and for each
+worker stream; using a Workspace domain or letting a person open some other
+Drive file does not grant Beam membership. The profile is the access gate and
+must be granted to the app for each worker's `drive.file` grant. The same login
+must have both a roster assignment and live access to that profile, which Beam
+rechecks before serving scoped data. Removing the actual profile grant blocks
+subsequent access even if a roster entry still exists. Verify inherited Drive
+permissions with actual pilot accounts: Beam scope checks don't override what
+a person with direct Drive access can open in Google's UI.
+
+### Personal My Drive folder
+
+A team without Google Workspace Shared Drive can opt into selected folders in
+a personal Google account. In the roster profile, replace `"driveId"` with
+`"ownerId"` (the configured Google Drive owner's permission ID, **not** their
+email or Google profile ID). Keep the exact profile folder and file IDs.
+The app verifies that each accessed profile or stream is outside any Shared
+Drive, has the exact parent and file IDs, and names only the configured owner.
+The worker and manager assignments and the actor's OAuth file grants still
+apply. A link or login alone does not authorize the workspace.
+
+Keep an administrator-only parent for history. Use a separate read-only profile
+folder and a distinct history folder per worker; grant access only to that worker
+and the intended managers. Do not share the common history parent broadly, or
+rely on Beam to hide inherited access in Google's interface. Use a separate
+worker account for the read-only profile role: its owner is inherently an
+editor. The personal owner retains control and can revoke access; this option
+is **not** organization-owned storage. For continuity independent of one account,
+keep using an organization-managed Shared Drive.
+
+The personal binding is distinct from a Shared Drive binding and pins the
+owner. Moving files to another owner, a different approved parent, or a Shared
+Drive does not retarget pending inspections. Set up and verify a new authorized
+destination rather than replaying old entries automatically.
+
+The starter host uses protected history. Worker Google grants must be
+read-only on their completion file; an editable worker grant cannot be used
+for publication. The host does not wire a write adapter or allow a worker
+credential to modify completion history. Existing read-only destinations can
+acknowledge an exact already-present completion, not append a new entry. A
+future production writer must use a separate organization-controlled authority,
+pin the exact revision and append without overwriting a completion. Do not
+use the synthetic or legacy worker-credential adapter in production.
+
+Team draft ownership, explicit handoff, and administrator-reviewed corrections
+require durable authority checked on the server, not only buttons hidden in
+the browser or editable Drive files. They're not active in this host. The
+personal/local Returns follow-up is separately recorded against a saved
+physical count; it doesn't confer organization approval, send to customers,
+or adjust inventory.
+
 The router takes the organization's confidential OAuth configuration and
 `resolveAssignment(locator, permissionId, {signal} = {})`. Resolve the permission ID from the
 actor's own Drive grant and return the approved organization and workspace IDs,
 name, and canonical profile target. Return the actor's worker target, the
 manager's explicit authorized stream targets, or both as applicable. Each
-target provides `driveId`, `folderId`, and `fileId`. Each worker stream also
+target provides either `driveId` or `ownerId`, plus `folderId` and `fileId`. Each worker stream also
 provides its worker's `account` (Drive permission ID) and display `label`.
 Return an empty manager stream list when an authorized manager has no assigned
 streams. Return no assignment for any unauthorized actor. Honor the optional
@@ -66,9 +149,69 @@ The client leaves unacknowledged entries in its existing IndexedDB outbox and
 resumes matching entries when Beam is open. The organization owns Drive
 history and OAuth sessions. The integration does not run background jobs.
 
+### Login admission at the HTTPS edge
+
+Enable admission limits before either organization deployment is exposed. At
+the trusted ingress, limit the **login-start** routes:
+`GET /auth/google/start` for legacy SQLite and
+`POST /integrations/organization-drive/start` for Shared Drive. Rate-limit by
+the peer/client identity verified by that ingress and add a service-wide budget,
+shared across replicas if applicable. Do not use a forwarded value supplied by
+the browser. Keep the backend reachable only by the trusted ingress; strip or
+overwrite incoming client-address headers. Keep callbacks, sign-out and normal
+work routes out of the login-start quota. Use a non-cacheable `429` with
+`Retry-After` on limit responses; do not send the user to OAuth while limited.
+
+The organization pilot listener also keeps an in-process cap of 12 starts per
+source and 120 across the host per ten minutes. It accepts a client address
+only from the socket or one explicitly configured trusted proxy. For
+per-operator use behind a proxy, set `BEAM_ORG_TRUSTED_PROXY` to its socket IP,
+have it overwrite `X-Beam-Client-IP`, and deny direct access to the listener.
+This does not replace limits at the actual HTTPS ingress.
+
+Budget accepted starts below the backing router’s outstanding sign-in capacity
+across its state lifetime, leaving room for legitimate users. Tune the
+per-source budget around shared warehouse NAT and shift starts, not one browser
+in isolation. Watch rates and provider failures without logging cookies, OAuth
+query strings, credentials or raw client addresses. The Shared Drive router is
+mounted as a Fetch handler and does not infer a trustworthy client address from
+a header; edge enforcement must be verified at the actual mount.
+
+The legacy Node listener also has an in-process login-start limit as a fallback:
+60 requests in ten minutes per observed IPv4 address or IPv6 /64, with bounded
+memory and a retry hint. It uses the socket peer by default, so clients behind
+the same proxy will share a bucket. If the ingress can supply a verified address,
+set `BEAM_ORG_TRUSTED_PROXY` to its one literal socket IP and configure it to
+**overwrite** `X-Beam-Client-IP` with a single client IP. Deny direct backend
+access. An unexpected peer or missing, multiple or invalid address is rejected
+on login start. This fallback is per-process; it does not replace the ingress
+budgets or coordinated limits across an organization deployment.
+
 ### Activation evidence
 
-Local integration uses synthetic assignments/provider responses. That evidence does not verify an actual tenant’s OAuth approval or Drive sharing, the provider’s conditional write at the committed revision, or an operator’s ability to finish a real deployment flow. Keep organization activation held until an authorized worker can Finish through the configured router to the original provider and the scoped completion can be read back. Verify on the approved host; do not infer that GitHub Pages supplies the custom response policy.
+The local suite uses synthetic assignments and provider responses. Before
+enabling workers or real data, verify the following using approved pilot
+accounts and synthetic inspections on the intended host:
+
+1. The exact OAuth callback works after authorization by the tenant, with the
+   approved client and scopes. Verify the real ingress login-start limit,
+   retry response and normal sign-in/callback after recovery using a temporary
+   low staging quota, not traffic against production.
+2. A worker can read the intended profile without editing it, and a separate
+   account outside the authorized assignment cannot open that workspace or
+   history. A manager sees only the approved streams.
+3. An authorized worker can Finish through the configured router to the
+   original provider; the scoped result is read back at the committed
+   revision. Confirm provider-enforced conditional replacement and an
+   idempotent retry. Leave automatic writes off if the transport cannot prove
+   the revision guard.
+4. Record the artifact/version, host, tenant authorization, and evidence for
+   allowed and denied operations without storing live records, access tokens
+   or personal information.
+
+Keep organization activation held until these checks are complete. GitHub
+Pages does not provide evidence of the organization's ingress, controlled
+response headers or Drive permissions.
 
 ### Host and managed browser setup
 
@@ -78,7 +221,11 @@ user uploads and exporter code on other origins. Sibling paths on the same
 origin share browser storage. Moving the app to another origin leaves IndexedDB
 data on the original origin. Separate deployment work must verify recovery and
 transfer for profiles, work checkpoints, completions, pending deliveries, blind
-counts and work folders before switching users.
+counts and work folders before switching users. Verify ownership of the new
+hostname, DNS, HTTPS and OAuth callback registration before cutover. Rehearse
+supported export and restore with synthetic work first; keep access to the old
+origin and existing browser profile until the new origin's recovery is
+verified. Do not clear site storage or assume a redirect carries local records.
 
 Set these headers on Beam HTML responses at the organization's host or proxy.
 The controlled Node preview and hosted runtimes use the values in

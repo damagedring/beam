@@ -5,7 +5,7 @@ import { historyBytes, historyStream, isDriveId, maxHistoryRows, profileBytes, r
 export const organizationDriveError = (status, reason) => Object.assign(Error(reason), {status});
 const fail = organizationDriveError;
 const api = 'https://www.googleapis.com/drive/v3/';
-const fields = 'id,driveId,parents,mimeType,trashed,size,version,headRevisionId,capabilities(canEdit),appProperties';
+const fields = 'id,driveId,parents,mimeType,trashed,size,version,headRevisionId,capabilities(canEdit),owners(permissionId),appProperties';
 export const digest = text => createHash('sha256').update(text).digest('hex');
 
 export async function readBoundedText(response, limit, expected, signal) {
@@ -40,7 +40,7 @@ export async function readBoundedText(response, limit, expected, signal) {
   }
 }
 
-export function createOrganizationDriveProvider({request = globalThis.fetch, conditionalReplace, createReserved} = {}) {
+export function createOrganizationDriveProvider({request = globalThis.fetch, conditionalReplace, createReserved, protectedHistory = false} = {}) {
   async function get(token, path, params, signal) {
     signal?.throwIfAborted();
     const response = await request(api + path + '?' + new URLSearchParams(params), {
@@ -63,7 +63,11 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
 
   async function metadata(token, target, signal) {
     const data = await (await get(token, 'files/' + target.fileId, {fields, supportsAllDrives: 'true'}, signal)).json();
-    if (data.id !== target.fileId || data.driveId !== target.driveId || data.parents?.length !== 1 ||
+    const rightStorage = target.ownerId
+      ? data.driveId === undefined && Array.isArray(data.owners) && data.owners.length === 1 &&
+        data.owners[0]?.permissionId === target.ownerId
+      : data.driveId === target.driveId;
+    if (data.id !== target.fileId || !rightStorage || data.parents?.length !== 1 ||
         data.parents[0] !== target.folderId || data.trashed !== false || data.mimeType !== 'application/json') {
       throw fail(403, 'denied');
     }
@@ -87,19 +91,38 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     return {text, current: after};
   }
 
+  function verifyProfileAccess(file, assignment) {
+    if (assignment.worker && file.capabilities?.canEdit !== false) throw fail(403, 'profile-permission');
+  }
+
+  async function checkProfileAccess(token, assignment, signal) {
+    try {
+      verifyProfileAccess(await metadata(token, assignment.profile, signal), assignment);
+    } catch (error) {
+      // A missing profile and a permission-denied profile must not distinguish membership.
+      if (error.status === 404) throw fail(403, 'denied');
+      throw error;
+    }
+  }
+
   async function profile(token, assignment, signal) {
     const target = assignment.profile;
-    const {text} = await readFile(token, target, profileBytes, signal, file => {
-      if (assignment.worker && file.capabilities?.canEdit !== false) throw fail(403, 'profile-permission');
-    });
-    return {fileId: target.fileId, revision: digest(text), text};
+    try {
+      const {text} = await readFile(token, target, profileBytes, signal, file => {
+        verifyProfileAccess(file, assignment);
+      });
+      return {fileId: target.fileId, revision: digest(text), text};
+    } catch (error) {
+      if (error.status === 404) throw fail(403, 'denied');
+      throw error;
+    }
   }
 
   async function stream(token, assignment, target, signal, write = false) {
     const binding = streamBinding(assignment.organization, assignment.workspace, target.account, target);
     const {text, current} = await readFile(token, target, historyBytes, signal, file => {
       if (file.appProperties?.beamOrganizationStream !== digest(binding) ||
-          (write && file.capabilities?.canEdit !== true)) throw fail(403, 'denied');
+          (write && file.capabilities?.canEdit !== !protectedHistory)) throw fail(403, 'denied');
     });
     try {
       return {binding, target, current, events: readOrganizationHistory(text, binding, assignment.profile.fileId)};
@@ -110,14 +133,13 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
 
   async function append(token, assignment, event, signal, authorize) {
     const target = assignment.worker;
-    const profile = await metadata(token, assignment.profile, signal);
-    if (profile.capabilities?.canEdit !== false) throw fail(403, 'profile-permission');
+    await checkProfileAccess(token, assignment, signal);
     let before;
     try {
       before = await stream(token, assignment, target, signal, true);
     } catch (error) {
       if (error.status !== 404) throw error;
-      if (!createReserved || target.reserved !== true) throw fail(423, 'stream-unverified');
+      if (protectedHistory || !createReserved || target.reserved !== true) throw fail(423, 'stream-unverified');
       const binding = streamBinding(assignment.organization, assignment.workspace, target.account, target);
       if (event.previousRevision) throw fail(409, 'missing-previous');
       const text = JSON.stringify(historyStream(binding, [event]));
@@ -134,7 +156,9 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
       if (!sameOrganizationEvent(existing, event)) throw fail(409, 'event-conflict');
       return {id: event.id, fileId: target.fileId};
     }
-    if (!conditionalReplace) throw fail(423, 'write-held');
+    // Worker Drive credentials may only read protected history. Even a
+    // supplied legacy replace adapter must not write as the worker.
+    if (protectedHistory || !conditionalReplace) throw fail(423, 'write-held');
     if (event.previousRevision && !before.events.some(row => row.id === event.previousRevision)) {
       throw fail(409, 'missing-previous');
     }
@@ -156,5 +180,5 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     return {id: event.id, fileId: target.fileId};
   }
 
-  return {account, profile, stream, append};
+  return {account, checkProfileAccess, profile, stream, append};
 }

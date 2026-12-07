@@ -1,0 +1,72 @@
+import {expect} from '@playwright/test';
+import {test, enterScan, returnsInspection} from './beam-fixture.mjs';
+
+test('a discrepant physical count stays read-only while customer and adjustment steps are recorded', async ({beam: page}, info) => {
+  await returnsInspection(page, {singleOrder: true});
+  await enterScan(page.locator('#barcode'), '0012345678901');
+  const finish = page.locator('#confirmInspection');
+  await expect(finish).toHaveText('실물 확인 완료');
+  await finish.click();
+  await page.locator('#confirmDifferenceAccept').click();
+  await expect(page.locator('#confirmHint')).toContainText('고객사 전달 필요');
+  for (const selector of ['#barcode','#undo','#reset']) await expect(page.locator(selector)).toBeDisabled();
+  const review = page.locator('#discrepancyReviewDialog');
+  await page.locator('#returnReview').click();
+  await expect(review).toBeVisible();
+  await expect(review.locator('#discrepancyReviewStatus')).toContainText('고객사 전달 필요');
+  await page.screenshot({path:info.outputPath('discrepancy-follow-up.png')});
+  const step = id => review.locator('[data-review-step="'+id+'"]');
+  await step('reported').click();
+  await expect(review.locator('#discrepancyReviewStatus')).toHaveText('고객사 답변 대기');
+  await step('confirmed-original').click();
+  await expect(step('adjusted')).toHaveCount(0);
+  await step('adjustment-requested').click();
+  await step('adjusted').click();
+  await expect(review.locator('#discrepancyReviewStatus')).toContainText('최종 완료');
+  await page.locator('#discrepancyReviewClose').click();
+  await expect(page.locator('#actual')).toHaveText('1');
+  await page.locator('#returnRecheck').click();
+  await page.locator('#returnRecheckStart').click();
+  await expect(page.locator('#barcode')).toBeEnabled();
+  await expect(page.locator('#actual')).toHaveText('0');
+  await expect(page.locator('#workTabs button')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  const query=page.locator('#beamQuery');
+  await expect(query).toBeVisible();
+  await query.fill('1111-2222-3333');
+  await query.press('Enter');
+  await expect(page.locator('#actual')).toHaveText('1');
+  await expect(page.locator('#barcode')).toBeDisabled();
+  await expect(page.locator('#confirmHint')).toContainText('최종 완료');
+});
+
+test('viewing another ASN from the mix-up notice does not switch the active scan or alter a saved count', async ({beam: page}) => {
+  const makeOrder=(receipt,external,returnTracking)=>({receipt,external,returnTracking,seller:'Fictional store',
+    returnChannel:'b2b',barcode:'0012345678901',sku:'SKU-A',name:'Field jacket',qty:1});
+  const raw=[makeOrder('FIRST-ASN','REF-FIRST','1111-2222-3333'),makeOrder('SECOND-ASN','REF-SECOND','2222-3333-4444')];
+  await page.locator('#backup').setInputFiles({name:'mix-fixture.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[],orderTabs:['FIRST-ASN','SECOND-ASN']}))});
+  const search=page.locator('#beamQuery');
+  await expect(search).toBeVisible();
+  await search.fill('1111-2222-3333');
+  await search.press('Enter');
+  await enterScan(page.locator('#barcode'),'0012345678901');
+  await page.locator('#confirmInspection').click();
+  await expect(page.locator('#barcode')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(search).toBeVisible();
+  await search.fill('2222-3333-4444');
+  await search.press('Enter');
+  const scan=page.locator('#barcode');
+  await enterScan(scan,'0012345678901');
+  await enterScan(scan,'0012345678901');
+  await expect(page.locator('#actual')).toHaveText('2');
+  await scan.fill('SCAN-DRAFT');
+  await page.locator('#reviewMixAsns').click();
+  const dialog=page.locator('#mixAsnDialog');
+  await expect(dialog).toHaveText(/REF-FIRST.*SKU-A.*예정 1 EA · 실물 1 EA.*완료 기록/);
+  await dialog.locator('#mixAsnClose').click();
+  await expect(page.locator('#activeOrderInfo')).toContainText('REF-SECOND');
+  await expect(page.locator('#actual')).toHaveText('2');
+  await expect(scan).toHaveValue('SCAN-DRAFT');
+});

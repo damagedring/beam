@@ -31,13 +31,23 @@ async function bodyOf(request){
  }catch{reject(400);}
 }
 
-export function createOrganizationRouter({origin,auth,store}){
- return async request=>{
+export function createOrganizationRouter({origin,auth,store,loginAdmission}){
+ return async (request,loginClient)=>{
   const url=new URL(request.url), path=url.pathname, method=request.method;
   if(url.origin!==origin)return null;
   if(path==='/auth/google/start'||path==='/auth/google/callback'){
    if(method!=='GET')return json({error:failures[405]},405);
-   return path.endsWith('/start')?auth.start(request):auth.finish(request);
+   if(path.endsWith('/callback'))return auth.finish(request);
+   if(loginAdmission){
+    if(request.headers.get('sec-fetch-site')==='cross-site')return json({error:failures[403]},403);
+    const client=loginClient?.();
+    if(!client)return json({error:failures[400]},400);
+    const retry=loginAdmission(client);
+    if(retry)return Response.json({error:failures[429]},{
+     status:429,headers:{...headers,'Retry-After':String(retry)},
+    });
+   }
+   return auth.start(request);
   }
   if(!path.startsWith('/api/org/')&&!/^\/api\/orgs(?:\/|$)/.test(path))return null;
   try{

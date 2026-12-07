@@ -1,0 +1,53 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { createOriginalOrderLookup } from '../src/domain/original-order-lookup.js';
+import { createOriginalOrderReturnSearch } from '../src/domain/original-order-return-candidates.js';
+import { inferredReturnContacts, inferOriginalOrderMapping, looksLikeOriginalOrdersSheet } from '../src/import/original-order-inference.js';
+
+test('exact combined-workbook headings do not mutate or guess profile roles', () => {
+ const headers = ['ASN', '고객명', 'Customer Phone', 'SKU'], columns = {receipt:0, sku:3};
+ assert.deepEqual(inferredReturnContacts(headers, columns), {customerName:1, customerPhone:2, originalTracking:undefined});
+ assert.deepEqual(columns, {receipt:0, sku:3});
+ assert.equal(inferredReturnContacts([...headers,'Buyer Name'], columns).customerName, undefined);
+ const order = [['Report'], ['원주문번호','주문자명','상품코드']];
+ assert.deepEqual(inferOriginalOrderMapping(order), {headerRow:1, columns:{id:0, customerName:1, sku:2}});
+ assert.equal(inferOriginalOrderMapping([...order, order[1]]), null);
+ assert.equal(inferOriginalOrderMapping([['Order ID','Customer Name','Phone']]), null);
+ assert.equal(looksLikeOriginalOrdersSheet(' B2C Outbound Orders '), true);
+ assert.equal(looksLikeOriginalOrdersSheet('Return Orders'), false);
+});
+
+test('original order lookup returns only in-scope, corroborated ASNs; it does not guess from a prefix or conflict', async () => {
+ const core = createOriginalOrderLookup(String);
+ const record = (id, customerName, phone) => core.contactRecord(id, {customerName, phone});
+ const ret = await core.build('returns',[
+  record('name','Demo Customer',''), record('phone','', '010-0000-1234'),
+  record('both','Demo Customer','010-0000-1234'), record('bad-name','Another','010-0000-1234'),
+  record('bad-phone','Demo Customer','010-0000-4321'), record('no-item','Demo Customer',''),
+  record('other-mode','Demo Customer',''), record('collision','Demo Customer',''),
+ ]);
+ const original = await core.build('orders',[
+  {...record('00042','Demo Customer','+82 10 0000 1234'), sku:'SKU-A', barcode:'000123'},
+  {id:'00042',sku:'SKU-OTHER'},
+  {id:'00043',sku:'SKU-A'},
+ ]);
+ const search = createOriginalOrderReturnSearch(ret, original);
+ const byId = id => [{sku:id==='no-item'?'SKU-B':id==='collision'?'SKU-C':'SKU-A',barcode:id==='collision'?'000123':''}];
+ const allowed = new Set([...ret.byId.keys()].filter(id=>id!=='other-mode'));
+ assert.deepEqual([...search.candidates(' ０００４２ ',allowed,byId)].sort(), ['both','name','phone']);
+ for(const query of ['42','0004','00043']) assert.equal(search.candidates(query,allowed,byId).size,0);
+ assert.equal(JSON.stringify([...ret.byId]).includes('010-0000-1234'), false);
+});
+
+test('original waybills search both source sheets without treating partial input as an identifier', async () => {
+ const core=createOriginalOrderLookup(String);
+ const returns=[core.contactRecord('DIRECT',{originalTracking:'0001-2345-6789'}),core.contactRecord('JOIN',{customerName:'Demo'})];
+ const orders=[{...core.contactRecord('ORIGINAL',{originalTracking:'0000-9988-7766',customerName:'Demo'}),sku:'SKU-A'}];
+ const search=createOriginalOrderReturnSearch(await core.build('returns',returns),await core.build('orders',orders),returns,orders);
+ const allowed=new Set(['JOIN','DIRECT']);
+ const rawRows=()=>[{sku:'SKU-A'}];
+ assert.deepEqual([...search.candidates('000123456789',allowed,rawRows)],['DIRECT']);
+ assert.deepEqual([...search.candidates('000099887766',allowed,rawRows)],['JOIN']);
+ assert.equal(search.candidates('99887766',allowed,rawRows).size,0);
+ assert.equal(search.candidates('0000-9988-7766',allowed,()=>[{sku:'OTHER'}]).size,0);
+});

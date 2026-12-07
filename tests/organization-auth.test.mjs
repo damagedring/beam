@@ -123,3 +123,27 @@ test('the authenticated actor must match the tab that submitted an inspection', 
  assert.equal((await send(alice.id)).status,403);
  assert.deepEqual(recorded,[{user:alice,orgId:'fixture',body:{scopeId:'scope',eventId:'event',log}}]);
 });
+
+test('only current claims from the configured identity provider create a session', async () => {
+ const {req,route,start,token}=setup();
+ const now=1_775_000_000;
+ const claimCases=[
+  ['issuer',{iss:'https://issuer.example.test'}],
+  ['authorized party',{azp:'67890-other.apps.googleusercontent.com'}],
+  ['future issue time',{iat:now+61}],
+  ['stale issue time',{iat:now-901}],
+  ['missing issue time',{iat:undefined}],
+ ];
+ for(const [claim,claims] of claimCases){
+  token(claims);
+  const {finish}=await start();
+  const response=await finish();
+  assert.equal(response.headers.get('location'),origin+'/?orgAuth=failed',claim);
+  assert.equal(response.headers.getSetCookie().length,1,claim);
+  assert.ok(response.headers.getSetCookie().every(cookie=>!cookie.startsWith('__Host-beam-org-session=')),claim);
+  assert.deepEqual(await (await route(req('/api/org/session'))).json(),{user:null},claim);
+ }
+ token({azp:clientId});
+ const {finish}=await start();
+ assert.equal((await finish()).headers.get('location'),origin+'/?orgAuth=connected');
+});

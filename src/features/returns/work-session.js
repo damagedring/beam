@@ -1,3 +1,7 @@
+export const savedReturnConfirmation = (work, receipt) => receipt
+  ? (work.confirmations || []).findLast(item => item.receipt === receipt && item.batch === (work.currentBatch || '')) || null
+  : null;
+
 export const workFields=['workNumber','currentBatch','searchMode','receipt','store','storeSelection','receiptLocked','assignment','autoPaused','scans','pending','audit','orderTabs','archivedScans','archivedPending','confirmations','confirmationCommitments'];
 
 // A display scope, not a storage filter. Search still finds work in other stores.

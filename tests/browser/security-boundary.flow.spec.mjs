@@ -1,5 +1,5 @@
 import {expect} from '@playwright/test';
-import {enterScan, returnsInspection, test} from './beam-fixture.mjs';
+import {enterScan, openReturnsFixtureOrder, returnsInspection, test} from './beam-fixture.mjs';
 
 test('the built app keeps framing disabled and camera available on the controlled host', async ({page, request, baseURL}) => {
   const response = await request.get('./');
@@ -57,4 +57,22 @@ test('a reference paste beyond the field budget retains the current inspection',
   await page.keyboard.press('Escape');
   await expect(page.locator('#barcode')).toBeVisible();
   await expect(page.locator('#beamTerminal')).toContainText('1 / 3 EA');
+});
+
+test('imported product names stay literal across Returns inspection surfaces', async ({beam: page}) => {
+  // Ordinary inventory notation with markup-significant punctuation, not an executable payload.
+  const name = 'Field jacket "A" & <Midnight Grid>';
+  const raw = [{ receipt: 'TEST-1', external: 'REF-1', seller: 'Fictional store',
+    returnTracking: '1111-2222-3333', barcode: '0012345678901', sku: 'SKU-A', name, qty: 3 }];
+  await page.locator('#backup').setInputFiles({name:'literal-name.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[]})),
+  });
+  await expect(page.locator('#beamQuery')).toBeVisible();
+  await openReturnsFixtureOrder(page);
+  await enterScan(page.locator('#barcode'),raw[0].barcode);
+  for(const selector of ['#lastScannedName','#scanActivity','#rows']){
+    const surface=page.locator(selector);
+    await expect(surface).toContainText(name);
+    await expect(surface.locator('midnight')).toHaveCount(0);
+  }
 });

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createGoogleDriveRedirect } from './google-drive-redirect.mjs';
 import { createOrganizationDriveProvider, digest, organizationDriveError, readBoundedText } from './organization-drive-provider.mjs';
-import { isDriveId, streamBinding, validFileTarget, validOrganizationEvent } from '../src/platform/organization-history.js';
+import { isDriveId, storageIdentity, streamBinding, validFileTarget, validOrganizationEvent } from '../src/platform/organization-history.js';
 
 const prefix = '/integrations/organization-drive/';
 const sessionName = '__Host-beam-organization-drive';
@@ -15,11 +15,12 @@ const fail = organizationDriveError;
 const pageSize = 2;
 const maxStreams = 100;
 
-function assignmentFor(config, account) {
+export function assignmentFor(config, account) {
   const {organization, workspace, name, profile, worker = null, streams = null} = config ?? {};
   if (!(isDriveId(organization) && isDriveId(workspace) && safeLabel(name) && validFileTarget(profile)) ||
       (worker === null && streams === null)) throw fail(403, 'denied');
-  const valid = file => validFileTarget(file) && file.driveId === profile.driveId && file.fileId !== profile.fileId &&
+  const valid = file => validFileTarget(file) && storageIdentity(file) === storageIdentity(profile) &&
+    file.fileId !== profile.fileId && (!profile.ownerId || file.folderId !== profile.folderId) &&
     isDriveId(file.account) && safeLabel(file.label);
   if ((worker && (!valid(worker) || account !== worker.account)) ||
       (streams !== null && (!Array.isArray(streams) || streams.length > maxStreams || !streams.every(valid) ||
@@ -29,24 +30,24 @@ function assignmentFor(config, account) {
     streams: streams?.map(file => ({...file})) ?? null};
 }
 
-const targetIds = ({driveId, folderId, fileId}) => [driveId, folderId, fileId];
+const targetIds = target => [storageIdentity(target), target.folderId, target.fileId];
 const profileScope = ({organization, workspace, profile, worker}, account) =>
   digest(JSON.stringify([organization, workspace, account, targetIds(profile),
     worker && [...targetIds(worker), worker.reserved === true]]));
 
 const historyScope = ({organization, workspace, profile, streams}) => streams &&
   digest(JSON.stringify([organization, workspace, profile.fileId,
-    streams.map(({account, driveId, folderId, fileId, label}) => [account, driveId, folderId, fileId, label])]));
+    streams.map(target => [target.account, ...targetIds(target), target.label])]));
 
 // Deploy this router at the organization-owned callback origin. It keeps only bounded OAuth
 // transactions and short-lived sessions in memory. Assignment storage stays organization-owned.
 export function createOrganizationDriveRouter({
   origin, entryPath = '/beam/', organization, resolveAssignment, clientId, clientSecret, stateSecret,
-  now = Date.now, request = globalThis.fetch, conditionalReplace, createReserved,
+  now = Date.now, request = globalThis.fetch, conditionalReplace, createReserved, admitLogin, protectedHistory = false,
 }) {
   if (!isDriveId(organization) || typeof resolveAssignment !== 'function' ||
       !/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(entryPath)) throw Error('Invalid organization Drive configuration');
-  const provider = createOrganizationDriveProvider({request, conditionalReplace, createReserved});
+  const provider = createOrganizationDriveProvider({request, conditionalReplace, createReserved, protectedHistory});
   const transactions = new Map();
   const sessions = new Map();
 
@@ -64,11 +65,13 @@ export function createOrganizationDriveRouter({
     throw fail(401, 'expired');
   }
 
-  async function currentAssignment(account, signal) {
+  async function currentAssignment(account, accessToken, signal) {
     const resolved = await resolveAssignment(organization, account, {signal});
     signal?.throwIfAborted();
     const assignment = assignmentFor(resolved, account);
     if (assignment.organization !== organization) throw fail(403, 'denied');
+    await provider.checkProfileAccess(accessToken, assignment, signal);
+    signal?.throwIfAborted();
     return assignment;
   }
 
@@ -87,7 +90,7 @@ export function createOrganizationDriveRouter({
     },
     async beginSession(grant) {
       const account = await provider.account(grant.accessToken);
-      await currentAssignment(account);
+      await currentAssignment(account, grant.accessToken);
       for (const [id, session] of sessions) if (now() >= session.expiresAt) revoke(id);
       const remaining = grant.expiresAt - now();
       if (sessions.size >= 1024 || remaining < 1000) throw Error('capacity');
@@ -106,7 +109,7 @@ export function createOrganizationDriveRouter({
     return values.length === 1 ? values[0].slice(sessionName.length + 1) : '';
   }
 
-  return async function handle(req) {
+  return async function handle(req, loginClient) {
     const url = new URL(req.url);
     if (url.origin !== origin || !url.pathname.startsWith(prefix)) return null;
     const route = url.pathname.slice(prefix.length);
@@ -117,6 +120,11 @@ export function createOrganizationDriveRouter({
       if (route === 'start') {
         if (req.method !== 'POST' || url.searchParams.getAll('organization').length !== 1 ||
             url.searchParams.get('organization') !== organization) throw fail(403, 'denied');
+        if (admitLogin) {
+          if (!loginClient) throw fail(400, 'invalid-ingress');
+          const retry = admitLogin(loginClient);
+          if (retry) return json({reason: 'too-many-requests'}, 429, {'Retry-After': String(retry)});
+        }
         revoke(cookieId(req));
         return redirect(req);
       }
@@ -140,7 +148,7 @@ export function createOrganizationDriveRouter({
       const signal = AbortSignal.any([req.signal, admittedController.signal]);
       async function assigned() {
         try {
-          const assignment = await currentAssignment(account, signal);
+          const assignment = await currentAssignment(account, accessToken, signal);
           requireSession(id, session);
           signal.throwIfAborted();
           return assignment;
@@ -184,7 +192,12 @@ export function createOrganizationDriveRouter({
       }
       if (route === 'profile') {
         if (req.headers.get('x-beam-profile-scope') !== admittedProfile) throw fail(409, 'assignment-changed');
-        const result = await provider.profile(accessToken, assignment, signal);
+        let result;
+        try { result = await provider.profile(accessToken, assignment, signal); }
+        catch (error) {
+          if (error.status === 403) await assigned();
+          throw error;
+        }
         await revalidate();
         signal.throwIfAborted();
         return json(result);
