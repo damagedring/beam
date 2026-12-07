@@ -10,7 +10,7 @@ async function wedge(page, value) {
   await page.keyboard.press('Enter');
 }
 
-test('Returns reset stays in fullscreen and scanner Enter cannot confirm even after focus moves', async ({ beam: page }, info) => {
+test('Returns reset stays in fullscreen and scanner Enter and Space cannot confirm even after focus moves', async ({ beam: page }, info) => {
   await returnsInspection(page, { singleOrder: true });
   const barcode = page.locator('#barcode');
   const progress = page.locator('#lastScannedProgress');
@@ -35,7 +35,9 @@ test('Returns reset stays in fullscreen and scanner Enter cannot confirm even af
   await expect(cancel(dialog)).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(accept(dialog)).toBeFocused();
-  await wedge(page, '0012345678901');
+  await wedge(page, 'CASE 0012345678901');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Space');
   await expect(dialog).toBeVisible();
   await expect(progress).toHaveText(/1\s*\/\s*3/);
   await dialog.screenshot({ path: info.outputPath('fullscreen-confirmation.png') });
@@ -46,7 +48,8 @@ test('Returns reset stays in fullscreen and scanner Enter cannot confirm even af
   await expect(progress).toHaveText(/1\s*\/\s*3/);
   await page.locator('#reset').click();
   await page.keyboard.press('Tab');
-  await page.keyboard.press('Space');
+  await expect(accept(dialog)).toHaveAttribute('aria-keyshortcuts', 'Control+Enter');
+  await page.keyboard.press('Control+Enter');
   await expect(dialog).toBeHidden();
   await expect(progress).not.toHaveText(/1\s*\/\s*3/);
   await expect(barcode).toBeFocused();

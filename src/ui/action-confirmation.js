@@ -1,16 +1,34 @@
-// Keyboard-wedge scanners end their burst with Enter. While an action is
-// being confirmed, Enter never activates a control, even after focus moves.
+const guardedDialog = 'dialog[data-beam-confirmation]';
+const keyboardShortcut = 'Control+Enter';
+
 export function confirmationOpen(document) {
-  return !!document.querySelector('dialog[data-beam-confirmation][open]');
+  return !!document.querySelector(guardedDialog + '[open]');
 }
 
 export function bindConfirmationKeys(document) {
-  document.addEventListener('keydown', event => {
-    if (event.key !== 'Enter') return;
-    if (!event.composedPath().some(node => node.matches?.('dialog[data-beam-confirmation][open]'))) return;
+  document.querySelectorAll(guardedDialog + ' button').forEach(identifyShortcut);
+
+  function protectAction(event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const path = event.composedPath();
+    const dialog = path.find(node => node.matches?.(guardedDialog + '[open]'));
+    if (!dialog) return;
+
+    // A keyboard wedge can send a literal Space or finish with Enter.
+    // Neither unmodified key may activate the focused action.
     event.preventDefault();
     event.stopImmediatePropagation();
-  }, { capture: true });
+    if (event.type !== 'keydown' || event.key !== 'Enter' || !event.ctrlKey ||
+        event.altKey || event.metaKey || event.shiftKey || event.repeat || event.isComposing) return;
+    const button = path.find(node => node.matches?.('button[aria-keyshortcuts]'));
+    if (button === document.activeElement && !button.disabled && dialog.contains(button)) button.click();
+  }
+  document.addEventListener('keydown', protectAction, { capture: true });
+  document.addEventListener('keyup', protectAction, { capture: true });
+}
+
+function identifyShortcut(button) {
+  button.setAttribute('aria-keyshortcuts', keyboardShortcut);
 }
 
 export function createActionConfirmation(document, label) {
@@ -43,6 +61,10 @@ export function createActionConfirmation(document, label) {
     dialog.setAttribute('aria-describedby', description.id);
     actions.className = 'beam-recovery-dialog-actions';
     cancel.type = confirm.type = 'button';
+    for (const button of [cancel, confirm]) {
+      identifyShortcut(button);
+      button.title = label('키보드: Ctrl+Enter', 'Keyboard: Ctrl+Enter');
+    }
     cancel.autofocus = true;
     actions.append(cancel, confirm);
     dialog.append(heading, description, actions);
