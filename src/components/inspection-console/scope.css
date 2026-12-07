@@ -145,3 +145,27 @@
  #outboundScopePopover :is(small,p){display:block;margin:4px 0 0;color:var(--beam-muted)}
  #outboundScopePopover [hidden]{display:none}
 }
+
+@media screen and (min-width:761px){
+ /* Keep the site identity together, then leave a clear break before the readout. */
+ html[data-theme] #sheetWorkspace>.inspection-party-head{margin-block-end:14px}
+ #sheetWorkspace>.inspection-party-head .return-waybill-row{margin-block-start:4px}
+ @media(max-height:800px),(max-width:1060px){
+  html[data-theme] #sheetWorkspace>.inspection-party-head{margin-block-end:10px}
+ }
+ :is(.inspection-scope-capsule,.inspection-sheet-tabs){
+  --scope-content-gap:6px;--scope-content-inset:12px;
+ }
+ html[data-theme] body .inspection-sheet-tabs button.inspection-sheet-tab{
+  gap:var(--scope-content-gap);padding-inline:var(--scope-content-inset);
+ }
+ .inspection-scope-capsule{
+  min-inline-size:0;gap:var(--scope-content-gap);padding-inline:var(--scope-content-inset);
+ }
+ :is(.inspection-scope-capsule,.inspection-sheet-tab)>.sheet-progress-percent,
+ .inspection-scope-capsule>:is(.scope-info-hit,.beam-capsule-markers){flex:none}
+ .inspection-scope-capsule>#cartonCurrent{
+  min-inline-size:0;max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ }
+ #activeOrderInfo .scope-info-glyph{margin-inline-start:0}
+}
