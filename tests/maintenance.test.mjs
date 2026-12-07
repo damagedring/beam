@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { physicalLineCount, sizeBand } from '../tools/size-review.mjs';
+import { measureSource, physicalLineCount, sizeBand } from '../tools/size-review.mjs';
 import { validateModuleGraph } from '../tools/module-graph.mjs';
 
 test('line counts inform owner review but never reject a file by size alone', () => {
@@ -12,6 +12,27 @@ test('line counts inform owner review but never reject a file by size alone', ()
   assert.equal(sizeBand(500, 'sample.js'), 'structural-review');
   assert.equal(sizeBand(800, 'sample.js'), 'document-approved-exception');
   assert.equal(sizeBand(1200, 'tests/sample.test.mjs'), 'type-aware');
+});
+
+test('dense implementation code still triggers review when packed onto one physical line', () => {
+  const statement = 'x'.repeat(60);
+  const formatted = measureSource(Array(800).fill(statement).join('\n'));
+  const packed = measureSource(Array(800).fill(statement).join(' '));
+  assert.equal(packed.lines, 1);
+  assert.equal(packed.nonWhitespaceChars, formatted.nonWhitespaceChars);
+  assert.equal(packed.longLines, 1);
+  assert.equal(packed.maxLineChars, 48_799);
+  for (const metrics of [formatted, packed]) {
+    assert.equal(sizeBand(metrics.lines, 'src/app.js', metrics.nonWhitespaceChars), 'document-approved-exception');
+    assert.equal(sizeBand(metrics.lines, 'src/styles/foundation.css', metrics.nonWhitespaceChars), 'type-aware');
+    assert.equal(sizeBand(metrics.lines, 'tests/app.test.mjs', metrics.nonWhitespaceChars), 'type-aware');
+  }
+});
+
+test('source measurement keeps CRLF, empty, exactly 200 and longer lines distinct', () => {
+  assert.deepEqual(measureSource(''), {lines: 0, nonWhitespaceChars: 0, longLines: 0, maxLineChars: 0});
+  assert.deepEqual(measureSource('a'.repeat(200) + '\r\n\r' + 'b'.repeat(201) + '\n'),
+    {lines: 3, nonWhitespaceChars: 401, longLines: 1, maxLineChars: 201});
 });
 
 test('module validation rejects indirect cycles and shared modules depending on a feature', () => {

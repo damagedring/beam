@@ -43,6 +43,7 @@ import { attachOrganization } from './app/organization.js'; import { attachOrgan
 import { returnReportFields, validateReturnReportProfile, formatReturnReport } from "./domain/return-report.js";
 import { folderShellMarkup, placeFolderOnRibbon } from './components/folder-reel/view.js';
 import { createOriginalOrderLookup } from './domain/original-order-lookup.js';
+import { bindConfirmationKeys, confirmationOpen, createActionConfirmation } from './ui/action-confirmation.js';
 import { createNoticeStrips } from './ui/notice-strip.js';
 import { MappingCore, returnChannelExact, returnChannelKey, returnChannelValues } from './import/mapping/profiles.js';
 import { createPrintSession } from './platform/print.js';
@@ -64,7 +65,7 @@ import { createReferenceFingerprint } from "./platform/reference-fingerprint.js"
 import { createInspectionInput, flashScanFormat } from "./platform/inspection-input.js";
 import { createScanAudio } from "./platform/scan-audio.js";
 import { summarizeExpectedInventoryStatus } from "./domain/expected-inventory-status.js";
-import { key, units, eventCode, matches, getIndex, invalidate, masterInfo, reconcile, asnProgress, storeMatches, inspectEntry, entryOutcome, candidateReceipts, readScanIndex, excessEntrySet, inspectionOverages } from "./domain/reconcile.js";
+import { key, units, eventCode, matches, getIndex, invalidate, masterInfo, reconcile, asnProgress, storeMatches, inspectionEntryKey, inspectEntry, entryOutcome, candidateReceipts, readScanIndex, excessEntrySet, inspectionOverages } from "./domain/reconcile.js";
 import { readWorkbook as readSpreadsheet } from "./import/workbook.js";
 import { encodeReceiptCode128 } from "./domain/code128.js";
 import { dispatchFields, validateDispatchProfile } from './domain/carton-verification.js';
@@ -143,7 +144,9 @@ const MappingUI=createMappingUI({
 const { tr, uiData, setUI, refreshUI, localizeStatic, invalidateProtectedText }=createLocalization({
  document,getLanguage:()=>language,getState:()=>state,getIndex,
 });
-function uiConfirm(message){return globalThis.confirm(uiData(message));}
+bindConfirmationKeys(document);
+const askToConfirm = createActionConfirmation(document, beamL);
+function uiConfirm(message){return askToConfirm(uiData(message));}
 const ui=tr;
 const productCollator=new Intl.Collator('ko-KR',{numeric:true,sensitivity:'base'});
 function sortProductRows(rows){const namesByKey=new Map();for(const r of rawRows(state.receipt)){const k=Engine.key(r);if(!namesByKey.has(k))namesByKey.set(k,new Set());if(String(r.name||'').trim())namesByKey.get(k).add(r.name);}const masterNames=uiIndex().masterNames;const actualName=r=>{const names=namesByKey.get(r.key);if(!r.unregistered&&names&&!names.size)return '';if(['ASN 상품명 없음','상품 정보 없음'].includes(r.name)&&!names?.has(r.name)&&!masterNames.has(r.name))return '';return String(r.name||'').trim();};const group=s=>!s?3:/^[0-9]/.test(s)?0:/^[A-Za-z]/.test(s)?1:2;return rows.map((r,i)=>({r,i,name:actualName(r)})).sort((a,b)=>group(a.name)-group(b.name)||productCollator.compare(a.name,b.name)||productCollator.compare(String(a.r.sku||''),String(b.r.sku||''))||productCollator.compare(String(a.r.barcode||''),String(b.r.barcode||''))||String(a.r.key||'').localeCompare(String(b.r.key||''),'en')||a.i-b.i).map(x=>x.r);}
@@ -192,7 +195,16 @@ const makeId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
 let lastBarcode='',receiptIds=[];
 let viewedSheetKey=null;
 let state={version:1,data:{raw:[],sku:[],loc:[]},scans:[],receipt:'',sources:{},pending:[],store:'',audit:[]},dirty=false;
-function audit(action,events=[],receipt='',note=''){state.audit??=[];state.audit.push({id:makeId(),at:new Date().toISOString(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,offsetMinutes:-new Date().getTimezoneOffset(),action,receipt,events:events.map(s=>({id:s.id||'',barcode:s.barcode||'',sku:s.sku||'',kind:s.kind||'barcode',qty:Engine.units(s),inputSource:s.inputSource||'scanner',at:s.at})),note});}
+let auditTimezone;
+function audit(action,events=[],receipt='',note=''){
+ const now=new Date();
+ auditTimezone??=Intl.DateTimeFormat().resolvedOptions().timeZone;
+ state.audit??=[];
+ const snapshot=events.map(s=>Object.freeze({id:s.id||'',barcode:s.barcode||'',sku:s.sku||'',kind:s.kind||'barcode',
+  qty:Engine.units(s),inputSource:s.inputSource||'scanner',at:s.at}));
+ state.audit.push(Object.freeze({id:makeId(),at:now.toISOString(),timezone:auditTimezone,offsetMinutes:-now.getTimezoneOffset(),
+  action,receipt,events:Object.freeze(snapshot),note}));
+}
 const noticeStrips=createNoticeStrips(document,$('beamNoticeStrip'));
 const actionable=/확인|필요|선택|오류|없|불가|경고|다시|verify|warning|cannot|not found|select|required|unavailable|try again/i;
 for(const [id,options] of Object.entries({
@@ -298,7 +310,8 @@ const activity=attachReturnsActivityPanel({element:$,getState:()=>state,getLangu
 });
 var browserRecovery;
 let workbenchReady=false;
-function changed(){dirty=true;setUI('saved','저장 필요',false,false);browserRecovery?.schedule();}
+let workMutation=0;
+function changed(){workMutation++;dirty=true;setUI('saved','저장 필요',false,false);browserRecovery?.schedule();}
 
 function reconcileView(data,receipt,scans){if(!renderReadCache)return Engine.reconcile(data,receipt,scans);let byScan=renderReadCache.get(data);if(!byScan){byScan=new WeakMap();renderReadCache.set(data,byScan);}let byReceipt=byScan.get(scans);if(!byReceipt){byReceipt=new Map();byScan.set(scans,byReceipt);}if(!byReceipt.has(receipt))byReceipt.set(receipt,Engine.reconcile(data,receipt,scans));return byReceipt.get(receipt);}
 function rawRows(receipt){return Engine.getIndex(state.data).rawByReceipt.get(receipt)||[];}
@@ -370,10 +383,10 @@ const replaceData=createReferenceDataApplier({
  $,getState:()=>state,getIndex,isEnglish:()=>language==='en',uiIndex,notice,showImportNotice,
  validateSession:Engine.validateSession,reconcileView,rawRows,audit,rememberLatest:key=>{lastBarcode=key;},lastKey,changed,draw,
 });
-function lastKey(ev){const rows=reconcileView(state.data,state.receipt,state.scans),matched=rows.filter(r=>!r.unregistered&&matchesReference(r,ev));return matched.length===1?matched[0].key:(ev.kind==='sku'?'M:':'X:')+Engine.eventCode(ev);}
+function lastKey(event){return inspectionEntryKey(state.data,state.receipt,event);}
 function assignReceipt(id,automatic=false,keepStoreFocus=false){if(isB2C())return selectCustomerOrder(id);if(state.receiptLocked&&id!==state.receipt){notice('검수 대상 고정을 먼저 해제해 주세요.','warning');return false;}if(!workAllowsReceipt(id))return workContextWarning();if(returnReadOnly(id))return switchOrderTab(id);let pending=(state.pending||[]).filter(e=>!e.holdForStore);const held=(state.pending||[]).filter(e=>e.holdForStore);const moving=[];if(moving.length){/* Explicit target selection re-evaluates this batch without changing its scanned content. */const prior=state.receipt;audit('ASN 연결 수정',moving,prior,'변경 ASN: '+id);state.scans=state.scans.filter(e=>!moving.includes(e));pending=[...pending,...moving.map(({receipt,...e})=>e)];}/* An explicit ASN choice accepts pending scans for reconciliation, including outside-ASN items. */state.currentBatch??=makeId();audit(automatic?'ASN 자동 연결':'ASN 수동 연결',pending,id);state.receipt=id;state.assignment=automatic?'자동 연결':'수동 연결';state.autoPaused=false;for(const scan of pending)state.scans.push({...scan,receipt:id,scanOutcome:entryOutcome(state.data,id,state.scans,scan),batch:scan.batch||state.currentBatch});lastBarcode=pending.at(-1)?lastKey(pending.at(-1)):'';state.pending=held;stageOutsideScans();changed();draw();if($('message').dataset.reason==='asn-selection')notice('');if(!keepStoreFocus)focusBeamInput('barcode');return true;}
 function autoAssign(keepStoreFocus=false){if(state.receiptLocked||state.receipt||state.autoPaused)return false;const ids=getCandidates();return ids.length===1?assignReceipt(ids[0],true,keepStoreFocus):false;}
-function releaseBatch(){if(returnReadOnly())return;if(state.receiptLocked){notice('검수 대상 고정을 먼저 해제해 주세요.','warning');return;}const events=state.scans.filter(e=>e.receipt===state.receipt&&e.batch&&e.batch===state.currentBatch&&!e.allocationConfirmed);if(!state.receipt)return;if(!uiConfirm('현재 묶음 '+events.reduce((n,e)=>n+Engine.units(e),0)+'개를 보류로 돌리고 ASN을 수정할까요? 이전 묶음은 유지됩니다.'))return;const old=state.receipt;audit('ASN 연결 수정',events,old,'현재 묶음을 보류로 이동');state.scans=state.scans.filter(e=>!events.includes(e));state.pending??=[];state.pending.push(...events.map(({receipt,...e})=>e));state.receipt='';state.assignment='수정 중';state.autoPaused=true;lastBarcode='';changed();draw();$('receipt').focus();};
+async function releaseBatch(){if(returnReadOnly())return;if(state.receiptLocked){notice('검수 대상 고정을 먼저 해제해 주세요.','warning');return;}const events=state.scans.filter(e=>e.receipt===state.receipt&&e.batch&&e.batch===state.currentBatch&&!e.allocationConfirmed);if(!state.receipt)return;const before=workMutation;if(!await uiConfirm('현재 묶음 '+events.reduce((n,e)=>n+Engine.units(e),0)+'개를 보류로 돌리고 ASN을 수정할까요? 이전 묶음은 유지됩니다.')||before!==workMutation||returnReadOnly())return;const old=state.receipt;audit('ASN 연결 수정',events,old,'현재 묶음을 보류로 이동');state.scans=state.scans.filter(e=>!events.includes(e));state.pending??=[];state.pending.push(...events.map(({receipt,...e})=>e));state.receipt='';state.assignment='수정 중';state.autoPaused=true;lastBarcode='';changed();draw();$('receipt').focus();};
 function drawTargetLock(){
  const locked=!!state.receiptLocked&&!!state.receipt,button=$('newreceipt');
  button.hidden=!locked&&!(state.receipt&&state.assignment==='자동 연결'&&!state.store?.trim()&&!state.storeSelection);button.disabled=!state.receipt;button.setAttribute('aria-pressed',String(locked));
@@ -435,9 +448,9 @@ const returnsScan = createReturnsScanCommands({
   },
  },
 });
-$('scanform').onsubmit=e=>{e.preventDefault();const barcode=$('barcode').value.trim();if(!barcode)return;if(isInnerBoxCommand(barcode)||returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'})){$('barcode').value='';focusBeamInput('barcode');}};
+$('scanform').onsubmit=e=>{e.preventDefault();if(confirmationOpen(document))return;const barcode=$('barcode').value.trim();if(!barcode)return;if(isInnerBoxCommand(barcode)||returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'})){$('barcode').value='';focusBeamInput('barcode');}};
 $('undo').onclick=()=>undoSheetEvent();
-$('reset').onclick=()=>{if(returnReadOnly())return;if(uiConfirm(`ASN ${state.receipt}의 스캔 기록만 초기화할까요? 저장된 작업파일은 바뀌지 않습니다.`)){if(!returnsScan.reset())return;setUI('feedback','이 ASN의 스캔 기록을 초기화했습니다.',false,true);focusBeamInput('barcode');}};
+$('reset').onclick=async()=>{if(returnReadOnly())return;const before=workMutation,original=state;if(await uiConfirm(`ASN ${state.receipt}의 스캔 기록만 초기화할까요? 저장된 작업파일은 바뀌지 않습니다.`)&&before===workMutation&&original===state&&!returnReadOnly()){if(!returnsScan.reset())return;setUI('feedback','이 ASN의 스캔 기록을 초기화했습니다.',false,true);focusBeamInput('barcode');}};
 $('filter').onchange=draw;$('results').ontoggle=draw;
 function download(name,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 const date=()=>new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
@@ -452,23 +465,24 @@ $('save').onclick=async()=>{
  }catch(error){
   if(error?.code!=='WORK_SIZE_LIMIT'){notice(error.message,'error');return;}
   const prompt=language==='en'?'The complete backup exceeds 50 MB. Save inspection records only? Reference data, customer names and source labels will not be included. To restore, load the same original reference files and mappings first. Legacy confirmation text becomes unverified hash commitments. Scans at the end of saving are included.':'전체 작업파일이 50MB를 넘습니다. 검수 기록만 저장할까요? 기준자료·고객명·출처는 제외합니다. 복원하려면 동일한 원본 기준자료와 열 연결을 먼저 불러와야 합니다. 이전 확정 원문은 확정 권한 없는 참고 해시로 보관하며, 저장 완료 시점의 스캔까지 포함합니다.';
-  if(!uiConfirm(prompt))return;
+  if(!await uiConfirm(prompt))return;
   try{const prepared=await WorkDelta.prepareSave();prepared.assertCurrent();download('반품검수-기록전용-원본필요-'+date()+'.json',prepared.text,'application/json');setUI('saved',language==='en'?'Records download requested':'기록 다운로드 요청됨',false,false);notice(language==='en'?'Verify the work-only backup download. Keep the matching original reference files separately.':'기록 전용 파일 다운로드를 확인하세요. 일치하는 원본 기준자료를 별도로 보관해야 합니다.');}catch(e){notice(e.message,'error');}
  }
 };
 $('restore').onclick=()=>$('backup').click();
 $('backup').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
- const before=state;
+ const before=state,revision=workMutation;
  try{
   if(f.size>50e6)throw Error('작업파일은 50MB 이하만 열 수 있습니다.');const parsed=JSON.parse(await f.text());let next;
   if(parsed?.format==='logistics-work-delta'){
    const prepared=await WorkDelta.prepareRestore(parsed);
-   if(!uiConfirm(language==='en'?'Reference data and customer lookup data match. Restore these inspection records and replace the current work? Current source data stays in place. Hash commitments do not grant inspection confirmation.':'기준자료와 고객명 조회 자료가 일치합니다. 현재 검수 기록을 이 파일로 바꿔 복원할까요? 현재 기준자료는 유지되며 참고 해시는 검수 확정 권한이 없습니다.'))return;
+   if(!await uiConfirm(language==='en'?'Reference data and customer lookup data match. Restore these inspection records and replace the current work? Current source data stays in place. Hash commitments do not grant inspection confirmation.':'기준자료와 고객명 조회 자료가 일치합니다. 현재 검수 기록을 이 파일로 바꿔 복원할까요? 현재 기준자료는 유지되며 참고 해시는 검수 확정 권한이 없습니다.'))return;
    next=WorkDelta.finalizeRestore(prepared);
   }else{
-   next=Engine.validateSession(parsed);if(next.workSheets!==undefined)WorkDelta.validateWorkSheets(next);if(dirty&&!uiConfirm('현재 작업을 불러온 작업파일로 바꿀까요? 저장하지 않은 변경은 사라집니다.'))return;
+   next=Engine.validateSession(parsed);if(next.workSheets!==undefined)WorkDelta.validateWorkSheets(next);if(dirty&&!await uiConfirm('현재 작업을 불러온 작업파일로 바꿀까요? 저장하지 않은 변경은 사라집니다.'))return;
   }
+  if(state!==before||revision!==workMutation)return;
   PhoneOrderUI.clear();state=normalizedActiveWork({...next,pending:next.pending||[],store:next.store||'',sources:next.sources||{},audit:next.audit||[]});lastBarcode='';dirty=false;draw();if(state.data.raw.length)$('dataPanel').open=false;setUI('saved','작업파일 불러옴',false,false);notice('작업파일을 불러왔습니다.');
  }catch(err){notice(err.message,'error');}finally{e.target.value='';}
  if(state!==before){
@@ -498,7 +512,7 @@ const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingL
  $,document,getState:()=>state,getLocationRules:raw=>exampleWorkbook?.getLocationRules(raw)??MappingUI.locationRules(),
  getIndex:Engine.getIndex,masterInfo:Engine.masterInfo,isEnglish:()=>language==='en',tr,esc,
 });
-const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',openLabels:printing.openLabels,
+const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,askToConfirm,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',openLabels:printing.openLabels,
  openReport:printing.openReport,openDispatch:printing.openDispatch,delivery:completionDelivery.cartons,
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,organizationCartonProfile:MappingUI.organizationCartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
  showHome:()=>beamShowHome(),notice:showImportNotice,
@@ -510,11 +524,11 @@ attachMobileCamera({
  field:$('barcode'),l:beamL,unlockAudio:scanAudio.unlock,focusFrame:()=>true,
  scope:()=>navigation.isInspection()&&!dataImportBusy&&$('fileMenuPanel').hidden&&state.receipt
   ?JSON.stringify([viewedSheetKey,state.currentBatch,state.receipt]):null,
- submit:barcode=>returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'}),
+ submit:barcode=>!confirmationOpen(document)&&returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'}),
 });
 
 exampleWorkbook=attachExampleWorkbook({
- $,getState:()=>state,isDirty:()=>dirty,isImportBusy:()=>dataImportBusy,isEnglish:()=>language==='en',
+ $,getState:()=>state,getWorkMutation:()=>workMutation,isDirty:()=>dirty,isImportBusy:()=>dataImportBusy,isEnglish:()=>language==='en',
  uiConfirm,beamL,download,MappingUI,MappingCore,Engine,readWorkbook,readSpreadsheet,prepareReferencePhones,
  normalizedActiveWork,prepareCartonReferences,cartonWorkspace,
  commit(next,phones){

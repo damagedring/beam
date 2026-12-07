@@ -15,7 +15,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | UX-05a | In B2C Returns, an original order ID or original outbound waybill in the first field finds selectable ASN candidates, never opens inspection automatically. The local combined workbook can supply an unambiguous original-order sheet and optional customer columns by recognized headings, without adding profile mappings. Candidate evidence requires an exact customer name or full phone plus a matching SKU or barcode, with contradictory contacts excluded; a waybill explicitly present in Return ASN can match directly. Inferred lookup data stays in the current session. |
 | UX-06 | Enter advances from search through selection to inspection one step at a time, with held keys and IME composition leaving that sequence intact. |
 | UX-07 | Arrow keys, Tab and Escape follow the active view while editable controls and native scroll areas retain their usual behavior. Settings presents one pane divided by section separators, and the scan sound preference is available there. |
-| UX-08 | The active inspection accepts a scanner burst once even after focus moves, while ordinary typing and input in editors or dialogs stay with their controls. Inspection consoles keep the scan input, scan and undo on a bottom dock with reserved scroll space. Animated entry and saved-work reopening keep the same viewport anchor. Outbound shows a 1EA / FULL switch immediately left of the scan field and reuses the Returns undo icon. Opening the camera positions the inline viewfinder near the top once. Recent inputs start collapsed and open if a case quantity needs entry. Unreadable or symbol-only unrecognized input briefly marks the field without shifting the page. Off-plan product codes and inner-carton scan commands retain their existing treatment. |
+| UX-08 | The active inspection accepts a scanner burst once even after focus moves, while ordinary typing and input in editors or dialogs stay with their controls. Inspection-changing confirmations ignore plain Space and Enter, including an embedded scan space and the scanner suffix. Focus starts on Cancel. Pointer, assistive activation, or Tab then Ctrl+Enter can activate the chosen action. Inspection consoles keep the scan input, scan and undo on a bottom dock with reserved scroll space. Animated entry and saved-work reopening keep the same viewport anchor. Outbound shows a 1EA / FULL switch immediately left of the scan field and reuses the Returns undo icon. Opening the camera positions the inline viewfinder near the top once. Recent inputs start collapsed and open if a case quantity needs entry. Unreadable or symbol-only unrecognized input briefly marks the field without shifting the page. Off-plan product codes and inner-carton scan commands retain their existing treatment. |
 
 ## Inspection records and recovery
 
@@ -23,13 +23,71 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | --- | --- |
 | UX-09 | The first excess scan stays on the selected order even if another order has room. Earlier scans keep their accepted verdicts; a nonblocking notice asks workers to separate all counted units of the SKU. If the same scan opens a possible-mix notice, use that one top bar and keep the separation instruction in its review dialog. |
 | UX-10 | Unknown input has its own verdict and leaves expected-quantity coverage unchanged. A Returns or Outbound row with a blank piece barcode uses a unique SKU-to-barcode mapping from the connected product catalog; explicit codes are kept and case barcodes are not inferred. A separate Brand value supplies the badge; when it is blank, a matching unambiguous catalog SKU/barcode may supply it instead. |
-| UX-11 | Progress reflects the active scope, and extra units of one SKU leave another SKU’s shortage unchanged. Outbound highlights only the excess segment of the existing quantity readout in red. Its top warning lists unresolved excess by SKU for the selected carton and updates on undo instead of timing out. FULL accepts a uniquely matched product barcode or SKU in the selected carton using its verified case plan or the unambiguous SKU catalog pack size, even on a planned Each line. Unresolved or outer-carton IDs do not count. The carton information capsule shows the latest FULL quantity and inner-box counts when there is a count or open group. If a recognized product has no verified case size, Recent inputs asks for the quantity before counting it. The quantity of a recorded FULL scan is editable in Recent inputs while the inspection is open; changing it updates totals without changing the scan's timestamp, other scan quantities, or future defaults. In Each mode, the exact scan values `[` and `]` open and close a numbered inner box. Only a closed group with a recorded item counts as one box, plus one box for each recorded FULL scan; loose Each scans do not add boxes. |
+| UX-11 | Historical family for carton inspection. For a specific acceptance check, use [UX-51 to UX-59](#outbound-carton-contracts). |
 | UX-12 | Reassignment offers only eligible orders, and reassignment and undo update totals while preserving the identity and order of surviving entries. |
 | UX-13 | The B2B Returns workspace shows only work and order tabs for the active store. Other stores remain available through search. The store information button opens the current store’s expected ASN receipts without changing the active order or scans. Receipts can be paged by horizontal swipe or with arrow controls. In a selected Returns folder, the receipt reel moves stable paper faces and wraps without changing receipt content mid-turn. An edge receipt entering on a step travels forward from behind the reel in either direction; adjacent store folders retain their printed previews. Switching tabs preserves scan records. A return waybill with one unambiguous match opens inspection directly on Enter; multiple matches and store search retain the selection flow. |
 | UX-14 | Accepted, excess and unknown scans have their respective sounds, and scans still record when audio is unavailable. Mobile camera scanning runs inline in the active inspection, defaults to the rear camera, and offers a front/rear switch in the camera window. It uses the same scan sounds and only shows the confirmation crosshair and “Scan recorded” after an input is recorded. A stationary barcode does not repeatedly count. |
 | UX-15 | Returns resumes local work by its saved ASN baseline, including without the old RAW. Latest quantities apply to the same verified ASN; a conflicting order or merchandise identity is not reassigned. Explicit work-only files and legacy local drafts retain exact-reference checks. A newer local draft takes precedence over a stale tab’s write. |
 | UX-16 | Returns restores valid drafts and compatible saved work and keeps the active session usable if browser storage fails. |
 | UX-17 | Outbound and Inventory keep separate work when switching workflows within a tab, and completed carton inspections can be reopened after reconnecting the exact same workbook and interpretation for the active local run. Outbound search no longer shows an unfinished-work list. Opening the matching order and carton after connecting picking data restores a compatible browser checkpoint. When a refreshed export has the same unambiguous order and carton, its new planned quantities appear while recorded scan counts, identifiers, timestamps and grouping remain. |
+
+## Outbound carton contracts
+
+Use the individual IDs in review and check evidence; UX-11 and UX-40 are retained as index entries for older work.
+
+### UX-51 Scope coverage
+
+Progress reflects the active inspection scope. Surplus units do not offset another SKU’s shortage.
+
+Evidence: [quantity reconciliation](../tests/reconcile.test.mjs) and [carton scope and progress](../tests/carton-label.test.mjs).
+
+### UX-52 Excess quantity segment
+
+Only the excess segment in the existing Outbound quantity readout receives red warning treatment.
+
+Evidence: [excess readout](../tests/browser/outbound-excess-badge.flow.spec.mjs).
+
+### UX-53 Persistent excess notice
+
+The Outbound top notice lists unresolved excess by SKU for the selected carton, updates on undo, and does not time out while that excess remains.
+
+Evidence: [excess notice](../tests/browser/outbound-excess-badge.flow.spec.mjs).
+
+### UX-54 FULL product admission
+
+For a uniquely matched product barcode, SKU, or mapped case barcode in the selected carton, FULL uses the verified case plan or unambiguous catalog pack size, including on a planned Each line. Unresolved and outer-carton IDs do not count.
+
+Evidence: [case identity and catalog packs](../tests/carton-label.test.mjs) and [built case scans](../tests/browser/examples.flow.spec.mjs).
+
+### UX-55 Unresolved pack quantity
+
+When the product is recognized but no case quantity is verified, Recent Input asks for the quantity before the FULL scan counts.
+
+Evidence: [case-size admission](../tests/carton-label.test.mjs) and [case exercises](../tests/browser/examples.flow.spec.mjs).
+
+### UX-56 FULL readout
+
+Last Scanned shows the recorded FULL quantity. The carton information capsule shows the latest FULL quantity and inner-box counts when there is a count or an open group.
+
+Evidence: [recorded FULL amount](../tests/browser/case-units.flow.spec.mjs) and [carton and box counts](../tests/browser/examples.flow.spec.mjs).
+
+### UX-57 FULL quantity correction
+
+While inspection is open, Recent Input can edit a recorded FULL quantity and update totals. The scan timestamp, other scan quantities, and defaults for future scans stay unchanged.
+
+Evidence: [event correction and replay](../tests/carton-label.test.mjs) and [Recent Input correction](../tests/browser/case-units.flow.spec.mjs).
+
+### UX-58 Inner-box commands
+
+In Each mode, only the exact scan values `[` and `]` open and close a numbered inner box.
+
+Evidence: [inner-box grouping](../tests/carton-label.test.mjs) and [built scan inputs](../tests/browser/examples.flow.spec.mjs).
+
+### UX-59 Inner-box totals
+
+Each closed group with at least one recorded item and each recorded FULL scan count once toward the box total. Loose Each scans and empty groups do not add a box.
+
+Evidence: [inner-box counts and replay](../tests/carton-label.test.mjs) and [built case and Each exercises](../tests/browser/examples.flow.spec.mjs).
 
 ## Workflow and presentation
 
@@ -51,7 +109,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | UX-35 | Outbound defaults to Single order; linked assignments appear together in DAS without merging inspection scopes. |
 | UX-36 | Outbound defaults to showing eligible mapped picking locations without changing Returns settings. |
 | UX-37 | Returns links a unique exact original waybill without conflicting evidence, or one order with matching phone and customer name that covers each returned item and quantity. Two qualifying baskets or an unresolved competing order stay reviewable. Linked partial returns show returned EA out of shipped EA on the receipt and inspection. An explicit unlink stays in effect with the loaded data. |
-| UX-40 | Outbound shows recorded FULL units in the carton information and Last Scanned. When a uniquely identified product has no verified case size, the operator can enter the quantity for that scan. A correction in Recent inputs changes that recorded FULL event and recalculates progress. Other events keep their quantities and timestamps. |
+| UX-40 | Historical family for FULL readouts and quantity correction. Use [UX-56](#ux-56-full-readout), [UX-57](#ux-57-full-quantity-correction) and [UX-55](#ux-55-unresolved-pack-quantity) for specific acceptance checks. |
 | UX-38 | The separate landing page opens directly on a viewport-height stage and moves through fictional field records with native scrolling and opens the existing workspace without loading, importing, or recording inspection data. |
 | UX-39 | The Returns report preview and copied text separate consecutive entries with one line break, without blank spacer lines. |
 | UX-41 | B2C Returns defaults to ASN lookup and also offers local Intake log. A unique return waybill opens an intake; only expected product barcodes count, at one EA per scan. Map the optional Intake item type column on Return ASN and/or SKU Master with PRODUCT / PACKAGING or 상품 / 포장재. Explicit ASN types take priority; blanks use the unambiguous SKU master. Unknown classifications require review; packaging never counts. Reaching expected product units saves the intake and prompts for the next waybill. Scan history is searchable by waybill or ASN and shows device timestamps to the second. Records are local for 30 days and do not update WMS or an existing inspection. |
@@ -157,7 +215,7 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 - The Results panel has one rounded outer shell shared by the list and the fixed action footer; neither section paints its own rounded frame.
 - Returns keeps ASN navigation in the order controls and keyboard path rather than flanking Last Scanned with buttons. The Location tile has its own width budget so the zone code stays readable beside the product.
 
-- The Results header uses the shared chevron for disclosure and filtering and the same letter-spacing ratio as the inspection party heading.
+- The Results header groups its helper beside the title and keeps the disclosure and filter marks on the trailing side. Compact layouts omit the redundant helper. Results quantities/status, inspection counts and scan guidance use the shared decision-text floor (13 CSS px); barcode entry typography does not change.
 
 - **Common inspection Results:** ASN Returns, blind Returns, Outbound cartons and Inventory put the live scope count at the start of the fixed Results footer. Comparison workflows share the All/Differences/Matches control; changing it affects display only and resets pagination, never the underlying totals or export. Blind Returns shows actual units only and keeps its grade sheets. B2C Intake keeps its waybill-first input and common Results disclosure. On mobile the same scan dock stays above the keyboard without moving the page or introducing a Last Scanned card into the intake log. Location guidance uses the same card treatment when enabled but never invents an identifier.
 

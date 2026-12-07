@@ -61,7 +61,7 @@
  }
  @media(forced-colors:active){.inspection-sheet-tabs .return-scope-progress{outline:1px solid Highlight;outline-offset:-1px}}
  #returnSheetRail #orderTabs{padding-block:4px}
- .sheet-progress-percent{font:700 12px/1.2 var(--font-terminal);white-space:nowrap}
+ .sheet-progress-percent{font:700 var(--inspection-decision-size)/1.2 var(--font-terminal);white-space:nowrap}
  .sheet-progress-percent:empty{display:none}
  .sheet-progress-warning{display:inline-flex;flex:none;inline-size:1em;block-size:1em;visibility:hidden;color:var(--scope-warning-icon);align-self:center}
  .sheet-progress-warning svg{inline-size:100%;block-size:100%;fill:currentColor}
@@ -126,10 +126,15 @@
  .scope-info-glyph{display:inline-block;flex:none;width:17px;height:17px}
  #activeOrderInfo .scope-info-glyph{margin-inline-start:2px}
  #cartonWorkspace[data-mode=inventory] #outboundScopeInfo,#outboundScopePopover[hidden]{display:none}
- #outboundScopeInfo.scope-info-hit{position:static;display:inline-grid;place-items:center;min-inline-size:18px;padding:0;border:0;border-radius:0;background:none;color:inherit;box-shadow:none}
+ #outboundScopeInfo.scope-info-hit{position:static;flex:none;align-self:stretch}
+ #cartonScopeCapsule:has(>.scope-info-hit:not([hidden])){padding-inline-end:3px}
+ #cartonWorkspace[data-mode=outbound] #cartonCurrent{overflow-wrap:anywhere}
+ @media(max-width:760px){
+  #cartonWorkspace[data-mode=outbound] #cartonScopeCapsule{
+   padding-block:0;gap:6px;min-block-size:var(--touch-target-size);
+  }
+ }
  #cartonWorkspace[data-mode=outbound] #cartonScopeCapsule{cursor:pointer}
- #outboundScopeInfo::before{content:none}
- #outboundScopeInfo::after{content:none}
  #cartonScopeCapsule:has(#outboundScopeInfo[aria-expanded=true]),#activeOrderInfo[aria-expanded=true]{filter:brightness(.95)}
  html[data-theme=dark] :is(#cartonScopeCapsule:has(#outboundScopeInfo[aria-expanded=true]),#activeOrderInfo[aria-expanded=true]){filter:brightness(1.16)}
  #cartonScopeCapsule:has(#outboundScopeInfo:focus-visible),#activeOrderInfo:focus-visible{box-shadow:inset 0 0 0 2px var(--beam-focus)}

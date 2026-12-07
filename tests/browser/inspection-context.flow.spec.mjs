@@ -133,6 +133,12 @@ test.describe('tap the full scope capsule',()=>{
  });
  test('Outbound taps the carton label without accidentally opening order details',async({beam:page})=>{
   await loadCartons(page,'Outbound');await chooseOutboundCarton(page,'OUT-1','BOX-1');
+  const info=page.locator('#outboundScopeInfo');
+  await expect(info).toHaveCSS('background-image','none');
+  await expect(info).toHaveCSS('backdrop-filter','none');
+  const {width,height}=await info.boundingBox();
+  expect(width).toBeGreaterThanOrEqual(44);
+  expect(height).toBeGreaterThanOrEqual(44);
   await page.locator('#cartonCurrent').tap();
   const pane=page.locator('#outboundScopePopover');
   await expect(pane).toHaveAttribute('data-preview','false');

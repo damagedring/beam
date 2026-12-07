@@ -101,7 +101,10 @@ export function renderCartonHistory({$,l,make,events,renderActivity,outbound,edi
    if(event.unit!=='case'||!editable)continue;
    const cell=rows[i]?.querySelector('.sheet-qty');
    if(!cell)continue;
-   const button=make('button',l('수정','Edit'),{type:'button',className:'case-edit',ariaLabel:l('박스당 수량 수정','Edit units per case')+' · '+event.sku});
+   const editLabel=l('박스당 수량 수정','Edit units per case');
+   const button=make('button',null,{type:'button',className:'case-edit inspection-inline-icon',title:editLabel,ariaLabel:editLabel+' · '+event.sku});
+   button.innerHTML='<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-edit"/></svg>';
+   cell.classList.add('case-editable');
    button.onclick=()=>onCaseEdit(cell,event);
    cell.append(button);
   }

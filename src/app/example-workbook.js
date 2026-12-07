@@ -7,7 +7,7 @@ const loadExampleAssets = () => import('../features/examples/cry-later-assets.js
 const exampleWorkbookBytes = base64 => Uint8Array.from(atob(base64), character => character.charCodeAt(0));
 
 export function attachExampleWorkbook({
-  $, getState, isDirty, isImportBusy, isEnglish, uiConfirm, beamL, download,
+  $, getState, getWorkMutation, isDirty, isImportBusy, isEnglish, uiConfirm, beamL, download,
   MappingUI, MappingCore, Engine, readWorkbook, readSpreadsheet, prepareReferencePhones,
   normalizedActiveWork, prepareCartonReferences, cartonWorkspace, commit,
 }) {
@@ -32,9 +32,10 @@ export function attachExampleWorkbook({
   }
 
   $('demo').onclick = async () => {
-    const button = $('demo'), dialog = $('helpDialog'), original = getState();
+    const button = $('demo'), dialog = $('helpDialog'), original = getState(), revision = getWorkMutation();
     if (button.disabled || isImportBusy() || MappingUI.isBusy()) return;
-    if (isDirty() && !uiConfirm(beamL('예제 데이터로 현재 작업을 바꿀까요? 실제 작업은 먼저 저장해 주세요.', 'Replace the current work with example data? Save any real work first.'))) return;
+    if (isDirty() && !await uiConfirm(beamL('예제 데이터로 현재 작업을 바꿀까요? 실제 작업은 먼저 저장해 주세요.', 'Replace the current work with example data? Save any real work first.'))) return;
+    if (!dialog.open || getState() !== original || getWorkMutation() !== revision || isImportBusy() || MappingUI.isBusy()) return;
     let cancelled = false, prepared, workbookSource;
     const cancel = () => { cancelled = true; workbookSource?.dispose(); };
     dialog.addEventListener('close', cancel, { once: true });
@@ -67,7 +68,7 @@ export function attachExampleWorkbook({
       button.disabled = false;
       if (cancelled || !dialog.open) $('demoStatus').hidden = true;
     }
-    if (!prepared || cancelled || !dialog.open || getState() !== original || isImportBusy() || MappingUI.isBusy()) return;
+    if (!prepared || cancelled || !dialog.open || getState() !== original || getWorkMutation() !== revision || isImportBusy() || MappingUI.isBusy()) return;
     const { next, phones, locationRules, cartons } = prepared;
     cartonWorkspace.applyCombined(cartons);
     if (locationRules) locationRulesByRows.set(next.data.raw, locationRules);

@@ -97,3 +97,25 @@
  .inspection-recent-ledger :is(.primary-code,.secondary-code,.sheet-time span,.sheet-time small){display:block}
  .inspection-recent-ledger .sheet-name .product-name-inline{overflow-wrap:anywhere}
 }}
+
+/* The capsule or row owns material and status; secondary glyphs do not create a glass layer. */
+@media screen{
+  html[data-theme] .inspection-inline-icon{
+   display:inline-grid;place-items:center;vertical-align:middle;
+   min-inline-size:30px;min-block-size:30px;padding:0;
+   background:transparent;border:0;box-shadow:none;
+   -webkit-backdrop-filter:none;backdrop-filter:none;color:inherit;
+  }
+  .inspection-inline-icon :is(.beam-ui-icon,.scope-info-glyph){inline-size:18px;block-size:18px}
+  .inspection-inline-icon::before,.inspection-inline-icon::after{content:none}
+  html[data-theme] .inspection-inline-icon:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+  #cartonHistory .case-editable .case-edit{margin-inline-start:2px}
+  @media(pointer:fine){
+   .inspection-inline-icon.case-edit:hover:not(:disabled) svg{transform:scale(1.12)}
+  }
+  @media(max-width:760px),(pointer:coarse){
+   html[data-theme] :is(.scope-info-hit,.case-edit).inspection-inline-icon{
+    min-inline-size:var(--touch-target-size);min-block-size:var(--touch-target-size);
+   }
+  }
+ }

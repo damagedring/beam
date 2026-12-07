@@ -19,9 +19,7 @@
 
 
 @media screen{
- .last-scanned-codes{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:5px;overflow-wrap:anywhere}
  #lastScannedContext:empty{display:none}
- @media(max-width:700px){.last-scanned-codes{font-size:10px;gap:3px 12px}}
 }
 @media screen{.quest-item[data-phase="progress"] .quest-symbol,.quest-item[data-phase="progress"] .quest-count small{color:var(--shortage-ink)}.quest-item[data-phase="progress"] .quest-meter>span{background:var(--lemon-edge)}[data-theme="dark"] .quest-item[data-phase="progress"] .quest-symbol,[data-theme="dark"] .quest-item[data-phase="progress"] .quest-count small{color:var(--shortage-ink)}}
 
@@ -34,7 +32,6 @@
  .header-target-detail p{margin:0;font-size:11px;line-height:1.45;overflow-wrap:anywhere}.header-target-detail p:empty{display:none}
  .header-target-detail:has(#candidates:empty):has(#meta:empty):has(#assignment:empty){display:none}
  .header-target-detail .target-actions{display:none}
- .last-scanned-product-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 16px;min-width:0}
  @media(max-width:640px){
   header .header-store{max-width:none;flex:auto}
   header .header-target-detail{grid-column:1 / -1;grid-row:3;max-width:none;font-size:10px;margin-top:-4px}
@@ -76,7 +73,7 @@
 /* v1.10 integrated additions. The underlying v0.93 visual system stays intact. */
 /* Keep the v0.93 Korean UI face; differentiate operational data below. */
 .sheet-name,.quest-product,#lastScannedName,#confirmationText,#meta,.discrepancy-product>span{font-family:var(--font-reading)!important}
-.sheet-code,.sheet-qty,.sheet-time,.num,#lastScannedProgress,#normalTypes,#asnProgressCount,.quest-count,.last-scanned-codes{font-variant-numeric:tabular-nums;letter-spacing:0}
+.sheet-code,.sheet-qty,.sheet-time,.num,#lastScannedProgress,#normalTypes,#asnProgressCount,.quest-count{font-variant-numeric:tabular-nums;letter-spacing:0}
 #overviewStatus #asnBatchCount,#orderWorkspaceHint:empty{display:none!important}
 @media screen{
  /* The existing selection field becomes the selected sheet; siblings use the same field shell. */
@@ -221,8 +218,6 @@ header .header-availability #availabilityNote{position:absolute;width:1px;height
 .search-mode{display:flex;gap:0}.search-mode button{min-height:44px;padding:6px 10px}.search-mode button[aria-pressed="true"]{background:var(--ink);color:var(--surface-panel)}.warehouse-brand{font-size:12px;font-weight:700}.raw-import-mode{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}#customerSearchField[hidden],#storeSearchField[hidden]{display:none!important}#customerQuery{width:100%;min-width:0;min-height:40px}@media(max-width:600px){.search-mode{flex:0 0 auto}.search-mode button{font-size:12px}#customerSearchField{min-width:0;flex:1 1 200px}}
 
 /* v110-picking-card: reference hierarchy, exact Zone and Loc; no new data inference. */
-.last-scanned-item-layout{display:flex;align-items:flex-start;flex-wrap:wrap;gap:12px;min-width:0}
-.last-scanned-item-copy{flex:1 1 180px;min-width:0}
 /* Session-only phone candidate lookup: minimal hierarchy, no automatic selection. */
 .phone-order-lookup{margin:0 0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:5px;background:var(--surface-panel);min-width:0}
 .phone-order-lookup>summary{min-height:36px}.phone-order-lookup[open]>summary{margin-bottom:8px}.phone-order-lookup[hidden]{display:none}

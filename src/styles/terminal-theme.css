@@ -174,7 +174,7 @@
  #orderWorkspace .order-sheet-select{display:flex;align-items:center;gap:3px}
  #orderWorkspace .order-sheet-select .order-key{overflow-wrap:anywhere;min-width:0}
  #confirmHint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- #confirmDifferenceDialog>p{font-size:13px;line-height:1.6;color:var(--muted)}
+ :is(#confirmDifferenceDialog,#beamActionConfirmation)>p{font-size:13px;line-height:1.6;color:var(--muted)}
  #confirmDifferenceDialog .confirm-difference-actions{display:flex;justify-content:flex-end;margin-top:16px}
  @media(max-width:760px){
   #workTopbar{flex-wrap:wrap;padding:6px 8px;gap:5px}

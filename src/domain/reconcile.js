@@ -112,6 +112,14 @@ function scanAggregate(data,receipt,scans,ix=getIndex(data),template=receiptTemp
  return agg;
 }
 
+// Use the same receipt identity lookup as scan classification, without
+// materializing display rows or recomputing the quantity projection.
+function inspectionEntryKey(data,receipt,event){
+ const {byBarcode,bySku}=receiptTemplate(getIndex(data),receipt);
+ const candidates=directCandidates(byBarcode,bySku,event);
+ return candidates.length===1?candidates[0].key:(event.kind==='sku'?'M:':'X:')+eventCode(event);
+}
+
 function inspectEntry(data,receipt,scans,event){
  const ix=getIndex(data),template=receiptTemplate(ix,receipt),possible=directCandidates(template.byBarcode,template.bySku,event);
  if(possible.length!==1)return {row:null,actual:0,ambiguous:possible.length>1};
@@ -202,4 +210,4 @@ function inspectionOverages(data,receipt,scans){
 function storeMatches(r,query){const normalize=x=>String(x||'').toLowerCase().replace(/\s+/g,'');const hay=normalize([r.seller,r.company,r.address].filter(Boolean).join(' '));return String(query||'').trim().split(/\s+/).filter(Boolean).every(token=>hay.includes(normalize(token)));}
 
 
-export { key, units, eventCode, matches, getIndex, invalidate, masterInfo, reconcile, asnProgress, storeMatches, inspectEntry, entryOutcome, candidateReceipts, readScanIndex, excessEntrySet, inspectionOverages, inspectionPrintScans };
+export { key, units, eventCode, matches, getIndex, invalidate, masterInfo, reconcile, asnProgress, storeMatches, inspectionEntryKey, inspectEntry, entryOutcome, candidateReceipts, readScanIndex, excessEntrySet, inspectionOverages, inspectionPrintScans };

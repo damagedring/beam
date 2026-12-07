@@ -14,12 +14,12 @@
   --results-control:color-mix(in srgb,var(--results-ink) 9%,transparent);
  }
  html[data-theme] .inspection-results-workspace .inspection-ledger-deck:has(>.inspection-results-card){
-  --inspection-glass-fill:var(--results-glass);--ledger-panel-radius:24px;--ledger-heading-start:var(--inspection-heading-inset);
+  --inspection-glass-fill:var(--results-glass);--ledger-panel-radius:var(--beam-radius-panel);--ledger-heading-start:var(--inspection-heading-inset);
   --ledger-heading-fill:transparent;--ledger-control-fill:var(--results-control);
   gap:calc(var(--inspection-u) * 3);
  }
  .inspection-results-card{
-  min-inline-size:0;background:var(--results-glass);color:var(--results-ink);border-radius:24px;
+  min-inline-size:0;background:var(--results-glass);color:var(--results-ink);border-radius:var(--beam-radius-panel);
   overflow:hidden;box-shadow:0 22px 46px -25px var(--console-cast);
  }
  html[data-theme] .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{
@@ -52,14 +52,20 @@
  .inspection-results-body[open]>summary>.inspection-results-chevron{transform:rotate(180deg)}
  .inspection-results-title{font:720 clamp(25px,3vw,37px)/1 var(--font-ui);letter-spacing:var(--inspection-display-tracking);white-space:nowrap}
  .inspection-results-body:not(#results)>summary{padding-inline-end:calc(var(--inspection-heading-inset) + 24px)}
- .inspection-results-body>summary small{font:550 11px/1.3 var(--font-ui);color:var(--results-muted)}
+ .inspection-results-heading{
+  display:inline-flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;
+  gap:var(--inspection-u) var(--inspection-controls-gap);min-inline-size:0;
+ }
+ .inspection-results-heading>small{font:550 var(--inspection-decision-size)/1.3 var(--font-ui);color:var(--results-muted)}
  .inspection-results-scroll{
   min-inline-size:0;max-block-size:clamp(176px,45dvh,430px);overflow:auto;border-radius:0;
   overscroll-behavior-block:contain;scrollbar-width:thin;scrollbar-color:var(--results-rule) transparent;
  }
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-results-card #results .inspection-results-scroll,
  html[data-theme] #cartonInspection .inspection-results-card .inspection-results-scroll{max-block-size:clamp(176px,45dvh,430px)}
- .inspection-results-card .comparison-ledger :is(.num,.sheet-qty,.carton-row-status,.status-cell){font-family:var(--font-ui);font-variant-numeric:tabular-nums}
+ .inspection-results-card .comparison-ledger :is(.num,.sheet-qty,.carton-row-status,.status-cell){
+  font-family:var(--font-ui);font-size:var(--inspection-decision-size);font-variant-numeric:tabular-nums;
+ }
  .inspection-results-card .comparison-ledger :is(th,td){border-color:var(--results-rule)}
  .inspection-results-card .comparison-ledger tbody td{background:var(--ledger-comparison-status-fill,transparent)}
  .inspection-results-actions{
@@ -73,7 +79,7 @@
  .inspection-results-actions:has(#currentAsnActions[hidden]){display:none}
  .inspection-results-actions .inspection-results-progress{
   flex:1 1 8ch;min-inline-size:0;text-align:start;word-break:keep-all;overflow-wrap:break-word;
-  color:var(--results-ink);font:680 .8125rem/1.3 var(--font-ui);font-variant-numeric:tabular-nums;
+  color:var(--results-ink);font:680 var(--inspection-decision-size)/1.3 var(--font-ui);font-variant-numeric:tabular-nums;
  }
  .inspection-results-actions .inspection-results-progress strong{font:inherit}
  .inspection-results-actions button:not([hidden]){min-block-size:var(--touch-target-size);border-radius:var(--beam-radius-pill)}
@@ -289,7 +295,6 @@
   position:absolute;inset-inline-end:8px;inset-block-start:50%;transform:translateY(-50%);
   inline-size:16px;block-size:16px;color:var(--results-ink);pointer-events:none;
  }
- @media(max-width:360px){.inspection-results-filtered>summary small{flex-basis:100%}}
  .inspection-results-workspace .inspection-results-card .comparison-ledger :is(th,td){vertical-align:middle}
  @media(min-width:761px){
   .inspection-console{--results-disclosure-gap:var(--inspection-controls-gap)}

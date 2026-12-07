@@ -36,7 +36,7 @@ html[data-theme] body .beam-scan-entry .beam-camera-toggle:focus-visible{outline
 .beam-camera-window:has(.beam-camera-close:not([hidden])) .beam-camera-flip{inset-inline-end:54px}
 @layer beam-console {
  html[data-theme] body .beam-scan-entry .beam-camera-toggle{background:none!important;box-shadow:none!important;backdrop-filter:none!important}
- html[data-theme] body :is(#physicalActive,#physicalReturns) .beam-scan-entry .beam-camera-toggle{color:var(--scan-hint)!important}
+ html[data-theme] body .beam-scan-entry .beam-camera-toggle{color:var(--scan-hint,#c3c3c3)!important}
  .beam-scan-entry .beam-camera-toggle::before,.beam-scan-entry .beam-camera-toggle::after{content:none!important}
 }
 

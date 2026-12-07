@@ -48,7 +48,7 @@
 <button type="button" id="returnOriginalUnlink" hidden data-ko="연결 해제" data-en="Unlink">연결 해제</button>
 <div id="phoneOrderResults" aria-live="polite"></div>
 </dialog>
-<dialog id="beamDiscardRecoveryDialog" aria-labelledby="beamDiscardRecoveryTitle" aria-describedby="beamDiscardRecoveryDescription">
+<dialog id="beamDiscardRecoveryDialog" data-beam-confirmation aria-labelledby="beamDiscardRecoveryTitle" aria-describedby="beamDiscardRecoveryDescription">
 <div class="dialog-heading">
 <h2 id="beamDiscardRecoveryTitle" data-ko="복구본을 폐기할까요?" data-en="Discard this recovery copy?">복구본을 폐기할까요?</h2>
 </div>
@@ -58,7 +58,7 @@
 <button type="submit" value="discard" data-ko="복구본 폐기" data-en="Discard recovery">복구본 폐기</button>
 </form>
 </dialog>
-<dialog id="confirmDifferenceDialog" aria-labelledby="confirmDifferenceTitle">
+<dialog id="confirmDifferenceDialog" data-beam-confirmation aria-labelledby="confirmDifferenceTitle">
 <div class="dialog-heading">
 <h2 id="confirmDifferenceTitle">수량 또는 SKU 차이를 확인하고 검수를 완료할까요?</h2>
 </div>
@@ -163,9 +163,11 @@
    <div class="physical-last-context">
    <section id="physicalLast" class="last-scanned scan-folder" data-scan-empty aria-live="polite" aria-atomic="true">
    <p class="last-scanned-empty" data-ko="아직 스캔한 상품이 없어요." data-en="No items scanned yet.">아직 스캔한 상품이 없어요.</p>
-    <div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span><span id="physicalLastBrand" class="scan-brand-badge" hidden></span></div>
-    <div class="scan-product-identity"><strong id="physicalLastProduct"></strong></div>
-    <div class="last-scanned-codes" id="physicalLastCode"><span id="physicalLastSku" class="scan-folder-sku"></span><span id="physicalLastBarcode" class="scan-folder-barcode"></span><span id="physicalLastGrade"></span></div>
+    <span class="last-scanned-label" lang="en">Last Scanned</span>
+    <div class="scan-product-identity">
+     <div class="scan-product-meta" id="physicalLastCode"><span id="physicalLastBrand" class="scan-brand-badge" hidden></span><span id="physicalLastSku" class="scan-folder-sku"></span><span id="physicalLastBarcode" class="scan-folder-barcode"></span><span id="physicalLastGrade"></span></div>
+     <strong id="physicalLastProduct"></strong>
+    </div>
     <div class="physical-last-quantity"><strong id="physicalLastQuantity"></strong><span id="physicalLastCountScope"></span></div>
    </section>
     <aside id="physicalPutaway" hidden><section id="physicalLastPicking" class="last-scanned-picking" data-ko-label="피킹 위치 안내" data-en-label="Picking location guidance" aria-label="피킹 위치 안내"></section></aside>
@@ -184,7 +186,7 @@
    </details>
   <section class="inspection-glass-ledger inspection-results-card" aria-label="Results">
   <details id="physicalReview" class="inspection-ledger-panel inspection-results-body" open>
-   <summary><span class="inspection-results-title" lang="en">Results</span><small data-ko="기록한 제품" data-en="Counted products">기록한 제품</small><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
+   <summary><span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small data-ko="기록한 제품" data-en="Counted products">기록한 제품</small></span><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
    <div id="physicalRows" class="inspection-results-scroll" tabindex="0" role="region" data-ko-label="기록한 제품" data-en-label="Counted products" aria-label="기록한 제품"></div>
   </details>
   <footer class="inspection-results-actions">

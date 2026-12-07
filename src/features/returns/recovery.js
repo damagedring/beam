@@ -1,4 +1,5 @@
 import { defaultInspectionWorkspace } from '../../platform/inspection-completion-record.js';
+import { utf8ByteLength } from "./work-size.js";
 
 const checkpointFields=['scans','pending','archivedScans','archivedPending','confirmations','confirmationCommitments'];
 
@@ -122,17 +123,23 @@ export function createBrowserRecovery(api){
    const live=await api.store.read(active.key);
    if(current!==active||version!==started||!still(active.context))return false;
    if(live?.revision!==draft.revision){current=null;await load(active.context);return false;}
-   if(!api.confirmRestore())return false;
+   if(!await api.confirmRestore()||stopped||current!==active||version!==started||!still(active.context))return false;
+   const accepted=await api.store.read(active.key);
+   if(stopped||current!==active||version!==started||!still(active.context))return false;
+   if(accepted?.revision!==draft.revision){current=null;await load(active.context);return false;}
    (active.key===scoped?.key?scoped.finishRestore:api.finishRestore)(plan);
    active.draft=null;savedVersion=version;tell('restored');return true;
   }catch(error){if(still(active.context))tell('restore-error',draft);return false;}
   finally{acting=false;if(rerun){rerun=false;void flush();}}
  }
  async function replace(){
-  const active=current;
-  if(inflight||acting||!active?.draft||!still(active.context)||!api.hasWork()||!api.confirmReplace())return false;
+  const active=current,started=version;
+  if(inflight||acting||!active?.draft||!still(active.context)||!api.hasWork())return false;
   acting=true;
-  try{await save(active,true);return !active.draft;}
+  try{
+   if(!await api.confirmReplace()||stopped||current!==active||version!==started||!still(active.context))return false;
+   await save(active,true);return !active.draft;
+  }
   catch(error){if(still(active.context))tell('restore-error',validity(active.draft)?active.draft:null);return false;}
   finally{acting=false;if(rerun){rerun=false;void flush();}}
  }
@@ -240,7 +247,7 @@ function withScopedRows(data,rows,work,byReceipt){
 export const localReturnsRecoveryKey = 'v2:returns';
 
 export function createReturnsRecoveryScope({
- workspaceId=defaultInspectionWorkspace,state,prepareSave,validateEnvelope,validateSession,index,finish,
+ workspaceId=defaultInspectionWorkspace,state,preparePayload,validateEnvelope,validateSession,index,finish,
 }){
  const acceptsLegacy=workspaceId===defaultInspectionWorkspace;
  const key=acceptsLegacy?localReturnsRecoveryKey:JSON.stringify(['returns-recovery',workspaceId]);
@@ -249,13 +256,14 @@ export function createReturnsRecoveryScope({
   acceptsLegacy,
   accepts:storedKey=>storedKey===key||acceptsLegacy&&typeof storedKey==='string'&&storedKey.startsWith('v1:'),
   hasReference:()=>!!state().data.raw.length,
-  async prepare(){
-   const source=state(),prepared=await prepareSave({compact:true}),envelope=JSON.parse(prepared.text);
-   prepared.assertCurrent();
-   const rows=minimizedRows(source.data.raw,envelope.work,index?.(source.data));
-   const text=JSON.stringify({format:'beam-return-recovery',version:2,workspaceId,source:'asn-baseline',envelope,rows});
-   if(text.length>50e6)throw Error('Return recovery exceeds local limit');
-   return {text,assertCurrent:prepared.assertCurrent};
+  prepare(){
+   return preparePayload(envelope=>{
+    const source=state();
+    const rows=minimizedRows(source.data.raw,envelope.work,index?.(source.data));
+    const text=JSON.stringify({format:'beam-return-recovery',version:2,workspaceId,source:'asn-baseline',envelope,rows});
+    if(text.length>50e6||utf8ByteLength(text)>50e6)throw Error('Return recovery exceeds local limit');
+    return text;
+   },{compact:true});
   },
   prepareRestore(snapshot){
    const legacy=acceptsLegacy&&snapshot?.version===1;

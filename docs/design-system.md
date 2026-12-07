@@ -8,6 +8,7 @@ Beam uses shared tokens for color, typography and controls. Workflow views choos
 | Touch dimensions and circular control geometry | `styles/tokens/controls.css`, `styles/control-geometry.css` |
 | Navigation, inspector hierarchy and overview regions | `styles/header-navigation.css`, `styles/inspection-rail.css`, `styles/inspection-layout.css` |
 | Inspector material, readout, Results and scan dock | `components/inspection-console/`: `material.css` and `ledger.css` own surface and row material, `last-scan.css` owns the readout, `results.css` owns the Results card and actions, `mobile-density.css` owns compact layout and `scan-dock.css` owns the anchored input. |
+| Active workspace baseline for shared controls and historical overrides | `styles/workspace-foundation.css`; the file retains its established cascade and is not removable legacy code. |
 | Dialog glass and reduced-effects behavior | `styles/frosted-surfaces.css`, `styles/glass.css` |
 | Receipt stock, expanded paper dialog and scrolling | `styles/receipt-paper.css`, `components/folder-reel/expanded-paper.css` |
 | Returns receipt and quantity views | `features/returns/folder-preview.css`, `receipts.css` and `quantities.css` |
@@ -25,3 +26,26 @@ Geist leads Latin display text, and bundled Pretendard supplies Hangul. Scan inp
 Keep the existing workflow placement. The shared console uses a 4 px spacing unit, with the same inner rail for ledger titles, product names, and Results actions. On desktop, render decision text (product names, counts and status) at 13 px or larger at the default text scale; identifiers and timestamps can be secondary. Keep the dock, ledger switching and 44 px action targets independent of the grid. Blind counts still show only actual quantities, and carton and location inspections retain their own scopes.
 
 The desktop scan column keeps its natural row heights when the Results list opens, grows, or collapses. The readout and recent-input panel use the same available column and its inner rail; an active location card keeps its own track. The narrow layout retains its earlier scan dock, ledger tabs, row density and scope dimensions. On desktop, maintain a clear separation between the Returns store/waybill group and Last Scanned.
+`styles/layers.css` fixes layer order. The build reads the physical groups in `tools/source-assets.mjs`. The workspace foundation stays first in that workspace group; preserve its layer names while moving only rules with a verified owner and cascade. Important declarations use reverse layer order. The stylesheet extraction added physical lines for component ownership and measurable dock reservation. The maintenance check retains the independent limits for important declarations, literal hex tokens, width breakpoints, plus informative, type-aware size reporting. Use `node tools/inspect-layout.mjs` for inventory and verify computed styles on the built app in both themes, forced colors and reduced effects.
+
+## Token contract for inspection changes
+
+| Role | Canonical value or owner | When to use it |
+| --- | --- | --- |
+| Decision text | `--inspection-decision-size` · at least 13 CSS px | Live quantities, deltas, comparison status, alert counts and scan guidance. Product identifiers and timestamp metadata are distinct roles and may stay compact. |
+| Scan typography | `--font-inspection` for the placeholder; leave the workflow’s existing entry font | The scan dock owns placeholder font and ink, regardless of an inspection workflow's barcode instructions. |
+| Control shape and size | `--beam-radius-pill`, `--touch-target-size`, `--beam-radius-panel` | Capsule controls, standard hit areas, and the outer Results shell. Do not use a decorative radius to replace print stock or receipt geometry. |
+| Control accent | `--beam-control-accent` and `--beam-control-accent-ink` | Reuse the exact accent pair. Neutral action, high-contrast, and frosted overrides are separate cascade roles, not duplicates of this pair. |
+| Scan stacking | `--beam-stack-scan-dock` | Keep the fixed control above content and below native modal dialogs. |
+
+Last Scanned groups the brand, SKU and barcode directly above the product name in the same identity block. The card label and quantity band remain distinct. Row and scope glyph actions use a quiet hit area without their own glass; the parent paints scope or row status. Preserve visible focus and the mobile hit area independently of the glyph.
+
+The Results title and its helper form one reading group. Collapse and filter remain separate controls. Compact screens omit the redundant helper so the controls and real results keep their space.
+
+### Token migration
+
+The 0.15a starting inventory counted 65 literal `font-size:10px`, 111 at `11px`, and 110 at `12px`; these counts do not tell which elements are used for a decision. The stylesheet also has multiple declarations of the global action role, including theme-specific fallback and scoped cascade overrides. Migrate by rendered role, not by global replacement.
+
+1. Start with the shared console: compare Returns, Outbound, whole/specific Location and blind Returns in both themes. Protect the scan dock, labels and fixed actions. Check narrow reflow with long or localized content.
+2. Next audit action tokens by actual state (normal, disabled, selected, forced colors). Consolidate an override only when its replacement preserves the computed pair on all consuming screens. Keep the exact scope of intentionally different inputs.
+3. Then migrate reused spacing, corners, elevations and stacking in one component family at a time. Record before/after and retire superseded selectors when safe. A raw number is not a defect by itself, and print keeps its own dimensions.

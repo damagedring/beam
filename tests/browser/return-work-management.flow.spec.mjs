@@ -39,7 +39,7 @@ test('saved return work reads 0.14-style split sheets without applying them and 
       MappingCore,ReferenceFingerprint:{request:()=>fingerprint,domain:'test-reference-v1'},awaitReferenceFingerprint:async()=>fingerprint.root,
       checkedWorkJSONSize};
     const workDelta=createWorkDelta(args);
-    const recoveryScope=createReturnsRecoveryScope({state:()=>live,prepareSave:workDelta.prepareSave,validateEnvelope:workDelta.validateEnvelope,
+    const recoveryScope=createReturnsRecoveryScope({state:()=>live,preparePayload:workDelta.preparePayload,validateEnvelope:workDelta.validateEnvelope,
       validateSession:validateReturnsWorkSession,index:data=>getIndex(data).rawByReceipt,finish(){throw Error('Must not change active work');}});
     const reader=createReturnWorkReader({workDelta,recoveryScope});
     const file=value=>new File([typeof value==='string'?value:JSON.stringify(value)],'0.14 work.json');

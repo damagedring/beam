@@ -1,0 +1,58 @@
+import { expect } from '@playwright/test';
+import { chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
+
+async function font(locator, pseudo = null) {
+  return locator.evaluate((el, type) => {
+    const { fontSize, fontFamily, fontWeight } = getComputedStyle(el, type);
+    return { size: parseFloat(fontSize), family: fontFamily, weight: fontWeight, color: getComputedStyle(el, type).color };
+  }, pseudo);
+}
+
+for (const mode of ['returns', 'outbound']) {
+  test(mode + ' uses the shared decision text and pairs the Results title with its context', async ({ beam: page }, info) => {
+    const isReturn = mode === 'returns';
+    if (isReturn) await returnsInspection(page, { singleOrder: true });
+    else {
+      await loadCartons(page, 'Outbound');
+      await chooseOutboundCarton(page, 'OUT-1', 'BOX-1');
+    }
+    const section = page.locator(isReturn ? '#beamTerminal' : '#cartonInspection');
+    const scan = section.locator(isReturn ? '#barcode' : '#cartonScan');
+    const results = section.locator('.inspection-results-card');
+    const ledger = results.locator('tbody');
+    const code = isReturn ? '0012345678901' : await ledger.locator('tr .primary-code').first().textContent();
+    const expected = Number(await ledger.locator('tr:first-child td[data-comparison-label]').first().textContent());
+
+    const hint = { size: 13, family: expect.stringContaining('Geist'), weight: '500', color: 'rgb(188, 188, 188)' };
+    await expect.poll(() => font(scan, '::placeholder')).toEqual(hint);
+    for (let n = 0; n <= expected; n++) await enterScan(scan, code);
+
+    for (const [width, height] of [[1440, 900], [390, 844], [320, 760]]) {
+      await page.setViewportSize({ width, height });
+      if (width < 761) {
+        const tab = section.getByRole('button', { name: 'Results', exact: true });
+        if (await tab.getAttribute('aria-pressed') === 'false') await tab.click();
+      }
+      const header = results.locator('summary').first();
+      const grouping = header.locator('.inspection-results-heading');
+      const title = grouping.locator('.inspection-results-title');
+      const context = grouping.locator('small');
+      const chevron = header.locator('.inspection-results-chevron');
+      if (width > 760) {
+        const [a, b, c] = await Promise.all([title.boundingBox(), context.boundingBox(), chevron.boundingBox()]);
+        expect(b.x - a.x - a.width).toBeCloseTo(8, 0);
+        expect(Math.abs(a.y + a.height - b.y - b.height)).toBeLessThan(10);
+        expect(b.x + b.width).toBeLessThan(c.x);
+      } else await expect(context).toBeHidden();
+
+      await expect(results.locator('tr[data-results-delta=over]')).toHaveCount(1);
+      const over = results.locator('tr[data-results-delta=over]');
+      const readouts = [over.locator('td[data-comparison-label]').first(), over.locator('.results-delta'),
+        over.locator('td:last-child'), results.locator('.inspection-results-progress strong')];
+      for (const readout of readouts) expect((await font(readout)).size).toBeGreaterThanOrEqual(13);
+      expect(await font(scan, '::placeholder')).toEqual(hint);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await page.screenshot({ path: info.outputPath(mode + '-' + width + '.png'), animations: 'disabled' });
+    }
+  });
+}

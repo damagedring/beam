@@ -44,6 +44,10 @@ test('inline camera decodes a real Code 128 image on the current outbound carton
   await chooseOutboundCarton(page, 'OUT-1', 'BOX-1');
   const region = page.locator('#cartonInspection [data-scan-preview] .beam-camera'),scan = page.getByRole('button',{name:'카메라 스캔',exact:true});
   await expect(region.locator('video')).toBeHidden();
+  const hint=await scan.evaluate(el=>getComputedStyle(el).getPropertyValue('--scan-hint').trim());
+  const ink=await scan.evaluate(el=>getComputedStyle(el).color);
+  expect(hint).toBe('#bcbcbc');
+  expect(ink).toBe('rgb(188, 188, 188)');
   expect(await page.evaluate(() => window.cameraMock.calls)).toHaveLength(0);
   await scan.click();
   await expect(region.locator('video')).toBeVisible();

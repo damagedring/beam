@@ -14,7 +14,7 @@ export const markupFragments = Object.freeze([
 
 // The group order is the cascade order of the original stylesheets.
 export const workspaceStyles = Object.freeze([
-  'styles/legacy-workbench.css',
+  'styles/workspace-foundation.css',
   'styles/inspection-overview.css',
   'styles/order-settings.css',
   'styles/terminal-theme.css',

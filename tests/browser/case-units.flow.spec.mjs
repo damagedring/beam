@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { chooseOutboundCarton, enterScan, openCartons, test } from './beam-fixture.mjs';
 
-test('Outbound case scans use the verified quantity until an individual scan is corrected in Recent Input', async ({beam: page}) => {
+test('UX-56/57 Outbound shows FULL units and corrects one scan in Recent Input', async ({beam: page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.getByRole('button', {name: 'Settings'}).click();
   await page.locator('#helpLauncher').click();
@@ -47,7 +47,14 @@ test('Outbound case scans use the verified quantity until an individual scan is 
 
   await expect(page.locator('#cartonHistoryPanel')).toHaveAttribute('open','');
 
-  await history.getByRole('button', {name: /박스당 수량 수정/}).click();
+  const edit = history.getByRole('button', {name: /박스당 수량 수정/});
+  await expect(edit).toHaveCSS('background-image','none');
+  await expect(edit).toHaveCSS('backdrop-filter','none');
+  await expect(edit.locator('use')).toHaveAttribute('href','#beam-glyph-edit');
+  const {width:hitWidth,height:hitHeight}=await edit.boundingBox();
+  expect(hitWidth).toBeGreaterThanOrEqual(44);
+  expect(hitHeight).toBeGreaterThanOrEqual(44);
+  await edit.click();
   const units = history.getByRole('textbox', {name: /박스당 수량/});
   await expect(units).toHaveValue('10');
   await units.fill('0');

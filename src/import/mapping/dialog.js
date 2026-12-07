@@ -43,13 +43,16 @@ export function createMappingDialog({document,node,t,getProfileName,getNotify}) 
    let getValue;
    try{getValue=build(body);}
    catch(error){finish(null,error);return;}
-   confirm.onclick=()=>{
-    try{finish(getValue());}
+   confirm.onclick=async()=>{
+    if(confirm.disabled)return;
+    confirm.disabled=true;
+    try{finish(await getValue());}
     catch(error){
+     if(settled)return;
      errorMessage.textContent=error.message;
      const notify=getNotify();
      if(notify){errorMessage.classList.add('beam-notice-source');notify(error.message,'error',false);}
-    }
+    }finally{confirm.disabled=false;}
    };
    cancel.onclick=()=>finish(null,cancelled());
    dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null,cancelled());});

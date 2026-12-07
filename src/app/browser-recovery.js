@@ -62,7 +62,7 @@ const browserRecovery=createBrowserRecovery({
   return {reference:data,names:customerNames};
  },
  scoped:createReturnsRecoveryScope({
-  state:getState,workspaceId,prepareSave:WorkDelta.prepareSave,validateEnvelope:WorkDelta.validateEnvelope,
+  state:getState,workspaceId,preparePayload:WorkDelta.preparePayload,validateEnvelope:WorkDelta.validateEnvelope,
   validateSession,index,finish:next=>finishBrowserRecovery(next,false),
  }),
  reference:WorkDelta.recoveryReference,

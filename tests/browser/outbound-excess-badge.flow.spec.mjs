@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { chooseOutboundCarton, enterScan, openCartons, test } from './beam-fixture.mjs';
 
-test('UX-11 Outbound highlights excess in the existing quantity line', async ({ beam: page }) => {
+test('UX-52/53 Outbound highlights excess and retains its scoped notice', async ({ beam: page }) => {
   await page.setViewportSize({ width: 1152, height: 860 });
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('#helpLauncher').click();
