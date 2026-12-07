@@ -1,3 +1,4 @@
+import { recognizedColumns, planColumnRecognition } from './column-recognition.js';
 import { createMappingPreferences } from './profile-preferences.js';
 import { createMappingDialog } from './dialog.js';
 import { attachProfileShelf } from './profile-shelf.js';
@@ -201,8 +202,22 @@ export function createMappingUI({
     const fallback=!saved?staged.profiles[mode][sourceType==='file'?'paste':'file'][k]:null;
     const known=saved||fallback;
     let reconnect=null;
-    if(known){reconnect=MappingCore.reconnectRows(known,preview);if(reconnect.ok&&(k!=='raw'||known.returnChannelReviewed===true||Object.hasOwn(reconnect.mapping.columns,'returnChannel'))){profiles[k]=MappingCore.makeProfile(k,sheetName,preview,reconnect.mapping);return remember(k,sheetName,preview,reconnect.mapping);}}
+    const usable=mapping=>k!=='raw'||known?.returnChannelReviewed===true||Object.hasOwn(mapping.columns,'returnChannel');
+    const accept=mapping=>{
+     profiles[k]=MappingCore.makeProfile(k,sheetName,preview,mapping);
+     return remember(k,sheetName,preview,mapping);
+    };
+    if(known){
+     reconnect=MappingCore.reconnectRows(known,preview);
+     if(reconnect.ok&&usable(reconnect.mapping))return accept(reconnect.mapping);
+    }
     if(canonical)throw compatibility();
+    const {inferred,canApply}=planColumnRecognition(k,preview,known,MappingCore);
+    if(canApply&&(!known||sourceType==='file'&&autoProfile)){
+     return accept({headerRow:inferred.headerRow,columns:inferred.columns,
+      ...(k==='raw'?{returnChannelReviewed:true,returnChannelValues:known?.returnChannelValues}:{}),
+     });
+    }
     const mapping=await review('columns',()=>modal(role(k)+' · '+t('열 연결','Column mapping'),body=>{
      if(sheetName)body.append(node('p',sheetName));if(k==='raw'&&reconnect?.ok)body.append(node('p',profileDiagnostic('MAP-CHANNEL','저장한 열은 연결했어요. B2B/B2C 구분 열만 확인해 주세요.','Saved columns are mapped. Review only the B2B/B2C category column.')));if(reconnect&&!reconnect.ok)body.append(node('p','[MAP-COLUMNS] '+reconnect.reason,{className:'mapping-error'}));if(!known)body.append(node('p',profileDiagnostic('MAP-NO-COLUMNS','이 자료에 저장된 열 연결이 없어요. 제목 행과 사용할 열을 한 번 선택해 주세요.','This role has no saved columns. Select a header row and map the columns once.')));
      if(!preview.length)throw Error(t('미리볼 행이 없습니다.','No rows to preview.'));
@@ -215,15 +230,26 @@ export function createMappingUI({
      const matchInfo=node('p','',{className:'small'}),reveal=node('button',t('모든 열 보기','Show all columns'),{type:'button'});reveal.hidden=matchInfo.hidden=true;body.append(matchInfo,reveal);
      const fieldBox=node('div',undefined,{className:'mapping-fields'}),selects={},labels={};body.append(fieldBox);
      const desc=MappingCore.fields(k);for(const field of desc){const l=node('label',(en()?field.labelEn:field.label)+(field.required?' *':'')),s=node('select');s.setAttribute('aria-label',en()?field.labelEn:field.label);selects[field.id]=s;labels[field.id]=l;l.append(s);fieldBox.append(l);}
-     function populate(){const values=header.value===''?[]:preview[Number(header.value)];for(const s of Object.values(selects)){s.replaceChildren();option(s,'',t('연결 안 함','Not mapped'));values.forEach((v,c)=>{if(String(v??''))option(s,c,colLetter(c)+' · '+String(v));});s.disabled=header.value==='';}let matched=[];
-      if(known&&header.value!==''){const found=MappingCore.knownColumns(known,values).columns;for(const [id,i] of Object.entries(found)){if(selects[id]){selects[id].value=String(i);matched.push(id);}}}
+     function populate(){
+      const values=header.value===''?[]:preview[Number(header.value)];
+      for(const select of Object.values(selects)){
+       select.replaceChildren();option(select,'',t('연결 안 함','Not mapped'));
+       values.forEach((v,c)=>{if(String(v??''))option(select,c,colLetter(c)+' · '+String(v));});
+       select.disabled=header.value==='';
+      }
+      const saved=known?MappingCore.knownColumns(known,values).columns:{};
+      const found=recognizedColumns(k,values,known,saved);
+      for(const [id,i] of Object.entries(found))if(selects[id])selects[id].value=String(i);
+      const matched=Object.keys(found), missing=known?Object.keys(known.headerNames).filter(id=>!Object.hasOwn(found,id)):[];
       const onlyChannel=k==='raw'&&known&&known.returnChannelReviewed!==true&&!matched.includes('returnChannel');
-      const review=known&&matched.length>0;
-      for(const [id,label] of Object.entries(labels))label.hidden=!!(review&&((matched.includes(id)&&!(id==='returnChannel'&&onlyChannel))||(!Object.hasOwn(known.headerNames,id)&&!(id==='returnChannel'&&onlyChannel))));
-      const missing=known?Object.keys(known.headerNames).filter(id=>!matched.includes(id)):[];
-      // If no previously connected field is missing, focus the one-time category review.
-      reveal.hidden=!review;matchInfo.hidden=!review;
-      if(review){matchInfo.textContent=t('저장한 열 '+matched.length+'개는 그대로 연결했어요. '+(missing.length?'찾지 못한 '+missing.length+'개만 확인해 주세요.':'나머지 설정만 확인해 주세요.'),matched.length+' saved mappings reused. '+(missing.length?'Review only the '+missing.length+' unmatched fields.':'Review the remaining setting.'));}
+      const review=known&&Object.keys(saved).length>0;
+      for(const [id,label] of Object.entries(labels))label.hidden=!!(review&&
+       ((Object.hasOwn(saved,id)&&!(id==='returnChannel'&&onlyChannel))||(!Object.hasOwn(known.headerNames,id)&&!(id==='returnChannel'&&onlyChannel))));
+      reveal.hidden=!review;
+      matchInfo.hidden=!matched.length;
+      if(matched.length)matchInfo.textContent=t(
+       missing.length?'확실한 열 '+matched.length+'개는 채웠어요. 나머지 '+missing.length+'개만 확인해 주세요.':'확실한 열 '+matched.length+'개를 채웠어요. 빠진 항목만 확인해 주세요.',
+       missing.length?matched.length+' columns filled. Review the remaining '+missing.length+'.':matched.length+' columns filled. Review only the missing fields.');
      }
      reveal.onclick=()=>{for(const label of Object.values(labels))label.hidden=false;reveal.hidden=true;};
      let channelInputs=null;
@@ -232,7 +258,7 @@ export function createMappingUI({
       channelInputs={};fieldBox.append(help);for(const key of ['b2b','b2c']){const label=node('label',key.toUpperCase()+t(' 원본 값',' source value')),input=node('input',undefined,{type:'text',maxLength:returnChannelInputLimit,value:returnChannelFormText(known?.returnChannelValues?.[key],key.toUpperCase())});label.append(input);fieldBox.append(label);channelInputs[key]=input;}
       selects.returnChannel.onchange=()=>{for(const input of Object.values(channelInputs))input.disabled=selects.returnChannel.value==='';};
      }
-     header.onchange=()=>{populate();selects.returnChannel?.onchange?.();};const suggested=reconnect?.mapping?.headerRow??reconnect?.headerRow;if(Number.isInteger(suggested))header.value=String(suggested);header.onchange();if(k==='loc')body.append(node('p',t('위치 유형 열이 없으면 유형 미확인으로 가져옵니다. 피킹 위치로 추정하지 않습니다.','Without a location-type column, type stays unknown. Picking locations are not inferred.')));
+     header.onchange=()=>{populate();selects.returnChannel?.onchange?.();};const suggested=reconnect?.mapping?.headerRow??reconnect?.headerRow??inferred?.headerRow;if(Number.isInteger(suggested))header.value=String(suggested);header.onchange();if(k==='loc')body.append(node('p',t('위치 유형 열이 없으면 유형 미확인으로 가져옵니다. 피킹 위치로 추정하지 않습니다.','Without a location-type column, type stays unknown. Picking locations are not inferred.')));
      return ()=>{if(header.value==='')throw Error(t('헤더 행을 선택하세요.','Select the header row.'));const headerRow=Number(header.value),columns={};for(const [id,s] of Object.entries(selects))if(s.value!=='')columns[id]=Number(s.value);const valid=MappingCore.validateColumns(k,preview[headerRow],columns);
       const removed=known?Object.keys(known.headerNames).filter(id=>!Object.hasOwn(valid,id)):[];
       const protectsOriginal=autoProfile&&sourceType==='file'&&k==='raw'&&!!previous.file.raw;

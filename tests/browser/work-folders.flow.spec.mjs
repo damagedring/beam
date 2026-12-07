@@ -431,12 +431,7 @@ test('draft totals use the connected master and retain the operator-mapped Retur
   }));
   await page.getByRole('combobox',{name:'SKU Master'}).selectOption({label:'Product Catalog'});
   await mapConfirm(await mapWorkbook(page,'Fictional Annex',annexMapping)).click();
-  const master=page.getByRole('dialog',{name:'SKU Master · 열 연결'});
-  await master.getByRole('combobox',{name:'헤더 행'}).selectOption('0');
-  for(const [field,label] of [['상품 바코드','A · Product Barcode'],['상품 코드','B · SKU'],['상품명','C · Product Name']]){
-    await master.getByRole('combobox',{name:field,exact:true}).selectOption({label});
-  }
-  await mapConfirm(master).click();
+  // Recognized catalog headings are applied without a second mapping dialog.
   await expectImported(page);
   await page.locator('#beamHomeBack').click();
   const dlg=page.locator('#workFolderDialog'),button=name=>dlg.getByRole('button',{name,exact:true});
