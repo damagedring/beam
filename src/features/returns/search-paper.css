@@ -189,8 +189,8 @@
   }
 }
 @media screen and (forced-colors:none){
-  :root,html[data-theme="dark"]{
-    --beam-action:#D7FEFF;--beam-action-ink:#192D31;
+  :root,html[data-theme="light"],html[data-theme="dark"]{
+    --beam-action:var(--beam-control-accent);--beam-action-ink:var(--beam-control-accent-ink);
   }
   html[data-theme] body button.primary:not(:disabled),
   html[data-theme] #beamStart:not(:disabled),
@@ -214,7 +214,6 @@
   #receiptBarcodeTicket .beam-center-meta{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline}
 }
 @media screen and (forced-colors:none){
-  html[data-theme="light"],html[data-theme="dark"]{--beam-action:#D7FEFF;--beam-action-ink:#192D31}
   html[data-theme] #beamSearch .beam-receipt[data-center="true"] .beam-ticket-code-plate{background:#fff}
 }
 @layer beam-work-navigation {

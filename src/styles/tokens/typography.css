@@ -7,6 +7,7 @@
  --beam-display-compression:.76;--beam-editorial-tracking:-.038em;
  --font-ui:var(--font-display);--font-reading:var(--font-ui);
  --font-inspection:var(--font-display);
+ --inspection-decision-size:max(13px,.8125rem);
  --inspection-display-tracking:-.038em;--inspection-display-leading:1.15;
  --font-print:"Pretendard",var(--font-system);
  --font-mono-latin:"SFMono-Regular",Menlo,Consolas,"Liberation Mono";

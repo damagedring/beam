@@ -41,7 +41,7 @@
  html[data-theme] #cartonWorkspace[data-stage=inspection]>.carton-sheet-head #cartonCurrent{font-size:12px}
  .inspection-party-head .return-waybill-row .count-exceptions{gap:3px}
  html[data-theme] .inspection-party-head .return-waybill-row .count-exceptions .metric{
-  gap:3px;padding:3px 7px;font-size:10px;
+  gap:3px;padding:3px 7px;font-size:var(--inspection-decision-size);
  }
  .inspection-party-head .return-waybill-row .count-exceptions .metric span{font-size:inherit}
  /* The painted surface is shorter than the hit area; match the two rounded capsule heights. */
@@ -118,7 +118,6 @@
  html[data-theme] .inspection-ledger-deck .inspection-results-card .inspection-results-actions{
   height:auto;min-block-size:var(--touch-target-size);padding:4px 8px;gap:4px;background:var(--beam-paper);
  }
- .inspection-results-actions .inspection-results-progress{font-size:11px}
  html[data-theme] .inspection-results-actions :is(#currentAsnActions,.carton-sheet-tools,.inspection-sheet-actions){
   order:-1;margin:0;gap:3px;max-inline-size:min(100%,15rem);
  }
@@ -126,11 +125,11 @@
  html[data-theme] .inspection-ledger-deck .inspection-results-card .inspection-results-scroll{
   max-block-size:clamp(110px,calc(100dvh - 500px),350px);
  }
- .inspection-ledger-deck .inspection-results-body>summary small{display:none}
+ .inspection-ledger-deck .inspection-results-heading>small{display:none}
  .inspection-ledger-deck :is(.inspection-recent-ledger,.inspection-results-scroll){--ledger-cell-padding:0 2px}
  .inspection-ledger-deck .inspection-product-identity{gap:3px}
  .inspection-ledger-guide{
-  display:block;margin:0 8px;padding:2px 0 3px;text-align:end;color:var(--results-muted);font:550 10px/1.25 var(--font-ui);
+  display:block;margin:0 8px;padding:2px 0 3px;text-align:end;color:var(--results-muted);font:550 var(--inspection-decision-size)/1.25 var(--font-ui);
  }
  .inspection-ledger-deck .inspection-product-meta{gap:2px 3px}
  html[data-theme] .inspection-ledger-deck .product-name-inline{font:660 13px/1.18 var(--font-ui);overflow-wrap:anywhere}
@@ -165,7 +164,7 @@
  html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(4){grid-area:1/2}
  html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(5){grid-area:1/4;text-align:end}
  html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(6){
-  grid-area:2/2/3/5;text-align:end;font-size:10px;
+  grid-area:2/2/3/5;text-align:end;font-size:var(--inspection-decision-size);
  }
  html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:is(:nth-child(3),:nth-child(4),:nth-child(5))::before{display:none}
  .inspection-ledger-deck .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(4)::after{content:" /";color:var(--term-dim)}

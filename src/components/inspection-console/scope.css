@@ -61,7 +61,7 @@
  }
  @media(forced-colors:active){.inspection-sheet-tabs .return-scope-progress{outline:1px solid Highlight;outline-offset:-1px}}
  #returnSheetRail #orderTabs{padding-block:4px}
- .sheet-progress-percent{font:700 12px/1.2 var(--font-terminal);white-space:nowrap}
+ .sheet-progress-percent{font:700 var(--inspection-decision-size)/1.2 var(--font-terminal);white-space:nowrap}
  .sheet-progress-percent:empty{display:none}
  .sheet-progress-warning{display:inline-flex;flex:none;inline-size:1em;block-size:1em;visibility:hidden;color:var(--scope-warning-icon);align-self:center}
  .sheet-progress-warning svg{inline-size:100%;block-size:100%;fill:currentColor}

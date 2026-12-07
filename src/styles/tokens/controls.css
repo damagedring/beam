@@ -1,1 +1,11 @@
-:root { --touch-target-size: 44px; }
+/* Shared control dimensions and palette pairs; components own local exceptions. */
+:root {
+ --touch-target-size:44px;
+ --beam-radius-panel:24px;
+ --beam-stack-scan-dock:30;
+ --beam-control-accent:#D7FEFF;
+ --beam-control-accent-ink:#192D31;
+}
+@media screen and (forced-colors:none){
+ :root,html[data-theme="light"]{--beam-radius-pill:999px}
+}

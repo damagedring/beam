@@ -21,7 +21,9 @@ test('the scanner and ledger use independent material roles and shared status in
  const scanScope='html[data-theme] body :is(#sheetWorkspace #beamTerminal #scanform #barcode,#physicalActive #physicalScanForm #physicalScan)';
  const scanRules=new Map([...scan.matchAll(/^ ([^\n{]+)\{([^}]+)\}/gm)].map(([,selector,declarations])=>[selector,declarations]));
  assert.match(scanRules.get(scanScope)??'',/background:var\(--scan-well\)!important;color:var\(--scan-text\)/);
- assert.match(scanRules.get(scanScope+'::placeholder')??'',/color:var\(--scan-hint\)/);
+ const dock=(await sourceBytes('components/inspection-console/scan-dock.css')).toString();
+ assert.match(dock,/\.inspection-scan-dock \.beam-scan-entry>input::placeholder\{[^}]*var\(--inspection-decision-size\)/);
+ assert.match(dock,/\.inspection-scan-dock \.beam-scan-entry>input::placeholder\{color:var\(--scan-hint\)/);
  assert.match(scan,/td\.sheet-status\[data-cell-state=accepted\]\{[^}]*color:var\(--ledger-accepted,var\(--complete-ink\)\)/);
 });
 test('screen information colors are sourced from the shared palette, including the order popover',async()=>{

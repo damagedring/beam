@@ -28,7 +28,6 @@
  html[data-theme] body #sheetWorkspace #beamTerminal #scanform #barcode{
   font-size:16px!important;min-block-size:44px;line-height:1.25;
  }
- html[data-theme] body #sheetWorkspace #beamTerminal #scanform #barcode::placeholder{font-size:14px}
  html[data-theme] body #sheetWorkspace #beamTerminal #scanform :is(#scanbutton,#undo){
   min-height:44px!important;height:44px!important;padding-inline:8px!important;white-space:nowrap;
  }
@@ -105,7 +104,6 @@
  #beamTerminal #results table .comparison-status{
   min-inline-size:5.25em;text-align:center;vertical-align:middle;line-height:1.35;
  }
- #beamTerminal #results #rows .comparison-status{font:650 .75rem/1.35 var(--font-ui)}
 }
 @media screen and (forced-colors:none){
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench #results #rows .comparison-status[data-comparison-status=accepted]{

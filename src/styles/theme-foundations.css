@@ -4,12 +4,12 @@
   --beam-canvas:#FFFFFF;--beam-paper:#FFFFFF;--beam-stock:#F3F3F1;--beam-type:#181918;--beam-muted:#595851;--beam-rule:#D9D7D1;
   --beam-action:#191918;--beam-action-ink:#FFFFFF;--beam-signature:#D7FEFF;--beam-focus:#5B858C;
   --beam-terminal-fill:#F8FCFC;--beam-terminal-head:#F0F7F8;--beam-terminal-rule:#D9E4E7;
-  --beam-radius-paper:17px;--beam-radius-pill:999px;--beam-control-height:44px;--beam-receipt-width:206px;--beam-receipt-paper-height:310px;
+  --beam-radius-paper:17px;--beam-control-height:var(--touch-target-size);--beam-receipt-width:206px;--beam-receipt-paper-height:310px;
   --beam-reel-ms:440ms;--beam-view-ms:470ms;--beam-space-3:12px;--beam-space-4:16px;--beam-space-6:24px;
  }
  html[data-theme="dark"]{
   --beam-canvas:#161D20;--beam-paper:#1F292D;--beam-stock:#2F3A3E;--beam-type:#F6F7F6;--beam-muted:#BCC8C9;--beam-rule:#485A61;
-  --beam-action:#D7FEFF;--beam-action-ink:#192D31;--beam-focus:#D7FEFF;
+  --beam-action:var(--beam-control-accent);--beam-action-ink:var(--beam-control-accent-ink);--beam-focus:#D7FEFF;
   --beam-terminal-fill:#0F1A1C;--beam-terminal-head:#142427;--beam-terminal-rule:#293F44;
  }
  html[data-theme] #beamSearch{background:var(--beam-canvas)}

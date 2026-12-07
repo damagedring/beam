@@ -9,8 +9,7 @@
   background:var(--term-field)!important;color:var(--term-ink);border:1px solid var(--term-edge)!important;border-radius:0!important;
   padding-inline:27px 7px!important;font:560 13px/1.2 var(--font-terminal);min-height:44px;height:44px;caret-color:var(--term-focus)
  }
- html[data-theme] #sheetWorkspace #beamTerminal #scanform #barcode::placeholder{color:var(--term-dim);font:500 11px/1.2 var(--font-ui)}
- #beamTerminal #scanform .beam-scan-glyph{display:none}
+ html[data-theme] #beamTerminal #scanform .beam-scan-glyph{display:none}
  html[data-theme] #sheetWorkspace #beamTerminal #scanform :is(#scanbutton,#undo){width:100%;min-width:0;min-height:44px;height:44px;border-radius:var(--beam-radius-pill)!important;border:1px solid var(--term-edge)!important;background:var(--term-head)!important;color:var(--term-ink)!important;font:670 11px/1.15 var(--font-terminal)}
  #beamTerminal #scanform :is(#scanbutton,#undo):not(:disabled):hover{filter:brightness(.91)}
  #beamTerminal #scanform #undo svg{width:16px;height:16px}
