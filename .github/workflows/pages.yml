@@ -67,6 +67,14 @@ jobs:
           PLAYWRIGHT_HTML_OUTPUT_DIR: evidence/configured/report
           PLAYWRIGHT_HTML_OPEN: never
         timeout-minutes: 15
+      - name: Rebuild and verify the unconfigured artifact
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          mkdir -p evidence/default-rebuild
+          npm run build 2>&1 | tee evidence/default-rebuild/build.log
+          node --test --test-name-pattern='no runtime network submissions|packaged Beam release version' tests/release.test.mjs 2>&1 | tee evidence/default-rebuild/check.log
+        timeout-minutes: 5
       - name: Retain separate verification evidence
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -75,9 +83,6 @@ jobs:
           path: evidence/
           if-no-files-found: error
           retention-days: 7
-      - name: Build the unconfigured public artifact
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: npm run build
       - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:

@@ -108,8 +108,12 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits
   await expect(ledger).toHaveCSS('backdrop-filter','none');
   await expect(ledger).toHaveCSS('color',theme==='dark'?'rgb(245, 245, 245)':'rgb(23, 23, 23)');
   await expect(ledger.locator('th').first()).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  const [glassBox,ledgerBox]=await Promise.all([consolePane.boundingBox(),ledger.boundingBox()]);
-  expect(ledgerBox.y-(glassBox.y+glassBox.height)).toBeGreaterThanOrEqual(5);
+  const results=ledger.locator('.inspection-results-card');
+  await expect(glass).toBeVisible();
+  await expect(results).toBeVisible();
+  const [headBox,recentBox,resultsBox]=await Promise.all([consolePane.boundingBox(),glass.boundingBox(),results.boundingBox()]);
+  expect(recentBox.y).toBeGreaterThanOrEqual(headBox.y+headBox.height);
+  expect(resultsBox.x).toBeGreaterThanOrEqual(recentBox.x+recentBox.width);
   await expect(scan).toHaveCSS('background-image','none');
   expect(await contrast(scan)).toBeGreaterThanOrEqual(4.5);
   expect(await contrast(scan,'::placeholder')).toBeGreaterThanOrEqual(4.5);
