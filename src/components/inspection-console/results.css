@@ -1,6 +1,12 @@
 /* A Results surface owns the list viewport, not the workflow actions it contains. */
 @media screen {
- .inspection-console{--inspection-u:4px;--inspection-row-inset:calc(var(--inspection-u) * 4);--inspection-controls-gap:calc(var(--inspection-u) * 2);--inspection-heading-inset:calc(var(--inspection-row-inset) + var(--inspection-u))}
+ /* The panel edge stays put. Titles, product copy and actions share an inner rail. */
+ .inspection-console{
+  --inspection-u:4px;--inspection-row-inset:calc(var(--inspection-u) * 4);
+  --inspection-controls-gap:calc(var(--inspection-u) * 2);
+  --inspection-heading-inset:calc(var(--inspection-row-inset) + var(--inspection-u));
+  --inspection-decision-text:.8125rem;
+ }
  .inspection-results-workspace,.inspection-intake-results{
   --results-glass:color-mix(in srgb,var(--beam-paper) 72%,transparent);
   --results-ink:var(--beam-type);--results-muted:var(--beam-muted);
@@ -58,7 +64,7 @@
  .inspection-results-card .comparison-ledger tbody td{background:var(--ledger-comparison-status-fill,transparent)}
  .inspection-results-actions{
   display:flex;justify-content:flex-end;align-items:center;gap:var(--inspection-controls-gap);min-inline-size:0;
-  border-block-start:1px solid var(--results-rule);border-radius:0;padding:var(--inspection-controls-gap) var(--inspection-row-inset);
+  border-block-start:1px solid var(--results-rule);border-radius:0;padding:var(--inspection-controls-gap) var(--inspection-heading-inset);
  }
  .inspection-results-actions :is(#currentAsnActions,.carton-sheet-tools,.inspection-sheet-actions){
   flex:0 1 auto;flex-wrap:wrap;display:flex;justify-content:flex-end;gap:var(--inspection-controls-gap);
@@ -155,7 +161,7 @@
 }}
 @media screen{
  html[data-theme] .inspection-results-workspace .inspection-results-actions{
-  min-block-size:60px;padding:var(--inspection-controls-gap) var(--inspection-row-inset);
+  min-block-size:60px;padding:var(--inspection-controls-gap) var(--inspection-heading-inset);
  }
  html[data-theme] .inspection-results-actions :is(#currentAsnActions,.carton-sheet-tools,.inspection-sheet-actions) button:not([hidden]){
   min-height:var(--touch-target-size);border-radius:var(--beam-radius-pill);
@@ -214,8 +220,8 @@
  html[data-theme] #cartonInspection .inspection-results-card .inspection-results-scroll{
   margin-inline:var(--results-inset);width:auto;
  }
- html[data-theme] :is(#beamTerminal,#cartonInspection) .inspection-results-card .inspection-results-body>summary{
-  padding-inline:var(--inspection-heading-inset);
+ html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .inspection-results-card .inspection-results-body>summary{
+  padding-inline-start:var(--inspection-heading-inset);
  }
  .inspection-results-card .inspection-results-scroll>table{border-collapse:collapse}
  .inspection-results-card .comparison-ledger tr[data-results-delta]>td:last-child{border-block-end:1px solid var(--results-rule)}
@@ -235,8 +241,14 @@
  .inspection-results-actions #confirmInspection::before,.inspection-results-actions #confirmInspection::after{display:none}
  html[data-theme] #beamTerminal .inspection-reset-actions #reset{margin-inline-start:0}
  @media(max-width:760px){
+  .inspection-console{--results-scroll-gutter:calc(var(--inspection-u) * 2)}
   html[data-theme] #beamTerminal .inspection-results-card #results>.inspection-results-scroll,
-  html[data-theme] #cartonInspection .inspection-results-card .inspection-results-scroll{margin-inline:9px}
+  html[data-theme] #cartonInspection .inspection-results-card .inspection-results-scroll{margin-inline:var(--results-scroll-gutter)}
+  html[data-theme] .inspection-ledger-deck .comparison-ledger tbody tr:has(.inspection-product-identity)>td:nth-child(2){
+   padding-inline:var(--inspection-cell-inset);
+  }
+  html[data-theme] .inspection-results-scroll{--ledger-cell-padding:var(--inspection-u) var(--inspection-cell-inset)}
+  .inspection-results-body>.inspection-ledger-guide{margin-inline:var(--inspection-mobile-rail);}
   .inspection-results-card .comparison-ledger tbody tr{min-height:0}
  }
 }
@@ -253,7 +265,7 @@
  html[data-theme] #physicalActive .physical-workbench>details>summary{padding-inline:var(--inspection-heading-inset)}
  .inspection-results-filtered{--results-filter-width:104px;--ledger-heading-end:calc(var(--inspection-heading-inset) + 24px)}
  .inspection-results-filtered[open]{
-  --results-disclosure-edge:calc(var(--results-filter-width) + var(--inspection-heading-inset) + 10px);
+  --results-disclosure-edge:calc(var(--results-filter-width) + var(--inspection-heading-inset) + var(--inspection-controls-gap));
   --ledger-heading-end:calc(var(--results-disclosure-edge) + 24px);
  }
  html[data-theme] .inspection-results-card .inspection-results-filtered>summary{
@@ -279,6 +291,13 @@
  }
  @media(max-width:360px){.inspection-results-filtered>summary small{flex-basis:100%}}
  .inspection-results-workspace .inspection-results-card .comparison-ledger :is(th,td){vertical-align:middle}
+ html[data-theme] .inspection-ledger-deck .inspection-product-identity .product-name-inline{
+  font:660 var(--inspection-decision-text)/1.25 var(--font-ui);overflow-wrap:anywhere;
+ }
+ html[data-theme] body .inspection-ledger-deck :is(td.sheet-qty,td.sheet-status,td.status-cell,td.carton-row-status,.comparison-status,.physical-row>strong),
+ html[data-theme] .inspection-results-workspace .inspection-results-actions :is(.inspection-results-progress,button:not([hidden])){
+  font-size:var(--inspection-decision-text);
+ }
  .inspection-results-workspace .inspection-results-card .comparison-ledger :is(th,td):nth-child(n+3):nth-child(-n+5){
   text-align:end;font-variant-numeric:tabular-nums;
  }
