@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { createOrganizationDocsTransport, googleDocsMime } from './organization-docs-transport.mjs';
 import { historyBytes, historyStream, isDriveId, maxHistoryRows, profileBytes, readOrganizationHistory,
   sameOrganizationEvent, streamBinding } from '../src/platform/organization-history.js';
 
@@ -40,7 +41,8 @@ export async function readBoundedText(response, limit, expected, signal) {
   }
 }
 
-export function createOrganizationDriveProvider({request = globalThis.fetch, conditionalReplace, createReserved, protectedHistory = false} = {}) {
+export function createOrganizationDriveProvider({request = globalThis.fetch, conditionalReplace, createReserved, protectedHistory = false, getDocsWriterToken, docsWriterAccount, authorizeDocsPublication} = {}) {
+  const docs = createOrganizationDocsTransport({request,getWriterToken:getDocsWriterToken,fail,readBoundedText});
   async function get(token, path, params, signal) {
     signal?.throwIfAborted();
     const response = await request(api + path + '?' + new URLSearchParams(params), {
@@ -67,13 +69,16 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
       ? data.driveId === undefined && Array.isArray(data.owners) && data.owners.length === 1 &&
         data.owners[0]?.permissionId === target.ownerId
       : data.driveId === target.driveId;
-    if (data.id !== target.fileId || !rightStorage || data.parents?.length !== 1 ||
-        data.parents[0] !== target.folderId || data.trashed !== false || data.mimeType !== 'application/json') {
+    const native = target.format === 'google-docs';
+    if (data.id !== target.fileId || !rightStorage || !Array.isArray(data.parents) || data.parents.length !== 1 ||
+        data.parents[0] !== target.folderId || data.trashed !== false ||
+        data.mimeType !== (native ? googleDocsMime : 'application/json')) {
       throw fail(403, 'denied');
     }
-    if (typeof data.version !== 'string' || !/^\d+$/.test(data.version) || !isDriveId(data.headRevisionId) ||
-        typeof data.size !== 'string' || !/^\d+$/.test(data.size)) throw fail(422, 'malformed');
-    return data;
+    if (typeof data.version !== 'string' || !/^\d+$/.test(data.version) ||
+        !native && (!isDriveId(data.headRevisionId) || typeof data.size !== 'string' ||
+          !/^\d+$/.test(data.size))) throw fail(422, 'malformed');
+    return native ? {...data, headRevisionId: data.version} : data;
   }
 
   async function readFile(token, target, limit, signal, verify) {
@@ -118,14 +123,26 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     }
   }
 
+  async function readDocsStream(token, target, signal, verify) {
+    const before = await metadata(token, target, signal);
+    verify(before);
+    const doc = await docs.read(token, target, signal);
+    const current = await metadata(token, target, signal);
+    verify(current);
+    if (current.version !== before.version) throw fail(409, 'changed');
+    return {text: doc.text, doc, current};
+  }
+
   async function stream(token, assignment, target, signal, write = false) {
     const binding = streamBinding(assignment.organization, assignment.workspace, target.account, target);
-    const {text, current} = await readFile(token, target, historyBytes, signal, file => {
+    const validate = file => {
       if (file.appProperties?.beamOrganizationStream !== digest(binding) ||
           (write && file.capabilities?.canEdit !== !protectedHistory)) throw fail(403, 'denied');
-    });
+    };
+    const {text, doc, current} = target.format === 'google-docs'
+      ? await readDocsStream(token, target, signal, validate) : await readFile(token, target, historyBytes, signal, validate);
     try {
-      return {binding, target, current, events: readOrganizationHistory(text, binding, assignment.profile.fileId)};
+      return {binding, target, current, doc, events: readOrganizationHistory(text, binding, assignment.profile.fileId)};
     } catch {
       throw fail(422, 'malformed');
     }
@@ -139,7 +156,7 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
       before = await stream(token, assignment, target, signal, true);
     } catch (error) {
       if (error.status !== 404) throw error;
-      if (protectedHistory || !createReserved || target.reserved !== true) throw fail(423, 'stream-unverified');
+      if (protectedHistory || target.format === 'google-docs' || !createReserved || target.reserved !== true) throw fail(423, 'stream-unverified');
       const binding = streamBinding(assignment.organization, assignment.workspace, target.account, target);
       if (event.previousRevision) throw fail(409, 'missing-previous');
       const text = JSON.stringify(historyStream(binding, [event]));
@@ -158,7 +175,9 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     }
     // Worker Drive credentials may only read protected history. Even a
     // supplied legacy replace adapter must not write as the worker.
-    if (protectedHistory || !conditionalReplace) throw fail(423, 'write-held');
+    const native = target.format === 'google-docs';
+    if (native ? !protectedHistory || !getDocsWriterToken || !isDriveId(docsWriterAccount) || !authorizeDocsPublication :
+        protectedHistory || !conditionalReplace) throw fail(423, 'write-held');
     if (event.previousRevision && !before.events.some(row => row.id === event.previousRevision)) {
       throw fail(409, 'missing-previous');
     }
@@ -171,7 +190,22 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     // A plain Drive files.update call is deliberately unavailable here.
     await authorize?.();
     signal?.throwIfAborted();
-    await conditionalReplace({token, target, current: before.current, text, signal});
+    if (native) {
+      await docs.replace({workerToken:token,target,before:before.doc,text,signal,verifyWriter:async writer=>{
+        const identity=await account(writer,signal);
+        if (identity!==docsWriterAccount||identity===target.account) throw fail(423,'write-held');
+      },authorize:async()=>{
+        await authorize?.();
+        const current=await metadata(token,target,signal);
+        if (current.version!==before.current.version) throw fail(409,'changed');
+        if (current.capabilities?.canEdit!==false||current.appProperties?.beamOrganizationStream!==digest(before.binding)) {
+          throw fail(403,'denied');
+        }
+        if (await authorizeDocsPublication({assignment,target,event,signal})!==true) throw fail(403,'denied');
+      }});
+    } else {
+      await conditionalReplace({token, target, current: before.current, text, signal});
+    }
     const after = await stream(token, assignment, target, signal, true);
     const observed = new Map(after.events.map(row => [row.id, row]));
     if (![...before.events, event].every(row => observed.has(row.id) && sameOrganizationEvent(row, observed.get(row.id)))) {

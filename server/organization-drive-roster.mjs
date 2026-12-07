@@ -24,7 +24,7 @@ export function createOrganizationDriveRoster(roster) {
     byAccount.set(member.account, member);
     if (member.worker !== undefined) {
       const target = member.worker;
-      if (!only(target, ['folderId', 'fileId', 'label']) || workerFiles.has(target.fileId) ||
+      if (!only(target, ['folderId', 'fileId', 'label', 'format']) || workerFiles.has(target.fileId) ||
           (profile.ownerId && workerFolders.has(target.folderId))) throw invalid();
       workerFiles.add(target.fileId);
       workerFolders.add(target.folderId);

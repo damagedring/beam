@@ -17,11 +17,12 @@ const maxStreams = 100;
 
 export function assignmentFor(config, account) {
   const {organization, workspace, name, profile, worker = null, streams = null} = config ?? {};
-  if (!(isDriveId(organization) && isDriveId(workspace) && safeLabel(name) && validFileTarget(profile)) ||
+  if (!(isDriveId(organization) && isDriveId(workspace) && safeLabel(name) && validFileTarget(profile) && profile.format===undefined) ||
       (worker === null && streams === null)) throw fail(403, 'denied');
   const valid = file => validFileTarget(file) && storageIdentity(file) === storageIdentity(profile) &&
     file.fileId !== profile.fileId && (!profile.ownerId || file.folderId !== profile.folderId) &&
-    isDriveId(file.account) && safeLabel(file.label);
+    isDriveId(file.account) && safeLabel(file.label) &&
+    (file.format===undefined||file.format==='google-docs');
   if ((worker && (!valid(worker) || account !== worker.account)) ||
       (streams !== null && (!Array.isArray(streams) || streams.length > maxStreams || !streams.every(valid) ||
        new Set(streams.map(file => file.fileId)).size !== streams.length ||
@@ -30,7 +31,8 @@ export function assignmentFor(config, account) {
     streams: streams?.map(file => ({...file})) ?? null};
 }
 
-const targetIds = target => [storageIdentity(target), target.folderId, target.fileId];
+const targetIds = target => [storageIdentity(target), target.folderId, target.fileId,
+  ...(target.format ? [target.format] : [])];
 const profileScope = ({organization, workspace, profile, worker}, account) =>
   digest(JSON.stringify([organization, workspace, account, targetIds(profile),
     worker && [...targetIds(worker), worker.reserved === true]]));
@@ -43,11 +45,11 @@ const historyScope = ({organization, workspace, profile, streams}) => streams &&
 // transactions and short-lived sessions in memory. Assignment storage stays organization-owned.
 export function createOrganizationDriveRouter({
   origin, entryPath = '/beam/', organization, resolveAssignment, clientId, clientSecret, stateSecret,
-  now = Date.now, request = globalThis.fetch, conditionalReplace, createReserved, admitLogin, protectedHistory = false,
+  now = Date.now, request = globalThis.fetch, conditionalReplace, createReserved, admitLogin, protectedHistory = false, getDocsWriterToken, docsWriterAccount, authorizeDocsPublication,
 }) {
   if (!isDriveId(organization) || typeof resolveAssignment !== 'function' ||
       !/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(entryPath)) throw Error('Invalid organization Drive configuration');
-  const provider = createOrganizationDriveProvider({request, conditionalReplace, createReserved, protectedHistory});
+  const provider = createOrganizationDriveProvider({request, conditionalReplace, createReserved, protectedHistory, getDocsWriterToken, docsWriterAccount, authorizeDocsPublication});
   const transactions = new Map();
   const sessions = new Map();
 

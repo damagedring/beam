@@ -97,12 +97,30 @@ destination rather than replaying old entries automatically.
 
 The starter host uses protected history. Worker Google grants must be
 read-only on their completion file; an editable worker grant cannot be used
-for publication. The host does not wire a write adapter or allow a worker
-credential to modify completion history. Existing read-only destinations can
-acknowledge an exact already-present completion, not append a new entry. A
-future production writer must use a separate organization-controlled authority,
-pin the exact revision and append without overwriting a completion. Do not
-use the synthetic or legacy worker-credential adapter in production.
+for publication. The CLI starter supplies no writer and never writes with a worker credential.
+An exact already-present completion can still be acknowledged in a read-only
+destination. Do not use the synthetic or legacy worker-credential adapter in
+production.
+
+### Opt-in protected history writer: native Google Docs
+
+For a new, separately verified pilot stream, the worker's roster row can specify
+`"format":"google-docs"` with the exact native document file ID. The profile
+remains JSON; existing JSON history files are unchanged and are not automatically
+converted or replayed. Preprovision one native document per worker and assignment
+with one tab and one paragraph holding the compact history JSON. Keep the worker
+grant read-only. Tag the exact file with the normal stream binding digest.
+
+Only a controlled host integration may supply `getDocsWriterToken`,
+`docsWriterAccount` and `authorizeDocsPublication`. The server independently
+verifies the separate editor's Google Drive permission ID, rechecks the
+worker and pinned destination, and requires the host's durable authority to
+approve the exact inspection and revision. The adapter updates the one document
+using Google Docs' `requiredRevisionId`, then re-reads the preserved history.
+A stale write is retried from the newer document through the outbox, with no
+replacement of existing completion entries. If authority, grants or the
+required revision are unavailable, do not enable production or fall back to an
+unconditional Drive update. The starter cannot configure a live writer by itself.
 
 Team draft ownership, explicit handoff, and administrator-reviewed corrections
 require durable authority checked on the server, not only buttons hidden in
