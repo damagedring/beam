@@ -26,11 +26,11 @@ export function createOriginalOrderLookup(identifierValue){
   else if(/^82010\d{8}$/.test(digits))digits='82'+digits.slice(3);
   return {status:'ok',key:digits,mask:'•••• '+digits.slice(-4)};
  }
- function validate(kind,header,columns){
+ function validate(kind,header,columns,{reverseOnly=false}={}){
   const defs=fields[kind];if(!defs||!Array.isArray(header)||!columns||typeof columns!=='object')throw Error('조회 자료 역할과 열 연결을 확인하세요.');
   const names=header.map(clean),nonempty=names.filter(Boolean);if(!nonempty.length)throw Error('열 제목이 비어 있습니다.');const counts=new Map();for(const name of nonempty)counts.set(name,(counts.get(name)||0)+1);
   const out={},used=new Set();for(const[k,v]of Object.entries(columns)){if(v==null||v==='')continue;if(!defs.some(f=>f[0]===k)||!Number.isInteger(v)||v<0||v>=names.length||!names[v]||counts.get(names[v])!==1||used.has(v))throw Error('조회 열 연결이 중복되거나 올바르지 않습니다.');out[k]=v;used.add(v);}
-  for(const[k,label,required]of defs)if(required&&!Object.hasOwn(out,k))throw Error(label+' 열을 연결하세요.');if(!['phone','address','originalTracking'].some(k=>Object.hasOwn(out,k)))throw Error('전화번호, 배송 주소, 운송장번호 중 하나를 연결하세요.');
+  for(const[k,label,required]of defs)if(required&&!Object.hasOwn(out,k))throw Error(label+' 열을 연결하세요.');if(!(reverseOnly?['phone','customerName','originalTracking']:['phone','address','originalTracking']).some(k=>Object.hasOwn(out,k)))throw Error('전화번호, 배송 주소, 운송장번호 중 하나를 연결하세요.');
   return out;
  }
  function quantity(value){
@@ -40,11 +40,11 @@ export function createOriginalOrderLookup(identifierValue){
   const units=Number(text.replace(/,/g,''));
   return Number.isSafeInteger(units)?units:null;
  }
- function table(kind,rows,mapping){
-  const n=mapping?.headerRow;if(!Number.isInteger(n)||n<0||n>=rows.length)throw Error('열 제목 행을 선택하세요.');const cols=validate(kind,rows[n],mapping.columns),out=[];
+ function table(kind,rows,mapping,options){
+  const n=mapping?.headerRow;if(!Number.isInteger(n)||n<0||n>=rows.length)throw Error('열 제목 행을 선택하세요.');const cols=validate(kind,rows[n],mapping.columns,options),out=[];
   for(let i=n+1;i<rows.length;i++){const row=rows[i];if(!row.some(v=>clean(v)))continue;const id=clean(row[cols.id]);if(!id||id.length>4096||/^[+]?\d+(?:\.\d*)?[eE][+-]?\d*$/.test(id))throw Error((i+1)+'행: 주문 식별자를 확인하세요.');
    let obj;
-   try{obj=contactRecord(id,{customerName:row[cols.customerName],phone:row[cols.phone],address:row[cols.address],originalTracking:row[cols.originalTracking]});}
+   try{obj=contactRecord(id,{customerName:row[cols.customerName],phone:options?.reverseOnly&&normalizePhone(row[cols.phone]).status!=='ok'?'':row[cols.phone],address:row[cols.address],originalTracking:row[cols.originalTracking]});}
    catch(error){throw Error((i+1)+'행: '+error.message);}
    if(!obj&&kind==='returns')continue;
    obj??={id};
@@ -79,7 +79,7 @@ export function createOriginalOrderLookup(identifierValue){
  }
  async function build(kind,records,allowedIds){
   if(!fields[kind]||!Array.isArray(records)||records.length>200000)throw Error('조회 자료는 역할별 최대 200,000행입니다.');
-  const tokens=new Map(),byId=new Map(),byKey=new Map();let count=0;
+  const tokens=new Map(),byId=new Map(),byKey=new Map(),byName=new Map();let count=0;
   const add=(map,key,row)=>{if(map.has(key))map.get(key).push(row);else map.set(key,[row]);};
   for(const r of records){
    if(!r?.id||r.id.length>4096||kind==='returns'&&allowedIds&&!allowedIds.has(r.id))throw Error('조회 자료의 주문 식별자를 확인하세요.');
@@ -93,10 +93,10 @@ export function createOriginalOrderLookup(identifierValue){
    const safe={id:r.id,keys,sku:r.sku||'',barcode:r.barcode||'',date:r.date||'',name:r.name||'',qty:quantity(r.qty)};
    add(byId,r.id,safe);
    // A name verifies a candidate; it cannot generate candidates on its own.
-   for(const [role,key]of keys)if(role!==nameRole)add(byKey,key,safe);
+   for(const [role,key]of keys)add(role===nameRole?byName:byKey,key,safe);
    if(++count%256===0)await new Promise(resolve=>setTimeout(resolve,0));
   }
-  return {byId,byKey,count};
+  return {byId,byKey,byName,count};
  }
  async function find(returns,orders,receipt,products=[],manual={}){
   if(!orders?.byKey.size)return {status:'not-loaded',candidates:[]};

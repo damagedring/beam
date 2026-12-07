@@ -52,8 +52,9 @@ function beamIndex(){
 }
 function beamQueryMatches(){
  const bi=beamIndex(),{ix}=bi,mode=beam.mode,q=beam.query.trim(),k=customerLookupKey(q),kind=ix.modeSets[mode];
- if(beam.lookup?.bi===bi&&beam.lookup.mode===mode&&beam.lookup.q===q)return beam.lookup;
- let base,uniqueTrackingId;
+ const reverse=mode==='b2c'?PhoneOrderUI.originalReturnSearch():null;
+ if(beam.lookup?.bi===bi&&beam.lookup.mode===mode&&beam.lookup.q===q&&beam.lookup.reverse===reverse)return beam.lookup;
+ let base,uniqueTrackingId,originalCandidates;
  const initialQuery=q?beamInitialKey(q,true):'';
  if(!q)base=bi.timeline[mode];
  else {
@@ -62,8 +63,10 @@ function beamQueryMatches(){
   // Keep both candidates if a waybill and an external order ID share a value.
   const clues=returnOrderClues(ix.core);
   const codes=[...matchingReturnCodes(clues,q)].filter(id=>kind.has(id));
-  const codeMatches=[...new Set([...tracking,...external,...codes])];
-  if(codeMatches.length===1&&tracking.length===1)uniqueTrackingId=tracking[0];
+  originalCandidates=reverse?.candidates(q,kind,rawRows);
+  const direct=new Set([...tracking,...external,...codes]);
+  const codeMatches=[...new Set([...direct,...(originalCandidates??[])])];
+  if(!originalCandidates?.size&&codeMatches.length===1&&tracking.length===1)uniqueTrackingId=tracking[0];
   if(codeMatches.length)base=codeMatches.sort((a,b)=>bi.positions[mode].get(a)-bi.positions[mode].get(b));
   else if(looksLikeTracking(q))base=[];
   else if(initialQuery)base=bi.timeline[mode].filter(id=>(bi.names[mode].get(id)||[]).some(([, , initials])=>initials.startsWith(initialQuery)));
@@ -82,7 +85,7 @@ function beamQueryMatches(){
    base=ranked.sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
   }
  }
- return beam.lookup={bi,mode,q,base,uniqueTrackingId};
+ return beam.lookup={bi,mode,q,base,uniqueTrackingId,originalCandidates,reverse};
 }
 function beamFilterClue(ids,q){
  const scope=new Set(ids), tracking=new Set(trackingMatches(q,id=>scope.has(id)));
@@ -324,8 +327,13 @@ function beamTurnPaper(phase,axis,direction){
 }
 function beamRender(animate=false){
  if(navigation.isInspection())return;
- const q=$('beamQuery'),qLabel=beam.mode==='b2c'?beamL('고객명 / 반송장번호 / 외부 주문 ID','Customer / return tracking / external order ID'):beamL('매장명 / 반송장번호 / 외부 주문 ID','Store / return tracking / external order ID');
- q.placeholder=beam.mode==='b2c'?beamL('고객명·송장·주문','Customer · tracking · ID'):beamL('매장명·송장·주문','Store · tracking · ID');
+ const q=$('beamQuery'),originalSearch=beam.mode==='b2c'&&PhoneOrderUI.originalReturnSearch();
+ const qLabel=originalSearch
+  ? beamL('고객명 / 반송장번호 / 원송장번호 / 원주문번호 / 외부 주문 ID','Customer / return or original tracking / original or external order ID')
+  : beam.mode==='b2c'
+   ? beamL('고객명 / 반송장번호 / 외부 주문 ID','Customer / return tracking / external order ID')
+   : beamL('매장명 / 반송장번호 / 외부 주문 ID','Store / return tracking / external order ID');
+ q.placeholder=originalSearch?beamL('고객명·송장·원주문','Customer · tracking · order'):beam.mode==='b2c'?beamL('고객명·송장·주문','Customer · tracking · ID'):beamL('매장명·송장·주문','Store · tracking · ID');
  $('beamQueryLabel').textContent=qLabel;
  for(const b of $('beamReturnChannels').querySelectorAll('[data-beam-mode]'))b.setAttribute('aria-pressed',String(beam.mode===b.dataset.beamMode));if(returnIntake.update(beam.mode==='b2c'))return;
  const lookup=beamQueryMatches(),{base}=lookup;
@@ -352,7 +360,8 @@ function beamRender(animate=false){
  edit.querySelector('span').textContent=beamL('다시 검색','Edit search');
  const noun=beam.mode==='b2c'?beamL('고객','customer'):beamL('매장','store');
  const partyLabel=selectedGroup?beamPartyLabel(selectedGroup.rep,beam.mode):'';
- const matched=lookup.q?beamL('검색 결과 ','Matching return orders · ')+filtered.length.toLocaleString()+(getLanguage()==='en'?'':'건'):beamL('전체 반품 주문 · ','All return orders · ')+filtered.length.toLocaleString();
+ const originalMatch=filtered.some(id=>lookup.originalCandidates?.has(id));
+ const matched=originalMatch?beamL('원주문·원송장 검색 · ASN 후보 ','Original order or tracking · ASN candidates: ')+filtered.length.toLocaleString()+(getLanguage()==='en'?'':'건'):lookup.q?beamL('검색 결과 ','Matching return orders · ')+filtered.length.toLocaleString()+(getLanguage()==='en'?'':'건'):beamL('전체 반품 주문 · ','All return orders · ')+filtered.length.toLocaleString();
  $('beamSearchStatus').textContent=partyMode?partyLabel+beamL(' · 주문 ',' · Orders: ')+selectedGroup.ids.length.toLocaleString()+beamL('건',''):asnMode?partyLabel+beamL(' · 주문 ',' · Orders: ')+selectedGroup.ids.length.toLocaleString()+beamL('건','')+' · '+(at+1)+' / '+selectedGroup.ids.length:filtered.length?matched:'';
  $('beamEmpty').hidden=!!filtered.length||(!getState().data.raw.length&&isImportBusy());$('beamConnect').hidden=!!getState().data.raw.length||isImportBusy();
  $('beamEmptyTitle').textContent=!getState().data.raw.length?beamL('연결된 기준 자료가 없어요','No reference data loaded'):lookup.q||beam.sku?beamL('일치하는 반품 주문이 없어요','No matching return order'):beamL('이 모드에 반품 주문이 없어요','No return orders in this mode');
