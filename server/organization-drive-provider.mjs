@@ -40,7 +40,7 @@ export async function readBoundedText(response, limit, expected, signal) {
   }
 }
 
-export function createOrganizationDriveProvider({request = globalThis.fetch, conditionalReplace, createReserved} = {}) {
+export function createOrganizationDriveProvider({request = globalThis.fetch, conditionalReplace, createReserved, protectedHistory = false} = {}) {
   async function get(token, path, params, signal) {
     signal?.throwIfAborted();
     const response = await request(api + path + '?' + new URLSearchParams(params), {
@@ -122,7 +122,7 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     const binding = streamBinding(assignment.organization, assignment.workspace, target.account, target);
     const {text, current} = await readFile(token, target, historyBytes, signal, file => {
       if (file.appProperties?.beamOrganizationStream !== digest(binding) ||
-          (write && file.capabilities?.canEdit !== true)) throw fail(403, 'denied');
+          (write && file.capabilities?.canEdit !== !protectedHistory)) throw fail(403, 'denied');
     });
     try {
       return {binding, target, current, events: readOrganizationHistory(text, binding, assignment.profile.fileId)};
@@ -139,7 +139,7 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
       before = await stream(token, assignment, target, signal, true);
     } catch (error) {
       if (error.status !== 404) throw error;
-      if (!createReserved || target.reserved !== true) throw fail(423, 'stream-unverified');
+      if (protectedHistory || !createReserved || target.reserved !== true) throw fail(423, 'stream-unverified');
       const binding = streamBinding(assignment.organization, assignment.workspace, target.account, target);
       if (event.previousRevision) throw fail(409, 'missing-previous');
       const text = JSON.stringify(historyStream(binding, [event]));
@@ -156,7 +156,9 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
       if (!sameOrganizationEvent(existing, event)) throw fail(409, 'event-conflict');
       return {id: event.id, fileId: target.fileId};
     }
-    if (!conditionalReplace) throw fail(423, 'write-held');
+    // Worker Drive credentials may only read protected history. Even a
+    // supplied legacy replace adapter must not write as the worker.
+    if (protectedHistory || !conditionalReplace) throw fail(423, 'write-held');
     if (event.previousRevision && !before.events.some(row => row.id === event.previousRevision)) {
       throw fail(409, 'missing-previous');
     }

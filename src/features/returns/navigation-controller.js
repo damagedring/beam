@@ -1,4 +1,4 @@
-import {returnsSheetScope} from './work-session.js';
+import {returnsSheetScope,savedReturnConfirmation} from './work-session.js';
 
 export function createReturnsNavigation({ $, document, navigation, beam, beamL, beamResetSelection, beamView, getState, isImportBusy,
  rawRows, uiIndex, returnProgressMarkers, closeFileMenu, endQuestPeek, closeOrderInfo,
@@ -35,7 +35,10 @@ function beamEnter(){
  const id=beam.candidate,mode=beam.mode,rows=rawRows(id);
  if($('beamStart').disabled||isImportBusy()||!rows.length||!uiIndex().modeSets[mode].has(id))return;
  const matching=beamKnownJobs().filter(w=>(w.searchMode||'b2b')===mode&&beamKnownAsns(w).includes(id));
- const job=matching.find(w=>w===getState())||matching.at(-1);
+ // A browsed tab with no work is not a newer inspection.
+ const containsWork=w=>savedReturnConfirmation(w,id)||w.scans?.some(event=>event.receipt===id)||
+  w.pending?.some(event=>event.holdOrigin===id);
+ const job=matching.filter(containsWork).at(-1)||matching.find(w=>w===getState())||matching.at(-1);
  const blank=!workHasEntries()&&!getState().receipt&&!getState().receiptLocked&&!(getState().orderTabs||[]).length;
  if(!job&&!blank&&(getState().workSheets||[]).length>=49){$('beamSearchStatus').textContent=beamL('작업 50개 한도에 도달했어요. 기존 작업을 열어 주세요.','The 50-work limit was reached. Open an existing work.');return;}
  beamView(false,true);

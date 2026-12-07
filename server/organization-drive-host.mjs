@@ -56,7 +56,7 @@ export async function loadOrganizationDriveRoster(filepath, dist) {
 
 export async function createOrganizationDriveHost({
   origin, rosterPath, clientId, clientSecret, stateSecret, trustedProxy, distDirectory = distPath,
-  request, conditionalReplace, createReserved, admitLogin = createOrganizationLoginAdmission(),
+  request, admitLogin = createOrganizationLoginAdmission(),
 }) {
   const dist = await realpath(distDirectory);
   const index = await realpath(resolve(dist, 'index.html'));
@@ -67,7 +67,7 @@ export async function createOrganizationDriveHost({
   const resolveClient = createLoginClientResolver(trustedProxy);
   const route = createOrganizationDriveRouter({
     origin, entryPath: entry, ...roster, clientId, clientSecret, stateSecret,
-    request, conditionalReplace, createReserved, admitLogin,
+    request, admitLogin, protectedHistory: true,
   });
 
   return createServer(async (req, res) => {

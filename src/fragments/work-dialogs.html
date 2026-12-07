@@ -4,6 +4,31 @@
  <div class="work-folder-body"></div><p role="status"></p>
  <div hidden id="workFolderSaveArea"><button hidden type="button" class="work-folder-tertiary" id="beamSaveHint" data-ko="저장 필요" data-en="Save changes">저장 필요</button></div>
 </dialog>
+<dialog id="mixAsnDialog" aria-labelledby="mixAsnTitle">
+<div class="dialog-heading">
+<h2 id="mixAsnTitle" data-ko="다른 ASN 보기" data-en="Other ASNs">다른 ASN 보기</h2>
+<button id="mixAsnClose" type="button" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<p data-ko="예정 수량과 지금까지 확인된 실물을 비교해요. 스캔은 이동하지 않아요." data-en="Compare expected and counted quantities. No scans are moved.">예정 수량과 지금까지 확인된 실물을 비교해요. 스캔은 이동하지 않아요.</p>
+<ul id="mixAsnRows"></ul>
+</dialog>
+<dialog id="discrepancyReviewDialog" aria-labelledby="discrepancyReviewTitle">
+<div class="dialog-heading">
+<h2 id="discrepancyReviewTitle" data-ko="차이 처리" data-en="Discrepancy follow-up">차이 처리</h2>
+<button id="discrepancyReviewClose" type="button" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<p id="discrepancyReviewStatus" role="status"></p>
+<p data-ko="실제로 진행한 단계만 기록해요. 이 조작으로 고객사에 전송하거나 재고를 바꾸지 않아요." data-en="Record only steps that actually happened. This does not send a message or change inventory.">실제로 진행한 단계만 기록해요. 이 조작으로 고객사에 전송하거나 재고를 바꾸지 않아요.</p>
+<div id="discrepancyReviewActions" class="toolbar"></div>
+</dialog>
+<dialog id="returnRecheckDialog" aria-labelledby="returnRecheckTitle">
+<div class="dialog-heading">
+<h2 id="returnRecheckTitle" data-ko="재검수를 시작할까요?" data-en="Start a reinspection?">재검수를 시작할까요?</h2>
+<button id="returnRecheckClose" type="button" data-ko="취소" data-en="Cancel">취소</button>
+</div>
+<p data-ko="기존 기록을 남기고 이 ASN을 새 회차에서 검수해요." data-en="Keep the saved record and inspect this ASN in a new round.">기존 기록을 남기고 이 ASN을 새 회차에서 검수해요.</p>
+<button id="returnRecheckStart" class="primary" type="button" data-ko="재검수 시작" data-en="Start reinspection">재검수 시작</button>
+</dialog>
 <dialog id="allocationDialog" aria-labelledby="allocationTitle">
 <div class="dialog-heading">
 <h2 id="allocationTitle">입력 ASN 배정</h2>

@@ -43,11 +43,11 @@ const historyScope = ({organization, workspace, profile, streams}) => streams &&
 // transactions and short-lived sessions in memory. Assignment storage stays organization-owned.
 export function createOrganizationDriveRouter({
   origin, entryPath = '/beam/', organization, resolveAssignment, clientId, clientSecret, stateSecret,
-  now = Date.now, request = globalThis.fetch, conditionalReplace, createReserved, admitLogin,
+  now = Date.now, request = globalThis.fetch, conditionalReplace, createReserved, admitLogin, protectedHistory = false,
 }) {
   if (!isDriveId(organization) || typeof resolveAssignment !== 'function' ||
       !/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(entryPath)) throw Error('Invalid organization Drive configuration');
-  const provider = createOrganizationDriveProvider({request, conditionalReplace, createReserved});
+  const provider = createOrganizationDriveProvider({request, conditionalReplace, createReserved, protectedHistory});
   const transactions = new Map();
   const sessions = new Map();
 

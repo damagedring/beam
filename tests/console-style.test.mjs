@@ -174,7 +174,7 @@ test('Return sheet rail keeps order tools while the ASN list sits next to the pa
  for(const id of ['receiptToggle','receiptBarcode'])assert.equal(html.split('id="'+id+'"').length,2);
 });
 
-test('the Returns action says finish inspection in both outcomes and requires review for discrepancies',async()=>{
+test('the Returns action separates physical confirmation from matched finish and checks stale review',async()=>{
  const src=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
  const dialog=src.slice(src.indexOf('function openDifferenceConfirm('),src.indexOf('function fingerprintReadinessMessage('));
  const button=src.slice(src.indexOf('function updateConfirmButton('),src.indexOf('function activityCellState('));
@@ -184,14 +184,14 @@ test('the Returns action says finish inspection in both outcomes and requires re
   return nodes.get(id);
  };
  let mode='report',signature='snapshot';
- const ctx={$,state,language:'ko',inspectionReportState:()=>({mode}),completionState:()=>({mode}),inspectionCompletion:()=>null,allocationReviewEntries:()=>[],referenceFingerprintState:()=>({status:'ready'}),confirmationSignature:()=>signature,confirmationFingerprintGuard:()=>true,openUtilityDialog:(...args)=>calls.push(args),completeLocalInspection:outcome=>calls.push(outcome),notice:()=>calls.push('warning')};
+ const ctx={$,state,language:'ko',receiptIds:['return-1'],URLSearchParams,organizationDriveAvailable:false,MappingUI:{},latestSheetEvent:()=>null,savedReturnConfirmation:()=>null,returnReadOnly:()=>false,discrepancyReview:()=>null,beamL:(ko,en)=>ctx.language==='ko'?ko:en,inspectionReportState:()=>({mode}),completionState:()=>({mode}),inspectionCompletion:()=>null,allocationReviewEntries:()=>[],referenceFingerprintState:()=>({status:'ready'}),confirmationSignature:()=>signature,confirmationFingerprintGuard:()=>true,openUtilityDialog:(...args)=>calls.push(args),completeLocalInspection:outcome=>calls.push(outcome),notice:()=>calls.push('warning')};
  const api=runInNewContext(dialog+button+'\n({openDifferenceConfirm,updateConfirmButton})',ctx);
  api.updateConfirmButton();
- assert.equal($('confirmInspection').textContent,'검수 완료');
+ assert.equal($('confirmInspection').textContent,'실물 확인 완료');
  assert.equal($('confirmInspection')['aria-haspopup'],'dialog');
  assert.equal(api.openDifferenceConfirm(),true);
- assert.equal($('confirmDifferenceTitle').textContent,'수량 또는 SKU 차이를 확인하고 검수를 완료할까요?');
- assert.equal($('confirmDifferenceAccept').textContent,'검수 완료');
+ assert.equal($('confirmDifferenceTitle').textContent,'실물 확인을 마칠까요? 전산과 다른 내역은 아직 해결되지 않았어요.');
+ assert.equal($('confirmDifferenceAccept').textContent,'실물 확인 완료');
  assert.equal(calls.at(-1)[2],'confirmDifferenceClose');
  signature='changed';
  $('confirmDifferenceAccept').onclick();
@@ -208,7 +208,7 @@ test('the Returns action says finish inspection in both outcomes and requires re
  mode='report';
  api.updateConfirmButton();
  assert.equal(api.openDifferenceConfirm(),true);
- assert.equal($('confirmInspection').textContent,'Finish inspection');
- assert.equal($('confirmDifferenceAccept').textContent,'Finish inspection');
- assert.match($('confirmDifferenceTitle').textContent,/quantities or SKUs/);
+ assert.equal($('confirmInspection').textContent,'Confirm physical count');
+ assert.equal($('confirmDifferenceAccept').textContent,'Confirm physical count');
+ assert.match($('confirmDifferenceTitle').textContent,/discrepancies remain open/);
 });

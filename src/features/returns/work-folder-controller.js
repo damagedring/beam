@@ -85,7 +85,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
   function liveActions(job){
     body.append(button(l('작업 열기','Open work'),()=>reopen(job),'work-folder-primary'));
     for(const order of job.orders){
-      body.append(row(order.label,order.done?l('검수 완료','Inspection complete'):'',()=>reopen(job,order.id)));
+      body.append(row(order.label,order.status,()=>reopen(job,order.id)));
     }
   }
   function liveDetail(job,back){page(job.label,back);liveActions(job);}
