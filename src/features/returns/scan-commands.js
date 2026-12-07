@@ -52,7 +52,7 @@ export function createReturnsScanCommands({ current, identity, routing, effects 
       }
       effects.changed();
       effects.draw(!moved);
-      effects.assignedFeedback({ value, quantity: event.qty, moved, outcome });
+      effects.assignedFeedback({ value, quantity: event.qty, moved, outcome, event });
     }
     effects.scanFormat?.(shape==='symbols'&&(outcome==='unknown'||outcome==='held'));
     effects.audio(outcome);

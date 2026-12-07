@@ -240,6 +240,13 @@ function readOnlyMixEntries(){
 function allocationReviewEntries(){if(getReadCache()?.has('allocation-entries'))return getReadCache().get('allocation-entries');const result=(getState().pending||[]).filter(e=>allocationOptions(e).some(o=>o.fits)).sort((a,b)=>(a.sequence||0)-(b.sequence||0)||Date.parse(a.at)-Date.parse(b.at));getReadCache()?.set('allocation-entries',result);return result;}
 // Allocation dialogs are transient: bind to the immutable reference revision, not a persisted digest.
 function allocationFingerprint(){return JSON.stringify([referenceFingerprintState().revision,getState().scans,getState().pending,getState().receipt,getState().currentBatch,getState().receiptLocked]);}
+function otherAsnReviewOptions(event,receipt){
+ return allocationOptions(event).filter(option=>(option.fits||option.closed)&&option.id!==receipt);
+}
+function returnMixCovers(event){
+ return !$('returnMixNotice').hidden&&event.receipt===getState().receipt&&
+  excessAllocationSource(event)&&otherAsnReviewOptions(event,event.receipt).length>0;
+}
 function otherAsnPlans(receipt,rows){
  const pending=[...new Set([...allocationReviewEntries(),...readOnlyMixEntries()])].filter(event=>event.holdOrigin===receipt);
  const assigned=rows.some(row=>!row.unregistered&&row.excess>0)
@@ -252,8 +259,7 @@ function otherAsnPlans(receipt,rows){
   const signature=JSON.stringify([event.receipt,event.kind,Engine.eventCode(event),Engine.units(event)]);
   if(seen.has(signature))continue;
   seen.add(signature);
-  for(const option of allocationOptions(event)){
-   if((!option.fits&&!option.closed)||option.id===receipt)continue;
+  for(const option of otherAsnReviewOptions(event,receipt)){
    const key=JSON.stringify([option.id,option.productKey||option.productCode]);
    if(!plans.has(key))plans.set(key,option);
   }
@@ -332,7 +338,7 @@ for(const id of ['scanActivity','activityHistory'])$(id).onclick=e=>{const b=e.t
 
 
 return {allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey, currentOrderComparison,
- drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode,
+ drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode, returnMixCovers,
  excessAllocationSource, openAllocation, routeUniqueOrder, selectedWorkStoreKey,
  stageOutsideScans, storeUnregistered, switchOrderTab, wmsUnverifiedEntries};
 }
