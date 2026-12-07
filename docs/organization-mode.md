@@ -280,3 +280,9 @@ Beam establishes a new session generation. An interrupted response can follow a 
 keeps the original pending event and confirms it by readback under matching
 current authorization. Organization and Drive permission changes remain
 independent checks, with the provider's revision guard at the point of commit.
+
+### Draft autosave cadence candidate
+
+The draft scheduler is source-only and intentionally not connected to a browser route. Its test boundary is five seconds of quiet or thirty seconds of continuous changes, whichever comes first; unchanged revisions do not send. The completion queue is separate and does not wait for the draft timer. Offline retries never update the saved timestamp without a matching readback.
+
+Prior to any real draft upload, the organization host must enforce a durable owner/lease and a revision fence on finalization, provision an explicitly scoped draft destination, and prove restart/reload recovery and account switching. The scheduler carries revision IDs, not workbook contents, and by default declines to send. The existing browser build, local recovery and completion record format do not change here.
