@@ -19,7 +19,7 @@ function inventoryResultPage(rows,planned,start,end){
 export function renderCartonReadout({$,l,last,showLocations,locationFor,quantityLabel,english}){
   const readout=$('cartonLastItem');
   const item=scannedProductLabel(last?.name,last?.brand),badge=$('cartonLastBrand');
-  readout.hidden=!last;readout.dataset.result=last?.result||'';
+  readout.toggleAttribute('data-scan-empty',!last);readout.dataset.result=last?.result||'';
   badge.hidden=!item.brand;badge.textContent=item.brand;
   $('cartonLast').textContent=last?(item.name||last.value):'';
   paintScanCodes({sku:$('cartonLastSku'),barcode:$('cartonLastBarcode')},last,l('상품 바코드','Barcode'));

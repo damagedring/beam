@@ -34,6 +34,33 @@ async function keyboardMetrics(page, height){
 }
 
 for(const workflow of ['returns','blind','outbound','inventory','inventory carton']){
+ test('Last Scanned stays visible without product data before scan and after Undo: '+workflow,async({beam:page},info)=>{
+  const scope=await openInspection(page,workflow);
+  const field=page.locator(scope.field);
+  const card=page.locator(scope.root).locator('.scan-folder');
+  const empty=card.getByText('아직 스캔한 상품이 없어요.',{exact:true});
+  const expectEmpty=async()=>{
+   await expect(card).toBeVisible();
+   await expect(card.getByText('Last Scanned',{exact:true})).toBeVisible();
+   await expect(empty).toBeVisible();
+   await expect(card.locator('.scan-product-identity')).toBeHidden();
+   await expect(card.locator(':is(.last-scanned-progress-group,.physical-last-quantity)')).toBeHidden();
+   await expect(card).not.toHaveAttribute('title',/\S/);
+  };
+  await expectEmpty();
+  if(workflow==='inventory'||workflow==='returns'){
+   await page.screenshot({path:info.outputPath('empty-mobile.png')});
+   await page.setViewportSize({width:1280,height:900});
+   await expectEmpty();
+   await page.screenshot({path:info.outputPath('empty-desktop.png')});
+   await page.setViewportSize({width:402,height:860});
+  }
+  await enterScan(field,scope.code);
+  await expect(empty).toBeHidden();
+  await expect(card.locator('.scan-product-identity')).toBeVisible();
+  await page.locator(workflow==='returns'?'#undo':workflow==='blind'?'#physicalUndo':'#cartonUndo').click();
+  await expectEmpty();
+ });
  test('shared mobile inspection density and keyboard '+workflow,async({beam:page},info)=>{
   const scope=await openInspection(page,workflow), root=page.locator(scope.root), field=page.locator(scope.field);
   const scan=root.locator('.scan-folder'), dock=root.locator('.inspection-scan-dock');
