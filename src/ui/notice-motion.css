@@ -30,7 +30,21 @@
   #returnMixNotice:not([hidden])+ #beamNoticeStrip:not([hidden]){grid-column:2;grid-row:1}
   #returnMixNotice{grid-column:1;grid-row:1}
  }
- #reviewMixAsns:not([hidden]){pointer-events:auto;min-block-size:36px;margin-block:4px;margin-inline:12px;color:var(--ink);background:var(--surface);border-radius:999px}
+ /* Keep the ASN action in the same notice face instead of adding a row above the dock. */
+ #returnMixNotice:has(>#reviewMixAsns:not([hidden])){
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  background:var(--notice-surface);
+ }
+ #returnMixNotice:has(>#reviewMixAsns:not([hidden]))>#returnMixHint{padding-inline:12px;transform:none}
+ #returnMixNotice:has(>#reviewMixAsns:not([hidden]))>#returnMixHint::after{display:none}
+ #reviewMixAsns:not([hidden]){
+  pointer-events:auto;min-block-size:32px;margin-inline-end:8px;padding-inline:10px;
+  color:var(--ink);background:var(--surface);border-radius:999px;
+  font:inherit;font-size:.8125rem;white-space:nowrap;
+ }
+ @media(max-width:1060px){
+  #reviewMixAsns:not([hidden]){min-block-size:44px}
+ }
  .beam-notice-prism{position:relative;transform-style:preserve-3d;transform:translateZ(calc(var(--notice-depth) * -1))}
  .beam-notice-face{
   position:relative;min-block-size:32px;box-sizing:border-box;margin:0;padding:6px 16px;
