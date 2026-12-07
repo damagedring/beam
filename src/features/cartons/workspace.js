@@ -437,7 +437,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  function editCaseHistory(cell,event){
   const input=make('input',null,{type:'text',inputMode:'numeric',enterKeyHint:'done',autocomplete:'off',className:'case-edit-input',ariaLabel:l('박스당 수량','Units per case')});
   const pending=pendingCase,selectionAtOpen=selection(),burst=createScannerBurst();
-  const cancel=event?null:make('button',l('취소','Cancel'),{type:'button',className:'case-edit'});
+  const cancel=event?null:make('button',l('취소','Cancel'),{type:'button',className:'case-edit-cancel'});
   input.value=event?String(event.qty):'';
   input.placeholder=l('수량','Units');
   let done=false;

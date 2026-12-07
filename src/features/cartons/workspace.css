@@ -150,7 +150,7 @@
 }
 
 @media screen{
- #cartonHistory .case-edit{margin-inline-start:.25rem;min-block-size:32px;font:inherit;white-space:nowrap} #cartonHistory .case-edit-input{inline-size:4rem;min-block-size:36px;font-size:1rem;font-variant-numeric:tabular-nums} #cartonHistory .case-pending td{padding:.5rem;font-weight:650}
+ #cartonHistory .case-edit-cancel{margin-inline-start:.25rem;min-block-size:32px;font:inherit;white-space:nowrap} #cartonHistory .case-edit-input{inline-size:4rem;min-block-size:36px;font-size:1rem;font-variant-numeric:tabular-nums} #cartonHistory .case-pending td{padding:.5rem;font-weight:650}
 
 }
 /* Carton and location inspection share the full-width console used beside the receipt rail. */
@@ -167,7 +167,6 @@
  #cartonWorkspace[data-stage=inspection] #cartonScanForm{max-inline-size:none;font:670 11px/1.2 var(--font-terminal)}
  @media(min-width:761px){
   #cartonWorkspace[data-stage=inspection] #cartonLastItem:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:3px 10px}
-  #cartonWorkspace[data-stage=inspection] #cartonLastItem :is(.carton-last-code,.last-scanned-heading){grid-column:1/-1}
  }
  #cartonWorkspace[data-stage=inspection] #cartonLastQuantity{font-size:clamp(18px,1.6vw,23px)}
  #outboundOrderCoverage>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-block-size:38px;list-style:none;cursor:pointer;color:var(--term-dim);font:650 .75rem/1.3 var(--font-ui)}

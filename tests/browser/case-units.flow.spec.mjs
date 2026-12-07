@@ -47,7 +47,14 @@ test('UX-56/57 Outbound shows FULL units and corrects one scan in Recent Input',
 
   await expect(page.locator('#cartonHistoryPanel')).toHaveAttribute('open','');
 
-  await history.getByRole('button', {name: /박스당 수량 수정/}).click();
+  const edit = history.getByRole('button', {name: /박스당 수량 수정/});
+  await expect(edit).toHaveCSS('background-image','none');
+  await expect(edit).toHaveCSS('backdrop-filter','none');
+  await expect(edit.locator('use')).toHaveAttribute('href','#beam-glyph-edit');
+  const {width:hitWidth,height:hitHeight}=await edit.boundingBox();
+  expect(hitWidth).toBeGreaterThanOrEqual(44);
+  expect(hitHeight).toBeGreaterThanOrEqual(44);
+  await edit.click();
   const units = history.getByRole('textbox', {name: /박스당 수량/});
   await expect(units).toHaveValue('10');
   await units.fill('0');

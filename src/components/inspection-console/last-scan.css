@@ -23,18 +23,16 @@
   /* Round the transition at both ends of the diagonal shoulder, not the paper's outer corners. */
   clip-path:path("M0 13 Q0 0 13 0 H133 Q141 0 148 7 L165 23 Q170 28 179 28 H185 V32 H0 Z");
  }
- html[data-theme] .inspection-console .scan-folder .last-scanned-heading{
-  display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin:0;padding-block-start:12px;
- }
  html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder .last-scanned-label{
   position:absolute;inset:7px auto auto var(--scan-folder-inset);color:var(--scan-folder-meta);font:670 13px/1.25 var(--font-ui);
  }
- html[data-theme] .inspection-console .scan-folder .scan-product-identity{color:inherit;min-width:0;overflow-wrap:anywhere;box-sizing:border-box;min-block-size:clamp(36px,3.6vw,49px);padding-block:5px 8px;align-content:start}
+ html[data-theme] .inspection-console .scan-folder .scan-product-identity{
+  color:inherit;min-inline-size:0;overflow-wrap:anywhere;gap:4px;
+  min-block-size:clamp(45px,5vw,72px);padding-block:12px 10px;
+ }
  html[data-theme] .inspection-console .scan-folder :is(#lastScannedName,#physicalLastProduct,#cartonLast){
   font:730 clamp(17px,2.1vw,27px)/1.17 var(--font-ui);font-family:var(--font-ui)!important;letter-spacing:-.035em;color:inherit;
  }
- html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder :is(.last-scanned-codes,.carton-last-code){color:var(--scan-folder-meta);font:550 10px/1.35 var(--font-terminal);margin-block:6px 6px}
- html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder :is(.last-scanned-codes,.carton-last-code) span{color:inherit}
  html[data-theme] .inspection-console .scan-folder :is(.last-scanned-progress-group,.physical-last-quantity,.last-scanned-warning-band):not([hidden]){
   position:relative;display:flex;flex-wrap:wrap;align-items:baseline;align-content:center;gap:2px 8px;
   box-sizing:border-box;min-block-size:52px;width:auto;inline-size:auto;max-inline-size:none;margin:6px calc(-1 * var(--scan-folder-inset)) 0;padding:8px var(--scan-folder-inset);
@@ -51,10 +49,13 @@
   --scan-folder-band:var(--lemon-alert);--scan-folder-band-ink:var(--alert-ink);
   font:680 var(--inspection-decision-size)/1.35 var(--font-ui);
  }
- html[data-theme] .inspection-console .scan-folder :is(.last-scanned-codes,.carton-last-code){
+ .scan-folder .scan-product-meta{
   --inspection-code-fill:var(--scan-folder-text);--inspection-code-ink:var(--scan-folder-paper);
-  display:flex;flex-wrap:wrap;align-items:center;gap:var(--inspection-u,4px);margin-block:var(--inspection-u,4px) calc(var(--inspection-u,4px) * 2);
+  display:flex;flex-wrap:wrap;align-items:center;gap:var(--inspection-u,4px);
+  min-inline-size:0;max-inline-size:100%;color:var(--scan-folder-meta);font:550 10px/1.35 var(--font-terminal);
  }
+ .scan-product-meta :is(#lastScannedContext,#physicalLastGrade):empty,
+ .scan-product-meta:not(:has(>span:not([hidden]):not(:empty))){display:none}
  html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder :is(.scan-folder-sku,.scan-folder-barcode):not(:empty){
   color:var(--inspection-code-ink);
  }
@@ -80,7 +81,6 @@
 
  @media(max-width:760px){
   html[data-theme] .inspection-console .scan-folder{margin-block-start:0}
-  .inspection-console .scan-folder .last-scanned-heading{padding-block-start:9px}
  }
 }
 
@@ -96,8 +96,7 @@
 
 @media screen {
  .scan-folder .last-scanned-empty{display:none}
- html[data-theme] .inspection-console .scan-folder[data-scan-empty]>.last-scanned-heading{display:contents}
- .scan-folder[data-scan-empty]>:is(.last-scanned-item-layout,.scan-product-identity,.last-scanned-codes,.carton-last-code){display:none}
+ html[data-theme] .inspection-console .scan-folder[data-scan-empty]>.scan-product-identity{display:none}
  .scan-folder[data-scan-empty]>.last-scanned-empty{
   display:grid;align-content:center;grid-column:1/-1;min-block-size:72px;
   margin:0;color:var(--scan-folder-meta,inherit);font:600 13px/1.35 var(--font-ui)

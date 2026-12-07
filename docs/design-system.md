@@ -31,6 +31,8 @@ Geist leads Latin display text, and bundled Pretendard supplies Hangul. Scan inp
 | Control accent | `--beam-control-accent` and `--beam-control-accent-ink` | Reuse the exact accent pair. Neutral action, high-contrast, and frosted overrides are separate cascade roles, not duplicates of this pair. |
 | Scan stacking | `--beam-stack-scan-dock` | Keep the fixed control above content and below native modal dialogs. |
 
+Last Scanned groups the brand, SKU and barcode directly above the product name in the same identity block. The card label and quantity band remain distinct. Row and scope glyph actions use a quiet hit area without their own glass; the parent paints scope or row status. Preserve visible focus and the mobile hit area independently of the glyph.
+
 The Results title and its helper form one reading group. Collapse and filter remain separate controls. Compact screens omit the redundant helper so the controls and real results keep their space.
 
 ### Token migration

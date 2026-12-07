@@ -35,7 +35,7 @@
     <span class="sheet-progress-warning" id="inventoryScopeWarning" aria-hidden="true" hidden><svg viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-warning"/></svg></span>
     <div id="cartonProgressMarkers" class="beam-progress-markers beam-capsule-markers" role="group" aria-label="초과 스캔 지점" data-ko-label="초과 스캔 지점" data-en-label="Excess scan points" hidden></div>
     <div id="cartonProgressNote" class="beam-progress-note beam-capsule-note" role="region" aria-label="초과 스캔 상세" data-ko-label="초과 스캔 상세" data-en-label="Excess scan details" tabindex="-1" hidden></div>
-    <button type="button" id="outboundScopeInfo" class="scope-info-hit" aria-expanded="false" aria-haspopup="dialog" aria-controls="outboundScopePopover" aria-label="현재 박스 검수 정보" data-ko-label="현재 박스 검수 정보" data-en-label="Current carton inspection info"><svg class="scope-info-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg></button>
+    <button type="button" id="outboundScopeInfo" class="inspection-inline-icon scope-info-hit" aria-expanded="false" aria-haspopup="dialog" aria-controls="outboundScopePopover" aria-label="현재 박스 검수 정보" data-ko-label="현재 박스 검수 정보" data-en-label="Current carton inspection info"><svg class="scope-info-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg></button>
    </div>
    <section id="outboundScopePopover" role="dialog" aria-modal="false" aria-labelledby="outboundScopeTitle" hidden inert>
     <header><h3 id="outboundScopeTitle"></h3><button type="button" id="outboundScopeClose" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button></header>
@@ -64,8 +64,11 @@
 
   <div class="carton-last-item scan-folder" id="cartonLastItem" data-scan-empty>
    <p class="last-scanned-empty" data-ko="아직 스캔한 상품이 없어요." data-en="No items scanned yet.">아직 스캔한 상품이 없어요.</p>
-   <div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span><span id="cartonLastBrand" class="scan-brand-badge" hidden></span></div><div class="scan-product-identity"><output id="cartonLast"></output></div>
-   <p id="cartonLastCode" class="carton-last-code"><span id="cartonLastSku" class="scan-folder-sku"></span><span id="cartonLastBarcode" class="scan-folder-barcode"></span></p>
+   <span class="last-scanned-label" lang="en">Last Scanned</span>
+   <div class="scan-product-identity">
+    <div class="scan-product-meta" id="cartonLastCode"><span id="cartonLastBrand" class="scan-brand-badge" hidden></span><span id="cartonLastSku" class="scan-folder-sku"></span><span id="cartonLastBarcode" class="scan-folder-barcode"></span></div>
+    <output id="cartonLast"></output>
+   </div>
    <div id="cartonLastProgress" class="last-scanned-progress-group" hidden>
     <strong id="cartonLastQuantity"></strong><span id="cartonLastPercent"></span>
     <progress id="cartonLastMeter" max="100" value="0" aria-label="최근 스캔 상품 검수 진행률" data-ko-label="최근 스캔 상품 검수 진행률" data-en-label="Last scanned item progress"></progress>
