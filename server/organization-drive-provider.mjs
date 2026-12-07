@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createOrganizationDocsTransport, googleDocsMime } from './organization-docs-transport.mjs';
-import { historyBytes, historyStream, isDriveId, maxHistoryRows, profileBytes, readOrganizationHistory,
+import { historyBytes, historyCapacity, historyStream, isDriveId, profileBytes, readOrganizationHistory,
   sameOrganizationEvent, streamBinding } from '../src/platform/organization-history.js';
 
 export const organizationDriveError = (status, reason) => Object.assign(Error(reason), {status});
@@ -142,7 +142,8 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     const {text, doc, current} = target.format === 'google-docs'
       ? await readDocsStream(token, target, signal, validate) : await readFile(token, target, historyBytes, signal, validate);
     try {
-      return {binding, target, current, doc, events: readOrganizationHistory(text, binding, assignment.profile.fileId)};
+      const events = readOrganizationHistory(text, binding, assignment.profile.fileId);
+      return {binding, target, current, doc, events, capacity:historyCapacity(text, events.length, !!doc)};
     } catch {
       throw fail(422, 'malformed');
     }
@@ -171,7 +172,7 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     const existing = before.events.find(row => row.id === event.id);
     if (existing) {
       if (!sameOrganizationEvent(existing, event)) throw fail(409, 'event-conflict');
-      return {id: event.id, fileId: target.fileId};
+      return {id: event.id, fileId: target.fileId, ...(before.capacity.state==='available'?{}:{capacity:before.capacity})};
     }
     // Worker Drive credentials may only read protected history. Even a
     // supplied legacy replace adapter must not write as the worker.
@@ -181,9 +182,13 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     if (event.previousRevision && !before.events.some(row => row.id === event.previousRevision)) {
       throw fail(409, 'missing-previous');
     }
-    if (before.events.length >= maxHistoryRows) throw fail(423, 'stream-full');
     const text = JSON.stringify(historyStream(before.binding, [...before.events, event]));
-    if (Buffer.byteLength(text) > historyBytes) throw fail(423, 'stream-full');
+    const capacity = historyCapacity(text, before.events.length + 1, native);
+    if (capacity.exceeds) {
+      await authorize?.();
+      signal?.throwIfAborted();
+      throw Object.assign(fail(423, 'stream-full'), {capacity});
+    }
     try { readOrganizationHistory(text, before.binding, assignment.profile.fileId); }
     catch { throw fail(409, 'event-conflict'); }
     // The organization transport must CAS the exact revision, resource and capabilities at commit.
@@ -214,7 +219,7 @@ export function createOrganizationDriveProvider({request = globalThis.fetch, con
     if (![...before.events, event].every(row => observed.has(row.id) && sameOrganizationEvent(row, observed.get(row.id)))) {
       throw fail(409, 'event-conflict');
     }
-    return {id: event.id, fileId: target.fileId};
+    return {id: event.id, fileId: target.fileId, ...(after.capacity.state==='available'?{}:{capacity:after.capacity})};
   }
 
   return {account, checkProfileAccess, profile, stream, append};

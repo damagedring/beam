@@ -229,8 +229,8 @@ export function createOrganizationDriveRouter({
       const covers = streams.slice(start, start + pageSize);
       const results = await Promise.all(covers.map(async target => {
         try {
-          const {events, current} = await provider.stream(accessToken, assignment, target, signal);
-          return {worker: target.label, streamId: target.fileId, revision: current.headRevisionId, events};
+          const {events, current, capacity} = await provider.stream(accessToken, assignment, target, signal);
+          return {worker: target.label, streamId: target.fileId, revision: current.headRevisionId, events, capacity};
         } catch (error) {
           if (error.status === 401) throw error;
           const issue = [403, 404].includes(error.status) ? 'denied' : error.status === 422 ? 'malformed' : 'unavailable';
@@ -244,7 +244,8 @@ export function createOrganizationDriveRouter({
     } catch (error) {
       const status = error.status ?? 503;
       if (status === 401) revoke(cookieId(req));
-      return json({reason: status === 503 ? 'unavailable' : error.message}, status);
+      return json({reason: status === 503 ? 'unavailable' : error.message,
+        ...(status === 423 && error.message === 'stream-full' && error.capacity ? {capacity:error.capacity} : {})}, status);
     }
   };
 }

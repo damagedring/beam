@@ -36,6 +36,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
   launcher.hidden = !organization;
   let session = null, scope = null, request = null, linked = false, dirty = false, draining = null, pending = false;
   let phase = organization ? returning || 'loading' : '';
+  let nearingCapacity = false;
   let publication = '', lastSuccess = null, timer = null, attempts = 0;
   let historyRequest = null, historyCursor = 0, historyTrail = [];
 
@@ -60,16 +61,18 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     };
     const progress = {
       pending: l('검수 이력 전송 대기 중', 'Inspection history pending'),
-      access: l('공유 드라이브에 기록할 권한을 확인해 주세요. 대기 이력은 유지돼요.', 'Check your Shared Drive write access. Queued records are kept.'),
-      full: l('공유 드라이브 이력 파일이 가득 찼어요. 관리자에게 알려 주세요. 대기 이력은 유지돼요.', 'The history file is full. Tell your administrator; queued records are kept.'),
-      held: l('공유 드라이브 기록을 확인할 수 없어 이력이 대기 중이에요.', 'History is queued. Shared Drive writes are on hold.'),
+      access: l('관리자에게 조직 배정과 저장 설정을 확인해 달라고 요청하세요. 대기 이력은 유지돼요.', 'Ask your administrator to check your organization assignment and storage setup. Queued records are kept.'),
+      full: l('이력 파일에 이 기록을 더 저장할 수 없어요. 관리자에게 알려 주세요. 대기 이력은 유지돼요.', 'The history file cannot fit this record. Tell your administrator; queued records are kept.'),
+      held: l('저장 연결을 확인할 수 없어 이력이 대기 중이에요.', 'History is queued because the storage connection could not be verified.'),
       problem: l('검수 이력 연결을 확인해 주세요. 대기 이력은 유지돼요.', 'Check the history connection. Pending inspections are kept.'),
     };
     const last = authority() && lastSuccess && l('마지막 전송 ', 'Last published ') +
       new Date(lastSuccess).toLocaleString(l('ko-KR', 'en-US'), {
         year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
       });
-    const text = [states[phase], progress[publication], last].filter(Boolean).join(' · ');
+    const capacity = nearingCapacity && publication !== 'full' &&
+      l('이력 파일의 저장 한도가 가까워요. 관리자에게 알려 주세요.', 'The history file is near its limit. Tell your administrator.');
+    const text = [states[phase], progress[publication], capacity, last].filter(Boolean).join(' · ');
     if (status.textContent !== text) status.textContent = text;
     const needsConnection = organization && ['expired', 'cancelled', 'failed', 'unsafe', 'denied'].includes(phase);
     const mode = needsConnection ? reconnectMode() : null;
@@ -125,6 +128,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     clearTimeout(timer);
     sessionLifetime?.abort();
     sessionLifetime = null;
+    nearingCapacity = false;
     scope = null; session = null; linked = false; publication = ''; lastSuccess = null; pending = false; attempts = 0;
     applyProfile(null, !!organization);
     resetHistory();
@@ -279,6 +283,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
         const result = await ask('publish', {session: active, signal, body: {destination: route.destination, event}});
         if (!sameSession()) return;
         if (result.id !== event.id || result.fileId !== active.workerFileId) throw Error('unverified-acknowledgment');
+        nearingCapacity = ['near-full','full'].includes(result.capacity?.state);
         const confirmedAt = await delivery.acknowledge(entry, Date.now(), signal);
         if (!sameSession()) return;
         lastSuccess = Math.max(lastSuccess ?? 0, confirmedAt ?? 0) || null;

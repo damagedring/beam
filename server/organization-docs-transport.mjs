@@ -1,11 +1,9 @@
-import {historyBytes, isDriveId} from '../src/platform/organization-history.js';
+import {docsHistoryUnits, historyCapacity, isDriveId} from '../src/platform/organization-history.js';
 
 export const googleDocsMime = 'application/vnd.google-apps.document';
 const api = 'https://docs.googleapis.com/v1/documents/';
 const revision = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,256}$/.test(value);
-const maxDocLength = 900_000;
 const fields = 'documentId,revisionId,tabs(tabProperties(tabId),childTabs,documentTab(body(content)))';
-const encoder = new TextEncoder();
 
 function unpack(document, fileId) {
   if (document.documentId !== fileId || document.tabs?.length !== 1) return null;
@@ -19,9 +17,9 @@ function unpack(document, fileId) {
   if (!parts.length || parts.some(part => typeof part.textRun?.content !== 'string' ||
      part.suggestedDeletionIds?.length || part.suggestedInsertionIds?.length)) return null;
   const text = parts.map(part => part.textRun.content).join('');
-  if (!text.endsWith('\n') || text.slice(0, -1).includes('\n') || text.length > maxDocLength) return null;
+  if (!text.endsWith('\n') || text.slice(0, -1).includes('\n') || text.length > docsHistoryUnits) return null;
   const body = text.slice(0, -1);
-  if (encoder.encode(body).length > historyBytes) return null;
+  if (historyCapacity(body, 0, true).exceeds) return null;
   return {text: body, tabId: id, revision: revision(document.revisionId) ? document.revisionId : null};
 }
 
@@ -59,7 +57,7 @@ export function createOrganizationDocsTransport({request, getWriterToken, fail, 
 
   async function replace({workerToken, target, before, text, signal, authorize, verifyWriter}) {
     if (typeof getWriterToken !== 'function' || typeof authorize !== 'function' || typeof verifyWriter !== 'function') throw fail(423, 'write-held');
-    if (!text || text.length + 1 > maxDocLength || encoder.encode(text).length > historyBytes) {
+    if (!text || historyCapacity(text, 0, true).exceeds) {
       throw fail(423, 'stream-full');
     }
     const writer = await getWriterToken({target, signal});

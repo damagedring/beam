@@ -2,6 +2,23 @@
 export const historyFormat = 'beam-organization-history';
 export const maxHistoryRows = 5000;
 export const historyBytes = 2_000_000;
+export const docsHistoryUnits = 900_000;
+const historyEncoder = new TextEncoder();
+
+export function historyCapacity(text, rows, docs) {
+  const measures = [
+    {unit:'events', used:rows, limit:maxHistoryRows},
+    {unit:'utf8-bytes', used:historyEncoder.encode(text).length, limit:historyBytes},
+    ...(docs ? [{unit:'utf16-units', used:text.length + 1, limit:docsHistoryUnits}] : []),
+  ];
+  return {
+    measures,
+    exceeds: measures.some(row => row.used > row.limit),
+    state: measures.some(row => row.used >= row.limit) ? 'full' :
+      measures.some(row => row.used >= row.limit * 0.9) ? 'near-full' : 'available',
+  };
+}
+
 export const profileBytes = 2_000_000;
 export const isDriveId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,180}$/.test(value);
 export const isDigest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);

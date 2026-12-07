@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createOrganizationDriveProvider, digest, organizationDriveError, readBoundedText} from '../server/organization-drive-provider.mjs';
 import {createOrganizationDocsTransport, googleDocsMime} from '../server/organization-docs-transport.mjs';
-import {historyStream} from '../src/platform/organization-history.js';
+import {historyCapacity, historyStream} from '../src/platform/organization-history.js';
 import {binding, event, organization, profile, workerA, workspace} from './fixtures/organization-drive.mjs';
 
 const target = {...workerA,format:'google-docs'};
@@ -118,4 +118,14 @@ test('Docs admission rechecks changes during the final policy wait before dispat
  resume.resolve();
  await assert.rejects(append,{status:403});
  assert.equal(f.writes.length,0);
+});
+
+test('capacity counts events, encoded UTF-8 and Docs UTF-16 including its newline',()=>{
+ assert.deepEqual(historyCapacity('품😀',1,true).measures.map(x=>x.used),[1,7,4]);
+ assert.equal(historyCapacity('x'.repeat(899_999),4_501,true).state,'full');
+ assert.equal(historyCapacity('x'.repeat(899_999),4_501,true).exceeds,false);
+ assert.equal(historyCapacity('x'.repeat(900_000),1,true).exceeds,true);
+ assert.equal(historyCapacity('é'.repeat(1_000_001),1,false).exceeds,true);
+ assert.equal(historyCapacity('x',4_500,false).state,'near-full');
+ assert.equal(historyCapacity('x',5_001,false).exceeds,true);
 });
