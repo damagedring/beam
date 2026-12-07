@@ -324,7 +324,7 @@ test('provider full keeps the finished record; queue full blocks a different Fin
   });
   await expect.poll(draftExists).toBe(true);
   await page.locator('#cartonFinish').click();
-  await expect(page.locator('#cartonCount')).toContainText('3 / 3');
+  await expect(page.locator('#cartonCount')).toContainText('정상 3 / 전체 예정 3 EA');
   await expect(page.locator('#message')).toContainText('동기화 공간을 확보');
   await expect(scan).toBeEnabled();
   await page.reload();
@@ -333,7 +333,7 @@ test('provider full keeps the finished record; queue full blocks a different Fin
   await page.locator('#dataClose').click();
   await cartons(page,'Outbound');
   await chooseOutboundCarton(page,'OUT-1','BOX-1');
-  await expect(page.locator('#cartonCount')).toContainText('3 / 3');
+  await expect(page.locator('#cartonCount')).toContainText('정상 3 / 전체 예정 3 EA');
   await expect(scan).toBeEnabled();
   // Test-only relief from the synthetic cap; do not change destination or production retention.
   fixture.seed(workerA,JSON.stringify(historyStream(binding(workerA),full.slice(0,-1))));
