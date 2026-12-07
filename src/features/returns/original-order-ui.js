@@ -10,6 +10,10 @@ export function createOriginalOrderUI(PhoneOrderCore) {
   if(gen!==generation||!same(capture,context()))throw Error('작업이나 기준 자료가 바뀌었습니다. 다시 불러오세요.');
   if(bound&&!same(bound,capture))clear();clearLinks();bound=capture;cache[kind]=prepared;refreshLaunchers();api.result.replaceChildren();api.status.textContent='반품 전화 '+(cache.returns?.count||0)+'행 · 원주문 '+(cache.orders?.count||0)+'행 · 현재 세션 전용';return prepared.count;
  }
+ function originalReturnSearch(){
+  if(!api||!bound||bound.data!==context().data)return null;
+  return cache.reverse??null;
+ }
  const links=new Map(),evaluated=new Set();
  let target=null,lookupLauncher=null,searchVersion=0;
  const l=(ko,en)=>api.isEnglish()?en:ko,link=(receipt,id,reason)=>links.set(receipt,{id,reason,coverage:PhoneOrderCore.itemCoverage(cache.orders?.byId.get(id)||[],api.getRows(receipt))});
@@ -122,5 +126,5 @@ export function createOriginalOrderUI(PhoneOrderCore) {
  function commitPrepared(prepared){clearLinks();bound=context();generation++;for(const [kind,value] of Object.entries(prepared))cache[kind]=value;api.result.replaceChildren();api.status.textContent='현재 세션 전용';sync();refreshLaunchers();}
  function count(kind){return cache[kind]?.count||0;}
  function rebindCategoryOnly(previous){if(!api||!bound||bound.data!==previous)return;const now=context();if(now.batch!==bound.batch)return;bound=now;generation++;lastContext='';if(!api.lookup.open)api.result.replaceChildren();}
- return {init,sync,clear,install,query,commitPrepared,count,rebindCategoryOnly,launchAt};
+ return {init,sync,clear,install,query,commitPrepared,count,rebindCategoryOnly,launchAt,originalReturnSearch};
 }

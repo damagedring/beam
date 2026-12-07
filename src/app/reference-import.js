@@ -1,3 +1,4 @@
+import { createOriginalOrderReturnSearch } from '../domain/original-order-return-candidates.js';
 import { referenceConnected } from './reference-panel.js';
 import { createWorkbookSource } from '../import/workbook.js';
 
@@ -101,6 +102,14 @@ async function prepareReferencePhones(parsed){
  const prepared={};
  if(parsed.raw?.phoneRecords?.length)prepared.returns=await PhoneOrderCore.build('returns',parsed.raw.phoneRecords,new Set(parsed.raw.map(r=>r.receipt)));
  if(parsed.phoneOrders?.length)prepared.orders=await PhoneOrderCore.build('orders',parsed.phoneOrders);
+ const contacts=parsed.reverseContacts?.length?parsed.reverseContacts:parsed.raw?.phoneRecords;
+ const orderRecords=parsed.phoneOrders??parsed.reverseOrders;
+ if(contacts?.length&&(orderRecords?.length||contacts.some(row=>row.originalTracking))){
+  const returns=contacts===parsed.raw.phoneRecords?prepared.returns:
+   await PhoneOrderCore.build('returns',contacts,new Set(parsed.raw.map(r=>r.receipt)));
+  const orders=prepared.orders??(orderRecords?.length?await PhoneOrderCore.build('orders',orderRecords):null);
+  prepared.reverse=createOriginalOrderReturnSearch(returns,orders,contacts,orderRecords);
+ }
  return prepared;
 }
 async function applyMappedResult(parsed,source,headerOnlyKinds=[],tx){
@@ -170,7 +179,9 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
    else beamRawStatus('read',l('통합 RAW 읽는 중…','Reading combined workbook…'));
   }});
   workbookSource=createWorkbookSource(file);
-  const parsed=await readWorkbook(file,null,beamRawProgress,tx.hooks,workbookSource);
+  const parsed=await readWorkbook(file,null,beamRawProgress,{
+   ...tx.hooks,inferOriginalOrders:!tx.admission&&reusable,
+  },workbookSource);
   assertCurrent(destination);
   phase='apply';
   tx.prepareProfile(file,!!parsed.raw?.length);
