@@ -396,6 +396,8 @@ test('UX-35/36 DAS groups assigned orders, restores its selected receipt, and ke
   await expect(page.locator('#cartonCurrent')).toHaveText('CL-SHIP-B2C-0002 BOX 01');
   await expect(page.locator('#cartonSheet .inspection-sheet-tab')).toHaveCount(0);
   await expect(page.locator('#cartonOrderDetails')).toContainText('DAS · CL-DAS-0001');
+  const emptyLast=page.locator('#cartonLastItem').getByText('아직 스캔한 상품이 없어요.',{exact:true});
+  await expect(emptyLast).toBeVisible();
   await page.setViewportSize({width:390,height:844});
   const dock=page.locator('#cartonScanForm'),scan=page.locator('#cartonScan');
   await expect(dock).toHaveCSS('position','fixed');
@@ -413,9 +415,12 @@ test('UX-35/36 DAS groups assigned orders, restores its selected receipt, and ke
   await page.setViewportSize({width:1440,height:900});
   const code=await page.locator('#cartonRows .primary-code').first().innerText();
   await enterScan(page.locator('#cartonScan'),code);
+  await expect(emptyLast).toBeHidden();
   await expect(page.locator('#cartonLastLocation')).toBeVisible();
   await page.locator('#availabilityToggle').click();
   await expect(page.locator('#cartonLastLocation')).toBeHidden();
+  await page.locator('#cartonUndo').click();
+  await expect(emptyLast).toBeVisible();
   await page.locator('#cartonBack').click();
   await expect(center).toBeFocused();
   await center.press('Enter');

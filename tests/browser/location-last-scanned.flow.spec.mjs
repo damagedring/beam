@@ -12,9 +12,7 @@ const workbook = combinedWorkbook({ inventory: [
   [location, 'BOX-DEMO-0001000003', barcode, sku, name, brand, 3],
 ] });
 
-test.use({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
-
-test('UX-49 Location keeps long Last Scanned identifiers clear of the brand and product', async ({ beam: page }, info) => {
+async function loadLocationWorkbook(page) {
   await openCartons(page, 'Inventory');
   await page.locator('#cartonFile').setInputFiles(workbook);
   const dialog = page.locator('#cartonImportDialog');
@@ -22,6 +20,13 @@ test('UX-49 Location keeps long Last Scanned identifiers clear of the brand and 
   await page.locator('#cartonImportApply').click();
   await expect(dialog.locator('.mapping-fields')).toBeVisible();
   await page.locator('#cartonImportApply').click();
+}
+
+test.describe('touch Location layout', () => {
+test.use({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+
+test('UX-49 Location keeps long Last Scanned identifiers clear of the brand and product', async ({ beam: page }, info) => {
+  await loadLocationWorkbook(page);
   await chooseInventoryScope(page, location);
 
   const scan = page.locator('#cartonScan');
@@ -52,3 +57,29 @@ test('UX-49 Location keeps long Last Scanned identifiers clear of the brand and 
   await page.locator('#cartonUndo').tap();
   await expect(page.locator('#cartonResultsCount')).toContainText('0 / 3');
 });
+});
+
+for (const scope of ['', 'BOX-DEMO-0001000003']) {
+  test('UX-49 desktop Location readout does not shrink to half a nested column: '+(scope||'whole location'), async ({ beam: page }, info) => {
+    await loadLocationWorkbook(page);
+    await chooseInventoryScope(page, location, scope);
+    const card = page.locator('#cartonLastItem');
+    const head = page.locator('#cartonInspection .inspection-glass-head');
+    const field = page.locator('#cartonScan');
+    await expect(card.getByText('아직 스캔한 상품이 없어요.',{exact:true})).toBeVisible();
+    for (const width of [1120, 1280, 1440, 1024]) {
+      await page.setViewportSize({width,height:width===1440?900:760});
+      if (width === 1120) await enterScan(field, barcode);
+      await expect(card).toContainText(name);
+      const [active, column] = await Promise.all([card.boundingBox(),head.boundingBox()]);
+      await page.screenshot({path:info.outputPath('inspection-'+width+'.png')});
+      expect(active.width).toBeGreaterThanOrEqual(Math.min(350,column.width-64));
+      expect(active.x+active.width).toBeLessThanOrEqual(column.x+column.width+1);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
+    }
+    await expect(page.locator('#cartonResultsCount')).toContainText('1 / 3');
+    await page.locator('#cartonUndo').click();
+    await expect(page.locator('#cartonResultsCount')).toContainText('0 / 3');
+    await expect(card.getByText('아직 스캔한 상품이 없어요.',{exact:true})).toBeVisible();
+  });
+}
