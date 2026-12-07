@@ -9,7 +9,7 @@
  .inspection-party-head #overviewTracking{margin-block-start:6px;font-size:clamp(12px,1.3vw,15px)}
  .inspection-party-head #asnPosition:not(:focus){position:absolute;clip-path:inset(50%);inline-size:1px;block-size:1px;overflow:hidden}
  .inspection-scope-capsule,.inspection-sheet-tabs{
-  --scope-fill:0%;--scope-content-gap:6px;--scope-content-inset:12px;
+  --scope-fill:0%;
   --scope-ink:var(--beam-type);
   --scope-idle:color-mix(in srgb,var(--scope-ink) 9%,transparent);
   --scope-progress:var(--status-info);
@@ -30,7 +30,7 @@
  }
  html[data-theme] body .inspection-sheet-tabs button.inspection-sheet-tab{
   border:1px solid color-mix(in srgb,var(--scope-ink) 62%,transparent);border-radius:999px;
-  min-block-size:40px;min-height:40px;align-self:center;padding:0 var(--scope-content-inset);gap:var(--scope-content-gap);
+  min-block-size:40px;min-height:40px;align-self:center;padding:0 clamp(12px,1.5vw,19px);
  }
  html[data-theme] body .inspection-sheet-tabs .inspection-sheet-tab .order-key{box-shadow:none;padding:0;transform:none}
  .return-active-sheet,.physical-sheet-rail,.inspection-sheet-tabs,#returnSheetRail{background:none}
@@ -69,7 +69,7 @@
  [data-phase=excess]>.sheet-progress-warning{visibility:visible}
  html[data-theme] :is(.inspection-scope-capsule,.inspection-sheet-tab)[data-phase=excess]{--scope-progress:var(--scope-excess)}
  .inspection-scope-capsule{
-  display:inline-flex;position:relative;align-items:center;gap:var(--scope-content-gap);min-inline-size:0;min-block-size:38px;padding:6px var(--scope-content-inset);
+  display:inline-flex;position:relative;align-items:center;gap:10px;min-block-size:38px;padding:6px 14px;
   border-radius:999px;color:var(--beam-type);font:700 13px/1.3 var(--font-inspection);overflow-wrap:anywhere;
  }
  html[data-theme] #inspectionOrderSurface #orderCoverage{margin:0;padding:0;border:0}
@@ -82,13 +82,7 @@
  #cartonInspection #cartonCoverageDetails:not(:empty){margin-inline-start:8px}
  #cartonInspection .carton-coverage .inspection-scope-capsule{width:fit-content;max-inline-size:100%}
  #returnIntakeHistory{border-radius:12px;padding:8px 12px}
- /* Give content the flexible lane. Percentages and icon/button hit areas keep their own width. */
- :is(.inspection-scope-capsule,.inspection-sheet-tab)>.sheet-progress-percent,
- .inspection-scope-capsule>:is(.scope-info-hit,.beam-capsule-markers){flex:none}
- .inspection-scope-capsule>#cartonCurrent{min-inline-size:0;max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  @media(max-width:760px){
-  :is(.inspection-scope-capsule,.inspection-sheet-tabs){--scope-content-gap:4px;--scope-content-inset:8px}
-  #cartonWorkspace[data-mode=outbound] .inspection-scope-capsule{min-block-size:var(--touch-target-size)}
   html[data-theme] body .inspection-sheet-tabs button.inspection-sheet-tab{min-height:44px}
  }
  @media(forced-colors:active){
@@ -130,6 +124,7 @@
 
 @media screen{
  .scope-info-glyph{display:inline-block;flex:none;width:17px;height:17px}
+ #activeOrderInfo .scope-info-glyph{margin-inline-start:2px}
  #cartonWorkspace[data-mode=inventory] #outboundScopeInfo,#outboundScopePopover[hidden]{display:none}
  #outboundScopeInfo.scope-info-hit{position:static;display:inline-grid;place-items:center;min-inline-size:18px;padding:0;border:0;border-radius:0;background:none;color:inherit;box-shadow:none}
  #cartonWorkspace[data-mode=outbound] #cartonScopeCapsule{cursor:pointer}
@@ -149,4 +144,28 @@
  #outboundScopePopover[data-preview=true] #outboundScopeClose{visibility:hidden}
  #outboundScopePopover :is(small,p){display:block;margin:4px 0 0;color:var(--beam-muted)}
  #outboundScopePopover [hidden]{display:none}
+}
+
+@media screen and (min-width:761px){
+ /* Keep the site identity together, then leave a clear break before the readout. */
+ html[data-theme] #sheetWorkspace>.inspection-party-head{margin-block-end:14px}
+ #sheetWorkspace>.inspection-party-head .return-waybill-row{margin-block-start:4px}
+ @media(max-height:800px),(max-width:1060px){
+  html[data-theme] #sheetWorkspace>.inspection-party-head{margin-block-end:10px}
+ }
+ :is(.inspection-scope-capsule,.inspection-sheet-tabs){
+  --scope-content-gap:6px;--scope-content-inset:12px;
+ }
+ html[data-theme] body .inspection-sheet-tabs button.inspection-sheet-tab{
+  gap:var(--scope-content-gap);padding-inline:var(--scope-content-inset);
+ }
+ .inspection-scope-capsule{
+  min-inline-size:0;gap:var(--scope-content-gap);padding-inline:var(--scope-content-inset);
+ }
+ :is(.inspection-scope-capsule,.inspection-sheet-tab)>.sheet-progress-percent,
+ .inspection-scope-capsule>:is(.scope-info-hit,.beam-capsule-markers){flex:none}
+ .inspection-scope-capsule>#cartonCurrent{
+  min-inline-size:0;max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ }
+ #activeOrderInfo .scope-info-glyph{margin-inline-start:0}
 }

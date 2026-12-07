@@ -88,6 +88,8 @@ test('all five Cry Later scans remain above the bottom dock in the compact deskt
   const [folder,rack]=await Promise.all([
    page.locator('#lastScanned').boundingBox(),page.locator('#lastScannedPicking .picking-zone-single').boundingBox(),
   ]);
+  const party=await page.locator('#sheetWorkspace>.inspection-party-head').boundingBox();
+  expect(folder.y-party.y-party.height).toBeGreaterThanOrEqual(10);
   const shoulder=await page.locator('#lastScanned').evaluate(el=>parseFloat(getComputedStyle(el,'::before').top));
   expect(rack.y).toBeCloseTo(folder.y+shoulder,0);
   expect(rack.y+rack.height).toBeCloseTo(folder.y+folder.height,0);

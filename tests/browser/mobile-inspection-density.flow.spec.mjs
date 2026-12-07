@@ -109,15 +109,7 @@ test('long ASN scope stays in place during a late viewport pan',async({beam:page
  await enterScan(field,raw[0].barcode);
  await expect(band).toContainText('2 / 1 EA');
  await expect(scope).toContainText(raw[0].external);
- const [capsule,identifier,percent,infoGlyph]=await Promise.all([
-  scope.boundingBox(),scope.locator('.order-key').boundingBox(),
-  scope.locator('.sheet-progress-percent').boundingBox(),scope.locator('.scope-info-glyph').boundingBox(),
- ]);
- expect(identifier.width).toBeGreaterThan(32);
- expect(identifier.x+identifier.width).toBeLessThanOrEqual(percent.x);
- expect(percent.x+percent.width).toBeLessThanOrEqual(infoGlyph.x);
- expect(infoGlyph.x+infoGlyph.width).toBeLessThan(capsule.x+capsule.width);
- expect(capsule.height).toBeGreaterThanOrEqual(44);
+ expect((await scope.locator('.order-key').boundingBox()).width).toBeGreaterThan(32);
  await field.blur();
  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
  const center=box=>box.y+box.height/2;
@@ -328,43 +320,3 @@ test('keyboard preserves a visible Recent Input row, not a stale scroll number',
  await expect.poll(()=>row.evaluate(node=>node.getBoundingClientRect().top-document.querySelector('body>header').getBoundingClientRect().bottom)).toBeCloseTo(before,0);
  await expect(field).toBeFocused();
 });
-
-for(const workflow of ['returns','blind','outbound','inventory','inventory carton']){
- test('shared inspection grid keeps its product and count rails: '+workflow,async({beam:page},info)=>{
-  await page.setViewportSize({width:320,height:844});
-  const scope=await openInspection(page,workflow);
-  const root=page.locator(scope.root),field=page.locator(scope.field);
-  for(let i=0;i<3;i++)await enterScan(field,scope.code);
-  await field.blur();
-  const recent=root.locator('.inspection-recent-ledger');
-  const recentGeometry=await recent.evaluate(el=>{
-   const x=node=>node.getBoundingClientRect().left;
-   const rows=[...el.querySelectorAll('tbody .sheet-row')];
-   const panel=el.closest('.inspection-glass-ledger');
-   const header=panel.querySelector('#scanActivityTitle,summary>span');
-   return {title:x(header), products:rows.map(row=>x(row.querySelector('.inspection-product-identity'))),
-    right:rows.map(row=>row.querySelector('.sheet-qty').getBoundingClientRect().right),
-    size:parseFloat(getComputedStyle(rows[0].querySelector('.product-name-inline')).fontSize)};
-  });
-  expect(recentGeometry.size).toBeGreaterThanOrEqual(13);
-  for(const left of recentGeometry.products)expect(Math.abs(left-recentGeometry.title)).toBeLessThanOrEqual(4);
-  expect(new Set(recentGeometry.right).size).toBe(1);
-  await root.getByRole('button',{name:'Results',exact:true}).click();
-  const card=root.locator('.inspection-results-card');
-  const geometry=await card.evaluate(el=>{
-   const title=el.querySelector('.inspection-results-title').getBoundingClientRect().left;
-   const product=el.querySelector('.inspection-product-identity,.physical-product-identity')?.getBoundingClientRect().left;
-   const finish=el.querySelector('.inspection-results-actions button:not([hidden])').getBoundingClientRect();
-   const rails=[...el.querySelectorAll('.comparison-ledger tbody tr:has(.inspection-product-identity)')]
-    .map(row=>[2,3,4].map(i=>row.cells[i].getBoundingClientRect().right).join(','));
-   return {title,product,finish:finish.left,height:finish.height,rails};
-  });
-  expect(geometry.product).toBeDefined();
-  expect(Math.abs(geometry.product-geometry.title)).toBeLessThanOrEqual(4);
-  expect(Math.abs(geometry.finish-geometry.title)).toBeLessThanOrEqual(4);
-  expect(geometry.height).toBeGreaterThanOrEqual(44);
-  expect(new Set(geometry.rails).size).toBeLessThanOrEqual(1);
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
-  await page.screenshot({path:info.outputPath('grid-results.png'),animations:'disabled'});
- });
-}

@@ -33,7 +33,7 @@
  #physicalActive .physical-review-status{border-radius:999px;padding:5px 9px;background:var(--term-head);color:var(--beam-type);font:620 11px/1.3 var(--font-ui)}
  #physicalActive .physical-review-status[data-review=true]{background:var(--shortage-bg);color:var(--shortage-ink)}
  #physicalActive .physical-workbench{margin:0}
- #physicalActive #physicalRows{margin:0;padding:0 var(--inspection-heading-inset)}
+ #physicalActive #physicalRows{margin:0;padding:0 9px}
  #physicalRecentViewport{margin:0;border:0;border-radius:0;background:none;box-shadow:none}
  #physicalRecentViewport #physicalRecentLedger{inline-size:100%;min-inline-size:0!important;table-layout:fixed}
  #physicalRecentLedger .activity-code-pair>span{display:block}
@@ -45,7 +45,7 @@
  #physicalRecentLedger .sheet-name{font-family:var(--font-ui);font-weight:610}
  #physicalRecentLedger .sheet-status[data-cell-state=review]{color:var(--shortage-ink);font-weight:670}
  #physicalRecentLedger .sheet-status{overflow-wrap:anywhere}
- #physicalActive .physical-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:var(--inspection-controls-gap) 0;border-block-end:1px solid var(--term-rule);border-block-start:0;overflow-wrap:anywhere;font:500 12px/1.45 var(--font-terminal)}
+ #physicalActive .physical-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:8px 3px;border-block-end:1px solid var(--term-rule);border-block-start:0;overflow-wrap:anywhere;font:500 12px/1.45 var(--font-terminal)}
  #physicalActive .physical-row .physical-product-identity{grid-column:1;font:650 14px/1.35 var(--font-ui)}
  #physicalActive .physical-row>strong{grid-column:1;font:550 11px/1.25 var(--font-terminal);color:var(--term-dim)}
  #physicalActive .physical-row details{grid-column:2;grid-row:1/3;margin:0}
@@ -75,4 +75,9 @@
   #physicalActive{width:calc(100% - 14px)}
   #physicalRecentLedger :is(th,td){padding-inline:4px}
  }
+}
+
+@media screen and (min-width:761px){
+ #physicalActive #physicalRows{padding-inline:var(--inspection-heading-inset)}
+ #physicalActive .physical-row{padding-inline:0}
 }
