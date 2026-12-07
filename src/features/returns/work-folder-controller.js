@@ -14,11 +14,12 @@ const labelFor=(p,l)=>p.link?.label || p.stores.join(' · ') || l('매장 미기
 const recordMeta=p=>[p.retainedLabel,p.link?.mode,...p.waybills,...p.asns,p.scanUnits?p.scanUnits+' Units':''].filter(Boolean).join(' · ');
 const normalizeCode=value=>/^[\p{L}\p{N}_.-]{1,40}$/u.test(value.trim()) ? value.trim() : '';
 
-export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId}) {
+export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId,historyView}) {
   const dialog=$('workFolderDialog'), launcher=$('beamWorkFolder');
   const view=createWorkFolderView({document,l,dialog});
   const {body,el,input,row,button,moveRecordsButton,page:showPage,folder,receipt,folderRow,status}=view;
   const saveArea=$('workFolderSaveArea');
+  const history=historyView({view,l,workspaceId,run,page,isOpen:()=>dialog.open,matchFolderText});
   function page(title,back,unfiled=false){saveArea.hidden=!unfiled;showPage(title,back);}
   let afterClose=null;
   const reader=createReturnWorkReader({workDelta});
@@ -139,7 +140,9 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
           if(preset)picker(false,preset);else detail();
         })));
       const showInbox=!preset&&matchFolderText(l('미분류 작업','Unfiled work'),search.value);
-      list.replaceChildren(...(showInbox?[unfiled]:[]),...choices);
+      const showHistory=!preset&&matchFolderText(history.title(),search.value);
+      const archive=showHistory?[folderRow(history.title(),l('읽기 전용','Read only'),()=>void run(()=>history.directory(()=>void run(directory))))]:[];
+      list.replaceChildren(...(showInbox?[unfiled]:[]),...archive,...choices);
       if(!list.children.length)list.append(el('p',search.value ? l('검색 결과가 없어요.','No matching folders.') : l('아직 작업폴더가 없어요.','No work folders yet.')));
     }
     search.oninput=filter; filter();

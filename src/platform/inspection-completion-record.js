@@ -10,9 +10,9 @@
 /** @typedef {{key: string, revision: string}} DraftRevision */
 /** @typedef {DraftRevision & {run?: {referenceId: string, runId: string}}} ScopedDraftRevision */
 /** @typedef {{completed: Set<string>, retired: Set<string>}} OutboundDraftDisposition */
-/** @typedef {{id: string, revision: string, completedAt: string, outcome: 'matched' | 'difference', events: InspectionEvent[], drafts?: DraftRevision[]}} InspectionCompletion */
+/** @typedef {{id: string, revision: string, completedAt: string, outcome: 'matched' | 'difference', events: InspectionEvent[], archive?: ReturnType<typeof import('./inspection-history.js').captureInspectionHistory>, drafts?: DraftRevision[]}} InspectionCompletion */
 /** @typedef {InspectionCompletion & {schemaVersion: 2, key: string, status: 'complete'}} CompletionRecord */
-/** @typedef {{schemaVersion: 2, key: string, groupId: string, box: string | null, revision: string, completedAt: string, progress: InspectionProgress}} CompletionSummary */
+/** @typedef {{schemaVersion: 2, key: string, groupId: string, box: string | null, revision: string, completedAt: string, progress: InspectionProgress, external?: string}} CompletionSummary */
 /** @typedef {{key: string, box: string | null, referenceId: string, eventPrefix: string}} LegacyScope */
 /** @typedef {{status: 'missing'} | {status: 'unsupported'} | {status: 'ready', completion: InspectionCompletion}} DecodedCompletion */
 /** @typedef {{record: CompletionRecord | null, summaries: CompletionSummary[], issue: 'stale' | 'invalid' | 'legacy-interpretation' | null}} InspectionRead */
@@ -118,7 +118,7 @@ export function encodeInspectionCompletion(key, completion) {
 
 /** @param {string} key @param {InspectionScope} scope @param {InspectionCompletion} completion @param {InspectionProgress} progress @returns {CompletionSummary} */
 export function completionSummary(key, scope, completion, progress) {
-  return { key, schemaVersion: completionSchemaVersion, groupId: scope.groupId, box: scope.box, revision: completion.revision, completedAt: completion.completedAt, progress };
+  return { key, schemaVersion: completionSchemaVersion, groupId: scope.groupId, box: scope.box, revision: completion.revision, completedAt: completion.completedAt, progress, ...(completion.archive?.external ? {external:completion.archive.external} : {}) };
 }
 
 /** @param {CompletionSummary[]} summaries @returns {'whole' | 'box' | 'conflict' | null} */

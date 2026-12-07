@@ -82,6 +82,10 @@ Grouped piece verification records are scoped to one outbound carton and use onl
 
 Completed Outbound cartons and Inventory scopes save the selected scope in the active local run. Reconnect the exact workbook and its mapped interpretation to reopen it. The order total and carton markers include saved sibling completions, while details load only for the opened scope. A saved carton contributes once even when a different tab still holds its unfinished scans. In Inventory, finishing saves the Location counting method with the scope in one write. If older records contain both methods, the Location opens read-only with a conflict message and keeps the original records. Failed completion writes retain the current scans. Unfinished Outbound checkpoints remain stored; a matching carton opened from connected picking data resumes its saved scans. A compatible picking refresh updates planned quantities while preserving captured scans and their grouping. Unfinished Inventory work remains in the current tab.
 
+### Saved Outbound and Inventory results
+
+Work folders → Saved Outbound · Inventory opens completed scopes independently of connected RAW. Beam keeps a minimal read-only comparison snapshot (item identifiers, expected and counted quantities, conflict state) with new completions. This does not reopen a run, change planned quantities in search, or reassign scans. Earlier indexed completions without a snapshot show the saved scan ledger only; unindexed legacy completions still need the original reference for the existing migration. Existing retention and clear settings apply.
+
 ### Local completion retention
 
 Outbound carton and Inventory completion records stay in the current browser for up to 30 days. Reads omit expired entries. Beam prunes them periodically when opened or returned to the foreground. Settings → Saved inspection completions clears this browser's saved Outbound and Inventory records, run pointers, and derived summaries after confirmation. It does not clear Returns recovery drafts, saved profiles, downloaded files, or scans already open in the current tab. It does not change the warehouse system.
