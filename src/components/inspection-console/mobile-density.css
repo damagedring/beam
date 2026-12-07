@@ -23,7 +23,7 @@
  html[data-theme] #sheetWorkspace>.inspection-party-head #orderTabs{flex:0 1 auto;max-inline-size:100%}
  html[data-theme] #sheetWorkspace>.inspection-party-head :is(.return-active-sheet,.return-scope-progress){flex:0 1 auto;min-inline-size:0}
  html[data-theme] body #sheetWorkspace>.inspection-party-head #activeOrderInfo{
-  flex:1 1 auto;gap:4px;padding-inline:8px;max-inline-size:100%;min-inline-size:62px;font-size:11px;
+  flex:1 1 auto;gap:var(--scope-content-gap);padding-inline:var(--scope-content-inset);max-inline-size:100%;min-inline-size:62px;font-size:11px;
  }
  #sheetWorkspace>.inspection-party-head #activeOrderInfo :is(.sheet-progress-percent,.scope-info-glyph){flex:none}
  #sheetWorkspace>.inspection-party-head #activeOrderInfo .scope-info-glyph{width:14px;height:14px;margin:0}
@@ -110,7 +110,7 @@
  }
  html[data-theme] #physicalActive .physical-last-context{margin-block:3px}
  html[data-theme] #cartonInspection .carton-overview:not(:has(.beam-camera-window:not([hidden]))){padding-block:3px}
- html[data-theme] .inspection-results-tabs:not([hidden]){margin-block:5px 2px}
+ html[data-theme] .inspection-results-tabs:not([hidden]){margin-block:var(--inspection-u) 0}
  html[data-theme] .inspection-results-tabs button[aria-pressed=false]{background:transparent;color:var(--results-muted)}
  html[data-theme] .inspection-results-tabs button[aria-pressed=true]{background:var(--results-ink)!important;color:var(--beam-canvas)!important}
  html[data-theme] .inspection-results-tabs button[aria-pressed=false]{box-shadow:none!important}

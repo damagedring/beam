@@ -109,7 +109,15 @@ test('long ASN scope stays in place during a late viewport pan',async({beam:page
  await enterScan(field,raw[0].barcode);
  await expect(band).toContainText('2 / 1 EA');
  await expect(scope).toContainText(raw[0].external);
- expect((await scope.locator('.order-key').boundingBox()).width).toBeGreaterThan(32);
+ const [capsule,identifier,percent,infoGlyph]=await Promise.all([
+  scope.boundingBox(),scope.locator('.order-key').boundingBox(),
+  scope.locator('.sheet-progress-percent').boundingBox(),scope.locator('.scope-info-glyph').boundingBox(),
+ ]);
+ expect(identifier.width).toBeGreaterThan(32);
+ expect(identifier.x+identifier.width).toBeLessThanOrEqual(percent.x);
+ expect(percent.x+percent.width).toBeLessThanOrEqual(infoGlyph.x);
+ expect(infoGlyph.x+infoGlyph.width).toBeLessThan(capsule.x+capsule.width);
+ expect(capsule.height).toBeGreaterThanOrEqual(44);
  await field.blur();
  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
  const center=box=>box.y+box.height/2;

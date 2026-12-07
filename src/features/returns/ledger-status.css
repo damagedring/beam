@@ -142,3 +142,9 @@
   #beamTerminal #scanActivity .compact-activity tbody tr{height:35px}
  }
 }
+
+@media screen and (min-width:1201px){
+ #beamTerminal #overviewStatus #scanReadout:has(#overviewPutaway .picking-route){
+  --returns-location-track:clamp(204px,16vw,232px);
+ }
+}

@@ -23,3 +23,5 @@ Geist leads Latin display text, and bundled Pretendard supplies Hangul. Scan inp
 ### Inspection alignment
 
 Keep the existing workflow placement. The shared console uses a 4 px spacing unit, with the same inner rail for ledger titles, product names, and Results actions. At touch widths, the product column can wrap while the numeric columns have consistent tracks across rows. Render decision text (product names, counts and status) at 13 px or larger at the default text scale; identifiers and timestamps can be secondary. Keep the dock, ledger switching and 44 px action targets independent of the grid. Blind counts still show only actual quantities, and carton and location inspections retain their own scopes.
+
+The desktop scan column keeps its natural row heights when the Results list opens, grows, or collapses. The readout and recent-input panel use the same available column and its inner rail; an active location card keeps its own track. The narrow layout retains the existing scan dock and ledger tabs.

@@ -5,7 +5,7 @@
   --scan-folder-paper:rgb(23 23 23);--scan-folder-text:rgb(245 245 245);
   --scan-folder-meta:rgb(204 204 204);
   --scan-folder-band:rgb(233 233 233);--scan-folder-band-ink:rgb(22 22 22);
-  position:relative;isolation:isolate;min-inline-size:0;inline-size:min(100%,435px);
+  position:relative;isolation:isolate;min-inline-size:0;inline-size:min(100%,var(--scan-folder-measure,435px));
   box-sizing:border-box;padding:var(--scan-folder-shoulder) var(--scan-folder-inset) 0;margin-block-start:0;
   border:0;border-radius:0 13px 13px 13px;background:none;
   color:var(--scan-folder-text);
@@ -66,6 +66,11 @@
  .scan-folder :is(progress,#cartonLastPercent,#lastScannedPercent){position:absolute;clip-path:inset(50%);inline-size:1px;block-size:1px;overflow:hidden}
  .scan-folder :is(#lastScannedRemaining,#cartonLastDetail,#physicalLastCountScope){font:600 11px/1.3 var(--font-ui);color:inherit}
  #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-overview:has(#cartonLastLocation:not([hidden])){display:flex;flex-wrap:wrap;align-items:center;gap:9px 16px}
+ @media(min-width:1061px){
+  #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-overview:has(#cartonLastLocation:not([hidden]))>.scan-folder{
+   flex:1 1 250px;inline-size:auto;
+  }
+ }
  .inspection-location-card:not([hidden]){
   display:grid;align-content:center;gap:5px;inline-size:min(100%,165px);min-block-size:86px;
   box-sizing:border-box;padding:12px;text-align:center;overflow-wrap:anywhere;border-radius:13px;
@@ -78,6 +83,16 @@
  }
  .inspection-location-card:not([data-location-known]) strong{display:none}
 
+ @media(min-width:1061px){
+  .inspection-results-workspace{--scan-folder-measure:100%}
+ }
+ @media(min-width:1201px){
+  html[data-theme] #sheetWorkspace #beamTerminal .work-overview{margin-block-end:0}
+ }
+ @media(min-width:1061px) and (max-width:1200px){
+  /* Returns still stacks at this size. Do not stretch a solo readout over the full page. */
+  #beamTerminal.inspection-results-workspace{--scan-folder-measure:560px}
+ }
  @media(max-width:760px){
   html[data-theme] .inspection-console .scan-folder{margin-block-start:0}
   .inspection-console .scan-folder .last-scanned-heading{padding-block-start:9px}
@@ -89,7 +104,6 @@
  html[data-theme] .inspection-console .scan-folder :is(#lastScannedProgress,#cartonLastQuantity,#physicalLastQuantity){font:750 28px/1.08 var(--font-ui)}
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus #scanReadout{min-height:0;padding:0}
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus{padding-block:0}
- html[data-theme] #sheetWorkspace #beamTerminal .work-overview{margin-block-end:0}
 
 }
 

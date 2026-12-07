@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { test, returnsInspection, enterScan, loadCartons, chooseOutboundCarton } from './beam-fixture.mjs';
+import { test, returnsInspection, openReturnsFixtureOrder, enterScan, loadCartons, chooseOutboundCarton } from './beam-fixture.mjs';
 
 for(const workflow of ['Returns','Outbound']){
  test(workflow+' keeps one inspection layout in both themes and fits the camera inside the phone field',async({beam:page})=>{
@@ -216,4 +216,31 @@ for(const width of [320,390,1440])test('Returns header actions follow the select
  await page.locator('#missingDetails').click();
  await expect(page.locator('[data-return-label]').first()).toBeVisible();
  await page.screenshot({path:info.outputPath('returns-shortage-actions.png')});
+});
+
+test('expanding a long Results list does not shift the scan or recent panels',async({beam:page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ const raw=Array.from({length:12},(_,i)=>({receipt:'DEMO-001',external:'EX-01',seller:'Fictional store',
+  returnTracking:'1111-2222-3333',barcode:'001234567890'+i,sku:'G-'+i,name:'Catalog item '+i,qty:2,returnChannel:'b2b'}));
+ await page.locator('#backup').setInputFiles({name:'long-results.json',mimeType:'application/json',
+  buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[]}))});
+ await openReturnsFixtureOrder(page);
+ await enterScan(page.locator('#barcode'),raw[0].barcode);
+ const readout=page.locator('#lastScanned'),recent=page.locator('#scanActivitySection');
+ const panel=page.locator('#results'),heading=panel.locator('summary');
+ await expect(panel).toHaveAttribute('open','');
+ const [scan,ledger,result]=await Promise.all([readout.boundingBox(),recent.boundingBox(),heading.boundingBox()]);
+ const inset=await recent.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue('--inspection-u'))*4);
+ expect(scan.x).toBeCloseTo(ledger.x+inset,0);
+ expect(scan.x+scan.width).toBeCloseTo(ledger.x+ledger.width-inset,0);
+ expect(scan.x+scan.width).toBeLessThan(result.x);
+ expect(ledger.y-scan.y-scan.height).toBeGreaterThanOrEqual(0);
+ expect(ledger.y-scan.y-scan.height).toBeLessThanOrEqual(16);
+ await heading.click();
+ await expect(panel).not.toHaveAttribute('open','');
+ expect((await recent.boundingBox()).y).toBeCloseTo(ledger.y,0);
+ await heading.click();
+ await expect(panel).toHaveAttribute('open','');
+ expect((await recent.boundingBox()).y).toBeCloseTo(ledger.y,0);
+ await expect(page.locator('#lastScannedProgress')).toContainText('1 / 2');
 });
