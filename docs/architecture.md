@@ -45,6 +45,10 @@ Only the captured provider, account, destination and consent generation can send
 
 `npm run test:perf` exercises the same 60,000-row synthetic fixtures for Returns and Outbound. It checks identity and quantity at every scan, times synchronous submission separately from a rendering opportunity and records long tasks, retained heap, DOM counters and receipt navigation. The scan thresholds leave room for browser scheduling and cold startup while checking each 200-input window. Two animation callbacks allow a rendering opportunity. Physical display and scanner latency require device measurement.
 
+A separate Returns longevity case targets the Default build in CI. It sends 3,000 scans through the form in separate browser tasks with 3× CPU throttling, requires repeated real IndexedDB checkpoints, and verifies final counts and scan/audit IDs. Peak main-thread task and cumulative blocking share have explicit budgets; the summary and raw durations are retained with the run. This is not a time estimate for warehouse hardware.
+
+The Returns recovery adapter takes a validated work envelope from the work-delta owner and serializes the scoped wrapper once. The scoped checkpoint and exported work-file formats remain unchanged. Reference verification and exact UTF-8 size gates still apply.
+
 The history case exercises one append through the bounded OneDrive reader at 100, 10,000 and 30,000 entries. It checks one media read, the conditional write, exact append order and unchanged existing content. The 30,000-entry case includes parsing and re-encoding roughly 8.7 MB and uses a 350 ms local processing budget. Provider and network latency have separate lifetimes. One replacement represents one confirmed event in the current transport.
 
 ## Reviewing module size

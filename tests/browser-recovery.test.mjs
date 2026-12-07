@@ -20,7 +20,7 @@ function setup(store,start,discardDecision,scopeMode=false,restoreDecision){
   MappingCore:c.MappingCore,ReferenceFingerprint:c.f,awaitReferenceFingerprint:()=>c.f.wait(),checkedWorkJSONSize:c.checkedWorkJSONSize});
  const recovery=createBrowserRecovery({
   context:()=>scopeMode?{reference:value.data,names:value.customerNames}:value.data.raw.length?{reference:c.f.request(),names:value.customerNames}:null,
-  scoped:scopeMode?createReturnsRecoveryScope({state:()=>value,prepareSave:c.delta.prepareSave,validateEnvelope:c.delta.validateEnvelope,validateSession:c.Engine.validateSession,finish:next=>{value=c.state=next;restored++;}}):null,
+  scoped:scopeMode?createReturnsRecoveryScope({state:()=>value,preparePayload:c.delta.preparePayload,validateEnvelope:c.delta.validateEnvelope,validateSession:c.Engine.validateSession,finish:next=>{value=c.state=next;restored++;}}):null,
   reference:c.delta.recoveryReference,prepare:()=>c.delta.prepareSave({compact:true}),
   hasWork:()=>work,store,paint:x=>{painted=x},id:()=>String(++ids)+'@'+tag,now:()=>entry.at,
   prepareRestore:c.delta.prepareRestore,confirmRestore:restoreDecision||(()=>allowRestore),confirmReplace:()=>true,confirmDiscard:discardDecision||(()=>allowRestore),

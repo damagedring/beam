@@ -1,4 +1,5 @@
 import { defaultInspectionWorkspace } from '../../platform/inspection-completion-record.js';
+import { utf8ByteLength } from "./work-size.js";
 
 const checkpointFields=['scans','pending','archivedScans','archivedPending','confirmations','confirmationCommitments'];
 
@@ -246,7 +247,7 @@ function withScopedRows(data,rows,work,byReceipt){
 export const localReturnsRecoveryKey = 'v2:returns';
 
 export function createReturnsRecoveryScope({
- workspaceId=defaultInspectionWorkspace,state,prepareSave,validateEnvelope,validateSession,index,finish,
+ workspaceId=defaultInspectionWorkspace,state,preparePayload,validateEnvelope,validateSession,index,finish,
 }){
  const acceptsLegacy=workspaceId===defaultInspectionWorkspace;
  const key=acceptsLegacy?localReturnsRecoveryKey:JSON.stringify(['returns-recovery',workspaceId]);
@@ -255,13 +256,14 @@ export function createReturnsRecoveryScope({
   acceptsLegacy,
   accepts:storedKey=>storedKey===key||acceptsLegacy&&typeof storedKey==='string'&&storedKey.startsWith('v1:'),
   hasReference:()=>!!state().data.raw.length,
-  async prepare(){
-   const source=state(),prepared=await prepareSave({compact:true}),envelope=JSON.parse(prepared.text);
-   prepared.assertCurrent();
-   const rows=minimizedRows(source.data.raw,envelope.work,index?.(source.data));
-   const text=JSON.stringify({format:'beam-return-recovery',version:2,workspaceId,source:'asn-baseline',envelope,rows});
-   if(text.length>50e6)throw Error('Return recovery exceeds local limit');
-   return {text,assertCurrent:prepared.assertCurrent};
+  prepare(){
+   return preparePayload(envelope=>{
+    const source=state();
+    const rows=minimizedRows(source.data.raw,envelope.work,index?.(source.data));
+    const text=JSON.stringify({format:'beam-return-recovery',version:2,workspaceId,source:'asn-baseline',envelope,rows});
+    if(text.length>50e6||utf8ByteLength(text)>50e6)throw Error('Return recovery exceeds local limit');
+    return text;
+   },{compact:true});
   },
   prepareRestore(snapshot){
    const legacy=acceptsLegacy&&snapshot?.version===1;

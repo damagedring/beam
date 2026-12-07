@@ -7,12 +7,12 @@ const code = (index, item) => String(1100000000000 + index * 3 + item);
 const store = index => 'Fictional store ' + index % storeCount;
 export const codes = Array.from({ length: 3 }, (_, item) => code(0, item));
 
-export function returnWorkload() {
+export function returnWorkload({ unitsPerProduct = 650, orders = orderCount } = {}) {
   const raw = [];
-  for (let index = 0; index < orderCount; index++) {
+  for (let index = 0; index < orders; index++) {
     for (let item = 0; item < 3; item++) {
       raw.push({ receipt: order(index), seller: store(index), external: 'EXT-' + index,
-        barcode: code(index, item), sku: 'SKU-' + code(index, item), name: 'Product ' + item, qty: 650 });
+        barcode: code(index, item), sku: 'SKU-' + code(index, item), name: 'Product ' + item, qty: unitsPerProduct });
     }
   }
   return { name: 'returns-workload.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({

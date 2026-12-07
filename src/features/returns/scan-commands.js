@@ -28,7 +28,7 @@ export function createReturnsScanCommands({ current, identity, routing, effects 
     if (!work.receipt) {
       const store = routing.storeKey();
       if (store) event.workStoreKey = store;
-      pending.push(event);
+      pending.push(Object.freeze(event));
       effects.audit('ASN 배정 대기', [event]);
       effects.changed();
       if (routing.autoAssign()) outcome = routing.event(event.id)?.scanOutcome || outcome;
@@ -39,7 +39,7 @@ export function createReturnsScanCommands({ current, identity, routing, effects 
     } else {
       const origin = work.receipt;
       event.receipt = origin;
-      work.scans.push(event);
+      work.scans.push(Object.freeze(event));
       effects.audit(event.kind === 'sku' ? '수동 입력' : '스캔', [event], origin);
       effects.lastEvent(event);
       let moved = false;

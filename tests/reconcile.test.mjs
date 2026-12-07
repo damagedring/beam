@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {asnProgress, candidateReceipts, entryOutcome, excessEntrySet, inspectEntry, inspectionOverages, reconcile, readScanIndex} from '../src/domain/reconcile.js';
+import {asnProgress, candidateReceipts, entryOutcome, excessEntrySet, inspectEntry, inspectionEntryKey, inspectionOverages, reconcile, readScanIndex} from '../src/domain/reconcile.js';
 import {createReturnsScanCommands} from '../src/features/returns/scan-commands.js';
 import {createScannerBurst} from '../src/domain/scanner-input.js';
 
@@ -190,4 +190,14 @@ test('missing ASN barcodes resolve from a unique catalog pair without editing so
  const colliding={sku,raw:[...masterOnly,row('B','000001','S2',2)],loc:[]};
  assert.equal(reconcile(colliding,'A',[])[0].barcode,'');
  assert.deepEqual([...candidateReceipts(colliding,event(1))],['B']);
+});
+
+
+test('Last Scanned resolves the receipt template without constructing comparison rows', () => {
+ const fixture={raw:[row('A','001','SKU-A',2),row('A','SKU-A','SKU-C',2),row('A','','S4',3)],sku:data.sku,loc:[]};
+ assert.equal(inspectionEntryKey(fixture,'A',{kind:'code',barcode:'SKU-A'}),'X:SKU-A');
+ assert.equal(inspectionEntryKey(fixture,'A',{kind:'sku',sku:'SKU-A'}),'B:001');
+ assert.equal(inspectionEntryKey(fixture,'A',{kind:'code',barcode:'000004'}),'B:000004');
+ assert.equal(inspectionEntryKey(fixture,'A',{kind:'sku',sku:'MISSING'}),'M:MISSING');
+ assert.equal(inspectionEntryKey(fixture,'B',{kind:'code',barcode:'001'}),'X:001');
 });
