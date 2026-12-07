@@ -6,7 +6,6 @@
 @media screen{
  .scan-product-identity{display:grid;align-content:start;justify-items:start;gap:5px;min-inline-size:0}
  .scan-product-identity #lastScannedName{min-inline-size:0;max-inline-size:100%}
- .carton-last-item .scan-product-identity #cartonLast{margin:0}
  #cartonLastQuantity:not([hidden]){display:block;margin-block-start:5px;font:650 12px/1.25 var(--font-terminal)}
 }
 
