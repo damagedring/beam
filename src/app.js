@@ -225,7 +225,7 @@ function notice(msg,severity='info',reason=''){
  }
 }
 const {allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey, currentOrderComparison,
- drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode,
+ drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode, returnMixCovers,
  excessAllocationSource, openAllocation, routeUniqueOrder, selectedWorkStoreKey,
  stageOutsideScans, storeUnregistered, switchOrderTab, wmsUnverifiedEntries}=attachReturnsAllocation({
  $, document, Engine, audit, beamL:(ko,en)=>beamL(ko,en), candidateReceipts, changed,
@@ -418,12 +418,13 @@ const returnsScan = createReturnsScanCommands({
   lastEvent:event=>{lastBarcode=lastKey(event);},
   pendingFeedback:()=>setUI('feedback',state.autoPaused?'ASN을 선택해 주세요 · 입력 기록 유지':
    getCandidates().length?'상품을 더 스캔해 주세요 · 입력 기록 유지':'상품과 매장을 확인해 주세요 · 입력 기록 유지',false,true),
-  assignedFeedback:({value,quantity,moved,outcome})=>{
+  assignedFeedback:({value,quantity,moved,outcome,event})=>{
    const row=reconcileView(state.data,state.receipt,state.scans).find(item=>item.key===lastBarcode);
    const status=outcome==='held'?'ASN 배정 확인':row?.status||'확인 필요';
    setUI('feedback',value+' · '+quantity+'개 등록 · '+status+
     (moved?' · 검수 ASN 변경 '+(receiptDisplay(state.receipt)||state.receipt):''),false,true);
-   if(outcome==='excess'&&row?.excess>0){
+   // The actionable ASN notice already covers this scan. Keep unrelated warnings on their own.
+   if(outcome==='excess'&&row?.excess>0&&!returnMixCovers(event)){
     const sku=row.sku||value;
     noticeStrips.show(beamL('초과 · SKU '+sku+' 실물 전량 '+row.actual+'개를 찾기 쉬운 박스에 따로 모아 주세요. 필요하면 사진을 남겨 주세요.',
      'Overage · Set all '+row.actual+' units of SKU '+sku+' aside together in an easy-to-find carton. Take a photo if needed.'),

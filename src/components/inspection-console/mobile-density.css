@@ -82,7 +82,10 @@
   .inspection-party-head :is(.return-scope-progress,.inspection-scope-capsule)::before{background:Canvas}
  }
 
- .inspection-console{--scan-folder-inset:13px;--scan-folder-shoulder:25px}
+ .inspection-console{
+  --scan-folder-inset:calc(var(--inspection-u) * 3);--scan-folder-shoulder:25px;
+  --inspection-mobile-rail:calc(var(--inspection-u) * 4);--inspection-cell-inset:2px;
+ }
  html[data-theme] :is(.inspection-console,#asnProgress) .scan-folder:not([hidden]){
   display:grid;grid-template-columns:fit-content(42%) minmax(0,1fr);align-items:center;column-gap:4px;inline-size:100%;
  }
@@ -112,13 +115,12 @@
  html[data-theme] .inspection-results-tabs button[aria-pressed=true]{background:var(--results-ink)!important;color:var(--beam-canvas)!important}
  html[data-theme] .inspection-results-tabs button[aria-pressed=false]{box-shadow:none!important}
  html[data-theme] :is(#sheetWorkspace,#cartonWorkspace,#physicalActive) .inspection-ledger-deck .inspection-glass-ledger{
-  --ledger-heading-height:44px;--results-filter-width:78px;--inspection-heading-inset:10px;
+  --ledger-heading-height:44px;--results-filter-width:78px;--inspection-heading-inset:var(--inspection-mobile-rail);
  }
  html[data-theme] .inspection-ledger-deck .inspection-results-title{font-size:17px}
  html[data-theme] .inspection-ledger-deck .inspection-results-card .inspection-results-actions{
-  height:auto;min-block-size:var(--touch-target-size);padding:4px 8px;gap:4px;background:var(--beam-paper);
+  height:auto;min-block-size:var(--touch-target-size);padding:var(--inspection-u) var(--inspection-heading-inset);gap:var(--inspection-u);background:var(--beam-paper);
  }
- .inspection-results-actions .inspection-results-progress{font-size:11px}
  html[data-theme] .inspection-results-actions :is(#currentAsnActions,.carton-sheet-tools,.inspection-sheet-actions){
   order:-1;margin:0;gap:3px;max-inline-size:min(100%,15rem);
  }
@@ -128,20 +130,19 @@
  }
  .inspection-ledger-deck .inspection-results-body>summary small{display:none}
  .inspection-ledger-deck :is(.inspection-recent-ledger,.inspection-results-scroll){--ledger-cell-padding:0 2px}
- .inspection-ledger-deck .inspection-product-identity{gap:3px}
+ .inspection-ledger-deck .inspection-product-identity{gap:2px}
  .inspection-ledger-guide{
-  display:block;margin:0 8px;padding:2px 0 3px;text-align:end;color:var(--results-muted);font:550 10px/1.25 var(--font-ui);
+  display:block;margin:0; padding:2px 0 3px;text-align:end;color:var(--results-muted);font:550 10px/1.25 var(--font-ui);
  }
  .inspection-ledger-deck .inspection-product-meta{gap:2px 3px}
- html[data-theme] .inspection-ledger-deck .product-name-inline{font:660 13px/1.18 var(--font-ui);overflow-wrap:anywhere}
  .inspection-ledger-deck .inspection-product-meta :is(.product-brand-inline,.inspection-product-code){
   max-inline-size:100%;font-size:10px;line-height:1.16;
  }
  html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tbody tr.sheet-row{
-  grid-template-columns:minmax(0,1fr) minmax(44px,max-content) minmax(22px,max-content);
-  grid-template-rows:auto auto;column-gap:5px;row-gap:0;padding:4px 7px;min-block-size:43px;
+  grid-template-columns:minmax(0,1fr) 7ch 6ch;
+  grid-template-rows:auto auto;column-gap:var(--inspection-u);row-gap:0;padding:var(--inspection-u) calc(var(--inspection-mobile-rail) - var(--inspection-u) - var(--inspection-cell-inset));min-block-size:43px;
  }
- html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tbody .sheet-row>td{padding:0 2px!important}
+ html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tbody .sheet-row>td{padding:0 var(--inspection-cell-inset)!important}
  html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tbody .sheet-row:has(.inspection-product-identity)>td:first-child{display:none}
  .inspection-recent-ledger .sheet-row .sheet-name{grid-area:1/1/3/2}
  .inspection-recent-ledger .sheet-row .sheet-status{grid-area:1/3/3/4}
@@ -157,20 +158,20 @@
   position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:hidden;
  }
  html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tbody tr:has(.inspection-product-identity){
-  grid-template-columns:minmax(0,1fr) minmax(18px,max-content) minmax(16px,max-content) minmax(22px,max-content);
-  align-items:center;column-gap:4px;padding:4px 7px;min-block-size:43px;
+  grid-template-columns:minmax(0,1fr) repeat(2,5ch) 6ch;
+  align-items:center;column-gap:var(--inspection-u);padding:var(--inspection-u) calc(var(--inspection-mobile-rail) - var(--results-scroll-gutter) - var(--inspection-cell-inset));min-block-size:43px;
  }
  html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(2){grid-area:1/1/3/2}
  html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(3){grid-area:1/3}
  html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(4){grid-area:1/2}
  html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(5){grid-area:1/4;text-align:end}
  html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(6){
-  grid-area:2/2/3/5;text-align:end;font-size:10px;
+  grid-area:2/2/3/5;text-align:end;
  }
  html[data-theme] .inspection-ledger-deck :is(#results,#cartonInspection .inspection-results-card) .comparison-ledger tr:has(.inspection-product-identity)>:is(:nth-child(3),:nth-child(4),:nth-child(5))::before{display:none}
  .inspection-ledger-deck .comparison-ledger tr:has(.inspection-product-identity)>:nth-child(4)::after{content:" /";color:var(--term-dim)}
  html[data-theme] .inspection-ledger-deck .comparison-ledger tr[data-results-delta=over]{background:var(--excess-bg);border-radius:7px}
- html[data-theme] #physicalActive .physical-row{padding-block:4px;gap:2px 5px}
+ html[data-theme] #physicalActive .physical-row{padding-block:4px;gap:2px var(--inspection-controls-gap)}
  html[data-theme] #physicalActive .physical-row details>summary{min-block-size:var(--touch-target-size)}
  #returnIntakeLog details{margin-block:0;padding-block:0}
  #returnIntakeLog summary{font:600 12px/1.25 var(--font-ui)}
