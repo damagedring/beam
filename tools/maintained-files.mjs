@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { physicalLineCount } from './size-review.mjs';
+import { measureSource } from './size-review.mjs';
 
 const licensedInputs = new Set([
   'src/assets/OFL-Geist.txt',
@@ -49,7 +49,7 @@ export async function maintainedFiles(root) {
     }
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     if (text.includes('\0')) throw Error(`${name}: add the binary input to the inventory`);
-    inventory.push({ name, lines: physicalLineCount(text) });
+    inventory.push({ name, ...measureSource(text) });
   }
   return inventory;
 }

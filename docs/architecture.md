@@ -51,16 +51,17 @@ The history case exercises one append through the bounded OneDrive reader at 100
 
 Aim for about 200 lines per cohesive implementation module. Above 300, check cohesion; at 500, record responsibilities and extraction options in the work review; at 800, retain only a documented, reviewer-approved exception with the owner, rationale, alternatives, risks and next review trigger. Review tests, CSS, markup, translations and schemas by type rather than counting them like imperative logic. Keep generated and vendored files in a separate integrity inventory. Do not compress code or split one responsibility merely to change a number.
 
-Maintenance reports bands and changed-file deltas without failing on line count alone. Dependency, build, integrity, type, behavior and reviewed visual checks still apply.
+Maintenance reports a structural-review band from the greater of physical lines and non-whitespace source characters divided by 60. This second measure surfaces compressed code: removing line breaks or indentation cannot hide a dense module. The divisor is a review scale, not an enforced line width or a complexity score. Counts use JS string length (UTF-16 code units); comments and literals count, and a long literal is not grounds on its own for an extraction. For rollout, inspect the named dense modules and changed-file character/line deltas, including lines over 200 characters and the longest physical line. Review cohesion against the code and record the owner’s decision; metrics do not fail CI. Dependency, build, integrity, type, behavior and reviewed visual checks still apply.
 
 
 ### 0.15a structural review
 
-| Owner above 500 lines | Decision and next review trigger |
+| Reviewed owner | Decision and next review trigger |
 | --- | --- |
 | `app.js` | Keep the composition and active Returns envelope together in this release. Extract an explicit lifecycle adapter before adding another independent reference or recovery source. |
 | `features/cartons/workspace.js` | Results, history and Last Scanned rendering move to a view owner. Keep scan/selection admission, case changes, checkpoint and completion duties connected; review again when adding another workflow or replacing the shared scope lifecycle. |
 | `features/returns/search.js` | Keep the existing search and folder selection/focus flow intact for this release. Review query/index and reel-view boundaries when changing retrieval or adding another selectable result type. |
+| `styles/workspace-foundation.css` | Active baseline for the workspace, including initial control tokens and cross-workflow selectors. Its internal layer names and first source-group position are cascade contracts, not evidence it is safe to remove or flatten. Extract only scoped ownership with computed-style and visual evidence. |
 | `styles/inspection-overview.css`, `features/returns/scan-workbench.css` | Declarative cascade reviewed by selector ownership, not function size. Keep the accepted geometry intact; rehome feature-only declarations when their source rules change, with computed-style and visual evidence. |
 | `tests/browser/examples.flow.spec.mjs` | Separate catalog/Location and Last Scanned end-to-end coverage into `examples-identity.flow.spec.mjs`, with reusable synthetic-data entry in `examples-fixture.mjs`. Preserve the scenario assertions in both suites. |
 

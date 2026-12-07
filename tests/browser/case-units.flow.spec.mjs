@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { chooseOutboundCarton, enterScan, openCartons, test } from './beam-fixture.mjs';
 
-test('Outbound case scans use the verified quantity until an individual scan is corrected in Recent Input', async ({beam: page}) => {
+test('UX-56/57 Outbound shows FULL units and corrects one scan in Recent Input', async ({beam: page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.getByRole('button', {name: 'Settings'}).click();
   await page.locator('#helpLauncher').click();
