@@ -30,6 +30,10 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
    expect(banner.width).toBeCloseTo(page.viewportSize().width,0);
    expect(banner.y+banner.height).toBeLessThanOrEqual(header.y);
    expect(action.x+action.width).toBeLessThanOrEqual(banner.x+banner.width);
+   const message=mix.locator('#returnMixHint'),box=await message.boundingBox();
+   await expect(message).toHaveCSS('text-align','center');
+   expect(box.x+box.width).toBeLessThanOrEqual(action.x);
+   if(page.viewportSize().width>760)expect(box.x+box.width/2).toBeCloseTo(banner.x+banner.width/2,0);
   };
   await assertTopRail();
   const recent=page.locator('#scanActivity tr[data-mix-candidate]');

@@ -28,13 +28,21 @@
   background:var(--notice-surface);
  }
  #returnMixNotice:has(>#reviewMixAsns:not([hidden]))>#returnMixHint{
-  min-inline-size:0;padding-inline:12px;place-content:center start;text-align:start;transform:none;
+  min-inline-size:0;padding-inline:12px;transform:none;
  }
  #returnMixNotice:has(>#reviewMixAsns:not([hidden]))>#returnMixHint::after{display:none}
  #reviewMixAsns:not([hidden]){
   pointer-events:auto;min-block-size:32px;margin-inline-end:8px;padding-inline:10px;
   color:var(--ink);background:var(--surface);border-radius:999px;
   font:inherit;font-size:.8125rem;white-space:nowrap;
+ }
+ /* Equal side rails center the message on desktop without moving the action. */
+ @media(min-width:761px){
+  #returnMixNotice:has(>#reviewMixAsns:not([hidden])){
+   grid-template-columns:minmax(9rem,1fr) minmax(0,max-content) minmax(9rem,1fr);
+  }
+  #returnMixNotice:has(>#reviewMixAsns:not([hidden]))>#returnMixHint{grid-column:2}
+  #reviewMixAsns:not([hidden]){grid-column:3;justify-self:end}
  }
  @media(max-width:1060px){
   #reviewMixAsns:not([hidden]){min-block-size:44px}
