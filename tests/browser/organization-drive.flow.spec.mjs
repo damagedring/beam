@@ -315,16 +315,16 @@ test('provider full keeps the finished record; queue full blocks a different Fin
   await page.locator('#dataClose').click();
   await page.locator('#beamHomeBack').click();
   await cartons(page,'Outbound');
-  await chooseOutboundCarton(page,'OUT-1','BOX-1');
+  await chooseOutboundCarton(page,'OUT-1','BOX-2');
   const scan=page.locator('#cartonScan');
-  for(let i=0;i<3;i++)await enterScan(scan,'0001234567890');
+  for(let i=0;i<2;i++)await enterScan(scan,'0001234567890');
   const draftExists=()=>page.evaluate(async()=>{
     const {createIndexedRecoveryStore}=await import(new URL('platform/indexed-recovery.js',document.baseURI));
     return createIndexedRecoveryStore(undefined,'beam-outbound-drafts').hasDraft();
   });
   await expect.poll(draftExists).toBe(true);
   await page.locator('#cartonFinish').click();
-  await expect(page.locator('#cartonCount')).toContainText('정상 3 / 전체 예정 3 EA');
+  await expect(page.locator('#cartonCount')).toContainText('정상 2 / 전체 예정 2 EA');
   await expect(page.locator('#message')).toContainText('동기화 공간을 확보');
   await expect(scan).toBeEnabled();
   await page.reload();
@@ -332,8 +332,8 @@ test('provider full keeps the finished record; queue full blocks a different Fin
   expect(await queue(false)).toEqual(before);
   await page.locator('#dataClose').click();
   await cartons(page,'Outbound');
-  await chooseOutboundCarton(page,'OUT-1','BOX-1');
-  await expect(page.locator('#cartonCount')).toContainText('정상 3 / 전체 예정 3 EA');
+  await chooseOutboundCarton(page,'OUT-1','BOX-2');
+  await expect(page.locator('#cartonCount')).toContainText('정상 2 / 전체 예정 2 EA');
   await expect(scan).toBeEnabled();
   // Test-only relief from the synthetic cap; do not change destination or production retention.
   fixture.seed(workerA,JSON.stringify(historyStream(binding(workerA),full.slice(0,-1))));
