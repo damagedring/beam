@@ -239,3 +239,57 @@ test('a browser-only page scroll does not count as deliberately entering the led
  await page.waitForTimeout(230);
  expect(await page.evaluate(()=>scrollY)).toBe(previous);
 });
+
+test('keyboard keeps Last Scanned anchored if content above it grows during the focus transition',async({beam:page},info)=>{
+ await returnsInspection(page);
+ const field=page.locator('#barcode'),card=page.locator('#lastScanned');
+ await enterScan(field,'0012345678901');
+ await field.blur();
+ const before=await page.evaluate(()=>{
+  const tail=document.createElement('div');tail.style.height='1000px';document.body.append(tail);
+  window.scrollTo(0,0);
+  const node=document.querySelector('#lastScanned'),header=document.querySelector('body>header');
+  document.querySelector('#barcode').addEventListener('focus',()=>{
+   const update=document.createElement('div');update.style.height='80px';node.before(update);
+   window.scrollTo(0,350);
+  },{once:true});
+  return node.getBoundingClientRect().top-header.getBoundingClientRect().bottom;
+ });
+ await field.tap();
+ await keyboardMetrics(page,465);
+ await expect.poll(()=>card.evaluate(node=>node.getBoundingClientRect().top-document.querySelector('body>header').getBoundingClientRect().bottom)).toBeCloseTo(before,0);
+ expect(await page.evaluate(()=>scrollY)).toBeGreaterThan(40);
+ await page.screenshot({path:info.outputPath('reading-anchor-keyboard.png')});
+ const anchored=await page.evaluate(()=>scrollY);
+ // iOS can reopen the keyboard without firing focus again when the field remains active.
+ await keyboardMetrics(page,null);
+ await expect(page.locator('#sheetWorkspace')).not.toHaveAttribute('data-scan-keyboard','');
+ await field.tap();
+ await keyboardMetrics(page,465);
+ await expect(page.locator('#sheetWorkspace')).toHaveAttribute('data-scan-keyboard','');
+ await page.waitForTimeout(220);
+ expect(await page.evaluate(()=>scrollY)).toBe(anchored);
+ await expect(field).toBeFocused();
+});
+
+test('keyboard preserves a visible Recent Input row, not a stale scroll number',async({beam:page})=>{
+ await returnsInspection(page);
+ const field=page.locator('#barcode'),row=page.locator('#scanActivity .sheet-row').first();
+ for(let i=0;i<4;i++)await enterScan(field,'0012345678901');
+ await field.blur();
+ const before=await row.evaluate(node=>{
+  const tail=document.createElement('div');tail.style.height='1000px';document.body.append(tail);
+  const header=document.querySelector('body>header'),edge=header.getBoundingClientRect().bottom;
+  // Make the row the first readable content, without marking this as a user gesture.
+  window.scrollTo(0,node.getBoundingClientRect().top+scrollY-edge-2);
+  document.querySelector('#barcode').addEventListener('focus',()=>{
+   const section=document.querySelector('#scanActivitySection');
+   const update=document.createElement('div');update.style.height='50px';section.before(update);
+  },{once:true});
+  return node.getBoundingClientRect().top-header.getBoundingClientRect().bottom;
+ });
+ await field.tap();
+ await keyboardMetrics(page,420);
+ await expect.poll(()=>row.evaluate(node=>node.getBoundingClientRect().top-document.querySelector('body>header').getBoundingClientRect().bottom)).toBeCloseTo(before,0);
+ await expect(field).toBeFocused();
+});

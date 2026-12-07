@@ -1,5 +1,6 @@
 import { createCameraDecoder } from './camera-decoder.js';
 import { createCameraSession } from './camera-session.js';
+import { captureInspectionReading, inspectionReadingTarget } from './inspection-reading-anchor.js';
 
 export function createCameraScanGate(){
  let current='',hits=0,last='',missSince=null,misses=0;
@@ -196,7 +197,7 @@ export function watchScanDock(form,space,signal){
  const header=document.querySelector('body > header');
  const scanInput='input:not([readonly]):not(:disabled)';
  const activeField=()=>form.contains(document.activeElement)&&document.activeElement.matches(scanInput);
- let frame=0,timer=0,lastWidth=0,restHeight=0,armed=false,restScroll=0,revealFromLedger=false,gestureAt=-Infinity;
+ let frame=0,timer=0,lastWidth=0,restHeight=0,armed=false,reading,revealFromLedger=false,gestureAt=-Infinity;
  let touchOrigin,scrollIntent,ledgerReached=false,lastScrollY=window.scrollY;
  function updateDock(){
   const height=form.offsetHeight;
@@ -261,8 +262,8 @@ export function watchScanDock(form,space,signal){
  function settleFocus(){
   if(!armed||!updateDock()||!activeField())return;
   armed=false;
-  let target=restScroll;
-  // An explicit tap from the ledger returns to Last Scanned once. Otherwise undo only native drift.
+  let target=inspectionReadingTarget(reading,space,header);
+  // A deliberate return to Last Scanned is separate from preserving the reading anchor.
   if(revealFromLedger&&card?.getClientRects().length){
    target=Math.max(0,window.scrollY+card.getBoundingClientRect().top-visibleTop()-5);
   }
@@ -278,7 +279,7 @@ export function watchScanDock(form,space,signal){
   if(!compact.matches||!activeField()){queueDock();return;}
   if(!space.hasAttribute('data-scan-keyboard')){
    if(performance.now()-gestureAt>750){
-    restScroll=window.scrollY;
+    reading={root:window.scrollY,candidates:[]};
     revealFromLedger=false;
    }
    armed=true;
@@ -288,7 +289,7 @@ export function watchScanDock(form,space,signal){
  function rememberTap(event){
   if(!compact.matches||space.hasAttribute('data-scan-keyboard')||!event.target.matches?.(scanInput))return;
   gestureAt=performance.now();
-  restScroll=window.scrollY;
+  reading=captureInspectionReading(space,form,header);
   revealFromLedger=ledgerReached&&ledgerAtTop();
   scrollIntent=null;
   ledgerReached=false;
@@ -304,6 +305,7 @@ export function watchScanDock(form,space,signal){
  }
  function cancel(){
   armed=false;
+  reading=undefined;
   gestureAt=-Infinity;
   clearTimeout(timer);
   queueDock();
