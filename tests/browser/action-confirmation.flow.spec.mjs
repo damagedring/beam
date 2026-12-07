@@ -69,5 +69,5 @@ test('Inventory difference completion requires deliberate confirmation after sca
   await expect(page.locator('#cartonHistory [data-result]')).toHaveCount(1);
   await accept(dialog).click();
   await expect(dialog).toBeHidden();
-  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
+  await expect(page.locator('#cartonFeedback')).toHaveText('실물 확인 완료 · 차이 처리 필요');
 });

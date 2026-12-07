@@ -70,3 +70,15 @@ Maintenance reports a structural-review band from the greater of physical lines 
 | `tests/browser/examples.flow.spec.mjs` | Separate catalog/Location and Last Scanned end-to-end coverage into `examples-identity.flow.spec.mjs`, with reusable synthetic-data entry in `examples-fixture.mjs`. Preserve the scenario assertions in both suites. |
 
 `ui/action-confirmation.js` owns the shared in-app confirmation and Enter guard. Async callers keep authority over the reviewed scope or revision; beforeunload remains browser-owned, for protecting unsaved work during a tab exit.
+
+
+### 0.15a consolidated inspection follow-up
+
+The Returns completion presentation is a view of existing state, separate from
+authorization and durable execution. Explicit size review retains the cohesive
+carton workspace coordinator (active scope, draft/finish ordering), Returns
+search (one selection/route policy), and workbook/mapping orchestration
+(transactional admission and cancellation). Pure column recognition, cross-sheet
+candidate calculation and versioned history/report projection are separate. Extract
+further only when a state or effect owner can be moved with its independently
+testable contract, not to reach a count.

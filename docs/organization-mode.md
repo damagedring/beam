@@ -286,3 +286,23 @@ independent checks, with the provider's revision guard at the point of commit.
 The draft scheduler is source-only and intentionally not connected to a browser route. Its test boundary is five seconds of quiet or thirty seconds of continuous changes, whichever comes first; unchanged revisions do not send. The completion queue is separate and does not wait for the draft timer. Offline retries never update the saved timestamp without a matching readback.
 
 Prior to any real draft upload, the organization host must enforce a durable owner/lease and a revision fence on finalization, provision an explicitly scoped draft destination, and prove restart/reload recovery and account switching. The scheduler carries revision IDs, not workbook contents, and by default declines to send. The existing browser build, local recovery and completion record format do not change here.
+
+
+### Capacity and pending work
+
+The active format is bounded by 5,000 events and 2,000,000 UTF-8 bytes, with
+Google Docs also limited to 900,000 UTF-16 units including the final newline.
+The proposed encoded event counts toward admission. Near capacity means any
+measure at 90% of its limit; it is not a prediction of days remaining.
+Workers use approved read-only access, including in explicitly selected personal
+shared folders. The administrator verifies assignment, exact storage and the
+separate writer; giving workers edit access does not fix publication.
+
+When the provider cannot fit a new summary, a locally committed completion
+stays queued for its original destination; Beam does not claim it was published.
+The global pending budget remains 150 entries or 50,000,000 bytes. If there is
+no space to queue a new organization completion, Finish cannot sign off or
+retire the draft. A future segmented stream and searchable manifest would need
+authorized exact target provisioning, cross-segment lineage, crash-safe
+rollover, manager queries and queue continuity; this version does not roll over.
+The tested draft cadence remains unconnected and is not a production save timer.

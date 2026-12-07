@@ -19,7 +19,7 @@ test('a discrepant physical count stays read-only while customer and adjustment 
   await step('reported').focus();
   await page.keyboard.press('Space');
   await page.keyboard.press('Enter');
-  await expect(review.locator('#discrepancyReviewStatus')).toHaveText('고객사 전달 필요');
+  await expect(review.locator('#discrepancyReviewStatus')).toHaveText('실물 확인 완료 · 고객사 전달 필요');
   await page.keyboard.press('Control+Enter');
   await expect(review.locator('#discrepancyReviewStatus')).toHaveText('고객사 답변 대기');
   await step('confirmed-original').click();

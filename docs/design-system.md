@@ -49,3 +49,5 @@ The 0.15a starting inventory counted 65 literal `font-size:10px`, 111 at `11px`,
 1. Start with the shared console: compare Returns, Outbound, whole/specific Location and blind Returns in both themes. Protect the scan dock, labels and fixed actions. Check narrow reflow with long or localized content.
 2. Next audit action tokens by actual state (normal, disabled, selected, forced colors). Consolidate an override only when its replacement preserves the computed pair on all consuming screens. Keep the exact scope of intentionally different inputs.
 3. Then migrate reused spacing, corners, elevations and stacking in one component family at a time. Record before/after and retire superseded selectors when safe. A raw number is not a defect by itself, and print keeps its own dimensions.
+
+Returns completion presentation belongs to `features/returns/completion-view.js`; the app and existing controllers still own sign-off, review actions and persistence.

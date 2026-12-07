@@ -16,7 +16,8 @@ import { attachSettingsMenu } from './app/chrome.js';
 import { attachReturnsAllocation } from './features/returns/allocation.js';
 import { activityCellState as classifyActivity } from './features/returns/activity-view.js';
 import { attachReturnsActivityPanel } from './features/returns/activity-panel.js';
-import {attachDiscrepancyReview, discrepancyReview, discrepancyReviewLabel} from './features/returns/discrepancy-review.js';
+import {paintReturnCompletion} from './features/returns/completion-view.js';
+import {attachDiscrepancyReview} from './features/returns/discrepancy-review.js';
 import { attachReturnsDiscrepancy } from './features/returns/discrepancy-view.js';
 import { parseDelimited, identifierValue, quantityValue, excelDateValue, orderDateText } from './import/cell-values.js';
 import { createReferenceRowAdapter, headerKey, headerIndex } from './import/return-reference-rows.js';
@@ -465,7 +466,8 @@ $('save').onclick=async()=>{
  }catch(error){
   if(error?.code!=='WORK_SIZE_LIMIT'){notice(error.message,'error');return;}
   const prompt=language==='en'?'The complete backup exceeds 50 MB. Save inspection records only? Reference data, customer names and source labels will not be included. To restore, load the same original reference files and mappings first. Legacy confirmation text becomes unverified hash commitments. Scans at the end of saving are included.':'전체 작업파일이 50MB를 넘습니다. 검수 기록만 저장할까요? 기준자료·고객명·출처는 제외합니다. 복원하려면 동일한 원본 기준자료와 열 연결을 먼저 불러와야 합니다. 이전 확정 원문은 확정 권한 없는 참고 해시로 보관하며, 저장 완료 시점의 스캔까지 포함합니다.';
-  if(!await uiConfirm(prompt))return;
+  const original=state, revision=workMutation;
+  if(!await uiConfirm(prompt)||original!==state||revision!==workMutation)return;
   try{const prepared=await WorkDelta.prepareSave();prepared.assertCurrent();download('반품검수-기록전용-원본필요-'+date()+'.json',prepared.text,'application/json');setUI('saved',language==='en'?'Records download requested':'기록 다운로드 요청됨',false,false);notice(language==='en'?'Verify the work-only backup download. Keep the matching original reference files separately.':'기록 전용 파일 다운로드를 확인하세요. 일치하는 원본 기준자료를 별도로 보관해야 합니다.');}catch(e){notice(e.message,'error');}
  }
 };
@@ -608,35 +610,11 @@ for(const [id,launcher,close,focusId]of [['dataDialog','dataLauncher','dataClose
  if(id==='dataDialog'&&dataImportBusy)return;
  const target=$(d.returnFocus||launcher);if(target&&!target.hidden&&!target.disabled)target.focus();else if(id==='confirmDifferenceDialog')focusBeamInput('barcode','receiptBarcode');};d.oncancel=e=>{e.preventDefault();d.close();};d.onkeydown=e=>{if(e.key!=='Tab')return;const nodes=Array.from(d.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,a[href],[tabindex="0"]')).filter(n=>n.getClientRects().length);if(!nodes.length){e.preventDefault();return;}const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}};}
 
-function updateConfirmButton(){
- const result=completionState(),button=$('confirmInspection'),report=$('directReport'),mix=$('orderMixReview');
- const saved=savedReturnConfirmation(state,state.receipt),record=saved&&inspectionCompletion(),readOnly=returnReadOnly();
- $('barcode').disabled=$('scanbutton').disabled=readOnly||!receiptIds.length;
- $('undo').disabled=readOnly||!latestSheetEvent();
- $('reset').disabled=readOnly||!state.receipt;
- const review=discrepancyReview(saved,state.audit);
- $('returnReview').hidden=!review||isOrganizationInspection();
- $('returnRecheck').hidden=!saved||isOrganizationInspection();
- $('returnRecheck').textContent=beamL('재검수 시작','Start reinspection');
- $('currentAsnActions').hidden=!state.receipt;
- $('activeAsnMark').innerHTML=record?completionMark(state.receipt):'';
- const isReport=inspectionReportState(true).mode==='report',reference=referenceFingerprintState();
- report.hidden=!isReport||!!saved&&!record;
- $('print').disabled=!state.receipt||!!saved&&!record;
- button.hidden=!!saved;button.disabled=readOnly||result.blocked||reference.status!=='ready';
- button.textContent=result.mode==='report'?beamL('실물 확인 완료','Confirm physical count'):beamL('검수 완료','Finish inspection');button.setAttribute('data-mode',result.mode);
- const hint=result.blocked?result.message:reference.status!=='ready'?fingerprintReadinessMessage(reference.status):result.mode==='report'?(language==='en'?'Complete inspection with discrepancies retained':'차이 기록을 남기고 검수 완료'):(language==='en'?'Finish matched inspection':'수량 일치 검수 완료');
- const savedHint=!saved?'':saved.outcome==='difference'
-  ?discrepancyReviewLabel(review.stage,beamL)
-  :beamL('검수 완료 · 읽기 전용','Inspection complete · read only');
- $('confirmHint').textContent=savedHint||hint;button.title=hint;
- if(saved&&!record)$('confirmHint').textContent+=' · '+beamL('현재 기준자료와 별도로 저장된 기록','Record saved against earlier reference data');
- if(result.mode==='report'){button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','confirmDifferenceDialog');}else{button.removeAttribute('aria-haspopup');button.removeAttribute('aria-controls');}
- mix.hidden=!allocationReviewEntries().some(e=>(e.receipt||e.holdOrigin)===state.receipt);
- mix.disabled=readOnly||!!state.receiptLocked;mix.textContent=language==='en'?'Assign':'배정 검토';
- if($('reportDialog').open)refreshReportDialog();
- if($('discrepancyReviewDialog').open)paintDiscrepancyReview();
-}
+function updateConfirmButton(){paintReturnCompletion({
+ $,state,completionState,savedReturnConfirmation,inspectionCompletion,returnReadOnly,receiptIds,latestSheetEvent,
+ isOrganizationInspection,beamL,completionMark,inspectionReportState,referenceFingerprintState,
+ fingerprintReadinessMessage,language,allocationReviewEntries,refreshReportDialog,paintDiscrepancyReview,
+});}
 
 
 function isOrganizationInspection(){
