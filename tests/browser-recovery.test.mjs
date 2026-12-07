@@ -9,7 +9,7 @@ const normal=(id='EX-A')=>({
  currentBatch:'WORK-ONE',workNumber:1,receipt:'',sources:{raw:'private-source.xlsx'},customerNames:{[id]:['Private lookup label']},
 });
 const entry={id:'ENTRY-1',sku:'ITEM-A',kind:'sku',at:'2026-11-24T11:00:00Z',qty:1,batch:'WORK-ONE',receipt:'EX-A'};
-function setup(store,start,discardDecision,scopeMode=false){
+function setup(store,start,discardDecision,scopeMode=false,restoreDecision){
  let ids=0,value=start,painted,restored=0,allowRestore=true,work=false;
  const cache=new WeakMap(),c={state:start,
   Engine:{getIndex(data){if(!cache.has(data))cache.set(data,{});return cache.get(data);},validateSession(){}},
@@ -23,7 +23,7 @@ function setup(store,start,discardDecision,scopeMode=false){
   scoped:scopeMode?createReturnsRecoveryScope({state:()=>value,prepareSave:c.delta.prepareSave,validateEnvelope:c.delta.validateEnvelope,validateSession:c.Engine.validateSession,finish:next=>{value=c.state=next;restored++;}}):null,
   reference:c.delta.recoveryReference,prepare:()=>c.delta.prepareSave({compact:true}),
   hasWork:()=>work,store,paint:x=>{painted=x},id:()=>String(++ids)+'@'+tag,now:()=>entry.at,
-  prepareRestore:c.delta.prepareRestore,confirmRestore:()=>allowRestore,confirmReplace:()=>true,confirmDiscard:discardDecision||(()=>allowRestore),
+  prepareRestore:c.delta.prepareRestore,confirmRestore:restoreDecision||(()=>allowRestore),confirmReplace:()=>true,confirmDiscard:discardDecision||(()=>allowRestore),
   finishRestore:plan=>{value=c.state=c.delta.finalizeRestore(plan);restored++;},
  });
  const tag=++clients;
@@ -78,6 +78,24 @@ test('an overlooked recovery is not overwritten and a stale open tab loses its c
  await incoming.flush();incoming.cancel();
  assert.equal(await incoming.recovery.recover(),false);assert.equal(incoming.restored(),0);assert.deepEqual([...store.records.values()],[saved]);
  assert.equal(await incoming.recovery.replace(),true);assert.equal(JSON.parse([...store.records.values()][0].text).work.scans[0].id,'OTHER');
+});
+test('restore rejects a different checkpoint committed while its confirmation was open',async()=>{
+ const store=database(),writer=setup(store,normal());
+ writer.use({...normal(),receipt:'EX-A',scans:[entry]},true);
+ await writer.flush();
+ let open,allow;
+ const opened=new Promise(resolve=>{open=resolve;});
+ const decision=new Promise(resolve=>{allow=resolve;});
+ const reader=setup(store,normal(),null,false,()=>{open();return decision;});
+ await reader.flush();
+ const restoring=reader.recovery.recover();
+ await opened;
+ const [checkpoint]=store.records.values();
+ assert.equal(await store.write({...checkpoint,revision:'another-tab'},checkpoint.revision),true);
+ allow(true);
+ assert.equal(await restoring,false);
+ assert.equal(reader.restored(),0);
+ assert.equal(reader.painted().draft.revision,'another-tab');
 });
 test('unavailable browser storage or corrupt recovery leaves current work untouched',async()=>{
  const nope=setup({inspectDrafts:async()=>{throw Error('No storage');}},{data:{raw:[]}});

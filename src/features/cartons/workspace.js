@@ -1,6 +1,7 @@
 import { renderCartonHistory,renderCartonReadout,renderCartonResults } from './inspection-view.js';
 import { bindOutboundScopeInfo,drawOutboundShipment,refreshOutboundScopeInfo } from './scope-info.js';
 import { updateInspectionContext } from '../../app/inspection-context.js';
+import { confirmationOpen } from '../../ui/action-confirmation.js';
 import { flashScanFormat } from '../../platform/inspection-input.js';
 import { attachMobileCamera } from '../../platform/camera-scan.js';
 import { createWorkbookSource } from '../../import/workbook.js';
@@ -16,7 +17,7 @@ import { createOutboundDrafts, draftCarton, matchingDraftCarton } from './drafts
 import { createOutboundReceipts } from './outbound-receipts.js';
 import { catalogCasePacks, codeKey, inventoryCandidates, matchCartonScan, cartonCaseOptions, cartonCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
 
-export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery}){
+export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
  const work=createCartonWork(),combinedStatus=new Map();bindOutboundScopeInfo(document);
  const drafts=createOutboundDrafts(workspaceId,{
@@ -206,8 +207,9 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  let referenceRequest=null,demandRequest=null;
  async function load(file,references){
   if(loading||!file)return;
-  if(mode!=='outbound'&&work.hasJobs(mode)&&!window.confirm(l('이 업무의 기존 검수 기록이 바뀝니다. 새 자료를 연결할까요?','Loading a new reference replaces this mode’s inspection history. Continue?')))return;
   const target=mode,previous=view(),version=selectionVersion,prefs=cartonProfile(workspaceId);
+  if(target!=='outbound'&&work.hasJobs(target)&&!await askToConfirm(l('이 업무의 기존 검수 기록이 바뀝니다. 새 자료를 연결할까요?','Loading a new reference replaces this mode’s inspection history. Continue?')))return;
+  if(loading||target!==mode||previous!==view()||version!==selectionVersion||root.hidden)return;
   const canonical=organizationCartonProfile();
   if(canonical&&(!canonical.admission||work.hasScans(target))){
    notice(l('현재 검수를 마치고 승인된 조직 프로필을 확인해 주세요.','Finish active work and check the approved organization profile.'),'warning');return;
@@ -494,7 +496,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  }
  function add(value){
   const field=$('cartonScan');
-  if(!inspectionActive()||field.disabled)return;
+  if(!inspectionActive()||field.disabled||confirmationOpen(document))return;
   const shape=inspectScanShape(value,200),code=codeKey(value);
   if(shape==='invalid'){
    flashScanFormat(field,true);
@@ -612,7 +614,10 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
  $('cartonFinish').onclick=async()=>{
   if($('cartonFinish').disabled||!inspectionActive())return;
   const s=selection(),rows=rowList(),hasDifference=rows.some(r=>r.conflict||r.expected!==r.actual);
-  if(hasDifference&&!window.confirm(l('차이가 남아 있습니다. 이 범위의 검수를 완료할까요?','Differences remain. Finish inspection for this scope?')))return;
+  if(hasDifference&&!await askToConfirm(l('차이가 남아 있습니다. 이 범위의 검수를 완료할까요?','Differences remain. Finish inspection for this scope?')))return;
+  if(!matchesSelection(s)||s.clearGeneration!==persistence.generation()||$('cartonFinish').disabled)return;
+  const current=rowList();
+  if(current.length!==rows.length||current.some((row,i)=>row.actual!==rows[i].actual||row.expected!==rows[i].expected||row.conflict!==rows[i].conflict))return;
   await persistence.finish(s,hasDifference);
  };
  $('cartonFilter').onchange=()=>{page=0;render();};

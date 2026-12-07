@@ -63,3 +63,5 @@ Maintenance reports bands and changed-file deltas without failing on line count 
 | `features/returns/search.js` | Keep the existing search and folder selection/focus flow intact for this release. Review query/index and reel-view boundaries when changing retrieval or adding another selectable result type. |
 | `styles/inspection-overview.css`, `features/returns/scan-workbench.css` | Declarative cascade reviewed by selector ownership, not function size. Keep the accepted geometry intact; rehome feature-only declarations when their source rules change, with computed-style and visual evidence. |
 | `tests/browser/examples.flow.spec.mjs` | Separate catalog/Location and Last Scanned end-to-end coverage into `examples-identity.flow.spec.mjs`, with reusable synthetic-data entry in `examples-fixture.mjs`. Preserve the scenario assertions in both suites. |
+
+`ui/action-confirmation.js` owns the shared in-app confirmation and Enter guard. Async callers keep authority over the reviewed scope or revision; beforeunload remains browser-owned, for protecting unsaved work during a tab exit.

@@ -14,15 +14,15 @@ test('Cry Later example loads fictional B2B and B2C orders and preserves the act
   const profileBefore = await savedProfile(page);
 
   const help = await openHelp(page);
-  page.once('dialog', dialog => dialog.dismiss());
   await help.getByRole('button', { name: demoButtonName }).click();
+  await page.locator('#beamActionConfirmation').getByRole('button',{name:'취소',exact:true}).click();
   await help.getByRole('button', { name: '닫기', exact: true }).click();
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*3/);
   expect(await savedProfile(page)).toBe(profileBefore);
 
   const example = await openHelp(page);
-  page.once('dialog', dialog => dialog.accept());
   await example.getByRole('button', { name: demoButtonName }).click();
+  await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
   await expect(example.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
   await example.getByRole('button', { name: '닫기', exact: true }).click();
   await scanCryLaterOrder(page, { tracking: '0003-0001-7001', code: 'CLB00602', progress: /1\s*\/\s*6/ });
@@ -333,8 +333,8 @@ test('Cry Later asset failure leaves existing work and mapping intact', async ({
   await page.route(demoAsset, route => route.abort());
 
   const help = await openHelp(page);
-  page.once('dialog', dialog => dialog.accept());
   await help.getByRole('button', { name: demoButtonName }).click();
+  await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
   await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러오지 못했습니다. 현재 작업은 유지됩니다.');
   await help.getByRole('button', { name: '닫기', exact: true }).click();
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*3/);
@@ -354,9 +354,9 @@ test('Closing Help during Cry Later loading cancels the pending example', async 
   });
 
   const help = await openHelp(page);
-  page.once('dialog', dialog => dialog.accept());
   try {
     await help.getByRole('button', { name: demoButtonName }).click();
+    await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
     await requested;
     await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러오는 중…');
     await help.getByRole('button', { name: '닫기', exact: true }).click();

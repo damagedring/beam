@@ -46,7 +46,7 @@
 
 
 @media screen{
- #beamDiscardRecoveryDialog{width:min(420px,calc(100% - 32px));box-sizing:border-box}
+ :is(#beamDiscardRecoveryDialog,#beamActionConfirmation){width:min(420px,calc(100% - 32px));box-sizing:border-box}
  #beamDiscardRecoveryDescription{margin:8px 0 0;font-size:14px;line-height:1.55}
  .beam-recovery-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px}
  .beam-recovery-dialog-actions button{min-height:44px;padding-inline:16px}

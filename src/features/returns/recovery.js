@@ -122,17 +122,23 @@ export function createBrowserRecovery(api){
    const live=await api.store.read(active.key);
    if(current!==active||version!==started||!still(active.context))return false;
    if(live?.revision!==draft.revision){current=null;await load(active.context);return false;}
-   if(!api.confirmRestore())return false;
+   if(!await api.confirmRestore()||stopped||current!==active||version!==started||!still(active.context))return false;
+   const accepted=await api.store.read(active.key);
+   if(stopped||current!==active||version!==started||!still(active.context))return false;
+   if(accepted?.revision!==draft.revision){current=null;await load(active.context);return false;}
    (active.key===scoped?.key?scoped.finishRestore:api.finishRestore)(plan);
    active.draft=null;savedVersion=version;tell('restored');return true;
   }catch(error){if(still(active.context))tell('restore-error',draft);return false;}
   finally{acting=false;if(rerun){rerun=false;void flush();}}
  }
  async function replace(){
-  const active=current;
-  if(inflight||acting||!active?.draft||!still(active.context)||!api.hasWork()||!api.confirmReplace())return false;
+  const active=current,started=version;
+  if(inflight||acting||!active?.draft||!still(active.context)||!api.hasWork())return false;
   acting=true;
-  try{await save(active,true);return !active.draft;}
+  try{
+   if(!await api.confirmReplace()||stopped||current!==active||version!==started||!still(active.context))return false;
+   await save(active,true);return !active.draft;
+  }
   catch(error){if(still(active.context))tell('restore-error',validity(active.draft)?active.draft:null);return false;}
   finally{acting=false;if(rerun){rerun=false;void flush();}}
  }

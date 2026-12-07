@@ -82,8 +82,8 @@ test('mobile work folders import without replacing live work and persist distinc
   await page.getByRole('button',{name:'Settings'}).click();
   await page.locator('#helpLauncher').click();
   const help=page.getByRole('dialog',{name:'도움말 · 예제'});
-  page.once('dialog',message=>message.accept());
   await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
+  if (await page.locator('#beamActionConfirmation').isVisible()) await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
   await expect(help.getByRole('status')).toContainText('예제를 불러왔습니다');
   await help.getByRole('button',{name:'닫기',exact:true}).click();
   await page.locator('#beamHomeBack').click();
@@ -208,8 +208,8 @@ test('a linked folder exports new same-SKU scans and removes undone scans from X
   await page.getByRole('button',{name:'Settings'}).click();
   await page.locator('#helpLauncher').click();
   const help=page.getByRole('dialog',{name:'도움말 · 예제'});
-  page.once('dialog',message=>message.accept());
   await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
+  if (await page.locator('#beamActionConfirmation').isVisible()) await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
   await expect(help.getByRole('status')).toContainText('예제를 불러왔습니다');
   await help.getByRole('button',{name:'닫기',exact:true}).click();
   const search=page.locator('#beamQuery');
