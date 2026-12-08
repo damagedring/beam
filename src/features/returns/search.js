@@ -1,5 +1,6 @@
 import { bindFolderSwipes, bindReceiptPaging, phoneFolderReel } from '../../components/folder-reel/touch.js';
 import { returnTrackingDisplayValues } from '../../domain/search-keys.js';
+import { isPostedReturnReceipt } from '../../domain/return-receipt-status.js';
 import { referenceKey as beamCode } from '../../domain/reference-search.js';
 import { matchingReturnCodes, matchingReturnDescriptions, returnOrderClues } from '../../domain/return-order-search.js';
 
@@ -15,7 +16,7 @@ export function attachReturnsSearch({
 function beamIndex(){
  const ix=uiIndex();
  if(beam.index?.ix===ix)return beam.index;
- const dateById=new Map(),externalByKey=new Map();
+ const dateById=new Map(),externalByKey=new Map(),postedReturns=new Set();
  // Preserve order-ID punctuation and leading zeros; waybill cleanup is separate.
  for(const [id,values] of ix.external){
   for(const value of values){
@@ -33,6 +34,7 @@ function beamIndex(){
  }
  for(const id of ix.modeIds.b2c)names.b2c.set(id,(ix.orderSearch.get(id)?.nameKeys||[]).map(name=>[name,name.replace(/\s+/gu,''),beamInitialKey(name)]));
  for(const [id,rows] of ix.core.rawByReceipt){
+  if(isPostedReturnReceipt(rows))postedReturns.add(id);
   let oldest='';
   for(const row of rows){
    const day=row.date;
@@ -48,7 +50,8 @@ function beamIndex(){
   }):source;
   positions[m]=new Map(timeline[m].map((id,i)=>[id,i]));
  }
- return beam.index={ix,names,externalByKey,dateById,timeline,positions,dated};
+ const hasPosted=Object.fromEntries(['b2b','b2c'].map(mode=>[mode,timeline[mode].some(id=>postedReturns.has(id))]));
+ return beam.index={ix,names,externalByKey,dateById,timeline,positions,dated,postedReturns,hasPosted};
 }
 function beamQueryMatches(){
  const bi=beamIndex(),{ix}=bi,mode=beam.mode,q=beam.query.trim(),k=customerLookupKey(q),kind=ix.modeSets[mode];
@@ -328,11 +331,17 @@ function beamRender(animate=false){
  q.placeholder=beam.mode==='b2c'?beamL('고객명·송장·주문','Customer · tracking · ID'):beamL('매장명·송장·주문','Store · tracking · ID');
  $('beamQueryLabel').textContent=qLabel;
  for(const b of $('beamReturnChannels').querySelectorAll('[data-beam-mode]'))b.setAttribute('aria-pressed',String(beam.mode===b.dataset.beamMode));if(returnIntake.update(beam.mode==='b2c'))return;
- const lookup=beamQueryMatches(),{base}=lookup;
+ const lookup=beamQueryMatches(),{base,bi}=lookup;
+ const includeReceived=$('beamIncludeReceivedInput');
  const narrowing=!!lookup.q&&base.length>1;
  $('beamNarrow').hidden=!narrowing;
  $('beamSku').placeholder=beamL('SKU / 반송장번호','SKU / return tracking');
- const filtered=narrowing&&beam.sku?(beam.filtered?.lookup===lookup&&beam.filtered?.value===beam.sku?beam.filtered.ids:(beam.filtered={lookup,value:beam.sku,ids:beamFilterClue(base,beam.sku)}).ids):base;
+ const matches=narrowing&&beam.sku?(beam.filtered?.lookup===lookup&&beam.filtered?.value===beam.sku?beam.filtered.ids:(beam.filtered={lookup,value:beam.sku,ids:beamFilterClue(base,beam.sku)}).ids):base;
+ const visible=beam.receiptVisibility;
+ const filtered=includeReceived.checked||!bi.hasPosted[beam.mode]?matches:
+  visible?.matches===matches&&visible.bi===bi?visible.filtered:
+   (beam.receiptVisibility={matches,bi,filtered:matches.filter(id=>!bi.postedReturns.has(id))}).filtered;
+ const onlyReceived=!includeReceived.checked&&matches.length>0&&filtered.length===0;
  if(beam.nodeContext!==lookup.bi||beam.nodeMode!==beam.mode||beam.nodeLang!==getLanguage()){beam.nodes.clear();$('beamStage').replaceChildren($('beamFolderReceiptOpen'));beam.nodeContext=lookup.bi;beam.nodeMode=beam.mode;beam.nodeLang=getLanguage();}
  const groups=beam.groups=beamGroups(filtered);
  if(beam.folderGroup!==groups){beam.folderGroup=groups;beam.folderPeek=new Map();}
@@ -349,14 +358,18 @@ function beamRender(animate=false){
  beam.filteredIds=filtered;beam.browseIds=browse;beam.browseAnchor=browseAnchor;beam.candidate=partyMode?chosen||selectedGroup.rep:browse[at]||'';
  const root=$('beamSearch'),find=$('beamFindFold'),edit=$('beamEditSearch'),start=$('beamStart'),stage=$('beamStage'),rail=$('beamRailLabel');
  root.dataset.pickPhase=phase;root.dataset.returnMode=beam.mode;stage.dataset.folders=String(folders);find.inert=fold;find.setAttribute('aria-hidden',String(fold));edit.hidden=!fold;
+ $('beamIncludeReceived').hidden=fold||!bi.hasPosted[beam.mode];
+ includeReceived.disabled=isImportBusy();
  edit.querySelector('span').textContent=beamL('다시 검색','Edit search');
  const noun=beam.mode==='b2c'?beamL('고객','customer'):beamL('매장','store');
  const partyLabel=selectedGroup?beamPartyLabel(selectedGroup.rep,beam.mode):'';
- const matched=lookup.q?beamL('검색 결과 ','Matching return orders · ')+filtered.length.toLocaleString()+(getLanguage()==='en'?'':'건'):beamL('전체 반품 주문 · ','All return orders · ')+filtered.length.toLocaleString();
+ const matched=lookup.q?beamL('검색 결과 ','Matching return orders · ')+filtered.length.toLocaleString()+(getLanguage()==='en'?'':'건'):(bi.hasPosted[beam.mode]&&!includeReceived.checked
+  ? beamL('반품 주문 · 입고 완료 제외 · ','Return orders · received excluded · ')
+  : beamL('전체 반품 주문 · ','All return orders · '))+filtered.length.toLocaleString();
  $('beamSearchStatus').textContent=partyMode?partyLabel+beamL(' · 주문 ',' · Orders: ')+selectedGroup.ids.length.toLocaleString()+beamL('건',''):asnMode?partyLabel+beamL(' · 주문 ',' · Orders: ')+selectedGroup.ids.length.toLocaleString()+beamL('건','')+' · '+(at+1)+' / '+selectedGroup.ids.length:filtered.length?matched:'';
  $('beamEmpty').hidden=!!filtered.length||(!getState().data.raw.length&&isImportBusy());$('beamConnect').hidden=!!getState().data.raw.length||isImportBusy();
- $('beamEmptyTitle').textContent=!getState().data.raw.length?beamL('연결된 기준 자료가 없어요','No reference data loaded'):lookup.q||beam.sku?beamL('일치하는 반품 주문이 없어요','No matching return order'):beamL('이 모드에 반품 주문이 없어요','No return orders in this mode');
- $('beamEmptyText').textContent=!getState().data.raw.length?beamL('반품 예정 자료를 불러오면 매장·고객, 반송장번호, 외부 주문 ID로 검색할 수 있어요.','Load expected returns to search by store, customer, return tracking, or external order ID.'):!lookup.q&&!beam.sku?beamL('다른 검색 모드로 전환하거나 기준 자료를 확인해 주세요.','Switch search modes or check the loaded reference data.'):narrowing&&beam.sku?beamL('이 SKU나 반송장번호와 일치하는 오더가 없어요.','No order matches this SKU or return tracking number.'):beamL('다른 '+(beam.mode==='b2c'?'고객명':'매장명')+'·반송장번호·외부 주문 ID로 찾아보세요.','Try another name, return tracking number, or external order ID.');
+ $('beamEmptyTitle').textContent=!getState().data.raw.length?beamL('연결된 기준 자료가 없어요','No reference data loaded'):onlyReceived?beamL('입고 완료된 주문만 있어요','Only received orders match'):lookup.q||beam.sku?beamL('일치하는 반품 주문이 없어요','No matching return order'):beamL('이 모드에 반품 주문이 없어요','No return orders in this mode');
+ $('beamEmptyText').textContent=!getState().data.raw.length?beamL('반품 예정 자료를 불러오면 매장·고객, 반송장번호, 외부 주문 ID로 검색할 수 있어요.','Load expected returns to search by store, customer, return tracking, or external order ID.'):onlyReceived?beamL('‘입고 완료 포함’을 선택하면 볼 수 있어요.','Select “Include received” to show these orders.'):!lookup.q&&!beam.sku?beamL('다른 검색 모드로 전환하거나 기준 자료를 확인해 주세요.','Switch search modes or check the loaded reference data.'):narrowing&&beam.sku?beamL('이 SKU나 반송장번호와 일치하는 오더가 없어요.','No order matches this SKU or return tracking number.'):beamL('다른 '+(beam.mode==='b2c'?'고객명':'매장명')+'·반송장번호·외부 주문 ID로 찾아보세요.','Try another name, return tracking number, or external order ID.');
  $('beamStartArea').hidden=!filtered.length;$('beamBrowse').hidden=browse.length<=1;
  const previewGroup=folders?groups.byId.get(browseAnchor):null;
  PhoneOrderUI.launchAt('returnOriginalSearch',asnMode?beam.candidate:'');
@@ -476,14 +489,17 @@ for(const [field,isSku] of [[$('beamQuery'),false],[$('beamSku'),true]]){
   e.preventDefault();if(e.repeat)return;
   beamInput(isSku);
   if(!isSku&&beam.phase==='search'&&beam.candidate&&beamQueryMatches().uniqueTrackingId===beam.candidate){beamEnter();return;}
-  if(!beam.candidate&&!isSku&&looksLikeTracking(beam.query))$('beamSearchStatus').textContent=beam.mode==='b2c'?beamL('일치하는 번호가 없어요. 고객명으로 검색해 보세요.','No matching number. Try the customer name.'):beamL('일치하는 번호가 없어요. 매장명으로 검색해 보세요.','No matching number. Try the store name.');
+  if(!beam.candidate&&!isSku&&looksLikeTracking(beam.query)&&!beamQueryMatches().base.length)$('beamSearchStatus').textContent=beam.mode==='b2c'?beamL('일치하는 번호가 없어요. 고객명으로 검색해 보세요.','No matching number. Try the customer name.'):beamL('일치하는 번호가 없어요. 매장명으로 검색해 보세요.','No matching number. Try the store name.');
   else beamAdvance();
  };
 }
+$('beamIncludeReceivedInput').onchange=()=>{
+ beam.ribbonAxis='x';beamResetSelection();beamRender('query');
+};
 $('beamReturnChannels').onclick=e=>{
  const m=e.target.closest('[data-beam-mode]')?.dataset.beamMode;
  if(!m||m===beam.mode)return;
- beam.mode=m;beam.sku='';$('beamSku').value='';beamResetSelection();beamRender(true);focusBeamInput(returnIntake.current()?'returnIntakeScan':'beamQuery',returnIntake.current()?'returnIntake':'beamSearch');
+ beam.mode=m;beam.sku='';$('beamSku').value='';$('beamIncludeReceivedInput').checked=false;beamResetSelection();beamRender(true);focusBeamInput(returnIntake.current()?'returnIntakeScan':'beamQuery',returnIntake.current()?'returnIntake':'beamSearch');
 };
 function beamPick(id,animate=true){
  if(!id||!beam.groups?.byId.has(id)||isImportBusy())return;

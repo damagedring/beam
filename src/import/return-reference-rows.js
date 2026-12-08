@@ -1,4 +1,5 @@
 import { normalizeExpectedInventoryStatus } from '../domain/expected-inventory-status.js';
+import { normalizeReturnReceiptStatus, optionalReturnReceiptStatusColumn } from '../domain/return-receipt-status.js';
 import { optionalBrandColumn } from '../domain/product-identity.js';
 import { key } from '../domain/reconcile.js';
 import { identifierValue, quantityValue, rawReturnDay } from './cell-values.js';
@@ -42,6 +43,7 @@ export function createReferenceRowAdapter(phoneOrders) {
     }
     const columns = MappingCore.validateColumns(kind, rows[index], mapping.columns);
     const brandColumn = kind === 'raw' || kind === 'sku' ? optionalBrandColumn(rows[index], columns) : undefined;
+    const receiptStatusColumn = kind === 'raw' ? optionalReturnReceiptStatusColumn(rows[index], columns) : undefined;
     const channel = channelReader(kind, columns, mapping);
     const records = [], phoneRecords = [], customerNames = Object.create(null);
     const summary = { missingIdentifier: 0, missingLocation: 0, skuOnly: 0 };
@@ -75,10 +77,12 @@ export function createReferenceRowAdapter(phoneOrders) {
           (customerNames[receipt] ??= new Set()).add(customerName);
         }
         const expectedInventoryStatus = normalizeExpectedInventoryStatus(get('expectedInventoryStatus'));
+        const returnReceiptStatus = normalizeReturnReceiptStatus(row[receiptStatusColumn]);
         const date = get('date'), returnReason = get('returnReason'), returnReasonCode = get('returnReasonCode'), storeCode = get('storeCode');
         records.push({
           receipt, barcode, sku, name,
           ...(intakeItemType ? { intakeItemType } : {}),
+          ...(returnReceiptStatus ? { returnReceiptStatus } : {}),
           ...(expectedInventoryStatus ? { expectedInventoryStatus } : {}),
           ...(returnReason ? { returnReason } : {}),
           ...(returnReasonCode ? { returnReasonCode } : {}),

@@ -154,3 +154,7 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 - The Results header uses the shared chevron for disclosure and filtering and the same letter-spacing ratio as the inspection party heading.
 
 - **Common inspection Results:** ASN Returns, blind Returns, Outbound cartons and Inventory put the live scope count at the start of the fixed Results footer. Comparison workflows share the All/Differences/Matches control; changing it affects display only and resets pagination, never the underlying totals or export. Blind Returns shows actual units only and keeps its grade sheets. B2C Intake keeps its waybill-first input and common Results disclosure. On mobile the same scan dock stays above the keyboard without moving the page or introducing a Last Scanned card into the intake log. Location guidance uses the same card treatment when enabled but never invents an identifier.
+
+### Return ASN search receipt status
+
+**UX-50a.** Return ASN search excludes ASNs only when every line in the loaded Return ASN reference has an explicit warehouse receipt-posted status. Blank, partial, and unrecognized statuses remain in results. The “Include received” checkbox reveals them without changing inspection or recovery records. Changing the Returns channel restores the default. A shipment that only matches hidden ASNs explains how to include them.
