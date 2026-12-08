@@ -133,13 +133,13 @@ test('overall progress cannot trade extra units of one SKU for missing units of 
  const source=app.slice(app.indexOf('function drawAsnProgress()'),app.indexOf('const $=id=>',app.indexOf('function drawAsnProgress()')));
  const map=new Map(),$=id=>{if(!map.has(id))map.set(id,{dataset:{},setAttribute(k,v){this[k]=v;},querySelector(){return null;}});return map.get(id);};
  const data={expected:6,actual:8,covered:5,percent:116,excess:2,phase:'excess',batch:8,unassigned:0,complete:false};
- runInNewContext(source+'\ndrawAsnProgress()',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,paintInspectionCapsule,isInspectionConfirmed:()=>false});
+ runInNewContext(source+'\ndrawAsnProgress()',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,paintInspectionCapsule,isInspectionConfirmed:()=>false,inspectionCompletion:()=>null});
  assert.equal($('asnCoverageQuantity').textContent,'정상 5 + 초과 2 + 확인 필요 1 / 전체 예정 6 EA');
  assert.equal($('asnCoverage').textContent,'116%');
  assert.equal($('asnCoverageDetails').textContent,'1개 남음 · 2개 초과');
  assert.ok($('asnProgressBar').value<100);
  Object.assign(data,{expected:4,actual:3,covered:2,percent:50,excess:1});
- runInNewContext(source+'\ndrawAsnProgress()',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,paintInspectionCapsule,isInspectionConfirmed:()=>false});
+ runInNewContext(source+'\ndrawAsnProgress()',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,paintInspectionCapsule,isInspectionConfirmed:()=>false,inspectionCompletion:()=>null});
  assert.equal($('asnCoverageQuantity').textContent,'정상 2 + 초과 1 / 전체 예정 4 EA');
  assert.equal($('asnProgressBar').value,50);
 });

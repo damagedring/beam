@@ -394,7 +394,8 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
    meter.setAttribute('aria-valuetext',[coveredText,report].filter(Boolean).join(' · '));
   }
   $('cartonCurrent').textContent=box??l('Location 전체','Whole location');
-  paintInspectionCapsule($('cartonScopeCapsule'),coverageReadout(p,isEnglish()),p.phase);
+  const completed=p.complete&&locked()&&persistence.isSaved(mode,group,box);
+  paintInspectionCapsule($('cartonScopeCapsule'),coverageReadout(p,isEnglish()),p.phase,{completed});
   $('cartonInspectionTitle').textContent=outbound?([...group.stores].filter(Boolean).join(' / ')||group.external||group.id):group.id;
   const verificationPlan=$('cartonVerificationPlan'),plan=outbound?cartonVerificationPlan(group,box):null;
   verificationPlan.hidden=!plan||!(plan.eachUnits||plan.caseCount);
