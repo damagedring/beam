@@ -116,8 +116,3 @@
  }
 
 }
-@media screen and (forced-colors:none){
- html[data-theme="dark"] #orderWorkspace #confirmInspection:disabled{
-  background:#262626!important;color:#A2A2A2!important;opacity:1;border-color:transparent!important;
- }
-}

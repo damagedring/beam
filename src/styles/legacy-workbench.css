@@ -126,7 +126,7 @@
    --control-frost:var(--frost-selected);
   }
   body button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen):not(:disabled):active{--control-frost:var(--frost-selected)}
-  body button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen):disabled{opacity:.53!important}
+  body button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen):disabled{opacity:var(--disabled-control-opacity,.53)!important}
   body :is(#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery){
    background:var(--frost-surface-grain) var(--frost-control)!important;
    backdrop-filter:blur(20px) saturate(.8)!important;

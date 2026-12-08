@@ -100,9 +100,9 @@
    body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.beam-home-word,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect,#beamWorkFolder),input[type=button],input[type=submit],#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]):not(:where(#fileMenuPanel *,#workFolderDialog *)){
     background:radial-gradient(ellipse 86% 115% at 30% -10%,var(--satin-polish),transparent 92%),var(--satin-state,var(--satin-body))!important;
     border-color:transparent!important;
-    -webkit-backdrop-filter:blur(10px) saturate(.45)!important;
-    backdrop-filter:blur(10px) saturate(.45)!important;
-    box-shadow:0 5px 16px -9px var(--satin-depth)!important;
+    -webkit-backdrop-filter:var(--satin-control-filter,blur(10px) saturate(.45))!important;
+    backdrop-filter:var(--satin-control-filter,blur(10px) saturate(.45))!important;
+    box-shadow:var(--satin-control-shadow,0 5px 16px -9px var(--satin-depth))!important;
    }
    body button:is(.primary,#beamStart,#beamConnect,#confirmInspection,#confirmDifferenceAccept,#print,#openWorkbook):not(:disabled){--satin-state:var(--satin-action)}
    body :is(button,input[type=button],input[type=submit]):not(:disabled):hover{--satin-state:var(--satin-hover)}
@@ -320,6 +320,7 @@
   :is(#dataDialog[open],#fileMenuPanel,.inspection-glass-head){--beam-glass-coat:linear-gradient(155deg,rgb(255 255 255 / .40),rgb(231 230 227 / .13) 56%,rgb(253 252 251 / .38));background:var(--beam-glass-coat)!important}
   :is(#dataDialog[open],#fileMenuPanel){backdrop-filter:blur(14px) saturate(.72)!important;-webkit-backdrop-filter:blur(14px) saturate(.72);box-shadow:0 22px 52px -17px rgb(0 0 0 / .25)!important;border-radius:25px}
   html[data-theme=dark] :is(#dataDialog[open],#fileMenuPanel,.inspection-glass-head){--beam-glass-coat:linear-gradient(155deg,rgb(var(--glass-peak,31 31 32) / .83),rgb(var(--glass-mid,39 39 41) / .76) 56%,rgb(var(--glass-base,25 25 27) / .91))}
+  html[data-theme=dark] #sheetWorkspace #beamTerminal>.inspection-glass-head{--beam-glass-coat:none}
   #dataDialog::backdrop{--beam-modal-scene-blur:blur(26px)}
   html[data-theme=light] #dataDialog::backdrop{--satin-scrim:rgb(255 255 255 / .32)}
   #dataDialog .reference-file-chip{background:color-mix(in srgb,currentColor 7%,transparent);border-color:transparent;box-shadow:none}

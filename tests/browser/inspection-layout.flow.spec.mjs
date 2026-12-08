@@ -30,6 +30,11 @@ for(const workflow of ['Returns','Outbound']){
    expect(ledgerBox.y).toBeGreaterThanOrEqual(lastBox.y+lastBox.height-1);
    expect(countBox.x).toBeLessThan(toolBox.x);
    if(returns){
+    if(theme==='dark'){
+     await expect(page.locator('#inspectionOrderSurface')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+     await expect(page.locator('#beamTerminal>.inspection-glass-head')).toHaveCSS('background-image','none');
+     await expect(recent).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    }
     const sheet=page.locator('#orderTabs .return-active-sheet');
     await expect(sheet.locator('[aria-current=true]')).toBeVisible();
     const sheetTools=sheet.locator('#returnSheetTools');

@@ -152,6 +152,13 @@
   --button-ink:var(--beam-paper);--button-finish:var(--results-ink);
   color:var(--results-button-ink,white)!important;background:var(--results-ink)!important;
  }
+ @media (forced-colors:none){
+  html[data-theme=dark] body #beamTerminal .inspection-results-actions #confirmInspection:disabled{
+   --button-ink:var(--results-muted);
+   background:var(--results-control)!important;color:var(--results-muted)!important;
+   --satin-control-shadow:none;--satin-control-filter:none;--disabled-control-opacity:1;
+  }
+ }
 }}
 @media screen{
  html[data-theme] .inspection-results-workspace .inspection-results-actions{
@@ -199,6 +206,7 @@
  .inspection-results-card .inspection-results-actions #confirmInspection{
   --satin-spatial-light:transparent;--satin-lowlight:transparent;
  }
+
 }
 
 @media screen and (max-width:760px){
