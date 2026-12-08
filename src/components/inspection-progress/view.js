@@ -135,3 +135,7 @@ export function paintInspectionCapsule(capsule, {fill, percent}, phase, {grouped
  const warning=capsule.querySelector('.sheet-progress-warning');
  if(warning)warning.hidden=percent==='—';
 }
+
+export function inspectionResultsUnits(confirmed, expected){
+ return confirmed.toLocaleString()+(expected==null?'':' / '+expected.toLocaleString())+' EA';
+}

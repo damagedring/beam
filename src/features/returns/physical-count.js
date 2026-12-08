@@ -1,3 +1,5 @@
+import { inspectionResultsUnits } from '../../components/inspection-progress/view.js';
+import { bindScanSequenceToggle, paintSequenceHeading, renderScanSequence, scanSequencePreview, scanSequenceSize } from '../../components/inspection-console/sequence.js';
 import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { paintScanIdentity } from '../../components/product-identity/view.js';
 import { attachMobileCamera } from '../../platform/camera-scan.js';
@@ -12,6 +14,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
   if (!dialog || !launch) return { update: () => {}, readiness: () => ({ mayReload: true }) };
   const screen = $('physicalActive');
+  bindScanSequenceToggle($('physicalScanSequence'),$('physicalRecentPanel'));
   let scope = workspaceId, records = createPhysicalCountStore(scope);
   const input = $('physicalScan'), grade = $('physicalGrade'), choice = $('physicalImportChoice');
   let active = null, busy = false, draining = false, composingStore = false;
@@ -214,25 +217,35 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     $('physicalWaybillName').textContent = active.waybill;
     renderSheets(finished);
     const events = active.events.filter(e => !selectedGrade || e.grade === selectedGrade);
-    const last = events.at(-1);
-    $('physicalLast').toggleAttribute('data-scan-empty', !last);
-    $('physicalLastQuantity').parentElement.hidden = !last;
-    renderLastLocation(last);
+    const rail=$('physicalScanSequence');
     const index=Engine.getIndex(getState().data);
     const itemFor=e=>{
       const original=physicalProduct(e.code,index);
       return e.sku&&e.sku!==original.sku ? physicalProduct(e.code,index,e.sku) : original;
     };
-    const item=last ? itemFor(last) : null;
-    if(last?.sku)item.sku=last.sku;
-    paintScanIdentity({name:$('physicalLastProduct'),badge:$('physicalLastBrand'),sku:$('physicalLastSku'),barcode:$('physicalLastBarcode')},
-      item,{barcodeLabel:l('상품 바코드','Barcode'),fallback:l('상품 정보 확인 필요','Product information unavailable')});
-    $('physicalLastGrade').textContent=last?.grade || '';
-    const skuTotal=last ? events.reduce((sum,e)=>sum+((last.sku ? e.sku===last.sku : !e.sku&&e.code===last.code)?e.qty:0),0) : 0;
-    $('physicalLastQuantity').textContent=last ? skuTotal.toLocaleString()+' EA' : '';
-    $('physicalLastCountScope').textContent=selectedGrade ? l('이 등급 실물','Counted in this grade') : l('실물','Counted');
-    $('physicalLast').title=last ? l('마지막 입력: ','Last input: ')+last.code : '';
-    $('physicalRecent').replaceChildren(...events.slice(-5).reverse().map(e=>physicalRecentRow(e,{document,item:itemFor(e),l})));
+    function paintReadout(preview){
+      const last=preview?.entry??events.at(-1);
+      paintSequenceHeading($('physicalLast'),preview,l('ko','en')==='en');
+      $('physicalLast').toggleAttribute('data-scan-empty',!last);
+      $('physicalLastQuantity').parentElement.hidden=!last;
+      renderLastLocation(last);
+      const item=last ? itemFor(last) : null;
+      if(last?.sku)item.sku=last.sku;
+      if(last&&!item.sku)item.barcode=last.code;
+      paintScanIdentity({name:$('physicalLastProduct'),badge:$('physicalLastBrand'),sku:$('physicalLastSku'),barcode:$('physicalLastBarcode')},
+        item,{barcodeLabel:item?.sku?l('상품 바코드','Barcode'):l('입력 코드','Scanned code'),fallback:l('상품 정보 확인 필요','Product information unavailable')});
+      $('physicalLastGrade').textContent=last?.grade || '';
+      const skuTotal=preview?last.qty:last ? events.reduce((sum,e)=>sum+((last.sku ? e.sku===last.sku : !e.sku&&e.code===last.code)?e.qty:0),0) : 0;
+      $('physicalLastQuantity').textContent=last ? skuTotal.toLocaleString()+' EA' : '';
+      $('physicalLastCountScope').textContent=preview?l('이 스캔의 수량','Units in this scan'):selectedGrade ? l('이 등급 실물','Counted in this grade') : l('실물','Counted');
+      $('physicalLast').title=last ? l('마지막 입력: ','Last input: ')+last.code : '';
+    }
+    const sequence=events.slice(-scanSequenceSize);
+    renderScanSequence(rail,sequence.map(e=>!e.sku?'unknown':e.grade?'accepted':'review'),events.length,l('ko','en')==='en',
+     {records:sequence,scope:JSON.stringify([active.key,selectedGrade]),onPreview:paintReadout});
+    paintReadout(scanSequencePreview(rail));
+    $('physicalRecent').replaceChildren(...events.slice(-5).map((e,i,list)=>physicalRecentRow(e,{document,item:itemFor(e),l,ordinal:events.length-list.length+i+1})));
+    $('physicalResultsUnits').textContent=inspectionResultsUnits(total);
     $('physicalTotal').textContent = l('실물 ', 'Counted ') + total.toLocaleString() + l('개', ' units');
     const reviewStatus = $('physicalReviewStatus');
     reviewStatus.hidden = !finished && !review;

@@ -7,15 +7,19 @@
   .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state=excess]){
    --ledger-row-signal:var(--return-overage-bg,var(--inspection-input-error-fill));--ledger-row-ink:var(--return-overage-ink,white);
   }
-  .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state=unknown],>[data-cell-state=review]){
+  .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state=review]){
    --ledger-row-signal:var(--warning-bg);--ledger-row-ink:var(--warning-ink);--ledger-warning-symbol-fill:transparent;
+  }
+  .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state=unknown]){
+   --ledger-row-signal:var(--inspection-unknown-fill,var(--return-variance-bg));
+   --ledger-row-ink:var(--inspection-unknown-ink,var(--return-variance-ink));--ledger-warning-symbol-fill:transparent;
   }
   #activityHistory tr:has(>[data-cell-state=excess]){
    --ledger-row-signal:var(--return-overage-bg);--ledger-row-ink:var(--return-overage-ink);
   }
   .inspection-ledger-deck .inspection-recent-ledger tr[data-store-unregistered],
   #activityHistory tr[data-store-unregistered]{
-   --ledger-row-signal:var(--return-variance-bg);--ledger-row-ink:var(--return-variance-ink);
+   --ledger-row-signal:var(--inspection-unknown-fill,var(--return-variance-bg));--ledger-row-ink:var(--inspection-unknown-ink,var(--return-variance-ink));--ledger-warning-symbol-fill:transparent;
   }
   .inspection-ledger-deck .inspection-recent-ledger tr[data-mix-candidate]:has(>[data-cell-state=excess]){
    --ledger-row-signal:var(--lemon-alert);--ledger-row-ink:var(--alert-ink);
@@ -81,11 +85,11 @@
 /* Quiet disclosure in the existing inspection ledger headers. */
 @media screen{
  .inspection-ledger-deck :is(#scanActivityTitle,#results>summary)::before{content:none}
- .inspection-ledger-deck>details>summary:has(>.inspection-recent-chevron)::after{content:none!important}
+ .inspection-ledger-deck .inspection-recent-panel>details>summary:has(>.inspection-recent-chevron)::after{content:none!important}
  .inspection-recent-chevron{
   flex:none;margin-inline-start:auto;align-self:center;inline-size:18px;block-size:18px;color:currentColor;
  }
- .inspection-ledger-deck>details[open]>summary>.inspection-recent-chevron{transform:rotate(180deg)}
+ .inspection-ledger-deck .inspection-recent-panel>details[open]>summary>.inspection-recent-chevron{transform:rotate(180deg)}
  .inspection-ledger-deck #activityMinimize[aria-expanded=true] svg{transform:rotate(180deg)}
  .inspection-ledger-deck #recentActivityBar:not(:has(#unassignedActivity:not([hidden]))){display:none}
  .inspection-ledger-deck #results .tablebar{justify-content:flex-end}
@@ -97,3 +101,71 @@
  .inspection-recent-ledger :is(.primary-code,.secondary-code,.sheet-time span,.sheet-time small){display:block}
  .inspection-recent-ledger .sheet-name .product-name-inline{overflow-wrap:anywhere}
 }}
+
+@media screen {
+ .inspection-scan-sequence{
+  display:grid;grid-template-columns:repeat(15,minmax(0,1fr));
+  margin-block-start:10px;border-radius:9px;overflow:hidden;
+  background:var(--inspection-sequence-surface,var(--beam-type));
+  color:var(--inspection-sequence-ink,var(--beam-paper));
+ }
+ .inspection-scan-sequence>span{
+  min-inline-size:0;inline-size:100%;min-block-size:20px;aspect-ratio:1;
+  display:grid;align-content:center;place-items:center;line-height:1.05;
+  font:650 clamp(11px,1.15vw,14px)/1.08 var(--font-ui);font-variant-numeric:tabular-nums;
+ }
+ .inspection-scan-sequence>span>b{font:inherit}
+ .inspection-scan-sequence>[aria-hidden]{opacity:.55}
+ .inspection-scan-sequence>[data-latest]{background:var(--inspection-sequence-latest,color-mix(in srgb,currentColor 15%,transparent))}
+ .inspection-scan-sequence>[data-verdict=unknown]{background:var(--inspection-unknown-fill,var(--return-variance-bg));color:var(--inspection-unknown-ink,var(--return-variance-ink))}
+ .inspection-scan-sequence>[data-verdict=excess]{background:var(--return-overage-bg,var(--excess-bg));color:var(--return-overage-ink,var(--excess-ink))}
+ .inspection-scan-sequence>[data-verdict=held],
+ .inspection-scan-sequence>[data-verdict=review]{background:var(--warning-bg);color:var(--warning-ink)}
+ .inspection-recent-ledger :is(.sheet-scan-number,.compact-col-0){font-variant-numeric:tabular-nums}
+ .inspection-recent-ledger .sheet-scan-number{text-align:center}
+ html[data-theme] .inspection-console :is(#scanActivitySection,#cartonHistory) table:has(.sheet-scan-number) .compact-col-0,
+ #physicalRecentLedger:has(.sheet-scan-number) col:first-child{width:9%}
+ @media(forced-colors:active){
+  .inspection-scan-sequence{border:1px solid CanvasText}
+  .inspection-scan-sequence>[data-latest]{outline:1px solid Highlight;outline-offset:-1px}
+ }
+}
+
+@media screen{
+ .inspection-recent-title{display:none}
+ @media(min-width:1201px) and (min-height:801px){
+  .inspection-recent-title{
+   display:inline;font:720 24px/1 var(--font-ui);letter-spacing:var(--inspection-display-tracking);color:inherit
+  }
+  .activity-heading-text .inspection-recent-title{margin-inline-end:9px}
+ }
+}
+
+@media screen{
+ .inspection-recent-panel{min-inline-size:0}
+ .inspection-recent-panel>#cartonHistoryPanel{border:0;border-radius:0;background:transparent}
+ .inspection-sequence-disclosure{position:relative}
+ .inspection-sequence-disclosure .inspection-sequence-toggle{
+  --satin-control-filter:none;--satin-control-shadow:none;
+  position:absolute;inset:0;inline-size:100%;block-size:100%;padding:0;
+  border:0;border-radius:9px;background:transparent;box-shadow:none;cursor:pointer;
+ }
+ .inspection-sequence-toggle:is(:hover,:active){background:none;box-shadow:none}
+ .inspection-sequence-toggle:focus-visible{outline:2px solid var(--beam-focus,Highlight);outline-offset:2px}
+}
+
+@media screen{
+ .inspection-scan-sequence>[data-preview]{
+  outline:2px solid currentColor;outline-offset:-3px;border-radius:5px
+ }
+}
+
+/* Only the hit target overlays the sequence; it adds no glass material. */
+@layer beam-console {
+ @media screen {
+  html[data-theme] .inspection-console .inspection-sequence-toggle:not([hidden]){
+   background:none!important;backdrop-filter:none!important;box-shadow:none!important
+  }
+  .inspection-sequence-toggle::before,.inspection-sequence-toggle::after{display:none}
+ }
+}

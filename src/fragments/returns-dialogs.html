@@ -178,19 +178,19 @@
    </div>
   </div>
   <div class="inspection-workbench physical-workbench inspection-ledger-deck" tabindex="0" role="region" aria-label="입력 기록과 기록한 제품" data-ko-label="입력 기록과 기록한 제품" data-en-label="Recent scans and counted products">
-   <details class="inspection-glass-ledger inspection-ledger-panel" aria-labelledby="physicalRecentTitle" open>
-    <summary class="inspection-ledger-heading" id="physicalRecentTitle"><span data-ko="최근 입력 5건" data-en="Last 5 scans">최근 입력 5건</span><svg class="inspection-recent-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
+   <section class="inspection-glass-ledger inspection-recent-panel"><details id="physicalRecentPanel" class="inspection-ledger-panel" aria-labelledby="physicalRecentTitle" open>
+    <summary class="inspection-ledger-heading" id="physicalRecentTitle"><span class="inspection-recent-title" lang="en" aria-hidden="true">Recent Input</span><span data-ko="최근 입력 5건" data-en="Last 5 scans">최근 입력 5건</span><svg class="inspection-recent-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
     <div class="inspection-ledger-scroll tablewrap inspection-recent-ledger" id="physicalRecentViewport"><table id="physicalRecentLedger" class="activity-sheet compact-activity inspection-ledger-table"><colgroup><col><col><col><col><col></colgroup><thead><tr>
-     <th scope="col" data-ko="바코드 / SKU" data-en="Barcode / SKU">바코드 / SKU</th>
+     <th scope="col" data-ko="번호" data-en="#">번호</th>
      <th scope="col" data-ko="제품명" data-en="Product">제품명</th>
      <th scope="col" data-ko="수량" data-en="Units">수량</th>
      <th scope="col" data-ko="시간" data-en="Time">시간</th>
      <th scope="col" data-ko="등급" data-en="Grade">등급</th>
     </tr></thead><tbody id="physicalRecent"></tbody></table></div>
-   </details>
+    </details><div class="inspection-sequence-disclosure"><div id="physicalScanSequence" class="inspection-scan-sequence" role="list"></div><button type="button" class="inspection-sequence-toggle"></button></div></section>
   <section class="inspection-glass-ledger inspection-results-card" aria-label="Results">
   <details id="physicalReview" class="inspection-ledger-panel inspection-results-body" open>
-   <summary><span class="inspection-results-title" lang="en">Results</span><small data-ko="기록한 제품" data-en="Counted products">기록한 제품</small><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
+   <summary><span class="inspection-results-title" lang="en">Results</span><small data-ko="기록한 제품" data-en="Counted products">기록한 제품</small><strong id="physicalResultsUnits" class="inspection-results-units"></strong><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
    <div id="physicalRows" class="inspection-results-scroll" tabindex="0" role="region" data-ko-label="기록한 제품" data-en-label="Counted products" aria-label="기록한 제품"></div>
   </details>
   <footer class="inspection-results-actions">

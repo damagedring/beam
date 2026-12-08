@@ -69,12 +69,12 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   const paints=()=>cells.evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).backgroundColor));
   const idle=await paints();
   expect(new Set(idle).size).toBe(1);
-  if(returns)expect(idle[0]).toBe(theme==='light'?'rgb(232, 232, 232)':'rgb(48, 48, 48)');else expect(idle[0]).not.toBe(red);
+  if(returns)expect(idle[0]).toBe(theme==='light'?'rgb(254, 227, 234)':'rgb(48, 48, 48)');else expect(idle[0]).not.toBe(red);
   await cells.first().hover();
   expect(await paints()).toEqual(idle);
   await expect(warning.locator('.status-symbol')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   if(returns){
-   await expect(result.locator('.results-delta')).toHaveCSS('background-color',fill);
+   await expect(result.locator('td').nth(4)).toHaveCSS('background-color',fill);
    await page.screenshot({path:info.outputPath('returns-overage-'+theme+'.png')});
   }
  }

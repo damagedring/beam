@@ -1,8 +1,9 @@
 import { productIdentityMarkup } from '../../components/product-identity/view.js';
-import { activityMarkup } from './activity-view.js';
+import { activityCellState, activityMarkup } from './activity-view.js';
+import { bindScanSequenceToggle, renderScanSequence, scanSequenceSize } from '../../components/inspection-console/sequence.js';
 
 export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,beamIcon,units,
- scanActivityRows,sheetEvents,latestSheetEvent,undoSheetEvent,receiptDisplay,comparison,openUtilityDialog}) {
+ scanActivityRows,sheetEvents,latestSheetEvent,undoSheetEvent,receiptDisplay,comparison,openUtilityDialog,onSequencePreview}) {
  const pageSize=200;
  const historyScope=element('historyScope');
  const historyDialog=element('activityDialog');
@@ -10,6 +11,7 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  const minimize=element('activityMinimize');
  const unassigned=element('unassignedActivity');
  const viewport=element('activityHistoryViewport');
+ bindScanSequenceToggle(element('returnScanSequence'),minimize);
  let historyPage=0,minimized=false;
 
  const label=(ko,en)=>getLanguage()==='en'?en:ko;
@@ -27,7 +29,18 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  }
  function drawRecent(rows){
   syncVisibility();
-  element('scanActivity').innerHTML=markup(scanActivityRows(rows),true);
+  const entries=scanActivityRows(rows,false,scanSequenceSize), language=getLanguage();
+  const total=sheetEvents().length;
+  const recent=entries.slice(-5).map((entry,i,list)=>({...entry,ordinal:total-list.length+i+1}));
+  element('scanActivity').innerHTML=markup(recent,true);
+  const verdicts=entries.map(entry=>{
+   const {kind}=activityCellState(entry,true,language,tr);
+   return kind==='hold'||kind==='waiting'?'held':kind==='progress'||kind==='complete'?'accepted':kind;
+  });
+  const {receipt,currentBatch}=getState();
+  renderScanSequence(element('returnScanSequence'),verdicts,total,language==='en',{
+   records:entries,scope:JSON.stringify([currentBatch,receipt]),onPreview:()=>onSequencePreview(rows)
+  });
   element('scanActivityTitle').textContent=label('최근 입력 5건','Recent 5');
   const pending=sheetEvents(false,'pending'),count=pending.reduce((sum,event)=>sum+units(event),0);
   unassigned.hidden=!count;

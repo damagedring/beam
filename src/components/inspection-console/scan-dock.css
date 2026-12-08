@@ -94,3 +94,16 @@
   --frost-ink:var(--console-go-ink,var(--beam-canvas));
  }
 }}
+
+@media screen and (forced-colors:none){
+ html[data-theme=light] :is(#beamTerminal,#cartonInspection,#physicalActive) .inspection-scan-dock{
+  --scan-well:var(--inspection-dock-surface);
+  --scan-text:var(--inspection-dock-ink);
+  --scan-hint:var(--inspection-dock-hint);
+  --scan-dock-background:transparent;--scan-dock-shadow:none;--console-go:var(--inspection-dock-surface);--console-go-ink:var(--inspection-dock-ink);
+ }
+ html[data-theme=light] #physicalActive #physicalScanForm{background:transparent;box-shadow:none}
+ html[data-theme=light] :is(#beamTerminal,#cartonInspection,#physicalActive) .inspection-scan-dock :is(#scanbutton,#cartonAdd,#physicalScanSubmit):not(:disabled){
+  --satin-state:var(--inspection-dock-surface);--control-frost:var(--inspection-dock-surface);--frost-ink:var(--inspection-dock-ink);
+ }
+}

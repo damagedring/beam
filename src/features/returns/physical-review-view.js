@@ -36,11 +36,9 @@ export function physicalReviewRow(row, {finished,node,l,sheets,conditionLabel,on
   return container;
 }
 
-export function physicalRecentRow(event,{document,item,l}) {
+export function physicalRecentRow(event,{document,item,l,ordinal}) {
  const node=(tag,text='',className='')=>{const el=document.createElement(tag);el.textContent=text;el.className=className;return el;};
- const row=node('tr','','sheet-row'),code=node('td','','sheet-code activity-code-pair');
- code.append(node('span',item.barcode||event.code,'primary-code'));
- if(event.sku&&event.sku!==(item.barcode||event.code))code.append(node('span',event.sku,'secondary-code'));
+ const row=node('tr','','sheet-row'),code=node('td',String(ordinal),'sheet-scan-number');
  const product=node('td','','sheet-name');product.innerHTML=productIdentityMarkup(item.name,item.brand,{fallback:event.sku||event.code,identifiers:{sku:event.sku,barcode:item.barcode||event.code,barcodeLabel:l('상품 바코드','Barcode')}});
  const quantity=node('td','','sheet-qty');quantity.append(node('b',String(event.qty)),node('small','EA'));
  const stamp=node('td','','sheet-time'),utc=Date.parse(event.at);
@@ -51,6 +49,7 @@ export function physicalRecentRow(event,{document,item,l}) {
   stamp.append(time);
  }
  const grade=node('td',event.grade||l('미확인','Unreviewed'),'sheet-status');
- grade.dataset.cellState=event.sku&&event.grade?'counted':'review';
+ if(!event.sku){grade.textContent='?';grade.setAttribute('aria-label',l('미확인 바코드','Unverified barcode'));}
+ grade.dataset.cellState=!event.sku?'unknown':event.grade?'counted':'review';
  row.append(code,product,quantity,stamp,grade);return row;
 }

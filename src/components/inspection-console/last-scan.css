@@ -2,10 +2,10 @@
 @media screen and (forced-colors:none){
  .inspection-console{--scan-folder-shoulder:28px;--scan-folder-inset:clamp(16px,1.45vw,21px)}
  html[data-theme] .inspection-console .scan-folder{
-  --scan-folder-paper:rgb(23 23 23);--scan-folder-text:rgb(245 245 245);
+  --scan-folder-paper:var(--inspection-sequence-surface,rgb(23 23 23));--scan-folder-text:rgb(245 245 245);
   --scan-folder-meta:rgb(204 204 204);
-  --scan-folder-band:rgb(233 233 233);--scan-folder-band-ink:rgb(22 22 22);
-  position:relative;isolation:isolate;min-inline-size:0;inline-size:min(100%,435px);
+  --scan-folder-band:var(--inspection-dock-surface,rgb(233 233 233));--scan-folder-band-ink:rgb(22 22 22);
+  position:relative;isolation:isolate;min-inline-size:0;inline-size:min(100%,clamp(278px,27vw,390px));
   box-sizing:border-box;padding:var(--scan-folder-shoulder) var(--scan-folder-inset) 0;margin-block-start:0;
   border:0;border-radius:0 13px 13px 13px;background:none;
   color:var(--scan-folder-text);

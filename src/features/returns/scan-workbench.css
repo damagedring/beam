@@ -493,7 +493,6 @@ html:not([data-theme="dark"]) .inspection-workbench #results tbody tr:nth-child(
 .inspection-workbench :is(#scanActivitySection,#results){border-radius:3px!important;border:1px solid var(--line)!important}
 .inspection-workbench :is(.scan-activity-head,#results>summary){min-height:40px;gap:8px;font-size:12px;font-weight:600}
 .inspection-workbench #scanActivity .sheet-row:last-child>td:not(.sheet-status){background:color-mix(in srgb,var(--muted) 7%,var(--surface-input))}
-.inspection-workbench #scanActivity .sheet-row:last-child>td:first-child{box-shadow:inset 2px 0 0 var(--muted)!important}
 .inspection-workbench :is(.activity-sheet,#results table){font-size:12px;line-height:1.45}
 .inspection-workbench :is(.activity-sheet thead th,#results th){font-size:11px;font-weight:500;padding-top:8px;padding-bottom:8px}
 .inspection-workbench :is(.sheet-qty,.sheet-time,#results td.num){font-variant-numeric:tabular-nums;white-space:nowrap}

@@ -1,3 +1,5 @@
+import { scanSequenceSize } from '../../components/inspection-console/sequence.js';
+
 export function createActivityProjection({ $, Engine, allocationOptions, candidateReceipts, entryOutcome, eventInCurrentMode,
  excessAllocationSource, focusBeamInput, getHistoryPage, setHistoryPage, inspectEntry,
  resetComparisonPage, getLanguage, setLastBarcode, lastKey, latestScanEvent, matchesReference,
@@ -53,12 +55,14 @@ function legacyScanOutcomes(events){
  }
  return outcomes;
 }
-function scanActivityRows(rows,all=false){
- const cacheKey=all?'activity-history':'activity-recent';
+function scanActivityRows(rows,all=false,limit=5){
+ const cacheKey=all?'activity-history':'activity-recent:'+limit;
  if(getReadCache()?.has(cacheKey))return getReadCache().get(cacheKey);
+ const window=getReadCache()?.get('activity-recent:'+scanSequenceSize);
+ if(!all&&limit===5&&window)return window.slice(-5);
  const events=sheetEvents(all,all?$('historyScope').value:'order');
  let historical;
- const page=all?scanHistoryPage(events,getHistoryPage()*200,(getHistoryPage()+1)*200):recentScanEvents(events);
+ const page=all?scanHistoryPage(events,getHistoryPage()*200,(getHistoryPage()+1)*200):recentScanEvents(events,limit);
  const values=page.map(e=>{
   const pending=!e.receipt,master=Engine.masterInfo(getState().data,e);const eventRows=e.receipt&&e.receipt!==getState().receipt?reconcileView(getState().data,e.receipt,getState().scans):rows;
   const inAsn=pending?[...candidateReceipts(getState().data,e)].flatMap(id=>{const {row}=inspectEntry(getState().data,id,getState().scans,e);return row&&matchesStore(row)?[row]:[];}):eventRows.filter(r=>!r.unregistered&&matchesReference(r,e));

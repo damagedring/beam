@@ -54,3 +54,19 @@
   }
  }
 }
+
+@media screen and (forced-colors:none){
+ html[data-theme=light] .inspection-console{
+  --inspection-stock:rgb(250 250 250);
+  --inspection-dock-surface:rgb(231 231 231);
+  --inspection-dock-ink:rgb(20 20 20);
+  --inspection-dock-hint:rgb(77 77 77);
+  --inspection-sequence-surface:rgb(20 20 20);
+  --inspection-sequence-latest:rgb(50 50 50);
+  --inspection-sequence-ink:white;
+  --inspection-unknown-fill:rgb(254 227 234);
+  --inspection-unknown-ink:rgb(131 21 33);
+  --inspection-short-fill:rgb(250 251 224);
+  --inspection-short-ink:rgb(72 76 33);
+ }
+}

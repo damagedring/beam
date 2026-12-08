@@ -1,3 +1,5 @@
+import { inspectionResultsUnits } from '../../components/inspection-progress/view.js';
+import { bindScanSequenceToggle, renderScanSequence, scanSequencePreview, scanSequenceSize } from '../../components/inspection-console/sequence.js';
 import { renderCartonHistory,renderCartonReadout,renderCartonResults } from './inspection-view.js';
 import { bindOutboundScopeInfo,drawOutboundShipment,refreshOutboundScopeInfo } from './scope-info.js';
 import { updateInspectionContext } from '../../app/inspection-context.js';
@@ -18,6 +20,7 @@ import { catalogCasePacks, codeKey, inventoryCandidates, matchCartonScan, carton
 
 export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
+ bindScanSequenceToggle($('cartonScanSequence'),$('cartonHistoryPanel'));
  const work=createCartonWork(),combinedStatus=new Map();bindOutboundScopeInfo(document);
  const drafts=createOutboundDrafts(workspaceId,{
   store:draftRepository,
@@ -376,6 +379,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   if(!ready||!outbound)markers.update(null,{events:[],expected:0});
   if(!ready)return;
   const rows=rowList(),p=inspectionCoverage(rows);
+  $('cartonResultsUnits').textContent=inspectionResultsUnits(p.covered,p.expected);
   const pct=p.percent===null?'—':p.percent+'%';
   const coveredText=p.covered.toLocaleString()+' / '+p.expected.toLocaleString()+' EA · '+pct;
   const report=[
@@ -407,7 +411,12 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
 
   if(outbound)refreshOutboundScopeInfo(document,scopeKey());
   const last=productReadout(work.latest(mode,group,box));
-  renderCartonReadout({$,l,last,showLocations:locationMode()===true,locationFor,quantityLabel,english:isEnglish()});
+  const scans=work.recent(mode,group,box,scanSequenceSize).reverse(),scanTotal=work.scanCount(mode,group,box),rail=$('cartonScanSequence');
+  const paintReadout=preview=>renderCartonReadout({$,l,last:preview?productReadout(preview.entry):last,
+   preview,showLocations:locationMode()===true,locationFor,quantityLabel,english:isEnglish()});
+  renderScanSequence(rail,scans.map(e=>e.result==='unexpected'?'unknown':e.result),scanTotal,isEnglish(),
+   {records:scans,scope:scopeKey(),onPreview:paintReadout});
+  paintReadout(scanSequencePreview(rail));
   const method=savedMethod(),allowed=scopeAllowed(),saving=persistence.saving();
   const issue=persistence.issue();
   root.dataset.persistence=verifying?'reading':saving?'saving':issue||'idle';
@@ -428,7 +437,7 @@ export function attachCartonWorkspace({clearScanner,readWorkbook,engine,isEnglis
   else if(issue==='invalid')warn(l('저장된 완료 기록을 확인할 수 없어요.','The saved completion could not be verified.'));
   else if(issue==='stale')warn(l('다른 창에서 검수 회차를 변경했어요. 다시 연결하면 현재 회차를 열 수 있어요.','The inspection run changed in another tab. Reconnect to open the active run.'));
   else if(issue==='unavailable')warn(l('완료 상태 저장소에 연결할 수 없어요.','Completion storage is unavailable.'));
-  renderCartonHistory({$,l,make,events:work.recent(mode,group,box).slice(0,5).reverse().map(productReadout),renderActivity,
+  renderCartonHistory({$,l,make,events:scans.slice(-5).map((event,i,list)=>({...productReadout(event),ordinal:scanTotal-list.length+i+1})),renderActivity,
    outbound,editable:!$('cartonScan').disabled,pendingCase,innerNumber,onCaseEdit:editCaseHistory});
   const planned=outbound?null:box===null?group.totals:group.boxes.get(box);
   page=renderCartonResults({$,l,make,rows,page,planned,box,productReadout,showLocations:locationMode()===true,locationFor});

@@ -37,7 +37,6 @@
  .inspection-workbench :is(.activity-sheet td:not(.sheet-status),#results td){padding:8px 9px!important;border-bottom:1px solid var(--tui-rule)!important}
  .inspection-workbench #results tbody tr:nth-child(even){background:transparent!important}
  .inspection-workbench #scanActivity .sheet-row:last-child>td:not(.sheet-status){background:var(--tui-selected)!important}
- .inspection-workbench #scanActivity .sheet-row:last-child>td:first-child{box-shadow:inset 3px 0 0 var(--tui-focus)!important}
  .inspection-workbench :is(.sheet-code,#results tbody td.comparison-code){color:var(--tui-code)}
  .inspection-workbench :is(.activity-sheet tbody tr,#results tbody tr):hover>td:not(.sheet-status){background:var(--tui-selected)!important;box-shadow:none}
  .inspection-workbench :is(.sheet-status,.status-cell){border-radius:0!important}
@@ -130,7 +129,6 @@
  #scanActivitySection .compact-activity .compact-col-4{width:13%;text-align:left}
  #scanActivitySection .compact-activity tbody tr>td{background:transparent!important;vertical-align:top;border-bottom:1px solid var(--tui-rule)!important;padding:8px 9px!important;box-shadow:none!important}
  #scanActivitySection .compact-activity tbody tr:hover>td{background:var(--tui-selected)!important}
- #scanActivitySection .compact-activity tbody tr:last-child>td:first-child{box-shadow:inset 2px 0 0 var(--tui-focus)!important}
  #scanActivitySection .activity-code-pair{font-size:12px}
  #scanActivitySection .activity-code-pair span{display:block;overflow-wrap:anywhere;line-height:1.5}
  #scanActivitySection .activity-code-pair .secondary-code,#scanActivitySection .compact-activity .sheet-time small{font-size:11px;color:var(--tui-dim)}

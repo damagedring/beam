@@ -28,12 +28,12 @@ export function scanHistoryPage(events,start,end){
  return events.map(decorate).sort(cmp).slice(start,end).map(x=>x.event);
 }
 
-export function recentScanEvents(events){
+export function recentScanEvents(events,limit=5){
  const top=[];
  for(let index=0;index<events.length;index++){
   const item=decorate(events[index],index);
-  if(!Number.isFinite(item.time))return scanHistoryPage(events,-5);
-  if(top.length===5){
+  if(!Number.isFinite(item.time))return scanHistoryPage(events,-limit);
+  if(top.length===limit){
    if(cmp(item,top[0])<=0)continue;
    top.shift();
   }

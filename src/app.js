@@ -291,7 +291,7 @@ const {latestSheetEvent,scanActivityRows,sheetEvents,syncSheetView,undoSheetEven
 });
 const activity=attachReturnsActivityPanel({element:$,getState:()=>state,getLanguage:()=>language,tr,esc,beamIcon,units:Engine.units,
  scanActivityRows,sheetEvents,latestSheetEvent,undoSheetEvent,receiptDisplay,
- comparison:()=>reconcileView(state.data,state.receipt,state.scans),openUtilityDialog,
+ comparison:()=>reconcileView(state.data,state.receipt,state.scans),openUtilityDialog,onSequencePreview:drawLastScanned,
 });
 var browserRecovery;
 let workbenchReady=false;
