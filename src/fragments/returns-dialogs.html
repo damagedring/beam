@@ -63,8 +63,14 @@
 <h2 id="confirmDifferenceTitle">수량 또는 SKU 차이를 확인하고 검수를 완료할까요?</h2>
 </div>
 <div class="confirm-difference-actions">
-<button id="confirmDifferenceClose" type="button" autofocus>Cancel</button>
+<button id="confirmInspectionShare" type="button" aria-controls="confirmInspectionPrintMenu" aria-expanded="false" aria-label="공유" data-ko-label="공유" data-en-label="Share">
+<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-share"/></svg>
+</button>
+<button id="confirmDifferenceClose" type="button" autofocus>취소</button>
 <button id="confirmDifferenceAccept" type="button">검수 완료</button>
+</div>
+<div id="confirmInspectionPrintMenu" hidden>
+<button id="confirmInspectionPrint" type="button" data-ko="PDF 저장 / 출력" data-en="Save PDF / Print">PDF 저장 / 출력</button>
 </div>
 </dialog>
 <dialog id="reportDialog" aria-labelledby="reportDialogTitle">

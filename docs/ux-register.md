@@ -160,3 +160,5 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 ### Return ASN search receipt status
 
 **UX-50a.** Return ASN search excludes ASNs only when every line in the loaded Return ASN reference has an explicit warehouse receipt-posted status. Blank, partial, and unrecognized statuses remain in results. The “Include received” checkbox reveals them without changing inspection or recovery records. Changing the Returns channel restores the default. A shipment that only matches hidden ASNs explains how to include them.
+
+**Returns finish confirmation.** Matched and discrepant ASN completion require an explicit in-app decision; scanner Enter cannot accept it. Sharing a PDF opens the existing print flow without completing or changing the active ASN.

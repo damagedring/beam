@@ -131,6 +131,7 @@ test('an invited worker explicitly activates scope and sends only a summary from
  await returnsInspection(page,{singleOrder:true});
  for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
  await page.locator('#confirmInspection').click();
+ await page.locator('#confirmDifferenceAccept').click();
  await expect.poll(()=>history.length).toBe(1);
  expect(history[0]).toEqual({
   scopeId:'scope-a',actorId:'synthetic-worker',eventId:expect.stringMatching(/^[a-f0-9-]{36}$/),
@@ -185,6 +186,7 @@ test('expired organization login does not switch an active inspection to persona
  await dialog.getByRole('button',{name:'닫기'}).click();
  for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
  await page.locator('#confirmInspection').click();
+ await page.locator('#confirmDifferenceAccept').click();
  await expect(page.locator('#confirmInspection')).toBeHidden();
  await expect(page.locator('body')).toHaveAttribute('data-beam-work-mode','organization');
  await expect(page.locator('#beamOrganizationBadge')).toContainText('완료 기록은 이 기기에 남아 있어요.');

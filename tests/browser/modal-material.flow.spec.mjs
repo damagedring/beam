@@ -88,9 +88,10 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits
   const material=await page.locator('#fileMenuPanel').evaluate(el=>getComputedStyle(el).backgroundImage);
   expect(material).toMatch(/^linear-gradient/);
   await page.locator('#settingsClose').click();
-  await expect(consolePane).toHaveCSS('background-image',material);
+  const flatReturns=returns&&theme==='dark';
+  await expect(consolePane).toHaveCSS('background-image',flatReturns?'none':material);
   const glass=ledger.locator(':scope > .inspection-glass-ledger').first();
-  await expect(ledger).toHaveCSS('background-image',theme==='light'?/radial-gradient.*rgb\(237, 237, 237\)/:/radial-gradient.*rgb\(36, 36, 36\)/);
+  await expect(ledger).toHaveCSS('background-image',flatReturns?'none':theme==='light'?/radial-gradient.*rgb\(237, 237, 237\)/:/radial-gradient.*rgb\(36, 36, 36\)/);
   const glassTone=await glass.evaluate(el=>{
    const canvas=el.ownerDocument.createElement('canvas');
    canvas.width=canvas.height=1;

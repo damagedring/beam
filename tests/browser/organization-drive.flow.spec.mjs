@@ -136,6 +136,7 @@ test('organization link connects in the same tab, pins profiles, publishes all w
   await expect(visibleProfile(a.page)).toHaveText('Warehouse Mapping 2');
   await expect(a.page.locator('#barcode')).toBeEnabled();
   await a.page.locator('#confirmInspection').click();
+  await a.page.locator('#confirmDifferenceAccept').click();
   await expect(a.page.locator('#confirmInspection')).toBeHidden();
   await showReference(a.page);
   await expect(status(a.page)).toContainText('공유 드라이브 기록을 확인할 수 없어');

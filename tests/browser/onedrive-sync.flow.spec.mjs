@@ -73,6 +73,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  await page.locator('#dataClose').click();
  for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
  await page.locator('#confirmInspection').click();
+ await page.locator('#confirmDifferenceAccept').click();
  await expect.poll(()=>puts.length).toBe(1);
  expect(history.inspections[0].log).toMatchObject({workflow:'return',order:'TEST-1',outcome:'matched'});
  expect(JSON.stringify(history)).not.toContain('Fictional store');

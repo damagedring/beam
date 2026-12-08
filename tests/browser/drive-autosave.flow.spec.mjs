@@ -92,6 +92,7 @@ for(const shared of [false,true])test('inspection sync retains pending work and 
  const finishReturns=async()=>{
   for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
   await page.locator('#confirmInspection').click();
+  await page.locator('#confirmDifferenceAccept').click();
  };
  await page.goto(app);
  await returnsInspection(page,{singleOrder:true});

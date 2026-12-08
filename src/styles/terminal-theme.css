@@ -175,7 +175,11 @@
  #orderWorkspace .order-sheet-select .order-key{overflow-wrap:anywhere;min-width:0}
  #confirmHint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  #confirmDifferenceDialog>p{font-size:13px;line-height:1.6;color:var(--muted)}
- #confirmDifferenceDialog .confirm-difference-actions{display:flex;justify-content:flex-end;margin-top:16px}
+ #confirmDifferenceDialog::backdrop{--beam-modal-scene-blur:blur(18px)}
+ #confirmDifferenceDialog .confirm-difference-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:16px}
+ #confirmInspectionShare{inline-size:44px;block-size:44px;display:grid;place-items:center;padding:0;margin-inline-end:auto;border-radius:50%}
+ #confirmInspectionShare .beam-ui-icon{inline-size:17px;block-size:17px}
+ #confirmInspectionPrintMenu:not([hidden]){display:flex;margin-block-start:8px}
  @media(max-width:760px){
   #workTopbar{flex-wrap:wrap;padding:6px 8px;gap:5px}
   #workTopbar .work-deck{flex:1 1 100%}

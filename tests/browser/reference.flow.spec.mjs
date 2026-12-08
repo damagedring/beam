@@ -387,7 +387,7 @@ test('UX-05 B2B uses store names and B2C uses customer names and preserves track
   await query.fill('Juniper Supply');
   await expect(page.getByRole('button', { name: /Juniper Supply · 주문 1/ })).toBeVisible();
   await page.getByRole('button', { name: 'B2C', exact: true }).click();
-  await expect(query).toHaveAccessibleName('고객명 / 반송장번호 / 외부 주문 ID');
+  await expect(query).toHaveAccessibleName('고객명 / 전화번호 / 반송장번호 / 원송장번호 / 원주문번호 / 외부 주문 ID');
   await expect(query).toBeFocused();
   await expect(page.locator('#beamEmptyTitle')).toHaveText('일치하는 반품 주문이 없어요');
   await query.fill('Mina Example');

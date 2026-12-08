@@ -534,19 +534,42 @@ $('theme').onclick=()=>applyTheme(theme==='dark'?'light':'dark');applyTheme(them
 
 function switchLanguage(nextLanguage){const asnDraft=$('receipt').value;closeStoreList();language=nextLanguage==='en'?'en':'ko';try{localStorage.setItem('returns-app-language',language);}catch{}localizeStatic();refreshUI();draw();if(asnDraft!==receiptDisplay(state.receipt)){$('receipt').value=asnDraft;renderReceiptList();}applyTheme(theme);updateLanguageToggle();MappingUI.refresh();browserRecovery?.refresh();cartonWorkspace.refresh();}$('language').onclick=()=>switchLanguage(language==='ko'?'en':'ko');$('language').onchange=()=>switchLanguage($('language').value);function updateLanguageToggle(){$('beamLanguageLabel').textContent=language==='ko'?'한국어':'English';const label=language==='ko'?'현재 한국어 · 영어로 변경':'Currently English · Switch to Korean';$('language').setAttribute('aria-label',label);$('language').setAttribute('title',label);$('language').value=language;}localizeStatic();draw();updateLanguageToggle();
 
-function openDifferenceConfirm(){
- const content=$('confirmDifferenceDialog'),result=inspectionReportState();
- if(result.blocked||result.mode!=='report')return false;
- content.dataset.scope=JSON.stringify([state.currentBatch,state.receipt,confirmationSignature(state.receipt)]);
- $('confirmDifferenceTitle').textContent=language==='en'?'The quantities or SKUs differ from the order. Finish the inspection after reviewing the differences?':'수량 또는 SKU 차이를 확인하고 검수를 완료할까요?';
- $('confirmDifferenceAccept').textContent=language==='en'?'Finish inspection':'검수 완료';
- openUtilityDialog('confirmDifferenceDialog','confirmInspection','confirmDifferenceClose');return true;
+function completionDialogScope(mode){
+ return JSON.stringify([mode,state.currentBatch,state.receipt,confirmationSignature(state.receipt)]);
+}
+function openInspectionConfirm(mode){
+ const dialog=$('confirmDifferenceDialog');
+ dialog.dataset.scope=completionDialogScope(mode);
+ $('confirmDifferenceTitle').textContent=mode==='matched'?beamL('검수를 완료할까요?','Finish this inspection?'):
+  beamL('수량 또는 SKU 차이를 확인하고 검수를 완료할까요?','The quantities or SKUs differ from the order. Finish the inspection after reviewing the differences?');
+ $('confirmDifferenceAccept').textContent=beamL('검수 완료','Finish inspection');
+ $('confirmDifferenceClose').textContent=beamL('취소','Cancel');
+ $('confirmInspectionPrintMenu').hidden=true;
+ $('confirmInspectionShare').setAttribute('aria-expanded','false');
+ openUtilityDialog('confirmDifferenceDialog','confirmInspection','confirmDifferenceClose');
+}
+function currentInspectionDialog(){
+ const dialog=$('confirmDifferenceDialog'),result=completionState();
+ if(dialog.open&&!result.blocked&&dialog.dataset.scope===completionDialogScope(result.mode))return result;
+ if(dialog.open)dialog.close();
+ notice(beamL('검수 내용이 바뀌었어요. 다시 확인해 주세요.','The inspection changed. Review it before finishing.'),'warning');
+ return null;
 }
 $('confirmDifferenceAccept').onclick=()=>{
- const dialog=$('confirmDifferenceDialog');
  if(!confirmationFingerprintGuard())return;
- if(dialog.dataset.scope!==JSON.stringify([state.currentBatch,state.receipt,confirmationSignature(state.receipt)])){dialog.close();notice(language==='en'?'The inspection changed. Review it before finishing.':'검수 내용이 바뀌었어요. 다시 확인해 주세요.','warning');return;}
- dialog.close();completeLocalInspection('difference');
+ const result=currentInspectionDialog();if(!result)return;
+ $('confirmDifferenceDialog').close();
+ if(result.mode==='matched')confirmMatchedInspection();else completeLocalInspection('difference');
+};
+$('confirmInspectionShare').onclick=()=>{
+ if(!currentInspectionDialog())return;
+ const menu=$('confirmInspectionPrintMenu');
+ menu.hidden=!menu.hidden;
+ $('confirmInspectionShare').setAttribute('aria-expanded',String(!menu.hidden));
+ if(!menu.hidden)$('confirmInspectionPrint').focus();
+};
+$('confirmInspectionPrint').onclick=()=>{
+ if(currentInspectionDialog())printing.printReturnsComparison();
 };
 function fingerprintReadinessMessage(status){return language==='en'?(status==='error'?'Reference verification is unavailable. Inspection completion remains unavailable; inspection records are retained.':'Preparing reference verification. Inspection records are retained.'):(status==='error'?'기준 데이터 확인을 준비하지 못했습니다. 검수 기록은 유지됩니다. 지금은 검수를 완료할 수 없습니다.':'기준 데이터 확인을 준비하고 있습니다. 검수 기록은 유지합니다.');}
 function confirmationFingerprintGuard(){const reference=referenceFingerprintState();if(reference.status==='ready')return true;notice(fingerprintReadinessMessage(reference.status),'warning');return false;}
@@ -568,7 +591,7 @@ function refreshReportDialog(){
 }
 $('confirmInspection').onclick=()=>{
  const result=completionState();if(result.blocked){notice(result.message,'warning');return;}if(!confirmationFingerprintGuard())return;
- if(result.mode==='matched')confirmMatchedInspection();else openDifferenceConfirm();
+ openInspectionConfirm(result.mode);
 };
 $('orderMixReview').onclick=()=>{const first=allocationReviewEntries().find(e=>(e.receipt||e.holdOrigin)===state.receipt);if(first&&!state.receiptLocked)openAllocation(first.id,$('orderMixReview'));};
 $('copyConfirmation').onclick=async()=>{const result=refreshReportDialog();if(result.blocked){$('copyConfirmation').disabled=true;return;}try{if(!globalThis.navigator?.clipboard?.writeText)throw Error('clipboard unavailable');await navigator.clipboard.writeText(result.message);notice('안내문을 복사했습니다.');}catch{$('confirmationText').focus();$('confirmationText').select?.();notice('안내문을 선택했습니다. Ctrl+C 또는 복사 메뉴를 사용하세요.');}};
@@ -578,7 +601,7 @@ function openUtilityDialog(id,launcher,focusId){const d=$(id);d.returnFocus=laun
 for(const [id,launcher,close,focusId]of [['dataDialog','dataLauncher','dataClose','openWorkbook'],['helpDialog','helpLauncher','helpClose','helpClose'],['activityDialog','activityExpand','activityClose','activityClose'],['reportDialog',null,'reportClose','confirmationText'],['confirmDifferenceDialog',null,'confirmDifferenceClose','confirmDifferenceClose'],['allocationDialog',null,'allocationClose','allocationClose'],['newWorkDialog',null,'newWorkClose','newWorkClose'],['clearCompletionsDialog','clearCompletionsLauncher','clearCompletionsCancel','clearCompletionsCancel']]){const d=$(id);if(launcher)$(launcher).onclick=()=>openUtilityDialog(id,launcher,focusId);$(close).onclick=()=>d.close();d.onclose=()=>{
  if(id==='dataDialog'&&skipWorkbookDataDialogFocusRestore){skipWorkbookDataDialogFocusRestore=false;return;}
  if(id==='dataDialog'&&dataImportBusy)return;
- const target=$(d.returnFocus||launcher);if(target&&!target.hidden&&!target.disabled)target.focus();else if(id==='confirmDifferenceDialog')focusBeamInput('barcode','receiptBarcode');};d.oncancel=e=>{e.preventDefault();d.close();};d.onkeydown=e=>{if(e.key!=='Tab')return;const nodes=Array.from(d.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,a[href],[tabindex="0"]')).filter(n=>n.getClientRects().length);if(!nodes.length){e.preventDefault();return;}const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}};}
+ const target=$(d.returnFocus||launcher);if(target&&!target.hidden&&!target.disabled)target.focus();else if(id==='confirmDifferenceDialog')focusBeamInput('barcode','receiptBarcode');};d.oncancel=e=>{e.preventDefault();d.close();};d.onkeydown=e=>{if(id==='confirmDifferenceDialog'&&e.key==='Enter'){e.preventDefault();return;}if(e.key!=='Tab')return;const nodes=Array.from(d.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,a[href],[tabindex="0"]')).filter(n=>n.getClientRects().length);if(!nodes.length){e.preventDefault();return;}const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}};}
 
 function updateConfirmButton(){
  const result=completionState(),button=$('confirmInspection'),report=$('directReport'),mix=$('orderMixReview'),record=inspectionCompletion();
@@ -590,7 +613,7 @@ function updateConfirmButton(){
  button.textContent=language==='en'?'Finish inspection':'검수 완료';button.setAttribute('data-mode',result.mode);
  const hint=result.blocked?result.message:reference.status!=='ready'?fingerprintReadinessMessage(reference.status):result.mode==='report'?(language==='en'?'Complete inspection with discrepancies retained':'차이 기록을 남기고 검수 완료'):(language==='en'?'Finish matched inspection':'수량 일치 검수 완료');
  $('confirmHint').textContent=hint;button.title=hint;
- if(result.mode==='report'){button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','confirmDifferenceDialog');}else{button.removeAttribute('aria-haspopup');button.removeAttribute('aria-controls');}
+ button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','confirmDifferenceDialog');
  mix.hidden=!allocationReviewEntries().some(e=>(e.receipt||e.holdOrigin)===state.receipt);
  mix.disabled=!!state.receiptLocked;mix.textContent=language==='en'?'Assign':'배정 검토';
  if($('reportDialog').open)refreshReportDialog();
