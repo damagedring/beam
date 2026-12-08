@@ -17,9 +17,9 @@
   #activityHistory tr:has(>[data-cell-state=excess]){
    --ledger-row-signal:var(--return-overage-bg);--ledger-row-ink:var(--return-overage-ink);
   }
-  .inspection-ledger-deck .inspection-recent-ledger tr[data-store-unregistered],
+  .inspection-ledger-deck .inspection-recent-ledger tr[data-store-unregistered=catalog],
   #activityHistory tr[data-store-unregistered]{
-   --ledger-row-signal:var(--inspection-unknown-fill,var(--return-variance-bg));--ledger-row-ink:var(--inspection-unknown-ink,var(--return-variance-ink));--ledger-warning-symbol-fill:transparent;
+   --ledger-row-signal:var(--return-variance-bg);--ledger-row-ink:var(--return-variance-ink);--ledger-warning-symbol-fill:transparent;
   }
   .inspection-ledger-deck .inspection-recent-ledger tr[data-mix-candidate]:has(>[data-cell-state=excess]){
    --ledger-row-signal:var(--lemon-alert);--ledger-row-ink:var(--alert-ink);

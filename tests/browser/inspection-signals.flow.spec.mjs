@@ -31,7 +31,9 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   await expect(status).toHaveCSS('background-color',high);
   const band=page.locator('#lastScannedProgressGroup');
   const coral=await band.evaluate(el=>getComputedStyle(el).backgroundColor);
-  await expect(page.locator('#rows [data-results-delta=over] .results-delta')).toHaveCSS('background-color',coral);
+  const delta=page.locator('#rows [data-results-delta=over] td').nth(4);
+  await expect(delta).toHaveCSS('background-color',coral);
+  await expect(delta.locator('.results-delta')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   expect(coral).not.toBe(high);
   await page.screenshot({path:info.outputPath('returns-mix-recent-desktop.png')});
   await page.locator('#theme').click();

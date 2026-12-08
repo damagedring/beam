@@ -318,8 +318,12 @@
  .inspection-results-card .comparison-ledger tr[data-results-delta=over]>td:nth-child(5){
   --result-cell-fill:var(--excess-bg);color:var(--excess-ink);
  }
- .inspection-results-card .comparison-ledger [data-results-delta] .results-delta{
+ .inspection-results-card .comparison-ledger [data-results-delta=over] .results-delta,
+ .inspection-results-card .comparison-ledger [data-results-delta=short] .results-delta{
   padding:0;background:none;color:inherit
+ }
+ #beamTerminal .inspection-results-card .comparison-ledger tr[data-results-delta=over]>td:nth-child(5){
+  --result-cell-fill:var(--return-overage-bg);color:var(--return-overage-ink);
  }
  @media(min-width:1201px){
   html[data-theme] .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{
@@ -352,6 +356,7 @@
 }
 
 @media screen and (min-width:1201px) and (max-height:800px){
+ html[data-theme] #cartonWorkspace[data-mode=inventory] #cartonInspection .inspection-recent-panel{padding-block-start:4px}
  html[data-theme] #beamTerminal #scanActivitySection .inspection-recent-ledger .product-name-inline{font-size:13px}
  html[data-theme] #beamTerminal #scanActivitySection .inspection-recent-ledger{--ledger-cell-padding:4px}
  .inspection-results-workspace .inspection-scan-sequence>span{aspect-ratio:auto;min-block-size:30px}

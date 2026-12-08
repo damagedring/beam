@@ -84,6 +84,12 @@
  }
 }
 
+@media screen and (min-width:1024px){
+ html[data-theme] #cartonWorkspace[data-mode=inventory] #cartonLastItem.scan-folder{
+  inline-size:min(100%,clamp(350px,27vw,390px))
+ }
+}
+
 @media screen and (min-width:1061px) and (max-height:800px){
  #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-overview{padding-block:8px}
  html[data-theme] .inspection-console .scan-folder :is(#lastScannedProgress,#cartonLastQuantity,#physicalLastQuantity){font:750 28px/1.08 var(--font-ui)}

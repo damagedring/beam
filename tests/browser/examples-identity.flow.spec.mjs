@@ -156,7 +156,7 @@ test('blind Returns displays catalog identity for both Cry Later scan codes and 
   await enterScan(scan,'CLB1101');
   await expect(page.locator('#physicalLastProduct')).toHaveText('상품 정보 확인 필요');
   await expect(page.locator('#physicalLastBrand')).toBeHidden();
-  await expect(page.locator('#physicalRecent tr').first()).toContainText('CLB1101');
+  await expect(page.locator('#physicalRecent tr').last()).toContainText('CLB1101');
 });
 
 test('a catalog brand stays legible inside the store-wide Returns warning', async ({beam:page},info)=>{

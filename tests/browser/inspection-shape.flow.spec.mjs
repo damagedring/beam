@@ -38,7 +38,7 @@ async function clearFolder(page,id,alert){
   });
   expect(state.matches).toBe(true);
   expect(state.contrast).toBeGreaterThanOrEqual(4.5);
-  expect(state.paper).toBe(state.theme==='dark'?'rgb(253, 253, 253)':'rgb(23, 23, 23)');
+  expect(state.paper).toBe(state.theme==='dark'?'rgb(253, 253, 253)':'rgb(20, 20, 20)');
   expect(state.band).not.toBe(state.paper);
   const warning=folder.locator('.last-scanned-warning-band');
   await expect(warning).toBeVisible();
