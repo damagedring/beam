@@ -1,4 +1,5 @@
 export const translations = {
+  "엑셀 스캔 기록 붙여넣기": "Paste Excel scans",
   "클릭해서 펼치기 · F2를 누르는 동안 미리보기": "Click to expand · Hold F2 to preview",
   "예정 수량 보기": "View expected quantities",
   "입력칸 밖에서 Tab을 길게 누르면 잠깐 표시": "Hold Tab outside input controls for a temporary preview",

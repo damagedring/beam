@@ -200,3 +200,14 @@
  #cartonWorkspace[data-mode=inventory][data-stage=inspection] #cartonInspection .carton-overview{padding-block-end:0}
  html[data-theme] #cartonWorkspace[data-mode=inventory] #cartonInspection .carton-coverage:not([hidden]){margin-block-start:0}
 }
+
+@media screen{
+ #inventoryScanPasteDialog{width:min(460px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
+ #inventoryScanPasteDialog h2{font-size:20px;margin-block-end:12px}
+ #inventoryScanPasteDialog p{margin:0 0 10px;font-size:14px;line-height:1.5;word-break:keep-all}
+ #inventoryScanPasteScope{font-weight:700;overflow-wrap:anywhere}
+ #inventoryScanPasteDialog label{display:block;margin-bottom:6px;font-size:14px;font-weight:650}
+ #inventoryScanPasteInput{box-sizing:border-box;width:100%;font:inherit;font-size:16px;line-height:1.45;resize:vertical}
+ #inventoryScanPasteInput:focus-visible{outline:2px solid var(--beam-focus);outline-offset:2px}
+ #inventoryScanPasteDialog #inventoryScanPasteStatus{min-height:1.5em;margin-top:6px;font-weight:650}
+}

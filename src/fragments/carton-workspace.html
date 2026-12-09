@@ -107,6 +107,10 @@
   <nav id="cartonPager" class="carton-pages" aria-label="Result pages" hidden><button id="cartonPrev" type="button" data-ko="이전" data-en="Previous">이전</button><span id="cartonPage"></span><button id="cartonNext" type="button" data-ko="다음" data-en="Next">다음</button></nav>
   </details>
   <footer class="inspection-results-actions"><div class="inspection-results-progress" role="status" aria-atomic="true"><strong id="cartonResultsCount"></strong></div><div class="carton-sheet-tools">
+    <button id="cartonPasteScans" type="button" class="inspection-results-icon" hidden
+     aria-haspopup="dialog" aria-controls="inventoryScanPasteDialog" aria-label="엑셀 스캔 기록 붙여넣기" title="엑셀 스캔 기록 붙여넣기">
+     <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-paste"/></svg>
+    </button>
     <button id="cartonLabelTrigger" class="inspection-results-icon" type="button" aria-haspopup="dialog" aria-controls="productLabelDialog" aria-label="미스캔 라벨" title="미스캔 라벨" data-ko-label="미스캔 라벨" data-en-label="Unscanned labels" data-ko-title="미스캔 라벨" data-en-title="Unscanned labels"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-barcode"/></svg></button>
     <button id="cartonFinish" type="button" data-ko="검수 완료" data-en="Finish inspection">검수 완료</button>
    <button id="cartonReport" type="button" class="inspection-results-icon" aria-label="검수결과 PDF" data-ko-label="검수결과 PDF" data-en-label="Inspection PDF" title="검수결과 PDF" data-ko-title="검수결과 PDF" data-en-title="Inspection PDF"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-share"/></svg></button></div></footer>
@@ -118,4 +122,18 @@
 <dialog id="cartonImportDialog" class="mapping-dialog" aria-labelledby="cartonImportTitle">
  <h2 id="cartonImportTitle"></h2><div id="cartonImportFields"></div><p id="cartonImportError" class="mapping-error" role="alert"></p>
  <footer class="mapping-actions"><button id="cartonImportCancel" type="button" data-ko="취소" data-en="Cancel">취소</button><button id="cartonImportApply" class="primary" type="button" data-ko="연결" data-en="Connect">연결</button></footer>
+</dialog>
+
+<dialog id="inventoryScanPasteDialog" data-beam-confirmation aria-labelledby="inventoryScanPasteTitle" aria-describedby="inventoryScanPasteGuide">
+ <h2 id="inventoryScanPasteTitle" data-ko="스캔 기록 붙여넣기" data-en="Paste scan history">스캔 기록 붙여넣기</h2>
+ <p id="inventoryScanPasteScope"></p>
+ <p id="inventoryScanPasteGuide" data-ko="엑셀에서 열 제목을 빼고 한 열만 복사하세요. 위에서부터 한 줄에 1개씩 기존 기록에 추가돼요." data-en="Copy one column from Excel, without its header. Scans are added in order, one item per line.">엑셀에서 열 제목을 빼고 한 열만 복사하세요. 위에서부터 한 줄에 1개씩 기존 기록에 추가돼요.</p>
+ <label for="inventoryScanPasteInput" data-ko="바코드 또는 SKU" data-en="Barcode or SKU">바코드 또는 SKU</label>
+ <textarea id="inventoryScanPasteInput" data-confirmation-editor rows="5" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="inventoryScanPasteStatus"></textarea>
+ <p id="inventoryScanPasteStatus" role="status" aria-atomic="true"></p>
+ <p data-ko="검수 완료를 눌러야 이 기록이 저장돼요." data-en="Finish the inspection to save these scans.">검수 완료를 눌러야 이 기록이 저장돼요.</p>
+ <div class="beam-recovery-dialog-actions">
+  <button id="inventoryScanPasteCancel" type="button" data-ko="취소" data-en="Cancel">취소</button>
+  <button id="inventoryScanPasteApply" type="button" class="primary" data-ko="스캔 추가" data-en="Add scans" disabled>스캔 추가</button>
+ </div>
 </dialog>

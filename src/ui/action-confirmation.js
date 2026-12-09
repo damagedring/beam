@@ -13,6 +13,9 @@ export function bindConfirmationKeys(document) {
     const path = event.composedPath();
     const dialog = path.find(node => node.matches?.(guardedDialog + '[open]'));
     if (!dialog) return;
+    // An explicitly marked multiline editor has native text-entry behavior,
+    // while every sibling action in the same confirmation remains guarded.
+    if (path.some(node => node.matches?.('textarea[data-confirmation-editor]'))) return;
 
     // A keyboard wedge can send a literal Space or finish with Enter.
     // Neither unmodified key may activate the focused action.

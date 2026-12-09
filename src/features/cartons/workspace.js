@@ -10,11 +10,12 @@ import { createWorkbookSource } from '../../import/workbook.js';
 import { createCartonReferenceImporter } from './reference-import.js';
 import { applyOutboundDemand, readOutboundDemand } from './reference.js';
 import { createCartonCompletionController } from './completion-controller.js';
-import { savedInventoryMethod } from '../../platform/inspection-completion-record.js';
+import { maxCompletionEvents,savedInventoryMethod } from '../../platform/inspection-completion-record.js';
 import { attachProgressMarkers, coverageReadout, paintInspectionCapsule } from '../../components/inspection-progress/view.js';
 import { createScannerBurst, inspectScanShape,isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { inspectionCoverage } from '../../domain/reconcile.js';
 import { createCartonProductReadout, createCartonWork } from './model.js';
+import { appendInventoryScanRows, attachInventoryScanPaste } from './inventory-scan-paste.js';
 import { createOutboundDrafts, draftCarton, matchingDraftCarton } from './drafts.js';
 import { createOutboundReceipts } from './outbound-receipts.js';
 import { catalogCasePacks, codeKey, inventoryCandidates, matchCartonScan, cartonCaseOptions, cartonCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
@@ -129,6 +130,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   persistence.associate(kind,file,work.reference(kind));
  }
  function invalidateSelection(){
+  paste.close(false);
   pendingCase=null;
   selectionVersion++;
   persistence.invalidate();
@@ -170,6 +172,25 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    !['invalid','stale','legacy-interpretation'].includes(persistence.issue());
  }
  const warn=value=>{$('cartonFeedback').textContent=value;};
+ function canPasteInventory(s){
+  return s.mode==='inventory'&&stage==='inspection'&&matchesSelection(s)&&
+   s.clearGeneration===persistence.generation()&&!persistence.checking()&&!persistence.saving()&&
+   !persistence.issue()&&!persistence.detailEvicted(s)&&scopeAllowed()&&!locked();
+ }
+ const paste=attachInventoryScanPaste({$,l,clearScanner,
+  capture(){
+   const s=selection();
+   return canPasteInventory(s)?{...s,target:s.group.id+' · '+(s.box??l('Location 전체','Whole location'))}:null;
+  },
+  apply(s,rows){
+   if(!canPasteInventory(s))return {issue:'scope'};
+   if(rows.length+work.scanCount(s.mode,s.group,s.box)>maxCompletionEvents)return {issue:'capacity'};
+   return appendInventoryScanRows(rows,code=>work.scan(s.mode,s.group,s.box,code));
+  },
+  showResult(message,warning){
+   warn('');render();notice(message,warning?'warning':'info');
+  },
+ });
  function localize(){
   const inventory=mode==='inventory';
   $('cartonTitle').textContent=inventory?l('재고 검색','Inventory search'):l('출고','Outbound');
@@ -364,6 +385,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   $('cartonOrder').hidden=!group||!outbound;
   $('cartonOrderMeta').hidden=!outbound;
   panel.hidden=!ready;
+  paste.update(ready&&!outbound,ready&&!outbound&&canPasteInventory(selection()));
   updateInspectionContext(document,{view:'carton',key:ready?JSON.stringify([mode,group.id,box]):'',label:outbound?(group?.external||group?.id||''):l('Location 정보','Location details'),title:group?.id,outbound,rows:outbound?[]:[[l('검수 범위','Inspection scope'),box??l('Location 전체','Whole location')]]});
   drawOutboundShipment(document,ready&&outbound?group:null,box,l);
   if(!ready||!outbound){showOutboundOverage();refreshOutboundScopeInfo(document,'');}
