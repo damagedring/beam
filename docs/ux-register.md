@@ -207,7 +207,7 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 - Inspection spacing: shared panel and row units align text and controls across recent scans and Results. Last Scanned displays bare identifier values, with field names retained in tooltips. Unidentified/review rows use the warning tone across the whole row, including hover, separately from red excess.
 
 - The ASN inspection shell does not reserve room for an empty order-controls strip and has no outer drop shadow. The rounded ledger headers keep their existing contours with additional side clearance.
-- Last Scanned aligns the folder label, brand, product title and counts to one inset. The title and brand read as one group below the tab; the separate count band keeps its existing height and signal colors.
+- Last Scanned aligns the folder label, brand, product title and counts to one inset. ASN Returns centers the label vertically in a shallow tab and keeps the product title above its identifiers and quantity band at both widths. The title and brand read as one group below the tab; the separate count band keeps its existing height and signal colors.
 - Excess scan details appear over a blurred canvas, without intercepting the rest of the workspace or changing hover, keyboard, or tap activation.
 - Reference imports can run during blind Returns without leaving the active waybill. Existing counts, grade and pending input are retained; the new product catalog is used for display and subsequent scans.
 - Outbound and Inventory display a uniquely identified catalog item even when it is outside the selected carton or location. The item remains out of scope and does not increase planned or matched quantities.

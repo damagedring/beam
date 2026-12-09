@@ -1,20 +1,25 @@
 /* Last Scanned uses one folder silhouette, with a separate count band and identity. */
 @media screen and (forced-colors:none){
- .inspection-console{--scan-folder-shoulder:28px;--scan-folder-inset:clamp(16px,1.45vw,21px)}
+ .inspection-console{--scan-folder-shoulder:28px;--scan-folder-radius:13px;--scan-folder-inset:clamp(16px,1.45vw,21px)}
  html[data-theme] .inspection-console .scan-folder{
   --scan-folder-paper:var(--inspection-sequence-surface,rgb(23 23 23));--scan-folder-text:rgb(245 245 245);
   --scan-folder-meta:rgb(204 204 204);
   --scan-folder-band:var(--inspection-dock-surface,rgb(233 233 233));--scan-folder-band-ink:rgb(22 22 22);
   position:relative;isolation:isolate;min-inline-size:0;inline-size:min(100%,clamp(278px,27vw,390px));
-  box-sizing:border-box;padding:var(--scan-folder-shoulder) var(--scan-folder-inset) 0;margin-block-start:0;
-  border:0;border-radius:0 13px 13px 13px;background:none;
+  box-sizing:border-box;padding:var(--scan-folder-content-top,var(--scan-folder-shoulder)) var(--scan-folder-inset) 0;margin-block-start:0;
+  border:0;border-radius:0 var(--scan-folder-radius) var(--scan-folder-radius) var(--scan-folder-radius);background:none;
   color:var(--scan-folder-text);
+ }
+ /* ASN Returns keeps the same folder and identity hierarchy at both widths. */
+ html[data-theme] .inspection-console #lastScanned.scan-folder{
+  --scan-folder-shoulder:24px;--scan-folder-content-top:32px;
+  --scan-folder-inset:22px;--scan-folder-radius:17px;
  }
  html[data-theme=dark] .inspection-console .scan-folder{
   --scan-folder-paper:rgb(253 253 253);--scan-folder-text:rgb(17 17 17);--scan-folder-meta:rgb(105 105 105);
  }
  .inspection-console .scan-folder::before{
-  content:"";position:absolute;z-index:-1;inset:var(--scan-folder-shoulder) 0 0;border-radius:0 13px 13px 13px;background:var(--scan-folder-paper);
+  content:"";position:absolute;z-index:-1;inset:var(--scan-folder-shoulder) 0 0;border-radius:0 var(--scan-folder-radius) var(--scan-folder-radius) var(--scan-folder-radius);background:var(--scan-folder-paper);
  }
  .inspection-console .scan-folder::after{
   content:"";position:absolute;z-index:-1;inset:0 auto auto 0;block-size:32px;inline-size:185px;
@@ -23,11 +28,19 @@
   /* Round the transition at both ends of the diagonal shoulder, not the paper's outer corners. */
   clip-path:path("M0 13 Q0 0 13 0 H133 Q141 0 148 7 L165 23 Q170 28 179 28 H185 V32 H0 Z");
  }
+ .inspection-console #lastScanned.scan-folder::after{
+  block-size:28px;inline-size:187px;border-radius:var(--scan-folder-radius) 0 0 0;
+  clip-path:path("M0 17 Q0 0 17 0 H129 C142 0 148 2 156 8 L173 20 Q178 24 187 24 V28 H0 Z");
+ }
  html[data-theme] .inspection-console .scan-folder .last-scanned-heading{
   display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin:0;padding-block-start:12px;
  }
  html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive,#returnIntake) .scan-folder .last-scanned-label{
   position:absolute;inset:7px auto auto var(--scan-folder-inset);color:var(--scan-folder-meta);font:670 13px/1.25 var(--font-ui);
+ }
+ html[data-theme] #beamTerminal #lastScanned.scan-folder .last-scanned-label{
+  inset-block-start:0;block-size:var(--scan-folder-shoulder);display:flex;align-items:center;
+  font:690 15px/1.15 var(--font-ui);
  }
  html[data-theme] .inspection-console .scan-folder .scan-product-identity{color:inherit;min-width:0;overflow-wrap:anywhere;box-sizing:border-box;min-block-size:clamp(36px,3.6vw,49px);padding-block:5px 8px;align-content:start}
  html[data-theme] .inspection-console .scan-folder :is(#lastScannedName,#physicalLastProduct,#cartonLast,#returnIntakeProduct){
@@ -38,7 +51,7 @@
  html[data-theme] .inspection-console .scan-folder :is(.last-scanned-progress-group,.physical-last-quantity,.last-scanned-warning-band):not([hidden]){
   position:relative;display:flex;flex-wrap:wrap;align-items:baseline;align-content:center;gap:2px 8px;
   box-sizing:border-box;min-block-size:52px;width:auto;inline-size:auto;max-inline-size:none;margin:6px calc(-1 * var(--scan-folder-inset)) 0;padding:8px var(--scan-folder-inset);
-  border:0;border-radius:0 0 13px 13px;background:var(--scan-folder-band);color:var(--scan-folder-band-ink);
+  border:0;border-radius:0 0 var(--scan-folder-radius) var(--scan-folder-radius);background:var(--scan-folder-band);color:var(--scan-folder-band-ink);
  }
  html[data-theme] .inspection-console .scan-folder :is(#lastScannedProgress,#cartonLastQuantity,#physicalLastQuantity,#returnIntakeProgress){
   font:750 clamp(27px,3vw,34px)/1.08 var(--font-ui);font-variant-numeric:tabular-nums;color:inherit;
@@ -80,7 +93,11 @@
 
  @media(max-width:760px){
   html[data-theme] .inspection-console .scan-folder{margin-block-start:0}
-  .inspection-console .scan-folder .last-scanned-heading{padding-block-start:9px}
+  .inspection-console .scan-folder:where(:not(#lastScanned)) .last-scanned-heading{padding-block-start:9px}
+  html[data-theme] .inspection-console #lastScanned.scan-folder{inline-size:100%}
+  html[data-theme] .inspection-console #lastScanned .scan-product-identity{min-block-size:49px}
+  html[data-theme] .inspection-console #lastScanned #lastScannedName{font-size:clamp(23px,6.93vw,27px)}
+  html[data-theme] .inspection-console #lastScanned #lastScannedProgress{font-size:34px}
  }
 }
 
@@ -107,6 +124,9 @@
  .scan-folder[data-scan-empty]>.last-scanned-empty{
   display:grid;align-content:center;grid-column:1/-1;min-block-size:72px;
   margin:0;color:var(--scan-folder-meta,inherit);font:600 13px/1.35 var(--font-ui)
+ }
+ html[data-theme] .inspection-console #lastScanned[data-scan-empty]>.last-scanned-empty{
+  min-block-size:120px;font:580 15px/1.4 var(--font-ui);
  }
 }
 
