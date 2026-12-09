@@ -290,6 +290,11 @@ test('provider full keeps the finished record; queue full blocks a different Fin
   await enterScan(page.locator('#beamQuery'),'0011-2233-4455');
   for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
   await page.locator('#confirmInspection').click();
+  const confirmation=page.locator('#confirmDifferenceDialog');
+  await expect(confirmation).toBeVisible();
+  await expect(page.locator('#barcode')).toBeEnabled();
+  expect(fixture.rows(workerA)).toHaveLength(full.length);
+  await confirmation.locator('#confirmDifferenceAccept').click();
   await expect(page.locator('#barcode')).toBeDisabled();
   await showReference(page);
   await expect(status(page)).toContainText('이력 파일에 이 기록을 더 저장할 수 없어요');
