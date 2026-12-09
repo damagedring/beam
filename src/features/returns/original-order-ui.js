@@ -24,15 +24,26 @@ export function createOriginalOrderUI(PhoneOrderCore) {
   const linked=id&&links.get(id),partial=linked&&PhoneOrderCore.partialReturnLabel(linked.coverage,api.isEnglish());
   node.textContent=linked?l('원주문 ','Original order ')+linked.id+(partial?' · '+partial:''):l('원주문 찾기','Find original order');
  }
- function launchAt(id,receipt){
-  if(!api)return;
+ function ensureLink(receipt){
   if(receipt&&cache.returns&&cache.orders&&same(bound,context())&&!evaluated.has(receipt)){
    evaluated.add(receipt);
    if(!links.has(receipt)){
-    const order=PhoneOrderCore.automaticMatch(cache.returns,cache.orders,receipt,api.getRows(receipt));
-    if(order){link(receipt,order.id,order.reason);paintLaunchers();}
+    const result=PhoneOrderCore.automaticMatch(cache.returns,cache.orders,receipt,api.getRows(receipt));
+    if(result){link(receipt,result.id,result.reason);paintLaunchers();}
    }
   }
+ }
+ function intakeDetails(receipt){
+  if(!api||!same(bound,context()))return {};
+  // This readout uses the same verified order match as Returns. It does not change the inspection link.
+  const result=links.get(receipt)||PhoneOrderCore.automaticMatch(cache.returns,cache.orders,receipt,api.getRows(receipt));
+  const customer=PhoneOrderCore.displayDetails(cache.returns,receipt);
+  const original=result?.id?PhoneOrderCore.displayDetails(cache.orders,result.id):{};
+  return {phone:customer.phone,address:customer.address,orderId:result?.id,originalTracking:original.originalTracking};
+ }
+ function launchAt(id,receipt){
+  if(!api)return;
+  if(receipt)ensureLink(receipt);
   labelButton(document.getElementById(id),receipt);
  }
  function refreshLaunchers(){
@@ -137,5 +148,5 @@ export function createOriginalOrderUI(PhoneOrderCore) {
  function commitPrepared(prepared){clearLinks();const next=context();if(!same(bound,next))cache={returns:null,orders:null};bound=next;generation++;for(const [kind,value] of Object.entries(prepared))cache[kind]=value;api.result.replaceChildren();api.status.textContent='현재 세션 전용';sync();refreshLaunchers();}
  function count(kind){return cache[kind]?.count||0;}
  function rebindCategoryOnly(previous){if(!api||!bound||bound.data!==previous)return;const now=context();if(now.batch!==bound.batch)return;bound=now;generation++;lastContext='';if(!api.lookup.open)api.result.replaceChildren();}
- return {init,sync,clear,install,query,commitPrepared,count,rebindCategoryOnly,launchAt,originalReturnSearch};
+ return {init,sync,clear,install,query,commitPrepared,count,rebindCategoryOnly,launchAt,originalReturnSearch,intakeDetails};
 }

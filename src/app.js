@@ -697,7 +697,8 @@ $('workTabs').onclick=e=>{const b=e.target.closest?.('[data-work-tab]');if(b)swi
 syncSearchMode();
 /* Separate search state: nothing viewed or typed here is an inspection event. */
 const beam={mode:isB2C()?'b2c':'b2b',query:'',sku:'',picked:'',candidate:'',phase:'search',party:'',nodes:new Map(),motion:null,index:null,lookup:null,composing:false,skuComposing:false};
-const returnIntake=attachReturnIntake({store:createIntakeStore({workspaceId:defaultInspectionWorkspace}),document,isEnglish:()=>language==='en',scope:()=>({raw:state.data.raw,catalog:state.data.sku,profile:MappingUI.cartonProfile().id}),findWaybills:value=>trackingMatches(value,()=>true,true),lookupRows:rawRows,focus:focusBeamInput,refreshLookup:()=>beamRender(),allowed:id=>uiIndex().modeSets.b2c.has(id),isVisible:()=>!$('beamSearch').hidden});
+const returnIntake=attachReturnIntake({store:createIntakeStore({workspaceId:defaultInspectionWorkspace}),document,isEnglish:()=>language==='en',scope:()=>({raw:state.data.raw,catalog:state.data.sku,profile:MappingUI.cartonProfile().id}),findWaybills:value=>trackingMatches(value,()=>true,true),lookupRows:rawRows,customerFor:id=>uiIndex().orderSearch.get(id)?.names?.join(' / ')||rawRows(id)[0]?.seller,orderFacts:PhoneOrderUI.intakeDetails,
+ notifyComplete:(text,origin)=>noticeStrips.show(text,{tone:'complete',key:'return-intake-complete',origin}),focus:focusBeamInput,refreshLookup:()=>beamRender(),allowed:id=>uiIndex().modeSets.b2c.has(id),isVisible:()=>!$('beamSearch').hidden});
 const physicalReturns=attachPhysicalReturns({$,document,window,l:beamL,getState:()=>state,Engine,trackingMatches,
  openUtilityDialog,navigation,audio:scanAudio,drawPhysicalPickingLocation,workspaceId:defaultInspectionWorkspace,
  capturePublication(){
@@ -706,6 +707,8 @@ const physicalReturns=attachPhysicalReturns({$,document,window,l:beamL,getState:
    admitted?referenceFingerprintState():{});
  },
  publicationQueued:completionDelivery.physicalQueued});
+attachMobileCamera({field:$('returnIntakeScan'),l:beamL,unlockAudio:scanAudio.unlock,manageDock:false,
+ scope:()=>!dataImportBusy&&returnIntake.cameraScope(),submit:returnIntake.submitCamera});
 const returnAddDialog=$('returnAddDialog');
 $('physicalReturnsLaunch').onclick=()=>openUtilityDialog('returnAddDialog','physicalReturnsLaunch','returnAddTitle');
 $('physicalReturnsChoose').onclick=()=>{returnAddDialog.close();physicalReturns.open();};

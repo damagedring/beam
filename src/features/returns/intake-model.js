@@ -6,7 +6,7 @@ export const intakeWaybill = printable => trackingNumericCore(printable) || trac
 export function intakeItemType(value) {
   const type = String(value ?? '').trim().normalize('NFKC').toUpperCase();
   if (type === 'PRODUCT' || type === '상품') return 'product';
-  if (type === 'PACKAGING' || type === '포장재') return 'packaging';
+  if (type === 'PACKAGING' || type === '포장재' || type === 'AUXILIARY' || type === '부자재') return 'packaging';
   return '';
 }
 
@@ -28,6 +28,7 @@ export function makeIntakeCatalog(rows) {
 
 export function makeIntakePlan(receipt, waybill, rows, catalog) {
   const scannable = new Map(), packageCodes = new Set(), identity = new Map(), itemTypes = new Map();
+  const products = new Map(), aliases = new Map(), packageAliases = new Set();
   let expected = 0;
   for (const row of rows) {
     if (!Number.isSafeInteger(row.qty) || row.qty < 0) return { status: 'mapping' };
@@ -44,6 +45,7 @@ export function makeIntakePlan(receipt, waybill, rows, catalog) {
     if (item) itemTypes.set(item, type);
     if (type === 'packaging') {
       if (code) packageCodes.add(code);
+      if (item) packageAliases.add(item);
       continue;
     }
     if (!code || intakeWaybill(code) === waybill || !Number.isSafeInteger(expected += row.qty)) return { status: 'mapping' };
@@ -51,11 +53,13 @@ export function makeIntakePlan(receipt, waybill, rows, catalog) {
     if (previous && item && previous !== item) return { status: 'mapping' };
     if (item) identity.set(code, item);
     scannable.set(code, (scannable.get(code) || 0) + row.qty);
+    if (!products.has(code)) products.set(code, { code, sku: item || '', name: row.name || '', brand: row.brand || '' });
+    if (item) aliases.set(item, aliases.has(item) && aliases.get(item) !== code ? null : code);
   }
   if (!expected) return { status: 'empty' };
   for (const code of packageCodes) if (scannable.has(code)) return { status: 'mapping' };
   const signature = JSON.stringify([...scannable].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([code, count]) => [code, identity.get(code) || '', count]));
-  return { status: 'ready', receipt, waybill, scannable, packageCodes, expected, signature };
+  return { status: 'ready', receipt, waybill, scannable, packageCodes, expected, signature, products, aliases, packageAliases };
 }
 
 export function applyIntakeScan(previous, plan, code, when) {
@@ -73,4 +77,19 @@ export function applyIntakeScan(previous, plan, code, when) {
     startedAt: previous?.startedAt || when.at, at: when.at, timezone: when.timezone,
   };
   return { status: 'recorded', record, event: { code, at: when.at, timezone: when.timezone, sequence: recorded } };
+}
+
+// Keep canonical barcode event keys and signatures compatible with saved records.
+export function resolveIntakeScan(plan, value) {
+  if (plan.scannable.has(value) || plan.packageCodes.has(value)) return value;
+  return plan.aliases.get(value) || value;
+}
+
+export function isIntakePackaging(plan, value) {
+  return !plan.scannable.has(value) && (plan.packageCodes.has(value) || plan.packageAliases.has(value));
+}
+
+export function intakeRecordMatches(plan, record) {
+  return !!record && record.expected === plan.expected && record.signature === plan.signature &&
+    record.receipt === plan.receipt && record.waybill === plan.waybill;
 }

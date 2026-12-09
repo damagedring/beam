@@ -1,20 +1,22 @@
 /* Reserve space for the dock in flow; only the fixed dock tracks the keyboard inset. */
 @media screen {
- html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection],#physicalActive){
+ html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection],#physicalActive,#returnIntake){
   --scan-dock-height:56px;--scan-keyboard-inset:0px;--camera-align-space:0px;
   --scan-dock-reserve:calc(var(--scan-dock-height) + 16px + env(safe-area-inset-bottom));
  }
- html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection],#physicalActive)::after{
+ html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection],#physicalActive,#returnIntake)::after{
   content:"";display:block;height:calc(var(--scan-dock-reserve) + var(--camera-align-space,0px));
  }
  #physicalActive[data-complete=true]::after{height:0}
  html:has([data-scan-keyboard]:not([hidden])){overflow-anchor:none}
  .inspection-workbench :is(button,summary,a,[tabindex="0"],tbody tr){scroll-margin-block-end:var(--scan-dock-reserve)}
- html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#physicalActive .physical-dock-zone).inspection-scan-dock{
+ html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#physicalActive .physical-dock-zone,#returnIntakeForm).inspection-scan-dock{
   --inspection-action-radius:var(--beam-radius-pill);--scan-dock-gap:5px;position:fixed;z-index:30;inset:auto auto calc(7px + env(safe-area-inset-bottom) + var(--scan-keyboard-inset,0px)) 50%;transform:translateX(-50%);
   box-sizing:border-box;width:min(570px,calc(100% - 22px));max-width:none;margin:0;padding:var(--scan-dock-gap);gap:var(--scan-dock-gap);align-items:center;
   grid-template-columns:minmax(0,1fr) 54px var(--touch-target-size);border-radius:27px;background:var(--scan-dock-background,var(--console-blend));box-shadow:var(--scan-dock-shadow,0 4px 16px var(--console-cast));
  }
+ html[data-theme] body #returnIntakeForm.inspection-scan-dock{display:grid;grid-template-columns:minmax(0,1fr);}
+ #returnIntakeForm>label{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  html[data-theme] body #cartonInspection #cartonScanForm.inspection-scan-dock{grid-template-columns:minmax(0,1fr) auto auto}
  html[data-theme] body #cartonWorkspace[data-mode=outbound] #cartonScanForm.inspection-scan-dock{
   grid-template-columns:auto minmax(0,1fr) auto var(--touch-target-size)
@@ -40,12 +42,12 @@
   }
   #returnIntakeForm>label{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   #returnIntakeForm>.inspection-inline-scan{gap:var(--scan-dock-gap)}
-  #returnIntakeForm .inspection-inline-scan>input{font-size:16px}
+  #returnIntakeForm .inspection-inline-scan input{font-size:16px}
   @media(forced-colors:none){
-   html[data-theme] #returnIntakeForm .inspection-inline-scan>input{
+   html[data-theme] #returnIntakeForm .inspection-inline-scan input{
     background:var(--scan-well)!important;color:var(--scan-text)!important;caret-color:var(--scan-text);
    }
-   html[data-theme] #returnIntakeForm .inspection-inline-scan>input::placeholder{color:var(--scan-hint)}
+   html[data-theme] #returnIntakeForm .inspection-inline-scan input::placeholder{color:var(--scan-hint)}
   }
  }
  @media(max-width:760px){
@@ -96,14 +98,14 @@
 }}
 
 @media screen and (forced-colors:none){
- html[data-theme=light] :is(#beamTerminal,#cartonInspection,#physicalActive) .inspection-scan-dock{
+ html[data-theme=light] :is(#beamTerminal,#cartonInspection,#physicalActive,#returnIntake) .inspection-scan-dock{
   --scan-well:var(--inspection-dock-surface);
   --scan-text:var(--inspection-dock-ink);
   --scan-hint:var(--inspection-dock-hint);
   --scan-dock-background:transparent;--scan-dock-shadow:none;--console-go:var(--inspection-dock-surface);--console-go-ink:var(--inspection-dock-ink);
  }
  html[data-theme=light] #physicalActive #physicalScanForm{background:transparent;box-shadow:none}
- html[data-theme=light] :is(#beamTerminal,#cartonInspection,#physicalActive) .inspection-scan-dock :is(#scanbutton,#cartonAdd,#physicalScanSubmit):not(:disabled){
+ html[data-theme=light] :is(#beamTerminal,#cartonInspection,#physicalActive,#returnIntake) .inspection-scan-dock :is(#scanbutton,#cartonAdd,#physicalScanSubmit,#returnIntakeSubmit):not(:disabled){
   --satin-state:var(--inspection-dock-surface);--control-frost:var(--inspection-dock-surface);--frost-ink:var(--inspection-dock-ink);
  }
 }

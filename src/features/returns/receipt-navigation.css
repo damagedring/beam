@@ -121,3 +121,19 @@
   #beamSearch .beam-stage .beam-receipt{transition:none!important}
  }
 }
+
+/* Local intake completion is independent of WMS receipt status. */
+#beamSearch .beam-paper-party:has(.beam-intake-stamp:not([hidden])){
+ display:grid;grid-template-columns:minmax(0,1fr) max-content max-content;gap:6px;align-items:center
+}
+#beamSearch .beam-paper-party:has(.beam-intake-stamp:not([hidden]))>b:first-child{
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+#beamSearch .beam-intake-stamp:not([hidden]){
+ display:grid;place-items:center;gap:1px;align-self:center;transform:rotate(-2deg);
+ background:#eee;color:#252525;padding:3px 4px;border-radius:2px;box-shadow:inset 0 0 0 1px #707070;
+ white-space:nowrap;font:650 9px/1.1 var(--font-terminal)
+}
+#beamSearch .beam-intake-stamp time{display:flex;gap:3px;align-items:baseline;color:inherit;font-size:9px}
+#beamSearch .beam-intake-stamp strong{font-size:14px;font-weight:820;letter-spacing:.01em}
+#beamSearch .beam-intake-stamp small{font:inherit;color:inherit}

@@ -69,10 +69,19 @@ export function createOriginalOrderLookup(identifierValue){
   const parsed=normalizePhone(phone),dest=addressKey(address),tracking=clean(originalTracking),name=customerNameKey(customerName);
   if(parsed.status!=='missing'&&parsed.status!=='ok')throw Error(phoneError);
   if(clean(address).length>4096||tracking.length>160||name.length>4096)throw Error('조회 정보가 너무 깁니다.');
-  return parsed.key||dest||trackingKeys(tracking).length?{id,customerNameKey:name,phoneKey:parsed.key||'',address:dest,originalTracking:tracking}:name?{id,customerNameKey:name}:null;
+  const record=parsed.key||dest||trackingKeys(tracking).length?
+   {id,customerNameKey:name,phoneKey:parsed.key||'',address:dest,originalTracking:tracking}:name?{id,customerNameKey:name}:null;
+  if(record)contactDisplay.set(record,{phone:parsed.key?clean(phone):'',address:dest?clean(address):''});
+  return record;
  }
  const nameRole='customerName';
  const encoder=new TextEncoder();
+ const liveDetails=new WeakMap(),contactDisplay=new WeakMap();
+ function displayDetails(index,id){
+  const fields=liveDetails.get(index)?.get(id);
+  if(!fields)return {};
+  return Object.fromEntries(Object.entries(fields).map(([key,values])=>[key,values.size===1?values.values().next().value:'']));
+ }
  async function hash(role,value){
   const bytes=await crypto.subtle.digest('SHA-256',encoder.encode('beam-original-order-v1\0'+role+'\0'+value));
   return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
@@ -83,10 +92,16 @@ export function createOriginalOrderLookup(identifierValue){
  }
  async function build(kind,records,allowedIds){
   if(!fields[kind]||!Array.isArray(records)||records.length>200000)throw Error('조회 자료는 역할별 최대 200,000행입니다.');
-  const tokens=new Map(),byId=new Map(),byKey=new Map(),byName=new Map();let count=0;
+  const tokens=new Map(),byId=new Map(),byKey=new Map(),byName=new Map(),details=new Map();let count=0;
   const add=(map,key,row)=>{if(map.has(key))map.get(key).push(row);else map.set(key,[row]);};
   for(const r of records){
    if(!r?.id||r.id.length>4096||kind==='returns'&&allowedIds&&!allowedIds.has(r.id))throw Error('조회 자료의 주문 식별자를 확인하세요.');
+   let display=details.get(r.id);
+   if(!display){display={phone:new Set(),address:new Set(),originalTracking:new Set()};details.set(r.id,display);}
+   const contact=kind==='returns'?contactDisplay.get(r):null;
+   for(const [key,value] of Object.entries({phone:contact?.phone,address:contact?.address,originalTracking:r.originalTracking})){
+    if(value&&display[key].size<2)display[key].add(value);
+   }
    const identity=[...(r.customerNameKey?[[nameRole,r.customerNameKey]]:[]),...(r.phoneKey?[['phone',r.phoneKey]]:[]),...(r.address?[['address',r.address]]:[]),...trackingKeys(r.originalTracking).map(key=>['tracking',key])];
    const keys=[];
    for(const [role,value] of identity){
@@ -100,7 +115,7 @@ export function createOriginalOrderLookup(identifierValue){
    for(const [role,key]of keys)add(role===nameRole?byName:byKey,key,safe);
    if(++count%256===0)await new Promise(resolve=>setTimeout(resolve,0));
   }
-  return {byId,byKey,byName,count};
+  const index={byId,byKey,byName,count};liveDetails.set(index,details);return index;
  }
  async function find(returns,orders,receipt,products=[],manual={}){
   if(!orders?.byKey.size)return {status:'not-loaded',candidates:[]};
@@ -233,5 +248,5 @@ export function createOriginalOrderLookup(identifierValue){
   if(idMatched!==null)return {id:idMatched,reason:'phoneItems'};
   return null;
  }
- return {fields,normalizePhone,phoneSearchToken,excelPhone,validate,table,build,find,contactRecord,automaticMatch,itemCoverage,partialReturnLabel};
+ return {fields,normalizePhone,phoneSearchToken,excelPhone,validate,table,build,find,contactRecord,automaticMatch,itemCoverage,partialReturnLabel,displayDetails};
 }

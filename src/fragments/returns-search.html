@@ -26,17 +26,46 @@
 </div>
  <section id="returnIntake" class="inspection-console" tabindex="-1" aria-labelledby="returnIntakeTarget" hidden inert>
   <button id="returnLookupMode" class="return-intake-back" type="button" data-ko="반품 조회로 돌아가기" data-en="Back to return lookup">반품 조회로 돌아가기</button>
-  <div class="inspection-party-pair return-intake-identity"><h1 class="inspection-results-title" data-ko="반품 입고" data-en="Return intake">반품 입고</h1><p id="returnIntakeProgress" class="inspection-scope-capsule" role="status" hidden></p></div>
+  <h1 class="inspection-results-title" data-ko="반품 입고" data-en="Return intake">반품 입고</h1>
+  <p id="returnIntakeStep" class="return-intake-step"></p>
+  <div id="returnIntakeCurrent" hidden>
+    <div class="inspection-party-pair return-intake-identity">
+     <details id="returnIntakeCustomer" class="return-intake-customer">
+      <summary><strong id="returnIntakeCustomerName"></strong><span class="return-intake-info" aria-hidden="true">ⓘ</span></summary>
+      <dl id="returnIntakeCustomerFacts"></dl>
+     </details>
+     <span id="returnIntakeWaybill" class="inspection-scope-capsule"></span>
+    </div>
+   <div class="return-intake-readout">
+    <div id="returnIntakeLast" class="last-scanned scan-folder" aria-live="polite" aria-atomic="true">
+     <div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span></div>
+     <div id="returnIntakeProduct" class="scan-product-identity"></div>
+     <div class="last-scanned-progress-group"><span data-ko="입고 기록" data-en="Recorded intake">입고 기록</span>
+      <strong id="returnIntakeProgress" role="status"></strong>
+     </div>
+    </div>
+   </div>
+   <section class="inspection-results-card inspection-intake-results return-intake-receipt" aria-label="Results">
+    <details class="inspection-results-body" open>
+     <summary><span class="inspection-results-title" lang="en">Results</span><small data-ko="전체 입고 영수증" data-en="Intake receipt">전체 입고 영수증</small><strong id="returnIntakeTotal" class="inspection-results-units"></strong><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-chevron-down"/></svg></summary>
+     <div class="inspection-results-scroll comparison-ledger" tabindex="0" role="region" data-ko-label="전체 입고 영수증" data-en-label="Intake receipt" aria-label="전체 입고 영수증">
+      <table><thead><tr><th scope="col" data-ko="상품" data-en="Product">상품</th><th scope="col" class="num" data-ko="예정" data-en="Planned">예정</th><th scope="col" class="num" data-ko="기록" data-en="Recorded">기록</th><th scope="col" class="num" data-ko="남음" data-en="Remaining">남음</th></tr></thead><tbody id="returnIntakeRows"></tbody></table>
+      <button id="returnIntakeMore" type="button" hidden data-ko="상품 더 보기" data-en="Show more products">상품 더 보기</button>
+     </div>
+    </details>
+    <footer class="inspection-results-actions"><small data-ko="포장재·부자재 제외" data-en="Excludes packaging and supplies">포장재·부자재 제외</small></footer>
+   </section>
+  </div>
   <form id="returnIntakeForm" class="inspection-scan-dock">
    <label id="returnIntakeTarget" for="returnIntakeScan">반송장번호 스캔</label>
-   <div class="inspection-inline-scan">
+   <div class="inspection-inline-scan" id="returnIntakeFields">
     <input id="returnIntakeScan" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go" maxlength="4096" aria-describedby="returnIntakeProgress returnIntakeNotice">
-    <button type="submit" data-ko="기록" data-en="Record">기록</button>
+    <button id="returnIntakeSubmit" type="submit" data-ko="기록" data-en="Record">기록</button>
    </div>
   </form>
   <p id="returnIntakeNotice" role="status" aria-live="polite"></p>
   <button id="returnIntakeCancel" type="button" data-ko="이 반송장 나가기" data-en="Leave this waybill" hidden>이 반송장 나가기</button>
-  <section class="inspection-results-card inspection-intake-results" aria-label="Results">
+  <section id="returnIntakeHistorySurface" class="inspection-results-card inspection-intake-results" aria-label="Results">
   <details id="returnIntakeHistory" class="inspection-results-body">
    <summary><span class="inspection-results-title" lang="en">Results</span><small data-ko="입고 기록" data-en="Intake records">입고 기록</small><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
    <label class="beam-sr" for="returnIntakeFilter" data-ko="반송장 또는 ASN 검색" data-en="Search waybill or ASN">반송장 또는 ASN 검색</label>

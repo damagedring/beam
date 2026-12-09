@@ -19,6 +19,7 @@
   html[data-theme] .beam-notice-strip[data-scope=inspection][data-tone=overage]{
    --notice-surface:var(--excess-bg);--notice-ink:var(--excess-ink);
   }
+  html[data-theme] .beam-notice-strip[data-tone=complete]{--notice-surface:var(--complete-bg);--notice-ink:var(--complete-ink)}
   html[data-theme] .beam-notice-strip[data-tone=error]{--notice-surface:var(--inspection-notice-danger-fill);--notice-ink:white}
  }
 

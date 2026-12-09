@@ -1,25 +1,45 @@
 import { watchScanDock } from '../../platform/scan-dock.js';
 import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { updateInspectionContext } from '../../app/inspection-context.js';
-import { paintInspectionCapsule } from '../../components/inspection-progress/view.js';
-import { intakeWaybill, makeIntakeCatalog, makeIntakePlan } from './intake-model.js';
+import { createIntakeView } from './intake-view.js';
+import { createIntakeStamps } from './intake-stamps.js';
+import { intakeWaybill, makeIntakeCatalog, makeIntakePlan, resolveIntakeScan, isIntakePackaging, intakeRecordMatches } from './intake-model.js';
 
-export function attachReturnIntake({ store, document, isEnglish, scope, findWaybills, lookupRows, focus, refreshLookup, allowed, isVisible }) {
+export function attachReturnIntake({ store, document, isEnglish, scope, findWaybills, lookupRows, focus, refreshLookup, allowed, isVisible, customerFor, orderFacts, notifyComplete }) {
   const $ = id => document.getElementById(id);
   const lookup = $('returnLookupMode');
   const search = $('returnAsnLookup'), finder = $('beamFindFold'), panel = $('returnIntake'), form = $('returnIntakeForm'), field = $('returnIntakeScan');
-  const title = $('returnIntakeTarget'), notice = $('returnIntakeNotice'), progress = $('returnIntakeProgress'), cancel = $('returnIntakeCancel');
+  const title = $('returnIntakeTarget'), notice = $('returnIntakeNotice'), cancel = $('returnIntakeCancel');
   const history = $('returnIntakeHistory'), filter = $('returnIntakeFilter'), log = $('returnIntakeLog');
   const referenceTip = $('returnIntakeReference');
   const l = (ko, en) => isEnglish() ? en : ko;
   let enabled = false, active = null, busy = false, composing = false, dockLifetime;
-  let lastContext = null, loadedCatalog = null, catalog = null, records = [], loadVersion = 0, status = '';
+  let lastContext = null, loadedCatalog = null, catalog = null, records = [], loadVersion = 0, status = '', completed = 0;
   const current = () => enabled && isVisible();
   const matchesContext = context => {
     const latest = scope();
     return lastContext === context && latest.raw === context.raw && latest.catalog === context.catalog && latest.profile === context.profile;
   };
   const node = (tag, text) => { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; return el; };
+
+  const view = createIntakeView(document, l);
+  function planFor(receipt, context, checkUnique = true) {
+    if (!allowed(receipt)) return null;
+    if (loadedCatalog !== context.catalog) {
+      loadedCatalog = context.catalog;
+      catalog = makeIntakeCatalog(loadedCatalog);
+    }
+    const rows = lookupRows(receipt);
+    const label = rows.find(row => row.returnTracking)?.returnTracking;
+    const waybill = intakeWaybill(label);
+    if (!waybill) return null;
+    if (checkUnique) {
+      const matches = findWaybills(label);
+      if (matches.length !== 1 || matches[0] !== receipt) return null;
+    }
+    return { ...makeIntakePlan(receipt, waybill, rows, catalog), label };
+  }
+  const stamps = createIntakeStamps({ store, scope, planFor, current, document });
 
   function formatTime({ at, timezone }) {
     const date = new Date(at), locale = isEnglish() ? 'en-GB' : 'ko-KR';
@@ -30,14 +50,14 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
   function render() {
     const product = !!active;
     title.textContent = product ? l('상품 바코드 스캔', 'Scan product barcode') : l('반송장번호 스캔', 'Scan return waybill');
-    field.placeholder = product ? l('상품 바코드', 'Product barcode') : l('반송장번호', 'Return waybill');
+    field.placeholder = product ? l('상품 바코드 / SKU', 'Product barcode / SKU') : l('반송장번호', 'Return waybill');
     panel.setAttribute('aria-busy', String(busy));
+    $('returnIntakeHistorySurface').hidden = product;
+    if (product && history.open) history.open = false;
     cancel.hidden = !product;
     cancel.disabled = busy;
-    progress.hidden = !active;
-    progress.textContent = active ? (active.label || active.waybill) + ' · ' + active.recorded + ' / ' + active.expected + ' EA' : '';
+    view.render(active, status === 'done' || status === 'doneBusy', orderFacts);
     updateInspectionContext(document,{view:'search',key:active?.waybill||'intake',label:l('입고 기록','Intake log'),title:active?.label||active?.waybill||l('반품 입고','Return intake'),rows:active?[[l('ASN','ASN'),active.receipt],[l('입고 수량','Recorded quantity'),active.recorded+' / '+active.expected+' EA']]:[]});
-    paintInspectionCapsule(progress,{fill:active?.expected ? active.recorded/active.expected*100 : 0,percent:'—'},'progress');
     const messages = {
       changed: l('기준 데이터가 바뀌었어요. 반송장번호를 다시 스캔해 주세요.', 'Reference data changed. Scan the waybill again.'),
       revised: l('이전 입고 기록의 상품 또는 수량이 현재 기준과 달라요. ASN 조회에서 확인해 주세요.', 'The saved intake differs from the current products or quantities. Review the ASN.'),
@@ -59,6 +79,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
       doneBusy: l('입고 기록 완료 · 저장 중에 스캔한 다음 반송장은 다시 스캔해 주세요.', 'Intake complete. Rescan the next waybill if scanned during the save.'),
     };
     notice.textContent = messages[status] || '';
+    notice.classList.toggle('beam-sr', status === 'done');
     referenceTip.textContent = l('이 기기에 30일간 보관 · 기기 시간 기준', 'Kept on this device for 30 days · Device time');
     filter.placeholder = l('반송장 / ASN', 'Waybill / ASN');
   }
@@ -78,7 +99,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     if (!next) { updateInspectionContext(document,{view:'search',key:''}); return false; }
     const nextContext = scope();
     if (lastContext && (lastContext.raw !== nextContext.raw || lastContext.catalog !== nextContext.catalog || lastContext.profile !== nextContext.profile)) {
-      active = null; field.value = ''; status = 'changed'; records = []; loadVersion++; renderHistory();
+      active = null; field.value = ''; status = 'changed'; completed = 0; records = []; loadVersion++; renderHistory();
     }
     if (!lastContext || lastContext.raw !== nextContext.raw || lastContext.catalog !== nextContext.catalog || lastContext.profile !== nextContext.profile) lastContext = nextContext;
     render();
@@ -87,6 +108,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
 
   function select(on) {
     enabled = on;
+    if (!on) { if (!busy) active = null; field.value = ''; view.render(null, false, orderFacts); }
     update();
     if (on) {
       focus('returnIntakeScan', 'returnIntake');
@@ -102,29 +124,29 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
       if (ids.length !== 1) return ids.length ? 'mixed' : 'missing';
       const id = ids[0];
       if (!allowed(id)) return 'notB2c';
-      if (loadedCatalog !== modeContext.catalog) {
-        loadedCatalog = modeContext.catalog;
-        catalog = makeIntakeCatalog(loadedCatalog);
-      }
-      const rows = lookupRows(id);
-      const source = rows.find(row => row.returnTracking)?.returnTracking || waybill;
-      const plan = makeIntakePlan(id, intakeWaybill(source), rows, catalog);
-      if (plan.status !== 'ready') return plan.status;
+      const plan = planFor(id, modeContext, false);
+      if (!plan || plan.status !== 'ready') return plan?.status || 'missing';
       const previous = await store.read(modeContext.profile, plan);
-      if (!matchesContext(modeContext)) return;
-      if (previous && previous.signature !== plan.signature) return 'revised';
+      if (!matchesContext(modeContext) || !current()) return;
+      if (previous && !intakeRecordMatches(plan, previous)) return 'revised';
       if (previous?.recorded === plan.expected) return 'duplicate';
-      active = { ...plan, label: source, recorded: previous?.recorded || 0 };
+      active = { ...plan, customer: customerFor(id) || id, recorded: previous?.recorded || 0,
+        counts: new Map(previous?.counts), lastCode: '' };
       return '';
     }
     const target = active;
-    const result = await store.append(modeContext.profile, target, value);
+    const code = resolveIntakeScan(target, value);
+    if (isIntakePackaging(target, code)) return 'packaging';
+    const result = await store.append(modeContext.profile, target, code);
     if (!matchesContext(modeContext) || active !== target) return;
     if (result.status === 'complete') { active = null; return 'duplicate'; }
     if (result.status === 'changed') { active = null; return 'revised'; }
     if (result.status !== 'recorded') return result.status;
     active.recorded = result.record.recorded;
+    active.counts = new Map(result.record.counts);
+    active.lastCode = code;
     if (active.recorded !== active.expected) return 'saved';
+    completed = active.recorded;
     active = null;
     return 'done';
   }
@@ -143,14 +165,16 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     try {
       const response = await scan(value, capture);
       if (response !== undefined) status = status === 'busy' ? response === 'done' ? 'doneBusy' : status : response;
+      if (response === 'done' && current()) notifyComplete(l('입고 기록 완료', 'Intake recorded') + ' · ' + completed + ' / ' + completed + ' EA', panel);
     } catch { if (matchesContext(capture)) status = 'storage'; }
     finally {
       busy = false;
+      if (!current()) active = null;
       if (current()) {
         render();
         if (history.open) refreshHistory();
         // Scanner focus remains in the same input across product and waybill steps.
-        if (document.activeElement === field || document.activeElement === form.querySelector('button')) field.focus({ preventScroll: true });
+        if (document.activeElement === field || document.activeElement === form.querySelector('button[type=submit]')) field.focus({ preventScroll: true });
       }
     }
   }
@@ -214,5 +238,13 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
   cancel.onclick = () => { status = active?.recorded ? 'paused' : 'left'; active = null; field.value = ''; render(); focus('returnIntakeScan', 'returnIntake'); };
   history.addEventListener('toggle', refreshHistory);
   filter.oninput = renderHistory;
-  return { update, current, open, leave: () => select(false) };
+  function submitCamera(value) {
+    if (!current() || busy || composing || field.value) return false;
+    field.value = value;
+    form.requestSubmit();
+    // Storage is asynchronous. Only the accepted record updates the shared readout.
+    return false;
+  }
+  return { update, current, open, paintStamps: stamps.paint, leave: () => select(false),
+    submitCamera, cameraScope: () => current() ? active ? 'intake:' + active.waybill : 'intake:waybill' : null };
 }
