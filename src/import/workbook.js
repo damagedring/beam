@@ -1,5 +1,6 @@
 import { inferredReturnContacts, inferOriginalOrderMapping, looksLikeOriginalOrdersSheet } from "./original-order-inference.js";
 import { optionalBrandColumn } from "../domain/product-identity.js";
+import { optionalReturnReceiptStatusColumn } from "../domain/return-receipt-status.js";
 import { createWorkbookSource } from "./workbook-source.js";
 import {
   workbookNodes as nodes,
@@ -295,6 +296,8 @@ export async function readWorkbook(
         for (const c of item.cells) {
           const field = columnRoles.get(c.col);
           if (!field) continue;
+          // Receipt status is optional evidence. Never trust a formula cache or an Excel error.
+          if (field === "returnReceiptStatus" && (c.formula || c.type === "e")) continue;
           try {
             if (c.formula)
               throw Error(
@@ -344,7 +347,7 @@ export async function readWorkbook(
                 c.type === "b" ? (v === "1" ? "TRUE" : "FALSE") : v;
             hasMapped = true;
           } catch (error) {
-            if (choice.inferred && ["phone","originalTracking"].includes(field)) continue;
+            if (choice.inferred && ["phone","originalTracking","qty"].includes(field)) continue;
             throw Error(
               item.number +
                 "행 " +
@@ -447,6 +450,10 @@ export async function readWorkbook(
         if (kind === "raw" || kind === "sku") {
           const brand = optionalBrandColumn(headerRow, mapping.columns);
           if (brand !== undefined) mapping.columns.brand = brand;
+        }
+        if (kind === "raw") {
+          const receiptStatus = optionalReturnReceiptStatusColumn(headerRow, mapping.columns);
+          if (receiptStatus !== undefined) mapping.columns.returnReceiptStatus = receiptStatus;
         }
         if (!choice.inferred) workbookTable(kind, [headerRow], { ...mapping, headerRow: 0 });
         if (infer && kind === "raw") {

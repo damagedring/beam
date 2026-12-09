@@ -121,6 +121,7 @@ for(const [id,kind] of [['print','comparison'],['evidence','history']]){
  };
  return {
   openLabels:productLabels.open,
+  printReturnsComparison:()=>openPrintDocument('comparison'),
   openReport:(context,stillCurrent)=>openCartonPrint(renderInspectionReport(context),context.orderId,stillCurrent),
   openDispatch:(context,stillCurrent)=>openCartonPrint(renderOutboundDispatch(context),context.orderId,stillCurrent),
  };

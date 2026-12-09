@@ -131,3 +131,16 @@ test('repeat Cry Later customer: shared identity keeps distinct orders reviewabl
  assert.equal(core.automaticMatch(returns,unknownItems,'CL-RC-0070',items),null);
  assert.equal((await core.find(returns,all,'CL-RC-0070',items,'9003-0070-7070')).status,'no-match');
 });
+
+test('display details are session-only and suppress conflicting contact values', async () => {
+ const core = createOriginalOrderLookup(String);
+ const one = core.contactRecord('RET', {phone:'010-0000-1234',address:'77 Fiction Road Unit 11',originalTracking:'0000-1000-2000'});
+ const two = core.contactRecord('RET', {phone:'010-0000-1234',address:'77 Fiction Road Unit 12',originalTracking:'0000-1000-2000'});
+ const index = await core.build('returns',[one,two]);
+ const display = core.displayDetails(index,'RET');
+ assert.equal(display.phone,'010-0000-1234');
+ assert.equal(display.address,'');
+ assert.equal(display.originalTracking,'0000-1000-2000');
+ assert.equal(JSON.stringify([...index.byId]).includes('010-0000-1234'),false);
+ assert.deepEqual(core.displayDetails(null,'RET'),{});
+});

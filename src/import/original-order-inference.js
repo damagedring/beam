@@ -9,6 +9,8 @@ const originalTracking = aliases(['Original Tracking', 'Original Tracking Number
 const outboundTracking = new Set([...originalTracking, ...aliases(['Outbound Tracking', 'Outbound Tracking Number', 'Shipment Tracking Number', 'Tracking Number', 'Tracking No', 'Waybill Number', 'AWB', '출고송장번호', '발송송장번호', '배송송장번호', '택배송장번호', '운송장번호', '송장번호'])]);
 const sku = aliases(['SKU', 'Product Code', 'Item Code', 'SKU Code', 'Seller SKU', '상품코드', '제품코드', '품목코드']);
 const barcode = aliases(['Barcode', 'Product Barcode', 'Item Barcode', 'Scan Code', 'EAN', 'UPC', '바코드', '상품바코드', '제품바코드']);
+const units = aliases(['Shipped Units', 'Shipped Quantity', 'Outbound Quantity', 'Order Quantity', 'Ordered Quantity', '출고수량', '주문수량']);
+const itemName = aliases(['Product Name', 'Item Name', '상품명', '제품명', '품목명']);
 const sheetNames = aliases(['Original Order', 'Original Orders', 'Original Outbound Orders', 'Original Outbound History', 'Outbound Order', 'Outbound Orders', 'B2C Outbound Orders', 'Sales Order', 'Sales Orders', 'Customer Order', 'Customer Orders', 'B2C Orders', 'B2C Original Outbound', 'Outbound Order Lines', 'Original Order Lines', 'Orders', 'Order History', '원주문', '원주문 내역', '원주문 정보', '원주문 데이터', '출고 주문', 'B2C 출고 주문', 'B2C 주문', '출고 오더', '출고 이력', '판매 주문', '주문 내역']);
 
 function column(header, names, used) {
@@ -37,6 +39,7 @@ export function inferOriginalOrderMapping(rows) {
    customerName: column(header, name, used), phone: column(header, phone, used),
    originalTracking: column(header, outboundTracking, used),
    sku: column(header, sku, used), barcode: column(header, barcode, used),
+   qty: column(header, units, used), name: column(header, itemName, used),
   }).filter(([, col]) => col !== undefined));
   if (fields.id !== undefined && (fields.customerName !== undefined || fields.phone !== undefined) &&
       (fields.sku !== undefined || fields.barcode !== undefined)) found.push({headerRow, columns:fields});

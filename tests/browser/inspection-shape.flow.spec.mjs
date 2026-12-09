@@ -38,7 +38,7 @@ async function clearFolder(page,id,alert){
   });
   expect(state.matches).toBe(true);
   expect(state.contrast).toBeGreaterThanOrEqual(4.5);
-  expect(state.paper).toBe(state.theme==='dark'?'rgb(253, 253, 253)':'rgb(23, 23, 23)');
+  expect(state.paper).toBe(state.theme==='dark'?'rgb(253, 253, 253)':'rgb(20, 20, 20)');
   expect(state.band).not.toBe(state.paper);
   const warning=folder.locator('.last-scanned-warning-band');
   await expect(warning).toBeVisible();
@@ -86,6 +86,7 @@ test('blind Returns shows a branded scan below its folder tab',async({beam:page}
  const sku=[{barcode:'ITEM-1',sku:'SKU-1',name:'Field jacket',brand:'Sample Studio'}];
  await page.locator('#backup').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku,loc:[]},scans:[]}))});
  await page.locator('#physicalReturnsLaunch').tap();
+ await page.locator('#physicalReturnsChoose').tap();
  await page.locator('#physicalStore').fill('Fictional');
  await page.getByRole('button',{name:'Fictional store',exact:true}).tap();
  await page.locator('#physicalWaybill').fill('0099887766');

@@ -6,13 +6,9 @@ test('intake keeps deferred saves with their original context across navigation 
     const { attachReturnIntake } = await import(new URL('features/returns/intake.js', document.baseURI));
     function createHarness() {
       const doc = document.implementation.createHTMLDocument('Intake fixture');
-      doc.body.innerHTML = `
-        <div id="returnIntakeModes"></div><button id="returnLookupMode"></button><button id="returnIntakeMode"></button>
-        <div id="returnAsnLookup"></div><div id="returnIntake"></div>
-        <form id="returnIntakeForm"><input id="returnIntakeScan"><button></button></form>
-        <span id="returnIntakeTarget"></span><span id="returnIntakeNotice"></span><span id="returnIntakeProgress"></span>
-        <button id="returnIntakeCancel"></button><details id="returnIntakeHistory"><summary>History</summary></details>
-        <input id="returnIntakeFilter"><div id="returnIntakeLog"></div><span id="returnIntakeReference"></span>`;
+      for (const id of ['returnIntake', 'returnAsnLookup', 'beamFindFold']) {
+        doc.body.append(doc.importNode(document.getElementById(id), true));
+      }
       const $ = id => doc.getElementById(id);
       const raw = [{ receipt: 'ASN-1', sku: 'SKU', barcode: 'CODE', qty: 1, returnTracking: '1234' }];
       const catalog = [{ sku: 'SKU', barcode: 'CODE', intakeItemType: 'PRODUCT' }];
@@ -27,11 +23,11 @@ test('intake keeps deferred saves with their original context across navigation 
       };
       const intake = attachReturnIntake({ store, document: doc, isEnglish: () => true,
         scope: () => context, findWaybills: () => ['ASN-1'], lookupRows: () => raw,
-        focus() {}, refreshLookup() {}, allowed: () => true, isVisible: () => true });
-      intake.update(true);
-      $('returnIntakeMode').onclick();
+        focus() {}, refreshLookup() {}, customerFor: () => 'Test', orderFacts: () => ({}), notifyComplete() {}, allowed: () => true, isVisible: () => true });
+      intake.update();
+      intake.open();
       return { $, intake, savedPlan: () => savedPlan,
-        changeReference() { context = { raw: [...raw], catalog, profile: 'new-profile' }; intake.update(true); },
+        changeReference() { context = { raw: [...raw], catalog, profile: 'new-profile' }; intake.update(); },
         finish() { finish({ status: 'recorded', record: { recorded: 1 } }); },
         fail() { fail(Error('Storage failed')); } };
     }
@@ -48,7 +44,7 @@ test('intake keeps deferred saves with their original context across navigation 
     hidden.$('returnLookupMode').onclick();
     hidden.finish();
     await hiddenScan.operation;
-    hidden.$('returnIntakeMode').onclick();
+    hidden.intake.open();
 
     const changed = createHarness();
     await submit(changed, '1234');
@@ -63,7 +59,7 @@ test('intake keeps deferred saves with their original context across navigation 
     failed.$('returnLookupMode').onclick();
     failed.fail();
     await failedScan.operation;
-    failed.$('returnIntakeMode').onclick();
+    failed.intake.open();
     return {
       hiddenTarget: hidden.$('returnIntakeTarget').textContent,
       hiddenNotice: hidden.$('returnIntakeNotice').textContent,

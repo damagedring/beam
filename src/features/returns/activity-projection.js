@@ -1,3 +1,5 @@
+import { scanSequenceSize } from '../../components/inspection-console/sequence.js';
+
 export function createActivityProjection({ $, Engine, allocationOptions, candidateReceipts, entryOutcome, eventInCurrentMode,
  excessAllocationSource, focusBeamInput, getHistoryPage, setHistoryPage, inspectEntry,
  resetComparisonPage, getLanguage, setLastBarcode, lastKey, latestScanEvent, matchesReference,
@@ -53,12 +55,14 @@ function legacyScanOutcomes(events){
  }
  return outcomes;
 }
-function scanActivityRows(rows,all=false){
- const cacheKey=all?'activity-history':'activity-recent';
+function scanActivityRows(rows,all=false,limit=5){
+ const cacheKey=all?'activity-history':'activity-recent:'+limit;
  if(getReadCache()?.has(cacheKey))return getReadCache().get(cacheKey);
+ const window=getReadCache()?.get('activity-recent:'+scanSequenceSize);
+ if(!all&&limit===5&&window)return window.slice(-5);
  const events=sheetEvents(all,all?$('historyScope').value:'order');
  let historical;
- const page=all?scanHistoryPage(events,getHistoryPage()*200,(getHistoryPage()+1)*200):recentScanEvents(events);
+ const page=all?scanHistoryPage(events,getHistoryPage()*200,(getHistoryPage()+1)*200):recentScanEvents(events,limit);
  const values=page.map(e=>{
   const pending=!e.receipt,master=Engine.masterInfo(getState().data,e);const eventRows=e.receipt&&e.receipt!==getState().receipt?reconcileView(getState().data,e.receipt,getState().scans):rows;
   const inAsn=pending?[...candidateReceipts(getState().data,e)].flatMap(id=>{const {row}=inspectEntry(getState().data,id,getState().scans,e);return row&&matchesStore(row)?[row]:[];}):eventRows.filter(r=>!r.unregistered&&matchesReference(r,e));
@@ -73,7 +77,7 @@ function scanActivityRows(rows,all=false){
   const scanOutcome=e.scanOutcome??(historical??=legacyScanOutcomes(events)).get(e);
   const held=pending&&!!e.holdForStore;
   const reallocatable=scanOutcome==='excess'&&!pending&&excessAllocationSource(e)&&allocationOptions(e).some(o=>o.fits);
-  return {outsideStore:external&&!conflict&&storeUnregistered?.(e),sku:!conflict&&matched.length===1?(matched[0].sku||master.sku||''):(!conflict?master.sku||'':''),barcode:!conflict&&matched.length===1?(matched[0].barcode||''):(!conflict&&e.kind!=='sku'?e.barcode||'':''),expected:matched.length===1?matched[0].expected:null,actual:matched.length===1?matched[0].actual:null,id:e.id,name,brand,code:Engine.eventCode(e),qty:Engine.units(e),at:e.at,pending,status,scanOutcome,priorWork:e.batch!==getState().currentBatch,assignedReceipt:e.receipt||'',held,reallocatable,canAssign:!getState().receiptLocked&&(reallocatable||held&&allocationOptions(e).some(o=>o.fits))};
+  return {catalogIdentified:master.found&&!conflict,outsideStore:external&&!conflict&&storeUnregistered?.(e),sku:!conflict&&matched.length===1?(matched[0].sku||master.sku||''):(!conflict?master.sku||'':''),barcode:!conflict&&matched.length===1?(matched[0].barcode||''):(!conflict&&e.kind!=='sku'?e.barcode||'':''),expected:matched.length===1?matched[0].expected:null,actual:matched.length===1?matched[0].actual:null,id:e.id,name,brand,code:Engine.eventCode(e),qty:Engine.units(e),at:e.at,pending,status,scanOutcome,priorWork:e.batch!==getState().currentBatch,assignedReceipt:e.receipt||'',held,reallocatable,canAssign:!getState().receiptLocked&&(reallocatable||held&&allocationOptions(e).some(o=>o.fits))};
  });
  getReadCache()?.set(cacheKey,values);return values;
 }

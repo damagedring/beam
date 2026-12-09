@@ -2,10 +2,10 @@
 @media screen and (forced-colors:none){
  .inspection-console{--scan-folder-shoulder:28px;--scan-folder-inset:clamp(16px,1.45vw,21px)}
  html[data-theme] .inspection-console .scan-folder{
-  --scan-folder-paper:rgb(23 23 23);--scan-folder-text:rgb(245 245 245);
+  --scan-folder-paper:var(--inspection-sequence-surface,rgb(23 23 23));--scan-folder-text:rgb(245 245 245);
   --scan-folder-meta:rgb(204 204 204);
-  --scan-folder-band:rgb(233 233 233);--scan-folder-band-ink:rgb(22 22 22);
-  position:relative;isolation:isolate;min-inline-size:0;inline-size:min(100%,var(--scan-folder-measure,435px));
+  --scan-folder-band:var(--inspection-dock-surface,rgb(233 233 233));--scan-folder-band-ink:rgb(22 22 22);
+  position:relative;isolation:isolate;min-inline-size:0;inline-size:min(100%,clamp(278px,27vw,390px));
   box-sizing:border-box;padding:var(--scan-folder-shoulder) var(--scan-folder-inset) 0;margin-block-start:0;
   border:0;border-radius:0 13px 13px 13px;background:none;
   color:var(--scan-folder-text);
@@ -23,22 +23,24 @@
   /* Round the transition at both ends of the diagonal shoulder, not the paper's outer corners. */
   clip-path:path("M0 13 Q0 0 13 0 H133 Q141 0 148 7 L165 23 Q170 28 179 28 H185 V32 H0 Z");
  }
- html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder .last-scanned-label{
+ html[data-theme] .inspection-console .scan-folder .last-scanned-heading{
+  display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin:0;padding-block-start:12px;
+ }
+ html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive,#returnIntake) .scan-folder .last-scanned-label{
   position:absolute;inset:7px auto auto var(--scan-folder-inset);color:var(--scan-folder-meta);font:670 13px/1.25 var(--font-ui);
  }
- html[data-theme] .inspection-console .scan-folder .scan-product-identity{
-  color:inherit;min-inline-size:0;overflow-wrap:anywhere;gap:4px;
-  min-block-size:clamp(45px,5vw,72px);padding-block:12px 10px;
- }
- html[data-theme] .inspection-console .scan-folder :is(#lastScannedName,#physicalLastProduct,#cartonLast){
+ html[data-theme] .inspection-console .scan-folder .scan-product-identity{color:inherit;min-width:0;overflow-wrap:anywhere;box-sizing:border-box;min-block-size:clamp(36px,3.6vw,49px);padding-block:5px 8px;align-content:start}
+ html[data-theme] .inspection-console .scan-folder :is(#lastScannedName,#physicalLastProduct,#cartonLast,#returnIntakeProduct){
   font:730 clamp(17px,2.1vw,27px)/1.17 var(--font-ui);font-family:var(--font-ui)!important;letter-spacing:-.035em;color:inherit;
  }
+ html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive,#returnIntake) .scan-folder :is(.last-scanned-codes,.carton-last-code){color:var(--scan-folder-meta);font:550 10px/1.35 var(--font-terminal);margin-block:6px 6px}
+ html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive,#returnIntake) .scan-folder :is(.last-scanned-codes,.carton-last-code) span{color:inherit}
  html[data-theme] .inspection-console .scan-folder :is(.last-scanned-progress-group,.physical-last-quantity,.last-scanned-warning-band):not([hidden]){
   position:relative;display:flex;flex-wrap:wrap;align-items:baseline;align-content:center;gap:2px 8px;
   box-sizing:border-box;min-block-size:52px;width:auto;inline-size:auto;max-inline-size:none;margin:6px calc(-1 * var(--scan-folder-inset)) 0;padding:8px var(--scan-folder-inset);
   border:0;border-radius:0 0 13px 13px;background:var(--scan-folder-band);color:var(--scan-folder-band-ink);
  }
- html[data-theme] .inspection-console .scan-folder :is(#lastScannedProgress,#cartonLastQuantity,#physicalLastQuantity){
+ html[data-theme] .inspection-console .scan-folder :is(#lastScannedProgress,#cartonLastQuantity,#physicalLastQuantity,#returnIntakeProgress){
   font:750 clamp(27px,3vw,34px)/1.08 var(--font-ui);font-variant-numeric:tabular-nums;color:inherit;
  }
  .scan-folder .physical-last-quantity{--scan-folder-band:rgb(216 239 240)}
@@ -56,7 +58,7 @@
  }
  .scan-product-meta :is(#lastScannedContext,#physicalLastGrade):empty,
  .scan-product-meta:not(:has(>span:not([hidden]):not(:empty))){display:none}
- html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .scan-folder :is(.scan-folder-sku,.scan-folder-barcode):not(:empty){
+ html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive,#returnIntake) .scan-folder :is(.scan-folder-sku,.scan-folder-barcode):not(:empty){
   color:var(--inspection-code-ink);
  }
  .scan-folder :is(.scan-folder-sku,.scan-folder-barcode):empty{display:none}
@@ -99,9 +101,15 @@
  }
 }
 
+@media screen and (min-width:1024px){
+ html[data-theme] #cartonWorkspace[data-mode=inventory] #cartonLastItem.scan-folder{
+  inline-size:min(100%,clamp(350px,27vw,390px))
+ }
+}
+
 @media screen and (min-width:1061px) and (max-height:800px){
  #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-overview{padding-block:8px}
- html[data-theme] .inspection-console .scan-folder :is(#lastScannedProgress,#cartonLastQuantity,#physicalLastQuantity){font:750 28px/1.08 var(--font-ui)}
+ html[data-theme] .inspection-console .scan-folder :is(#lastScannedProgress,#cartonLastQuantity,#physicalLastQuantity,#returnIntakeProgress){font:750 28px/1.08 var(--font-ui)}
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus #scanReadout{min-height:0;padding:0}
  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus{padding-block:0}
 

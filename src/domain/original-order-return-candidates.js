@@ -44,11 +44,8 @@ export function createOriginalOrderReturnSearch(returns, orders, returnRecords =
   ids.push(id);
   originalIds.set(key, ids);
  }
- function candidates(query, allowedIds, rawRows) {
-  const out = new Set([...returnWaybills(query)].filter(id => allowedIds.has(id)));
-  const ids = originalIds.get(referenceKey(query)) ?? [];
-  const selected = ids.length === 1 ? ids : ids.filter(id => id === String(query).trim());
-  for (const order of new Set([...selected,...orderWaybills(query)])) {
+ function addOrderCandidates(selected, allowedIds, rawRows, out) {
+  for (const order of selected) {
    const rows = orders.byId.get(order), { names, phones } = contactKeys(rows);
    // Conflicting metadata on one order cannot back a useful candidate.
    if (names.size > 1 || phones.size > 1) continue;
@@ -77,7 +74,23 @@ export function createOriginalOrderReturnSearch(returns, orders, returnRecords =
     })) out.add(receipt);
    }
   }
+ }
+ function candidates(query, allowedIds, rawRows) {
+  const out = new Set([...returnWaybills(query)].filter(id => allowedIds.has(id)));
+  const ids = originalIds.get(referenceKey(query)) ?? [];
+  const selected = ids.length === 1 ? ids : ids.filter(id => id === String(query).trim());
+  addOrderCandidates(new Set([...selected,...orderWaybills(query)]), allowedIds, rawRows, out);
   return out;
  }
- return { candidates };
+ function phoneCandidates(token, allowedIds, rawRows) {
+  const out = new Set();
+  for (const row of returns.byKey.get(token) ?? []) {
+   if (allowedIds.has(row.id) && contactKeys(returns.byId.get(row.id)).phones.size === 1)
+    out.add(row.id);
+  }
+  const ordersWithPhone = new Set((orders?.byKey.get(token) ?? []).map(row => row.id));
+  addOrderCandidates(ordersWithPhone, allowedIds, rawRows, out);
+  return out;
+ }
+ return { candidates, phoneCandidates };
 }

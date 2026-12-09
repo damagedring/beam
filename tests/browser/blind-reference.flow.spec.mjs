@@ -12,6 +12,7 @@ test('blind Returns loads reference data without leaving the count or clearing s
   await page.getByRole('dialog', { name: '프로필 가져오기' }).getByRole('button', { name: '불러오기', exact: true }).click();
   await settings.locator('#dataClose').click();
   await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
   await page.locator('#physicalStore').fill('Fictional store');
   await page.locator('#physicalStore').press('Enter');
   await page.locator('#physicalWaybill').fill('00001234567890');
@@ -34,7 +35,18 @@ test('blind Returns loads reference data without leaving the count or clearing s
   await scan.press('Enter');
   await expect(total).toHaveText('실물 2개');
   await expect(page.locator('#physicalLastBrand')).toHaveText('Balencianã', { ignoreCase: true });
-  await expect(page.locator('#physicalRecent tr')).toHaveCount(2);
+  await expect(page.locator('#physicalRecent .sheet-scan-number')).toHaveText(['1','2']);
+  await expect(page.locator('#physicalScanSequence [data-latest] b')).toHaveText('2');
+  await expect(page.locator('#physicalResultsUnits')).toHaveText('2 EA');
+  const railToggle=page.locator('#physicalScanSequence + button');
+  await railToggle.click();
+  await expect(page.locator('#physicalRecentViewport')).toBeHidden();
+  await railToggle.press('Enter');
+  await expect(page.locator('#physicalRecentViewport')).toBeVisible();
+  await railToggle.press('ArrowLeft');
+  await expect(page.locator('#physicalLast .last-scanned-label')).toHaveText('스캔 #1');
+  await expect(page.locator('#physicalLastBarcode')).toHaveText('NOT-IN-MASTER');
+  await expect(total).toHaveText('실물 2개');
   await page.locator('#physicalUndo').click();
   await expect(total).toHaveText('실물 1개');
 });

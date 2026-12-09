@@ -1,3 +1,4 @@
+import { paintSequenceHeading } from '../../components/inspection-console/sequence.js';
 import { filterComparisonRows } from '../../components/inspection-console/ledger-deck.js';
 import { paintScanCodes, productIdentityMarkup } from '../../components/product-identity/view.js';
 import { compareProductNames, scannedProductLabel } from '../../domain/product-identity.js';
@@ -16,8 +17,9 @@ function inventoryResultPage(rows,planned,start,end){
  return page.concat(rows.slice(Math.max(start,planned.size),Math.max(end,planned.size)));
 }
 
-export function renderCartonReadout({$,l,last,showLocations,locationFor,quantityLabel,english}){
+export function renderCartonReadout({$,l,last,preview,showLocations,locationFor,quantityLabel,english}){
   const readout=$('cartonLastItem');
+  paintSequenceHeading(readout,preview,english);
   const item=scannedProductLabel(last?.name,last?.brand),badge=$('cartonLastBrand');
   readout.toggleAttribute('data-scan-empty',!last);readout.dataset.result=last?.result||'';
   badge.hidden=!item.brand;badge.textContent=item.brand;
@@ -31,9 +33,14 @@ export function renderCartonReadout({$,l,last,showLocations,locationFor,quantity
    $('cartonLastLocationValue').textContent=locations.join(' · ')||l('확인된 피킹 위치 없음','No verified picking location');
   }
   const progress=$('cartonLastProgress'),bar=$('cartonLastMeter'),valid=!!last?.expected;
-  progress.hidden=!valid;
+  progress.hidden=!valid&&!preview;
   $('cartonLastWarning').hidden=last?.result!=='unexpected';
-  if(valid){
+  if(preview){
+   progress.dataset.phase='';
+   $('cartonLastQuantity').textContent=last.qty.toLocaleString()+' EA';
+   $('cartonLastDetail').textContent=l('이 스캔의 수량','Units in this scan');
+   $('cartonLastPercent').textContent='';bar.value=0;bar.removeAttribute('aria-valuetext');
+  }else if(valid){
    const label=quantityLabel(last.count,last.expected,english);
    progress.dataset.phase=last.count===last.expected?'complete':last.count>last.expected?'excess':'progress';
    $('cartonLastQuantity').textContent=label.quantity;

@@ -261,7 +261,7 @@
 <section id="scanActivitySection" class="scan-activity inspection-glass-ledger" aria-labelledby="scanActivityTitle">
 <div class="scan-activity-head inspection-ledger-heading">
 <div class="activity-heading-text">
-<span id="scanActivityTitle">최근 입력 5건</span>
+<span class="inspection-recent-title" lang="en" aria-hidden="true">Recent Input</span><span id="scanActivityTitle">최근 입력 5건</span>
 </div>
 <button type="button" id="activityExpand" aria-expanded="false" aria-controls="activityDialog" aria-haspopup="dialog" aria-label="입력 기록 펼치기" title="입력 기록 펼치기">
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-expand"/></svg>
@@ -278,10 +278,11 @@
 <div id="scanActivity" class="inspection-recent-ledger" aria-live="off">
 </div>
 </div>
+<div class="inspection-sequence-disclosure"><div id="returnScanSequence" class="inspection-scan-sequence" role="list"></div><button type="button" class="inspection-sequence-toggle"></button></div>
 </section>
 <section class="inspection-glass-ledger inspection-results-card" aria-label="Results">
 <details class="tablepanel inspection-results-body inspection-results-filtered" id="results" open>
-<summary><span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small data-ko="현재 오더 대조" data-en="Order comparison">현재 오더 대조</small></span><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
+<summary><span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small data-ko="현재 오더 대조" data-en="Order comparison">현재 오더 대조</small></span><strong id="returnResultsUnits" class="inspection-results-units"></strong><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
 <div class="inspection-ledger-filter">
 <select id="filter" aria-label="검수 결과 필터">
 <option value="all">전체</option>

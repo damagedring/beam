@@ -1,3 +1,4 @@
+import { paintSequenceHeading, scanSequencePreview } from '../../components/inspection-console/sequence.js';
 import { paintScanIdentity } from '../../components/product-identity/view.js';
 
 export function lastScannedCountLabel(actual,expected,english){
@@ -9,7 +10,9 @@ export function lastScannedCountLabel(actual,expected,english){
 export function drawLastScanned(rows, {element:$, getState, getLanguage, scanActivityRows,
  drawPickingLocation, activityCellState}){
  const state=getState(), language=getLanguage();
- const entries=scanActivityRows(rows),last=entries.at(-1),box=$('lastScanned');
+ const preview=scanSequencePreview($('returnScanSequence'));
+ const last=preview?.entry??scanActivityRows(rows).at(-1),box=$('lastScanned');
+ paintSequenceHeading(box,preview,language==='en');
  box.toggleAttribute('data-scan-empty',!last);
  const outside=!!last?.outsideStore;box.classList.toggle('store-unregistered',outside);$('lastScannedStoreWarning').hidden=!outside;$('lastScannedStoreWarning').textContent=outside?(language==='en'?'Not registered in any order for this store':'선택 매장 전체 ASN에 미등록'):'';
  drawPickingLocation(last);
@@ -20,8 +23,9 @@ export function drawLastScanned(rows, {element:$, getState, getLanguage, scanAct
  const valid=!!last&&last.assignedReceipt===state.receipt&&!last.pending&&Number.isFinite(last.actual)&&Number.isFinite(last.expected)&&last.expected>0&&!['정보 충돌','식별자 없음','예정 외','확인 필요'].includes(last.status);
  const phase=valid?activityCellState(last).kind:'';
  const {quantity,detail}=valid?lastScannedCountLabel(last.actual,last.expected,language==='en'):{quantity:'',detail:''};
- group.hidden=!valid;group.dataset.phase=phase;
- progress.textContent=quantity;$('lastScannedRemaining').textContent=detail;
+ group.hidden=!valid&&!preview;group.dataset.phase=preview?'':phase;
+ progress.textContent=preview?last.qty.toLocaleString()+' EA':quantity;
+ $('lastScannedRemaining').textContent=preview?(language==='en'?'Units in this scan':'이 스캔의 수량'):detail;
  $('lastScannedPercent').textContent=valid?Math.floor(last.actual/last.expected*100)+'%':'';
  bar.value=valid?Math.min(100,Math.max(0,last.actual/last.expected*100)):0;
  bar.dataset.phase=phase;bar.setAttribute('aria-valuetext',valid?quantity+' · '+detail:'');

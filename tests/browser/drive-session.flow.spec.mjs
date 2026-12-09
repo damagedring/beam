@@ -56,6 +56,7 @@ for(const language of ['ko','en'])test(`closing Google sign-in keeps the hosted 
  await page.locator('#dataClose').click();
  for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
  await page.locator('#confirmInspection').click();
+ await page.locator('#confirmDifferenceAccept').click();
  await expect.poll(()=>saved.length).toBe(1);
  await settings();
  const stamp=page.locator('#beamCloudGoogleSync');await expect(stamp).toBeVisible();

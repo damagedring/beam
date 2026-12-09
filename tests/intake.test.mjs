@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyIntakeScan, intakeWaybill, makeIntakeCatalog, makeIntakePlan } from '../src/features/returns/intake-model.js';
+import { applyIntakeScan, intakeWaybill, makeIntakeCatalog, makeIntakePlan, resolveIntakeScan } from '../src/features/returns/intake-model.js';
 const product = { sku: 'Product', barcode: '010003001', qty: 2, returnTracking: '1234' };
 const pack = { sku: 'Packaging', barcode: '010003002', qty: 1, returnTracking: '1234' };
 const when = { at: '2026-11-29T10:55:37.000Z', timezone: 'Asia/Seoul' };
@@ -34,4 +34,23 @@ test('explicit ASN packaging wins before master fallback; unknown or inconsisten
   assert.equal(plan([{...product, barcode:''}]).status,'mapping');
   assert.equal(makeIntakePlan('ASN-1','1234',[product],makeIntakeCatalog([product,{...product,intakeItemType:'PRODUCT'}])).status,'mapping');
   assert.equal(intakeWaybill('00-1234'),'001234');
+});
+
+test('shared intake field rejects cross-item and packaging collisions but accepts the same item', () => {
+  const literal = { ...product, sku: '0000002' };
+  const other = { ...product, sku: 'Product B', barcode: '0000002' };
+  const wrap = { ...pack, sku: literal.barcode, intakeItemType: 'AUXILIARY' };
+  const prepared = makeIntakePlan('ASN-1', '1234',
+    [literal, other, wrap], makeIntakeCatalog([literal, other].map(row => ({ ...row, intakeItemType: 'PRODUCT' }))));
+  assert.equal(prepared.status, 'ready');
+  assert.deepEqual(resolveIntakeScan(prepared, '0000002'), { status: 'ambiguous' });
+  assert.deepEqual(resolveIntakeScan(prepared, literal.barcode), { status: 'ambiguous' });
+  assert.deepEqual(resolveIntakeScan(prepared, 'Product B'), { status: 'resolved', code: other.barcode });
+  assert.deepEqual(resolveIntakeScan(prepared, wrap.barcode), { status: 'packaging' });
+  const same = { ...product, sku: product.barcode, intakeItemType: 'PRODUCT' };
+  const samePlan = makeIntakePlan('ASN-1', '1234', [same], makeIntakeCatalog([same]));
+  assert.deepEqual(resolveIntakeScan(samePlan, same.barcode), { status: 'resolved', code: same.barcode });
+  const multi = [{ ...same, sku: 'ONE' }, { ...same, sku: 'ONE', barcode: '1234568' }];
+  const multiPlan = makeIntakePlan('ASN-1', '1234', multi, makeIntakeCatalog(multi));
+  assert.deepEqual(resolveIntakeScan(multiPlan, 'ONE'), { status: 'ambiguous' });
 });

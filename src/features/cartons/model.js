@@ -371,10 +371,11 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     printScans: (mode, group, box) => (scope(mode, group, box)?.events || []).map(({key,qty,at})=>({key,qty,at})),
     outboundOverages: (group, box) => scope('outbound', group, box)?.overages || noMarkers,
     latest: (mode, group, box) => scope(mode, group, box)?.events.at(-1),
-    recent: (mode, group, box) => {
+    recent: (mode, group, box, limit=8) => {
       const list = mode === 'inventory' && box === null ? job(mode, group)?.events : scope(mode, group, box)?.events;
-      return list?.slice(-8).reverse() || [];
+      return list?.slice(-limit).reverse() || [];
     },
+    scanCount: (mode, group, box) => (mode==='inventory'&&box===null ? job(mode,group)?.events : scope(mode,group,box)?.events)?.length || 0,
     rows: (mode, group, box) => cartonRows(group, box, box === null ? job(mode, group)?.totals : scope(mode, group, box)),
   };
 }

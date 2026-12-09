@@ -29,6 +29,7 @@ test('local import, inspection and reload use only packaged requests', async ({b
   await returnsInspection(page, {singleOrder: true});
   for (let i = 0; i < 3; i++) await enterScan(page.locator('#barcode'), '0012345678901');
   await page.locator('#confirmInspection').click();
+  await page.locator('#confirmDifferenceAccept').click();
   await expect(page.locator('#confirmInspection')).toBeHidden();
   await page.reload();
   await expect(page.locator('#beamHome')).toBeVisible();

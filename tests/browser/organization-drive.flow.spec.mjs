@@ -136,6 +136,7 @@ test('organization link connects in the same tab, pins profiles, publishes all w
   await expect(visibleProfile(a.page)).toHaveText('Warehouse Mapping 2');
   await expect(a.page.locator('#barcode')).toBeEnabled();
   await a.page.locator('#confirmInspection').click();
+  await a.page.locator('#confirmDifferenceAccept').click();
   await expect(a.page.locator('#confirmInspection')).toBeHidden();
   await showReference(a.page);
   await expect(status(a.page)).toContainText('저장 연결을 확인할 수 없어');
@@ -499,6 +500,7 @@ for (const [label, ownerId] of [['Shared Drive', undefined], ['personal shared f
       if (await page.locator('#beamHome').isVisible()) await card.press('Enter');
       await expect(page.locator('#physicalReturnsLaunch')).toBeVisible();
       await page.locator('#physicalReturnsLaunch').click();
+      await page.locator('#physicalReturnsChoose').click();
       await page.locator('#physicalStore').fill('Private store');
       await page.locator('#physicalStoreOptions').getByRole('button',{name:/Private store/}).click();
       await page.locator('#physicalWaybill').fill('001234567890');

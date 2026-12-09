@@ -1,14 +1,21 @@
 @media screen {
  #returnAsnLookup:not([hidden]){display:contents}
- #returnIntakeModes:not([hidden]){min-height:var(--touch-target-size);margin-block:4px 12px}
- #returnIntakeModes:not([hidden]) button{min-height:var(--touch-target-size);min-width:84px}
- #returnIntake:not([hidden]){width:min(100%,540px);margin-block:clamp(18px,7vh,60px) 0;overflow-wrap:anywhere}
+ #returnIntake:not([hidden]){width:min(calc(100% - 32px),1320px);margin:clamp(14px,3vh,32px) auto 0;overflow-wrap:anywhere}
+ #returnAddDialog{inline-size:min(360px,calc(100% - 32px));box-sizing:border-box;padding:20px}
+ .return-add-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-block-end:12px}
+ .return-add-head h2{font-size:1.125rem;margin:0}
+ .return-add-head button,#returnLookupMode{min-height:var(--touch-target-size);font-size:.875rem}
+ .return-add-actions{display:grid;gap:8px}
+ .return-add-actions button{display:grid;gap:4px;text-align:start;min-height:var(--touch-target-size);padding:12px 14px;border-radius:16px}
+ .return-add-actions strong{font-size:1rem}
+ .return-add-actions small{font-size:.875rem;font-weight:400}
+ #returnLookupMode{margin-block-end:12px}
  #returnIntakeTarget{display:block;margin-block:0 12px;font-size:clamp(19px,4vw,26px);font-weight:700;line-height:1.2}
  #returnIntakeForm>div{display:flex;gap:8px;align-items:stretch}
  #returnIntake :is(input,button,summary){min-height:var(--touch-target-size)}
  #returnIntake :is(input,button){font-size:1rem}
  #returnIntakeForm input{flex:1;min-width:0;font-family:var(--font-terminal)}
- #returnIntakeProgress,#returnIntakeLog time{font-family:var(--font-terminal);font-variant-numeric:tabular-nums}
+ #returnIntakeLog time{font-family:var(--font-terminal);font-variant-numeric:tabular-nums}
  #returnIntakeNotice{min-height:2.4em;line-height:1.4}
  #returnIntakeHistory{margin-block-start:20px;border-top:1px solid var(--beam-rule)}
  #returnIntakeHistory summary{cursor:pointer;padding-block:10px;box-sizing:border-box}
@@ -16,4 +23,65 @@
  #returnIntakeFilter{width:100%}
  #returnIntakeLog details{border-bottom:1px solid var(--beam-rule)}
  #returnIntakeLog ol{margin:0;padding-inline-start:28px;line-height:1.7}
+}
+
+@media screen {
+ #returnIntake>.inspection-results-title{font-size:clamp(21px,3vw,30px)}
+ #returnIntakeStep{font-size:17px;font-weight:680;margin-block:8px 12px}
+ #returnIntakeFields{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ #returnIntakeFields button[type=submit]{min-inline-size:var(--touch-target-size);border-radius:var(--beam-radius-pill)}
+ #returnIntakeFields .beam-scan-entry{min-inline-size:0}
+ #returnIntakeFields input{width:100%;box-sizing:border-box}
+ #returnIntakeCurrent:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start}
+ .return-intake-readout{min-inline-size:0}
+ #returnIntake .return-intake-identity{display:flex;flex-wrap:wrap;align-items:start;gap:8px;margin-block-end:12px}
+ .return-intake-customer summary{display:flex;align-items:center;gap:8px;min-height:var(--touch-target-size);list-style:none;cursor:pointer}
+ .return-intake-customer summary::-webkit-details-marker{display:none}
+ .return-intake-customer summary strong{font-size:clamp(19px,2.3vw,30px);letter-spacing:-.04em}
+ .return-intake-info{border-radius:50%;display:grid;place-items:center;width:29px;height:29px;background:var(--scope-idle,var(--console-blend))}
+ #returnIntakeCustomerFacts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 9px;margin:0;padding:9px 12px;background:var(--scope-idle,var(--console-blend));border-radius:12px;font-size:13px}
+ #returnIntakeCustomerFacts dd{margin:0}
+ #returnIntakeWaybill{font:650 13px/1.2 var(--font-terminal);align-self:start;padding:8px 12px}
+ #returnIntakeLast.scan-folder{max-inline-size:100%}
+ #returnIntakeLast .last-scanned-progress-group{display:flex;justify-content:space-between}
+ #returnIntake .return-intake-receipt{margin:0;padding:0}
+ .return-intake-receipt table{width:100%;border-collapse:collapse}
+ .return-intake-receipt :is(td,th){padding:9px 12px;text-align:start;border-bottom:1px solid var(--results-rule);font-size:13px}
+ .return-intake-receipt .num{text-align:end;white-space:nowrap}
+ .return-intake-receipt td[data-intake-remaining]{background:var(--shortage-bg);color:var(--shortage-ink)}
+ .return-intake-receipt td small{display:inline-block;font:650 11px/1.2 var(--font-terminal);padding:2px 4px;background:var(--results-control)}
+ #returnIntakeHistory{margin:0;border:0}
+ #returnIntakeNotice{margin-block:8px;min-height:0}
+ #returnIntakeNotice:empty{display:none}
+ #returnIntakeCancel{margin-block:4px 14px}
+ #returnIntake .return-intake-receipt summary small{font-size:13px}
+ @media(max-width:760px){
+  #returnIntakeCurrent:not([hidden]){grid-template-columns:minmax(0,1fr);gap:12px}
+  #returnIntake .return-intake-receipt .inspection-results-body>summary{min-block-size:46px}
+  #returnIntakeFields input{font-size:16px}
+ }
+}
+
+@media screen {
+ #returnIntake .return-intake-identity{grid-column:1/-1;margin-block-end:0}
+ #returnIntakeFields .beam-camera-toggle{padding:0;min-inline-size:var(--touch-target-size);min-height:var(--touch-target-size)}
+}
+
+@media screen {
+ #beamSearch #beamFindFold[data-intake=true]{display:none}
+ html[data-theme] #returnIntake #returnIntakeLast.scan-folder:not([hidden]){display:block;inline-size:100%}
+ html[data-theme] #returnIntakeLast .scan-product-identity{display:block;padding-block:10px 12px}
+ #returnIntake #returnIntakeFields{display:flex;grid-column:1/-1;inline-size:100%;align-items:center}
+ #returnIntakeFields .beam-scan-entry{display:block;position:relative;flex:1;min-inline-size:0}
+ html[data-theme] #returnIntakeFields input{border-radius:var(--beam-radius-pill);padding-inline:12px 50px}
+ #returnIntakeFields .beam-camera-toggle:not([hidden]){
+  display:grid;place-items:center;position:absolute;inset:0 2px auto auto;padding:0
+ }
+ html[data-theme] #returnIntakeCustomer>summary::after{content:none}
+ #returnIntake .return-intake-receipt footer small{font-size:13px}
+}
+
+@media screen and (forced-colors:none) {
+ html[data-theme] #returnIntakeFields input{background:var(--scan-well);color:var(--scan-text)}
+ html[data-theme] #returnIntakeFields input::placeholder{color:var(--scan-hint)}
 }

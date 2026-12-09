@@ -24,15 +24,26 @@ export function createOriginalOrderUI(PhoneOrderCore) {
   const linked=id&&links.get(id),partial=linked&&PhoneOrderCore.partialReturnLabel(linked.coverage,api.isEnglish());
   node.textContent=linked?l('원주문 ','Original order ')+linked.id+(partial?' · '+partial:''):l('원주문 찾기','Find original order');
  }
- function launchAt(id,receipt){
-  if(!api)return;
+ function ensureLink(receipt){
   if(receipt&&cache.returns&&cache.orders&&same(bound,context())&&!evaluated.has(receipt)){
    evaluated.add(receipt);
    if(!links.has(receipt)){
-    const order=PhoneOrderCore.automaticMatch(cache.returns,cache.orders,receipt,api.getRows(receipt));
-    if(order){link(receipt,order.id,order.reason);paintLaunchers();}
+    const result=PhoneOrderCore.automaticMatch(cache.returns,cache.orders,receipt,api.getRows(receipt));
+    if(result){link(receipt,result.id,result.reason);paintLaunchers();}
    }
   }
+ }
+ function intakeDetails(receipt){
+  if(!api||!same(bound,context()))return {};
+  // This readout uses the same verified order match as Returns. It does not change the inspection link.
+  const result=links.get(receipt)||PhoneOrderCore.automaticMatch(cache.returns,cache.orders,receipt,api.getRows(receipt));
+  const customer=PhoneOrderCore.displayDetails(cache.returns,receipt);
+  const original=result?.id?PhoneOrderCore.displayDetails(cache.orders,result.id):{};
+  return {phone:customer.phone,address:customer.address,orderId:result?.id,originalTracking:original.originalTracking};
+ }
+ function launchAt(id,receipt){
+  if(!api)return;
+  if(receipt)ensureLink(receipt);
   labelButton(document.getElementById(id),receipt);
  }
  function refreshLaunchers(){
@@ -52,7 +63,7 @@ export function createOriginalOrderUI(PhoneOrderCore) {
   if(!matchMedia('(pointer:coarse)').matches)api.tracking.focus({preventScroll:true});
   void query();
  }
- async function query(event){
+ async function query(event,{showAlternatives=false}={}){
   event?.preventDefault();
   const selection=target,epoch=generation,version=++searchVersion;
   if(!selection)return;
@@ -61,6 +72,12 @@ export function createOriginalOrderUI(PhoneOrderCore) {
   api.unlink.hidden=!linked;
   const auto=({tracking:l('원운송장','original tracking'),phoneItems:l('전화번호·고객명·상품 수량','phone, customer name and item quantities')})[linked?.reason],partial=PhoneOrderCore.partialReturnLabel(linked?.coverage,api.isEnglish());
   api.linked.textContent=linked?l('연결된 원주문: ','Linked original order: ')+linked.id+(partial?' · '+partial:'')+(auto?l(' · '+auto+' 일치로 자동 연결',' · Linked automatically: '+auto+' match'):''):'';
+  if(linked&&!showAlternatives&&!Object.values(manual).some(value=>value.trim())){
+   const review=el('button',l('다른 원주문 후보 보기','Show other original order candidates'),{type:'button'});
+   review.onclick=()=>void query(undefined,{showAlternatives:true});
+   api.result.replaceChildren(review);
+   return;
+  }
   api.result.replaceChildren(el('p',l('찾는 중…','Searching…')));
   let answer;
   try{answer=await PhoneOrderCore.find(cache.returns,cache.orders,selection.id,api.getRows(selection.id),manual);}
@@ -76,6 +93,11 @@ export function createOriginalOrderUI(PhoneOrderCore) {
    'invalid-address':l('건물과 호수를 포함한 배송 주소를 입력해 주세요.','Enter the shipping address, including the building or unit.'),
    error:l('조회하지 못했어요. 다시 시도해 주세요.','Lookup failed. Try again.'),
   };
+  if(linked)answer={...answer,candidates:answer.candidates.filter(item=>item.id!==linked.id)};
+  if(linked&&answer.status==='found'&&!answer.candidates.length){
+   api.result.replaceChildren(el('p',l('다른 원주문 후보가 없어요.','No other original order candidates.')));
+   return;
+  }
   api.result.replaceChildren(el('p',states[answer.status]??l('후보 '+answer.candidates.length+'건 · 원주문을 직접 확인해 주세요.','Candidates: '+answer.candidates.length+' · Review before linking.')));
   if(!answer.candidates.length)return;
   const evidence={customerName:l('고객명','Customer name'),tracking:l('원운송장','Original tracking'),phone:l('전화번호','Phone'),address:l('배송 주소','Shipping address')};
@@ -123,8 +145,8 @@ export function createOriginalOrderUI(PhoneOrderCore) {
   fileButton.onclick=()=>file.click();file.onchange=()=>{if(file.files[0])importData(file.files[0]);};importButton.onclick=()=>importData();clearButton.onclick=()=>{clear();paste.value='';error.textContent='조회 자료를 비웠습니다.';};sync();
 
  }
- function commitPrepared(prepared){clearLinks();bound=context();generation++;for(const [kind,value] of Object.entries(prepared))cache[kind]=value;api.result.replaceChildren();api.status.textContent='현재 세션 전용';sync();refreshLaunchers();}
+ function commitPrepared(prepared){clearLinks();const next=context();if(!same(bound,next))cache={returns:null,orders:null};bound=next;generation++;for(const [kind,value] of Object.entries(prepared))cache[kind]=value;api.result.replaceChildren();api.status.textContent='현재 세션 전용';sync();refreshLaunchers();}
  function count(kind){return cache[kind]?.count||0;}
  function rebindCategoryOnly(previous){if(!api||!bound||bound.data!==previous)return;const now=context();if(now.batch!==bound.batch)return;bound=now;generation++;lastContext='';if(!api.lookup.open)api.result.replaceChildren();}
- return {init,sync,clear,install,query,commitPrepared,count,rebindCategoryOnly,launchAt,originalReturnSearch};
+ return {init,sync,clear,install,query,commitPrepared,count,rebindCategoryOnly,launchAt,originalReturnSearch,intakeDetails};
 }

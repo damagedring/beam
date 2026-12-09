@@ -11,7 +11,7 @@ function references(sheets) {
     const headers = [...Object.values(columns), ...extraHeaders], id = i + 1;
     if (kind) file[kind] = {version: 1, kind, sheetName: name, headerNames: columns, signature: [...headers].sort(), ...(kind === 'raw' ? {returnChannelReviewed: true} : {})};
     const values = [headers, ...rows];
-    return { id, name, xml: `<worksheet xmlns="${main}"><sheetData>${values.map((row, n) => `<row r="${n + 1}">${row.map((value, c) => `<c r="${String.fromCharCode(65 + c)}${n + 1}" t="inlineStr"><is><t>${value}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>` };
+    return { id, name, xml: `<worksheet xmlns="${main}"><sheetData>${values.map((row, n) => `<row r="${n + 1}">${row.map((value, c) => typeof value==='number' ? `<c r="${String.fromCharCode(65 + c)}${n + 1}"><v>${value}</v></c>` : `<c r="${String.fromCharCode(65 + c)}${n + 1}" t="inlineStr"><is><t>${value}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>` };
   });
   const workbook = zip({
     'xl/workbook.xml': `<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>${specs.map(s => `<sheet name="${s.name}" sheetId="${s.id}" r:id="rId${s.id}"/>`).join('')}</sheets></workbook>`,
@@ -110,4 +110,54 @@ test('the bundled Cry Later workbook supports a repeatable original-order search
  await page.locator('#beamQuery').fill('CL-OC-0001');
  await expect(page.locator('#beamSearchStatus')).toContainText('원주문·원송장 검색 · ASN 후보');
  await expect(page.locator('#beamStage [data-id="CL-RC-0001"]')).toBeVisible();
+});
+
+test('the primary field uses an exact full phone from either sheet, including a numeric cell missing its leading zero', async ({beam:page})=>{
+ const returnData={...returns,rows:[
+  ['DIRECT','ASN-DIRECT','SKU-D','1','B2C','5555-2222-3333','Direct customer','010-8080-2020'],
+  ['JOIN','ASN-JOIN','SKU-A','1','B2C','2222-2222-3333','Demo Customer',''],
+  ['OTHER','ASN-OTHER','SKU-B','1','B2C','3333-2222-3333','Demo Customer',''],
+  ['B2B','ASN-B2B','SKU-A','1','B2B','4444-2222-3333','Demo Customer','010-8080-2020'],
+ ]};
+ const orderData={...orders,rows:[['00007','Demo Customer',1080802020,'SKU-A','0000-8888-7654'],['','Subtotal','','','']]};
+ await load(page,[returnData,orderData]);
+ await page.locator('[data-beam-mode=b2c]').click();
+ const query=page.locator('#beamQuery'), cards=page.locator('#beamStage [data-id]');
+ for(const phone of ['010-8080-2020','1080802020','+82 10 8080 2020']){
+  await query.fill(phone);
+  await expect(cards).toHaveCount(2);
+  await expect(cards.filter({hasText:'ASN-DIRECT'})).toBeVisible();
+  await expect(cards.filter({hasText:'ASN-JOIN'})).toBeVisible();
+ }
+ await query.press('Enter');
+ await expect(page.locator('#barcode')).toBeHidden();
+ await page.locator('#beamEditSearch').click();
+ await query.fill('80802020');
+ await expect(page.locator('#beamEmpty')).toBeVisible();
+ await query.fill('0000-8888-7654');
+ await expect(cards).toHaveCount(1);
+ await expect(cards.first()).toHaveAttribute('data-id','JOIN');
+ const saved=await page.evaluate(()=>JSON.stringify(localStorage));
+ expect(saved).not.toContain('1080802020');
+});
+
+test('the linked Cry Later original order is shown first; other candidates are optional',async({beam:page})=>{
+ const help=await openHelp(page);
+ await help.getByRole('button',{name:demoButtonName}).click();
+ await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+ await help.getByRole('button',{name:'닫기',exact:true}).click();
+ await page.locator('[data-beam-mode=b2c]').click();
+ await page.locator('#beamQuery').fill('CL-OC-0001');
+ await expect(page.locator('#beamStage [data-id="CL-RC-0001"]')).toBeVisible();
+ await page.locator('#beamStart').click();
+ await page.getByRole('button',{name:'파일 열기',exact:true}).click();
+ const link=page.locator('#returnOriginalSearch');
+ await expect(link).toHaveText(/원주문 CL-OC-0001/);
+ await link.click();
+ const dialog=page.locator('#returnOriginalDialog');
+ await expect(dialog.locator('#returnOriginalLinked')).toContainText('CL-OC-0001');
+ await expect(dialog.locator('#phoneOrderResults li')).toHaveCount(0);
+ await dialog.getByRole('button',{name:'다른 원주문 후보 보기'}).click();
+ await expect(dialog.locator('#phoneOrderResults li')).toHaveCount(1);
+ await expect(dialog.locator('#phoneOrderResults li')).toContainText('CL-OC-0070');
 });

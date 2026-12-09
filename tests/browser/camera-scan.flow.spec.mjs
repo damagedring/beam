@@ -258,6 +258,7 @@ test('physical Returns scans the waybill after store selection without starting 
   const waybill='00012345678901234567';
   await mockCamera(page,waybill);
   await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
   const setup=page.locator('#physicalReturns');
   const camera=setup.getByRole('button',{name:'카메라 스캔',exact:true});
   await expect(camera).toBeHidden();
@@ -290,7 +291,7 @@ test('physical Returns scans the waybill after store selection without starting 
   await console.locator('#physicalGradeForm').getByRole('button',{name:'시트 추가'}).click();
   await expect(productCamera).toBeVisible();
   await assertInline(console.locator('#physicalScan'),productCamera);
-  await expect(productCamera).toHaveCSS('color','rgb(188, 188, 188)');
+  await expect(productCamera).toHaveCSS('color','rgb(77, 77, 77)');
   await mockCamera(page,'ITEM-1');
   await productCamera.click();
   await expect(page.locator('.inspection-results-progress #physicalTotal')).toHaveText('실물 1개');

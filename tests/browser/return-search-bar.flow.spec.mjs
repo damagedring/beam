@@ -26,9 +26,13 @@ for (const width of [320, 390, 1200]) {
     await b2c.click();
     await expect(query).toHaveAttribute('placeholder', /고객명/);
     await expect(b2c).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#physicalReturnsLaunch').click();
     await page.locator('#returnIntakeMode').click();
     await expect(query).toBeHidden();
     await expect(page.locator('#returnIntakeScan')).toBeVisible();
+    await expect(bar).toBeHidden();
+    await page.getByRole('button', { name: '반품 조회로 돌아가기' }).click();
+    await expect(b2c).toHaveAttribute('aria-pressed', 'true');
     await b2b.click();
     await expect(query).toBeVisible();
     await expect(query).toHaveAttribute('placeholder', /매장명/);
@@ -46,3 +50,53 @@ test('Returns inspection back and Edit search restore the inline channel control
   await expect(selector).toBeVisible();
   await expect(page.locator('#beamQuery')).toBeVisible();
 });
+
+for (const width of [320, 390, 1440]) {
+  test(`both search channels share one return add menu at ${width}px`, async ({ beam: page }, info) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.locator('#beamHomeReturns').click();
+    const fab = page.locator('#physicalReturnsLaunch');
+    const menu = page.locator('#returnAddDialog');
+    const query = page.locator('#beamQuery');
+    for (const channel of ['B2B', 'B2C']) {
+      const selected = page.getByRole('button', { name: channel, exact: true });
+      if (channel === 'B2C') await selected.click();
+      await query.fill('sample');
+      await expect(fab).toBeVisible();
+      await expect(page.locator('#returnIntakeMode')).toBeHidden();
+      await fab.click();
+      await expect(menu).toBeVisible();
+      await expect(menu.getByRole('heading')).toBeFocused();
+      // The scanner's trailing Enter must neither start nor dismiss work.
+      await page.keyboard.type('900300997199');
+      await page.keyboard.press('Enter');
+      await expect(menu).toBeVisible();
+      await expect(page.locator('#returnIntake')).toBeHidden();
+      await expect(page.locator('#physicalReturns')).toBeHidden();
+      await expect(menu.getByRole('button', { name: /ASN 없이 검수/ })).toBeVisible();
+      await expect(menu.getByRole('button', { name: /입고내역 기록/ })).toBeVisible();
+      const bounds = await menu.boundingBox();
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+      if (channel === 'B2C') await page.screenshot({ path: info.outputPath('add-menu.png') });
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+      await expect(fab).toBeFocused();
+      await fab.click();
+      await page.locator('#returnIntakeMode').click();
+      await expect(menu).toBeHidden();
+      await expect(page.locator('#returnIntakeScan')).toBeVisible();
+      await expect(page.locator('.beam-return-search-bar')).toBeHidden();
+      await page.locator('#returnLookupMode').click();
+      await expect(query).toHaveValue('sample');
+      await expect(query).toBeFocused();
+      await expect(selected).toHaveAttribute('aria-pressed', 'true');
+      await fab.click();
+      await page.locator('#physicalReturnsChoose').click();
+      await expect(menu).toBeHidden();
+      await expect(page.locator('#physicalReturns')).toBeVisible();
+      await page.locator('#physicalClose').click();
+      await expect(fab).toBeFocused();
+    }
+  });
+}

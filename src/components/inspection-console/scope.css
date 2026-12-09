@@ -13,11 +13,13 @@
   --scope-ink:var(--beam-type);
   --scope-idle:color-mix(in srgb,var(--scope-ink) 9%,transparent);
   --scope-progress:var(--status-info);
+  --scope-complete:var(--status-match);
   --scope-excess:#f9b4b8;--scope-warning-icon:var(--inspection-input-error-fill);
  }
  html[data-theme=dark] :is(.inspection-scope-capsule,.inspection-sheet-tabs){
   /* Quantize the dark fill so a solid band is not dithered as a gradient. */
   --scope-progress:rgb(91 91 55);
+  --scope-complete:color-mix(in srgb,var(--status-match) 26%,var(--status-bg-base));
   --scope-excess:rgb(110 43 51);--scope-warning-icon:var(--status-over);
  }
  html[data-theme] #sheetWorkspace .inspection-sheet-tabs{
@@ -68,6 +70,11 @@
  .sheet-progress-warning[hidden]{display:none}
  [data-phase=excess]>.sheet-progress-warning{visibility:visible}
  html[data-theme] :is(.inspection-scope-capsule,.inspection-sheet-tab)[data-phase=excess]{--scope-progress:var(--scope-excess)}
+ /* Keep progress coverage and warning evidence independent of final confirmation. */
+ html[data-theme] :is(.inspection-scope-capsule,.return-scope-progress)[data-inspection-complete]{
+  --scope-progress:var(--scope-complete);
+  --scope-idle:var(--scope-complete);
+ }
  .inspection-scope-capsule{
   display:inline-flex;position:relative;align-items:center;gap:10px;min-block-size:38px;padding:6px 14px;
   border-radius:999px;color:var(--beam-type);font:700 13px/1.3 var(--font-inspection);overflow-wrap:anywhere;
@@ -87,6 +94,7 @@
  }
  @media(forced-colors:active){
   .inspection-scope-capsule{border:1px solid ButtonText}
+  :is(.inspection-scope-capsule,.return-scope-progress)[data-inspection-complete]{--scope-complete:Canvas}
   .sheet-progress-warning{color:CanvasText}
   html[data-theme] body .inspection-sheet-tabs button.inspection-sheet-tab:is([aria-current=true],[aria-pressed=true]){outline:2px solid Highlight}
  }

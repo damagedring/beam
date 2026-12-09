@@ -3,12 +3,12 @@ import { enterScan, test } from './beam-fixture.mjs';
 import { zip } from '../fixtures/scan-workload.mjs';
 
 
-function workbook() {
+function workbook(units = '2', collisions = false) {
   const roles = [
     { kind: 'raw', name: 'Returns',
-      headers: { receipt: 'ASN', returnTracking: 'Waybill', returnChannel: 'Channel', sku: 'SKU', barcode: 'Barcode', name: 'Product', qty: 'Quantity', intakeItemType: 'Type' },
+      headers: { receipt: 'ASN', returnTracking: 'Waybill', returnChannel: 'Channel', sku: 'SKU', barcode: 'Barcode', name: 'Product', qty: 'Quantity', intakeItemType: 'Type', customerName: 'Customer Name', customerPhone: 'Customer Phone', customerAddress: 'Shipping Address' },
       rows: [
-        ['RET-101', '00-1234', 'B2C', 'PRODUCT-A', '', 'Field jacket', '2', ''],
+        ['RET-101', '00-1234', 'B2C', 'PRODUCT-A', '', 'Field jacket', units, '', 'Intake Demo', '010-0000-1234', '77 Fiction Road Unit 11'],
         ['RET-101', '00-1234', 'B2C', 'BOX-A', 'PKG002', 'Mailer', '1', 'PACKAGING'],
         ['RET-102', '001235', 'B2C', 'PRODUCT-B', '0000003', 'Field cap', '1', ''],
         ['RET-103', '001236', 'B2C', 'PRODUCT-A', '0000001', 'Field jacket', '1', 'WRAP'],
@@ -22,6 +22,12 @@ function workbook() {
       rows: [['PRODUCT-A', '0000001', 'Field jacket', 'PRODUCT'], ['BOX-A', 'PKG002', 'Mailer', 'PRODUCT'], ['PRODUCT-B', '0000003', 'Field cap', '상품']],
     },
   ];
+  if (collisions) {
+    roles[0].rows.push(
+      ['RET-101', '00-1234', 'B2C', '0000001', '0000002', 'Field scarf', '1', 'PRODUCT'],
+      ['RET-101', '00-1234', 'B2C', '0000002', 'PKG003', 'Filler', '1', 'AUXILIARY'],
+    );
+  }
   const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
   const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const mappings = {}, sheets = roles.map(({ kind, name, headers, rows }, index) => {
@@ -62,8 +68,9 @@ async function attachReference(page, profile, data) {
 
 async function openIntake(page) {
   await page.getByRole('button', { name: 'B2C', exact: true }).click();
-  await expect(page.locator('#returnLookupMode')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#returnLookupMode')).toBeHidden();
   await expect(page.locator('#beamQuery')).toBeVisible();
+  await page.locator('#physicalReturnsLaunch').click();
   await page.locator('#returnIntakeMode').click();
   await expect(page.locator('#returnIntakeScan')).toBeVisible();
   await expect(page.locator('#returnIntakeHistory summary')).toContainText('Results');
@@ -132,7 +139,7 @@ test.describe('touch viewport', () => {
     const field=page.locator('#returnIntakeScan'),dock=page.locator('#returnIntakeForm'),panel=page.locator('#returnIntake');
     await expect(field).not.toBeFocused();
     await expect(dock).toHaveCSS('position','fixed');
-    await expect(field).toHaveCSS('background-color','rgb(21, 21, 21)');
+    await expect(field).toHaveCSS('background-color','rgb(231, 231, 231)');
     await field.tap();
     await expect(field).toBeFocused();
     const position=await page.evaluate(()=>scrollY);
@@ -148,7 +155,7 @@ test.describe('touch viewport', () => {
     expect(await panel.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height))).toBe(reserved);
     await enterScan(field,'001234');
     await expect(page.locator('#returnIntakeProgress')).toBeVisible();
-    const targets=await page.locator('#returnIntakeForm :is(input,button)').evaluateAll(elements => elements.map(el=>{const b=el.getBoundingClientRect();return [b.x,b.right,b.height];}));
+    const targets=await page.locator('#returnIntakeForm :is(input,button):visible').evaluateAll(elements => elements.map(el=>{const b=el.getBoundingClientRect();return [b.x,b.right,b.height];}));
     expect(targets.every(([left,right,height])=>left>=0&&right<=390&&height>=44)).toBe(true);
     await enterScan(field,'PKG002');
     await expect(page.locator('#returnIntakeProgress')).toContainText('0 / 2 EA');
@@ -160,9 +167,91 @@ test.describe('touch viewport', () => {
       visualViewport.dispatchEvent(new Event('resize'));
     });
     await expect(panel).not.toHaveAttribute('data-scan-keyboard','');
+    const productBox = await page.locator('#returnIntakeProduct').boundingBox();
+    const countBox = await page.locator('#returnIntakeProgress').boundingBox();
+    expect(productBox.y + productBox.height).toBeLessThan(countBox.y);
     await page.screenshot({path:info.outputPath('b2c-intake-phone.png')});
     await page.locator('#returnLookupMode').tap();
     await expect(page.locator('#beamQuery')).toBeVisible();
     await expect(field).toBeHidden();
   });
+});
+
+test('completed local intake stamps the exact B2C ASN in search and survives reload', async ({ beam: page }, info) => {
+  const [profile, data] = workbook();
+  await attachReference(page, profile, data);
+  await openIntake(page);
+  const field = page.locator('#returnIntakeScan');
+  const stamp = page.locator('[data-intake-stamp="RET-101"] time');
+  await enterScan(field, '00-1234');
+  await expect(page.locator('#returnIntakeLast')).toBeVisible();
+  await expect(page.locator('#returnIntakeCustomerName')).toHaveText('Intake Demo');
+  await page.locator('#returnIntakeCustomer summary').click();
+  await expect(page.locator('#returnIntakeCustomerFacts')).toContainText('010-0000-1234');
+  await expect(page.locator('#returnIntakeCustomerFacts')).toContainText('77 Fiction Road Unit 11');
+  await page.locator('#returnIntakeCustomer summary').click();
+  await expect(page.locator('#returnIntakeRows tr')).toHaveCount(1);
+  await enterScan(field, 'PRODUCT-A');
+  await expect(page.locator('#returnIntakeProduct')).toHaveText('Field jacket');
+  await expect(page.locator('#returnIntakeTotal')).toHaveText('1 / 2 EA');
+  await page.screenshot({ path: info.outputPath('intake-console.png') });
+  await page.locator('#returnLookupMode').click();
+  await page.locator('#beamQuery').fill('00-1234');
+  await expect(page.locator('#beamStage [data-id=RET-101]')).toBeVisible();
+  await expect(stamp).toHaveCount(0);
+
+  await openIntake(page);
+  await enterScan(field, '00-1234');
+  await expect(page.locator('#returnIntakeTotal')).toHaveText('1 / 2 EA');
+  await page.clock.setFixedTime(new Date('2026-04-20T15:00:08Z'));
+  await enterScan(field, '0000001');
+  await expect(page.locator('#beamNoticeStrip')).toContainText('입고 기록 완료 · 2 / 2 EA');
+  await expect(page.locator('#returnIntakeStep')).toHaveText('다음 반송장 스캔');
+  await expect(field).toBeFocused();
+  await page.locator('#returnLookupMode').click();
+  await expect(stamp).toHaveAttribute('datetime', '2026-04-20T15:00:08.000Z');
+  await expect(stamp).toContainText('2026.04.21');
+  await expect(stamp).toContainText('00:00:08');
+  await page.screenshot({ path: info.outputPath('intake-stamp.png') });
+  await page.locator('#beamQuery').fill('001235');
+  await expect(page.locator('#beamStage [data-id=RET-102]')).toBeVisible();
+  await expect(page.locator('.beam-intake-stamp:visible')).toHaveCount(0);
+
+  await page.reload();
+  await attachReference(page, null, data);
+  await page.locator('[data-beam-mode=b2c]').click();
+  await page.locator('#beamQuery').fill('00-1234');
+  await expect(stamp).toHaveAttribute('datetime', '2026-04-20T15:00:08.000Z');
+
+  await page.reload();
+  await attachReference(page, null, workbook('3')[1]);
+  await page.locator('[data-beam-mode=b2c]').click();
+  await page.locator('#beamQuery').fill('00-1234');
+  await expect(page.locator('#beamStage [data-id=RET-101]')).toBeVisible();
+  // Let the bounded lookup settle before asserting the changed plan is not stamped.
+  await page.waitForFunction(() => !!document.querySelector('[data-intake-stamp="RET-101"]')?.id);
+  await expect(stamp).toHaveCount(0);
+});
+
+test('intake does not count codes shared by two products or a product and packaging', async ({ beam: page }) => {
+  const [profile, data] = workbook('2', true);
+  await attachReference(page, profile, data);
+  await openIntake(page);
+  const field = page.locator('#returnIntakeScan');
+  const notice = page.locator('#returnIntakeNotice');
+  const count = page.locator('#returnIntakeProgress');
+  await enterScan(field, '001234');
+  await expect(count).toContainText('0 / 3 EA');
+  for (const code of ['0000001','0000002']) {
+    await enterScan(field, code);
+    await expect(notice).toContainText('겹쳐요');
+    await expect(count).toContainText('0 / 3 EA');
+  }
+  await enterScan(field, 'PRODUCT-A');
+  await expect(count).toContainText('1 / 3 EA');
+  await page.reload();
+  await attachReference(page, null, data);
+  await openIntake(page);
+  await enterScan(field, '001234');
+  await expect(count).toContainText('1 / 3 EA');
 });

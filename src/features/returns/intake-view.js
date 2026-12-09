@@ -1,0 +1,97 @@
+import { productIdentityMarkup } from '../../components/product-identity/view.js';
+
+export function createIntakeView(document, l) {
+  const $ = id => document.getElementById(id);
+  const node = (tag, text) => {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    return element;
+  };
+  let shown = null, factsLanguage = '';
+  let rowCells = new Map(), remainingProducts = null;
+  $('returnIntakeMore').onclick = () => appendRows(shown);
+
+  function render(active, next, facts) {
+    $('returnIntakeStep').textContent = active ? l('상품 스캔', 'Scan products') :
+      next ? l('다음 반송장 스캔', 'Scan the next waybill') : l('반송장번호 스캔', 'Scan return waybill');
+    $('returnIntakeCurrent').hidden = !active;
+    const details = $('returnIntakeCustomer');
+    if (shown !== active) {
+      details.open = false;
+      $('returnIntakeCustomerFacts').replaceChildren();
+      rowCells = new Map();
+      if (active) {
+        remainingProducts = active.products.entries();
+        $('returnIntakeRows').replaceChildren();
+        appendRows(active);
+      }
+      shown = active;
+      factsLanguage = '';
+    }
+    if (!active) {
+      $('returnIntakeCustomerName').textContent = '';
+      $('returnIntakeWaybill').textContent = '';
+      $('returnIntakeProduct').replaceChildren();
+      $('returnIntakeRows').replaceChildren();
+      return;
+    }
+    $('returnIntakeCustomerName').textContent = active.customer;
+    $('returnIntakeWaybill').textContent = active.label;
+    const language = l('ko', 'en');
+    if (factsLanguage !== language) {
+      const values = facts(active.receipt, active.products);
+      const fields = [
+        [l('전화번호', 'Phone'), values.phone], [l('주소', 'Address'), values.address],
+        [l('원주문번호', 'Original order'), values.orderId], [l('원송장', 'Original tracking'), values.originalTracking],
+      ];
+      $('returnIntakeCustomerFacts').replaceChildren(...fields.flatMap(([label, value]) =>
+        [node('dt', label), node('dd', value || '—')]));
+      factsLanguage = language;
+    }
+    const product = active.products.get(active.lastCode);
+    const readout = $('returnIntakeProduct');
+    if (readout.dataset.code !== (product?.code || '') || !readout.hasChildNodes()) {
+      if (product) readout.innerHTML = productIdentityMarkup(product.name, product.brand, { fallback: product.sku || product.code });
+      else readout.textContent = l('상품을 스캔하세요.', 'Scan a product.');
+      readout.dataset.code = product?.code || '';
+    }
+    const units = active.recorded + ' / ' + active.expected + ' EA';
+    for (const id of ['returnIntakeProgress', 'returnIntakeTotal']) {
+      if ($(id).textContent !== units) $(id).textContent = units;
+    }
+    for (const [code, [count, remaining]] of rowCells) {
+      const recorded = active.counts.get(code) || 0;
+      const left = active.scannable.get(code) - recorded;
+      count.textContent = String(recorded);
+      remaining.textContent = String(left);
+      remaining.toggleAttribute('data-intake-remaining', left > 0);
+    }
+  }
+
+  function appendRows(active) {
+    if (!active || !remainingProducts) return;
+    const rows = document.createDocumentFragment();
+    for (let index = 0; index < 100; index++) {
+      const next = remainingProducts.next();
+      if (next.done) break;
+      const [code, product] = next.value;
+      const row = node('tr'), item = node('td'), sku = node('small', product.sku || code);
+      const name = node('div');
+      name.innerHTML = productIdentityMarkup(product.name, product.brand, { fallback: product.sku || code });
+      item.append(sku, name);
+      const planned = node('td', String(active.scannable.get(code))), count = node('td'), remaining = node('td');
+      for (const cell of [planned, count, remaining]) cell.className = 'num';
+      row.append(item, planned, count, remaining);
+      rowCells.set(code, [count, remaining]);
+      const units = active.counts.get(code) || 0, left = active.scannable.get(code) - units;
+      count.textContent = String(units);
+      remaining.textContent = String(left);
+      remaining.toggleAttribute('data-intake-remaining', left > 0);
+      rows.append(row);
+    }
+    $('returnIntakeRows').append(rows);
+    $('returnIntakeMore').hidden = rowCells.size >= active.products.size;
+  }
+
+  return { render };
+}

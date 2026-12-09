@@ -54,7 +54,7 @@ const search=attachReturnsSearch({$,document:c.document,window:c.window,performa
  focusBeamInput:c.focusBeamInput,folderShellMarkup,looksLikeTracking:c.looksLikeTracking,mergeProductBrands,
  navigation,openUtilityDialog:(...args)=>c.openUtilityDialog(...args),PhoneOrderUI:c.PhoneOrderUI,
  placeFolderOnRibbon,productIdentityMarkup,rawRows:c.rawRows,receiptBarcodeValue:c.receiptBarcodeValue,
- receiptDisplay:c.receiptDisplay,returnIntake:{current:()=>false,update:()=>false},summarizeExpectedInventoryStatus,
+ receiptDisplay:c.receiptDisplay,returnIntake:{current:()=>false,update:()=>false,paintStamps:()=>{}},summarizeExpectedInventoryStatus,
  trackingMatches:c.trackingMatches,uiIndex:c.uiIndex});
 c.R={beam,...search};
 $('beamStart').onclick=search.beamAdvance;

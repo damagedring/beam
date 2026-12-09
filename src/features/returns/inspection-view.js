@@ -1,3 +1,4 @@
+import { inspectionResultsUnits } from '../../components/inspection-progress/view.js';
 import { filterComparisonRows } from '../../components/inspection-console/ledger-deck.js';
 
 export function createInspectionView({ $, getState, getLanguage, setReceiptIds, enforceActiveMode, syncSearchMode, referenceFingerprintState,
@@ -38,16 +39,18 @@ function drawWorkspaceContext(){
  drawOverviewTracking(rawRows(getState().receipt));
 }
 function drawInspectionTotals(rows){
- const totals={expected:0,actual:0,missing:0,excess:0,matched:0,matchedTypes:0,types:0};
+ const totals={expected:0,actual:0,missing:0,excess:0,matched:0,matchedTypes:0,types:0,covered:0};
  for(const r of rows){
   totals.expected+=r.expected;totals.actual+=r.actual;totals.missing+=r.missing;
   if(r.unregistered)continue;
   totals.excess+=r.excess;
   if(r.expected<=0)continue;
   totals.types++;
+  if(!r.unresolved&&!r.conflict)totals.covered+=Math.min(r.actual,r.expected);
   if(r.status==='일치'&&!r.unresolved){totals.matched+=r.actual;totals.matchedTypes++;}
  }
  for(const key of ['expected','actual','missing','excess'])$(key).textContent=totals[key].toLocaleString();
+ $('returnResultsUnits').textContent=inspectionResultsUnits(totals.covered,totals.expected);
  $('normal').textContent=totals.matched.toLocaleString();
  $('normalTypes').textContent=tr('정상 확인')+' '+totals.matchedTypes.toLocaleString()+' SKU';
  $('normalTypes').title=totals.matchedTypes+' / '+totals.types+' SKU';

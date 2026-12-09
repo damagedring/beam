@@ -20,13 +20,13 @@ export function paintReturnCompletion({$,state,completionState,savedReturnConfir
  $('print').disabled=!state.receipt||!!saved&&!record;
  button.hidden=!!saved;button.disabled=readOnly||result.blocked||reference.status!=='ready';
  button.textContent=result.mode==='report'?beamL('실물 확인 완료','Confirm physical count'):beamL('검수 완료','Finish inspection');button.setAttribute('data-mode',result.mode);
- const hint=result.blocked?result.message:reference.status!=='ready'?fingerprintReadinessMessage(reference.status):result.mode==='report'?(language==='en'?'Complete inspection with discrepancies retained':'차이 기록을 남기고 검수 완료'):(language==='en'?'Finish matched inspection':'수량 일치 검수 완료');
+ const hint=result.blocked?result.message:reference.status!=='ready'?fingerprintReadinessMessage(reference.status):result.mode==='report'?(language==='en'?'Confirm physical count and keep discrepancies open':'실물 확인을 마치고 전산과의 차이는 열어 둡니다'):(language==='en'?'Finish matched inspection':'수량 일치 검수 완료');
  const savedHint=!saved?'':saved.outcome==='difference'
   ?discrepancyReviewLabel(review.stage,beamL)
   :beamL('검수 완료 · 읽기 전용','Inspection complete · read only');
  $('confirmHint').textContent=savedHint||hint;button.title=hint;
  if(saved&&!record)$('confirmHint').textContent+=' · '+beamL('현재 기준자료와 별도로 저장된 기록','Record saved against earlier reference data');
- if(result.mode==='report'){button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','confirmDifferenceDialog');}else{button.removeAttribute('aria-haspopup');button.removeAttribute('aria-controls');}
+ button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','confirmDifferenceDialog');
  mix.hidden=!allocationReviewEntries().some(e=>(e.receipt||e.holdOrigin)===state.receipt);
  mix.disabled=readOnly||!!state.receiptLocked;mix.textContent=language==='en'?'Assign':'배정 검토';
  if($('reportDialog').open)refreshReportDialog();

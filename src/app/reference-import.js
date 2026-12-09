@@ -104,11 +104,14 @@ async function prepareReferencePhones(parsed){
  if(parsed.phoneOrders?.length)prepared.orders=await PhoneOrderCore.build('orders',parsed.phoneOrders);
  const contacts=parsed.reverseContacts?.length?parsed.reverseContacts:parsed.raw?.phoneRecords;
  const orderRecords=parsed.phoneOrders??parsed.reverseOrders;
- if(contacts?.length&&(orderRecords?.length||contacts.some(row=>row.originalTracking))){
+ if(contacts?.length){
   const returns=contacts===parsed.raw.phoneRecords?prepared.returns:
    await PhoneOrderCore.build('returns',contacts,new Set(parsed.raw.map(r=>r.receipt)));
   const orders=prepared.orders??(orderRecords?.length?await PhoneOrderCore.build('orders',orderRecords):null);
-  prepared.reverse=createOriginalOrderReturnSearch(returns,orders,contacts,orderRecords);
+  const search=createOriginalOrderReturnSearch(returns,orders,contacts,orderRecords);
+  prepared.returns??=returns;
+  if(orders)prepared.orders=orders;
+  prepared.reverse={...search,phoneSearchToken:PhoneOrderCore.phoneSearchToken};
  }
  return prepared;
 }

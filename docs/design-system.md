@@ -51,3 +51,15 @@ The 0.15a starting inventory counted 65 literal `font-size:10px`, 111 at `11px`,
 3. Then migrate reused spacing, corners, elevations and stacking in one component family at a time. Record before/after and retire superseded selectors when safe. A raw number is not a defect by itself, and print keeps its own dimensions.
 
 Returns completion presentation belongs to `features/returns/completion-view.js`; the app and existing controllers still own sign-off, review actions and persistence.
+The inspection sequence presents the last 15 entries in scope, oldest to newest;
+Recent Input shows the same window's last five with the newest at the bottom.
+The sequence preserves scan verdicts instead of using current SKU coverage to
+recolor an earlier scan. The light inspection palette keeps the rail dark, uses
+one full-row signal for unidentified entries, and colors the comparison delta
+cell without changing the other cells. Results coverage counts verified units
+against the selected scope's expected quantity (never surplus or unverified
+units). Blind Returns contains only a physical count, without a denominator.
+The strip remains available with Recent Input collapsed. Enter or tapping the
+strip toggles that ledger. With the strip focused, Left/Right reviews the
+selected scan in the product card and shows that entry's own quantity, not a
+reconstructed historical total. It never changes undo or completion targets.
