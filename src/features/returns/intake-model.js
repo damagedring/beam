@@ -81,12 +81,14 @@ export function applyIntakeScan(previous, plan, code, when) {
 
 // Keep canonical barcode event keys and signatures compatible with saved records.
 export function resolveIntakeScan(plan, value) {
-  if (plan.scannable.has(value) || plan.packageCodes.has(value)) return value;
-  return plan.aliases.get(value) || value;
-}
-
-export function isIntakePackaging(plan, value) {
-  return !plan.scannable.has(value) && (plan.packageCodes.has(value) || plan.packageAliases.has(value));
+  const barcode = plan.scannable.has(value);
+  const sku = plan.aliases.get(value);
+  const packaging = plan.packageCodes.has(value) || plan.packageAliases.has(value);
+  if (sku === null || (barcode && sku && sku !== value) || (packaging && (barcode || sku))) {
+    return { status: 'ambiguous' };
+  }
+  if (packaging) return { status: 'packaging' };
+  return { status: 'resolved', code: sku || value };
 }
 
 export function intakeRecordMatches(plan, record) {

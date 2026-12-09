@@ -3,7 +3,7 @@ import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { updateInspectionContext } from '../../app/inspection-context.js';
 import { createIntakeView } from './intake-view.js';
 import { createIntakeStamps } from './intake-stamps.js';
-import { intakeWaybill, makeIntakeCatalog, makeIntakePlan, resolveIntakeScan, isIntakePackaging, intakeRecordMatches } from './intake-model.js';
+import { intakeWaybill, makeIntakeCatalog, makeIntakePlan, resolveIntakeScan, intakeRecordMatches } from './intake-model.js';
 
 export function attachReturnIntake({ store, document, isEnglish, scope, findWaybills, lookupRows, focus, refreshLookup, allowed, isVisible, customerFor, orderFacts, notifyComplete }) {
   const $ = id => document.getElementById(id);
@@ -68,6 +68,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
       empty: l('이 ASN에 기록할 상품이 없어요. 포장재는 기록하지 않아요.', 'This ASN has no products to record. Packaging is skipped.'),
       duplicate: l('이미 입고 기록을 완료한 반송장이에요.', 'Intake already completed for this waybill.'),
       packaging: l('포장재는 건너뛰었어요.', 'Packaging skipped.'),
+      ambiguous: l('이 코드가 서로 다른 상품 또는 포장재와 겹쳐요. 다른 바코드나 SKU를 입력해 주세요. 기록하지 않았어요.', 'This code matches more than one item. Use a different barcode or SKU. Nothing was recorded.'),
       unknown: l('이 반송장에 예정된 상품 바코드가 아니에요. 기록하지 않았어요.', 'This item is not expected for this waybill. Nothing was recorded.'),
       excess: l('이 상품은 예정 수량을 모두 기록했어요.', 'Expected quantity already recorded for this item.'),
       saved: l('스캔을 기록했어요.', 'Scan recorded.'),
@@ -135,8 +136,8 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
       return '';
     }
     const target = active;
-    const code = resolveIntakeScan(target, value);
-    if (isIntakePackaging(target, code)) return 'packaging';
+    const { status, code } = resolveIntakeScan(target, value);
+    if (status !== 'resolved') return status;
     const result = await store.append(modeContext.profile, target, code);
     if (!matchesContext(modeContext) || active !== target) return;
     if (result.status === 'complete') { active = null; return 'duplicate'; }

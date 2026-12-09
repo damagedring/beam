@@ -3,7 +3,7 @@ import { enterScan, test } from './beam-fixture.mjs';
 import { zip } from '../fixtures/scan-workload.mjs';
 
 
-function workbook(units = '2') {
+function workbook(units = '2', collisions = false) {
   const roles = [
     { kind: 'raw', name: 'Returns',
       headers: { receipt: 'ASN', returnTracking: 'Waybill', returnChannel: 'Channel', sku: 'SKU', barcode: 'Barcode', name: 'Product', qty: 'Quantity', intakeItemType: 'Type', customerName: 'Customer Name', customerPhone: 'Customer Phone', customerAddress: 'Shipping Address' },
@@ -22,6 +22,12 @@ function workbook(units = '2') {
       rows: [['PRODUCT-A', '0000001', 'Field jacket', 'PRODUCT'], ['BOX-A', 'PKG002', 'Mailer', 'PRODUCT'], ['PRODUCT-B', '0000003', 'Field cap', '상품']],
     },
   ];
+  if (collisions) {
+    roles[0].rows.push(
+      ['RET-101', '00-1234', 'B2C', '0000001', '0000002', 'Field scarf', '1', 'PRODUCT'],
+      ['RET-101', '00-1234', 'B2C', '0000002', 'PKG003', 'Filler', '1', 'AUXILIARY'],
+    );
+  }
   const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
   const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const mappings = {}, sheets = roles.map(({ kind, name, headers, rows }, index) => {
@@ -225,4 +231,27 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   // Let the bounded lookup settle before asserting the changed plan is not stamped.
   await page.waitForFunction(() => !!document.querySelector('[data-intake-stamp="RET-101"]')?.id);
   await expect(stamp).toHaveCount(0);
+});
+
+test('intake does not count codes shared by two products or a product and packaging', async ({ beam: page }) => {
+  const [profile, data] = workbook('2', true);
+  await attachReference(page, profile, data);
+  await openIntake(page);
+  const field = page.locator('#returnIntakeScan');
+  const notice = page.locator('#returnIntakeNotice');
+  const count = page.locator('#returnIntakeProgress');
+  await enterScan(field, '001234');
+  await expect(count).toContainText('0 / 3 EA');
+  for (const code of ['0000001','0000002']) {
+    await enterScan(field, code);
+    await expect(notice).toContainText('겹쳐요');
+    await expect(count).toContainText('0 / 3 EA');
+  }
+  await enterScan(field, 'PRODUCT-A');
+  await expect(count).toContainText('1 / 3 EA');
+  await page.reload();
+  await attachReference(page, null, data);
+  await openIntake(page);
+  await enterScan(field, '001234');
+  await expect(count).toContainText('1 / 3 EA');
 });
