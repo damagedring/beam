@@ -15,8 +15,8 @@ export function createNavigation(doc, cartons) {
     back.hidden = !canReturn;
     const stepBack = view === 'search' && returnsIntake && intakeProduct;
     const [en, ko] = back.querySelectorAll('[lang]');
-    en.textContent = stepBack ? 'Intake' : 'Returns';
-    ko.textContent = stepBack ? '입고 기록' : '반품';
+    en.textContent = stepBack ? 'Waybill' : 'Returns';
+    ko.textContent = stepBack ? '반송장' : '반품';
     back.dataset.koLabel = stepBack ? '반송장 스캔으로 돌아가기' : '반품 주문 검색으로 돌아가기';
     back.dataset.enLabel = stepBack ? 'Back to waybill scanning' : 'Back to return order search';
     back.setAttribute('aria-label', doc.documentElement.lang === 'en' ? back.dataset.enLabel : back.dataset.koLabel);
