@@ -10,9 +10,10 @@
   border:0;border-radius:0 var(--scan-folder-radius) var(--scan-folder-radius) var(--scan-folder-radius);background:none;
   color:var(--scan-folder-text);
  }
- /* ASN Returns keeps the same folder and identity hierarchy at both widths. */
+ /* The ASN folder and its adjacent Location tile share the body start. */
+ #beamTerminal #scanReadout{--scan-folder-shoulder:24px}
  html[data-theme] .inspection-console #lastScanned.scan-folder{
-  --scan-folder-shoulder:24px;--scan-folder-content-top:32px;
+  --scan-folder-content-top:32px;
   --scan-folder-inset:22px;--scan-folder-radius:17px;
  }
  html[data-theme=dark] .inspection-console .scan-folder{
