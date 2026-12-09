@@ -73,6 +73,7 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   await cells.first().hover();
   expect(await paints()).toEqual(idle);
   await expect(warning.locator('.status-symbol')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  if(!returns)await expect(warning.locator('.status-symbol')).toHaveCSS('font-size','20px');
   if(returns){
    await expect(result.locator('td').nth(4)).toHaveCSS('background-color',fill);
    await page.screenshot({path:info.outputPath('returns-overage-'+theme+'.png')});

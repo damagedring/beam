@@ -305,7 +305,8 @@
    font:660 var(--inspection-product-name-size,var(--inspection-decision-text))/var(--inspection-product-name-leading,1.25) var(--font-ui);
    overflow-wrap:anywhere;
   }
-  html[data-theme] body .inspection-ledger-deck :is(td.sheet-status,td.status-cell,td.carton-row-status,.comparison-status,.physical-row>strong),
+  /* Keep the decision-text minimum separate from Recent Input state symbols. */
+  html[data-theme] body .inspection-ledger-deck :is(td.status-cell,td.carton-row-status,.comparison-status,.physical-row>strong),
   html[data-theme] .inspection-results-workspace .inspection-results-actions :is(.inspection-results-progress,button:not([hidden])){
    font-size:var(--inspection-decision-text);
   }
