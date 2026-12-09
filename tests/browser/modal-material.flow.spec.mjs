@@ -66,7 +66,7 @@ test('at mobile size and reduced transparency, controls remain visible without s
  await expect(dialog.locator('#dataClose')).toBeVisible();
 });
 
-for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits glass and theme-matched scan ledgers',async({beam:page})=>{
+for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' keeps the workflow background separate from theme-matched scan ledgers',async({beam:page})=>{
  const returns=workflow==='Returns';
  if(returns)await returnsInspection(page);
  else{
@@ -89,7 +89,12 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' splits
   expect(material).toMatch(/^linear-gradient/);
   await page.locator('#settingsClose').click();
   const flatReturns=returns&&theme==='dark';
-  await expect(consolePane).toHaveCSS('background-image',flatReturns?'none':material);
+  const flatInventory=workflow==='Inventory';
+  await expect(consolePane).toHaveCSS('background-image',flatReturns||flatInventory?'none':material);
+  if(flatInventory){
+   await expect(page.locator('#cartonSheet')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+   await expect(page.locator('#cartonSheet')).toHaveCSS('box-shadow','none');
+  }
   const glass=ledger.locator(':scope > .inspection-glass-ledger').first();
   await expect(ledger).toHaveCSS('background-image',flatReturns?'none':theme==='light'?/radial-gradient.*rgb\(237, 237, 237\)/:/radial-gradient.*rgb\(36, 36, 36\)/);
   const glassTone=await glass.evaluate(el=>{
