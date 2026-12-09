@@ -21,8 +21,8 @@ test('home exposes exactly the intended four text labels, three modes open enabl
 test('home ↔ returns toggles inert regions and does not write inspection or recovery state',()=>{
  const mark={};
  const nodes=new Map();
- const $=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,inert:false,dataset:{},querySelectorAll:()=>[{},{}],offsetWidth:({beamHomeInbound:310,beamHomeOutbound:405,beamHomeInventory:392,beamHomeReturns:285})[id]||0,style:{setProperty(key,value){this[key]=value}},setAttribute(key,value){this[key]=value},classList:{remove(){},add(){}},focus(){mark.focus=id}});return nodes.get(id)};
- const document={body:{dataset:{}},getElementById:$,addEventListener(type,listener){mark[type]=listener;},querySelector(){return mark.dialog??null;},querySelectorAll(){return [];}};
+ const $=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,inert:false,dataset:{},querySelectorAll:()=>[{},{}],offsetWidth:({beamHomeInbound:310,beamHomeOutbound:405,beamHomeInventory:392,beamHomeReturns:285})[id]||0,style:{setProperty(key,value){this[key]=value}},setAttribute(key,value){this[key]=value},removeAttribute(key){delete this[key]},classList:{remove(){},add(){}},focus(){mark.focus=id}});return nodes.get(id)};
+ const document={body:{dataset:{}},documentElement:{lang:"ko"},getElementById:$,addEventListener(type,listener){mark[type]=listener;},querySelector(){return mark.dialog??null;},querySelectorAll(){return [];}};
  const navigation=createNavigation(document,{hide(){},open(mode){mark.mode=mode;}});
  const window={scrollTo(){}};
  const matchMedia=()=>({matches:true});
@@ -51,6 +51,15 @@ test('home ↔ returns toggles inert regions and does not write inspection or re
  assert.equal(document.body.dataset.beamView,'home');assert.equal($('beamHomeSlotInbound').dataset.center,'true');
  $('beamHomeReturns').onclick();assert.equal(document.body.dataset.beamView,'home');
  $('beamHomeReturns').onclick();assert.equal(document.body.dataset.beamView,'search');assert.equal(mark.focus,'beamQuery');assert.equal($('beamHome').inert,true);
+ navigation.setReturnsIntake(true,true,true);
+ assert.equal($('beamBack')['aria-disabled'],'true');
+ assert.equal($('beamBack')['aria-controls'],'returnIntake');
+ assert.equal($('beamBack')['aria-label'],'반송장 스캔으로 돌아가기');
+ document.documentElement.lang='en';
+ navigation.setReturnsIntake(true);
+ assert.equal($('beamBack')['aria-disabled'],undefined);
+ assert.equal($('beamBack')['aria-label'],'Back to return order search');
+ navigation.setReturnsIntake(false);
  $('beamHomeBack').onclick();assert.equal(document.body.dataset.beamView,'home');assert.equal(mark.focus,'beamHomeReturns');
  $('beamHomeOutbound').onclick();$('beamHomeOutbound').onclick();assert.equal(mark.mode,'outbound');assert.equal(document.body.dataset.beamView,'carton');
 });

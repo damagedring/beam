@@ -10,6 +10,8 @@ const workbook = combinedWorkbook({ inventory: [
   [location, cartonA, codeA, 'SKU-FIRST', 'Paste demo A', 'Synthetic', 3],
   [location, cartonA, codeB, secondSku, 'Paste demo B', 'Synthetic', 1],
   [location, cartonB, altCode, 'SKU-ALT', 'Other carton product', 'Synthetic', 1],
+  ['LOC-BULK', 'BOX-BULK', codeA, 'SKU-FIRST', 'Paste demo A', 'Synthetic', 2499],
+  ['LOC-BULK', 'BOX-BULK', codeB, secondSku, 'Paste demo B', 'Synthetic', 1],
 ] });
 
 async function loadWorkbook(page) {
@@ -205,4 +207,33 @@ test('paste control and dialog have English labels, do not apply on Escape, and 
   await apply(page).press('Control+Enter');
   await expect(dialog(page)).toBeHidden();
   await expect(scans(page)).toHaveCount(1);
+});
+
+test('a 2,500-line Excel paste saves and reloads without truncation; 2,501 adds nothing', async ({ beam: page }) => {
+  const rows = [...Array(2499).fill(codeA), secondSku];
+  const text = rows.join('\r\n');
+  await loadWorkbook(page);
+  await chooseInventoryScope(page, 'LOC-BULK', 'BOX-BULK');
+  await launcher(page).click();
+  await clipboard(page, text + '\r\n' + codeA);
+  await expect(page.locator('#inventoryScanPasteStatus')).toHaveText(/2,500줄까지/);
+  await expect(apply(page)).toBeDisabled();
+  await expect(scans(page)).toHaveCount(0);
+
+  await clipboard(page, text);
+  await expect(page.locator('#inventoryScanPasteStatus')).toHaveText('2,500줄 추가 가능');
+  await apply(page).click();
+  await expect(page.locator('#cartonCount')).toContainText('2,500 / 2,500');
+  await expect(page.locator('#cartonLast')).toHaveText('Paste demo B');
+  await page.locator('#cartonFinish').click();
+  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
+  const [saved] = await getCompletions(page);
+  expect(saved.events.map(event => event.value)).toEqual(rows);
+  expect(new Set(saved.events.map(event => event.id)).size).toBe(2500);
+
+  await page.reload();
+  await loadWorkbook(page);
+  await chooseInventoryScope(page, 'LOC-BULK', 'BOX-BULK');
+  await expect(page.locator('#cartonCount')).toContainText('2,500 / 2,500');
+  await expect(launcher(page)).toBeDisabled();
 });

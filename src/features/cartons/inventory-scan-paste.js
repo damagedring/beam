@@ -1,6 +1,6 @@
 import { inspectScanShape, isInnerBoxCommand } from '../../domain/scanner-input.js';
 
-export const inventoryPasteRowLimit = 1000;
+export const inventoryPasteRowLimit = 2500;
 const codeLimit = 200;
 
 // Plain-text Excel clipboard: accept line endings from Windows/Mac and one
@@ -48,8 +48,11 @@ function explainIssue(l, { issue, line }) {
     `Row ${line}: More than one column. Copy only the barcode or SKU column.`);
   if (issue === 'code') return l(`${line}행: 한 줄에 바코드나 SKU 하나만 넣어 주세요.`,
     `Row ${line}: Use a single barcode or SKU, not a formula or special command.`);
-  if (issue === 'limit') return l('한 번에 1,000줄까지 추가할 수 있어요. 나눠 붙여넣어 주세요.',
-    'Paste up to 1,000 scans at a time. Split this list into smaller batches.');
+  if (issue === 'limit') {
+    const limit = inventoryPasteRowLimit.toLocaleString('en-US');
+    return l(`한 번에 ${limit}줄까지 추가할 수 있어요. 나눠 붙여넣어 주세요.`,
+      `Paste up to ${limit} scans at a time. Split this list into smaller batches.`);
+  }
   return '';
 }
 

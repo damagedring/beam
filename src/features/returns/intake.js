@@ -8,7 +8,7 @@ import { intakeWaybill, makeIntakeCatalog, makeIntakePlan, resolveIntakeScan, in
 export function attachReturnIntake({ store, document, isEnglish, scope, findWaybills, lookupRows, focus, refreshLookup, setIntakeNavigation = () => {}, allowed, isVisible, customerFor, orderFacts, notifyComplete }) {
   const $ = id => document.getElementById(id);
   const search = $('returnAsnLookup'), finder = $('beamFindFold'), panel = $('returnIntake'), form = $('returnIntakeForm'), field = $('returnIntakeScan');
-  const title = $('returnIntakeTarget'), notice = $('returnIntakeNotice'), cancel = $('returnIntakeCancel');
+  const title = $('returnIntakeTarget'), notice = $('returnIntakeNotice');
   const history = $('returnIntakeHistory'), filter = $('returnIntakeFilter'), log = $('returnIntakeLog');
   const referenceTip = $('returnIntakeReference');
   const l = (ko, en) => isEnglish() ? en : ko;
@@ -54,8 +54,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     panel.setAttribute('aria-busy', String(busy));
     $('returnIntakeHistorySurface').hidden = product;
     if (product && history.open) history.open = false;
-    cancel.hidden = !product;
-    cancel.disabled = busy;
+    setIntakeNavigation(true, product, busy);
     view.render(active, status === 'done' || status === 'doneBusy', orderFacts);
     updateInspectionContext(document,{view:'search',key:active?.waybill||'intake',label:l('입고 기록','Intake log'),title:active?.label||active?.waybill||l('반품 입고','Return intake'),rows:active?[[l('ASN','ASN'),active.receipt],[l('입고 수량','Recorded quantity'),active.recorded+' / '+active.expected+' EA']]:[]});
     const messages = {
@@ -263,7 +262,15 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
   field.oncompositionstart = () => { composing = true; };
   field.oncompositionend = () => { composing = false; };
   field.onkeydown = event => { if (event.key === 'Enter' && (event.repeat || event.isComposing || event.keyCode === 229)) event.preventDefault(); };
-  cancel.onclick = () => { status = active?.recorded ? 'paused' : 'left'; active = null; field.value = ''; render(); focus('returnIntakeScan', 'returnIntake'); };
+  function back() {
+    if (busy) return;
+    if (!active) return select(false);
+    status = active.recorded ? 'paused' : 'left';
+    active = null;
+    field.value = '';
+    render();
+    focus('returnIntakeScan', 'returnIntake');
+  }
   history.addEventListener('toggle', () => refreshHistory());
   filter.oninput = () => { loadVersion++; refreshHistory(); };
   function submitCamera(value) {
@@ -273,6 +280,6 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     // Storage is asynchronous. Only the accepted record updates the shared readout.
     return false;
   }
-  return { update, current, open, paintStamps: stamps.paint, leave: () => select(false),
+  return { update, current, open, back, paintStamps: stamps.paint, leave: () => select(false),
     submitCamera, cameraScope: () => current() ? active ? 'intake:' + active.waybill : 'intake:waybill' : null };
 }

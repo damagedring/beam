@@ -178,7 +178,10 @@ test.describe('touch viewport', () => {
     const countBox = await page.locator('#returnIntakeProgress').boundingBox();
     expect(productBox.y + productBox.height).toBeLessThan(countBox.y);
     await page.screenshot({path:info.outputPath('b2c-intake-phone.png')});
-    await page.locator('#beamWorkNav #beamBack').tap();
+    await page.getByRole('button', { name: '반송장 스캔으로 돌아가기' }).tap();
+    await expect(field).not.toBeFocused();
+    await expect(page.locator('#returnIntakeTarget')).toHaveText('반송장번호 스캔');
+    await page.getByRole('button', { name: '반품 주문 검색으로 돌아가기' }).tap();
     await expect(page.locator('#beamQuery')).toBeVisible();
     await expect(field).toBeHidden();
   });
@@ -205,7 +208,8 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
     expect((await page.locator('#' + id).boundingBox()).height).toBeGreaterThanOrEqual(44);
   }
   await page.screenshot({ path: info.outputPath('intake-console.png') });
-  await page.locator('#beamWorkNav #beamBack').click();
+  await page.getByRole('button', { name: '반송장 스캔으로 돌아가기' }).click();
+  await page.getByRole('button', { name: '반품 주문 검색으로 돌아가기' }).click();
   await page.locator('#beamQuery').fill('00-1234');
   await expect(page.locator('#beamStage [data-id=RET-101]')).toBeVisible();
   await expect(stamp).toHaveCount(0);
@@ -318,15 +322,15 @@ test('intake uses a compact party header, actual progress and a readable receipt
   }
   await receipt.locator('summary').click();
   await expect(receipt.locator('.intake-product-ledger')).toBeHidden();
-  const leave = page.locator('#returnIntakeCancel');
-  const footerBox = await receipt.locator('footer').boundingBox();
-  const leaveBox = await leave.boundingBox();
-  expect(leaveBox.height).toBeGreaterThanOrEqual(44);
-  expect(leaveBox.y + leaveBox.height).toBeLessThanOrEqual(footerBox.y + footerBox.height);
+  await expect(receipt.locator('footer button')).toHaveCount(0);
+  const back = page.getByRole('button', { name: '반송장 스캔으로 돌아가기' });
+  expect((await back.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await page.locator('#theme').click();
   await expect(scope).toContainText('50%');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-  await leave.click();
+  await back.click();
+  await expect(page.locator('#returnIntakeNotice')).toContainText('기록을 보관했어요');
+  await expect(field).toBeFocused();
   await enterScan(field, long.waybill);
   await expect(page.locator('#returnIntakeProgress')).toHaveText('1 / 2 EA');
 });

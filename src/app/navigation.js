@@ -5,13 +5,24 @@ export function createNavigation(doc, cartons) {
   const screens = { home: element('beamHome'), search: element('beamSearch'), inspection: element('sheetWorkspace'), physical: element('physicalActive'), folders: element('workFolderScreen') };
   const context=attachInspectionContext(doc);
   bindInspectionLedgerDecks(doc);
-  let view = 'home', returnsIntake = false;
+  let view = 'home', returnsIntake = false, intakeProduct = false, intakeSaving = false;
   const viewListeners = new Set();
   let mayLeavePhysical = () => true;
 
   function syncReturnControls() {
     const canReturn = view === 'inspection' || view === 'physical' || (view === 'search' && returnsIntake);
-    element('beamBack').hidden = !canReturn;
+    const back = element('beamBack');
+    back.hidden = !canReturn;
+    const stepBack = view === 'search' && returnsIntake && intakeProduct;
+    const [en, ko] = back.querySelectorAll('[lang]');
+    en.textContent = stepBack ? 'Intake' : 'Returns';
+    ko.textContent = stepBack ? '입고 기록' : '반품';
+    back.dataset.koLabel = stepBack ? '반송장 스캔으로 돌아가기' : '반품 주문 검색으로 돌아가기';
+    back.dataset.enLabel = stepBack ? 'Back to waybill scanning' : 'Back to return order search';
+    back.setAttribute('aria-label', doc.documentElement.lang === 'en' ? back.dataset.enLabel : back.dataset.koLabel);
+    back.setAttribute('aria-controls', stepBack ? 'returnIntake' : 'beamSearch');
+    if (view === 'search' && returnsIntake && intakeSaving) back.setAttribute('aria-disabled', 'true');
+    else back.removeAttribute('aria-disabled');
     element('beamWorkStatus').hidden = canReturn;
   }
 
@@ -38,7 +49,13 @@ export function createNavigation(doc, cartons) {
     if (next === 'carton') cartons.open(cartonMode);
   }
 
-  function setReturnsIntake(active) { returnsIntake = active; syncReturnControls(); }
+  function setReturnsIntake(active, product = false, saving = false) {
+    if (returnsIntake === active && intakeProduct === product && intakeSaving === saving) return;
+    returnsIntake = active;
+    intakeProduct = product;
+    intakeSaving = saving;
+    syncReturnControls();
+  }
 
   return { show, setReturnsIntake, isPhysical: () => view === 'physical', protectPhysical(leave) { mayLeavePhysical = leave; }, isInspection: () => view === 'inspection', watchView(listener) { viewListeners.add(listener); listener(view); } };
 }

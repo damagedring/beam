@@ -19,10 +19,11 @@ test('rectangular or structured clipboard data and reserved commands are not app
 });
 
 test('bounded clipboard validation rejects over-capacity payloads before application', () => {
-  const atLimit = Array(inventoryPasteRowLimit).fill('0003').join('\r\n');
+  assert.equal(inventoryPasteRowLimit, 2500);
+  const atLimit = Array(2500).fill('0'.repeat(200)).join('\t\r\n');
   assert.equal(parseInventoryScanPaste(atLimit).rows.length, inventoryPasteRowLimit);
   assert.deepEqual(parseInventoryScanPaste(atLimit+'\n0004'), { issue: 'limit' });
-  assert.deepEqual(parseInventoryScanPaste(' '.repeat(204001)), { issue: 'limit' });
+  assert.deepEqual(parseInventoryScanPaste(' '.repeat(510001)), { issue: 'limit' });
 });
 
 test('mixed decisions and interrupted batches report actual applied counts without silently replaying', () => {

@@ -734,7 +734,7 @@ const {beamKnownJobs,beamKnownAsns,beamNewSearch,beamInspectionEscape,enterInspe
 function beamEnter(){return enterInspection();}
 const beamHome=attachHome({$, document, window, performance, matchMedia, ResizeObserver:globalThis.ResizeObserver, navigation,
  onBack:()=>{
-  if(returnIntake.current())returnIntake.leave();
+  if(returnIntake.current())returnIntake.back();
   else if(navigation.isPhysical()){if(navigation.show('search')!==false)$('physicalReturnsLaunch').focus({preventScroll:true});}
   else beamNewSearch();
  }, onReturns:()=>beamView(true)});
