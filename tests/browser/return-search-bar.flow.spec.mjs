@@ -64,6 +64,12 @@ for (const width of [320, 390, 1440]) {
       await fab.click();
       await expect(menu).toBeVisible();
       await expect(menu.getByRole('heading')).toBeFocused();
+      // The scanner's trailing Enter must neither start nor dismiss work.
+      await page.keyboard.type('900300997199');
+      await page.keyboard.press('Enter');
+      await expect(menu).toBeVisible();
+      await expect(page.locator('#returnIntake')).toBeHidden();
+      await expect(page.locator('#physicalReturns')).toBeHidden();
       await expect(menu.getByRole('button', { name: /ASN 없이 검수/ })).toBeVisible();
       await expect(menu.getByRole('button', { name: /입고내역 기록/ })).toBeVisible();
       const bounds = await menu.boundingBox();
