@@ -108,7 +108,7 @@
   margin-inline-start:auto;color:var(--results-muted);font:530 var(--inspection-decision-size)/1.3 var(--font-ui);
  }
  #returnIntake #returnIntakeCancel{margin:0;font-weight:600;font-size:var(--inspection-decision-size)}
- #returnIntakeMore:not([hidden]){margin:8px var(--inspection-row-inset)}
+ #returnIntakeMore:not([hidden]){margin:8px var(--inspection-row-inset);min-block-size:var(--touch-target-size)}
 
  .return-intake-history-search{display:grid;gap:6px;padding:10px var(--inspection-row-inset)}
  #returnIntakeFilter{max-inline-size:100%;min-height:var(--touch-target-size);font-size:1rem}
@@ -121,7 +121,10 @@
 
  #returnIntakeForm input{flex:1;min-inline-size:0;font-family:var(--font-terminal)}
  #returnIntake #returnIntakeFields{display:flex;gap:8px;grid-column:1/-1;inline-size:100%;align-items:center}
- #returnIntakeFields button[type=submit]{min-inline-size:var(--touch-target-size);border-radius:var(--beam-radius-pill)}
+ #returnIntakeFields :is(input,button[type=submit]){min-block-size:var(--touch-target-size)}
+ #returnIntakeFields button[type=submit]{
+  min-inline-size:var(--touch-target-size);border-radius:var(--beam-radius-pill);font-size:var(--inspection-decision-size);
+ }
  #returnIntakeFields .beam-scan-entry{display:block;position:relative;flex:1;min-inline-size:0}
  html[data-theme] #returnIntakeFields input{width:100%;box-sizing:border-box;border-radius:var(--beam-radius-pill);padding-inline:12px 50px}
  #returnIntakeFields .beam-camera-toggle:not([hidden]){

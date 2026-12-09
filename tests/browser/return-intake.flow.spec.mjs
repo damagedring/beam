@@ -201,6 +201,9 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await enterScan(field, 'PRODUCT-A');
   await expect(page.locator('#returnIntakeProduct .product-name-inline')).toHaveText('Field jacket');
   await expect(page.locator('#returnIntakeTotal')).toHaveText('1 / 2 EA');
+  for (const id of ['returnIntakeScan', 'returnIntakeSubmit']) {
+    expect((await page.locator('#' + id).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
   await page.screenshot({ path: info.outputPath('intake-console.png') });
   await page.locator('#beamWorkNav #beamBack').click();
   await page.locator('#beamQuery').fill('00-1234');
