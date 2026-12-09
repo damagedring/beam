@@ -450,6 +450,7 @@ export const translations = {
   "고객명 조회 자료의 주문 또는 이름을 확인하세요.": "Verify the order IDs and names in customer lookup data.",
   "고객명은 4096자 이하여야 합니다.": "Customer name must not exceed 4096 characters.",
   "Beam 홈으로 돌아가기": "Back to Beam home",
+  "반품 주문 검색으로 돌아가기": "Back to return order search",
   "영수증 펼쳐보기": "Unfold receipt",
   "오더 시트 도구": "Order sheet tools",
   "초과 스캔 지점": "Excess scan markers",

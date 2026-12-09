@@ -108,3 +108,34 @@ for (const width of [320, 390, 1440]) {
     }
   });
 }
+
+test('the Beam logo still opens Home and the Intake back capsule restores the same query', async ({ beam: page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#beamHomeReturns').click();
+  await page.locator('#fileMenuButton').click();
+  await page.locator('#language').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.locator('#settingsClose').click();
+  await page.locator('#theme').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const query = page.locator('#beamQuery');
+  const nav = page.locator('#beamWorkNav');
+  const back = nav.getByRole('button', { name: 'Back to return order search' });
+  await page.getByRole('button', { name: 'B2C', exact: true }).click();
+  await query.fill('CL-OC-0031');
+  await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#returnIntakeMode').click();
+  await expect(back).toBeVisible();
+  await nav.locator('#beamHomeBack').click();
+  await expect(page.locator('#beamHome')).toBeVisible();
+  await expect(back).toBeHidden();
+  await page.locator('#beamHomeReturns').click();
+  await expect(page.locator('#returnIntakeScan')).toBeVisible();
+  await expect(back).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.screenshot({ path: info.outputPath('intake-nav-dark.png') });
+  await back.click();
+  await expect(query).toHaveValue('CL-OC-0031');
+  await expect(page.getByRole('button', { name: 'B2C', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(back).toBeHidden();
+});
