@@ -46,8 +46,9 @@ export function createScopedHistoryDirectory({ db, namespace, workspace, rawPref
               finish(false);
               return;
             }
-            if (!validate(cursor.value)) throw Error('Invalid directory source record');
-            put(store, cursor.value);
+            const source=cursor.value;
+            if (!validate(source)) throw Error('Invalid directory source record');
+            put(store, source);
             store.put({ key: stateKey, last: cursor.key });
             finish(true);
           } catch { store.transaction.abort(); }
@@ -78,10 +79,13 @@ export function createScopedHistoryDirectory({ db, namespace, workspace, rawPref
   function ready() {
     if (!migration) {
       migration = (async () => {
-        if (await recheck()) return;
         // One clone/validation per task and transaction. All tabs share the
         // committed checkpoint so an interrupted first directory open resumes.
-        while (await migrateOne()) await new Promise(resolve => setTimeout(resolve, 0));
+        for(let pass=0;pass<3;pass++){
+          if(await recheck())return;
+          while(await migrateOne())await new Promise(resolve=>setTimeout(resolve,0));
+        }
+        if(!await recheck())throw Error('Saved records changed during indexing; retry.');
       })().finally(() => { migration = null; });
     }
     return migration;

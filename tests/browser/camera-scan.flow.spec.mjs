@@ -302,3 +302,44 @@ test('physical Returns scans the waybill after store selection without starting 
   await expect(console).toBeHidden();
   await expect.poll(()=>page.evaluate(()=>window.cameraMock.stops)).toBe(1);
 });
+
+test('30 reopened Returns camera views settle with no remaining streams or DOM/listener growth',async({beam:page},info)=>{
+ test.setTimeout(60_000);
+ await mockCamera(page,'0012345678901');
+ await page.evaluate(()=>window.cameraMock.show(false));
+ await openReturns(page);
+ const toggle=page.locator('#scanform .beam-camera-toggle');
+ const camera=page.locator('#barcode-camera-window');
+ const client=await page.context().newCDPSession(page);
+ async function cycle(){
+  await toggle.click();
+  const video=camera.locator('video');
+  await expect(video).toBeVisible();
+  await expect.poll(()=>video.evaluate(element=>element.srcObject?.getVideoTracks().length||0)).toBe(1);
+  await camera.locator('.beam-camera-close').click();
+  await expect(camera.locator('video')).toBeHidden();
+ }
+ async function settled(){
+  await client.send('HeapProfiler.collectGarbage');
+  const [counters,heap,tracks]=await Promise.all([
+   client.send('Memory.getDOMCounters'),client.send('Runtime.getHeapUsage'),
+   page.evaluate(()=>({acquired:window.cameraMock.calls.length,stopped:window.cameraMock.stops,
+    active:[...document.querySelectorAll('video')].flatMap(video=>video.srcObject?.getTracks?.()||[]).filter(track=>track.readyState==='live').length})),
+  ]);
+  return {...counters,heap:heap.usedSize,...tracks};
+ }
+ for(let i=0;i<3;i++)await cycle();
+ const initial=await settled();
+ for(let i=0;i<15;i++)await cycle();
+ const middle=await settled();
+ for(let i=0;i<15;i++)await cycle();
+ const last=await settled();
+ await client.detach();
+ await info.attach('camera-lifetime.json',{body:JSON.stringify({initial,middle,last}),contentType:'application/json'});
+ expect(last.acquired-initial.acquired).toBe(30);
+ expect(last.stopped-initial.stopped).toBe(30);
+ expect(last.active).toBe(0);
+ expect(last.documents).toBe(initial.documents);
+ expect(last.nodes).toBeLessThanOrEqual(Math.max(initial.nodes,middle.nodes)+2);
+ expect(last.jsEventListeners).toBeLessThanOrEqual(Math.max(initial.jsEventListeners,middle.jsEventListeners));
+});
