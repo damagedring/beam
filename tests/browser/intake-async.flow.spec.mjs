@@ -41,7 +41,7 @@ test('intake keeps deferred saves with their original context across navigation 
     const hidden = createHarness();
     await submit(hidden, '1234');
     const hiddenScan = await submit(hidden, 'CODE', false);
-    hidden.$('returnLookupMode').onclick();
+    hidden.intake.leave();
     hidden.finish();
     await hiddenScan.operation;
     hidden.intake.open();
@@ -56,7 +56,7 @@ test('intake keeps deferred saves with their original context across navigation 
     const failed = createHarness();
     await submit(failed, '1234');
     const failedScan = await submit(failed, 'CODE', false);
-    failed.$('returnLookupMode').onclick();
+    failed.intake.leave();
     failed.fail();
     await failedScan.operation;
     failed.intake.open();

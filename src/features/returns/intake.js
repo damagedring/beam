@@ -5,9 +5,8 @@ import { createIntakeView } from './intake-view.js';
 import { createIntakeStamps } from './intake-stamps.js';
 import { intakeWaybill, makeIntakeCatalog, makeIntakePlan, resolveIntakeScan, intakeRecordMatches } from './intake-model.js';
 
-export function attachReturnIntake({ store, document, isEnglish, scope, findWaybills, lookupRows, focus, refreshLookup, allowed, isVisible, customerFor, orderFacts, notifyComplete }) {
+export function attachReturnIntake({ store, document, isEnglish, scope, findWaybills, lookupRows, focus, refreshLookup, setIntakeNavigation = () => {}, allowed, isVisible, customerFor, orderFacts, notifyComplete }) {
   const $ = id => document.getElementById(id);
-  const lookup = $('returnLookupMode');
   const search = $('returnAsnLookup'), finder = $('beamFindFold'), panel = $('returnIntake'), form = $('returnIntakeForm'), field = $('returnIntakeScan');
   const title = $('returnIntakeTarget'), notice = $('returnIntakeNotice'), cancel = $('returnIntakeCancel');
   const history = $('returnIntakeHistory'), filter = $('returnIntakeFilter'), log = $('returnIntakeLog');
@@ -111,6 +110,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
   function select(on) {
     if (!on) loadVersion++;
     enabled = on;
+    setIntakeNavigation(on);
     if (!on) { if (!busy) active = null; field.value = ''; view.render(null, false, orderFacts); }
     update();
     if (on) {
@@ -258,7 +258,6 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     });
   }
 
-  lookup.onclick = () => select(false);
   function open() { select(true); if(lastContext)void store.prune(lastContext.profile).catch(() => {}); }
   form.onsubmit = submit;
   field.oncompositionstart = () => { composing = true; };

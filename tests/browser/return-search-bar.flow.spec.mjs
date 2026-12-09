@@ -31,7 +31,15 @@ for (const width of [320, 390, 1200]) {
     await expect(query).toBeHidden();
     await expect(page.locator('#returnIntakeScan')).toBeVisible();
     await expect(bar).toBeHidden();
-    await page.getByRole('button', { name: '반품 조회로 돌아가기' }).click();
+    const back = page.locator('#beamWorkNav').getByRole('button', { name: '반품 주문 검색으로 돌아가기' });
+    await expect(back).toBeVisible();
+    await expect(page.locator('#returnIntake button#returnLookupMode')).toHaveCount(0);
+    const target = await back.boundingBox();
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    expect(target.x + target.width).toBeLessThanOrEqual(width);
+    await back.focus();
+    await page.keyboard.press('Enter');
+    await expect(back).toBeHidden();
     await expect(b2c).toHaveAttribute('aria-pressed', 'true');
     await b2b.click();
     await expect(query).toBeVisible();
@@ -87,7 +95,7 @@ for (const width of [320, 390, 1440]) {
       await expect(menu).toBeHidden();
       await expect(page.locator('#returnIntakeScan')).toBeVisible();
       await expect(page.locator('.beam-return-search-bar')).toBeHidden();
-      await page.locator('#returnLookupMode').click();
+      await page.locator('#beamWorkNav #beamBack').click();
       await expect(query).toHaveValue('sample');
       await expect(query).toBeFocused();
       await expect(selected).toHaveAttribute('aria-pressed', 'true');

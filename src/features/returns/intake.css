@@ -4,12 +4,11 @@
  #returnAddDialog{inline-size:min(360px,calc(100% - 32px));box-sizing:border-box;padding:20px}
  .return-add-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-block-end:12px}
  .return-add-head h2{font-size:1.125rem;margin:0}
- .return-add-head button,#returnLookupMode{min-height:var(--touch-target-size);font-size:.875rem}
+ .return-add-head button{min-height:var(--touch-target-size);font-size:.875rem}
  .return-add-actions{display:grid;gap:8px}
  .return-add-actions button{display:grid;gap:4px;text-align:start;min-height:var(--touch-target-size);padding:12px 14px;border-radius:16px}
  .return-add-actions strong{font-size:1rem}
  .return-add-actions small{font-size:.875rem;font-weight:400}
- #returnLookupMode{margin-block-end:12px}
  #returnIntakeTarget{display:block;margin-block:0 12px;font-size:clamp(19px,4vw,26px);font-weight:700;line-height:1.2}
  #returnIntakeForm>div{display:flex;gap:8px;align-items:stretch}
  #returnIntake :is(input,button,summary){min-height:var(--touch-target-size)}

@@ -697,7 +697,7 @@ syncSearchMode();
 /* Separate search state: nothing viewed or typed here is an inspection event. */
 const beam={mode:isB2C()?'b2c':'b2b',query:'',sku:'',picked:'',candidate:'',phase:'search',party:'',nodes:new Map(),motion:null,index:null,lookup:null,composing:false,skuComposing:false};
 const returnIntake=attachReturnIntake({store:createIntakeStore({workspaceId:defaultInspectionWorkspace}),document,isEnglish:()=>language==='en',scope:()=>({raw:state.data.raw,catalog:state.data.sku,profile:MappingUI.cartonProfile().id}),findWaybills:value=>trackingMatches(value,()=>true,true),lookupRows:rawRows,customerFor:id=>uiIndex().orderSearch.get(id)?.names?.join(' / ')||rawRows(id)[0]?.seller,orderFacts:PhoneOrderUI.intakeDetails,
- notifyComplete:(text,origin)=>noticeStrips.show(text,{tone:'complete',key:'return-intake-complete',origin}),focus:focusBeamInput,refreshLookup:()=>beamRender(),allowed:id=>uiIndex().modeSets.b2c.has(id),isVisible:()=>!$('beamSearch').hidden});
+ notifyComplete:(text,origin)=>noticeStrips.show(text,{tone:'complete',key:'return-intake-complete',origin}),focus:focusBeamInput,refreshLookup:()=>beamRender(),setIntakeNavigation:navigation.setReturnsIntake,allowed:id=>uiIndex().modeSets.b2c.has(id),isVisible:()=>!$('beamSearch').hidden});
 const physicalReturns=attachPhysicalReturns({$,document,window,l:beamL,getState:()=>state,Engine,trackingMatches,
  openUtilityDialog,navigation,audio:scanAudio,drawPhysicalPickingLocation,workspaceId:defaultInspectionWorkspace,
  capturePublication(){
@@ -733,7 +733,11 @@ const {beamKnownJobs,beamKnownAsns,beamNewSearch,beamInspectionEscape,enterInspe
 });
 function beamEnter(){return enterInspection();}
 const beamHome=attachHome({$, document, window, performance, matchMedia, ResizeObserver:globalThis.ResizeObserver, navigation,
- onBack:()=>{if(navigation.isPhysical()){if(navigation.show('search')!==false)$('physicalReturnsLaunch').focus({preventScroll:true});}else beamNewSearch();}, onReturns:()=>beamView(true)});
+ onBack:()=>{
+  if(returnIntake.current())returnIntake.leave();
+  else if(navigation.isPhysical()){if(navigation.show('search')!==false)$('physicalReturnsLaunch').focus({preventScroll:true});}
+  else beamNewSearch();
+ }, onReturns:()=>beamView(true)});
 function beamShowHome(focus=true){return beamHome.showHome(focus);}
 
 document.addEventListener('keydown',beamInspectionEscape,true);

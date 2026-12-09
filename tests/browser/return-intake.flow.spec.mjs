@@ -68,7 +68,7 @@ async function attachReference(page, profile, data) {
 
 async function openIntake(page) {
   await page.getByRole('button', { name: 'B2C', exact: true }).click();
-  await expect(page.locator('#returnLookupMode')).toBeHidden();
+  await expect(page.locator('#beamWorkNav #beamBack')).toBeHidden();
   await expect(page.locator('#beamQuery')).toBeVisible();
   await page.locator('#physicalReturnsLaunch').click();
   await page.locator('#returnIntakeMode').click();
@@ -171,7 +171,7 @@ test.describe('touch viewport', () => {
     const countBox = await page.locator('#returnIntakeProgress').boundingBox();
     expect(productBox.y + productBox.height).toBeLessThan(countBox.y);
     await page.screenshot({path:info.outputPath('b2c-intake-phone.png')});
-    await page.locator('#returnLookupMode').tap();
+    await page.locator('#beamWorkNav #beamBack').tap();
     await expect(page.locator('#beamQuery')).toBeVisible();
     await expect(field).toBeHidden();
   });
@@ -195,7 +195,7 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await expect(page.locator('#returnIntakeProduct')).toHaveText('Field jacket');
   await expect(page.locator('#returnIntakeTotal')).toHaveText('1 / 2 EA');
   await page.screenshot({ path: info.outputPath('intake-console.png') });
-  await page.locator('#returnLookupMode').click();
+  await page.locator('#beamWorkNav #beamBack').click();
   await page.locator('#beamQuery').fill('00-1234');
   await expect(page.locator('#beamStage [data-id=RET-101]')).toBeVisible();
   await expect(stamp).toHaveCount(0);
@@ -208,7 +208,7 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await expect(page.locator('#beamNoticeStrip')).toContainText('입고 기록 완료 · 2 / 2 EA');
   await expect(page.locator('#returnIntakeStep')).toHaveText('다음 반송장 스캔');
   await expect(field).toBeFocused();
-  await page.locator('#returnLookupMode').click();
+  await page.locator('#beamWorkNav #beamBack').click();
   await expect(stamp).toHaveAttribute('datetime', '2026-04-20T15:00:08.000Z');
   await expect(stamp).toContainText('2026.04.21');
   await expect(stamp).toContainText('00:00:08');
