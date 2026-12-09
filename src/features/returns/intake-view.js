@@ -15,6 +15,7 @@ export function createIntakeView(document, l) {
     $('returnIntakeStep').textContent = active ? l('상품 스캔', 'Scan products') :
       next ? l('다음 반송장 스캔', 'Scan the next waybill') : l('반송장번호 스캔', 'Scan return waybill');
     $('returnIntakeCurrent').hidden = !active;
+    $('returnIntake').toggleAttribute('data-intake-active', !!active);
     const details = $('returnIntakeCustomer');
     if (shown !== active) {
       details.open = false;
@@ -29,14 +30,22 @@ export function createIntakeView(document, l) {
       factsLanguage = '';
     }
     if (!active) {
-      $('returnIntakeCustomerName').textContent = '';
-      $('returnIntakeWaybill').textContent = '';
+      for (const id of ['returnIntakeCustomerName', 'returnIntakeAsn', 'returnIntakePercent', 'returnIntakeWaybill']) {
+        $(id).textContent = '';
+      }
+      $('returnIntakeAsn').removeAttribute('title');
+      $('returnIntakeScope').style.removeProperty('--scope-fill');
       $('returnIntakeProduct').replaceChildren();
       $('returnIntakeRows').replaceChildren();
       return;
     }
     $('returnIntakeCustomerName').textContent = active.customer;
+    const id = $('returnIntakeAsn');
+    id.textContent = id.title = active.receipt;
     $('returnIntakeWaybill').textContent = active.label;
+    const percent = Math.floor(active.recorded / active.expected * 100) + '%';
+    $('returnIntakePercent').textContent = percent;
+    $('returnIntakeScope').style.setProperty('--scope-fill', percent);
     const language = l('ko', 'en');
     if (factsLanguage !== language) {
       const values = facts(active.receipt, active.products);
@@ -50,10 +59,11 @@ export function createIntakeView(document, l) {
     }
     const product = active.products.get(active.lastCode);
     const readout = $('returnIntakeProduct');
-    if (readout.dataset.code !== (product?.code || '') || !readout.hasChildNodes()) {
-      if (product) readout.innerHTML = productIdentityMarkup(product.name, product.brand, { fallback: product.sku || product.code });
+    if (readout.dataset.code !== (product?.code || '') || readout.dataset.language !== language || !readout.hasChildNodes()) {
+      if (product) readout.innerHTML = identity(product);
       else readout.textContent = l('상품을 스캔하세요.', 'Scan a product.');
       readout.dataset.code = product?.code || '';
+      readout.dataset.language = language;
     }
     const units = active.recorded + ' / ' + active.expected + ' EA';
     for (const id of ['returnIntakeProgress', 'returnIntakeTotal']) {
@@ -68,6 +78,13 @@ export function createIntakeView(document, l) {
     }
   }
 
+  function identity(product) {
+    return productIdentityMarkup(product.name, product.brand, {
+      fallback: product.sku || product.code,
+      identifiers: { sku: product.sku, barcode: product.code, barcodeLabel: l('상품 바코드', 'Product barcode') },
+    });
+  }
+
   function appendRows(active) {
     if (!active || !remainingProducts) return;
     const rows = document.createDocumentFragment();
@@ -75,10 +92,8 @@ export function createIntakeView(document, l) {
       const next = remainingProducts.next();
       if (next.done) break;
       const [code, product] = next.value;
-      const row = node('tr'), item = node('td'), sku = node('small', product.sku || code);
-      const name = node('div');
-      name.innerHTML = productIdentityMarkup(product.name, product.brand, { fallback: product.sku || code });
-      item.append(sku, name);
+      const row = node('tr'), item = node('td');
+      item.innerHTML = identity(product);
       const planned = node('td', String(active.scannable.get(code))), count = node('td'), remaining = node('td');
       for (const cell of [planned, count, remaining]) cell.className = 'num';
       row.append(item, planned, count, remaining);

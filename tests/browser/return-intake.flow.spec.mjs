@@ -3,7 +3,7 @@ import { enterScan, test } from './beam-fixture.mjs';
 import { zip } from '../fixtures/scan-workload.mjs';
 
 
-function workbook(units = '2', collisions = false) {
+function workbook(units = '2', collisions = false, identity) {
   const roles = [
     { kind: 'raw', name: 'Returns',
       headers: { receipt: 'ASN', returnTracking: 'Waybill', returnChannel: 'Channel', sku: 'SKU', barcode: 'Barcode', name: 'Product', qty: 'Quantity', intakeItemType: 'Type', customerName: 'Customer Name', customerPhone: 'Customer Phone', customerAddress: 'Shipping Address' },
@@ -22,6 +22,13 @@ function workbook(units = '2', collisions = false) {
       rows: [['PRODUCT-A', '0000001', 'Field jacket', 'PRODUCT'], ['BOX-A', 'PKG002', 'Mailer', 'PRODUCT'], ['PRODUCT-B', '0000003', 'Field cap', '상품']],
     },
   ];
+  if (identity) {
+    for (const row of roles[0].rows.slice(0, 2)) {
+      row[0] = identity.asn;
+      row[1] = identity.waybill;
+    }
+    roles[0].rows[0][8] = identity.customer;
+  }
   if (collisions) {
     roles[0].rows.push(
       ['RET-101', '00-1234', 'B2C', '0000001', '0000002', 'Field scarf', '1', 'PRODUCT'],
@@ -192,7 +199,7 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await page.locator('#returnIntakeCustomer summary').click();
   await expect(page.locator('#returnIntakeRows tr')).toHaveCount(1);
   await enterScan(field, 'PRODUCT-A');
-  await expect(page.locator('#returnIntakeProduct')).toHaveText('Field jacket');
+  await expect(page.locator('#returnIntakeProduct .product-name-inline')).toHaveText('Field jacket');
   await expect(page.locator('#returnIntakeTotal')).toHaveText('1 / 2 EA');
   await page.screenshot({ path: info.outputPath('intake-console.png') });
   await page.locator('#beamWorkNav #beamBack').click();
@@ -254,4 +261,69 @@ test('intake does not count codes shared by two products or a product and packag
   await openIntake(page);
   await enterScan(field, '001234');
   await expect(count).toContainText('1 / 3 EA');
+});
+
+test('intake uses a compact party header, actual progress and a readable receipt at 320px', async ({ beam: page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const long = {
+    asn: 'RET-101-EXTENDED-SYNTHETIC-RETURN-0000123456',
+    waybill: '001234567890123456789012345678901234567890',
+    customer: '아주 긴 고객명 국제배송 수취인 Synthetic test customer',
+  };
+  await attachReference(page, ...workbook('2', false, long));
+  await openIntake(page);
+  const field = page.locator('#returnIntakeScan');
+  const scope = page.locator('#returnIntakeScope');
+  const waybill = page.locator('#returnIntakeWaybill');
+  const name = page.locator('#returnIntakeCustomerName');
+  const details = page.locator('#returnIntakeCustomer');
+  const readout = page.locator('#returnIntakeLast');
+  await expect(scope).toBeHidden();
+  await expect(page.locator('#returnIntakeStep')).toHaveText('반송장번호 스캔');
+  await enterScan(field, long.waybill);
+  await expect(scope.locator('#returnIntakeAsn')).toHaveAttribute('title', long.asn);
+  await expect(scope.locator('#returnIntakePercent')).toHaveText('0%');
+  await expect(waybill).toHaveText(long.waybill);
+  await expect(name).toHaveText(long.customer);
+  const [partyBox, scopeBox, waybillBox, readoutBox, infoBox] = await Promise.all(
+    [name, scope, waybill, readout, details.locator('summary')].map(locator => locator.boundingBox())
+  );
+  expect(scopeBox.x).toBeGreaterThan(partyBox.x + partyBox.width);
+  expect(waybillBox.y).toBeGreaterThan(scopeBox.y);
+  expect(readoutBox.y - (waybillBox.y + waybillBox.height)).toBeLessThan(30);
+  expect(infoBox.height).toBeGreaterThanOrEqual(44);
+  expect(waybillBox.x + waybillBox.width).toBeLessThanOrEqual(320);
+  expect(scopeBox.x + scopeBox.width).toBeLessThanOrEqual(320);
+  await field.focus();
+  await page.keyboard.press('Tab');
+  await details.locator('summary').focus();
+  expect(await details.locator('summary').evaluate(node =>
+    getComputedStyle(node, '::before').borderTopWidth)).toBe('2px');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#returnIntakeCustomerFacts')).toContainText('010-0000-1234');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#returnIntakeCustomerFacts')).toBeHidden();
+  await enterScan(field, '0000001');
+  await expect(scope.locator('#returnIntakePercent')).toHaveText('50%');
+  await expect(scope).toHaveCSS('--scope-fill', '50%');
+  await expect(page.locator('#returnIntakeProduct .inspection-product-code')).toHaveCount(2);
+  const receipt = page.locator('.return-intake-receipt');
+  for (const name of ['예정', '기록', '남음']) {
+    const column = receipt.getByRole('columnheader', { name, exact: true });
+    await expect(column).toBeVisible();
+    expect(parseFloat(await column.evaluate(node => getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(13);
+  }
+  await receipt.locator('summary').click();
+  await expect(receipt.locator('.intake-product-ledger')).toBeHidden();
+  const leave = page.locator('#returnIntakeCancel');
+  const footerBox = await receipt.locator('footer').boundingBox();
+  const leaveBox = await leave.boundingBox();
+  expect(leaveBox.height).toBeGreaterThanOrEqual(44);
+  expect(leaveBox.y + leaveBox.height).toBeLessThanOrEqual(footerBox.y + footerBox.height);
+  await page.locator('#theme').click();
+  await expect(scope).toContainText('50%');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await leave.click();
+  await enterScan(field, long.waybill);
+  await expect(page.locator('#returnIntakeProgress')).toHaveText('1 / 2 EA');
 });
