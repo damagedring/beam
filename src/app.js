@@ -16,7 +16,7 @@ import { attachSettingsMenu } from './app/chrome.js';
 import { attachReturnsAllocation } from './features/returns/allocation.js';
 import { activityCellState as classifyActivity } from './features/returns/activity-view.js';
 import { attachReturnsActivityPanel } from './features/returns/activity-panel.js';
-import {paintReturnCompletion} from './features/returns/completion-view.js';
+import {bindReturnCompletionDialog,paintReturnCompletion} from './features/returns/completion-view.js';
 import {attachDiscrepancyReview} from './features/returns/discrepancy-review.js';
 import { attachReturnsDiscrepancy } from './features/returns/discrepancy-view.js';
 import { parseDelimited, identifierValue, quantityValue, excelDateValue, orderDateText } from './import/cell-values.js';
@@ -565,43 +565,11 @@ $('theme').onclick=()=>applyTheme(theme==='dark'?'light':'dark');applyTheme(them
 
 function switchLanguage(nextLanguage){const asnDraft=$('receipt').value;closeStoreList();language=nextLanguage==='en'?'en':'ko';try{localStorage.setItem('returns-app-language',language);}catch{}localizeStatic();refreshUI();draw();if(asnDraft!==receiptDisplay(state.receipt)){$('receipt').value=asnDraft;renderReceiptList();}applyTheme(theme);updateLanguageToggle();MappingUI.refresh();browserRecovery?.refresh();cartonWorkspace.refresh();}$('language').onclick=()=>switchLanguage(language==='ko'?'en':'ko');$('language').onchange=()=>switchLanguage($('language').value);function updateLanguageToggle(){$('beamLanguageLabel').textContent=language==='ko'?'한국어':'English';const label=language==='ko'?'현재 한국어 · 영어로 변경':'Currently English · Switch to Korean';$('language').setAttribute('aria-label',label);$('language').setAttribute('title',label);$('language').value=language;}localizeStatic();draw();updateLanguageToggle();
 
-function completionDialogScope(mode){
- return JSON.stringify([mode,state.currentBatch,state.receipt,confirmationSignature(state.receipt)]);
-}
-function openInspectionConfirm(mode){
- const dialog=$('confirmDifferenceDialog');
- dialog.dataset.scope=completionDialogScope(mode);
- $('confirmDifferenceTitle').textContent=mode==='matched'?beamL('검수를 완료할까요?','Finish this inspection?'):
-  beamL('실물 확인을 마칠까요? 전산과 다른 내역은 아직 해결되지 않았어요.','Confirm the physical count? Order discrepancies remain open.');
- $('confirmDifferenceAccept').textContent=mode==='report'?beamL('실물 확인 완료','Confirm physical count'):beamL('검수 완료','Finish inspection');
- $('confirmDifferenceClose').textContent=beamL('취소','Cancel');
- $('confirmInspectionPrintMenu').hidden=true;
- $('confirmInspectionShare').setAttribute('aria-expanded','false');
- openUtilityDialog('confirmDifferenceDialog','confirmInspection','confirmDifferenceClose');
-}
-function currentInspectionDialog(){
- const dialog=$('confirmDifferenceDialog'),result=completionState();
- if(dialog.open&&!returnReadOnly()&&!result.blocked&&dialog.dataset.scope===completionDialogScope(result.mode))return result;
- if(dialog.open)dialog.close();
- notice(beamL('검수 내용이 바뀌었어요. 다시 확인해 주세요.','The inspection changed. Review it before finishing.'),'warning');
- return null;
-}
-$('confirmDifferenceAccept').onclick=()=>{
- if(!confirmationFingerprintGuard())return;
- const result=currentInspectionDialog();if(!result)return;
- $('confirmDifferenceDialog').close();
- if(result.mode==='matched')confirmMatchedInspection();else completeLocalInspection('difference');
-};
-$('confirmInspectionShare').onclick=()=>{
- if(!currentInspectionDialog())return;
- const menu=$('confirmInspectionPrintMenu');
- menu.hidden=!menu.hidden;
- $('confirmInspectionShare').setAttribute('aria-expanded',String(!menu.hidden));
- if(!menu.hidden)$('confirmInspectionPrint').focus();
-};
-$('confirmInspectionPrint').onclick=()=>{
- if(currentInspectionDialog())printing.printReturnsComparison();
-};
+const openInspectionConfirm=bindReturnCompletionDialog({
+ $,getState:()=>state,completionState,confirmationSignature,returnReadOnly,beamL,openUtilityDialog,
+ notice,confirmationFingerprintGuard,confirmMatchedInspection, completeLocalInspection,
+ printComparison:()=>printing.printReturnsComparison(),
+});
 function fingerprintReadinessMessage(status){return language==='en'?(status==='error'?'Reference verification is unavailable. Inspection completion remains unavailable; inspection records are retained.':'Preparing reference verification. Inspection records are retained.'):(status==='error'?'기준 데이터 확인을 준비하지 못했습니다. 검수 기록은 유지됩니다. 지금은 검수를 완료할 수 없습니다.':'기준 데이터 확인을 준비하고 있습니다. 검수 기록은 유지합니다.');}
 function confirmationFingerprintGuard(){const reference=referenceFingerprintState();if(reference.status==='ready')return true;notice(fingerprintReadinessMessage(reference.status),'warning');return false;}
 

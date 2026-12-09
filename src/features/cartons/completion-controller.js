@@ -1,3 +1,4 @@
+import { createCompletedDetailCache } from './completed-detail-cache.js';
 import { completionRetentionMs, completionSummary, maxCompletionEvents, savedInventoryMethod } from '../../platform/inspection-completion-record.js';
 import { captureInspectionHistory } from '../../platform/inspection-history.js';
 import { projectCartonCompletion } from './model.js';
@@ -6,7 +7,8 @@ export function createCartonCompletionController({
  completions, referenceIdentity, workspaceId, work, drafts, matchesSelection,
  onSummaries, onRun, onRead, onChange, warn, l, delivery,
 }){
- let statusCheck=null, statusSave=null, loadedStatus=null;
+ const cache=createCompletedDetailCache({work,readHistorical:scope=>completions.readHistorical(scope)});
+ let statusCheck=null, statusSave=null, loadedStatus=null, savesInFlight=0;
  let savedBySource=new WeakMap(),runsBySource=new WeakMap(),clearGeneration=0;
  const savedFor=(source,g)=>(savedBySource.get(source)?.get(g?.id)||[]).filter(summary=>Date.parse(summary.completedAt)>Date.now()-completionRetentionMs);
  const isSaved=(kind,g,carton)=>savedFor(work.reference(kind),g).some(summary=>summary.box===carton);
@@ -26,6 +28,7 @@ export function createCartonCompletionController({
   onSummaries();
  }
  function associate(kind, file, source){
+  if(kind==='inventory')cache.forget(kind);
   const generation=clearGeneration;
   const current=()=>source===work.reference(kind)&&generation===clearGeneration;
   referenceIdentity.associate(source,file,kind);
@@ -64,6 +67,21 @@ export function createCartonCompletionController({
    const {scope,record,summaries,issue}=result;
    loadedStatus={selection:s,scope,issue};
    const method=s.mode==='inventory'?savedInventoryMethod(summaries):null;
+   const evicted=cache.find(s);
+   if(evicted){
+    const sameScope=scope&&scope.runId===evicted.scope.runId&&scope.referenceId===evicted.scope.referenceId;
+    if(issue||(sameScope&&record?.revision!==evicted.revision)||(!sameScope&&record)){
+     loadedStatus.issue='detail-unavailable';
+    }else{
+     const restored=await cache.restore(evicted,()=>statusCheck===s&&matchesSelection(s));
+     if(statusCheck!==s||!matchesSelection(s))return;
+     if(!restored)loadedStatus.issue='detail-unavailable';
+     else cache.trim(s);
+    }
+    applySummaries(s.source,s.group.id,summaries);
+    return;
+   }
+
    if(!issue&&record&&method!=='conflict'&&!work.locked(s.mode,s.group,s.box)&&work.canScan(s.mode,s.group,s.box)){
     const local=work.completionSnapshot(s.mode,s.group,s.box);
     if(!local.length){
@@ -81,9 +99,11 @@ export function createCartonCompletionController({
      loadedStatus.issue='completion-conflict';
     }
    }
+   if(!loadedStatus.issue&&record&&work.completionDetailBytes?.(s.mode,s.group,s.box)&&
+      work.matchesCompletion(s.mode,s.group,s.box,record.events))cache.remember(s,scope,record,completionRetentionMs,s);
    applySummaries(s.source,s.group.id,loadedStatus.issue==='invalid'?summaries.filter(row=>row.box!==s.box):summaries);
   }catch{
-   if(statusCheck===s&&matchesSelection(s))loadedStatus={selection:s,scope:null,issue:'unavailable'};
+   if(statusCheck===s&&matchesSelection(s))loadedStatus={selection:s,scope:null,issue:cache.find(s)?'detail-unavailable':'unavailable'};
   }finally{
    if(statusCheck===s){
     statusCheck=null;
@@ -95,6 +115,7 @@ export function createCartonCompletionController({
   statusCheck=null;
   statusSave=null;
   loadedStatus=null;
+  cache.trim();
  }
  function verify(selection){
   statusCheck=selection;
@@ -108,7 +129,7 @@ export function createCartonCompletionController({
   const requiresAdmission=routes.some(route=>route.provider==='organization-drive');
   const archive=captureInspectionHistory({group:s.group,rows});
   if(archive)completion.archive=archive;
-  statusSave=s;onChange();
+  savesInFlight++;statusSave=s;onChange();
   try{
    let scope=loadedStatus&&matchesSelection(loadedStatus.selection)?loadedStatus.scope:null;
    if(!scope){
@@ -145,6 +166,7 @@ export function createCartonCompletionController({
     if(s.clearGeneration===clearGeneration&&s.source===work.reference(s.mode)&&runsBySource.get(s.source)?.generation===scope.generation){
      if(work.matchesCompletion(s.mode,s.group,s.box,events)){
       work.finish(s.mode,s.group,s.box);
+      if(work.completionDetailBytes)cache.remember(s,scope,completion,completionRetentionMs,matchesSelection(s)?s:null);
      }else if(matchesSelection(s)){
       loadedStatus={selection:s,scope,issue:'completion-conflict'};
      }
@@ -168,12 +190,14 @@ export function createCartonCompletionController({
   }catch{
    if(matchesSelection(s))warn(l('완료 상태를 저장하지 못했어요. 검수 기록은 그대로예요.','Completion could not be saved. Your scans are unchanged.'));
   }finally{
+   savesInFlight--;
    if(statusSave===s)statusSave=null;
    if(matchesSelection(s))onChange();
   }
  }
  async function clear(){
-  await completions.clear();
+  if(savesInFlight||statusCheck)throw Error('Inspection storage is in use');
+  await cache.beforeClear(()=>completions.clear());
   clearGeneration++;
   savedBySource=new WeakMap();
   runsBySource=new WeakMap();
@@ -189,6 +213,7 @@ export function createCartonCompletionController({
   if(!next||!current())return false;
   runsBySource.set(source,next);
   savedBySource.delete(source);
+  cache.forget(kind);
   return true;
  }
  return {
@@ -197,5 +222,6 @@ export function createCartonCompletionController({
   checking:()=>!!statusCheck&&matchesSelection(statusCheck),
   saving:()=>!!statusSave&&matchesSelection(statusSave),
   issue:()=>loadedStatus&&matchesSelection(loadedStatus.selection)?loadedStatus.issue:null,
+  detailEvicted:selection=>!!cache.find(selection),
  };
 }

@@ -9,11 +9,11 @@ let recoveryProbe = null;
 function inspectionReportState(summaryOnly=false){
  const receipt=getState().receipt,batch=getState().currentBatch,key=selectedWorkStoreKey();
  const pending=(getState().pending||[]).filter(e=>receipt&&e.holdOrigin===receipt&&e.batch===batch&&key&&e.holdForStore===key);
- const assigned=readScanIndex(getState().scans).byReceipt.get(receipt)||[];
- const seen=new Set();
- for(const list of [getState().scans,getState().pending||[]])for(const event of list){
-  if(event.id&&seen.has(event.id))return {blocked:true,mode:'blocked',message:getLanguage()==='en'?'Duplicate input IDs. Review the work file before copying a report.':'중복 입력 ID가 있습니다. 작업파일을 확인한 뒤 보고서를 복사해 주세요.'};
-  if(event.id)seen.add(event.id);
+ const assignedIndex=readScanIndex(getState().scans),pendingIndex=readScanIndex(getState().pending||[]);
+ const assigned=assignedIndex.byReceipt.get(receipt)||[];
+ const [small,large]=assignedIndex.ids.size<=pendingIndex.ids.size?[assignedIndex.ids,pendingIndex.ids]:[pendingIndex.ids,assignedIndex.ids];
+ if(assignedIndex.duplicateIds||pendingIndex.duplicateIds||[...small].some(id=>large.has(id))){
+  return {blocked:true,mode:'blocked',message:getLanguage()==='en'?'Duplicate input IDs. Review the work file before copying a report.':'중복 입력 ID가 있습니다. 작업파일을 확인한 뒤 보고서를 복사해 주세요.'};
  }
  if(!receipt||(!assigned.length&&!pending.length))return {blocked:true,mode:'waiting',message:getLanguage()==='en'?'Select a store/order and scan a product first.':'매장 또는 오더를 선택하고 상품을 먼저 스캔해 주세요.'};
  const rows=reconcileView(getState().data,receipt,getState().scans);

@@ -163,7 +163,8 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  const savedMethod=()=>mode==='inventory'?savedInventoryMethod(persistence.savedFor(view(),group)):null;
  const scopeAllowed=()=>{const method=savedMethod();return (!method||method===(box===null?'whole':'box'))&&work.canScan(mode,group,box);};
  function reportAvailable(){
-  if(!inspectionActive()||completionConflict())return false;
+  if(!inspectionActive()||completionConflict()||persistence.detailEvicted(selection())||
+     (locked()&&persistence.checking()))return false;
   if(mode==='outbound')return true;
   return !persistence.checking()&&!persistence.saving()&&scopeAllowed()&&
    !['invalid','stale','legacy-interpretation'].includes(persistence.issue());
@@ -265,7 +266,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  }
  const hasLiveCarton=(g,b)=>!!view()?.name&&view()?.index.groups.get(g.id)===g&&g.boxes.has(b);
  function verifySelection(){
-  if(mode==='outbound'&&!hasLiveCarton(group,box))return;
+  if(mode==='outbound'&&!hasLiveCarton(group,box)&&!work.locked(mode,group,box))return;
   void persistence.verify(selection());
  }
  function installReference(kind,file,index,admission){
@@ -290,7 +291,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   if(mode==='outbound'){
    const source=view(),intent=searchIntent;
    const current=()=>intent===searchIntent&&version===selectionVersion&&!root.hidden&&mode==='outbound'&&stage==='search'&&view()===source;
-   if(!work.latest('outbound',g,boxMatch)){
+   if(!work.latest('outbound',g,boxMatch)&&!work.locked('outbound',g,boxMatch)){
     try{
      if(!await drafts.load()||!current())return;
      const saved=await drafts.resolve(g.id,boxMatch);
@@ -420,7 +421,8 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    {records:scans,scope:scopeKey(),onPreview:paintReadout});
   paintReadout(scanSequencePreview(rail));
   const method=savedMethod(),allowed=scopeAllowed(),saving=persistence.saving();
-  const issue=persistence.issue(),discrepant=rows.some(r=>r.conflict||r.expected!==r.actual);
+  const issue=persistence.issue()||(!verifying&&persistence.detailEvicted(selection())?'detail-unavailable':null);
+  const discrepant=rows.some(r=>r.conflict||r.expected!==r.actual);
   root.dataset.persistence=verifying?'reading':saving?'saving':issue||'idle';
   for(const id of ['cartonScan','cartonAdd'])$(id).disabled=!allowed||locked()||verifying||saving;
   $('cartonUndo').disabled=!allowed||locked()||!last||!!pendingCase||verifying||saving;
@@ -428,11 +430,12 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   renderScanMode(outbound);
 
   $('cartonLabelTrigger').hidden=!outbound;
-  $('cartonLabelTrigger').disabled=issue==='completion-conflict';
+  $('cartonLabelTrigger').disabled=issue==='completion-conflict'||issue==='detail-unavailable'||(locked()&&verifying);
   $('cartonReport').disabled=!reportAvailable();
   if(method==='conflict')warn(l('저장된 실사 방식이 충돌합니다. 이 Location의 기록은 읽기 전용입니다.','Saved counting methods conflict. This Location is read-only.'));
   else if(!allowed)warn(method?l('이 Location은 이미 다른 실사 방식으로 완료했어요.','This Location was completed using the other counting method.'):
    l('중복 집계를 막기 위해 먼저 시작한 실사 방식에서만 입력할 수 있어요. 그 스캔을 모두 취소하면 방식을 바꿀 수 있어요.','To prevent double counting, use the counting method already started. Undo its scans to switch methods.'));
+  else if(issue==='detail-unavailable')warn(l('저장된 검수 기록을 열 수 없어요. 이 범위를 다시 선택해 주세요.','Could not open saved inspection details. Select this scope again to retry.'));
   else if(locked())warn(persistence.isSaved(mode,group,box)?(discrepant?l('실물 확인 완료 · 차이 처리 필요','Physical count confirmed · discrepancies unresolved'):l('검수를 완료했어요.','Inspection complete.')):l('현재 탭의 검수 기록을 표시하고 있어요.','Showing inspection scans from this tab.'));
   else if(issue==='completion-conflict')warn(l('다른 창의 완료 기록과 현재 입력이 달라요. 현재 입력은 미완료로 유지됩니다.','The saved completion differs from these inputs. Your inputs remain unfinished.'));
   else if(issue==='legacy-interpretation')warn(l('이전 완료 기록의 FULL 해석을 확인할 수 없어요. 새 검수 회차를 시작하면 이전 기록은 보존됩니다.','The earlier FULL interpretation could not be verified. Start a new run to keep the earlier record.'));
@@ -703,6 +706,6 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    if(inspectionActive())return reportAvailable()?{report:inspectionContext()}:null;
    return !root.hidden&&mode==='outbound'&&group?{dispatch:dispatchContext()}:null;
   },
-  labelContext(){return !root.hidden&&mode==='outbound'&&stage==='inspection'&&!completionConflict()&&group&&box!==null?{key:scopeKey(),external:group.external,carton:box,rows:rowList()}:null;}
+  labelContext(){return !root.hidden&&mode==='outbound'&&stage==='inspection'&&!completionConflict()&&!persistence.detailEvicted(selection())&&!(locked()&&persistence.checking())&&group&&box!==null?{key:scopeKey(),external:group.external,carton:box,rows:rowList()}:null;}
  };
 }

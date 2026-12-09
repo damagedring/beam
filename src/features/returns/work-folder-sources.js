@@ -31,5 +31,5 @@ export function finishedCountParts(data, records, workspaceId=defaultInspectionW
 }
 
 export async function readFinishedCounts(data, workspaceId=defaultInspectionWorkspace) {
-  return finishedCountParts(data, await createPhysicalCountStore(workspaceId).list(), workspaceId);
+  return finishedCountParts(data, await createPhysicalCountStore(workspaceId).list(record => !!record.finishedAt), workspaceId);
 }

@@ -26,7 +26,7 @@ test('legacy intake resumes without changing its original timestamps or run hist
     const after = await repository.read('profile', plan);
     const allEvents = await repository.events('profile', after);
     now = Date.parse(initial) + intakeRetentionMs;
-    await repository.prune();
+    await repository.prune('profile');
     const retained = await repository.read('profile', plan);
     const retainedEvents = await repository.events('profile', retained);
     return { before, oldEvents, saved, after, allEvents, retainedEvents, oldEvent: await raw.read(eventKey) };
@@ -70,7 +70,7 @@ test('intake isolates workspaces, serializes concurrent scans, and preserves unk
     try { await first.read('future-profile', plan); } catch { readRejected = true; }
     try { await first.append('future-profile', plan, '000124'); } catch { writeRejected = true; }
     now = initial + intakeRetentionMs;
-    await first.prune();
+    await first.prune('profile');
     return { writes: writes.map(item => item.record?.recorded), firstSaved, secondSaved,
       firstEvents: firstEvents.length, secondEvents: secondEvents.length, readRejected, writeRejected,
       future: await raw.read(futureKey), firstRaw: await raw.read(firstSaved.key), secondRaw: await raw.read(secondSaved.key) };
@@ -102,6 +102,7 @@ test('an older open tab and a new tab keep one readable intake history', async (
     const repository = createIntakeStore({ storage: raw, now: () => now, newId: () => 'new-run-id' });
     await repository.append('profile', plan, '000125');
     const first = await repository.read('profile', plan);
+    const oldDirectory = await repository.historyPage('profile');
     const firstEventKey = JSON.stringify(['event', 'profile', plan.waybill, plan.receipt, '0000000000000001']);
     const firstEvent = await raw.read(firstEventKey);
     const oldTab = applyIntakeScan(first, plan, '000125', { at: now.toISOString(), timezone: 'UTC' });
@@ -112,16 +113,23 @@ test('an older open tab and a new tab keep one readable intake history', async (
       finish();
     });
     const resumed = await repository.read('profile', plan);
+    let detectedStale=false;
+    try{await repository.historyEvents('profile',oldDirectory.rows[0]);}catch{detectedStale=true;}
+    const repaired=await repository.historyPage('profile');
+    const pageOne=await repository.historyEvents('profile',repaired.rows[0],{limit:1});
+    const pageTwo=await repository.historyEvents('profile',repaired.rows[0],{limit:1,before:pageOne.next});
     const before = await repository.events('profile', resumed);
     await repository.append('profile', plan, '000125');
     const finished = await repository.read('profile', plan);
     const after = await repository.events('profile', finished);
-    return { first, firstEvent, resumed, before: before.map(event => event.sequence),
+    return { first, firstEvent, resumed, before: before.map(event => event.sequence), detectedStale,
+      paged:[pageOne.rows[0].sequence,pageTwo.rows[0].sequence],repaired:repaired.rows[0].revision,
       finished, after: after.map(event => event.sequence) };
   });
   expect(result.firstEvent.revision).toBe(result.first.startedAt);
   expect(result.firstEvent.recordRevision).toBe(1);
   expect(result.resumed.recorded).toBe(2);
+  expect(result).toMatchObject({detectedStale:true,repaired:2,paged:[2,1]});
   expect(result.before).toEqual([2, 1]);
   expect(result.finished.recorded).toBe(3);
   expect(result.after).toEqual([3, 2, 1]);

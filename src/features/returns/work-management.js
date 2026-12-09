@@ -1,3 +1,4 @@
+import { createScopedHistoryDirectory } from './scoped-history-directory.js';
 import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
 import { innerCartonMixRows, pinInnerCartonReferences, validateInnerCartons } from './inner-carton-mix.js';
 import { planReturnWorkMove } from './work-folder-move.js';
@@ -173,25 +174,31 @@ export function createReturnWorkStore(workspaceId, db=createIndexedRecoveryStore
     return {key:keyFor(workspaceId,id),workspaceId,version:2,id,name:text(name),revision:(expected??0)+1,
       updatedAt:now,selection:structuredClone(selection),decisions:structuredClone(decisions),innerCartons:structuredClone(pinInnerCartonReferences(innerCartons,selection.reference))};
   }
+  const summary = r => ({ id:r.id, name:r.name, revision:r.revision, updatedAt:r.updatedAt, batches:r.selection.batches });
+  const directory = createScopedHistoryDirectory({
+    db, namespace:'work-folders', workspace:workspaceId, rawPrefix:keyFor(workspaceId,'').slice(0,-3),
+    summarize:summary, validate:r=>valid(r,r?.id),
+  });
   return {
-    async read(id) {
+    async read(id,expectedRevision) {
       const record=await db.read(keyFor(workspaceId,id));
       if(record&&!valid(record,id))throw Error('Invalid return work record');
+      if(record&&expectedRevision!==undefined&&expectedRevision!==record.revision)await directory.repair(record.key);
       return record;
     },
-    list() {
-      return db.transact('readonly',(store,finish)=>{
-        const records=[], cursor=store.openCursor();
-        cursor.onsuccess=()=>{
-          if(!cursor.result){finish(records);return;}
-          const r=cursor.result.value;
-          if(valid(r,r?.id))records.push({id:r.id,name:r.name,revision:r.revision,updatedAt:r.updatedAt,batches:r.selection.batches??[]});
-          cursor.result.continue();
+    list: () => directory.list(),
+    page: directory.page,
+    save(draft,expected=null,now=new Date().toISOString()) {
+      const entry=entryFor(draft,expected,now);
+      return db.transact('readwrite',(store,finish)=>{
+        const request=store.get(entry.key);
+        request.onsuccess=()=>{
+          const previous=request.result;
+          if ((previous?.revision ?? null)!==expected) {finish(false);return;}
+          if (previous && !valid(previous,entry.id)) {store.transaction.abort();return;}
+          store.put(entry);directory.put(store,entry,previous);finish(true);
         };
       });
-    },
-    save(draft,expected=null,now=new Date().toISOString()) {
-      return db.write(entryFor(draft,expected,now),expected);
     },
     move(source,destination,selection,now=new Date().toISOString()) {
       const [remaining,combined]=planReturnWorkMove(source,destination,selection);
@@ -204,7 +211,8 @@ export function createReturnWorkStore(workspaceId, db=createIndexedRecoveryStore
              (target?!valid(target,destination.id)||target.revision!==destination.revision:destination.revision!==null)){
             finish(false);return;
           }
-          store.put(left);store.put(right);finish(true);
+          store.put(left);store.put(right);
+        directory.put(store,left,from.result);directory.put(store,right,target);finish(true);
         };
       });
     },

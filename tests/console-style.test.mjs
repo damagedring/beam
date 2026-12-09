@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {consoleStyles, readStyleGroup, workspaceStyles} from '../tools/source-assets.mjs';
 import {coverageReadout,paintInspectionCapsule} from '../src/components/inspection-progress/view.js';
-import {paintReturnCompletion} from '../src/features/returns/completion-view.js';
+import {bindReturnCompletionDialog,paintReturnCompletion} from '../src/features/returns/completion-view.js';
 import {attachReturnsAllocation} from '../src/features/returns/allocation.js';
 
 const sourceBytes=path=>readFile(new URL('../src/'+path,import.meta.url));
@@ -179,7 +179,6 @@ test('Return sheet rail keeps order tools while the ASN list sits next to the pa
 
 test('the Returns action separates physical confirmation from matched finish and checks stale review',async()=>{
  const src=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
- const dialog=src.slice(src.indexOf('function completionDialogScope('),src.indexOf('function fingerprintReadinessMessage('));
  const button=src.slice(src.indexOf('function updateConfirmButton('),src.indexOf('function activityCellState('));
  const nodes=new Map(),calls=[],state={currentBatch:'one',receipt:'return-1'};
  const $=id=>{
@@ -188,7 +187,8 @@ test('the Returns action separates physical confirmation from matched finish and
  };
  let mode='report',signature='snapshot';
  const ctx={$,state,paintReturnCompletion,completionMark:()=>'',refreshReportDialog:()=>{},paintDiscrepancyReview:()=>{},fingerprintReadinessMessage:()=>'',language:'ko',receiptIds:['return-1'],URLSearchParams,organizationDriveAvailable:false,MappingUI:{},latestSheetEvent:()=>null,savedReturnConfirmation:()=>null,returnReadOnly:()=>false,confirmMatchedInspection:()=>calls.push('matched'),discrepancyReview:()=>null,beamL:(ko,en)=>ctx.language==='ko'?ko:en,inspectionReportState:()=>({mode}),completionState:()=>({mode}),inspectionCompletion:()=>null,allocationReviewEntries:()=>[],referenceFingerprintState:()=>({status:'ready'}),confirmationSignature:()=>signature,confirmationFingerprintGuard:()=>true,openUtilityDialog:(...args)=>calls.push(args),completeLocalInspection:outcome=>calls.push(outcome),notice:()=>calls.push('warning')};
- const api=runInNewContext(dialog+button+'\n({openInspectionConfirm,updateConfirmButton})',ctx);
+ const api=runInNewContext(button+'\n({updateConfirmButton})',ctx);
+ api.openInspectionConfirm=bindReturnCompletionDialog({...ctx,getState:()=>state,printComparison:()=>calls.push('print')});
  api.updateConfirmButton();
  assert.equal($('confirmInspection').textContent,'실물 확인 완료');
  assert.equal($('confirmInspection')['aria-haspopup'],'dialog');

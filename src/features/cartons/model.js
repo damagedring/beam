@@ -144,7 +144,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   }
   function canScan(mode, group, box) {
     const current = job(mode, group);
-    return !current?.events.length || current.method === methodFor(box);
+    return (!current?.events.length && !current?.done.size && !current?.reviewed.size) || current.method === methodFor(box);
   }
   function completed(mode, group, box) {
     return !!job(mode, group)?.done.has(box);
@@ -161,7 +161,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     const innerBox = mode === 'outbound' && active.innerOpen ? active.innerOpen : undefined;
     const result = recordScan(current, active, mode, group, box, value, time, mode === 'outbound' ? unit : 'each', newEventId, mode === 'outbound' ? caseUnitsOverride : undefined, innerBox);
     if (result && result !== 'conflict' && result !== 'wrong-unit' && result !== 'case-size') {
-      if (current.events.length === 1) current.method = methodFor(box);
+      if (current.events.length === 1 && !current.done.size && !current.reviewed.size) current.method = methodFor(box);
       current.scopes.set(box, active);
       rememberJob(mode, group, current);
     }
@@ -300,7 +300,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     const replay = replayCompletion(mode, group, box, events);
     if (!replay) return false;
     const current = job(mode, group);
-    if (!current || !current.events.length) {
+    if (!current) {
       rememberJob(mode, group, replay);
       return true;
     }
@@ -318,6 +318,23 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
       tally(current.totals, event, 1);
     }
     return true;
+  }
+  function evictCompletion(mode, group, box) {
+    const current = job(mode, group), detail = scope(mode, group, box);
+    if (!current?.done.has(box) || !detail?.events.length) return false;
+    addProgress(current.progress, detail.progress, -1);
+    for (const event of detail.events) tally(current.totals, event, -1);
+    current.events = current.events.filter(event => event.box !== box);
+    current.scopes.delete(box);
+    return true;
+  }
+  function completionDetailBytes(mode, group, box) {
+    const detail = scope(mode, group, box);
+    if (!detail?.events.length) return 0;
+    // Conservative resident estimate: UTF-16 storage, objects, indexes and
+    // duplicate references. Estimate once per admission; never on a scan.
+    return 512 + detail.events.length * 512 +
+      4 * JSON.stringify(detail.events).length + 4 * JSON.stringify(detail.overages).length;
   }
   function innerBoxCommand(group, box, command) {
     const mode = 'outbound', source = sources.get(mode);
@@ -359,7 +376,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return progress;
   }
   return {
-    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, completionSnapshot, draftSnapshot, draftCheckpoint, outboundDrafts, restoreDraft, moveDraft, matchesCompletion, restoreCompletion, clearSavedCompletions, outboundOrderProgress,
+    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, completionSnapshot, draftSnapshot, draftCheckpoint, outboundDrafts, restoreDraft, moveDraft, matchesCompletion, restoreCompletion, evictCompletion, completionDetailBytes, clearSavedCompletions, outboundOrderProgress,
     reference: mode => sources.get(mode)?.reference,
     hasUnfinishedWork: () => [...sources.values()].some(source => [...source.jobs.values()].some(job =>
       [...job.scopes].some(([box, scope]) => !job.done.has(box) && (scope.events.length || scope.innerOpen)))),

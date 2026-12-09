@@ -339,3 +339,48 @@ for (const mobile of [false, true]) {
     });
   });
 }
+
+test('blind scan admission retains 64 failed writes in order and requires rescan of the refused input', async ({beam:page})=>{
+  await importFixture(page);
+  await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
+  await page.locator('#physicalStore').fill('Fictional store');
+  await page.getByRole('button',{name:'Fictional store',exact:true}).click();
+  await page.locator('#physicalWaybill').fill(waybill);
+  await page.locator('#physicalWaybillForm').getByRole('button',{name:'검수 시작',exact:true}).click();
+  await addGrade(page,'001-A','SELLABLE');
+  await page.evaluate(()=>{
+    const original=IDBObjectStore.prototype.put;
+    window.blockPhysical=true;
+    IDBObjectStore.prototype.put=function(value,...args){
+      if(window.blockPhysical&&value?.kind==='physical-return-count'&&value.events.length)
+        throw new DOMException('Simulated local store capacity during queued writes','QuotaExceededError');
+      return original.call(this,value,...args);
+    };
+    const field=document.getElementById('physicalScan');
+    for(let i=0;i<65;i++){
+      field.value='BULK-PROBE-'+i;
+      field.form.requestSubmit();
+    }
+  });
+  await expect(page.locator('#physicalNotice')).toContainText('기록하지 않았어요');
+  await expect(page.locator('#physicalTotal')).toHaveText('실물 0개');
+  await expect(page.locator('#physicalRetry')).toBeVisible();
+  await page.locator('#beamBack').click();
+  await expect(page.locator('#physicalActive')).toBeVisible();
+  await page.evaluate(()=>window.blockPhysical=false);
+  await page.locator('#physicalRetry').click();
+  await expect(page.locator('#physicalTotal')).toHaveText('실물 64개');
+  await expect(page.locator('#physicalRetry')).toBeHidden();
+  await expect(page.locator('#physicalNotice')).toContainText('다시 찍어 주세요');
+  await enterScan(page.locator('#physicalScan'),'BULK-PROBE-64');
+  await expect(page.locator('#physicalTotal')).toHaveText('실물 65개');
+  await page.reload();
+  const evidence=await page.evaluate(async waybill=>{
+    const {createPhysicalCountStore,scopedPhysicalCountKey}=await import(new URL('features/returns/physical-count-store.js',document.baseURI));
+    const record=await createPhysicalCountStore().read(scopedPhysicalCountKey(waybill));
+    return {ids:new Set(record.events.map(event=>event.id)).size,codes:record.events.map(event=>event.code),
+      grades:[...new Set(record.events.map(event=>event.grade))],units:record.events.reduce((sum,event)=>sum+event.qty,0)};
+  },waybill);
+  expect(evidence).toEqual({ids:65,codes:Array.from({length:65},(_,i)=>'BULK-PROBE-'+i),grades:['001-A'],units:65});
+});

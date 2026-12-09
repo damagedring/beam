@@ -32,3 +32,45 @@ export function paintReturnCompletion({$,state,completionState,savedReturnConfir
  if($('reportDialog').open)refreshReportDialog();
  if($('discrepancyReviewDialog').open)paintDiscrepancyReview();
 }
+
+export function bindReturnCompletionDialog({$,getState,completionState,confirmationSignature,returnReadOnly,beamL,openUtilityDialog,
+ notice,confirmationFingerprintGuard,confirmMatchedInspection,completeLocalInspection,printComparison}) {
+function completionDialogScope(mode){
+ return JSON.stringify([mode,getState().currentBatch,getState().receipt,confirmationSignature(getState().receipt)]);
+}
+function openInspectionConfirm(mode){
+ const dialog=$('confirmDifferenceDialog');
+ dialog.dataset.scope=completionDialogScope(mode);
+ $('confirmDifferenceTitle').textContent=mode==='matched'?beamL('검수를 완료할까요?','Finish this inspection?'):
+  beamL('실물 확인을 마칠까요? 전산과 다른 내역은 아직 해결되지 않았어요.','Confirm the physical count? Order discrepancies remain open.');
+ $('confirmDifferenceAccept').textContent=mode==='report'?beamL('실물 확인 완료','Confirm physical count'):beamL('검수 완료','Finish inspection');
+ $('confirmDifferenceClose').textContent=beamL('취소','Cancel');
+ $('confirmInspectionPrintMenu').hidden=true;
+ $('confirmInspectionShare').setAttribute('aria-expanded','false');
+ openUtilityDialog('confirmDifferenceDialog','confirmInspection','confirmDifferenceClose');
+}
+function currentInspectionDialog(){
+ const dialog=$('confirmDifferenceDialog'),result=completionState();
+ if(dialog.open&&!returnReadOnly()&&!result.blocked&&dialog.dataset.scope===completionDialogScope(result.mode))return result;
+ if(dialog.open)dialog.close();
+ notice(beamL('검수 내용이 바뀌었어요. 다시 확인해 주세요.','The inspection changed. Review it before finishing.'),'warning');
+ return null;
+}
+$('confirmDifferenceAccept').onclick=()=>{
+ if(!confirmationFingerprintGuard())return;
+ const result=currentInspectionDialog();if(!result)return;
+ $('confirmDifferenceDialog').close();
+ if(result.mode==='matched')confirmMatchedInspection();else completeLocalInspection('difference');
+};
+$('confirmInspectionShare').onclick=()=>{
+ if(!currentInspectionDialog())return;
+ const menu=$('confirmInspectionPrintMenu');
+ menu.hidden=!menu.hidden;
+ $('confirmInspectionShare').setAttribute('aria-expanded',String(!menu.hidden));
+ if(!menu.hidden)$('confirmInspectionPrint').focus();
+};
+$('confirmInspectionPrint').onclick=()=>{
+ if(currentInspectionDialog())printComparison();
+};
+ return openInspectionConfirm;
+}

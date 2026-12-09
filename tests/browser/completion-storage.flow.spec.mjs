@@ -350,3 +350,64 @@ test('starting a new run keeps an unvisited legacy scope readable until expirati
     isolatedHistory: null, historicalSummaries: [], wrongRevision: null, expired: null, cleared: null, oldGeneration: null,
   });
 });
+
+test('durable carton detail exceeds two resident windows, reloads exact FULL scans and protects Clear',async({beam:page})=>{
+ const observations=await page.evaluate(async()=>{
+  const load=path=>import(new URL(path,document.baseURI));
+  const {createCartonCompletionController}=await load('features/cartons/completion-controller.js');
+  const {createCartonWork}=await load('features/cartons/model.js');
+  const {createCartonIndex}=await load('domain/carton-verification.js');
+  const {createInspectionCompletionStore}=await load('platform/inspection-completions.js');
+  const {createIndexedRecoveryStore}=await load('platform/indexed-recovery.js');
+  const raw=createIndexedRecoveryStore(undefined,'carton-cache-test-'+crypto.randomUUID());
+  const storage=createInspectionCompletionStore({store:raw});
+  const box='CARTON';
+  const work=createCartonWork();
+  const index=createCartonIndex(Array.from({length:50},(_,i)=>({group:'ORDER-'+i,box,external:'REF-'+i,
+   barcode:'00123',sku:'SKU',name:'Fictional product',qty:6})));
+  work.connect('outbound','test.xlsx',index);
+  const source=work.reference('outbound');
+  const reference={workspaceId:'test-cache-workspace',workflow:'outbound',referenceId:'reference',workbookId:'workbook'};
+  let selection,failHistory=false;
+  const controller=createCartonCompletionController({
+   completions:{...storage,readHistorical:scope=>failHistory?Promise.resolve(null):storage.readHistorical(scope)},
+   workspaceId:reference.workspaceId,work,
+   referenceIdentity:{reference:async()=>reference,legacyScopes:async()=>[]},
+   drafts:{flush:async()=>{},finishCheckpoints:()=>[],finishCommitted(){}},
+   matchesSelection:s=>s===selection,onSummaries(){},onRead(){},onRun(){},onChange(){},warn(){},l:(ko,en)=>en,
+  });
+  function select(id){
+   controller.invalidate();
+   selection={mode:'outbound',group:index.groups.get('ORDER-'+id),box,source,clearGeneration:controller.generation()};
+   return controller.verify(selection);
+  }
+  let originalId;
+  for(let i=0;i<50;i++){
+   await select(i);
+   const {mode,group}=selection;
+   if(work.scan(mode,group,box,'00123',Date.now(),'case',6)!=='accepted')throw Error('FULL input refused');
+   if(i===0)originalId=work.latest(mode,group,box).id;
+   await controller.finish(selection,false,work.rows(mode,group,box));
+  }
+  const first=index.groups.get('ORDER-0');
+  const lockedBefore=work.locked('outbound',first,box);
+  const retired=work.latest('outbound',first,box)===undefined;
+  failHistory=true;
+  await select(0);
+  const failed=controller.issue();
+  let refusedClear=false;
+  try{await controller.clear();}catch{refusedClear=true;}
+  const survived=(await storage.summaries(controller.run(source))).length;
+  failHistory=false;
+  await select(0);
+  const restored=work.latest('outbound',first,box);
+  const print=work.printScans('outbound',first,box);
+  await controller.clear();
+  return {lockedBefore,retired,failed,refusedClear,survived,restoredId:restored.id,same:restored.id===originalId,
+   qty:restored.qty,unit:restored.unit,print:print[0].qty,lockedAfter:work.locked('outbound',first,box),
+   otherRestored:work.latest('outbound',index.groups.get('ORDER-1'),box).qty,
+   remaining:(await storage.summaries(await storage.resume(reference))).length};
+ });
+ expect(observations).toMatchObject({lockedBefore:true,retired:true,failed:'detail-unavailable',refusedClear:true,survived:50,
+  same:true,qty:6,unit:'case',print:6,lockedAfter:true,otherRestored:6,remaining:0});
+});

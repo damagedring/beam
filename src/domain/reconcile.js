@@ -69,7 +69,7 @@ const scanIndexes=new WeakMap();
 function readScanIndex(scans){
  let index=scanIndexes.get(scans);
  if(!index||index.length>scans.length){
-  index={length:0,total:0,sequence:0,byReceipt:new Map(),aggregates:new WeakMap()};
+  index={length:0,total:0,sequence:0,byReceipt:new Map(),byBatch:new Map(),ids:new Set(),duplicateIds:false,aggregates:new WeakMap()};
   scanIndexes.set(scans,index);
  }
  for(;index.length<scans.length;index.length++){
@@ -77,6 +77,13 @@ function readScanIndex(scans){
   index.total+=units(event);
   index.sequence=Math.max(index.sequence,event.sequence||0);
   addIndex(index.byReceipt,event.receipt,event);
+  if(event.id){
+   if(index.ids.has(event.id))index.duplicateIds=true;
+   index.ids.add(event.id);
+  }
+  let batch=index.byBatch.get(event.batch);
+  if(!batch){batch=new Map();index.byBatch.set(event.batch,batch);}
+  addIndex(batch,event.receipt,event);
  }
  return index;
 }

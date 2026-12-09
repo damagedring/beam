@@ -1,3 +1,4 @@
+import { createScopedHistoryDirectory } from './scoped-history-directory.js';
 import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
 import { defaultInspectionWorkspace } from '../../platform/inspection-completion-record.js';
 import { completionDatabase, writeCompletionDeliveries } from '../../platform/completion-deliveries.js';
@@ -52,20 +53,72 @@ export function createPhysicalCountStore(workspaceId = defaultInspectionWorkspac
   const local = workspaceId === defaultInspectionWorkspace;
   const prefix = local ? 'physical-return-v1:' :
     'physical-return-v2:' + JSON.stringify([workspaceId]).slice(0,-1) + ',';
-  const readAll = source => source.transact('readonly', (store, finish) => {
-    const entries = [], cursor = store.openCursor(IDBKeyRange.bound(prefix, prefix + '\uffff'));
-    cursor.onsuccess = () => {
-      if (!cursor.result) { finish(entries); return; }
-      if (validPhysicalCount(cursor.result.value, workspaceId)) entries.push(cursor.result.value);
-      cursor.result.continue();
-    };
+  const directoryOf = storage => createScopedHistoryDirectory({
+    db: storage, namespace:'physical-returns', workspace:workspaceId, rawPrefix:prefix,
+    summarize:r=>({id:r.key,waybill:r.waybill,store:r.store,revision:r.revision,finishedAt:r.finishedAt,
+      updatedAt:r.events.at(-1)?.at ?? r.finishedAt ?? '1970-01-01T00:00:00.000Z'}),
+    validate:r=>validPhysicalCount(r,workspaceId),
   });
+  const directory = directoryOf(db), legacyDirectory = directoryOf(legacy);
+  async function* metadata(port, after, matches) {
+    do {
+      const result=await port.page({after,limit:40,matches});
+      yield* result.rows;
+      after=result.next;
+    } while(after!==null);
+  }
+  async function page({after=null,limit=40,matches=()=>true}={}) {
+    if(!local)return directory.page({after,limit,matches});
+    if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw Error('Invalid blind history page');
+    const current=metadata(directory,after,matches), previous=metadata(legacyDirectory,after,matches);
+    let [a,b]=await Promise.all([current.next(),previous.next()]);
+    const rows=[];
+    try{
+      while(!a.done||!b.done){
+        if(b.done||(!a.done&&a.value.key>=b.value.key)){
+          rows.push(a.value);a=await current.next();
+        }else{
+          if(!await directory.has(b.value.id))rows.push(b.value);
+          b=await previous.next();
+        }
+        if(rows.length>limit){rows.pop();return {rows,next:rows.at(-1).key};}
+      }
+      return {rows,next:null};
+    }finally{await Promise.all([current.return(),previous.return()]);}
+  }
+  async function summaries(matches=()=>true) {
+    const rows=[];
+    let after=null;
+    do {
+      const next=await page({after,matches});
+      rows.push(...next.rows);after=next.next;
+    }while(after!==null);
+    return rows;
+  }
+  async function read(key,expectedRevision) {
+    const current=await db.read(key),record=current??(local?await legacy.read(key):null);
+    if(record&&!validPhysicalCount(record,workspaceId))throw Error('Unsupported physical return record');
+    if(record&&expectedRevision!==undefined&&expectedRevision!==record.revision)
+      await (current?directory:legacyDirectory).repair(key);
+    return record;
+  }
+  async function list(matches=()=>true,isCurrent=()=>true){
+    const output=[];
+    let after=null;
+    do{
+      const result=await page({after,matches});
+      for(const entry of result.rows){
+        if(!isCurrent())return [];
+        const record=await read(entry.id,entry.revision);
+        if(record&&matches(record))output.push(record);
+      }
+      after=result.next;
+      if(after!==null)await new Promise(resolve=>setTimeout(resolve,0));
+    }while(after!==null);
+    return output;
+  }
   return {
-    async read(key) {
-      const record = await db.read(key) ?? (local ? await legacy.read(key) : null);
-      if (record && !validPhysicalCount(record, workspaceId)) throw Error('Unsupported physical return record');
-      return record;
-    },
+    read, summaries, list, page,
     async save(record, expected, entries = []) {
       if (record.workspaceId !== undefined && record.workspaceId !== workspaceId) throw Error('Invalid physical count workspace');
       const entry = {...record, kind:'physical-return-count', version:2, workspaceId, revision:(expected ?? 0) + 1};
@@ -78,17 +131,14 @@ export function createPhysicalCountStore(workspaceId = defaultInspectionWorkspac
           if ((request.result?.revision ?? baseline?.revision ?? null) !== expected) {finish('conflict');return;}
           writeCompletionDeliveries(store,entries,enrolled=>{
             if (!enrolled) {finish('capacity');return;}
-            store.put(entry);finish('saved');
+            try {
+              store.put(entry);directory.put(store,entry,request.result);finish('saved');
+            } catch {
+              try { store.transaction.abort(); } catch { /* Already rejected. */ }
+            }
           });
         };
       });
-    },
-    async list() {
-      const current = await readAll(db);
-      if (!local) return current;
-      const previous = new Map((await readAll(legacy)).map(record=>[record.key,record]));
-      for (const record of current) previous.set(record.key,record);
-      return [...previous.values()];
     },
   };
 }

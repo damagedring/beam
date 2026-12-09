@@ -65,10 +65,18 @@ test('the durable folder validates known versions and blocks an overlap move bef
   const [part]=finishedCountParts(catalog,[inspection()]);
   const selected=selectReturnWork([part],[part.batch]);
   const records=new Map();
+  let transactions=0;
   const fake={
     read:key=>records.get(key),
-    write(record){records.set(record.key,record);return true;},
-    transact(){assert.fail('An invalid merge must never begin a transaction');},
+    transact(mode, run){
+      assert.equal(mode,'readwrite');transactions++;
+      const requests=[];
+      run({
+        get(key){const request={result:records.get(key)};requests.push(request);return request;},
+        put(record){records.set(record.key,record);},
+      },()=>{});
+      for(const request of requests)request.onsuccess();
+    },
   };
   const store=createReturnWorkStore('workspace',fake);
   store.save({id:'physical',name:'Physical',selection:selected,decisions:review(selected)},null,when);
@@ -78,7 +86,9 @@ test('the durable folder validates known versions and blocks an overlap move bef
   const raw=await store.read('original');
   records.set(raw.key,{...raw,version:1});
   assert.equal((await store.read('original')).version,1);
+  const beforeMove=transactions;
   assert.throws(()=>store.move(physical,raw,new Set([part.batch]),when),error=>error.message===overlappingReturnScan);
+  assert.equal(transactions,beforeMove,'An invalid merge must never begin a transaction');
   records.set(raw.key,{...raw,version:42});
   await assert.rejects(store.read('original'),/Invalid return work/);
   records.set(raw.key,{...raw,selection:{...raw.selection,observations:[{...original,qty:-1}]}});

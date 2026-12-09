@@ -1,3 +1,5 @@
+import { readScanIndex } from '../../domain/reconcile.js';
+import { createAppendOnlyRecent } from '../../domain/scan-history.js';
 import { scanSequenceSize } from '../../components/inspection-console/sequence.js';
 
 export function createActivityProjection({ $, Engine, allocationOptions, candidateReceipts, entryOutcome, eventInCurrentMode,
@@ -6,10 +8,22 @@ export function createActivityProjection({ $, Engine, allocationOptions, candida
  matchesStore, mergeProductBrands, receiptDisplay, recentScanEvents, reconcileView,
  getReadCache, undoScan, scanHistoryPage, selectedWorkStoreKey, storeUnregistered, setUI, getState, tr,
  getViewedSheetKey, setViewedSheetKey }) {
+const scanTail=createAppendOnlyRecent(scanSequenceSize),empty=Object.freeze([]);
 function sheetEvents(_all=false,scope='order'){
  const cache=getReadCache(),key='sheet-events:'+scope;
  if(cache?.has(key))return cache.get(key);
  const {scans,pending,currentBatch,receipt}=getState();
+ if(scope==='order'&&receipt){
+  const index=readScanIndex(scans), holds=readScanIndex(pending||empty);
+  const assigned=index.byBatch.get(currentBatch)?.get(receipt)||empty, other=holds.byBatch.get(currentBatch)?.get(receipt);
+  const selected=other?.length?[...assigned,...other]:assigned;
+  cache?.set(key,selected);return selected;
+ }
+ if((scope==='pending'||scope==='order'&&!receipt)&&!(pending?.length)&&!readScanIndex(scans).byBatch.get(currentBatch)?.get(undefined)?.length&&
+    !readScanIndex(scans).byBatch.get(currentBatch)?.get('')?.length&&
+    !readScanIndex(scans).byBatch.get(currentBatch)?.get(null)?.length){
+  cache?.set(key,empty);return empty;
+ }
  let events=cache?.get('sheet-events:batch');
  if(!events){
   events=[...scans,...(pending||[])].filter(event=>event.batch===currentBatch);
@@ -32,7 +46,8 @@ function sheetEvents(_all=false,scope='order'){
 function latestSheetEvent(scope='order'){
  const cacheKey='latest-sheet-event:'+scope;
  if(getReadCache()?.has(cacheKey))return getReadCache().get(cacheKey);
- const event=latestScanEvent(sheetEvents(false,scope));
+ const events=sheetEvents(false,scope);
+ const event=scope==='order'&&getState().receipt?scanTail.get(events).latest:latestScanEvent(events);
  getReadCache()?.set(cacheKey,event);
  return event;
 }
@@ -62,7 +77,8 @@ function scanActivityRows(rows,all=false,limit=5){
  if(!all&&limit===5&&window)return window.slice(-5);
  const events=sheetEvents(all,all?$('historyScope').value:'order');
  let historical;
- const page=all?scanHistoryPage(events,getHistoryPage()*200,(getHistoryPage()+1)*200):recentScanEvents(events,limit);
+ const page=all?scanHistoryPage(events,getHistoryPage()*200,(getHistoryPage()+1)*200):
+  getState().receipt?scanTail.get(events).recent.slice(-limit):recentScanEvents(events,limit);
  const values=page.map(e=>{
   const pending=!e.receipt,master=Engine.masterInfo(getState().data,e);const eventRows=e.receipt&&e.receipt!==getState().receipt?reconcileView(getState().data,e.receipt,getState().scans):rows;
   const inAsn=pending?[...candidateReceipts(getState().data,e)].flatMap(id=>{const {row}=inspectEntry(getState().data,id,getState().scans,e);return row&&matchesStore(row)?[row]:[];}):eventRows.filter(r=>!r.unregistered&&matchesReference(r,e));

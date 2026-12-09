@@ -69,7 +69,7 @@ function storeUnregistered(event,key=selectedWorkStoreKey()){
 }
 function wmsUnverifiedEntries(){
  if(getReadCache()?.has('wms-entries'))return getReadCache().get('wms-entries');
- const key=selectedWorkStoreKey(),batch=getState().currentBatch,seen=new Set(),items=[],assignedIds=new Set(getState().scans.map(e=>e.id).filter(Boolean));
+ const key=selectedWorkStoreKey(),batch=getState().currentBatch,seen=new Set(),items=[],assignedIds=readScanIndex(getState().scans).ids;
  const add=(e,held=false)=>{const token=e.id||e;if(seen.has(token))return;seen.add(token);const master=Engine.masterInfo(getState().data,e);items.push({event:e,qty:Engine.units(e),name:master.name||e.name||'상품 정보 없음',brand:master.brand,sku:master.sku||e.sku||'',barcode:Engine.eventCode(e),receipt:e.receipt||'',held,outsideStore:storeUnregistered(e,key)});};
  // Union, never addition of two overlapping counters. Selected ASN includes saved history.
  if(getState().receipt){

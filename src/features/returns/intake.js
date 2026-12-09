@@ -15,6 +15,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
   const l = (ko, en) => isEnglish() ? en : ko;
   let enabled = false, active = null, busy = false, composing = false, dockLifetime;
   let lastContext = null, loadedCatalog = null, catalog = null, records = [], loadVersion = 0, status = '', completed = 0;
+  let historyRead = null, refreshRequested = false, nextHistory = null;
   const current = () => enabled && isVisible();
   const matchesContext = context => {
     const latest = scope();
@@ -100,7 +101,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     if (!next) { updateInspectionContext(document,{view:'search',key:''}); return false; }
     const nextContext = scope();
     if (lastContext && (lastContext.raw !== nextContext.raw || lastContext.catalog !== nextContext.catalog || lastContext.profile !== nextContext.profile)) {
-      active = null; field.value = ''; status = 'changed'; completed = 0; records = []; loadVersion++; renderHistory();
+      active = null; field.value = ''; status = 'changed'; completed = 0; records = []; nextHistory = null; loadVersion++; renderHistory();
     }
     if (!lastContext || lastContext.raw !== nextContext.raw || lastContext.catalog !== nextContext.catalog || lastContext.profile !== nextContext.profile) lastContext = nextContext;
     render();
@@ -108,6 +109,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
   }
 
   function select(on) {
+    if (!on) loadVersion++;
     enabled = on;
     if (!on) { if (!busy) active = null; field.value = ''; view.render(null, false, orderFacts); }
     update();
@@ -146,6 +148,13 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     active.recorded = result.record.recorded;
     active.counts = new Map(result.record.counts);
     active.lastCode = code;
+    const {key:id, runId, revision, waybill, receipt, at, timezone, expected, recorded}=result.record;
+    const existing=records.findIndex(record=>record.id===id);
+    if(existing>=0)records.splice(existing,1);
+    if(historyMatches(result.record))records.unshift({id,runId,revision,waybill,receipt,at,timezone,expected,recorded});
+    records=records.slice(0,100);
+    loadVersion++;
+    if (historyRead && history.open) refreshRequested = true;
     if (active.recorded !== active.expected) return 'saved';
     completed = active.recorded;
     active = null;
@@ -173,7 +182,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
       if (!current()) active = null;
       if (current()) {
         render();
-        if (history.open) refreshHistory();
+        if (history.open && (status === 'done' || status === 'doneBusy' || status === 'saved')) renderHistory();
         // Scanner focus remains in the same input across product and waybill steps.
         if (document.activeElement === field || document.activeElement === form.querySelector('button[type=submit]')) field.focus({ preventScroll: true });
       }
@@ -184,10 +193,13 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     const time = node('time', formatTime(entry)); time.dateTime = entry.at; time.title = entry.timezone || ''; return time;
   }
 
+  function historyMatches(record, query=filter.value.trim().toUpperCase()) {
+    const key=intakeWaybill(query);
+    return !query || record.receipt.toUpperCase().includes(query) || (key && record.waybill.includes(key));
+  }
   function renderHistory() {
     if (!history.open) return;
-    const query = filter.value.trim().toUpperCase(), key = intakeWaybill(query);
-    const matches = records.filter(record => !query || record.receipt.toUpperCase().includes(query) || (key && record.waybill.includes(key)));
+    const matches = records;
     log.replaceChildren();
     if (!matches.length) { log.append(node('p', l('표시할 입고 기록이 없어요.', 'No matching intake records.'))); return; }
     for (const record of matches.slice(0, 100)) {
@@ -196,49 +208,65 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
       detail.append(label);
       detail.addEventListener('toggle', async () => {
         if (!detail.open || detail.childNodes.length > 1 || !lastContext) return;
-        const context = lastContext, activeProfile = context.profile, list = node('ol'); detail.append(list);
-        try {
-          const events = await store.events(activeProfile, record);
-          if (!detail.isConnected || !current() || !matchesContext(context)) return;
-          let visible = 0;
-          const more = node('button', l('이전 스캔 더 보기', 'Show older scans')); more.type = 'button';
-          const add = () => {
-            for (const event of events.slice(visible, visible + 100)) {
+        const context = lastContext, list = node('ol');
+        const more = node('button', l('이전 스캔 더 보기', 'Show older scans'));
+        more.type = 'button'; more.hidden = true;
+        const relevant = () => detail.isConnected && current() && matchesContext(context);
+        let before = null;
+        const load = async () => {
+          more.disabled = true;
+          try {
+            const page = await store.historyEvents(context.profile, record, { before });
+            if (!relevant()) return;
+            for (const event of page.rows) {
               const line = node('li'); line.append(event.code + ' · ', timestamp(event)); list.append(line);
             }
-            visible += 100; more.hidden = visible >= events.length;
-          };
-          more.onclick = add; detail.append(more); add();
-        } catch {
-          if (detail.isConnected && current() && matchesContext(context)) list.replaceChildren(node('li', l('이력을 열지 못했어요.', 'Could not open the scan history.')));
-        }
+            before = page.next; more.hidden = before === null;
+          } catch {
+            if (relevant()) {
+              list.append(node('li', l('이력을 열지 못했어요. 목록을 다시 확인해 주세요.', 'Could not open the scan history. Refresh the list.')));
+              more.textContent=l('목록 다시 불러오기','Refresh list');
+              more.hidden=false;more.onclick=()=>refreshHistory();
+            }
+          } finally { more.disabled = false; }
+        };
+        more.onclick = load;
+        detail.append(list, more);
+        await load();
       });
       log.append(detail);
     }
-    if (matches.length > 100) log.append(node('p', l('최근 100건을 표시해요. 반송장 또는 ASN으로 검색하면 이전 기록도 찾을 수 있어요.', 'Showing the most recent 100. Search by waybill or ASN for older records.')));
-  }
-
-  async function refreshHistory() {
-    if (!current() || !history.open || !lastContext) return;
-    const version = ++loadVersion, context = lastContext, profile = context.profile;
-    try {
-      const rows = await store.list(profile);
-      if (version !== loadVersion || !current() || !matchesContext(context)) return;
-      records = rows; renderHistory();
-    } catch {
-      if (version === loadVersion && current() && matchesContext(context)) log.replaceChildren(node('p', l('이 기기의 입고 기록을 열지 못했어요.', 'Could not open intake records on this device.')));
+    if (nextHistory !== null) {
+      const next=node('button',l('이전 입고 기록 보기','Older intake records'));
+      next.type='button';next.onclick=()=>{next.disabled=true;refreshHistory(nextHistory);};
+      log.append(next);
     }
   }
 
+  function refreshHistory(after = null) {
+    if (!current() || !history.open || !lastContext) return;
+    if (historyRead) { refreshRequested = true; return; }
+    const version = loadVersion, context = lastContext, query = filter.value.trim().toUpperCase();
+    const relevant = () => version === loadVersion && current() && matchesContext(context);
+    historyRead = Promise.resolve().then(() => store.historyPage(context.profile,{after,matches:record=>historyMatches(record,query)})).then(result => {
+      if (relevant()) { records = result.rows; nextHistory=result.next; renderHistory(); }
+    }, () => {
+      if (relevant()) log.replaceChildren(node('p', l('이 기기의 입고 기록을 열지 못했어요.', 'Could not open intake records on this device.')));
+    }).finally(() => {
+      historyRead = null;
+      if (refreshRequested) { refreshRequested = false; refreshHistory(); }
+    });
+  }
+
   lookup.onclick = () => select(false);
-  function open() { select(true); void store.prune().catch(() => {}); }
+  function open() { select(true); if(lastContext)void store.prune(lastContext.profile).catch(() => {}); }
   form.onsubmit = submit;
   field.oncompositionstart = () => { composing = true; };
   field.oncompositionend = () => { composing = false; };
   field.onkeydown = event => { if (event.key === 'Enter' && (event.repeat || event.isComposing || event.keyCode === 229)) event.preventDefault(); };
   cancel.onclick = () => { status = active?.recorded ? 'paused' : 'left'; active = null; field.value = ''; render(); focus('returnIntakeScan', 'returnIntake'); };
-  history.addEventListener('toggle', refreshHistory);
-  filter.oninput = renderHistory;
+  history.addEventListener('toggle', () => refreshHistory());
+  filter.oninput = () => { loadVersion++; refreshHistory(); };
   function submitCamera(value) {
     if (!current() || busy || composing || field.value) return false;
     field.value = value;

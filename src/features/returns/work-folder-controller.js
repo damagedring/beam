@@ -122,31 +122,43 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     },'work-folder-tertiary'));
   }
   async function directory(preset=null,focusSearch=false) {
-    const records=await repo.list();
     if(!dialog.open)return;
     active=null;
     page(preset?l('담을 폴더 선택','Choose a folder'):l('작업폴더','Work folders'),preset?()=>void run(()=>inbox(preset)):undefined);
     const search=input(l('폴더 이름으로 검색','Search folder names'));
     const list=el('div','','work-folder-list');
-    const retained=records.find(record=>record.id===unfiledReturnWorkId)?.batches.length??0;
-    const unfiled=row(inboxName(),String(unfiledFrom(records).length+retained),()=>void run(()=>inbox()));
-    function filter() {
-      const visible=records.filter(r=>r.id!==unfiledReturnWorkId&&matchFolderText(r.name,search.value));
-      const choices=visible.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).map(record=>
+    const unfiled=row(inboxName(),'',()=>void run(()=>inbox()));
+    let requestVersion=0,initial=true,searchTimer;
+    async function load(after=null) {
+      const current=++requestVersion,query=search.value;
+      const result=await repo.page({after, limit:40,
+        matches:r=>r.id!==unfiledReturnWorkId&&matchFolderText(r.name,query)});
+      if(current!==requestVersion||!dialog.open||!list.isConnected)return;
+      const choices=result.rows.map(record=>
         row(record.name,new Date(record.updatedAt).toLocaleString(),()=>void run(async()=>{
-          active=await repo.read(record.id);
-          if(!active)return;
+          active=await repo.read(record.id,record.revision);
+          if(!active)throw Error('Saved folder disappeared');
           selectFolder();
           if(preset)picker(false,preset);else detail();
         })));
-      const showInbox=!preset&&matchFolderText(l('미분류 작업','Unfiled work'),search.value);
-      const showHistory=!preset&&matchFolderText(history.title(),search.value);
+      const showInbox=!preset&&matchFolderText(inboxName(),query);
+      const showHistory=!preset&&matchFolderText(history.title(),query);
       const archive=showHistory?[folderRow(history.title(),l('읽기 전용','Read only'),()=>void run(()=>history.directory(()=>void run(directory))))]:[];
       list.replaceChildren(...(showInbox?[unfiled]:[]),...archive,...choices);
-      if(!list.children.length)list.append(el('p',search.value ? l('검색 결과가 없어요.','No matching folders.') : l('아직 작업폴더가 없어요.','No work folders yet.')));
+      if(!list.children.length)list.append(el('p',query ? l('검색 결과가 없어요.','No matching folders.') : l('아직 작업폴더가 없어요.','No work folders yet.')));
+      if(result.next!==null){
+        const more=button(l('이전 폴더 보기','Older folders'),()=>{more.disabled=true;void run(()=>load(result.next));},'work-folder-tertiary');
+        list.append(more);
+      }
+      if(!initial&&after!==null)choices[0]?.focus();
+      initial=false;
     }
-    search.oninput=filter; filter();
+    search.oninput=()=>{
+      requestVersion++;clearTimeout(searchTimer);
+      searchTimer=setTimeout(()=>void load().catch(()=>error(l('폴더를 열지 못했어요.','Could not open folders.'))),100);
+    };
     body.append(search,list,button(l('＋ 새 작업폴더','＋ New folder'),()=>picker(true,preset),'work-folder-primary'));
+    await load();
     if(!preset&&canLocalExport())body.append(button(l('검수 기록 내보내기','Export inspection records'),()=>void run(async()=>{
       const result=await localExport();
       if(!dialog.open||!canLocalExport())return;
