@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
-import { combinedWorkbook } from './reference-fixture.mjs';
+import { annexMapping, chooseReferenceFile, combinedWorkbook, expectImported, mapConfirm, mapWorkbook, referenceSettings } from './reference-fixture.mjs';
 
 const location = 'A-27-REPLENISHMENT-ANNEX';
 const barcode = '0012345678901';
@@ -100,3 +100,90 @@ for (const scope of ['', 'BOX-DEMO-0001000003']) {
     await expect(card.getByText('아직 스캔한 상품이 없어요.',{exact:true})).toBeVisible();
   });
 }
+
+test('Location badges and SKU pack counter stay correct when products are scanned out of order', async ({ beam: page }, info) => {
+  const a = { sku: 'PACK-A', barcode: '0001001', name: 'Pack A', unitsPerCase: 'in10' };
+  const b = { sku: 'PACK-B', barcode: '0002001', name: 'Pack B', unitsPerCase: 'A10/B12' };
+  const source = combinedWorkbook({
+    catalog: [
+      ['Product Barcode', 'SKU', 'Product Name', 'Units per Case'],
+      [a.barcode, a.sku, a.name, a.unitsPerCase],
+      [b.barcode, b.sku, b.name, b.unitsPerCase],
+    ],
+    inventory: [
+      ['Location', 'Carton ID', 'Barcode', 'SKU', 'Product Name', 'Quantity'],
+      ['MIXED-A', 'BOX-MIXED', a.barcode, a.sku, a.name, 73],
+      ['MIXED-A', 'BOX-MIXED', b.barcode, b.sku, b.name, 42],
+      ['BARCODE-ONLY', 'BOX-ONLY', a.barcode, '', a.name, 12],
+    ],
+  });
+  await page.getByRole('button',{name:/Returns/}).click();
+  await chooseReferenceFile(page, await referenceSettings(page), source);
+  await page.getByRole('combobox',{name:'SKU Master'}).selectOption({label:'Product Catalog'});
+  await mapConfirm(await mapWorkbook(page,'Fictional Annex',annexMapping)).click();
+  const catalog = page.getByRole('dialog',{name:'SKU Master · 열 연결'});
+  await catalog.getByRole('combobox',{name:'헤더 행'}).selectOption('0');
+  for (const [label, value] of [
+    ['상품 바코드','A · Product Barcode'], ['상품 코드','B · SKU'], ['상품명','C · Product Name'],
+  ]) await catalog.getByRole('combobox',{name:label,exact:true}).selectOption({label:value});
+  await expect(catalog.getByRole('combobox',{name:'박스당 수량 (선택)',exact:true})).toHaveValue('3');
+  await mapConfirm(catalog).click();
+  await expectImported(page);
+  await page.locator('#beamHomeBack').click();
+  await openCartons(page,'Inventory');
+  await chooseInventoryScope(page, 'MIXED-A');
+  const pack = page.locator('#inventoryPackReadout');
+  const scan = page.locator('#cartonScan');
+  const badge = id => page.locator('#inventory' + id + 'Count');
+  await expect(badge('Short')).toHaveText('115');
+  await expect(badge('Over')).toHaveText('0');
+  await expect(badge('Unknown')).toHaveText('0');
+  await expect(pack).toBeHidden();
+
+  const paste = async (code, count) => {
+    await page.locator('#cartonPasteScans').click();
+    await page.locator('#inventoryScanPasteInput').fill(Array(count).fill(code).join('\n'));
+    await page.locator('#inventoryScanPasteApply').click();
+  };
+  await paste(a.barcode, 10);
+  await expect(pack).toHaveText('1박스 분량 + 낱개 0/10');
+  await paste(b.barcode, 42);
+  await expect(page.locator('#cartonLast')).toHaveText(b.name);
+  await expect(pack).toBeHidden();
+  await enterScan(scan, a.sku);
+  await expect(page.locator('#cartonLastQuantity')).toHaveText('11 / 73 EA');
+  await expect(pack).toHaveText('1박스 분량 + 낱개 1/10');
+  await expect(badge('Short')).toHaveText('62');
+  await expect(page.locator('#cartonScanSequence [data-verdict]').last()).toHaveText(/53/);
+  await page.screenshot({ path: info.outputPath('location-pack-counter.png') });
+
+  await enterScan(scan, b.barcode);
+  await expect(badge('Over')).toHaveText('1');
+  await expect(badge('Short')).toHaveText('62');
+  await expect(pack).toBeHidden();
+  await enterScan(scan, '0009999');
+  await expect(badge('Unknown')).toHaveText('1');
+  await expect(badge('Over')).toHaveText('1');
+  await expect(pack).toBeHidden();
+  await page.locator('#cartonUndo').click();
+  await expect(badge('Unknown')).toHaveText('0');
+  await page.locator('#cartonUndo').click();
+  await expect(badge('Over')).toHaveText('0');
+  await expect(pack).toHaveText('1박스 분량 + 낱개 1/10');
+  await paste(a.barcode, 62);
+  await expect(page.locator('#cartonLastQuantity')).toHaveText('73 / 73 EA');
+  await expect(pack).toHaveText('7박스 분량 + 낱개 3/10');
+  await expect(badge('Short')).toHaveText('0');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#theme').click();
+  for (const el of [pack, page.locator('#inventoryExceptions')]) {
+    await expect(el).toBeVisible();
+    const box = await el.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  }
+  await page.screenshot({ path: info.outputPath('location-pack-counter-mobile.png') });
+  await chooseInventoryScope(page, 'BARCODE-ONLY', 'BOX-ONLY');
+  await enterScan(scan, a.barcode);
+  await expect(pack).toHaveText('0박스 분량 + 낱개 1/10');
+});

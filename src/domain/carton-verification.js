@@ -63,14 +63,21 @@ function packSize(value){
  const units=cartonCaseUnitCount(value);
  return units>1?units:null;
 }
-export function catalogCasePacks(rows=[]){
+export function catalogCasePacks(rows=[],readSize=cartonCaseUnitCount){
  const result=new Map();
  for(const row of rows){
   const sku=codeKey(row.sku),value=codeKey(row.unitsPerCase);
   if(!sku||!value)continue;
-  const size=cartonCaseUnitCount(value);result.set(sku,!result.has(sku)||result.get(sku)===size?size:null);
+  const size=readSize(value);result.set(sku,!result.has(sku)||result.get(sku)===size?size:null);
  }
  return result;
+}
+// A Location counter is advisory. Accept explicit single-quantity labels only
+// in the SKU master's units-per-case field, never as an Outbound scan multiplier.
+export function inventoryCaseUnitCount(value){
+ const text=codeKey(value);
+ const match=/^(?:(?:A|IN)\s*-?\s*)?([0-9]+)(?:\s*(?:EA|개|입))?$/iu.exec(text);
+ return match?cartonCaseUnitCount(match[1]):null;
 }
 export function cartonAdapter(mode,separator='',packs=new Map()){
  const inventory=mode==='inventory';

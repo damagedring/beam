@@ -9,6 +9,7 @@ const product = {
  barcode:['Barcode','Item Barcode','Product Barcode','상품 바코드','제품 바코드'],
  name:['Item Name','Product Name','상품명','제품명','품목명'],
 };
+const packHeadings=['Units per Case','Case Pack','Case Pack Quantity','Pack Size','박스 입수','박스당 수량','입수 단위'];
 const roles = {
  raw:{...product,
   receipt:['Return Order ID','Return ASN ID','ASN ID','Return ASN Number','반품 주문 ID','반품 주문번호','반품 ASN 번호','내부 ASN 번호'],
@@ -18,7 +19,7 @@ const roles = {
   seller:['Store Name','매장명'],
   returnChannel:['B2B/B2C','Return Channel','Return Channel Code','반품 채널','반품 구분','B2B/B2C 구분'],
  },
- sku:product,
+ sku:{...product,unitsPerCase:packHeadings},
  loc:{...product,loc:['Location','Location ID','Location Code','로케이션','로케이션 코드','창고 위치','적치 위치']},
 };
 const tables=Object.fromEntries(Object.entries(roles).map(([kind, fields])=>
@@ -69,7 +70,7 @@ export function hasStandardReturnChannels(rows, headerRow, column) {
 
 const reviewOnly = {
  raw:['Expected Inventory Status','Inventory Status','Return Condition','Return Reason','Return Reason Code','Return Code','Intake Item Type','Store Code','Internal Store Code','입고 예정 상태','가용 여부','반품 사유','반품 사유 코드','입고 구분','매장 코드'],
- sku:['Units per Case','Case Pack','Pack Size','Intake Item Type','박스 입수','박스당 수량','입고 구분'],
+ sku:[...packHeadings,'Intake Item Type','입고 구분'],
  loc:['Location Type','Location Category','Warehouse','Zone','Putaway Zone','위치 유형','로케이션 유형','창고','구역','적치 구역'],
 };
 const reviewKeys=Object.fromEntries(Object.entries(reviewOnly).map(([kind,headings])=>[kind,new Set(headings.map(key))]));
@@ -80,6 +81,10 @@ export function planColumnRecognition(kind, rows, known, core) {
  // Don't silently discard operationally significant optional fields on a new layout.
  const used=new Set(Object.values(inferred.columns));
  if(rows[inferred.headerRow].some((value,i)=>!used.has(i)&&reviewKeys[kind]?.has(key(value))))
+  return {inferred,canApply:false};
+ // Prefill the unique pack heading, but retain review for a new operational mapping.
+ if(kind==='sku'&&inferred.columns.unitsPerCase!==undefined&&
+    (!known||core.knownColumns(known,rows[inferred.headerRow]).columns.unitsPerCase!==inferred.columns.unitsPerCase))
   return {inferred,canApply:false};
  if(kind!=='raw')return {inferred,canApply:true};
  const channel=inferred.columns.returnChannel;

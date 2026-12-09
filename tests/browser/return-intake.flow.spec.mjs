@@ -184,6 +184,11 @@ test.describe('touch viewport', () => {
     await page.getByRole('button', { name: '반품 주문 검색으로 돌아가기' }).tap();
     await expect(page.locator('#beamQuery')).toBeVisible();
     await expect(field).toBeHidden();
+    await page.locator('#beamQuery').fill('001234');
+    const pending = page.locator('#beamStage [data-id=RET-101] .beam-paper-top');
+    await expect(pending).toHaveCSS('background-color', 'rgb(232, 232, 232)');
+    expect((await pending.boundingBox()).width).toBeLessThanOrEqual(390);
+    await page.screenshot({ path: info.outputPath('b2c-intake-pending-phone.png') });
   });
 });
 
@@ -192,7 +197,15 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await attachReference(page, profile, data);
   await openIntake(page);
   const field = page.locator('#returnIntakeScan');
-  const stamp = page.locator('[data-intake-stamp="RET-101"] time');
+  const intake = page.locator('[data-intake-stamp="RET-101"]');
+  const stamp = intake.locator('time');
+  const receipt = page.locator('#beamStage [data-id=RET-101]');
+  const pendingPaper = 'rgb(232, 232, 232)', defaultPaper = 'rgb(255, 255, 255)';
+  async function expectPaper(color) {
+    for (const side of ['.beam-paper-top', '.beam-paper-body']) {
+      await expect(receipt.locator(side)).toHaveCSS('background-color', color);
+    }
+  }
   await enterScan(field, '00-1234');
   await expect(page.locator('#returnIntakeLast')).toBeVisible();
   await expect(page.locator('#returnIntakeCustomerName')).toHaveText('Intake Demo');
@@ -213,6 +226,15 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await page.locator('#beamQuery').fill('00-1234');
   await expect(page.locator('#beamStage [data-id=RET-101]')).toBeVisible();
   await expect(stamp).toHaveCount(0);
+  await expect(intake).toHaveAttribute('data-intake-state', 'pending');
+  await expect(receipt).toHaveAccessibleDescription('입고 미확인');
+  await expectPaper(pendingPaper);
+  await expect(receipt.locator('.beam-ticket-code-plate svg rect').first()).toHaveAttribute('fill', '#fff');
+  await page.screenshot({ path: info.outputPath('intake-pending.png') });
+  await page.locator('#theme').click();
+  await expectPaper(pendingPaper);
+  await page.screenshot({ path: info.outputPath('intake-pending-dark.png') });
+  await page.locator('#theme').click();
 
   await openIntake(page);
   await enterScan(field, '00-1234');
@@ -226,6 +248,7 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await expect(stamp).toHaveAttribute('datetime', '2026-04-20T15:00:08.000Z');
   await expect(stamp).toContainText('2026.04.21');
   await expect(stamp).toContainText('00:00:08');
+  await expectPaper(defaultPaper);
   await page.screenshot({ path: info.outputPath('intake-stamp.png') });
   await page.locator('#beamQuery').fill('001235');
   await expect(page.locator('#beamStage [data-id=RET-102]')).toBeVisible();
@@ -242,9 +265,30 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await page.locator('[data-beam-mode=b2c]').click();
   await page.locator('#beamQuery').fill('00-1234');
   await expect(page.locator('#beamStage [data-id=RET-101]')).toBeVisible();
-  // Let the bounded lookup settle before asserting the changed plan is not stamped.
-  await page.waitForFunction(() => !!document.querySelector('[data-intake-stamp="RET-101"]')?.id);
+  await expect(intake).toHaveAttribute('data-intake-state', 'pending');
   await expect(stamp).toHaveCount(0);
+  await expectPaper(pendingPaper);
+
+  await page.locator('[data-beam-mode=b2b]').click();
+  await page.locator('#beamQuery').fill('001238');
+  const b2b = page.locator('#beamStage [data-id=RET-106]');
+  await expect(b2b).toBeVisible();
+  await expect(b2b.locator('.beam-paper-top')).toHaveCSS('background-color', defaultPaper);
+  await expect(b2b.locator('[data-intake-stamp]')).toHaveCount(0);
+
+  await page.evaluate(() => {
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...args) {
+      if (this.name === 'beam-b2c-return-intake') throw Error('Synthetic intake read failure');
+      return transaction.apply(this, args);
+    };
+  });
+  await page.locator('[data-beam-mode=b2c]').click();
+  await page.locator('#beamQuery').fill('00-1234');
+  await expect(intake).toHaveAttribute('id', /beam-intake-stamp-/);
+  await expect(intake).not.toHaveAttribute('data-intake-state', 'pending');
+  await expect(stamp).toHaveCount(0);
+  await expectPaper(defaultPaper);
 });
 
 test('intake does not count codes shared by two products or a product and packaging', async ({ beam: page }) => {

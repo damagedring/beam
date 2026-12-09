@@ -39,3 +39,13 @@ test('column detection never skips review for explicit operational metadata it c
   assert.equal(plan.canApply,false);
  }
 });
+
+test('SKU Master suggests a unique pack heading without bypassing the mapping review', () => {
+ const headers=['SKU','Product Barcode','입수 단위'];
+ const plan=planColumnRecognition('sku',[headers,['SKU-1','001','IN10']],null,MappingCore);
+ assert.equal(plan.inferred.columns.unitsPerCase,2);
+ assert.equal(plan.canApply,false);
+ const reviewed=MappingCore.makeProfile('sku','SKU Master',[headers],{headerRow:0,columns:{sku:0,barcode:1,unitsPerCase:2}});
+ assert.equal(planColumnRecognition('sku',[headers],reviewed,MappingCore).canApply,true);
+ assert.equal(recognizedColumns('sku',[...headers,'Units per Case']).unitsPerCase,undefined);
+});

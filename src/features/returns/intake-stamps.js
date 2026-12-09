@@ -27,6 +27,7 @@ export function createIntakeStamps({ store, scope, planFor, current, document })
   function clear(slot) {
     describe(slot, false);
     slot.hidden = true;
+    delete slot.dataset.intakeState;
     slot.replaceChildren();
   }
   function paint(root) {
@@ -39,7 +40,8 @@ export function createIntakeStamps({ store, scope, planFor, current, document })
       if (!jobs.has(receipt)) {
         const plan = planFor(receipt, context);
         jobs.set(receipt, plan?.status === 'ready' ? store.read(context.profile, plan).then(record =>
-          intakeRecordMatches(plan, record) && record.recorded === plan.expected ? record : null).catch(() => null) : Promise.resolve(null));
+          intakeRecordMatches(plan, record) && record.recorded === plan.expected ? record : null)
+          .catch(() => undefined) : Promise.resolve(undefined));
       }
       void jobs.get(receipt).then(record => {
         const latest = scope();
@@ -47,8 +49,16 @@ export function createIntakeStamps({ store, scope, planFor, current, document })
         const old = slot.querySelector('time');
         slot.id ||= 'beam-intake-stamp-' + ++sequence;
         if (!record || Date.parse(record.at) <= Date.now() - intakeRetentionMs) {
-          clear(slot); return;
+          clear(slot);
+          // An unsuccessful read or unusable plan is not proof of an unrecorded intake.
+          if (record !== undefined) {
+            slot.dataset.intakeState = 'pending';
+            slot.textContent = document.documentElement.lang === 'en' ? 'Intake not confirmed' : '입고 미확인';
+            describe(slot, true);
+          }
+          return;
         }
+        delete slot.dataset.intakeState;
         if (old?.dateTime !== record.at) {
           const { year, month, day, hour, minute, second } = dateParts(record);
           const label = document.createElement('small'), time = document.createElement('time');

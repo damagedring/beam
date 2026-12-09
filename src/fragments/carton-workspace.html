@@ -37,6 +37,11 @@
     <div id="cartonProgressNote" class="beam-progress-note beam-capsule-note" role="region" aria-label="초과 스캔 상세" data-ko-label="초과 스캔 상세" data-en-label="Excess scan details" tabindex="-1" hidden></div>
     <button type="button" id="outboundScopeInfo" class="inspection-inline-icon scope-info-hit" aria-expanded="false" aria-haspopup="dialog" aria-controls="outboundScopePopover" aria-label="현재 박스 검수 정보" data-ko-label="현재 박스 검수 정보" data-en-label="Current carton inspection info"><svg class="scope-info-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg></button>
    </div>
+   <div id="inventoryExceptions" class="inspection-count-badges" role="group" aria-label="로케이션 검수 차이" data-ko-label="로케이션 검수 차이" data-en-label="Location discrepancies" hidden>
+    <span class="inspection-count-badge" data-kind="short"><span data-ko="부족" data-en="Short">부족</span> <b id="inventoryShortCount">0</b> EA</span>
+    <span class="inspection-count-badge" data-kind="excess"><span data-ko="초과" data-en="Over">초과</span> <b id="inventoryOverCount">0</b> EA</span>
+    <span class="inspection-count-badge" data-kind="unknown"><span data-ko="미확인" data-en="Unverified">미확인</span> <b id="inventoryUnknownCount">0</b> EA</span>
+   </div>
    <section id="outboundScopePopover" role="dialog" aria-modal="false" aria-labelledby="outboundScopeTitle" hidden inert>
     <header><h3 id="outboundScopeTitle"></h3><button type="button" id="outboundScopeClose" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button></header>
     <strong id="outboundScopeQuantity"></strong><small id="outboundScopeProgressDetails"></small><p id="outboundScopePlan" hidden></p>
@@ -70,6 +75,7 @@
     <strong id="cartonLastQuantity"></strong><span id="cartonLastPercent"></span>
     <progress id="cartonLastMeter" max="100" value="0" aria-label="최근 스캔 상품 검수 진행률" data-ko-label="최근 스캔 상품 검수 진행률" data-en-label="Last scanned item progress"></progress>
     <span id="cartonLastDetail"></span>
+    <span id="inventoryPackReadout" hidden></span>
    </div>
    <span id="cartonLastWarning" class="last-scanned-warning-band" data-ko="현재 검수 대상에 미등록" data-en="Not listed in this inspection" hidden>현재 검수 대상에 미등록</span>
   </div>

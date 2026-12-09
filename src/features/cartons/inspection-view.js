@@ -17,7 +17,20 @@ function inventoryResultPage(rows,planned,start,end){
  return page.concat(rows.slice(Math.max(start,planned.size),Math.max(end,planned.size)));
 }
 
-export function renderCartonReadout({$,l,last,preview,showLocations,locationFor,quantityLabel,english}){
+export function paintInventoryExceptions($, coverage, rows) {
+  const badges = $('inventoryExceptions');
+  badges.hidden = !coverage;
+  if (!coverage) return;
+  const unverified = rows.reduce((qty, row) => qty +
+    (row.unregistered || row.conflict || row.unresolved ? row.actual : 0), 0);
+  for (const [id, qty] of [['inventoryShortCount', coverage.remaining], ['inventoryOverCount', coverage.excess], ['inventoryUnknownCount', unverified]]) {
+    const count = $(id), text = qty.toLocaleString();
+    if (count.textContent !== text) count.textContent = text;
+    count.parentElement.toggleAttribute('data-active', qty > 0);
+  }
+}
+
+export function renderCartonReadout({$,l,last,preview,showLocations,locationFor,quantityLabel,english,inventoryPack}){
   const readout=$('cartonLastItem');
   paintSequenceHeading(readout,preview,english);
   const item=scannedProductLabel(last?.name,last?.brand),badge=$('cartonLastBrand');
@@ -34,6 +47,14 @@ export function renderCartonReadout({$,l,last,preview,showLocations,locationFor,
   }
   const progress=$('cartonLastProgress'),bar=$('cartonLastMeter'),valid=!!last?.expected;
   progress.hidden=!valid&&!preview;
+  const pack = $('inventoryPackReadout');
+  const size = !preview && last?.key != null ? inventoryPack?.(last) : null;
+  pack.hidden = !valid || !(size > 1);
+  if (!pack.hidden) {
+   const full = Math.floor(last.count / size).toLocaleString();
+   const remainder = (last.count % size).toLocaleString() + '/' + size.toLocaleString();
+   pack.textContent = l(full + '박스 분량 + 낱개 ' + remainder, full + ' case equiv. + ' + remainder + ' loose');
+  }
   $('cartonLastWarning').hidden=last?.result!=='unexpected';
   if(preview){
    progress.dataset.phase='';

@@ -1,6 +1,6 @@
 import { inspectionResultsUnits } from '../../components/inspection-progress/view.js';
 import { bindScanSequenceToggle, renderScanSequence, scanSequencePreview, scanSequenceSize } from '../../components/inspection-console/sequence.js';
-import { renderCartonHistory,renderCartonReadout,renderCartonResults } from './inspection-view.js';
+import { paintInventoryExceptions,renderCartonHistory,renderCartonReadout,renderCartonResults } from './inspection-view.js';
 import { bindOutboundScopeInfo,drawOutboundShipment,refreshOutboundScopeInfo } from './scope-info.js';
 import { updateInspectionContext } from '../../app/inspection-context.js';
 import { confirmationOpen } from '../../ui/action-confirmation.js';
@@ -13,12 +13,12 @@ import { createCartonCompletionController } from './completion-controller.js';
 import { maxCompletionEvents,savedInventoryMethod } from '../../platform/inspection-completion-record.js';
 import { attachProgressMarkers, coverageReadout, paintInspectionCapsule } from '../../components/inspection-progress/view.js';
 import { createScannerBurst, inspectScanShape,isInnerBoxCommand } from '../../domain/scanner-input.js';
-import { inspectionCoverage } from '../../domain/reconcile.js';
+import { inspectionCoverage, masterInfo } from '../../domain/reconcile.js';
 import { createCartonProductReadout, createCartonWork } from './model.js';
 import { appendInventoryScanRows, attachInventoryScanPaste } from './inventory-scan-paste.js';
 import { createOutboundDrafts, draftCarton, matchingDraftCarton } from './drafts.js';
 import { createOutboundReceipts } from './outbound-receipts.js';
-import { catalogCasePacks, codeKey, inventoryCandidates, matchCartonScan, cartonCaseOptions, cartonCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
+import { catalogCasePacks, codeKey, inventoryCandidates, matchCartonScan, cartonCaseOptions, cartonCaseUnitCount, inventoryCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
 
 export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
@@ -144,6 +144,17 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  const view=()=>work.reference(mode);
  const searchIndex=()=>mode==='outbound'?outboundSearchScope(view()?.index,outboundKind):view()?.index;
  const rowList=()=>group?work.rows(mode,group,box):[], productReadout=createCartonProductReadout(getProductCatalog);
+ let packReference, inventoryPacks;
+ function inventoryPack({sku,barcode}) {
+  const catalog = getProductCatalog();
+  if (!packReference || packReference.sku !== catalog) {
+   packReference = {sku:catalog};
+   inventoryPacks = catalogCasePacks(catalog,inventoryCaseUnitCount);
+  }
+  const byBarcode = barcode ? masterInfo(packReference,{kind:'barcode',barcode}) : null;
+  if (byBarcode?.conflict || (sku && byBarcode?.sku && codeKey(sku)!==codeKey(byBarcode.sku))) return null;
+  return inventoryPacks.get(codeKey(sku||byBarcode?.sku));
+ }
  const inspectionActive=()=>!root.hidden&&!!group&&(mode==='inventory'||(stage==='inspection'&&box!==null));
  const inspectionContext=()=>({
   mode,orderId:group.id,externalId:group.external,
@@ -402,7 +413,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   $('outboundOrderBreakdown').hidden=verifying;
   $('cartonPercent').hidden=!outbound;
   if(!ready||!outbound)markers.update(null,{events:[],expected:0});
-  if(!ready)return;
+  if(!ready){paintInventoryExceptions($);return;}
   const rows=rowList(),p=inspectionCoverage(rows);
   $('cartonResultsUnits').textContent=inspectionResultsUnits(p.covered,p.expected);
   const pct=p.percent===null?'—':p.percent+'%';
@@ -438,12 +449,13 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   const last=productReadout(work.latest(mode,group,box));
   const scans=work.recent(mode,group,box,scanSequenceSize).reverse(),scanTotal=work.scanCount(mode,group,box),rail=$('cartonScanSequence');
   const paintReadout=preview=>renderCartonReadout({$,l,last:preview?productReadout(preview.entry):last,
-   preview,showLocations:locationMode()===true,locationFor,quantityLabel,english:isEnglish()});
+   preview,showLocations:locationMode()===true,locationFor,quantityLabel,english:isEnglish(),inventoryPack:outbound?null:inventoryPack});
   renderScanSequence(rail,scans.map(e=>e.result==='unexpected'?'unknown':e.result),scanTotal,isEnglish(),
    {records:scans,scope:scopeKey(),onPreview:paintReadout});
   paintReadout(scanSequencePreview(rail));
   const method=savedMethod(),allowed=scopeAllowed(),saving=persistence.saving();
   const issue=persistence.issue()||(!verifying&&persistence.detailEvicted(selection())?'detail-unavailable':null);
+  paintInventoryExceptions($,outbound||verifying||issue||!allowed?null:p,rows);
   const discrepant=rows.some(r=>r.conflict||r.expected!==r.actual);
   root.dataset.persistence=verifying?'reading':saving?'saving':issue||'idle';
   for(const id of ['cartonScan','cartonAdd'])$(id).disabled=!allowed||locked()||verifying||saving;
