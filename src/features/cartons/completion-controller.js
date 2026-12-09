@@ -10,6 +10,7 @@ export function createCartonCompletionController({
  const cache=createCompletedDetailCache({work,readHistorical:scope=>completions.readHistorical(scope)});
  let statusCheck=null, statusSave=null, loadedStatus=null, savesInFlight=0;
  let savedBySource=new WeakMap(),runsBySource=new WeakMap(),clearGeneration=0;
+ const currentSelection=()=>[statusCheck,loadedStatus?.selection].find(s=>s&&matchesSelection(s))||null;
  const savedFor=(source,g)=>(savedBySource.get(source)?.get(g?.id)||[]).filter(summary=>Date.parse(summary.completedAt)>Date.now()-completionRetentionMs);
  const isSaved=(kind,g,carton)=>savedFor(work.reference(kind),g).some(summary=>summary.box===carton);
  function applySummaries(source, groupId, summaries, updateView=true){
@@ -166,7 +167,9 @@ export function createCartonCompletionController({
     if(s.clearGeneration===clearGeneration&&s.source===work.reference(s.mode)&&runsBySource.get(s.source)?.generation===scope.generation){
      if(work.matchesCompletion(s.mode,s.group,s.box,events)){
       work.finish(s.mode,s.group,s.box);
-      if(work.completionDetailBytes)cache.remember(s,scope,completion,completionRetentionMs,matchesSelection(s)?s:null);
+      // A durable save may settle after the worker has reopened a different inspection.
+      // Keep the viewed record (and its pending print) pinned, not the save's old selection.
+      if(work.completionDetailBytes)cache.remember(s,scope,completion,completionRetentionMs,currentSelection()??(matchesSelection(s)?s:null));
      }else if(matchesSelection(s)){
       loadedStatus={selection:s,scope,issue:'completion-conflict'};
      }
@@ -197,7 +200,7 @@ export function createCartonCompletionController({
  }
  async function clear(){
   if(savesInFlight||statusCheck)throw Error('Inspection storage is in use');
-  await cache.beforeClear(()=>completions.clear());
+  await cache.beforeClear(()=>completions.clear(),currentSelection);
   clearGeneration++;
   savedBySource=new WeakMap();
   runsBySource=new WeakMap();

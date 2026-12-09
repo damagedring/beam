@@ -411,3 +411,94 @@ test('durable carton detail exceeds two resident windows, reloads exact FULL sca
  expect(observations).toMatchObject({lockedBefore:true,retired:true,failed:'detail-unavailable',refusedClear:true,survived:50,
   same:true,qty:6,unit:'case',print:6,lockedAfter:true,otherRestored:6,remaining:0});
 });
+
+test('a background Finish and failed Clear preserve the oversized active record and its deferred Print',async({beam:page})=>{
+ const actual=await page.evaluate(async()=>{
+  const load=path=>import(new URL(path,document.baseURI));
+  const [
+   {createCartonCompletionController}, {createCartonWork}, {createCartonIndex}, {createInspectionCompletionStore},
+   {createIndexedRecoveryStore}, {createPrintSession}, {renderInspectionReport}
+  ]=await Promise.all(['features/cartons/completion-controller.js','features/cartons/model.js','domain/carton-verification.js','platform/inspection-completions.js',
+     'platform/indexed-recovery.js','platform/print.js','components/print/inspection-report.js'].map(load));
+  const defer=()=>{let release;const wait=new Promise(resolve=>{release=resolve;});return {wait,release};};
+  const raw=createIndexedRecoveryStore(undefined,'synthetic-pin-export-'+crypto.randomUUID());
+  const completions=createInspectionCompletionStore({store:raw});
+  const started=defer(),thenCommit=defer(),fonts=defer();
+  const amount=2400,mode='outbound',box='BOX';
+  const workbook = [
+    {group:'A',external:'REF-A',box,barcode:'00123',sku:'SKU-A',name:'Fictional ref product A',qty:amount},
+    {group:'B',external:'REF-B',box,barcode:'00124',sku:'SKU-B',name:'Fictional ref product B',qty:1},
+    {group:'C',external:'REF-C',box,barcode:'00125',sku:'SKU-C',name:'Fictional ref product C',qty:2},
+  ];
+  const index=createCartonIndex(workbook),work=createCartonWork();
+  work.connect(mode,'synthetic.xlsx',index);
+  const source=work.reference(mode),groups=index.groups;
+  const ref={workspaceId:'synthetic-carto-pin-export',workflow:mode,referenceId:'reference',workbookId:'workbook'};
+  let active,holdHistorical=false;
+  const warnings=[];
+  const controller=createCartonCompletionController({
+   completions:{...completions,readHistorical:scope=>holdHistorical&&scope.groupId==='B'?Promise.resolve(null):completions.readHistorical(scope),async commit(scope,...args){
+    if(scope.groupId==='B'){started.release();await thenCommit.wait;}
+    return completions.commit(scope,...args);
+   }},
+   workspaceId:ref.workspaceId,work,
+   referenceIdentity:{reference:async()=>ref,legacyScopes:async()=>[]},
+   drafts:{flush:async()=>{},finishCheckpoints:()=>[],finishCommitted(){}},
+   matchesSelection:s=>s===active,onSummaries(){},onRead(){},onRun(){},onChange(){},warn:v=>warnings.push(v),l:(ko,en)=>en,
+  });
+  async function select(id){
+   controller.invalidate();active={mode,group:groups.get(id),box,source,clearGeneration:controller.generation()};
+   await controller.verify(active);
+   return active;
+  }
+  const scan=(s,code)=>work.scan(mode,s.group,box,code,Date.now(),'each');
+  const finish=s=>controller.finish(s,false,work.rows(mode,s.group,box));
+  const c=await select('C');
+  if(scan(c,'00125')!=='accepted')throw Error('unfinished only-copy scan refused');
+  const cId=work.latest(mode,c.group,box).id;
+  const a=await select('A');
+  for(let i=0;i<amount;i++)if(scan(a,'00123')!=='accepted')throw Error('synthetic active A scan refused '+i);
+  await finish(a);
+  const aId=work.latest(mode,a.group,box)?.id,bytes=work.completionDetailBytes(mode,a.group,box);
+  if(!aId||bytes<=2*1024*1024||!work.locked(mode,a.group,box))throw Error('test did not create durable all-pinned byte pressure');
+  const b=await select('B');
+  if(scan(b,'00124')!=='accepted')throw Error('synthetic B scan refused');
+  const bId=work.latest(mode,b.group,box).id;
+  const finishingB=finish(b);
+  await Promise.race([started.wait,new Promise((_,reject)=>setTimeout(()=>reject(Error('B did not reach deferred commit: '+warnings.join(' / '))),8000))]);
+  const reloaded=await select('A');
+  const before={id:work.latest(mode,reloaded.group,box)?.id,evicted:controller.detailEvicted(reloaded),qty:work.printScans(mode,reloaded.group,box).reduce((n,e)=>n+e.qty,0)};
+  let printCall=null;
+  const paper=document.createElement('article');
+  const shellDoc={fonts:{ready:fonts.wait},get title(){return document.title;},set title(v){document.title=v;}};
+  const printer=new EventTarget();
+  printer.print=()=>{printCall={text:paper.textContent,stable:paper.innerHTML===expectedMarkup};};
+  const print=createPrintSession({browser:printer,document:shellDoc,root:paper,nativeTarget:()=>({paper:'',markup:''})});
+  const report=renderInspectionReport({mode,orderId:'A',externalId:'REF-A',party:'Demo store',partyLabel:'Destination Store',work:'Carton: BOX',
+     scans:work.printScans(mode,reloaded.group,box), rows:work.rows(mode,reloaded.group,box).map(r=>({...r,status:'matched'}))});
+  print.open(report,{title:'Synthetic report A',stillCurrent:()=>active===reloaded&&!controller.detailEvicted(reloaded)});
+  const expectedMarkup=paper.innerHTML;
+  const printWasDeferred=print.busy()&&printCall===null;
+  let clearBlocked=false;
+  try{await controller.clear();}catch{clearBlocked=true;}
+  thenCommit.release();
+  await finishingB;
+  fonts.release();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  const after={id:work.latest(mode,reloaded.group,box)?.id,evicted:controller.detailEvicted(reloaded),qty:work.printScans(mode,reloaded.group,box).reduce((n,e)=>n+e.qty,0)};
+  const scopeB={...controller.run(source),groupId:'B',box};
+  holdHistorical=true;
+  let refusedClear=false;
+  try{await controller.clear();}catch{refusedClear=true;}
+  const keptAfterFailedClear=work.latest(mode,reloaded.group,box)?.id===aId&&!controller.detailEvicted(reloaded);
+  const originalBCopy=await completions.readHistorical(scopeB);
+  return {amount,bytes,aId,bId,before,after,printWasDeferred,clearBlocked,refusedClear,keptAfterFailedClear,print:printCall&&{stable:printCall.stable,
+    rightRef:printCall.text.includes('REF-A')&&!printCall.text.includes('REF-B'),qty:printCall.text.includes(amount+' / '+amount)},
+    unfinishedSafe:work.latest(mode,c.group,box)?.id===cId&&!work.locked(mode,c.group,box),bPersisted:originalBCopy?.events[0]?.id===bId,warnings};
+ });
+ expect(actual.bytes).toBeGreaterThan(2*1024*1024);
+ expect(actual.before).toEqual({id:actual.aId,evicted:false,qty:actual.amount});
+ expect(actual.after).toEqual(actual.before);
+ expect(actual).toMatchObject({printWasDeferred:true,clearBlocked:true,refusedClear:true,keptAfterFailedClear:true,
+  print:{stable:true,rightRef:true,qty:true},unfinishedSafe:true,bPersisted:true,warnings:[]});
+});

@@ -41,7 +41,7 @@ export function createCompletedDetailCache({ work, readHistorical, now = Date.no
   resident.set(id,entry);bytes+=entry.bytes;
   return record;
  }
- async function beforeClear(action){
+ async function beforeClear(action,selected=()=>null){
   if(clearing)throw Error('Saved-record action in progress');
   clearing=true;
   try{
@@ -55,7 +55,7 @@ export function createCompletedDetailCache({ work, readHistorical, now = Date.no
    // Expired evicted scopes have no permitted durable copy. Keep their
    // lightweight unavailable receipt; Clear must not make them scannable.
    resident.clear();bytes=0;
-  }finally{clearing=false;trim();}
+  }finally{clearing=false;trim(selected());}
  }
  function forget(mode){
   for(const [id,entry] of resident)if(entry.mode===mode)remove(id);
