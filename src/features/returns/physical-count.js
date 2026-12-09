@@ -345,7 +345,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if (!keepStore) { selectedStore = ''; storeField.value = ''; renderStores(); }
     notice(message); render(); focus(selectedStore ? waybill : storeField);
   }
-  launch.onclick = () => {
+  function open() {
     if (dialog.open || !readiness().mayReload) return;
     scope = currentScope(); records = createPhysicalCountStore(scope); savedCounts = [];
     const raw = $('beamQuery').value;
@@ -356,7 +356,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     waybill.value = incoming;
     openSetup('physicalStore');
     void run(async () => { await renderHistory(); });
-  };
+  }
   function readiness() {
     const pending = !!input.value.trim(), queued = queue.length, saving = busy || draining;
     const checkpoint = active?.revision > 0;
@@ -502,12 +502,12 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if(event.key!=='Escape'||event.isComposing||event.defaultPrevented||event.target.tagName==='SELECT'||document.querySelector('dialog[open]'))return;
     event.preventDefault(); if(navigation.show('search')!==false)launch.focus({preventScroll:true});
   });
-  function update(mode, phase) {
-    launch.hidden = mode !== 'b2b' || phase !== 'search';
+  function update(phase) {
+    launch.hidden = phase !== 'search';
     if (navigation.isPhysical()) renderLastLocation();
   }
   function currentScope(publication = capturePublication?.()) {
     return physicalWorkspaceFor(publication?.routes?.find(route=>route.provider==='organization-drive'),workspaceId);
   }
-  return { update, readiness, currentScope, refreshReference:()=>{if(navigation.isPhysical()&&active)render();} };
+  return { open, update, readiness, currentScope, refreshReference:()=>{if(navigation.isPhysical()&&active)render();} };
 }

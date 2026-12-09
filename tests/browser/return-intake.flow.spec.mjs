@@ -62,8 +62,9 @@ async function attachReference(page, profile, data) {
 
 async function openIntake(page) {
   await page.getByRole('button', { name: 'B2C', exact: true }).click();
-  await expect(page.locator('#returnLookupMode')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#returnLookupMode')).toBeHidden();
   await expect(page.locator('#beamQuery')).toBeVisible();
+  await page.locator('#physicalReturnsLaunch').click();
   await page.locator('#returnIntakeMode').click();
   await expect(page.locator('#returnIntakeScan')).toBeVisible();
   await expect(page.locator('#returnIntakeHistory summary')).toContainText('Results');

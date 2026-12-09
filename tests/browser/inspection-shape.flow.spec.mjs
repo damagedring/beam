@@ -86,6 +86,7 @@ test('blind Returns shows a branded scan below its folder tab',async({beam:page}
  const sku=[{barcode:'ITEM-1',sku:'SKU-1',name:'Field jacket',brand:'Sample Studio'}];
  await page.locator('#backup').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku,loc:[]},scans:[]}))});
  await page.locator('#physicalReturnsLaunch').tap();
+ await page.locator('#physicalReturnsChoose').tap();
  await page.locator('#physicalStore').fill('Fictional');
  await page.getByRole('button',{name:'Fictional store',exact:true}).tap();
  await page.locator('#physicalWaybill').fill('0099887766');

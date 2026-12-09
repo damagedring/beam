@@ -422,6 +422,7 @@ test('eligible blind Finish publishes a pseudonymous recorded revision without R
     if (await page.locator('#beamHome').isVisible()) await card.press('Enter');
     await expect(page.locator('#physicalReturnsLaunch')).toBeVisible();
     await page.locator('#physicalReturnsLaunch').click();
+    await page.locator('#physicalReturnsChoose').click();
     await page.locator('#physicalStore').fill('Private store');
     await page.locator('#physicalStoreOptions').getByRole('button',{name:/Private store/}).click();
     await page.locator('#physicalWaybill').fill('001234567890');

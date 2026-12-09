@@ -86,6 +86,7 @@ test('blind Returns uses the same rack card beside Last Scanned without an ASN',
   await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
   await help.getByRole('button',{name:'닫기',exact:true}).click();
   await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
   await page.locator('#physicalStore').fill('홍대');
   await page.getByRole('button',{name:'Cry Later 홍대',exact:true}).click();
   await page.locator('#physicalWaybill').fill('09912233445566');
@@ -136,6 +137,7 @@ test('blind Returns displays catalog identity for both Cry Later scan codes and 
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await page.setViewportSize({width:390,height:844});
   await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
   await page.locator('#physicalStore').fill('한남');
   await page.getByRole('button',{name:'Cry Later 한남',exact:true}).click();
   await page.locator('#physicalWaybill').fill('1234');

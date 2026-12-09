@@ -4,6 +4,7 @@ import { enterScan, loadReturnsFixture, test } from './beam-fixture.mjs';
 test('blind Returns uses the shared sheet composition without an ASN target', async ({beam:page}, info) => {
   await loadReturnsFixture(page);
   await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
   await page.locator('#physicalStore').fill('가상 거래처');
   await page.getByRole('button',{name:'가상 거래처',exact:true}).click();
   await page.locator('#physicalWaybill').fill('00001234567890');
@@ -72,6 +73,7 @@ test.describe('blind Returns ledger on touch',()=>{
  test('swipes between live panels and keeps the count and scan dock stable',async({beam:page})=>{
   await loadReturnsFixture(page);
   await page.locator('#physicalReturnsLaunch').tap();
+  await page.locator('#physicalReturnsChoose').tap();
   await page.locator('#physicalStore').fill('가상 거래처');
   await page.getByRole('button',{name:'가상 거래처',exact:true}).tap();
   await page.locator('#physicalWaybill').fill('00001234567890');

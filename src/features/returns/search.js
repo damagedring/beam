@@ -355,7 +355,7 @@ function beamRender(animate=false){
    : beamL('매장명 / 반송장번호 / 외부 주문 ID','Store / return tracking / external order ID');
  q.placeholder=originalSearch?beamL('고객명·전화번호·송장·원주문','Name · phone · tracking · order'):beam.mode==='b2c'?beamL('고객명·송장·주문','Customer · tracking · ID'):beamL('매장명·송장·주문','Store · tracking · ID');
  $('beamQueryLabel').textContent=qLabel;
- for(const b of $('beamReturnChannels').querySelectorAll('[data-beam-mode]'))b.setAttribute('aria-pressed',String(beam.mode===b.dataset.beamMode));if(returnIntake.update(beam.mode==='b2c'))return;
+ for(const b of $('beamReturnChannels').querySelectorAll('[data-beam-mode]'))b.setAttribute('aria-pressed',String(beam.mode===b.dataset.beamMode));if(returnIntake.update())return;
  const lookup=beamQueryMatches(),{base,bi}=lookup;
  const includeReceived=$('beamIncludeReceivedInput');
  const narrowing=!!lookup.q&&base.length>1;
@@ -373,7 +373,7 @@ function beamRender(animate=false){
  let selectedGroup=groups.byKey.get(beam.party);
  if(beam.phase!=='search'&&!selectedGroup){beamResetSelection();selectedGroup=null;}
  const phase=beam.phase,fold=phase!=='search',partyMode=phase==='party',asnMode=phase==='asn';
- updatePhysicalReturns?.(beam.mode,phase);
+ updatePhysicalReturns?.(phase);
  const folders=!asnMode;
  const browse=folders?groups.reps:selectedGroup.ids;
  const chosen=selectedGroup&&groups.byId.get(beam.picked)===selectedGroup?beam.picked:selectedGroup?.rep;
@@ -531,7 +531,8 @@ $('beamIncludeReceivedInput').onchange=()=>{
 $('beamReturnChannels').onclick=e=>{
  const m=e.target.closest('[data-beam-mode]')?.dataset.beamMode;
  if(!m||m===beam.mode)return;
- beam.mode=m;beam.sku='';$('beamSku').value='';$('beamIncludeReceivedInput').checked=false;beamResetSelection();beamRender(true);focusBeamInput(returnIntake.current()?'returnIntakeScan':'beamQuery',returnIntake.current()?'returnIntake':'beamSearch');
+ const leavingIntake=returnIntake.current();
+ beam.mode=m;beam.sku='';$('beamSku').value='';$('beamIncludeReceivedInput').checked=false;beamResetSelection();if(leavingIntake)returnIntake.leave();else{beamRender(true);focusBeamInput('beamQuery','beamSearch');}
 };
 function beamPick(id,animate=true){
  if(!id||!beam.groups?.byId.has(id)||isImportBusy())return;
@@ -666,7 +667,7 @@ $('beamPrev').onclick=()=>beamStep(-1);
 $('beamNext').onclick=()=>beamStep(1);
 $('beamEditSearch').onclick=()=>beamBackStep(true);
 $('beamSearch').addEventListener('keydown',e=>{
- if(returnIntake.current()||e.target.closest?.('#returnIntakeModes')===$('returnIntakeModes')||(beam.phase==='search'&&!e.target.closest?.('.beam-receipt'))||e.defaultPrevented||e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+ if(returnIntake.current()||$('returnAddDialog').open||(beam.phase==='search'&&!e.target.closest?.('.beam-receipt'))||e.defaultPrevented||e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
  if(e.key==='Escape'){e.preventDefault();if(beam.openFolderPreview){beam.openFolderPreview='';beamRender();beamFocusCard();return;}beamBackStep();return;}
  const folder=beam.phase!=='asn'&&(e.target.closest?.('[data-folder=true]')||beam.nodes.get(beam.browseAnchor));
  if(folder&&['ArrowDown','ArrowUp','PageDown','PageUp'].includes(e.key)){

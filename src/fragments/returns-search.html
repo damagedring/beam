@@ -24,11 +24,8 @@
  </div>
 </div>
 </div>
- <div id="returnIntakeModes" class="beam-modes" role="group" aria-label="B2C Returns" hidden>
-  <button id="returnLookupMode" type="button" aria-controls="returnAsnLookup" aria-pressed="true" data-ko="ASN 조회" data-en="ASN lookup">ASN 조회</button>
-  <button id="returnIntakeMode" type="button" aria-controls="returnIntake" aria-pressed="false" data-ko="입고내역 기록" data-en="Intake log">입고내역 기록</button>
- </div>
  <section id="returnIntake" class="inspection-console" tabindex="-1" aria-labelledby="returnIntakeTarget" hidden inert>
+  <button id="returnLookupMode" class="return-intake-back" type="button" data-ko="반품 조회로 돌아가기" data-en="Back to return lookup">반품 조회로 돌아가기</button>
   <div class="inspection-party-pair return-intake-identity"><h1 class="inspection-results-title" data-ko="반품 입고" data-en="Return intake">반품 입고</h1><p id="returnIntakeProgress" class="inspection-scope-capsule" role="status" hidden></p></div>
   <form id="returnIntakeForm" class="inspection-scan-dock">
    <label id="returnIntakeTarget" for="returnIntakeScan">반송장번호 스캔</label>
@@ -108,5 +105,21 @@
 <p id="beamRailLabel" hidden>
 </p>
  </div>
- <button id="physicalReturnsLaunch" class="primary" type="button" aria-haspopup="dialog" aria-controls="physicalReturns" aria-label="실물 기준 반품 검수 시작" data-ko-label="실물 기준 반품 검수 시작" data-en-label="Start a physical return count" hidden><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+ <button id="physicalReturnsLaunch" class="primary" type="button" aria-haspopup="dialog" aria-controls="returnAddDialog" aria-label="반품 작업 추가" data-ko-label="반품 작업 추가" data-en-label="Add return work" hidden><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+ <dialog id="returnAddDialog" aria-labelledby="returnAddTitle">
+  <div class="return-add-head">
+   <h2 id="returnAddTitle" tabindex="-1" data-ko="반품 작업 추가" data-en="Add return work">반품 작업 추가</h2>
+   <form method="dialog"><button type="submit" data-ko="닫기" data-en="Close">닫기</button></form>
+  </div>
+  <div class="return-add-actions">
+   <button id="physicalReturnsChoose" type="button" aria-haspopup="dialog" aria-controls="physicalReturns">
+    <strong data-ko="ASN 없이 검수" data-en="Inspect without an ASN">ASN 없이 검수</strong>
+    <small data-ko="매장을 선택하고 실물을 검수해요." data-en="Choose a store and count the items.">매장을 선택하고 실물을 검수해요.</small>
+   </button>
+   <button id="returnIntakeMode" type="button" aria-controls="returnIntake">
+    <strong data-ko="입고내역 기록" data-en="Record intake">입고내역 기록</strong>
+    <small data-ko="B2C · 반송장부터 스캔해요." data-en="B2C · Start by scanning a return waybill.">B2C · 반송장부터 스캔해요.</small>
+   </button>
+  </div>
+ </dialog>
 </section>

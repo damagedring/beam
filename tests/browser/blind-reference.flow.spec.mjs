@@ -12,6 +12,7 @@ test('blind Returns loads reference data without leaving the count or clearing s
   await page.getByRole('dialog', { name: '프로필 가져오기' }).getByRole('button', { name: '불러오기', exact: true }).click();
   await settings.locator('#dataClose').click();
   await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
   await page.locator('#physicalStore').fill('Fictional store');
   await page.locator('#physicalStore').press('Enter');
   await page.locator('#physicalWaybill').fill('00001234567890');

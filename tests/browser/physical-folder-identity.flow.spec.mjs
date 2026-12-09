@@ -36,6 +36,7 @@ test('a finished split count files and exports without duplicating its selected 
   await page.getByRole('button',{name:/Returns/}).press('Space');
   await page.locator('#beamQuery').fill(tracking);
   await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
   await page.locator('#physicalStore').fill('Test');
   await page.locator('#physicalStoreOptions').getByRole('button',{name:'Test Store',exact:true}).click();
   await page.locator('#physicalWaybillForm').getByRole('button',{name:'검수 시작'}).click();

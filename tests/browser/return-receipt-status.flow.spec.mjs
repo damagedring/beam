@@ -41,6 +41,7 @@ for (const width of [320, 1440]) {
     await expect(ids).toHaveAttribute('data-id', 'P-1');
     await page.locator('[data-beam-mode=b2c]').click();
     await expect(filter).not.toBeChecked();
+    await page.locator('#physicalReturnsLaunch').click();
     await page.locator('#returnIntakeMode').click();
     await expect(filter).toBeHidden();
   });

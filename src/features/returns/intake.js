@@ -6,15 +6,15 @@ import { intakeWaybill, makeIntakeCatalog, makeIntakePlan } from './intake-model
 
 export function attachReturnIntake({ store, document, isEnglish, scope, findWaybills, lookupRows, focus, refreshLookup, allowed, isVisible }) {
   const $ = id => document.getElementById(id);
-  const modes = $('returnIntakeModes'), lookup = $('returnLookupMode'), toggle = $('returnIntakeMode');
+  const lookup = $('returnLookupMode');
   const search = $('returnAsnLookup'), finder = $('beamFindFold'), panel = $('returnIntake'), form = $('returnIntakeForm'), field = $('returnIntakeScan');
   const title = $('returnIntakeTarget'), notice = $('returnIntakeNotice'), progress = $('returnIntakeProgress'), cancel = $('returnIntakeCancel');
   const history = $('returnIntakeHistory'), filter = $('returnIntakeFilter'), log = $('returnIntakeLog');
   const referenceTip = $('returnIntakeReference');
   const l = (ko, en) => isEnglish() ? en : ko;
-  let enabled = false, b2c = false, active = null, busy = false, composing = false, dockLifetime;
+  let enabled = false, active = null, busy = false, composing = false, dockLifetime;
   let lastContext = null, loadedCatalog = null, catalog = null, records = [], loadVersion = 0, status = '';
-  const current = () => enabled && b2c && isVisible();
+  const current = () => enabled && isVisible();
   const matchesContext = context => {
     const latest = scope();
     return lastContext === context && latest.raw === context.raw && latest.catalog === context.catalog && latest.profile === context.profile;
@@ -63,11 +63,8 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     filter.placeholder = l('반송장 / ASN', 'Waybill / ASN');
   }
 
-  function update(b2cMode) {
-    b2c = b2cMode; modes.hidden = !b2c;
-    const next = b2c && enabled;
-    lookup.setAttribute('aria-pressed', String(!next));
-    toggle.setAttribute('aria-pressed', String(next));
+  function update() {
+    const next = enabled;
     search.hidden = search.inert = next;
     if (finder) finder.dataset.intake = String(next);
     panel.hidden = panel.inert = !next;
@@ -90,7 +87,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
 
   function select(on) {
     enabled = on;
-    update(b2c);
+    update();
     if (on) {
       focus('returnIntakeScan', 'returnIntake');
       refreshHistory();
@@ -139,7 +136,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     if (!value) return;
     if (isInnerBoxCommand(value)) { field.value = ''; return; }
     if (busy) { field.value = ''; status = 'busy'; render(); return; }
-    const previous = active; update(b2c);
+    const previous = active; update();
     if (previous && !active) return;
     const capture = lastContext;
     field.value = ''; busy = true; status = ''; render();
@@ -209,7 +206,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
   }
 
   lookup.onclick = () => select(false);
-  toggle.onclick = () => { select(true); void store.prune().catch(() => {}); };
+  function open() { select(true); void store.prune().catch(() => {}); }
   form.onsubmit = submit;
   field.oncompositionstart = () => { composing = true; };
   field.oncompositionend = () => { composing = false; };
@@ -217,5 +214,5 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
   cancel.onclick = () => { status = active?.recorded ? 'paused' : 'left'; active = null; field.value = ''; render(); focus('returnIntakeScan', 'returnIntake'); };
   history.addEventListener('toggle', refreshHistory);
   filter.oninput = renderHistory;
-  return { update, current };
+  return { update, current, open, leave: () => select(false) };
 }

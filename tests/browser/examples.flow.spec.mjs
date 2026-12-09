@@ -74,6 +74,7 @@ test('Cry Later mapped return reason codes support the documented ASN-free grade
   await seedOtherPhysicalCounts(page, 'Cry Later 홍대', 'CL-IM-06-02');
   await page.setViewportSize({width:390,height:720});
   await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
   await page.locator('#physicalStore').fill('홍대');
   await page.getByRole('button',{name:'Cry Later 홍대',exact:true}).click();
   await page.locator('#physicalWaybill').fill('00012345678901234567');
@@ -120,6 +121,7 @@ test('reference-imported Cry Later logs B2C units from SKU Item Type and skips p
   await chooseReference(page,reference,new URL('../../src/features/examples/cry-later-demo.xlsx',import.meta.url).pathname);
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
   await page.getByRole('button',{name:'B2C',exact:true}).click();
+  await page.locator('#physicalReturnsLaunch').click();
   await page.locator('#returnIntakeMode').click();
   const scan=page.locator('#returnIntakeScan'),target=page.locator('#returnIntakeTarget'),notice=page.locator('#returnIntakeNotice');
   await enterScan(scan,'9003-0099-7199');

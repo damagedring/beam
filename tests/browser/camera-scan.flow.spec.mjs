@@ -254,6 +254,7 @@ test('physical Returns scans the waybill after store selection without starting 
   const waybill='00012345678901234567';
   await mockCamera(page,waybill);
   await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
   const setup=page.locator('#physicalReturns');
   const camera=setup.getByRole('button',{name:'카메라 스캔',exact:true});
   await expect(camera).toBeHidden();

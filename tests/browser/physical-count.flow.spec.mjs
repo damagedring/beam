@@ -25,6 +25,7 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await page.setViewportSize({ width:390, height:844 });
   await enterScan(page.locator('#beamQuery'), waybill);
   await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
   const dialog = page.locator('#physicalReturns');
   const inspection = page.locator('#physicalActive');
   await expect(dialog).toBeVisible();
@@ -92,6 +93,7 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await page.reload();
   await importFixture(page);
   await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
   await page.locator('#physicalStore').fill('Test');
   await page.getByRole('button',{name:'Test & Store',exact:true}).click();
   await page.locator('#physicalWaybill').fill(waybill);
@@ -152,6 +154,7 @@ test('imports only a deliberately chosen matching inspection, dedupes retries an
   await expect(query).toBeVisible();
   await query.fill('1111-2222-3333');
   await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
   await expect(page.locator('#physicalStore')).toBeFocused();
   await page.locator('#physicalStore').fill('Fic');
   const suggested = page.locator('#physicalStoreOptions').getByRole('button',{name:'Fictional store',exact:true});
@@ -187,10 +190,10 @@ test('imports only a deliberately chosen matching inspection, dedupes retries an
   await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(2);
 });
 
-test('the B2B physical count entry is a bottom-right icon and returns focus after closing', async ({ beam: page }) => {
+test('the shared return add entry stays at bottom right and returns focus after closing', async ({ beam: page }) => {
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('button',{name:/Returns/}).click();
-  const fab = page.getByRole('button',{name:'실물 기준 반품 검수 시작'});
+  const fab = page.getByRole('button',{name:'반품 작업 추가'});
   await expect(fab).toBeVisible();
   await expect(fab).toHaveText('');
   const rect = await fab.boundingBox();
@@ -199,17 +202,19 @@ test('the B2B physical count entry is a bottom-right icon and returns focus afte
   expect(390 - rect.x - rect.width).toBeCloseTo(14);
   expect(844 - rect.y - rect.height).toBeCloseTo(14);
   await fab.click();
+  await page.locator('#physicalReturnsChoose').click();
   await expect(page.locator('#physicalReturns')).toBeVisible();
   await page.locator('#physicalClose').click();
   await expect(fab).toBeFocused();
   await page.getByRole('button',{name:'B2C',exact:true}).click();
-  await expect(fab).toBeHidden();
+  await expect(fab).toBeVisible();
 });
 
 test('physical Returns mobile scan dock stays on screen while a long ledger scrolls', async ({ beam: page }, testInfo) => {
   await page.setViewportSize({width:390,height:620});
   await importFixture(page);
   await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
   await page.locator('#physicalStore').fill('Fictional');
   await page.getByRole('button',{name:'Fictional store',exact:true}).click();
   await page.locator('#physicalWaybill').fill(waybill);
@@ -269,6 +274,7 @@ test.describe('touch viewport',()=>{
     };
     await resize({offsetLeft:19,offsetTop:38,width:307,height:385,scale:1.24});
     await page.locator('#physicalReturnsLaunch').click();
+    await page.locator('#physicalReturnsChoose').click();
     await assertVisibleBounds(19,38,307,385);
     await expect(page.locator('#physicalReturnsTitle')).toBeFocused();
     for(const id of ['physicalWaybillGate','physicalHistory','physicalExport'])await expect(page.locator('#'+id)).toBeHidden();
@@ -291,6 +297,7 @@ test.describe('touch viewport',()=>{
     await expect(page.locator('#physicalReturnsLaunch')).toBeFocused();
     await resize({offsetLeft:0,offsetTop:0,width:393,height:760,scale:1});
     await page.locator('#physicalReturnsLaunch').click();
+    await page.locator('#physicalReturnsChoose').click();
     await assertVisibleBounds(0,0,393,760);
   });
 });
@@ -301,6 +308,7 @@ for (const mobile of [false, true]) {
     test('can type and record a product before choosing a grade', async ({beam:page}) => {
       await importFixture(page);
       await page.locator('#physicalReturnsLaunch').click();
+      await page.locator('#physicalReturnsChoose').click();
       await page.locator('#physicalStore').fill('Fic');
       await page.getByRole('button',{name:'Fictional store',exact:true}).click();
       await page.locator('#physicalWaybill').fill(waybill);

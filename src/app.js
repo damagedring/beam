@@ -706,6 +706,10 @@ const physicalReturns=attachPhysicalReturns({$,document,window,l:beamL,getState:
    admitted?referenceFingerprintState():{});
  },
  publicationQueued:completionDelivery.physicalQueued});
+const returnAddDialog=$('returnAddDialog');
+$('physicalReturnsLaunch').onclick=()=>openUtilityDialog('returnAddDialog','physicalReturnsLaunch','returnAddTitle');
+$('physicalReturnsChoose').onclick=()=>{returnAddDialog.close();physicalReturns.open();};
+$('returnIntakeMode').onclick=()=>{returnAddDialog.close();$('physicalReturnsLaunch').hidden=true;returnIntake.open();};
 const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWorkStoreReceipts}=attachReturnsSearch({
  $, document, window, performance, beam, beamL, getState:()=>state, getLanguage:()=>language, isImportBusy:()=>dataImportBusy,
  asnStoreKey, beamEnter, beamInitialKey, beamPhoneUI, customerLookupKey,

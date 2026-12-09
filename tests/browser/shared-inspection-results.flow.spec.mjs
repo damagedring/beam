@@ -48,6 +48,7 @@ for(const kind of ['Outbound','Inventory'])test(kind+' shares Results controls w
 test('blind Results shows the actual count, never an invented denominator',async({beam:page},info)=>{
  await loadReturnsFixture(page);
  await page.locator('#physicalReturnsLaunch').click();
+ await page.locator('#physicalReturnsChoose').click();
  await page.locator('#physicalStore').fill('가상 거래처');
  await page.getByRole('button',{name:'가상 거래처',exact:true}).click();
  await page.locator('#physicalWaybill').fill('00001234567890');
