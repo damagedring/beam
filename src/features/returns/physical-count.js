@@ -406,7 +406,12 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     next('',false);
     waybill.value = incoming;
     openSetup('physicalStore');
-    void run(async () => { await renderHistory(); });
+    // Legacy history indexing is independent of starting the current count.
+    // Only an admitted mutation/write owns the foreground busy state.
+    const source=records;
+    void renderHistory().catch(()=>{
+      if(dialog.open&&source===records)notice(l('저장된 기록을 열지 못했어요.','Could not load saved work.'));
+    });
   }
   function readiness() {
     const pending = !!input.value.trim(), queued = queue.length, saving = busy || draining;

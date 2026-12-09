@@ -302,7 +302,8 @@
  @media(min-width:761px){
   .inspection-console{--results-disclosure-gap:var(--inspection-controls-gap)}
   html[data-theme] .inspection-ledger-deck .inspection-product-identity .product-name-inline{
-   font:660 var(--inspection-decision-text)/1.25 var(--font-ui);overflow-wrap:anywhere;
+   font:660 var(--inspection-product-name-size,var(--inspection-decision-text))/var(--inspection-product-name-leading,1.25) var(--font-ui);
+   overflow-wrap:anywhere;
   }
   html[data-theme] body .inspection-ledger-deck :is(td.sheet-qty,td.sheet-status,td.status-cell,td.carton-row-status,.comparison-status,.physical-row>strong),
   html[data-theme] .inspection-results-workspace .inspection-results-actions :is(.inspection-results-progress,button:not([hidden])){
@@ -385,6 +386,7 @@
  }
  .inspection-results-body:not(.inspection-results-filtered)>summary>.inspection-results-units{margin-inline-end:24px}
  @media(min-width:1201px){
+  .inspection-console{--inspection-product-name-size:max(15px,.9375rem);--inspection-product-name-leading:1.2}
   .inspection-results-workspace .inspection-scan-sequence{margin-block-end:6px}
   .inspection-results-card .comparison-ledger .product-name-inline,
   .inspection-recent-ledger .product-name-inline{font:660 15px/1.2 var(--font-ui)}

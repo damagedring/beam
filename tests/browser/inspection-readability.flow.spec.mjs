@@ -47,6 +47,11 @@ for (const mode of ['returns', 'outbound']) {
 
       await expect(results.locator('tr[data-results-delta=over]')).toHaveCount(1);
       const over = results.locator('tr[data-results-delta=over]');
+      if (width >= 1201) {
+        expect((await font(over.locator('.product-name-inline'))).size).toBeGreaterThanOrEqual(15);
+        const recent=section.locator('.inspection-recent-ledger .product-name-inline').first();
+        expect((await font(recent)).size).toBeGreaterThanOrEqual(15);
+      }
       const readouts = [over.locator('td[data-comparison-label]').first(), over.locator('.results-delta'),
         over.locator('td:last-child'), results.locator('.inspection-results-progress strong')];
       for (const readout of readouts) expect((await font(readout)).size).toBeGreaterThanOrEqual(13);
