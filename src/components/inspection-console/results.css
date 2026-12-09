@@ -305,9 +305,12 @@
    font:660 var(--inspection-product-name-size,var(--inspection-decision-text))/var(--inspection-product-name-leading,1.25) var(--font-ui);
    overflow-wrap:anywhere;
   }
-  html[data-theme] body .inspection-ledger-deck :is(td.sheet-qty,td.sheet-status,td.status-cell,td.carton-row-status,.comparison-status,.physical-row>strong),
+  html[data-theme] body .inspection-ledger-deck :is(td.sheet-status,td.status-cell,td.carton-row-status,.comparison-status,.physical-row>strong),
   html[data-theme] .inspection-results-workspace .inspection-results-actions :is(.inspection-results-progress,button:not([hidden])){
    font-size:var(--inspection-decision-text);
+  }
+  html[data-theme] body .inspection-ledger-deck :is(td.num,td.sheet-qty){
+   font-size:var(--inspection-quantity-size,var(--inspection-decision-text));
   }
   html[data-theme] .inspection-results-workspace .inspection-results-actions{
    padding-inline:var(--inspection-heading-inset);
@@ -386,11 +389,13 @@
  }
  .inspection-results-body:not(.inspection-results-filtered)>summary>.inspection-results-units{margin-inline-end:24px}
  @media(min-width:1201px){
-  .inspection-console{--inspection-product-name-size:max(15px,.9375rem);--inspection-product-name-leading:1.2}
+  .inspection-console{
+   --inspection-product-name-size:max(15px,.9375rem);--inspection-product-name-leading:1.2;
+   --inspection-quantity-size:max(14px,.875rem);
+  }
   .inspection-results-workspace .inspection-scan-sequence{margin-block-end:6px}
   .inspection-results-card .comparison-ledger .product-name-inline,
   .inspection-recent-ledger .product-name-inline{font:660 15px/1.2 var(--font-ui)}
-  .inspection-results-card .comparison-ledger :is(.num,.sheet-qty),.inspection-recent-ledger .sheet-qty{font-size:14px}
  }
 }
 
