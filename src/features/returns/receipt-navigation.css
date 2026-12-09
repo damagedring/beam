@@ -123,6 +123,12 @@
 }
 
 /* Local intake completion is independent of WMS receipt status. */
+@media screen and (forced-colors:none) {
+ #beamSearch .beam-paper-ticket:has([data-intake-state=pending]){
+  --intake-pending-stock:rgb(232 232 232);
+  --stub-stock:var(--intake-pending-stock);--sheet-stock:var(--intake-pending-stock)
+ }
+}
 #beamSearch .beam-paper-party:has(.beam-intake-stamp:not([hidden])){
  display:grid;grid-template-columns:minmax(0,1fr) max-content max-content;gap:6px;align-items:center
 }
