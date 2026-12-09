@@ -30,6 +30,9 @@ for (const width of [320, 390, 1200]) {
     await page.locator('#returnIntakeMode').click();
     await expect(query).toBeHidden();
     await expect(page.locator('#returnIntakeScan')).toBeVisible();
+    await expect(bar).toBeHidden();
+    await page.getByRole('button', { name: '반품 조회로 돌아가기' }).click();
+    await expect(b2c).toHaveAttribute('aria-pressed', 'true');
     await b2b.click();
     await expect(query).toBeVisible();
     await expect(query).toHaveAttribute('placeholder', /매장명/);
@@ -83,9 +86,10 @@ for (const width of [320, 390, 1440]) {
       await page.locator('#returnIntakeMode').click();
       await expect(menu).toBeHidden();
       await expect(page.locator('#returnIntakeScan')).toBeVisible();
-      await expect(selected).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('.beam-return-search-bar')).toBeHidden();
       await page.locator('#returnLookupMode').click();
       await expect(query).toHaveValue('sample');
+      await expect(query).toBeFocused();
       await expect(selected).toHaveAttribute('aria-pressed', 'true');
       await fab.click();
       await page.locator('#physicalReturnsChoose').click();
