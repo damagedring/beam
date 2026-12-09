@@ -177,7 +177,7 @@ export function createReturnWorkStore(workspaceId, db=createIndexedRecoveryStore
   const summary = r => ({ id:r.id, name:r.name, revision:r.revision, updatedAt:r.updatedAt, batches:r.selection.batches });
   const directory = createScopedHistoryDirectory({
     db, namespace:'work-folders', workspace:workspaceId, rawPrefix:keyFor(workspaceId,'').slice(0,-3),
-    summarize:summary, validate:r=>valid(r,r?.id),
+    summarize:summary, validate:r=>valid(r,r?.id), relationTags:r=>r.selection.batches,
   });
   return {
     async read(id,expectedRevision) {
@@ -188,6 +188,7 @@ export function createReturnWorkStore(workspaceId, db=createIndexedRecoveryStore
     },
     list: () => directory.list(),
     page: directory.page,
+    unlinkedCount:directory.unlinkedCount,
     save(draft,expected=null,now=new Date().toISOString()) {
       const entry=entryFor(draft,expected,now);
       return db.transact('readwrite',(store,finish)=>{

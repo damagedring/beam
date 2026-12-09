@@ -1,12 +1,19 @@
 // Additive summaries in the existing object store: a write is not visible in
 // the directory before its authoritative record has committed.
-export function createScopedHistoryDirectory({ db, namespace, workspace, rawPrefix, summarize, validate }) {
+export function createScopedHistoryDirectory({ db, namespace, workspace, rawPrefix, summarize, validate, relationTags }) {
   const identity = version => JSON.stringify([version, namespace, workspace]);
   const prefix = identity('beam-history-summary-v1').slice(0, -1) + ',';
   const stateKey = identity('beam-history-summary-cursor-v1');
   const byId = identity('beam-history-summary-pointer-v1').slice(0, -1) + ',';
   const idKey = id => byId + JSON.stringify(id) + ']';
   const idRange = () => IDBKeyRange.bound(byId, byId + '\uffff');
+  const relations=identity('beam-history-summary-relation-v1').slice(0,-1)+',';
+  const relationPrefix=tag=>relations+JSON.stringify(tag)+',';
+  const relationKey=(tag,id)=>relationPrefix(tag)+JSON.stringify(id)+']';
+  const relationRange=tag=>{
+    const lower=relationPrefix(tag);
+    return IDBKeyRange.bound(lower,lower+'\uffff');
+  };
   const rawRange = () => IDBKeyRange.bound(rawPrefix, rawPrefix + '\uffff');
   const summaryRange = () => IDBKeyRange.bound(prefix, prefix + '\uffff');
   const key = record => prefix + JSON.stringify(record.updatedAt) + ',' + JSON.stringify(record.id) + ']';
@@ -25,7 +32,11 @@ export function createScopedHistoryDirectory({ db, namespace, workspace, rawPref
       if(prior?.id===entry.id&&prior.workspace===workspace&&
          typeof prior.ordered==='string'&&prior.ordered.startsWith(prefix)&&
          prior.ordered.endsWith(','+JSON.stringify(entry.id)+']')&&prior.ordered!==ordered)store.delete(prior.ordered);
-      store.put({ key:pointer,id:entry.id,workspace,directoryPointer:1,at:entry.updatedAt,ordered });
+      const tags=relationTags?relationTags(next):[];
+      const earlier=new Set(prior?.tags??[]),wanted=new Set(tags);
+      for(const tag of earlier)if(!wanted.has(tag))store.delete(relationKey(tag,entry.id));
+      for(const tag of wanted)if(!earlier.has(tag))store.put({key:relationKey(tag,entry.id)});
+      store.put({ key:pointer,id:entry.id,workspace,directoryPointer:1,at:entry.updatedAt,ordered,...(relationTags?{tags}: {}) });
     };
     store.put({ ...entry, key: ordered, directoryVersion: 1, workspace });
   }
@@ -42,7 +53,7 @@ export function createScopedHistoryDirectory({ db, namespace, workspace, rawPref
           try {
             const cursor = request.result;
             if (!cursor) {
-              store.put({ key: stateKey, done: true });
+              store.put({ key: stateKey, done: true, ...(relationTags?{relationVersion:1}:{}) });
               finish(false);
               return;
             }
@@ -64,10 +75,12 @@ export function createScopedHistoryDirectory({ db, namespace, workspace, rawPref
         if (!state.result?.done) { finish(false); return; }
         const authoritative = store.count(rawRange()), directory = store.count(summaryRange()), pointers = store.count(idRange());
         pointers.onsuccess = () => {
-          if (authoritative.result === directory.result && directory.result === pointers.result) { finish(true); return; }
+          if (authoritative.result === directory.result && directory.result === pointers.result &&
+              (!relationTags||state.result.relationVersion===1)) { finish(true); return; }
           // A missing or stale entry can only invalidate the derived index.
           store.delete(summaryRange());
           store.delete(idRange());
+          if(relationTags)store.delete(IDBKeyRange.bound(relations,relations+'\uffff'));
           store.delete(stateKey);
           finish(false);
         };
@@ -133,6 +146,7 @@ export function createScopedHistoryDirectory({ db, namespace, workspace, rawPref
     const entry=summarize(source);
     store.delete(key(entry));
     store.delete(idKey(entry.id));
+    if(relationTags)for(const tag of relationTags(source))store.delete(relationKey(tag,entry.id));
   }
   function repair(sourceKey) {
     return db.transact('readwrite',(store,finish)=>{
@@ -145,5 +159,19 @@ export function createScopedHistoryDirectory({ db, namespace, workspace, rawPref
       };
     });
   }
-  return { put, remove, repair, page, list, has:id=>db.read(idKey(id)).then(row=>row?.id===id&&row?.workspace===workspace&&row?.directoryPointer===1) };
+  async function unlinkedCount(tags, includedId) {
+    if(!relationTags)throw Error('Directory has no relation index');
+    await ready();
+    return db.transact('readonly',(store,finish)=>{
+      let total=0, pending=tags.length+1;
+      const counted=()=>{if(--pending===0)finish(total);};
+      for(const tag of tags){
+        const request=store.count(relationRange(tag));
+        request.onsuccess=()=>{if(!request.result)total++;counted();};
+      }
+      const included=store.get(idKey(includedId));
+      included.onsuccess=()=>{total+=included.result?.tags?.length||0;counted();};
+    });
+  }
+  return { put, remove, repair, page, list, unlinkedCount, has:id=>db.read(idKey(id)).then(row=>row?.id===id&&row?.workspace===workspace&&row?.directoryPointer===1) };
 }

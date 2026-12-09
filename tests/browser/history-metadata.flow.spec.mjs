@@ -50,9 +50,10 @@ test('aged work folders resume legacy indexing and page metadata without decodin
   await raw.write(edited,1);
   const afterOldTab=await repo.read(expected.id,expected.revision);
   const repaired=await timed(()=>repo.page({limit:5}));
+  const unfiled=await timed(()=>repo.unlinkedCount(['batch-0','batch-19','never-filed'],'unfiled'));
   const all=await repo.list();
   const wrong=all.some(row=>row.workspace===other||row.id==='folder-20');
-  return {total,first,resumed,normal,later,repaired,edited:afterOldTab.revision,all:all.length,wrong,
+  return {total,first,resumed,normal,later,repaired,unfiled,edited:afterOldTab.revision,all:all.length,wrong,
    selected:{units:pinned.selection.observations.length,last:pinned.selection.observations.at(-1).id,revision:pinned.revision}};
  });
  await info.attach('metadata-read-proof.json',{body:JSON.stringify(report),contentType:'application/json'});
@@ -66,6 +67,7 @@ test('aged work folders resume legacy indexing and page metadata without decodin
  expect(report.normal.result.rows.map(row=>row.id)).toEqual(['folder-19','folder-18','folder-17','folder-16','folder-15']);
  expect(report.later.result.rows.map(row=>row.id)).toEqual(['folder-14','folder-13','folder-12','folder-11','folder-10']);
  expect(report.repaired).toMatchObject({bodyReads:0,summaryReads:6});
+ expect(report.unfiled).toMatchObject({bodyReads:0,summaryReads:0,result:1});
  expect(report.repaired.result.rows[0]).toMatchObject({id:'folder-19',revision:2,name:'Edited in an older tab'});
  expect(report).toMatchObject({all:20,wrong:false,edited:2,selected:{units:5000,last:'batch-19-4999',revision:1}});
 });

@@ -127,7 +127,9 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     page(preset?l('담을 폴더 선택','Choose a folder'):l('작업폴더','Work folders'),preset?()=>void run(()=>inbox(preset)):undefined);
     const search=input(l('폴더 이름으로 검색','Search folder names'));
     const list=el('div','','work-folder-list');
-    const unfiled=row(inboxName(),'',()=>void run(()=>inbox()));
+    const unfiledCount=preset?null:await repo.unlinkedCount(workList.list().map(job=>job.batch),unfiledReturnWorkId);
+    if(!dialog.open)return;
+    const unfiled=row(inboxName(),String(unfiledCount??''),()=>void run(()=>inbox()));
     let requestVersion=0,initial=true,searchTimer;
     async function load(after=null) {
       const current=++requestVersion,query=search.value;
@@ -150,7 +152,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
         const more=button(l('이전 폴더 보기','Older folders'),()=>{more.disabled=true;void run(()=>load(result.next));},'work-folder-tertiary');
         list.append(more);
       }
-      if(!initial&&after!==null)choices[0]?.focus();
+      if(!initial&&after!==null)requestAnimationFrame(()=>choices[0]?.focus());
       initial=false;
     }
     search.oninput=()=>{
@@ -173,7 +175,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
         ?l('일부 기록이나 항목이 빠졌어요. 내보낸 파일에서 제외 정보를 확인해 주세요.','Some records or fields were omitted. Check the downloaded file for details.')
         :l('검수 기록을 JSON 한 파일로 내보냈어요.','Inspection records JSON downloaded.'));
     }),'work-folder-tertiary'));
-    if(focusSearch)search.focus({preventScroll:true});
+    if(focusSearch)requestAnimationFrame(()=>{if(dialog.open&&search.isConnected)search.focus({preventScroll:true});});
   }
   $('workSidebarToggle').onclick=()=>{beforeShortcut();surface.showShortcut(() => void run(inbox),$('fileMenuButton'));};
   function picker(create,preset=null) {
@@ -319,7 +321,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     };
     search.oninput=render;render();
     body.append(search,list,button(l('＋ 새 작업폴더','＋ New folder'),()=>confirmMove(null,chosen,search.value),'work-folder-tertiary'));
-    if(focusSearch)search.focus({preventScroll:true});
+    if(focusSearch)requestAnimationFrame(()=>{if(dialog.open&&search.isConnected)search.focus({preventScroll:true});});
   }
   function confirmMove(target,chosen,query) {
     page(l('기록 이동','Move records'),()=>void run(()=>moveDestination(chosen,query)));
