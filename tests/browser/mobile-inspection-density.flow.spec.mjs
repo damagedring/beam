@@ -67,7 +67,7 @@ for(const workflow of ['returns','blind','outbound','inventory','inventory carto
   const scan=root.locator('.scan-folder'), dock=root.locator('.inspection-scan-dock');
   for(let i=0;i<5;i++)await enterScan(field,scope.code);
   await expect(root.locator('.inspection-recent-ledger .sheet-row')).toHaveCount(5);
-  const codeRow=scan.locator('.scan-product-meta');
+  const codeRow=scan.locator(':is(.last-scanned-codes,.carton-last-code)');
   const product=scan.locator('.scan-product-identity > :is(strong,output)');
   expect((await codeRow.boundingBox()).y).toBeLessThan((await product.boundingBox()).y);
   const rows=root.locator('.inspection-recent-ledger .sheet-row');

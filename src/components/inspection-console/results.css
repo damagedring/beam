@@ -97,14 +97,14 @@
  @media(min-width:1061px){
   #beamTerminal.inspection-results-workspace{--inspection-results-columns:minmax(0,1.1fr) minmax(0,1fr)}
   html[data-theme] .inspection-results-workspace:not([hidden]){
-   display:grid;grid-template-columns:var(--inspection-results-columns,minmax(0,1fr) minmax(0,1.16fr));grid-template-rows:auto auto;
+   display:grid;grid-template-columns:var(--inspection-results-columns,minmax(0,1fr) minmax(0,1.16fr));grid-template-rows:min-content min-content min-content minmax(0,1fr);
    align-items:start;column-gap:clamp(14px,2.3vw,34px);
   }
   html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .inspection-results-workspace .inspection-ledger-deck:has(>.inspection-results-card),
   html[data-theme] :is(#beamTerminal,#cartonInspection).inspection-results-workspace .inspection-ledger-deck:has(>.inspection-results-card){display:contents}
   .inspection-results-workspace>.inspection-glass-head{grid-area:1/1}
   .inspection-results-workspace .inspection-ledger-deck>.inspection-glass-ledger:not(.inspection-results-card){grid-area:2/1;min-inline-size:0}
-  .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{grid-area:1/2/4/3;align-self:start;min-inline-size:0}
+  .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{grid-area:1/2/5/3;align-self:start;min-inline-size:0}
   .inspection-results-workspace>:is(.inspection-reset-actions,#physicalImport){grid-area:3/1}
  }
  @media(min-width:1061px) and (max-width:1200px){
@@ -355,8 +355,15 @@
  @media(min-width:1201px){
   html[data-theme] .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{
    grid-row-end:3;align-self:stretch;display:flex;flex-direction:column;
+   /* The left readout and sequence size this row span; the long list scrolls inside it. */
+   contain:size;min-block-size:0;
   }
-  .inspection-results-workspace .inspection-results-card>.inspection-results-actions{margin-block-start:auto}
+  .inspection-results-workspace .inspection-results-card>.inspection-results-body{
+   display:flex;flex-direction:column;min-block-size:0;
+  }
+  .inspection-results-workspace .inspection-results-card>.inspection-results-body>summary{flex:none}
+  .inspection-results-workspace .inspection-results-card>.inspection-results-body .inspection-results-scroll{min-block-size:0}
+  .inspection-results-workspace .inspection-results-card>.inspection-results-actions{margin-block-start:auto;flex:none}
   .inspection-results-workspace .inspection-ledger-deck>.inspection-glass-ledger:not(.inspection-results-card){align-self:end}
  }
 }

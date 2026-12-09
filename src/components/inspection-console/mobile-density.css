@@ -32,7 +32,7 @@
   flex:0 0 auto;inline-size:auto;
  }
  html[data-theme] #sheetWorkspace>.inspection-party-head .exception-short{display:inline}
- #sheetWorkspace>.inspection-party-head :is(.exception-label,.metric-unit){
+ #sheetWorkspace>.inspection-party-head :is(#overviewTrackingLabel,.exception-label,.metric-unit){
   position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);
  }
  #sheetWorkspace>.inspection-party-head .sheet-scope-note:empty{display:none}
@@ -41,7 +41,7 @@
  html[data-theme] #cartonWorkspace[data-stage=inspection]>.carton-sheet-head #cartonCurrent{font-size:12px}
  .inspection-party-head .return-waybill-row .count-exceptions{gap:3px}
  html[data-theme] .inspection-party-head .return-waybill-row .count-exceptions .metric{
-  gap:2px;padding:3px 6px;font-size:10px;
+  gap:2px;padding:3px 5px;font-size:var(--inspection-decision-size);
  }
  .inspection-party-head .return-waybill-row .count-exceptions .metric span{font-size:inherit}
  .inspection-party-head .return-waybill-row .metric-quantity b{font-size:var(--inspection-decision-size)}

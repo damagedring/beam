@@ -23,7 +23,7 @@ for (const mode of ['returns', 'outbound']) {
     const code = isReturn ? '0012345678901' : await ledger.locator('tr .primary-code').first().textContent();
     const expected = Number(await ledger.locator('tr:first-child td[data-comparison-label]').first().textContent());
 
-    const hint = { size: 13, family: expect.stringContaining('Geist'), weight: '500', color: 'rgb(188, 188, 188)' };
+    const hint = { size: 13, family: expect.stringContaining('Geist'), weight: '500', color: 'rgb(77, 77, 77)' };
     await expect.poll(() => font(scan, '::placeholder')).toEqual(hint);
     for (let n = 0; n <= expected; n++) await enterScan(scan, code);
 

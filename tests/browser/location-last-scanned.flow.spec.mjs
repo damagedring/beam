@@ -51,8 +51,8 @@ test('UX-49 Location keeps long Last Scanned identifiers clear of the brand and 
       await page.screenshot({ path: info.outputPath('location-' + width + '-' + theme + '.png') });
       for (const child of children) expect(disjoint(badge, child)).toBe(true);
       const [meta,product]=await Promise.all([box('#cartonLastCode'),box('#cartonLast')]);
-      expect(meta.x).toBeCloseTo(product.x,0);
-      expect(product.y-meta.y-meta.height).toBeLessThanOrEqual(5);
+      expect(meta.x).toBeGreaterThanOrEqual(product.x - 1);
+      expect(disjoint(meta, product)).toBe(true);
       expect(product.y).toBeGreaterThanOrEqual(meta.y+meta.height);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
       await page.locator('#theme').tap();

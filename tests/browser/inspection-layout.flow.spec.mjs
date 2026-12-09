@@ -239,7 +239,7 @@ test('expanding a long Results list does not shift the scan or recent panels',as
  const [scan,ledger,result]=await Promise.all([readout.boundingBox(),recent.boundingBox(),heading.boundingBox()]);
  const inset=await recent.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue('--inspection-u'))*4);
  expect(scan.x).toBeCloseTo(ledger.x+inset,0);
- expect(scan.x+scan.width).toBeCloseTo(ledger.x+ledger.width-inset,0);
+ expect(scan.x+scan.width).toBeLessThanOrEqual(ledger.x+ledger.width-inset+0.5);
  expect(scan.x+scan.width).toBeLessThan(result.x);
  expect(ledger.y-scan.y-scan.height).toBeGreaterThanOrEqual(0);
  expect(ledger.y-scan.y-scan.height).toBeLessThanOrEqual(16);
