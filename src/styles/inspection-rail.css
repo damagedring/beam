@@ -11,6 +11,10 @@
   --sheet-paper:#232323;--sheet-rail:#161616;--sheet-ink:#f6f6f6;--sheet-muted:#c0c0c0;
   box-shadow:0 18px 38px -25px #000b;
  }
+ /* Location uses the page canvas behind its independent inspection cards. */
+ #cartonWorkspace[data-mode=inventory][data-stage=inspection]>#cartonSheet{
+  background:none;box-shadow:none;
+ }
  .inspection-sheet-tabs{
   display:flex;align-items:stretch;justify-content:flex-start;gap:6px;
   min-inline-size:0;min-height:var(--sheet-row);

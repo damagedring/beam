@@ -12,6 +12,14 @@ const workbook = combinedWorkbook({ inventory: [
   [location, 'BOX-DEMO-0001000003', barcode, sku, name, brand, 3],
 ] });
 
+async function expectCanvasBehindCards(page) {
+  const backing = page.locator('#cartonSheet');
+  const head = page.locator('#cartonInspection > .inspection-glass-head');
+  await expect(backing).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(backing).toHaveCSS('box-shadow', 'none');
+  await expect(head).toHaveCSS('background-image', 'none');
+}
+
 async function loadLocationWorkbook(page) {
   await openCartons(page, 'Inventory');
   await page.locator('#cartonFile').setInputFiles(workbook);
@@ -43,6 +51,7 @@ test('UX-49 Location keeps long Last Scanned identifiers clear of the brand and 
     await page.setViewportSize({ width, height: 852 });
     for (const theme of ['light', 'dark']) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expectCanvasBehindCards(page);
       const box = selector => page.locator(selector).boundingBox();
       const [badge, ...children] = await Promise.all([
         '#cartonLastBrand', '#cartonLastSku', '#cartonLastBarcode',
@@ -81,6 +90,10 @@ for (const scope of ['', 'BOX-DEMO-0001000003']) {
       expect(active.x+active.width).toBeLessThanOrEqual(column.x+column.width+1);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
     }
+    await expectCanvasBehindCards(page);
+    await page.locator('#theme').click();
+    await expectCanvasBehindCards(page);
+    await page.screenshot({ path: info.outputPath('inspection-desktop-dark.png') });
     await expect(page.locator('#cartonResultsCount')).toContainText('1 / 3');
     await page.locator('#cartonUndo').click();
     await expect(page.locator('#cartonResultsCount')).toContainText('0 / 3');
