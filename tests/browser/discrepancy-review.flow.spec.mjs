@@ -62,6 +62,7 @@ test('viewing another ASN from the mix-up notice does not switch the active scan
   await search.press('Enter');
   await enterScan(page.locator('#barcode'),'0012345678901');
   await page.locator('#confirmInspection').click();
+  await page.locator('#confirmDifferenceAccept').click();
   await expect(page.locator('#barcode')).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(search).toBeVisible();

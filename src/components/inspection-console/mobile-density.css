@@ -41,9 +41,10 @@
  html[data-theme] #cartonWorkspace[data-stage=inspection]>.carton-sheet-head #cartonCurrent{font-size:12px}
  .inspection-party-head .return-waybill-row .count-exceptions{gap:3px}
  html[data-theme] .inspection-party-head .return-waybill-row .count-exceptions .metric{
-  gap:3px;padding:3px 7px;font-size:var(--inspection-decision-size);
+  gap:2px;padding:3px 6px;font-size:10px;
  }
  .inspection-party-head .return-waybill-row .count-exceptions .metric span{font-size:inherit}
+ .inspection-party-head .return-waybill-row .metric-quantity b{font-size:var(--inspection-decision-size)}
  /* The painted surface is shorter than the hit area; match the two rounded capsule heights. */
  .inspection-party-head :is(.return-scope-progress,.inspection-scope-capsule){
   position:relative;isolation:isolate;background:none;
@@ -84,15 +85,26 @@
 
  .inspection-console{--scan-folder-inset:13px;--scan-folder-shoulder:25px}
  html[data-theme] :is(.inspection-console,#asnProgress) .scan-folder:not([hidden]){
-  display:grid;grid-template-columns:minmax(0,1fr);align-items:center;inline-size:100%;
+  display:grid;grid-template-columns:fit-content(42%) minmax(0,1fr);align-items:center;column-gap:4px;inline-size:100%;
  }
  html[data-theme] .inspection-console .scan-folder[hidden]{display:none}
+ html[data-theme] .inspection-console .scan-folder .last-scanned-heading,
+ html[data-theme] #beamTerminal #lastScanned:not([data-scan-empty]) :is(.last-scanned-item-layout,.last-scanned-item-copy,.last-scanned-product-line){display:contents}
+ html[data-theme] .inspection-console .scan-folder :is(.last-scanned-codes,.carton-last-code){grid-area:1/2;min-inline-size:0;gap:3px;margin:5px 0 0}
  html[data-theme] .inspection-console .scan-folder .scan-product-identity{
-  min-block-size:43px;padding-block:8px 9px;
+  grid-area:2/1/3/-1;min-block-size:36px;padding-block:4px 6px;
  }
  html[data-theme] .inspection-console .scan-folder :is(#lastScannedName,#physicalLastProduct,#cartonLast){font-size:clamp(17px,4.6vw,21px)}
  html[data-theme] .inspection-console .scan-folder :is(.last-scanned-progress-group,.physical-last-quantity,.last-scanned-warning-band):not([hidden]){
   grid-column:1/-1;min-block-size:41px;margin-block-start:0;padding-block:5px;
+ }
+ /* Place three long metadata values on two lines rather than clipping at narrow widths. */
+ @media(max-width:360px){
+  html[data-theme] :is(.inspection-console,#asnProgress) .scan-folder:not([hidden]){grid-template-columns:minmax(0,1fr)}
+  html[data-theme] .inspection-console .scan-folder :is(.last-scanned-codes,.carton-last-code){
+   grid-area:2/1;align-self:start;margin-block:3px 0;
+  }
+  html[data-theme] .inspection-console .scan-folder .scan-product-identity{grid-area:3/1}
  }
  html[data-theme] #physicalActive .physical-last-context{margin-block:3px}
  html[data-theme] #cartonInspection .carton-overview:not(:has(.beam-camera-window:not([hidden]))){padding-block:3px}

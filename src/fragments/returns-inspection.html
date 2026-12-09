@@ -203,15 +203,23 @@
 <div id="scanReadout">
 <div id="lastScanned" class="last-scanned scan-folder" data-scan-empty aria-live="polite" aria-atomic="true">
    <p class="last-scanned-empty" data-ko="아직 스캔한 상품이 없어요." data-en="No items scanned yet.">아직 스캔한 상품이 없어요.</p>
-<span class="last-scanned-label" lang="en">Last Scanned</span>
+<div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span><span id="lastScannedBrand" class="scan-brand-badge" hidden></span></div>
+<div class="last-scanned-item-layout">
+<div class="last-scanned-item-copy">
+<div class="last-scanned-product-line">
 <div class="scan-product-identity">
- <div class="scan-product-meta">
-  <span id="lastScannedBrand" class="scan-brand-badge" hidden></span>
-  <span id="lastScannedSku" class="scan-folder-sku"></span>
-  <span id="lastScannedBarcode" class="scan-folder-barcode"></span>
-  <span id="lastScannedContext"></span>
- </div>
- <strong id="lastScannedName"></strong>
+<strong id="lastScannedName">
+</strong>
+</div>
+
+</div>
+<div class="last-scanned-codes">
+<span id="lastScannedSku" class="scan-folder-sku">
+</span>
+<span id="lastScannedBarcode" class="scan-folder-barcode">
+</span>
+<span id="lastScannedContext">
+</span>
 </div>
 <div id="lastScannedProgressGroup" class="last-scanned-progress-group" hidden>
 <strong id="lastScannedProgress"></strong><span id="lastScannedPercent"></span>
@@ -219,6 +227,8 @@
 <progress id="lastScannedBar" max="100" value="0" data-ko-label="최근 스캔 상품 검수 진행률" data-en-label="Last scanned product progress" aria-label="최근 스캔 상품 검수 진행률"></progress>
 </div>
 <span id="lastScannedStoreWarning" class="last-scanned-warning-band" hidden></span>
+</div>
+</div>
 </div>
 <aside id="overviewPutaway" hidden>
 <section id="lastScannedPicking" class="last-scanned-picking" data-ko-label="피킹 위치 안내" data-en-label="Picking location guidance" aria-label="피킹 위치 안내">

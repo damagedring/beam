@@ -95,26 +95,20 @@
  .inspection-intake-results{max-inline-size:800px;margin-block-start:14px;padding-inline:12px}
  .inspection-intake-results .inspection-results-scroll{margin-block:8px}
  @media(min-width:1061px){
+  #beamTerminal.inspection-results-workspace{--inspection-results-columns:minmax(0,1.1fr) minmax(0,1fr)}
   html[data-theme] .inspection-results-workspace:not([hidden]){
-   display:grid;grid-template-columns:var(--inspection-results-columns,minmax(0,1fr) minmax(0,1.04fr));
-   /* The Results list may grow without stretching the gaps between the scan and recent-input panels. */
-   grid-template-rows:min-content min-content min-content minmax(0,1fr);
-   align-items:start;column-gap:clamp(16px,1.7vw,28px);row-gap:var(--inspection-controls-gap);
+   display:grid;grid-template-columns:var(--inspection-results-columns,minmax(0,1fr) minmax(0,1.16fr));grid-template-rows:auto auto;
+   align-items:start;column-gap:clamp(14px,2.3vw,34px);
   }
   html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .inspection-results-workspace .inspection-ledger-deck:has(>.inspection-results-card),
   html[data-theme] :is(#beamTerminal,#cartonInspection).inspection-results-workspace .inspection-ledger-deck:has(>.inspection-results-card){display:contents}
   .inspection-results-workspace>.inspection-glass-head{grid-area:1/1}
   .inspection-results-workspace .inspection-ledger-deck>.inspection-glass-ledger:not(.inspection-results-card){grid-area:2/1;min-inline-size:0}
-  .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{grid-area:1/2/5/3;align-self:start;min-inline-size:0}
+  .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{grid-area:1/2/4/3;align-self:start;min-inline-size:0}
   .inspection-results-workspace>:is(.inspection-reset-actions,#physicalImport){grid-area:3/1}
  }
- @media(min-width:1061px) and (max-height:800px){
-  html[data-theme] .inspection-results-workspace:not([hidden]){row-gap:var(--inspection-u)}
- }
  @media(min-width:1061px) and (max-width:1200px){
-  html[data-theme] #beamTerminal.inspection-results-workspace{
-   --inspection-results-columns:minmax(0,1fr);grid-template-rows:none;
-  }
+  html[data-theme] #beamTerminal.inspection-results-workspace{--inspection-results-columns:minmax(0,1fr)}
   html[data-theme] #beamTerminal .inspection-ledger-deck>.inspection-results-card{grid-area:4/1}
  }
  html[data-theme] #beamTerminal .inspection-results-card #results .comparison-ledger table{min-inline-size:0}

@@ -46,8 +46,8 @@ test('inline camera decodes a real Code 128 image on the current outbound carton
   await expect(region.locator('video')).toBeHidden();
   const hint=await scan.evaluate(el=>getComputedStyle(el).getPropertyValue('--scan-hint').trim());
   const ink=await scan.evaluate(el=>getComputedStyle(el).color);
-  expect(hint).toBe('#bcbcbc');
-  expect(ink).toBe('rgb(188, 188, 188)');
+  expect(hint).toBe('rgb(77 77 77)');
+  expect(ink).toBe('rgb(77, 77, 77)');
   expect(await page.evaluate(() => window.cameraMock.calls)).toHaveLength(0);
   await scan.click();
   await expect(region.locator('video')).toBeVisible();
