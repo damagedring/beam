@@ -352,6 +352,9 @@
  #beamTerminal .inspection-results-card .comparison-ledger tr[data-results-delta=over]>td:nth-child(5){
   --result-cell-fill:var(--return-overage-bg);color:var(--return-overage-ink);
  }
+ @media(min-width:1201px) and (min-height:801px){
+  html[data-theme] #sheetWorkspace #beamTerminal .work-overview{margin-block-end:calc(var(--inspection-u) * 3)}
+ }
  @media(min-width:1201px){
   html[data-theme] .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{
    grid-row-end:3;align-self:stretch;display:flex;flex-direction:column;
