@@ -49,6 +49,7 @@ for (const {width, dark} of [{width:1440,dark:false},{width:390,dark:true}]) {
     await page.locator('#confirmDifferenceAccept').click();
     await expect(page.locator('#confirmInspection')).toBeHidden();
     await expect(paper.locator('[data-outcome=matched]')).toBeVisible();
+    await expect(paper.locator('[data-outcome=matched]')).toHaveCSS('background-color','rgb(203, 252, 161)');
     await expect(paper.locator('.sheet-progress-percent')).toHaveText('100%');
     await expect(paper).toHaveAttribute('data-inspection-complete','');
     await expect(scan).toBeDisabled();

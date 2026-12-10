@@ -78,11 +78,11 @@
  /* Returns alone distinguishes a clean comparison from a saved, read-only count. */
  html[data-theme] .return-scope-progress[data-match-ready]{--scope-progress:var(--scope-complete)}
  html[data-theme] .return-scope-progress[data-inspection-complete]{--scope-complete:var(--status-neutral-bg)}
- html[data-theme] #orderWorkspace .return-scope-progress[data-inspection-complete] .asn-tab-mark[data-outcome=matched]{
+ html[data-theme] #orderTabs .return-scope-progress[data-inspection-complete] .asn-tab-mark[data-outcome=matched]{
   inline-size:19px;block-size:19px;border-radius:var(--beam-radius-pill);padding:0;
   background:var(--status-match);color:var(--alert-ink);
  }
- html[data-theme] #orderWorkspace .return-scope-progress[data-inspection-complete] .asn-tab-mark[data-outcome=difference]{
+ html[data-theme] #orderTabs .return-scope-progress[data-inspection-complete] .asn-tab-mark[data-outcome=difference]{
   background:none;color:var(--status-neutral-ink);
  }
  .inspection-scope-capsule{
@@ -106,7 +106,7 @@
   .inspection-scope-capsule{border:1px solid ButtonText}
   :is(.inspection-scope-capsule,.return-scope-progress)[data-inspection-complete]{--scope-complete:Canvas}
   html[data-theme] .return-scope-progress[data-match-ready]{--scope-progress:Highlight}
-  html[data-theme] #orderWorkspace .return-scope-progress[data-inspection-complete] .asn-tab-mark[data-outcome]{background:Canvas;color:CanvasText}
+  html[data-theme] #orderTabs .return-scope-progress[data-inspection-complete] .asn-tab-mark[data-outcome]{background:Canvas;color:CanvasText}
   .sheet-progress-warning{color:CanvasText}
   html[data-theme] body .inspection-sheet-tabs button.inspection-sheet-tab:is([aria-current=true],[aria-pressed=true]){outline:2px solid Highlight}
  }
