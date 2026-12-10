@@ -441,4 +441,10 @@ test('mobile intake filters saved records by local day, shows receipt identity a
   await page.locator('#theme').click();
   await page.screenshot({path:info.outputPath('intake-calendar-mobile-dark.png')});
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  // Revising the RAW does not rewrite what the worker was originally expected to count.
+  await page.reload();
+  await attachReference(page, null, workbook('3')[1]);
+  await openIntake(page);
+  await expect(log.locator('details > summary')).toContainText('2 / 2 EA');
 });
