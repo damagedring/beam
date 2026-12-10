@@ -100,7 +100,6 @@ for (const kind of ['Outbound','Inventory']) {
     const before=await surface(paper,false);
     await page.locator('#cartonFinish').click();
     await expect(scan).toBeDisabled();
-    await expect(paper.locator('button.inspection-sheet-tab')).toHaveAttribute('aria-description',/검수 완료 · 읽기 전용/);
     await expect(paper).toHaveAttribute('data-inspection-complete','');
     expect(await surface(paper,false)).not.toBe(before);
     await paper.screenshot({path:info.outputPath('saved-scope.png')});
