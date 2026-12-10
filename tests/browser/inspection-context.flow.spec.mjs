@@ -99,9 +99,16 @@ test('desktop ASN capsule previews the active order while leaving store informat
  await trigger.hover();
  await expect(pane).toBeVisible();
  await expect(pane).toHaveAttribute('data-preview','true');
+ const veil=pane.locator('xpath=following-sibling::*[1]');
+ const blur='blur(8px) saturate(0.72)';
+ await expect(veil).toHaveCSS('backdrop-filter',blur);
+ await expect(page.locator('#returnResultsUnits')).toBeVisible();
+ await expect(page.locator('#results #returnResultsUnits')).toHaveCount(0);
  await expect(page.locator('#orderInfoTitle')).toHaveText('EX-01');
  await page.locator('#beamWorkName').hover();await expect(pane).toBeHidden();
- await trigger.press('Enter');await expect(pane).toBeVisible();
+ await trigger.click();await expect(pane).toBeVisible();
+ await expect(pane).toHaveAttribute('data-preview','false');
+ await expect(veil).toHaveCSS('backdrop-filter',blur);
  await expect(page.locator('#orderInfoClose')).toBeFocused();
  await page.keyboard.press('Escape');
  await expect(trigger).toBeFocused();await expect(pane).toBeHidden();
@@ -118,9 +125,18 @@ test('desktop carton capsule previews box-only totals, independently of the orde
  await expect(capsule.locator('.scope-info-glyph use')).toHaveAttribute('href','#beam-glyph-info');
  await capsule.hover();await expect(pane).toBeVisible();
  await expect(page.locator('#outboundScopeTitle')).toHaveText('BOX-1');
+ const veil=pane.locator('xpath=following-sibling::*[1]');
+ await expect(veil).toHaveCSS('backdrop-filter','blur(8px) saturate(0.72)');
+ await expect(page.locator('#outboundScopeResultsUnits')).toBeVisible();
+ await expect(page.locator('#cartonResultsUnits')).toBeHidden();
  await expect(page.locator('#outboundScopeQuantity')).toContainText('전체 예정 3 EA');
  await expect(page.locator('#beamContextPanel')).toBeHidden();
  await page.locator('#cartonInspectionTitle').hover();await expect(pane).toBeHidden();
+ await capsule.click();
+ await expect(pane).toHaveAttribute('data-preview','false');
+ await expect(veil).toHaveCSS('backdrop-filter','blur(8px) saturate(0.72)');
+ await page.keyboard.press('Escape');
+ await expect(veil).toBeHidden();
 });
 test.describe('tap the full scope capsule',()=>{
  test.use({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
@@ -128,6 +144,7 @@ test.describe('tap the full scope capsule',()=>{
   await returnsInspection(page);
   await page.locator('#activeOrderInfo .order-key').tap();
   await expect(page.locator('#orderInfoPopover')).toHaveAttribute('data-preview','false');
+  await expect(page.locator('#orderInfoPopover + .order-info-veil')).toHaveCSS('backdrop-filter','blur(8px) saturate(0.72)');
   await page.locator('#orderInfoClose').tap();
   await expect(page.locator('#activeOrderInfo')).toBeFocused();
  });
@@ -161,8 +178,8 @@ test('ledger controls collapse, expand, and preserve the inspected totals', asyn
  await expect(page.locator('#activityDialog')).toBeVisible();
  await page.keyboard.press('Escape');
  await expect(page.locator('#activityExpand')).toBeFocused();
- const row=page.locator('.inspection-reset-actions'), reset=page.locator('#reset');
- expect((await reset.boundingBox()).x-(await row.boundingBox()).x).toBeLessThan(20);
+ const reset=page.locator('#reset'),depth=page.locator('#beamBack span[lang=en]');
+ expect((await reset.boundingBox()).x).toBeCloseTo((await depth.boundingBox()).x,0);
  await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 1');
 });
 

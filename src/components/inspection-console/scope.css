@@ -173,6 +173,14 @@
  #outboundScopePopover[data-preview=true] #outboundScopeClose{visibility:hidden}
  #outboundScopePopover :is(small,p){display:block;margin:4px 0 0;color:var(--beam-muted)}
  #outboundScopePopover [hidden]{display:none}
+ .scope-results-readout{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:3px 10px;
+  margin-block:6px 9px;padding-block:8px;
+  border-block:1px solid var(--line);font:550 13px/1.35 var(--font-ui);
+ }
+ .scope-results-readout>strong{font:720 18px/1.2 var(--font-ui);font-variant-numeric:tabular-nums}
+ .scope-results-readout>small{grid-column:1/-1;font:560 13px/1.35 var(--font-ui);color:var(--beam-muted)}
+ #cartonWorkspace[data-mode=outbound] .inventory-results-progress{display:none}
 }
 
 @media screen and (min-width:761px){

@@ -96,22 +96,9 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' keeps 
    await expect(page.locator('#cartonSheet')).toHaveCSS('box-shadow','none');
   }
   const glass=ledger.locator(':scope > .inspection-glass-ledger').first();
-  await expect(ledger).toHaveCSS('background-image',flatReturns?'none':theme==='light'?/radial-gradient.*rgb\(237, 237, 237\)/:/radial-gradient.*rgb\(36, 36, 36\)/);
-  const glassTone=await glass.evaluate(el=>{
-   const canvas=el.ownerDocument.createElement('canvas');
-   canvas.width=canvas.height=1;
-   const context=canvas.getContext('2d');
-   context.fillStyle=getComputedStyle(el).backgroundColor;
-   context.fillRect(0,0,1,1);
-   return [...context.getImageData(0,0,1,1).data];
-  });
-  expect(glassTone[0]).toBe(glassTone[1]);
-  expect(glassTone[1]).toBe(glassTone[2]);
-  if(theme==='light')expect(glassTone[0]).toBeGreaterThanOrEqual(245);
-  else expect(glassTone[0]).toBeLessThanOrEqual(44);
-  if(theme==='light')expect(glassTone).toEqual([250,250,250,255]);
-  else expect(glassTone[3]/255).toBeCloseTo(.72,2);
-  await expect(glass).toHaveCSS('backdrop-filter','blur(18px)');
+  await expect(ledger).toHaveCSS('background-image','none');
+  await expect(glass).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(glass).toHaveCSS('backdrop-filter','none');
   await expect(ledger).toHaveCSS('backdrop-filter','none');
   await expect(ledger).toHaveCSS('color',theme==='dark'?'rgb(245, 245, 245)':'rgb(23, 23, 23)');
   await expect(ledger.locator('th').first()).toHaveCSS('background-color','rgba(0, 0, 0, 0)');

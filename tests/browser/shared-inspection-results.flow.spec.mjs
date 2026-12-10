@@ -8,7 +8,7 @@ for(const kind of ['Outbound','Inventory'])test(kind+' shares Results controls w
  const scope=page.locator('#cartonInspection'), scan=scope.locator('#cartonScan'),body=scope.locator('#cartonRows');
  const filter=scope.locator('#cartonFilter'),count=scope.locator('.inspection-results-progress #cartonResultsCount');
  await expect(filter).toBeVisible();
- await expect(count).toBeVisible();
+ if(kind==='Inventory')await expect(count).toBeVisible();else await expect(count).toBeHidden();
  await expect(page.locator('body>header #cartonResultsCount')).toHaveCount(0);
  const barcode=await body.locator('tr .primary-code').first().textContent();
  const expected=Number(await body.locator('tr').first().locator('td').nth(2).textContent());
@@ -33,12 +33,19 @@ for(const kind of ['Outbound','Inventory'])test(kind+' shares Results controls w
    await expect(scope.locator('#cartonUndo svg')).toBeVisible();
    expect((await scope.locator('#cartonUndo').boundingBox()).width).toBeGreaterThanOrEqual(44);
   }
-  await expect(count).toBeInViewport();
   const finish=scope.locator('#cartonFinish');
   await expect(finish).toBeInViewport();
-  const [a,b]=await Promise.all([count.boundingBox(),finish.boundingBox()]);
-  if(width<761)expect(b.x+b.width).toBeLessThanOrEqual(a.x);
-  else expect(a.x+a.width).toBeLessThanOrEqual(b.x);
+  if(kind==='Inventory'){
+   await expect(count).toBeInViewport();
+   const [a,b]=await Promise.all([count.boundingBox(),finish.boundingBox()]);
+   if(width<761)expect(b.x+b.width).toBeLessThanOrEqual(a.x);
+   else expect(a.x+a.width).toBeLessThanOrEqual(b.x);
+  }else{
+   await expect(count).toBeHidden();
+   await page.locator('#outboundScopeInfo').click();
+   await expect(page.locator('#outboundScopeQuantity')).toHaveText(total);
+   await page.locator('#outboundScopeClose').click();
+  }
   await page.screenshot({path:info.outputPath(kind.toLowerCase()+'-'+width+'.png'),animations:'disabled'});
  }
  await scope.locator('#cartonUndo').click();

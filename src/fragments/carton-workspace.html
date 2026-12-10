@@ -44,9 +44,15 @@
    </div>
    <section id="outboundScopePopover" role="dialog" aria-modal="false" aria-labelledby="outboundScopeTitle" hidden inert>
     <header><h3 id="outboundScopeTitle"></h3><button type="button" id="outboundScopeClose" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button></header>
-    <strong id="outboundScopeQuantity"></strong><small id="outboundScopeProgressDetails"></small><p id="outboundScopePlan" hidden></p>
+    <div class="scope-results-readout" role="status" aria-atomic="true">
+     <span data-ko="검수 진행" data-en="Inspection progress">검수 진행</span>
+     <strong id="outboundScopeResultsUnits"></strong>
+     <small id="outboundScopeQuantity"></small>
+    </div>
+    <small id="outboundScopeProgressDetails"></small><p id="outboundScopePlan" hidden></p>
     <small id="cartonScanUnitNote" hidden></small><small id="cartonInnerBoxCount" hidden></small>
    </section>
+   <div class="order-info-veil" aria-hidden="true"></div>
 </div>
  <div id="outboundShipment" class="return-waybill-row" hidden>
   <span class="shipment-method"></span>
@@ -97,7 +103,7 @@
   <section class="inspection-glass-ledger inspection-recent-panel"><details class="carton-history" id="cartonHistoryPanel" open><summary aria-labelledby="recentScanLabelCarton"><span id="recentScanLabelCarton" data-ko="최근 입력 5건" data-en="Last 5 scans" hidden>최근 입력 5건</span><svg class="inspection-recent-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary><div id="cartonHistory" class="tablewrap inspection-recent-ledger"></div></details><span id="cartonScanSequence" hidden></span></section>
   <section class="inspection-glass-ledger inspection-results-card" aria-label="Results">
   <details class="carton-comparison inspection-results-body inspection-results-filtered" aria-labelledby="cartonComparisonTitle" open>
-  <summary id="cartonComparisonTitle"><span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small id="cartonComparisonContext">현재 박스 대조</small></span><strong id="cartonResultsUnits" class="inspection-results-units"></strong><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
+  <summary id="cartonComparisonTitle"><span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small id="cartonComparisonContext">현재 박스 대조</small></span><strong id="cartonResultsUnits" class="inspection-results-units inventory-results-progress"></strong><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
   <div class="inspection-ledger-filter">
    <select id="cartonFilter" aria-label="검수 결과 필터" data-ko-label="검수 결과 필터" data-en-label="Filter inspection results">
     <option value="all" data-ko="전체" data-en="All">전체</option>
@@ -112,7 +118,7 @@
   </table></div>
   <nav id="cartonPager" class="carton-pages" aria-label="Result pages" hidden><button id="cartonPrev" type="button" data-ko="이전" data-en="Previous">이전</button><span id="cartonPage"></span><button id="cartonNext" type="button" data-ko="다음" data-en="Next">다음</button></nav>
   </details>
-  <footer class="inspection-results-actions"><div class="inspection-results-progress" role="status" aria-atomic="true"><strong id="cartonResultsCount"></strong></div><div class="carton-sheet-tools">
+  <footer class="inspection-results-actions"><div class="inspection-results-progress inventory-results-progress" role="status" aria-atomic="true"><strong id="cartonResultsCount"></strong></div><div class="carton-sheet-tools">
     <button id="cartonPasteScans" type="button" class="inspection-results-icon" hidden
      aria-haspopup="dialog" aria-controls="inventoryScanPasteDialog" aria-label="엑셀 스캔 기록 붙여넣기" title="엑셀 스캔 기록 붙여넣기">
      <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-paste"/></svg>

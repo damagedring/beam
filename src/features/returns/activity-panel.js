@@ -14,6 +14,7 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  const resize=new workNav.ownerDocument.defaultView.ResizeObserver(anchorReset);
  resize.observe(workNav);
  resize.observe(depth);
+ workNav.ownerDocument.defaultView.addEventListener('resize',anchorReset);
 
  const historyScope=element('historyScope');
  const historyDialog=element('activityDialog');

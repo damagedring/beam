@@ -113,20 +113,20 @@ test('lemon information fill and soft coral Returns overage triangle render in t
   await expect(warning).toBeHidden();
 });
 
-test('phone ASN count is visible beside completion in the Results footer',async({beam:page},info)=>{
+test('phone ASN puts progress inside the capsule while Results still shows completion',async({beam:page},info)=>{
  await page.setViewportSize({width:390,height:844});
  await returnsInspection(page);
- const count=page.locator('.inspection-results-actions #asnCoverageQuantity'),finish=page.locator('#confirmInspection');
+ const count=page.locator('#orderInfoPopover #asnCoverageQuantity'),finish=page.locator('#confirmInspection');
  await expect(page.locator('#beamNoticeSlot #asnCoverageQuantity')).toHaveCount(0);
  await enterScan(page.locator('#barcode'),'0012345678901');
  await page.getByRole('button',{name:'Results',exact:true}).click();
- await expect(count).toBeInViewport();
+ await expect(count).toBeHidden();
  await expect(finish).toBeInViewport();
+ await page.locator('#activeOrderInfo').click();
+ await expect(count).toBeInViewport();
  await expect(count).toContainText('정상 1');
- const [a,b]=await Promise.all([count.boundingBox(),finish.boundingBox()]);
- expect(b.x+b.width).toBeLessThanOrEqual(a.x);
- await page.screenshot({path:info.outputPath('returns-results-count-mobile.png')});
- await page.locator('#beamBack').click();
+ await page.screenshot({path:info.outputPath('returns-capsule-count-mobile.png')});
+ await page.locator('#orderInfoClose').click();
  await expect(count).toBeHidden();
 });
 

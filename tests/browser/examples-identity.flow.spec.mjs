@@ -42,7 +42,8 @@ test('Returns Location switch gates picking locations in the detail and comparis
   };
   await expectHorizontalRack();
   const heading=page.locator('#lastScanned .last-scanned-label');
-  await expect(heading).toHaveText('Last Scanned');
+  await expect(heading).toContainText('Last Scanned');
+  await expect(heading.locator('.last-scanned-ordinal')).toHaveText('#1');
   const brand=page.locator('#lastScannedBrand');
   await expect(brand).toBeVisible();
   const [caption, badge]=await Promise.all([heading.boundingBox(),brand.boundingBox()]);

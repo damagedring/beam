@@ -18,22 +18,21 @@ for(const workflow of ['Returns','Outbound']){
   for(const theme of ['light','dark']){
    if(theme==='dark')await page.locator('#theme').click();
    await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
-   await expect(count).toBeVisible();
+   await expect(count).toBeHidden();
    await expect(last).toBeVisible();
    await expect(ledger).toBeVisible();
-   const [fieldBox,lastBox,ledgerBox,toolBox,countBox]=await Promise.all([field,last,recent,tools,count].map(x=>x.boundingBox()));
+   const [fieldBox,lastBox,ledgerBox,toolBox]=await Promise.all([field,last,recent,tools].map(x=>x.boundingBox()));
    expect(fieldBox.y).toBeGreaterThan(lastBox.y);
    expect(fieldBox.y+fieldBox.height).toBeGreaterThan(1070);
    await expect(field).toHaveCSS("border-radius","999px");
    await expect(ledger).toHaveCSS("color",theme==="light"?"rgb(23, 23, 23)":"rgb(245, 245, 245)");
    expect(toolBox.y).toBeLessThan(fieldBox.y);
    expect(ledgerBox.y).toBeGreaterThanOrEqual(lastBox.y+lastBox.height-1);
-   expect(countBox.x).toBeLessThan(toolBox.x);
    if(returns){
     if(theme==='dark'){
      await expect(page.locator('#inspectionOrderSurface')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
      await expect(page.locator('#beamTerminal>.inspection-glass-head')).toHaveCSS('background-image','none');
-     await expect(recent).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+     await expect(recent).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
     }
     const sheet=page.locator('#orderTabs .return-active-sheet');
     await expect(sheet.locator('[aria-current=true]')).toBeVisible();
@@ -106,7 +105,9 @@ test('all five Cry Later scans remain above the bottom dock in the compact deskt
  }
  await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
  const reset=page.locator('#reset');await expect(reset).toBeInViewport();
- expect((await reset.boundingBox()).y+(await reset.boundingBox()).height).toBeLessThan((await dock.boundingBox()).y);
+ const [resetBox,dockBox,depth]=await Promise.all([reset,dock,page.locator('#beamBack span[lang=en]')].map(el=>el.boundingBox()));
+ expect(resetBox.x).toBeCloseTo(depth.x,0);
+ expect(resetBox.x+resetBox.width).toBeLessThanOrEqual(dockBox.x);
 });
 
 test('Outbound recent status cells clear the fixed dock after ordinary scrolling in either theme',async({beam:page})=>{

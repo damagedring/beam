@@ -417,3 +417,10 @@
  html[data-theme] #beamTerminal #scanActivitySection .inspection-recent-ledger{--ledger-cell-padding:4px}
  .inspection-results-workspace .inspection-scan-sequence>span{aspect-ratio:auto;min-block-size:30px}
 }
+
+@media screen and (max-width:760px){
+ html[data-theme] #sheetWorkspace .inspection-results-actions,
+ html[data-theme] #cartonWorkspace[data-mode=outbound] .inspection-results-actions{
+  justify-content:flex-start;
+ }
+}

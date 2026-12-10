@@ -36,6 +36,7 @@ test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: pag
   await expectDesktopAppearance(page, 'outbound-receipts.png');
   await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await expect(page.locator('.outbound-ticket-dialog')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
   await expectDesktopAppearance(page, 'outbound-expanded-receipt.png');
   await page.locator('.outbound-carton').filter({hasText:'BOX-1'}).first().click();
   await enterScan(page.locator('#cartonScan'), '0001234567890');
@@ -84,6 +85,7 @@ test.describe('1280 × 720 viewport', () => {
     await query.press('Enter');
     await page.locator('#beamFolderReceiptOpen').press('Space');
     await expect(page.locator('#beamFolderReceiptDialog')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
     await expect.soft(page).toHaveScreenshot('returns-folder-receipt.png');
     await page.keyboard.press('Escape');
     await expect(page.locator('#beamFolderReceiptOpen')).toBeFocused();
