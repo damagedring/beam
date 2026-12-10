@@ -134,9 +134,12 @@ test('reference-imported Cry Later logs B2C units from SKU Item Type and skips p
   await expect(target).toContainText('반송장번호 스캔');
   await expect(scan).toBeFocused();
   const history=page.locator('#returnIntakeHistory');
-  await history.locator(':scope > summary').click();
-  await expect(history).toContainText(/9003-?0099-?7199/);
-  const stored=history.locator('details').first();
+  const disclosure=history.locator(':scope > summary');
+  const stored=history.locator('#returnIntakeLog > details').filter({hasText:/9003-?0099-?7199/});
+  await expect(stored.locator('summary')).toBeVisible();
+  await disclosure.click();
+  await expect(stored.locator('summary')).toBeHidden();
+  await disclosure.click();
   await stored.locator('summary').click();
   await expect(stored.locator('li')).toHaveCount(2);
   await expect(stored.locator('li').first()).toContainText('CLB00801');
