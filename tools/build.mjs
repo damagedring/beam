@@ -134,8 +134,7 @@ try {
       throw Error('Missing Beam organization Drive build markers');
     }
     const organizationDriveMarkup = await readSource('fragments/organization-drive.html');
-    markup = markup.replace(reference, () => organizationDriveMarkup.toString('utf8') + reference)
-      .replace('<title>Beam '+releaseLabel+'</title>', '<title>Beam 0.15a</title>');
+    markup = markup.replace(reference, () => organizationDriveMarkup.toString('utf8') + reference);
   }
   if (organizationEnabled) {
     const launcher = 'id="beamOrganizationLauncher"';

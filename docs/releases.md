@@ -16,3 +16,9 @@ The final 0.14 build uses the title **Beam 0.14** and the packaged version **0.1
 Package version: **0.15.0**; built title: **Beam 0.15a**. Adds ASN-free Returns inspection and local work folders, includes shared inspection presentation and preserves local/offline recovery. The default Pages artifact stays local-first. The separately configured organization build uses the organization's Google Drive; live organization verification and activation are not implied by publishing the default artifact.
 
 The deployment record above is updated only after the public Pages deployment and live version are verified.
+
+### 0.16a integration candidate
+
+Package version: **0.16.0**; built title: **Beam 0.16a**. Based on the public 0.15 baseline, including its 500-work hotfix. Carries forward the intake history calendar and receipt states, Location lookup and draft recovery, mobile Results, and the Last Scanned layout. Returns now distinguishes an editable exact match from a saved, read-only confirmation.
+
+This is a branch candidate, not a public Pages deployment or a Google Drive activation.
