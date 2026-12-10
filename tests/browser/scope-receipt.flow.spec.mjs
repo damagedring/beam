@@ -20,6 +20,10 @@ for (const type of ['ASN','Outbound']) {
   await enterScan(field,returns?'0012345678901':'0001234567890');
   await trigger.hover();
   await expect(receipt).toBeVisible();
+  await expect(receipt).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(receipt).toHaveCSS('border-radius','0px');
+  await expect(receipt).toHaveCSS('box-shadow','none');
+  await expect(receipt.locator('summary')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await expect(pane).toHaveAttribute('data-preview','true');
   await expect(pane).toHaveAttribute('inert','');
   await expect.poll(backdrop).toBe('blur(8px) saturate(0.72)');

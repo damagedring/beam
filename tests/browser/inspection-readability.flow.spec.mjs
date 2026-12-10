@@ -53,7 +53,7 @@ for (const mode of ['returns', 'outbound']) {
       }
       const latest = section.locator('.inspection-recent-ledger .sheet-row').last();
       const [productType, quantityType, clockType] = await Promise.all([
-        font(latest.locator('.product-name-inline')),font(latest.locator('.sheet-qty b')),font(latest.locator('.sheet-time time')),
+        font(latest.locator('.product-name-inline')),font(latest.locator('.sheet-qty b')),font(section.locator('.inspection-sequence-entry:has([aria-current=true]) time')),
       ]);
       expect(quantityType.family).toBe(productType.family);
       expect(clockType.family).toBe(productType.family);

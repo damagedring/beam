@@ -18,7 +18,7 @@ test('Returns scan rail aligns with recent rows, reviews by event on phone and d
  const heading=page.locator('#lastScanned .last-scanned-label'), counts=page.locator('#returnResultsUnits');
  await expect(counts).toHaveText('7 / 145 EA');
  await expect(numbers).toHaveText(['12','13','14','15','16']);
- await expect(list.locator('thead th')).toHaveCount(4);
+ await expect(list.locator('thead th')).toHaveCount(3);
  await expect(list.locator('thead th').first()).toHaveText('제품명');
  await expect(list.locator('.inspection-scan-ordinal')).toHaveCount(0);
  await expect(rail).toBeVisible();
@@ -29,7 +29,11 @@ test('Returns scan rail aligns with recent rows, reviews by event on phone and d
   await page.setViewportSize({width,height:844});
   await expect(page.locator('#scanActivityTitle')).toBeHidden();
   await expect(page.getByRole('region',{name:'최근 입력 5건',exact:true})).toBeVisible();
-  await expect(rail.locator(':scope > :not(button)')).toHaveCount(0);
+  await expect(rail.locator('.inspection-sequence-time time')).toHaveCount(5);
+  await expect(list.locator('td.sheet-time')).toHaveCount(0);
+  const time=rail.locator('.inspection-sequence-entry:has([aria-current=true]) time');
+  expect((await time.boundingBox()).x).toBeLessThan((await current.boundingBox()).x);
+  await expect(time).toHaveAttribute('datetime',/^\d{4}-\d{2}-\d{2}/);
   await expect(page.locator('#activityMinimize')).toBeVisible();
   await expect(current).toHaveText('16');
   await expect(current).toBeVisible();

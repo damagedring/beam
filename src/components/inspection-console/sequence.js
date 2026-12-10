@@ -33,7 +33,14 @@ function renderWindow(container,{advance=false,focus=false}={}){
  const table=ledger.closest('table')||ledger.querySelector('table.inspection-recent-table');
  const rows=[...table.querySelectorAll('[data-sequence-row]')];
  const browser=ledger.ownerDocument.defaultView;
- const buttons=rows.map((row,i)=>{
+ // Recent renderers supply the same timestamp element used by full history.
+ // Only this compact composition moves it into the navigation rail.
+ table.querySelector('thead .compact-col-3,thead [data-sequence-time-heading]')?.remove();
+ if(table.querySelector('colgroup')?.children.length===4)table.querySelector('colgroup').children[2].remove();
+ for(const cell of table.querySelectorAll('tbody .sheet-empty, .case-pending td:last-child')){
+  if(cell.colSpan>1)cell.colSpan--;
+ }
+ const railRows=rows.map((row,i)=>{
   const number=first+i,current=number===selected;
   const button=ledger.ownerDocument.createElement('button');
   const verdict=entries[number-(total-records.length+1)];
@@ -50,7 +57,19 @@ function renderWindow(container,{advance=false,focus=false}={}){
   row.toggleAttribute('data-scan-selected',current);
   row.id=container.id+'-entry-'+number;
   button.setAttribute('aria-controls',row.id);
-  return button;
+  const lane=ledger.ownerDocument.createElement('div');
+  lane.className='inspection-sequence-entry';
+  const stamp=ledger.ownerDocument.createElement('span');
+  stamp.className='inspection-sequence-time';
+  stamp.id=row.id+'-time';
+  const timeCell=row.querySelector('.sheet-time');
+  if(timeCell){
+   stamp.append(...timeCell.childNodes);
+   timeCell.remove();
+  }
+  if(stamp.textContent.trim())button.setAttribute('aria-describedby',stamp.id);
+  lane.append(stamp,button);
+  return lane;
  });
  const wrap=table.parentElement;
  wrap.classList.add('inspection-sequence-layout');
@@ -58,7 +77,7 @@ function renderWindow(container,{advance=false,focus=false}={}){
  container.className='inspection-sequence-rail';
  container.setAttribute('role','group');
  container.setAttribute('aria-label',english?'Scan sequence':'스캔 순서');
- container.replaceChildren(...buttons);
+ container.replaceChildren(...railRows);
  container.hidden=!rows.length;
  layout.observer?.disconnect();
  if(layout.frame)browser.cancelAnimationFrame(layout.frame);
@@ -66,14 +85,14 @@ function renderWindow(container,{advance=false,focus=false}={}){
   if(!rows.length||!wrap.getClientRects().length)return;
   const origin=wrap.getBoundingClientRect().top+wrap.clientTop-wrap.scrollTop;
   const center=node=>{const box=node.getBoundingClientRect();return box.top+box.height/2-origin;};
-  buttons.forEach((button,i)=>{button.style.top=center(rows[i])+'px';});
+  railRows.forEach((lane,i)=>{lane.style.top=center(rows[i])+'px';});
  }
  layout.observer=new browser.ResizeObserver(align);
  layout.observer.observe(table);layout.observer.observe(wrap);
  rows.forEach(row=>layout.observer.observe(row));
  layout.frame=browser.requestAnimationFrame(()=>{
   layout.frame=0;align();
-  if(restoreFocus)buttons.find(button=>button.tabIndex===0)?.focus({preventScroll:true});
+  if(restoreFocus)container.querySelector('[aria-current=true]')?.focus({preventScroll:true});
   if(advance&&browser.matchMedia('(prefers-reduced-motion: no-preference)').matches){
    const motion=[{transform:'translateY(5px)',opacity:.84},{transform:'translateY(0)',opacity:1}];
    wrap.animate(motion,{duration:140,easing:'ease-out'});

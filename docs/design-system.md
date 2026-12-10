@@ -59,10 +59,10 @@ Recent Input has no number column. A separate vertical scan rail aligns its numb
 The five visible entries run oldest to newest, with the latest at the bottom.
 Number and product move together; active text is stronger without a row-edge
 state stripe. Exception signals still fill the row. Tap a number or use Up/Down
-when the rail is focused to review the last 15 entries in the scope. The readout
+when the rail is focused to review the last 15 entries in the scope. The timestamp occupies the unframed lane immediately before each aligned scan ordinal; the recent list leaves column titles to assistive technology. The readout
 shows the selected ordinal and event; when reviewing an older scan it shows that
 event’s own quantity. End or a new scan returns to the latest. The existing
 header retains icon-only disclosure controls and accessible names; the redundant visible title and rail caption are omitted. Results coverage still excludes surplus
 and unverified units, and a blind count has no denominator. Recent Input uses the product UI face for tabular quantities and clock readings; units and dates are secondary.
 
-ASN and outbound carton capsules own the single live Results receipt, including the product comparison, filters and workflow actions. Hover only previews it; clicking, tapping or pressing Enter opens the interactive receipt. Both use the same optional backdrop. Inventory and blind keep their existing ledger and footer.
+ASN and outbound carton capsules own the single live Results receipt, including the product comparison, filters and workflow actions. Hover only previews it; clicking, tapping or pressing Enter opens the interactive receipt. Both use the same optional backdrop. The capsule popup owns the only surface; Results supplies the disclosure, comparison and footer without its standalone paper frame. Inventory and blind keep their existing ledger and footer.

@@ -425,7 +425,7 @@
  }
 }
 
-/* A capsule hosts the same live receipt without making a second copy of the ledger. */
+/* The capsule popup owns the surface; its live Results panel supplies content only. */
 @media screen{
  .inspection-results-tabs:has(+ [data-results-in-scope]){display:none}
  html[data-theme] .inspection-results-workspace .inspection-ledger-deck[data-results-in-scope]{
@@ -445,11 +445,22 @@
  :is(#orderInfoPopover,#outboundScopePopover).scope-receipt-popover[hidden]{display:none}
  .scope-receipt-popover>:not(.scope-receipt-slot){flex:none}
  .scope-receipt-popover .inspection-results-card{
-  --results-glass:var(--beam-paper);background:var(--results-glass);
-  border:1px solid var(--results-rule);box-shadow:none;
+  --results-inset:0px;--inspection-heading-inset:0px;
+  background:none;border:0;border-radius:0;box-shadow:none;
+ }
+ html[data-theme] :is(#beamTerminal,#cartonInspection) .scope-receipt-slot .inspection-results-body>summary{
+  padding-inline-start:0;background:none;border-radius:0;
+ }
+ html[data-theme] .scope-receipt-slot .inspection-results-actions{padding-inline:0}
+ html[data-theme] :is(#beamTerminal,#cartonInspection) .scope-receipt-slot .inspection-results-card .inspection-results-scroll{
+  margin-inline:0;
  }
  .scope-receipt-popover .inspection-results-body{
   display:flex;flex-direction:column;min-block-size:0;overflow:hidden;
+ }
+ /* Only the popup paints a surface; the table's sticky header remains readable. */
+ .scope-receipt-popover .inspection-results-card :is(.inspection-results-body,.inspection-results-scroll,.inspection-results-actions){
+  background:transparent!important;border-radius:0;
  }
  .scope-receipt-popover .inspection-results-body:not([open])>:not(summary){display:none}
  .scope-receipt-popover .inspection-results-body>summary{flex:none;min-block-size:44px}
