@@ -225,7 +225,7 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 
 ### Return ASN search receipt status
 
-Returns search barcodes use the existing receipt paper as their background. B2C search receipts show a blurred, non-encoded placeholder until the matching intake completion is confirmed locally. Missing, expired, or unreadable evidence never reveals the Code 128. Opening or stepping through a folder by keys, wheel, or swipe rechecks the new paper face without flashing a white unconfirmed receipt. B2B search and the explicit inspection barcode dialog remain available as before.
+Returns search barcodes use the existing receipt paper as their background. B2C search receipts show a frosted, blurred red pattern without encoded barcode data until the matching intake completion is confirmed locally. Missing, expired, or unreadable evidence never reveals the Code 128. Opening or stepping through a folder by keys, wheel, or swipe rechecks the new paper face without flashing a white unconfirmed receipt. B2B search and the explicit inspection barcode dialog remain available as before.
 
 **UX-50a.** Return ASN search excludes ASNs only when every line in the loaded Return ASN reference has an explicit warehouse receipt-posted status. Blank, partial, and unrecognized statuses remain in results. The “Include received” checkbox reveals them without changing inspection or recovery records. Changing the Returns channel restores the default. A shipment that only matches hidden ASNs explains how to include them.
 

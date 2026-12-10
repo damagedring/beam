@@ -234,7 +234,10 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await expect(codeLabel).toHaveText('스캔 불가');
   await expect(barcode.locator('svg')).toHaveCount(0);
   await expect(placeholder).toBeVisible();
-  await expect(placeholder).toHaveCSS('filter', 'blur(5px)');
+  await expect(placeholder).toHaveCSS('filter', 'blur(3.8px)');
+  await expect(placeholder).toHaveCSS('background-image', /^repeating-linear-gradient/);
+  expect((await barcode.boundingBox()).height).toBeGreaterThanOrEqual(54);
+  await expect(barcode).toHaveCSS('background-image', /^linear-gradient/);
   for (const direction of ['ArrowDown', 'ArrowUp']) {
     await receipt.press(direction);
     await expect(receipt).toHaveAttribute('data-long-peek', 'true');
@@ -242,7 +245,7 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
     await expect(intake).toHaveAttribute('data-intake-state', 'pending');
     await expect(barcode.locator('svg')).toHaveCount(0);
   }
-  await expect(barcode).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(barcode).toHaveCSS('background-image', /^linear-gradient/);
   await page.screenshot({ path: info.outputPath('intake-pending.png') });
   await page.locator('#theme').click();
   await expectPaper(pendingPaper);
@@ -263,6 +266,8 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await expect(stamp).toContainText('00:00:08');
   await expectPaper(defaultPaper);
   await expect(codeLabel).toHaveText('CODE 128');
+  await expect(barcode).toHaveCSS('background-image', 'none');
+  await expect(barcode).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(barcode.locator('svg g rect').first()).toBeVisible();
   await expect(barcode.locator('svg > rect')).toHaveCount(0);
   await expect(placeholder).toHaveCount(0);
