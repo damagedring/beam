@@ -178,8 +178,12 @@ function drawAsnProgress(){
  qty.textContent=readout.quantity;coverage.textContent=readout.percent;
  details.textContent=p.percent===null?(english?'Waiting for order data':'오더 기준 대기'):readout.details;
  bar.value=readout.fill;
- const completed=inspectionCompletion()?.outcome==='matched';
- paintInspectionCapsule($('orderTabs').querySelector('[aria-current=true]'),readout,p.phase,{grouped:true,completed});
+ const saved=savedReturnConfirmation(state,state.receipt);
+ const decision=!saved&&p.complete?completionState():null;
+ const matchReady=decision?.mode==='matched'&&!decision.blocked;
+ paintInspectionCapsule($('orderTabs').querySelector('[aria-current=true]'),readout,p.phase,{
+  grouped:true,completed:!!saved,matchReady,
+ });
  bar.setAttribute('aria-valuetext',[qty.textContent,coverage.textContent,details.textContent].filter(Boolean).join(' · '));
  $('asnBatchCount').textContent=tr('현재 묶음')+' '+p.batch.toLocaleString()+' · '+tr('미배정 입력')+' '+p.unassigned.toLocaleString();
 }

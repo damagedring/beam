@@ -17,6 +17,9 @@ for (const {width, dark} of [{width:1440,dark:false},{width:390,dark:true}]) {
     for(let i=0;i<3;i++)await enterScan(scan,'0012345678901');
     await expect(paper.locator('.sheet-progress-percent')).toHaveText('100%');
     await expect(paper).not.toHaveAttribute('data-inspection-complete','');
+    await expect(paper).toHaveAttribute('data-match-ready','');
+    await expect(scan).toBeEnabled();
+    await expect(paper.locator('[data-outcome=matched]')).toHaveCount(0);
     const pending=await surface(paper,mobile);
     await paper.screenshot({path:info.outputPath('awaiting-finish.png')});
     if(mobile)await page.getByRole('button',{name:'Results',exact:true}).click();
@@ -48,13 +51,15 @@ for (const {width, dark} of [{width:1440,dark:false},{width:390,dark:true}]) {
     await expect(paper.locator('[data-outcome=matched]')).toBeVisible();
     await expect(paper.locator('.sheet-progress-percent')).toHaveText('100%');
     await expect(paper).toHaveAttribute('data-inspection-complete','');
+    await expect(scan).toBeDisabled();
+    await expect(paper).not.toHaveAttribute('data-match-ready','');
     expect(await surface(paper,mobile)).not.toBe(pending);
     expect(await surface(paper,mobile)).toMatch(/linear-gradient.*100%/);
     await paper.screenshot({path:info.outputPath('saved-finish.png')});
   });
 }
 
-test('Returns physical count with a shortage keeps warning/progress paper', async ({beam:page}) => {
+test('Returns physical count with a shortage uses locked paper without a green match mark', async ({beam:page}) => {
   await returnsInspection(page,{singleOrder:true});
   await enterScan(page.locator('#barcode'),'0012345678901');
   const paper=page.locator('.return-scope-progress'),before=await surface(paper,false);
@@ -62,8 +67,22 @@ test('Returns physical count with a shortage keeps warning/progress paper', asyn
   await page.locator('#confirmDifferenceAccept').click();
   await expect(page.locator('#confirmInspection')).toBeHidden();
   await expect(paper.locator('[data-outcome=difference]')).toBeVisible();
+  await expect(paper).toHaveAttribute('data-inspection-complete','');
+  await expect(paper.locator('[data-outcome=matched]')).toHaveCount(0);
+  await expect(paper).not.toHaveAttribute('data-match-ready','');
+  expect(await surface(paper,false)).not.toBe(before);
+});
+
+test('Full Returns coverage plus an extra unit is not a clean match', async ({beam:page}) => {
+  await returnsInspection(page,{singleOrder:true});
+  const scan=page.locator('#barcode'),paper=page.locator('.return-scope-progress');
+  for(let i=0;i<3;i++)await enterScan(scan,'0012345678901');
+  await expect(paper).toHaveAttribute('data-match-ready','');
+  await enterScan(scan,'0012345678901');
+  await expect(page.locator('#asnProgressBar')).toHaveJSProperty('value',100);
+  await expect(paper).toHaveAttribute('data-phase','excess');
+  await expect(paper).not.toHaveAttribute('data-match-ready','');
   await expect(paper).not.toHaveAttribute('data-inspection-complete','');
-  expect(await surface(paper,false)).toBe(before);
 });
 
 for (const kind of ['Outbound','Inventory']) {

@@ -122,13 +122,14 @@ export function coverageReadout(p,english,{unverified=0,locked=false,waiting,inl
 export const inspectionCapsuleOverageMark='<span class="sheet-progress-warning" aria-hidden="true" hidden><svg viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-warning"/></svg></span>';
 
 // The workflow owns the counts. The capsule only paints the existing scope.
-export function paintInspectionCapsule(capsule, {fill, percent}, phase, {grouped=false,completed=false}={}) {
+export function paintInspectionCapsule(capsule, {fill, percent}, phase, {grouped=false,completed=false,matchReady=false}={}) {
  if(!capsule)return;
  const coverage=String(Math.max(0,Math.min(100,fill)))+'%';
  for(const surface of grouped?[capsule,capsule.parentElement]:[capsule]){
   surface.style.setProperty('--scope-fill',coverage);
   surface.dataset.phase=phase||'';
   surface.toggleAttribute('data-inspection-complete',completed);
+  surface.toggleAttribute('data-match-ready',matchReady&&!completed);
  }
  const label=capsule.querySelector('.sheet-progress-percent');
  if(label)label.textContent=percent==='—'?'':percent;
