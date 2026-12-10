@@ -97,7 +97,7 @@
      the search field. This ordering is also needed in Safari's compositor. */
   #beamSearch .beam-input>svg{z-index:1}
   @supports (backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px)){
-   body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.beam-home-word,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect,#beamWorkFolder),input[type=button],input[type=submit],#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]):not(:where(#fileMenuPanel *,#workFolderDialog *)){
+   body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.beam-home-word,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect,#beamWorkFolder),input[type=button],input[type=submit],#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]):not(:where(#fileMenuPanel *,#workFolderDialog *)){
     background:radial-gradient(ellipse 86% 115% at 30% -10%,var(--satin-polish),transparent 92%),var(--satin-state,var(--satin-body))!important;
     border-color:transparent!important;
     -webkit-backdrop-filter:var(--satin-control-filter,blur(10px) saturate(.45))!important;
@@ -144,7 +144,7 @@
     /* Drop only the satin material; the earlier opaque accessibility
        colours and keyboard focus treatments remain in the cascade. */
     html[data-theme] body :is(
-     button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.beam-home-word,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect,#beamWorkFolder),input[type=button],input[type=submit],
+     button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.beam-home-word,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect,#beamWorkFolder),input[type=button],input[type=submit],
      #beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery,dialog[open],#fileMenuPanel,#receiptList,#storeList,
      #discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty,
      #fileMenuPanel>button,dialog[open] :is(select,input:not([type]),input[type=text],input[type=search],input[type=number],textarea)

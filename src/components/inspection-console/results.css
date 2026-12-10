@@ -376,11 +376,23 @@
  }
 }
 
+  @media screen and (max-width:760px) and (forced-colors:none){
+   /* A compact Returns variance has one continuous surface, not a separate delta tile. */
+   #beamTerminal #results tr[data-results-delta=short]{--return-results-row-fill:var(--inspection-short-fill,var(--shortage-bg))}
+   #beamTerminal #results tr[data-results-delta=over]{--return-results-row-fill:var(--return-overage-bg)}
+   html[data-theme] #beamTerminal #results .comparison-ledger tbody tr[data-results-delta]:not([data-store-unregistered]){
+    --ledger-row-signal:transparent;background:var(--return-results-row-fill);border-radius:7px;
+   }
+   html[data-theme] #beamTerminal #results .comparison-ledger tbody tr[data-results-delta]:not([data-store-unregistered])>td:nth-child(5){
+    --result-cell-fill:transparent;
+   }
+  }
 @layer beam-console {
  @media screen and (forced-colors:none) {
   html[data-theme] .inspection-results-card .comparison-ledger tbody tr[data-results-delta]>td:nth-child(5){
    background:var(--result-cell-fill,transparent)!important
   }
+
  }
 }
 @media screen{

@@ -25,7 +25,7 @@
    --glass-scrim:#0000001d;
   }
   @supports (backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px)){
-   body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect),input[type=button],input[type=submit],#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]):not(:where(#fileMenuPanel *,#workFolderDialog *,#beamWorkFolder)){
+   body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect),input[type=button],input[type=submit],#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]):not(:where(#fileMenuPanel *,#workFolderDialog *,#beamWorkFolder)){
     background:var(--glass-rest,var(--glass-control))!important;
     color:var(--glass-ink)!important;
     border-color:transparent!important;
@@ -104,7 +104,7 @@
    --signature-edge:#c6bfb7!important;--signature:#bfb9b1!important;--term-focus:#c4bdb6!important;
   }
   /* No solid brand tint on any action. Receipts remain paper; quantities remain readouts. */
-  body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen),input[type=button],input[type=submit]):not([hidden]):not(:where(#fileMenuPanel *,#workFolderDialog *,#beamWorkFolder)){
+  body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen),input[type=button],input[type=submit]):not([hidden]):not(:where(#fileMenuPanel *,#workFolderDialog *,#beamWorkFolder)){
    background:var(--frost-surface-grain) var(--control-frost,var(--frost-control))!important;
    color:var(--frost-ink)!important;
    border-color:var(--frost-control-edge)!important;
@@ -112,21 +112,21 @@
    backdrop-filter:blur(16px) saturate(.73)!important;
    box-shadow:inset 0 1px 0 var(--frost-hilite),inset 0 0 0 1px var(--frost-control-edge),0 2px 8px var(--frost-depth)!important;
   }
-  body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen),input[type=button],input[type=submit]):not(:disabled):hover{
+  body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen),input[type=button],input[type=submit]):not(:disabled):hover{
    --control-frost:var(--frost-hover);
   }
   body button:is(.primary,#beamStart,#beamConnect,#confirmInspection,#confirmDifferenceAccept,#print,#openWorkbook):not(:disabled){
    --control-frost:var(--frost-primary);font-weight:720;
   }
-  body button:is([aria-pressed=true],[aria-checked=true],[aria-current=true],.active,.selected):not(.beam-receipt,.metric,#workSidebarToggle,#beamHomeBack,.inspection-sheet-tab):not(:disabled){
+  body button:is([aria-pressed=true],[aria-checked=true],[aria-current=true],.active,.selected):not(.beam-receipt,.metric,#workSidebarToggle,#beamHomeBack,.inspection-sheet-tab,.intake-calendar-day):not(:disabled){
    --control-frost:var(--frost-selected);
    box-shadow:inset 0 1px 4px var(--frost-depth),inset 0 0 0 1px var(--frost-control-edge)!important;
   }
   body button:is(.order-switch-tab,.receipt-option,.store-option):is([aria-selected=true],[aria-current=true],[aria-current=page]){
    --control-frost:var(--frost-selected);
   }
-  body button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen):not(:disabled):active{--control-frost:var(--frost-selected)}
-  body button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen):disabled{opacity:var(--disabled-control-opacity,.53)!important}
+  body button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen):not(:disabled):active{--control-frost:var(--frost-selected)}
+  body button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen):disabled{opacity:var(--disabled-control-opacity,.53)!important}
   body :is(#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery){
    background:var(--frost-surface-grain) var(--frost-control)!important;
    backdrop-filter:blur(20px) saturate(.8)!important;

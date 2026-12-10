@@ -15,12 +15,28 @@
  .return-add-actions strong{font-size:1rem}
  .return-add-actions small{font-size:.875rem;font-weight:400}
 
- /* Intake starts with only the next action; once a label is accepted, the item scope leads. */
- .return-intake-intro{margin-block:8px 16px}
- #returnIntakeTitle{font:780 clamp(24px,3vw,38px)/1.14 var(--font-ui);letter-spacing:var(--inspection-display-tracking)}
- #returnIntakeStep{margin-block:4px 0;font:650 clamp(15px,2vw,18px)/1.35 var(--font-ui);color:var(--beam-muted)}
- #returnIntake[data-intake-active] .return-intake-intro{
-  position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);margin:0;
+ /* Only the waybill/history phase shows date navigation. */
+ .return-intake-calendar:not([hidden]){display:grid;gap:8px;padding:5px 10px 12px;margin-block:3px 13px}
+ .intake-calendar-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-inline:10px 6px}
+ .intake-calendar-head h2{font:750 17px/1.25 var(--font-ui);letter-spacing:var(--inspection-display-tracking);margin:0}
+ #returnIntakeToday{min-block-size:var(--touch-target-size);min-inline-size:var(--touch-target-size);padding-inline:13px;font:650 .8125rem/1 var(--font-ui)}
+ .intake-calendar-days{
+  position:relative;display:flex;gap:4px;min-inline-size:0;overflow-x:auto;overscroll-behavior-inline:contain;
+  padding:3px 2px;scroll-snap-type:x proximity;scrollbar-width:none;
+ }
+ .intake-calendar-days::-webkit-scrollbar{display:none}
+ #returnIntake .intake-calendar-days>button{
+  flex:0 0 max(var(--touch-target-size),calc((100% - 24px)/7));display:grid;
+  grid-template-rows:auto auto 5px;place-content:center;justify-items:center;gap:3px;
+  min-inline-size:0;min-block-size:64px;padding:2px 0;scroll-snap-align:center;
+  font:640 .8125rem/1 var(--font-ui);border-radius:var(--beam-radius-pill);
+ }
+ .intake-calendar-days>button span{opacity:.76}
+ .intake-calendar-days>button strong{font-size:1.375rem;font-weight:760;font-variant-numeric:tabular-nums}
+ #returnIntake .intake-calendar-days>button::after{content:"";width:4px;height:4px;border-radius:50%;visibility:hidden}
+ #returnIntake .intake-calendar-days>button.has-intake::after{visibility:visible;background:currentColor}
+ @media(min-width:761px){
+  .return-intake-calendar:not([hidden]){max-inline-size:480px}
  }
  #beamSearch #beamFindFold[data-intake=true]{display:none}
 
@@ -110,7 +126,25 @@
  #returnIntakeMore:not([hidden]){margin:8px var(--inspection-row-inset);min-block-size:var(--touch-target-size)}
 
  .return-intake-history-search{display:grid;gap:6px;padding:10px var(--inspection-row-inset)}
- #returnIntakeFilter{max-inline-size:100%;min-height:var(--touch-target-size);font-size:1rem}
+ #returnIntakeFilter{max-inline-size:100%;min-height:var(--touch-target-size);font-size:1rem;padding-inline:16px;border-radius:var(--beam-radius-pill)}
+ .return-intake-history-meta{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px calc(var(--inspection-row-inset) + 9px) 2px var(--inspection-row-inset);
+  border-block-start:1px solid var(--results-rule);color:var(--results-muted);font:650 .8125rem/1.35 var(--font-ui);
+ }
+ #returnIntakeLog>details>summary{
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;
+  padding:9px 18px 10px 2px;list-style:none;min-height:var(--touch-target-size);
+ }
+ #returnIntakeLog>details>summary::-webkit-details-marker{display:none}
+ .intake-record-person,.intake-record-count{display:grid;gap:5px;min-inline-size:0}
+ .intake-record-tags{display:flex;gap:4px;flex-wrap:wrap;min-inline-size:0}
+ .intake-record-tags .inspection-product-code{font-size:.8125rem}
+ .intake-record-person strong{font:735 1.0625rem/1.2 var(--font-ui);overflow-wrap:anywhere}
+ .intake-record-count{text-align:end;font:720 .9375rem/1.1 var(--font-terminal);font-variant-numeric:tabular-nums}
+ .intake-record-count time{color:var(--results-muted);font-size:.8125rem}
+ #returnIntakeHistory>summary:focus-visible,#returnIntakeLog>details>summary:focus-visible{outline:2px solid var(--beam-focus,Highlight);outline-offset:-2px}
+ #returnIntakeLog>details>summary::after{position:absolute;inset-inline-end:2px;inset-block-start:50%;translate:0 -50%;color:var(--results-muted)}
+ #returnIntakeLog>details:last-child{border-block-end:0}
  #returnIntakeReference{color:var(--results-muted);font:530 var(--inspection-decision-size)/1.35 var(--font-ui)}
  #returnIntakeLog{padding-inline:var(--inspection-row-inset)}
  #returnIntakeLog>details{border-block-end:1px solid var(--results-rule)}
@@ -150,4 +184,19 @@
 @media screen and (forced-colors:none) {
  html[data-theme] #returnIntakeFields input{background:var(--scan-well);color:var(--scan-text)}
  html[data-theme] #returnIntakeFields input::placeholder{color:var(--scan-hint)}
+}
+
+@media screen and (forced-colors:none) {
+ html[data-theme] #returnIntake #returnIntakeHistory>summary,
+ html[data-theme] #returnIntakeLog>details>summary{background:none}
+ #returnIntakeFilter{--surface-input:var(--results-control);--line:transparent}
+ html[data-theme] #returnIntake .intake-calendar-days>button{background:transparent;color:var(--beam-type)}
+ html[data-theme] #returnIntake .intake-calendar-days>button[aria-pressed="true"]{background:var(--beam-type);color:var(--beam-paper)}
+ #returnIntake .intake-calendar-days>button:focus-visible{outline:2px solid var(--beam-focus);outline-offset:-2px}
+ #returnIntake .intake-calendar-days>button::before{content:none}
+ #returnIntake .intake-calendar-days>button::after{position:static;inset:auto;box-shadow:none}
+ #returnIntake .intake-record-tags .intake-waybill-code{--inspection-code-fill:var(--results-ink);--inspection-code-ink:var(--beam-paper)}
+}
+@media screen and (forced-colors:active) {
+ #returnIntake .intake-calendar-days>button[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}
 }

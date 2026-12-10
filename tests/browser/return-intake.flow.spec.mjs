@@ -80,7 +80,7 @@ async function openIntake(page) {
   await page.locator('#physicalReturnsLaunch').click();
   await page.locator('#returnIntakeMode').click();
   await expect(page.locator('#returnIntakeScan')).toBeVisible();
-  await expect(page.locator('#returnIntakeHistory summary')).toContainText('Results');
+  await expect(page.locator('#returnIntakeHistory > summary')).toContainText('Results');
   await expect(page.locator('#beamQuery')).toBeHidden();
 }
 
@@ -124,7 +124,6 @@ test('normal B2C import records only expected product scans, resumes after reloa
   await enterScan(field, '0000003');
   await expect(state).toContainText('입고 기록 완료');
 
-  await page.locator('#returnIntakeHistory > summary').click();
   const history = page.locator('#returnIntakeLog');
   await expect(history.locator('details')).toHaveCount(2);
   await page.locator('#returnIntakeFilter').fill('RET-101');
@@ -242,7 +241,7 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await page.clock.setFixedTime(new Date('2026-04-20T15:00:08Z'));
   await enterScan(field, '0000001');
   await expect(page.locator('#beamNoticeStrip')).toContainText('입고 기록 완료 · 2 / 2 EA');
-  await expect(page.locator('#returnIntakeStep')).toHaveText('다음 반송장 스캔');
+  await expect(page.locator('#returnIntakeTarget')).toHaveText('반송장번호 스캔');
   await expect(field).toBeFocused();
   await page.locator('#beamWorkNav #beamBack').click();
   await expect(stamp).toHaveAttribute('datetime', '2026-04-20T15:00:08.000Z');
@@ -330,7 +329,7 @@ test('intake uses a compact party header, actual progress and a readable receipt
   const details = page.locator('#returnIntakeCustomer');
   const readout = page.locator('#returnIntakeLast');
   await expect(scope).toBeHidden();
-  await expect(page.locator('#returnIntakeStep')).toHaveText('반송장번호 스캔');
+  await expect(page.locator('#returnIntakeTarget')).toHaveText('반송장번호 스캔');
   await enterScan(field, long.waybill);
   await expect(scope.locator('#returnIntakeAsn')).toHaveAttribute('title', long.asn);
   await expect(scope.locator('#returnIntakePercent')).toHaveText('0%');
@@ -377,4 +376,69 @@ test('intake uses a compact party header, actual progress and a readable receipt
   await expect(field).toBeFocused();
   await enterScan(field, long.waybill);
   await expect(page.locator('#returnIntakeProgress')).toHaveText('1 / 2 EA');
+});
+
+test('mobile intake filters saved records by local day, shows receipt identity and keeps the scan entry', async ({ beam: page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const [profile, data] = workbook();
+  await attachReference(page, profile, data);
+  await openIntake(page);
+  const field = page.locator('#returnIntakeScan'), wheel = page.locator('#returnIntakeDays');
+  const log = page.locator('#returnIntakeLog'), count = page.locator('#returnIntakeCount');
+  const header = page.locator('#returnIntakeHistory > summary'), search = page.locator('#returnIntakeFilter');
+  // Same UTC date, different days at the warehouse (Asia/Seoul).
+  await page.clock.setFixedTime(new Date('2026-04-20T14:55:00Z'));
+  await enterScan(field, '001235');
+  await expect(wheel).toBeHidden();
+  await enterScan(field, '0000003');
+  await expect(page.locator('#returnIntakeNotice')).toContainText('입고 기록 완료');
+
+  await page.clock.setFixedTime(new Date('2026-04-20T15:05:00Z'));
+  await enterScan(field, '001234');
+  await expect(wheel).toBeHidden();
+  await enterScan(field, '0000001');
+  await expect(page.locator('#returnIntakeProgress')).toContainText('1 / 2 EA');
+  await enterScan(field, '0000001');
+  await expect(page.locator('#returnIntakeNotice')).toContainText('입고 기록 완료');
+  await expect(wheel.locator('[aria-current=date]')).toHaveAttribute('data-day', '2026-04-21');
+  await expect(count).toHaveText('1건');
+  const result = log.locator('details > summary');
+  await expect(result).toHaveCount(1);
+  await expect(result).toContainText('001234');
+  await expect(result).toContainText('RET-101');
+  await expect(result).toContainText('Intake Demo');
+  await expect(result).toContainText('2 / 2 EA');
+  await expect(result.locator('time')).toHaveText('00:05');
+  await expect(log).not.toContainText('4월 21일');
+  await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(search).toHaveCSS('border-top-left-radius', '999px');
+  await expect(wheel.locator('.has-intake')).toHaveCount(2);
+  await expect(field).toBeFocused();
+  await page.screenshot({path:info.outputPath('intake-calendar-mobile-light.png')});
+  await wheel.locator('[data-day="2026-04-20"]').click();
+  await expect(result).toHaveCount(1);
+  await expect(result).toContainText('001235');
+  await expect(result).toContainText('고객명 확인 불가');
+  await expect(result).not.toContainText('Intake Demo');
+  await expect(result.locator('time')).toHaveText('23:55');
+  await search.fill('RET-101');
+  await expect(count).toHaveText('0건');
+  await expect(log).toContainText('표시할 입고 기록이 없어요.');
+  await page.locator('#returnIntakeToday').click();
+  await expect(result).toContainText('RET-101');
+  const today = wheel.locator('[aria-current=date]');
+  await today.press('ArrowLeft');
+  await expect(wheel.locator('[aria-pressed=true]')).toHaveAttribute('data-day', '2026-04-20');
+  await expect(wheel.locator('[aria-pressed=true]')).toBeFocused();
+  await page.locator('#returnIntakeToday').click();
+  await expect(result).toContainText('RET-101');
+  await header.click();
+  await expect(search).toBeHidden();
+  await header.click();
+  await expect(search).toBeVisible();
+  await result.click();
+  await expect(log.locator('li')).toHaveCount(2);
+  await page.locator('#theme').click();
+  await page.screenshot({path:info.outputPath('intake-calendar-mobile-dark.png')});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
