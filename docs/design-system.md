@@ -13,7 +13,7 @@ Beam uses shared tokens for color, typography and controls. Workflow views choos
 | Receipt stock, expanded paper dialog and scrolling | `styles/receipt-paper.css`, `components/folder-reel/expanded-paper.css` |
 | Returns receipt and quantity views | `features/returns/folder-preview.css`, `receipts.css` and `quantities.css` |
 | Outbound cartons, detachable receipts and picking layout | `features/cartons/workspace.css` and `outbound-receipts.css` |
-| Product identity, labels and inspection documents | `components/product-identity/view.css`, `components/product-labels/view.css`, `components/print/inspection-report.css` |
+| Product identity, labels and inspection documents | `components/product-identity/view.css`, `components/product-identity/copy.js`, `components/product-labels/view.css`, `components/print/inspection-report.css` |
 
 Geist leads Latin display text, and bundled Pretendard supplies Hangul. Scan input uses Source Code Pro for Latin. The on-screen label sample shows the chosen content and quantity with the print reading stack. Physical labels and their fit probe share the display font and label document weights. The probe waits for fonts and verifies the full content at the selected stock size before opening print.
 

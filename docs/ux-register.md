@@ -247,3 +247,5 @@ right with aligned timestamps and ordinals. Up/Down reviews the same events in
 Last Scanned. The toolbar clears the drawer without hiding Location, theme or
 Settings. Closing or leaving inspection restores the original layout. Opening
 the drawer does not change counts, undo, correction or the separate full history.
+
+**Product identifier copy.** The existing product SKU and barcode badges copy the displayed identifier, without a label and without stripping leading zeroes. Pointer activation preserves an active scan input; copying does not modify the inspection. Feedback distinguishes success from unavailable clipboard access. [Browser coverage](../tests/browser/product-code-copy.flow.spec.mjs).

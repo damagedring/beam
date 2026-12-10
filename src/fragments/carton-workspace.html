@@ -73,7 +73,7 @@
   <div class="carton-last-item scan-folder" id="cartonLastItem" data-scan-empty>
    <p class="last-scanned-empty" data-ko="아직 스캔한 상품이 없어요." data-en="No items scanned yet.">아직 스캔한 상품이 없어요.</p>
    <div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span><span id="cartonLastBrand" class="scan-brand-badge" hidden></span></div><div class="scan-product-identity"><output id="cartonLast"></output></div>
-   <p id="cartonLastCode" class="carton-last-code"><span id="cartonLastSku" class="scan-folder-sku"></span><span id="cartonLastBarcode" class="scan-folder-barcode"></span></p>
+   <p id="cartonLastCode" class="carton-last-code"><span role="button" id="cartonLastSku" class="scan-folder-sku product-copy-code" data-copy-product-code="sku"></span><span role="button" id="cartonLastBarcode" class="scan-folder-barcode product-copy-code" data-copy-product-code="barcode"></span></p>
    <div id="cartonLastProgress" class="last-scanned-progress-group" hidden>
     <strong id="cartonLastQuantity"></strong><span id="cartonLastPercent"></span>
     <progress id="cartonLastMeter" max="100" value="0" aria-label="최근 스캔 상품 검수 진행률" data-ko-label="최근 스캔 상품 검수 진행률" data-en-label="Last scanned item progress"></progress>

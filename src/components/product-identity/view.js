@@ -8,8 +8,11 @@ export function productIdentityMarkup(name,brand,{fallback='—',identifiers}={}
  const title='<span class="product-name-inline">'+escape(item.name||fallback)+'</span>';
  if(!identifiers)return badge+title;
  const {sku,barcode,barcodeLabel='Barcode'}=identifiers;
- const code=(label,value)=>value ? '<span class="inspection-product-code" title="'+escape(label+': '+value)+'"><span class="beam-sr">'+escape(label)+': </span>'+escape(value)+'</span>' : '';
- const meta=badge+code('SKU',sku)+code(barcodeLabel,barcode);
+ const code=(label,value,kind)=>value
+  ? '<span role="button" tabindex="0" class="inspection-product-code product-copy-code" data-copy-product-code="'+kind+
+    '" data-copy-value="'+escape(value)+'" title="'+escape(label+': '+value)+'"><span class="beam-sr">'+escape(label)+': </span>'+escape(value)+'</span>'
+  : '';
+ const meta=badge+code('SKU',sku,'sku')+code(barcodeLabel,barcode,'barcode');
  return '<span class="inspection-product-identity">'+(meta?'<span class="inspection-product-meta">'+meta+'</span>':'')+title+'</span>';
 }
 
@@ -24,6 +27,12 @@ export function paintScanIdentity({name,badge,sku,barcode}, item, {barcodeLabel,
 export function paintScanCodes({sku,barcode},item,barcodeLabel='Barcode'){
  for(const [node,label,value] of [[sku,'SKU',item?.sku],[barcode,barcodeLabel,item?.barcode]]){
   node.textContent=value||'';
-  if(value)node.title=label+': '+value;else node.removeAttribute('title');
+  if(value){
+   node.title=label+': '+value;node.setAttribute('aria-label',node.title);
+   node.tabIndex=0;node.dataset.copyValue=value;
+  }else{
+   node.removeAttribute('title');node.removeAttribute('aria-label');node.removeAttribute('tabindex');
+   delete node.dataset.copyValue;
+  }
  }
 }

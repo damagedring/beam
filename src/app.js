@@ -1,3 +1,4 @@
+import { bindProductCodeCopy } from './components/product-identity/copy.js';
 import { isInnerBoxCommand } from './domain/scanner-input.js';
 import { attachMobileCamera } from './platform/camera-scan.js';
 import { checkedWorkJSONSize as checkWorkJSONSize } from './features/returns/work-size.js';
@@ -212,6 +213,12 @@ function audit(action,events=[],receipt='',note=''){
   action,receipt,events:Object.freeze(snapshot),note}));
 }
 const noticeStrips=createNoticeStrips(document,$('beamNoticeStrip'));
+bindProductCodeCopy(document, (button, kind, copied) => {
+ const isSku = kind === 'sku';
+ const ko = copied ? (isSku ? 'SKU를 복사했어요.' : '상품 바코드를 복사했어요.') : '복사하지 못했어요. 클립보드 권한을 확인해 주세요.';
+ const en = copied ? (isSku ? 'SKU copied.' : 'Product barcode copied.') : 'Could not copy. Check your clipboard permission.';
+ noticeStrips.show(language === 'en' ? en : ko, { origin:button, announce:true, key:'product-code-copy', tone:copied?'info':'warning' });
+});
 const actionable=/확인|필요|선택|오류|없|불가|경고|다시|verify|warning|cannot|not found|select|required|unavailable|try again/i;
 for(const [id,options] of Object.entries({
  feedback:{transient:true,scope:'inspection',tone:node=>/ · (?:초과|Excess)(?:[ ·]|$)/i.test(node.textContent)?'overage':inspectionNoticeTone(node),accept:text=>!text.includes('개 등록')||/ASN 변경/.test(text)},

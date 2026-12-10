@@ -1,7 +1,7 @@
 /* Shape tokens: action pills, circular icon controls, unchanged receipt paper. */
 @layer beam-control-geometry{
  @media screen{
-  button:not(.beam-receipt,.inspection-sheet-tab,#fileMenuPanel>button), [role="button"]:not(.beam-receipt,.inspection-sheet-tab),
+  button:not(.beam-receipt,.inspection-sheet-tab,#fileMenuPanel>button), [role="button"]:not(.product-copy-code,.beam-receipt,.inspection-sheet-tab),
   input:is([type="button"],[type="submit"],[type="reset"]){
    border-radius:9999px!important;
    background-clip:padding-box;

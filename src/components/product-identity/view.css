@@ -48,3 +48,9 @@
  }
  .scan-folder:not(:has(.scan-brand-badge:not([hidden]))) :is(.last-scanned-codes,.carton-last-code){grid-column:1/-1!important}
 }
+
+@media screen{
+ .product-copy-code:not(:empty){cursor:copy}
+ .product-copy-code:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+ .product-copy-code:hover{text-decoration:underline;text-underline-offset:2px}
+}
