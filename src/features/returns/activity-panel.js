@@ -1,17 +1,27 @@
 import { productIdentityMarkup } from '../../components/product-identity/view.js';
 import { activityCellState, activityMarkup } from './activity-view.js';
-import { bindScanSequenceToggle, renderScanSequence, scanSequenceSize } from '../../components/inspection-console/sequence.js';
+import { bindScanSequence, renderScanSequence, scanSequenceSize } from '../../components/inspection-console/sequence.js';
 
 export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,beamIcon,units,
  scanActivityRows,sheetEvents,latestSheetEvent,undoSheetEvent,receiptDisplay,comparison,openUtilityDialog,onSequencePreview}) {
  const pageSize=200;
+ const resetRail=element('reset').parentElement;
+ const workNav=element('beamWorkNav');
+ const depth=element('beamBack').querySelector('span[lang=en]');
+ const anchorReset=()=>{
+  if(depth.getClientRects().length)resetRail.style.setProperty('--return-reset-anchor',depth.getBoundingClientRect().left+'px');
+ };
+ const resize=new workNav.ownerDocument.defaultView.ResizeObserver(anchorReset);
+ resize.observe(workNav);
+ resize.observe(depth);
+
  const historyScope=element('historyScope');
  const historyDialog=element('activityDialog');
  const expand=element('activityExpand');
  const minimize=element('activityMinimize');
  const unassigned=element('unassignedActivity');
  const viewport=element('activityHistoryViewport');
- bindScanSequenceToggle(element('returnScanSequence'),minimize);
+ bindScanSequence(element('returnScanSequence'),element('scanActivity'));
  let historyPage=0,minimized=false;
 
  const label=(ko,en)=>getLanguage()==='en'?en:ko;
@@ -31,15 +41,13 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
   syncVisibility();
   const entries=scanActivityRows(rows,false,scanSequenceSize), language=getLanguage();
   const total=sheetEvents().length;
-  const recent=entries.slice(-5).map((entry,i,list)=>({...entry,ordinal:total-list.length+i+1}));
-  element('scanActivity').innerHTML=markup(recent,true);
   const verdicts=entries.map(entry=>{
    const {kind}=activityCellState(entry,true,language,tr);
    return kind==='hold'||kind==='waiting'?'held':kind==='progress'||kind==='complete'?'accepted':kind;
   });
   const {receipt,currentBatch}=getState();
   renderScanSequence(element('returnScanSequence'),verdicts,total,language==='en',{
-   records:entries,scope:JSON.stringify([currentBatch,receipt]),onPreview:()=>onSequencePreview(rows)
+   records:entries,drawRows:recent=>{element('scanActivity').innerHTML=markup(recent.map(({entry,ordinal})=>({...entry,ordinal})),true);},scope:JSON.stringify([currentBatch,receipt]),onPreview:()=>onSequencePreview(rows)
   });
   element('scanActivityTitle').textContent=label('최근 입력 5건','Recent 5');
   const pending=sheetEvents(false,'pending'),count=pending.reduce((sum,event)=>sum+units(event),0);

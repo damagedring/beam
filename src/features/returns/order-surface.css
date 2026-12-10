@@ -3,7 +3,8 @@
  html[data-theme] #sheetWorkspace #inspectionOrderSurface{
   --order-inset:clamp(12px,2.2vw,27px);
   position:relative;isolation:isolate;min-width:0;
-  margin-inline:clamp(8px,1.8vw,24px);color:var(--beam-type);box-shadow:none;
+  margin-inline:clamp(8px,1.8vw,24px);color:var(--beam-type);
+  background:none!important;border-color:transparent;border-radius:0;box-shadow:none;
  }
  /* The cards, not the sheet wrapper or the reset strip, own the visible surfaces. */
  @media (forced-colors:none){

@@ -19,7 +19,7 @@ async function load(page, quantity) {
   await page.locator('#cartonImportApply').click();
 }
 const input = page => page.locator('#cartonScan');
-const sequence = page => page.locator('#cartonScanSequence [data-verdict]');
+const sequence = page => page.locator('#cartonHistory .inspection-scan-ordinal');
 const feedback = page => page.locator('#cartonFeedback');
 
 async function checkpointEvents(page) {

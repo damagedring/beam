@@ -1,5 +1,5 @@
 import { inspectionResultsUnits } from '../../components/inspection-progress/view.js';
-import { bindScanSequenceToggle, paintSequenceHeading, renderScanSequence, scanSequencePreview, scanSequenceSize } from '../../components/inspection-console/sequence.js';
+import { bindScanSequence, paintSequenceHeading, renderScanSequence, scanSequencePreview, scanSequenceOrdinal, scanSequenceSize } from '../../components/inspection-console/sequence.js';
 import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { paintScanIdentity } from '../../components/product-identity/view.js';
 import { attachMobileCamera } from '../../platform/camera-scan.js';
@@ -16,7 +16,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
   if (!dialog || !launch) return { update: () => {}, readiness: () => ({ mayReload: true }) };
   const screen = $('physicalActive');
-  bindScanSequenceToggle($('physicalScanSequence'),$('physicalRecentPanel'));
+  bindScanSequence($('physicalScanSequence'),$('physicalRecent'));
   let scope = workspaceId, records = createPhysicalCountStore(scope);
   const input = $('physicalScan'), grade = $('physicalGrade'), choice = $('physicalImportChoice');
   let active = null, busy = false, draining = false, composingStore = false;
@@ -251,7 +251,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     };
     function paintReadout(preview){
       const last=preview?.entry??events.at(-1);
-      paintSequenceHeading($('physicalLast'),preview,l('ko','en')==='en');
+      paintSequenceHeading($('physicalLast'),preview,l('ko','en')==='en',scanSequenceOrdinal(rail));
       $('physicalLast').toggleAttribute('data-scan-empty',!last);
       $('physicalLastQuantity').parentElement.hidden=!last;
       renderLastLocation(last);
@@ -268,9 +268,8 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     }
     const sequence=events.slice(-scanSequenceSize);
     renderScanSequence(rail,sequence.map(e=>!e.sku?'unknown':e.grade?'accepted':'review'),eventCount,l('ko','en')==='en',
-     {records:sequence,scope:JSON.stringify([active.key,selectedGrade]),onPreview:paintReadout});
+     {records:sequence,scope:JSON.stringify([active.key,selectedGrade]),onPreview:paintReadout,drawRows:recent=>$("physicalRecent").replaceChildren(...recent.map(({entry,ordinal})=>physicalRecentRow(entry,{document,item:itemFor(entry),l,ordinal})))});
     paintReadout(scanSequencePreview(rail));
-    $('physicalRecent').replaceChildren(...events.slice(-5).map((e,i,list)=>physicalRecentRow(e,{document,item:itemFor(e),l,ordinal:eventCount-list.length+i+1})));
     $('physicalResultsUnits').textContent=inspectionResultsUnits(total);
     $('physicalTotal').textContent = l('실물 ', 'Counted ') + total.toLocaleString() + l('개', ' units');
     const reviewStatus = $('physicalReviewStatus');

@@ -154,7 +154,7 @@ test('Location badges and SKU pack counter stay correct when products are scanne
   await expect(page.locator('#cartonLastQuantity')).toHaveText('11 / 73 EA');
   await expect(pack).toHaveText('1박스 분량 + 낱개 1/10');
   await expect(badge('Short')).toHaveText('62');
-  await expect(page.locator('#cartonScanSequence [data-verdict]').last()).toHaveText(/53/);
+  await expect(page.locator('#cartonHistory .inspection-scan-ordinal').last()).toHaveText(/53/);
   await page.screenshot({ path: info.outputPath('location-pack-counter.png') });
 
   await enterScan(scan, b.barcode);

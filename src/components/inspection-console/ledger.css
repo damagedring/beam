@@ -123,35 +123,6 @@
    }
   }
  }
-@media screen {
- .inspection-scan-sequence{
-  display:grid;grid-template-columns:repeat(15,minmax(0,1fr));
-  margin-block-start:10px;border-radius:9px;overflow:hidden;
-  background:var(--inspection-sequence-surface,var(--beam-type));
-  color:var(--inspection-sequence-ink,var(--beam-paper));
- }
- .inspection-scan-sequence>span{
-  min-inline-size:0;inline-size:100%;min-block-size:20px;aspect-ratio:1;
-  display:grid;align-content:center;place-items:center;line-height:1.05;
-  font:650 clamp(11px,1.15vw,14px)/1.08 var(--font-ui);font-variant-numeric:tabular-nums;
- }
- .inspection-scan-sequence>span>b{font:inherit}
- .inspection-scan-sequence>[aria-hidden]{opacity:.55}
- .inspection-scan-sequence>[data-latest]{background:var(--inspection-sequence-latest,color-mix(in srgb,currentColor 15%,transparent))}
- .inspection-scan-sequence>[data-verdict=unknown]{background:var(--inspection-unknown-fill,var(--return-variance-bg));color:var(--inspection-unknown-ink,var(--return-variance-ink))}
- .inspection-scan-sequence>[data-verdict=excess]{background:var(--return-overage-bg,var(--excess-bg));color:var(--return-overage-ink,var(--excess-ink))}
- .inspection-scan-sequence>[data-verdict=held],
- .inspection-scan-sequence>[data-verdict=review]{background:var(--warning-bg);color:var(--warning-ink)}
- .inspection-recent-ledger :is(.sheet-scan-number,.compact-col-0){font-variant-numeric:tabular-nums}
- .inspection-recent-ledger .sheet-scan-number{text-align:center}
- html[data-theme] .inspection-console :is(#scanActivitySection,#cartonHistory) table:has(.sheet-scan-number) .compact-col-0,
- #physicalRecentLedger:has(.sheet-scan-number) col:first-child{width:9%}
- @media(forced-colors:active){
-  .inspection-scan-sequence{border:1px solid CanvasText}
-  .inspection-scan-sequence>[data-latest]{outline:1px solid Highlight;outline-offset:-1px}
- }
-}
-
 @media screen{
  .inspection-recent-title{display:none}
  @media(min-width:1201px) and (min-height:801px){
@@ -165,28 +136,64 @@
 @media screen{
  .inspection-recent-panel{min-inline-size:0}
  .inspection-recent-panel>#cartonHistoryPanel{border:0;border-radius:0;background:transparent}
- .inspection-sequence-disclosure{position:relative}
- .inspection-sequence-disclosure .inspection-sequence-toggle{
-  --satin-control-filter:none;--satin-control-shadow:none;
-  position:absolute;inset:0;inline-size:100%;block-size:100%;padding:0;
-  border:0;border-radius:9px;background:transparent;box-shadow:none;cursor:pointer;
- }
- .inspection-sequence-toggle:is(:hover,:active){background:none;box-shadow:none}
- .inspection-sequence-toggle:focus-visible{outline:2px solid var(--beam-focus,Highlight);outline-offset:2px}
 }
 
-@media screen{
- .inspection-scan-sequence>[data-preview]{
-  outline:2px solid currentColor;outline-offset:-3px;border-radius:5px
- }
-}
-
-/* Only the hit target overlays the sequence; it adds no glass material. */
-@layer beam-console {
- @media screen {
-  html[data-theme] .inspection-console .inspection-sequence-toggle:not([hidden]){
-   background:none!important;backdrop-filter:none!important;box-shadow:none!important
+@layer beam-console{
+ @media screen{
+  html[data-theme] .inspection-console button.inspection-scan-ordinal:not([hidden]){
+   background:none!important;box-shadow:none!important;border:0;
   }
-  .inspection-sequence-toggle::before,.inspection-sequence-toggle::after{display:none}
+ }
+}
+
+/* The leading table track is the scan rail; it shares every row's actual height. */
+@media screen{
+ html[data-theme] .inspection-console .inspection-workbench:has(.inspection-recent-ledger){
+  --inspection-deck-backdrop:none;
+ }
+ html[data-theme] .inspection-console .inspection-workbench>
+ :is(#scanActivitySection,.inspection-recent-panel):has(.inspection-recent-ledger),
+ html[data-theme] .inspection-console .inspection-workbench :is(#scanActivityViewport,#cartonHistory,#physicalRecentViewport){
+  background:none;border-radius:0;box-shadow:none;backdrop-filter:none;
+ }
+ html[data-theme] .inspection-console .inspection-workbench #scanActivitySection .scan-activity-head{
+  background:none!important;box-shadow:none;
+ }
+ html[data-theme] .inspection-console .inspection-workbench .inspection-recent-ledger .sheet-row:not(:has([data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])))>td{
+  background-color:transparent;
+ }
+ html[data-theme] .inspection-console .inspection-recent-ledger .activity-sheet:has(.sheet-scan-number) .compact-col-0,
+ html[data-theme] .inspection-console .inspection-recent-ledger .sheet-scan-number,
+ html[data-theme] #physicalRecentLedger:has(.sheet-scan-number) col:first-child{
+  inline-size:clamp(44px,5vw,60px);
+ }
+ .inspection-recent-ledger .sheet-scan-number{text-align:center;vertical-align:middle}
+ html[data-theme] .inspection-console button.inspection-scan-ordinal{
+  display:inline-grid;place-items:center;inline-size:100%;min-block-size:44px;
+  padding:0;border:0;border-radius:0;background:none;box-shadow:none;
+  font:620 13px/1 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--term-dim);
+ }
+ html[data-theme] .inspection-console button.inspection-scan-ordinal[aria-current=true]{
+  color:var(--term-ink);font-size:18px;font-weight:790;
+ }
+ html[data-theme] .inspection-console .inspection-recent-ledger [data-scan-selected] .product-name-inline{
+  color:var(--ledger-row-ink,var(--term-ink));font-weight:780;
+ }
+ html[data-theme] .inspection-console .inspection-recent-ledger .sheet-row:not([data-scan-selected]) .product-name-inline{
+  color:var(--ledger-row-ink,var(--term-dim));
+ }
+ html[data-theme] .inspection-console .inspection-recent-ledger .sheet-row:has([data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])) .inspection-scan-ordinal{
+  color:var(--ledger-row-ink,var(--term-ink));
+ }
+ .inspection-scan-ordinal:focus-visible{outline:2px solid var(--beam-focus,Highlight);outline-offset:-3px}
+ .last-scanned-ordinal{
+  display:inline-block;margin-inline-start:.65em;padding-inline-start:.65em;
+  border-inline-start:1px solid currentColor;font:650 13px/1 var(--font-ui);
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+ }
+ @media(max-width:760px){
+  html[data-theme] .inspection-console .inspection-recent-ledger .sheet-row>.sheet-scan-number{
+   display:grid;place-items:center;grid-area:1/1/3/2;inline-size:auto;
+  }
  }
 }

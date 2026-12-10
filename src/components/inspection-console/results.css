@@ -342,7 +342,7 @@
  }
  html[data-theme=light] .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{box-shadow:none}
  html[data-theme=light] .inspection-results-workspace .inspection-ledger-deck>.inspection-glass-ledger:not(.inspection-results-card){
-  background:var(--inspection-stock);box-shadow:none
+  background:none;border-radius:0;box-shadow:none
  }
  .inspection-results-card .comparison-ledger tr[data-results-delta=short]>td:nth-child(5){
   --result-cell-fill:var(--inspection-short-fill,var(--shortage-bg));color:var(--inspection-short-ink,var(--shortage-ink));

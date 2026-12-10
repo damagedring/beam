@@ -36,7 +36,7 @@
   border:0;gap:0;margin-block-start:6px;border-radius:12px;overflow:clip;
  }
  html[data-theme=dark] #beamTerminal .inspection-workbench{--inspection-deck-backdrop:none}
- html[data-theme] .inspection-console .inspection-workbench>.inspection-glass-ledger:is(.inspection-glass-ledger,#scanActivitySection,#results),
+ html[data-theme] .inspection-console .inspection-workbench>.inspection-glass-ledger:not(#scanActivitySection,.inspection-recent-panel),
  html[data-theme] #returnIntakeHistory.inspection-glass-ledger{
   background:var(--inspection-glass-fill,var(--beam-float-fill))!important;
   backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
@@ -76,7 +76,7 @@
 
 @media screen and (prefers-reduced-transparency:reduce){
  html[data-theme] .inspection-console .inspection-workbench{--inspection-glass-fill:var(--term-bg);background:var(--term-bg)!important}
- html[data-theme] .inspection-console .inspection-workbench>.inspection-glass-ledger:is(.inspection-glass-ledger,#scanActivitySection,#results),
+ html[data-theme] .inspection-console .inspection-workbench>.inspection-glass-ledger:not(#scanActivitySection,.inspection-recent-panel),
  html[data-theme] #returnIntakeHistory.inspection-glass-ledger{
   background:var(--term-bg,var(--beam-float-solid))!important;backdrop-filter:none;-webkit-backdrop-filter:none;
  }

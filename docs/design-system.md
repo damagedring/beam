@@ -51,15 +51,12 @@ The 0.15a starting inventory counted 65 literal `font-size:10px`, 111 at `11px`,
 3. Then migrate reused spacing, corners, elevations and stacking in one component family at a time. Record before/after and retire superseded selectors when safe. A raw number is not a defect by itself, and print keeps its own dimensions.
 
 Returns completion presentation belongs to `features/returns/completion-view.js`; the app and existing controllers still own sign-off, review actions and persistence.
-The inspection sequence presents the last 15 entries in scope, oldest to newest;
-Recent Input shows the same window's last five with the newest at the bottom.
-The sequence preserves scan verdicts instead of using current SKU coverage to
-recolor an earlier scan. The light inspection palette keeps the rail dark, uses
-one full-row signal for unidentified entries, and colors the comparison delta
-cell without changing the other cells. Results coverage counts verified units
-against the selected scope's expected quantity (never surplus or unverified
-units). Blind Returns contains only a physical count, without a denominator.
-The strip remains available with Recent Input collapsed. Enter or tapping the
-strip toggles that ledger. With the strip focused, Left/Right reviews the
-selected scan in the product card and shows that entry's own quantity, not a
-reconstructed historical total. It never changes undo or completion targets.
+Recent Input and the vertical scan rail share a row, on desktop and phone.
+The five visible entries run oldest to newest, with the latest at the bottom.
+Number and product move together; active text is stronger without a row-edge
+state stripe. Exception signals still fill the row. Tap a number or use Up/Down
+when the rail is focused to review the last 15 entries in the scope. The readout
+shows the selected ordinal and event; when reviewing an older scan it shows that
+event’s own quantity. End or a new scan returns to the latest. The existing
+header owns the Recent Input disclosure. Results coverage still excludes surplus
+and unverified units, and a blind count has no denominator.

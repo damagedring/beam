@@ -28,7 +28,7 @@ const input = page => page.locator('#inventoryScanPasteInput');
 const apply = page => page.locator('#inventoryScanPasteApply');
 const launcher = page => page.locator('#cartonPasteScans');
 const dialog = page => page.locator('#inventoryScanPasteDialog');
-const scans = page => page.locator('#cartonScanSequence [data-verdict]');
+const scans = page => page.locator('#cartonHistory .inspection-scan-ordinal');
 async function clipboard(page, text) {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.evaluate(value => navigator.clipboard.writeText(value), text);

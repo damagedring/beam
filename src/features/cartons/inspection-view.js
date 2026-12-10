@@ -30,9 +30,9 @@ export function paintInventoryExceptions($, coverage, rows) {
   }
 }
 
-export function renderCartonReadout({$,l,last,preview,showLocations,locationFor,quantityLabel,english,inventoryPack}){
+export function renderCartonReadout({$,l,last,preview,ordinal,showLocations,locationFor,quantityLabel,english,inventoryPack}){
   const readout=$('cartonLastItem');
-  paintSequenceHeading(readout,preview,english);
+  paintSequenceHeading(readout,preview,english,ordinal);
   const item=scannedProductLabel(last?.name,last?.brand),badge=$('cartonLastBrand');
   readout.toggleAttribute('data-scan-empty',!last);readout.dataset.result=last?.result||'';
   badge.hidden=!item.brand;badge.textContent=item.brand;

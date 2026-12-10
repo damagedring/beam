@@ -34,14 +34,14 @@ test('UX-20 Inventory orders displayed product names across pages and keeps scan
   await enterScan(scan, '1100000000063');
   await expect(page.locator('#cartonCount')).toContainText('2 / 128');
   await expect(page.locator('#cartonResultsUnits')).toHaveText('2 / 128 EA');
-  await expect(page.locator('#cartonScanSequence [data-latest] b')).toHaveText('2');
-  const railToggle=page.locator('#cartonScanSequence + button');
+  await expect(page.locator('#cartonHistory .inspection-scan-ordinal[aria-current=true]')).toHaveText('2');
+  const railToggle=page.locator('#cartonHistoryPanel>summary');
   await railToggle.click();
   await expect(page.locator('#cartonHistory')).toBeHidden();
   await railToggle.press('Enter');
   await expect(page.locator('#cartonHistory')).toBeVisible();
-  await railToggle.press('ArrowLeft');
-  await expect(page.locator('#cartonLastItem .last-scanned-label')).toHaveText('스캔 #1');
+  await page.locator('#cartonHistory .inspection-scan-ordinal[aria-current=true]').press('ArrowUp');
+  await expect(page.locator('#cartonLastItem .last-scanned-label')).toHaveText('Last Scanned#1');
   await expect(page.locator('#cartonLast')).toHaveText('Zebra');
   await expect(page.locator('#cartonResultsUnits')).toHaveText('2 / 128 EA');
   await expect(page.locator('#cartonRows tr').first().locator('.sheet-qty')).toHaveText(['2', '1', '-1']);

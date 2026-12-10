@@ -194,11 +194,11 @@
   --tui-surface:var(--beam-terminal-fill);--tui-head:var(--beam-terminal-head);--tui-rule:var(--beam-terminal-rule);
   --tui-edge:var(--beam-rule);grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--beam-space-4);padding-top:0;
  }
- #sheetWorkspace .inspection-workbench :is(#scanActivitySection,#results){
-  background:var(--beam-paper)!important;border-radius:var(--beam-radius-paper)!important;
+ #sheetWorkspace .inspection-workbench #results{
+  background:var(--beam-paper)!important;border-radius:var(--beam-radius-paper);
  }
  #sheetWorkspace .inspection-workbench :is(.scan-activity-head,#results>summary){
-  background:var(--beam-paper)!important;color:var(--beam-type)!important;
+  color:var(--beam-type)!important;
   margin:0 8px 0!important;min-height:40px!important;
   border-bottom:1px solid var(--beam-terminal-rule)!important;
  }
@@ -241,10 +241,10 @@
  #sheetWorkspace #scanform #barcode{padding-inline-start:42px!important;background:var(--beam-field)!important;border-color:transparent!important;color:var(--beam-type)}
  #sheetWorkspace #lastScanned:not(.store-unregistered){border:0!important;background:transparent!important}
  #sheetWorkspace .inspection-workbench{padding-top:4px}
- #sheetWorkspace .inspection-workbench :is(#scanActivitySection,#results){background:var(--inspection-glass-fill,var(--beam-paper))!important;border:0!important;box-shadow:none!important;border-radius:7px!important;overflow:hidden}
+ #sheetWorkspace .inspection-workbench #results{background:var(--inspection-glass-fill,var(--beam-paper))!important;border:0!important;box-shadow:none!important;border-radius:7px!important;overflow:hidden}
  #sheetWorkspace .inspection-workbench :is(#scanActivitySection .scan-activity-head,#results>summary){
   width:auto!important;display:flex!important;justify-content:flex-start;align-items:center;gap:9px;margin:0!important;padding:5px 12px!important;min-height:40px!important;
-  background:var(--beam-level)!important;color:var(--beam-type)!important;border:0!important;box-shadow:none!important;font:720 14px/1.25 var(--font-ui);
+  color:var(--beam-type)!important;border:0!important;box-shadow:none!important;font:720 14px/1.25 var(--font-ui);
  }
  #sheetWorkspace .inspection-workbench :is(#scanActivitySection .scan-activity-head,#results>summary){width:100%!important}
  #sheetWorkspace .inspection-workbench #scanActivityTitle{color:inherit}

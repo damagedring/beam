@@ -33,6 +33,14 @@
   block-size:28px;inline-size:187px;border-radius:var(--scan-folder-radius) 0 0 0;
   clip-path:path("M0 17 Q0 0 17 0 H129 C142 0 148 2 156 8 L173 20 Q178 24 187 24 V28 H0 Z");
  }
+ .inspection-console .scan-folder:has(.last-scanned-ordinal)::after{
+  inline-size:230px;
+  clip-path:path("M0 13 Q0 0 13 0 H176 Q184 0 191 7 L208 23 Q213 28 222 28 H230 V32 H0 Z");
+ }
+ .inspection-console #lastScanned.scan-folder:has(.last-scanned-ordinal)::after{
+  inline-size:230px;
+  clip-path:path("M0 17 Q0 0 17 0 H172 C185 0 191 2 199 8 L216 20 Q221 24 230 24 V28 H0 Z");
+ }
  html[data-theme] .inspection-console .scan-folder .last-scanned-heading{
   display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin:0;padding-block-start:12px;
  }
