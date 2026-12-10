@@ -119,14 +119,15 @@ test('checkpoint revisions serialize tabs, preserve unfinished work on Clear, an
     const staleFinish = await second.commit(box, completion, { covered: 1, excess: 0, unverified: 0 });
     await second.clear();
     const afterClear = await first.readInventoryCheckpoint(box);
-    const generationAfterClear = (await first.resume(ref)).generation === run.generation;
-    const next = await second.startNewRun(run);
+    const reopened = await first.resume(ref);
+    const generationRotated = reopened.generation !== run.generation && reopened.runId === run.runId;
+    const next = await second.startNewRun(reopened);
     const retiredWrite = await first.saveInventoryCheckpoint(box, 'first', { revision: 'retired', events });
     const fresh = await second.readInventoryCheckpoint({ ...next, groupId:'LOC', box:'BOX' });
     at += completionRetentionMs;
     const expired = await first.readInventoryCheckpoint(box);
-    return { won, staleSave, wrongMethod, staleFinish, afterClear, generationAfterClear, retiredWrite, fresh, expired };
+    return { won, staleSave, wrongMethod, staleFinish, afterClear, generationRotated, retiredWrite, fresh, expired };
   });
   expect(results).toMatchObject({ won:true, staleSave:false, wrongMethod:false, staleFinish:'stale',
-    afterClear:{ revision:'first', events:[{ value:'00010' }] }, generationAfterClear:true, retiredWrite:false, fresh:null, expired:null });
+    afterClear:{ revision:'first', events:[{ value:'00010' }] }, generationRotated:true, retiredWrite:false, fresh:null, expired:null });
 });

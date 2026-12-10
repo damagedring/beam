@@ -425,6 +425,32 @@ export function createInspectionCompletionStore({
     });
   }
 
+  function clear() {
+    return store.transact('readwrite', (records, finish) => {
+      const at = now();
+      const request = records.openCursor();
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) { finish(undefined); return; }
+        const entry = cursor.value;
+        if (entry.kind === 'draft-receipt' || entry.kind === inventoryCheckpointKind || isDeliveryState(entry)) {
+          cursor.continue(); return;
+        }
+        const run = entry.kind === 'run' ? entry.run : null;
+        if (run?.workflow !== 'inventory') { cursor.delete(); cursor.continue(); return; }
+        // Preserve a draft's durable scope but invalidate an old tab's pending completion.
+        const drafts = records.openCursor(prefix([inventoryCheckpointKind, run.workspaceId, run.referenceId, run.runId]));
+        drafts.onsuccess = () => {
+          const draft = drafts.result;
+          if (draft && inventoryCheckpointExpired(draft.value, at)) { draft.continue(); return; }
+          if (draft) cursor.update({ ...entry, run: { ...run, generation: newId() } });
+          else cursor.delete();
+          cursor.continue();
+        };
+      };
+    });
+  }
+
   return {
     resume, startNewRun, legacyKeys, inspect, summaries, readHistorical, commit, outboundDraftDisposition,
     associateFinishedDrafts, acknowledgeDraftCleanup,
@@ -434,8 +460,6 @@ export function createInspectionCompletionStore({
       const expired=expirationCheck(),at=now();
       return store.prune(entry=>expiredReturnJournal(entry,at)||inventoryCheckpointExpired(entry,at)||expired(entry));
     },
-    clear: () => store.prune(entry => entry.kind !== 'draft-receipt' && entry.kind !== inventoryCheckpointKind &&
-      !(entry.kind === 'run' && entry.run && typeof entry.run === 'object' &&
-        'workflow' in entry.run && entry.run.workflow === 'inventory') && !isDeliveryState(entry)),
+    clear,
   };
 }
