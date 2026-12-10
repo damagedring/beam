@@ -484,7 +484,7 @@
   #orderInfoPopover .inspection-results-heading{flex-direction:column;align-items:flex-start;flex:1 1 auto;gap:2px}
   #orderInfoTitle{max-inline-size:100%}
  }
- @media(max-width:359px){
+ @media(max-width:360px){
   #orderInfoPopover .inspection-results-body>summary{
    display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:20px 19px;
    gap:2px 4px;padding-block:6px;

@@ -6,7 +6,7 @@ test('Results uses one centered chevron per control and the party tracking ratio
  await enterScan(page.locator('#barcode'),'0012345678901');
  const panel=page.locator('#results'),heading=panel.locator('summary'),disclosure=heading.locator('svg');
  const filter=panel.locator('#filter'),mark=panel.locator('.inspection-ledger-filter svg');
- for(const width of [1440,390,320]){
+ for(const width of [1440,390,360,320]){
   await page.setViewportSize({width,height:900});
   await openScopeReceipt(page);
   await expect(disclosure).toBeVisible();
