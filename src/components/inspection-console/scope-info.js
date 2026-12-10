@@ -17,12 +17,13 @@ export function bindScopeInfo(host,{selector,open,leave,activate,ignore}){
 }
 
 export function positionScopeInfo(pane,anchor,window,maxWidth=520){
- const rect=anchor.getBoundingClientRect(),width=Math.min(maxWidth,window.innerWidth-24);
+ const rect=anchor.getBoundingClientRect();
+ const width=`min(${maxWidth}px, calc(100vw - 24px))`;
  const reserve=pane.classList.contains('scope-receipt-popover')?Math.min(420,window.innerHeight*.76):180;
  const top=Math.min(rect.bottom+8,Math.max(12,window.innerHeight-reserve));
  Object.assign(pane.style,{
-  left:Math.max(12,Math.min(rect.left,window.innerWidth-width-12))+'px',top:top+'px',
-  width:width+'px',maxHeight:Math.max(140,Math.min(window.innerHeight-top-12,window.innerHeight*.7))+'px'
+  left:`clamp(12px, ${rect.left}px, calc(100vw - ${width} - 12px))`,top:top+'px',
+  width,maxHeight:Math.max(140,Math.min(window.innerHeight-top-12,window.innerHeight*.7))+'px'
  });
 }
 

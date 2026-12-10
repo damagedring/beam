@@ -34,7 +34,7 @@
  .inspection-workbench .scan-activity-head{width:calc(100% - 16px);justify-content:flex-end}
  .inspection-workbench .activity-heading-text{margin-right:auto;flex:1;min-width:0}
  .inspection-workbench :is(.activity-sheet th,#results th){background:var(--tui-head)!important;color:var(--tui-dim)!important;border-top:1px solid var(--tui-rule);border-bottom:1px dashed var(--tui-edge)!important;font-weight:500;padding:7px 9px!important}
- .inspection-workbench :is(.activity-sheet td:not(.sheet-status),#results td){padding:8px 9px!important;border-bottom:1px solid var(--tui-rule)!important}
+ .inspection-workbench :is(.activity-sheet td:not(.sheet-status),#results td){padding:8px 9px!important;border-bottom:var(--tui-row-divider,1px solid var(--tui-rule))!important}
  .inspection-workbench #results tbody tr:nth-child(even){background:transparent!important}
  .inspection-workbench #scanActivity .sheet-row:last-child>td:not(.sheet-status){background:var(--tui-selected)!important}
  .inspection-workbench :is(.sheet-code,#results tbody td.comparison-code){color:var(--tui-code)}
@@ -127,7 +127,7 @@
  #scanActivitySection .compact-activity .compact-col-2{width:12%}
  #scanActivitySection .compact-activity .compact-col-3{width:23%}
  #scanActivitySection .compact-activity .compact-col-4{width:13%;text-align:left}
- #scanActivitySection .compact-activity tbody tr>td{background:transparent!important;vertical-align:top;border-bottom:1px solid var(--tui-rule)!important;padding:8px 9px!important;box-shadow:none!important}
+ #scanActivitySection .compact-activity tbody tr>td{background:transparent!important;vertical-align:top;border-bottom:var(--tui-row-divider,1px solid var(--tui-rule))!important;padding:8px 9px!important;box-shadow:none!important}
  #scanActivitySection .compact-activity tbody tr:hover>td{background:var(--tui-selected)!important}
  #scanActivitySection .activity-code-pair{font-size:12px}
  #scanActivitySection .activity-code-pair span{display:block;overflow-wrap:anywhere;line-height:1.5}

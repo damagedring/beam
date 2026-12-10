@@ -23,10 +23,12 @@ function renderVirtualList(id){const el=$(id),model=virtualLists.get(id);if(!mod
 function drawSkuQuest(rows){const expected=rows.filter(r=>!r.unregistered),done=expected.filter(r=>r.status==='일치').length;questRows=expected;$('skuQuest').hidden=!getState().receipt;$('questTitle').textContent=isEnglish()?'Expected return receipts':'반품 입고 예정 수량';$('questSummary').textContent=isEnglish()?`${done} / ${expected.length} SKU complete`:`${done} / ${expected.length} SKU 완료`;$('questNote').textContent=isEnglish()?'Inspected / expected · EA':'검수 / 예정 · EA';$('questAlerts').textContent='';$('questList').replaceChildren();}
 
 function closeOrderInfo(restore=false){
- const pane=$('orderInfoPopover');if(!pane)return;const inside=pane.contains(document.activeElement),anchor=orderInfoAnchor;
+ const pane=$('orderInfoPopover');if(!pane||pane.hidden)return;
+ const inside=pane.contains(document.activeElement),anchor=orderInfoAnchor,pinned=orderInfoPinned;
  setScopePaneOpen(pane,false);pane.inert=false;delete pane.dataset.preview;pane.removeAttribute('data-receipt');orderInfoPinned=false;orderInfoAnchor=null;
  for(const b of document.querySelectorAll('[data-order-info]'))b.setAttribute('aria-expanded','false');
- if(inside)(restore&&anchor?.isConnected?anchor:$('barcode')).focus({preventScroll:true});
+ if(restore&&pinned&&anchor?.isConnected)anchor.focus({preventScroll:true});
+ else if(inside)$('barcode').focus({preventScroll:true});
 }
 function showOrderInfo(id,anchor,pinned=false){
  if(!id||id!==getState().receipt)return;

@@ -163,7 +163,7 @@
   background-color:transparent;
  }
  .inspection-ledger-deck .inspection-sequence-layout{
-  --sequence-lane-width:152px;--sequence-number-width:44px;
+  --sequence-lane-width:152px;--sequence-number-width:44px;--tui-row-divider:0;
   position:relative;box-sizing:border-box;
  }
  .inspection-sequence-layout:has(>.inspection-sequence-rail:not([hidden])){padding-inline-start:var(--sequence-lane-width)}
@@ -213,9 +213,7 @@
  html[data-theme] .inspection-sequence-layout:has(>.inspection-sequence-rail:not([hidden])) table>thead{
   position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);
  }
- @layer beam-console{
-  html[data-theme] .inspection-sequence-layout tbody tr[data-sequence-row]>td{border-block:0!important}
- }
+ html[data-theme] .inspection-sequence-layout tbody tr[data-sequence-row]>td{border-block:0}
  html[data-theme] .inspection-sequence-layout [data-sequence-row] .sheet-qty{width:18%}
  html[data-theme] .inspection-sequence-layout [data-sequence-row] .sheet-status{width:12%}
  @media(max-width:760px){

@@ -8,10 +8,10 @@ export function bindOutboundScopeInfo(document){
  let key='',pinned=false;
  function close(restore=false){
   if(pane.hidden)return;
-  const focusInside=pane.contains(document.activeElement);
+  const restoreTrigger=restore&&pinned;
   setScopePaneOpen(pane,false);pane.inert=true;pinned=false;
   button.setAttribute('aria-expanded','false');
-  if(restore&&focusInside)button.focus({preventScroll:true});
+  if(restoreTrigger)button.focus({preventScroll:true});
  }
  function draw(){
   const copy=(target,source)=>{$(target).textContent=$(source).textContent;};
