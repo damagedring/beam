@@ -35,7 +35,7 @@ function showOrderInfo(id,anchor,pinned=false){
  if(document.querySelector('dialog[open]')||!$('questPeek').hidden)return;
  if(orderInfoPinned&&!pinned)return;
  const pane=$('orderInfoPopover');orderInfoAnchor=anchor;orderInfoPinned=pinned;pane.dataset.receipt=id;
- $('orderInfoTitle').textContent=receiptDisplay(id)||id;
+ const title=$('orderInfoTitle');title.textContent=receiptDisplay(id)||id;title.title=title.textContent;
  pane.dataset.preview=String(!pinned);
  pane.inert=!pinned;
  setScopePaneOpen(pane,true);

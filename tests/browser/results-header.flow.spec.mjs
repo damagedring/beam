@@ -17,6 +17,9 @@ test('Results uses one centered chevron per control and the party tracking ratio
   expect(Math.abs(center(m)-center(f))).toBeLessThanOrEqual(2);
   expect(Math.abs(center(d)-center(m))).toBeLessThanOrEqual(2);
   expect(d.x+d.width).toBeLessThan(f.x);
+  const [title,units]=await Promise.all([heading.locator('.inspection-results-title').boundingBox(),heading.locator('.inspection-results-units').boundingBox()]);
+  const overlaps=title.x+title.width>units.x&&units.x+units.width>title.x&&title.y+title.height>units.y&&units.y+units.height>title.y;
+  expect(overlaps).toBe(false);
   expect(f.x+f.width-m.x-m.width).toBeGreaterThanOrEqual(7);
   const tracking=locator=>locator.evaluate(el=>{const s=getComputedStyle(el);return parseFloat(s.letterSpacing)/parseFloat(s.fontSize);});
   expect(await tracking(heading.locator('.inspection-results-title'))).toBeCloseTo(await tracking(page.locator('#beamWorkName')),3);

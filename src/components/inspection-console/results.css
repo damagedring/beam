@@ -414,6 +414,8 @@
 
 @media screen and (min-width:1201px) and (max-height:800px){
  html[data-theme] #cartonWorkspace[data-mode=inventory] #cartonInspection .inspection-recent-panel{padding-block-start:4px}
+ /* The visible rows, not the visually hidden header, size the compact scan ledger. */
+ html[data-theme] #cartonWorkspace[data-mode=inventory] #cartonHistory.inspection-sequence-layout .inspection-recent-table{table-layout:auto}
  html[data-theme] #beamTerminal #scanActivitySection .inspection-recent-ledger .product-name-inline{font-size:13px}
  html[data-theme] #beamTerminal #scanActivitySection .inspection-recent-ledger{--ledger-cell-padding:4px}
  .inspection-results-workspace .inspection-scan-sequence>span{aspect-ratio:auto;min-block-size:30px}
@@ -471,11 +473,26 @@
  #orderInfoPopover>#orderInfoClose{
   position:absolute;z-index:2;inset-block-start:14px;inset-inline-end:14px;
  }
- #orderInfoTitle{overflow-wrap:anywhere}
+ #orderInfoPopover .inspection-results-filtered{--ledger-heading-height:64px}
+ #orderInfoPopover .inspection-results-body>summary{flex-wrap:nowrap;align-items:center}
+ #orderInfoPopover .inspection-results-heading{flex-wrap:nowrap}
+ #orderInfoTitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  @media(max-width:760px){
   .scope-receipt-popover .inspection-results-units{font-size:16px}
-  #orderInfoPopover .inspection-results-filtered{--results-filter-width:68px}
-  #orderInfoPopover .inspection-results-heading{flex-direction:column;align-items:flex-start;flex:1 1 10ch}
+  #orderInfoPopover.scope-receipt-popover{--scope-close-lane:44px}
+  #orderInfoPopover .inspection-results-filtered{--results-filter-width:62px;--results-disclosure-gap:5px}
+  #orderInfoPopover .inspection-results-heading{flex-direction:column;align-items:flex-start;flex:1 1 auto;gap:2px}
+  #orderInfoTitle{max-inline-size:100%}
+ }
+ @media(max-width:359px){
+  #orderInfoPopover .inspection-results-body>summary{
+   display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:20px 19px;
+   gap:2px 4px;padding-block:6px;
+  }
+  #orderInfoPopover .inspection-results-heading{display:contents}
+  #orderInfoPopover .inspection-results-title{grid-area:1/1/2/-1}
+  #orderInfoTitle{grid-area:2/1}
+  #orderInfoPopover .inspection-results-units{grid-area:2/2}
  }
  .scope-receipt-popover .inspection-results-scroll{
   min-block-size:0;max-block-size:40dvh;overflow:auto;overscroll-behavior:contain;

@@ -35,7 +35,9 @@ test('UX-20 Inventory orders displayed product names across pages and keeps scan
   await expect(page.locator('#cartonCount')).toContainText('2 / 128');
   await expect(page.locator('#cartonResultsUnits')).toHaveText('2 / 128 EA');
   await expect(page.locator('#cartonScanSequence')).toBeVisible();
-  await expect(page.locator('#cartonHistory table thead th')).toHaveCount(4);
+  await expect(page.locator('#cartonHistory table thead th')).toHaveCount(3);
+  await expect(page.locator('#cartonScanSequence time')).toHaveCount(2);
+  await expect(page.locator('#cartonHistory table td.sheet-time')).toHaveCount(0);
   await expect(page.locator('#cartonHistory table .inspection-scan-ordinal')).toHaveCount(0);
   await expect(page.locator('#cartonHistory .inspection-scan-ordinal[aria-current=true]')).toHaveText('2');
   const railToggle=page.locator('#cartonHistoryPanel>summary');
