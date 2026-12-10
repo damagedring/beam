@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { enterScan, test } from './beam-fixture.mjs';
+import { openScopeReceipt, closeScopeReceipt, enterScan, test } from './beam-fixture.mjs';
 
 test('Returns leaves width for the Location code without side navigation',async({beam:page},info)=>{
  await page.getByRole('button',{name:'Settings'}).click();
@@ -29,9 +29,11 @@ test('Returns leaves width for the Location code without side navigation',async(
   expect(b.x+b.width).toBeLessThanOrEqual(width);
   if(width>760){
    const result=page.locator('#beamTerminal .inspection-results-card');
-   const c=await result.boundingBox();
-   expect(b.x+b.width<=c.x||b.y+b.height<=c.y).toBe(true);
+   await expect(result).toBeHidden();
+   await openScopeReceipt(page);
+   expect(await rack.boundingBox()).toEqual(b);
    expect(await result.locator('.inspection-results-scroll').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
+   await closeScopeReceipt(page);
   }
   await page.screenshot({path:info.outputPath('returns-location-'+width+'.png')});
  }

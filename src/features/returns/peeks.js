@@ -1,15 +1,14 @@
-import { bindScopeInfo,positionScopeInfo } from '../../components/inspection-console/scope-info.js';
+import { bindScopeInfo,positionScopeInfo,setScopePaneOpen } from '../../components/inspection-console/scope-info.js';
 import { productIdentityMarkup } from '../../components/product-identity/view.js';
-import { asnProgress } from '../../domain/reconcile.js';
 
 export function createReturnsPeeks({
- $,document,window,esc,tr,isEnglish,getState,rawRows,asnStoreKey,selectedWorkStoreKey,
- reconcileView,receiptDisplay,activityCellState,beamIcon,
+ $,document,window,esc,tr,isEnglish,getState,
+ receiptDisplay,activityCellState,beamIcon,
 }){
  let questRows=[],questHotkeyHeld=false,questReturnFocus=null,orderInfoAnchor=null,orderInfoPinned=false;
  const virtualLists=new Map();
 function syncQuestPeek(){$('questPeekTitle').textContent=$('questTitle').textContent+' · '+$('questSummary').textContent;setVirtualList('questPeekList',questRows);}
-function endQuestPeek(){questHotkeyHeld=false;const pane=$('questPeek'),restore=typeof document!=='undefined'&&pane.contains?.(document.activeElement);pane.hidden=true;virtualLists.delete('questPeekList');$('questPeekList').replaceChildren();if(restore&&questReturnFocus?.isConnected)questReturnFocus.focus({preventScroll:true});questReturnFocus=null;}
+function endQuestPeek(){questHotkeyHeld=false;const pane=$('questPeek'),restore=typeof document!=='undefined'&&pane.contains?.(document.activeElement);setScopePaneOpen(pane,false);virtualLists.delete('questPeekList');$('questPeekList').replaceChildren();if(restore&&questReturnFocus?.isConnected)questReturnFocus.focus({preventScroll:true});questReturnFocus=null;}
 function startQuestPeek(e){
  if(e.key!=='F2'||e.isComposing||e.keyCode===229||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey)return;
  if(!getState().receipt||e.target?.closest?.('dialog'))return;
@@ -25,26 +24,20 @@ function drawSkuQuest(rows){const expected=rows.filter(r=>!r.unregistered),done=
 
 function closeOrderInfo(restore=false){
  const pane=$('orderInfoPopover');if(!pane)return;const inside=pane.contains(document.activeElement),anchor=orderInfoAnchor;
- pane.hidden=true;pane.inert=false;delete pane.dataset.preview;pane.removeAttribute('data-receipt');virtualLists.delete('orderInfoList');$('orderInfoList').replaceChildren();orderInfoPinned=false;orderInfoAnchor=null;
+ setScopePaneOpen(pane,false);pane.inert=false;delete pane.dataset.preview;pane.removeAttribute('data-receipt');orderInfoPinned=false;orderInfoAnchor=null;
  for(const b of document.querySelectorAll('[data-order-info]'))b.setAttribute('aria-expanded','false');
  if(inside)(restore&&anchor?.isConnected?anchor:$('barcode')).focus({preventScroll:true});
 }
 function showOrderInfo(id,anchor,pinned=false){
- const state=getState();
- if(!id||!rawRows(id).length||asnStoreKey(id)!==selectedWorkStoreKey())return;
+ if(!id||id!==getState().receipt)return;
  if(document.querySelector('dialog[open]')||!$('questPeek').hidden)return;
  if(orderInfoPinned&&!pinned)return;
- const rows=reconcileView(state.data,id,state.scans),p=asnProgress(state.data,id,state.scans,state.pending||[],state.currentBatch||''),normal=rows.filter(r=>!r.unregistered&&r.status==='일치');
  const pane=$('orderInfoPopover');orderInfoAnchor=anchor;orderInfoPinned=pinned;pane.dataset.receipt=id;
  $('orderInfoTitle').textContent=receiptDisplay(id)||id;
- $('orderInfoCounts').textContent=(isEnglish()?'Actual ':'실물 ')+p.actual.toLocaleString()+' / '+(isEnglish()?'Expected ':'예정 ')+p.expected.toLocaleString()+' EA';
- $('orderInfoComplete').textContent=(isEnglish()?'Matched ':'정상 확인 ')+normal.length+' SKU · '+normal.reduce((n,r)=>n+r.actual,0).toLocaleString()+' EA';
- $('orderInfoListTitle').textContent=isEnglish()?'Expected return receipts':'반품 입고 예정 수량';
- setVirtualList('orderInfoList',rows.filter(r=>!r.unregistered));
  pane.dataset.preview=String(!pinned);
  pane.inert=!pinned;
- pane.hidden=false;
- positionScopeInfo(pane,anchor,window);
+ setScopePaneOpen(pane,true);
+ positionScopeInfo(pane,anchor,window,680);
  for(const b of document.querySelectorAll('[data-order-info]'))b.setAttribute('aria-expanded',String(b.dataset.orderInfo===id));
  if(pinned)$('orderInfoClose').focus({preventScroll:true});
 }
@@ -63,13 +56,13 @@ bindScopeInfo($('orderTabs'),{selector:'#activeOrderInfo',
 });
 document.querySelector('.order-workspace-top').addEventListener('scroll',()=>closeOrderInfo());
 $('orderInfoClose').onclick=()=>closeOrderInfo(true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('orderInfoPopover').hidden){e.preventDefault();closeOrderInfo(true);}});
-document.addEventListener('pointerdown',e=>{if(!$('orderInfoPopover').hidden&&!$('orderInfoPopover').contains(e.target)&&!$('activeOrderInfo')?.contains(e.target))closeOrderInfo();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!document.querySelector('dialog[open]')&&!$('orderInfoPopover').hidden){e.preventDefault();closeOrderInfo(true);}});
+document.addEventListener('pointerdown',e=>{if(!document.querySelector('dialog[open]')&&!$('orderInfoPopover').hidden&&!$('orderInfoPopover').contains(e.target)&&!$('activeOrderInfo')?.contains(e.target))closeOrderInfo();});
 window.addEventListener('scroll',e=>{if(!$('orderInfoPopover').contains(e.target))closeOrderInfo();},true);
-window.addEventListener('resize',()=>closeOrderInfo());window.addEventListener('blur',()=>closeOrderInfo());document.addEventListener('visibilitychange',()=>{if(document.hidden)closeOrderInfo();});
+window.addEventListener('resize',()=>{const pane=$('orderInfoPopover');if(orderInfoPinned&&orderInfoAnchor?.getClientRects().length)positionScopeInfo(pane,orderInfoAnchor,window,680);else closeOrderInfo();});window.addEventListener('blur',()=>closeOrderInfo());document.addEventListener('visibilitychange',()=>{if(document.hidden)closeOrderInfo();});
 
 
- for(const id of ['questPeekList','orderInfoList'])$(id).addEventListener('scroll',()=>renderVirtualList(id));
+ for(const id of ['questPeekList'])$(id).addEventListener('scroll',()=>renderVirtualList(id));
 }
 return {
  bindQuest,bindOrder,closeOrderInfo,endQuestPeek,drawSkuQuest,

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { openScopeReceipt, chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 async function font(locator, pseudo = null) {
   return locator.evaluate((el, type) => {
@@ -29,10 +29,7 @@ for (const mode of ['returns', 'outbound']) {
 
     for (const [width, height] of [[1440, 900], [390, 844], [320, 760]]) {
       await page.setViewportSize({ width, height });
-      if (width < 761) {
-        const tab = section.getByRole('button', { name: 'Results', exact: true });
-        if (await tab.getAttribute('aria-pressed') === 'false') await tab.click();
-      }
+      await openScopeReceipt(page,mode);
       const header = results.locator('summary').first();
       const grouping = header.locator('.inspection-results-heading');
       const title = grouping.locator('.inspection-results-title');
@@ -43,7 +40,7 @@ for (const mode of ['returns', 'outbound']) {
         expect(b.x - a.x - a.width).toBeCloseTo(8, 0);
         expect(Math.abs(a.y + a.height - b.y - b.height)).toBeLessThan(10);
         expect(b.x + b.width).toBeLessThan(c.x);
-      } else await expect(context).toBeHidden();
+      } else await expect(context).toBeVisible();
 
       await expect(results.locator('tr[data-results-delta=over]')).toHaveCount(1);
       const over = results.locator('tr[data-results-delta=over]');
@@ -64,7 +61,7 @@ for (const mode of ['returns', 'outbound']) {
       expect(clockType.size).toBeGreaterThanOrEqual(13);
       expect(Number(quantityType.weight)).toBeGreaterThan(Number(clockType.weight));
       const readouts = [over.locator('td[data-comparison-label]').first(), over.locator('.results-delta'),
-        over.locator('td:last-child'), results.locator('.inspection-results-progress strong')];
+        over.locator('td:last-child'), page.locator(isReturn?'#returnResultsUnits':'#outboundScopeResultsUnits')];
       for (const readout of readouts) expect((await font(readout)).size).toBeGreaterThanOrEqual(13);
       expect(await font(scan, '::placeholder')).toEqual(hint);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

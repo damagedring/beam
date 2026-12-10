@@ -1,9 +1,9 @@
 import { expect } from '@playwright/test';
-import { enterScan, loadCartons, loadReturnsFixture, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
+import { openScopeReceipt, enterScan, loadCartons, loadReturnsFixture, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
 
 async function checkLayout(page, info, workflow, width) {
   await page.setViewportSize({width, height: 900});
-  if (width <= 760) await page.getByRole('button', {name: 'Results', exact: true}).click();
+  await openScopeReceipt(page,workflow);
   const result = await page.evaluate(workflow => {
     const selector = workflow === 'returns' ? '#currentAsnActions button' : '.carton-sheet-tools button';
     const controls = [...document.querySelectorAll(selector)].map(button => {

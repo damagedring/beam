@@ -29,12 +29,12 @@ test('UX-27 desktop F2 previews quantities without moving scanner focus', async 
 test.describe('touch viewport', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('UX-27 phone ASN capsule virtualizes rows and resets on reopen', async ({ beam: page }) => {
+  test('UX-27 phone ASN capsule pages long live receipts and retains counts on reopen', async ({ beam: page }) => {
     await expect(page.locator('#mobileExpectedQuantities')).toHaveCount(0);
     const trigger = page.locator('#activeOrderInfo');
 
     const receipt = 'PHONE-ORDER';
-    const raw = Array.from({ length: 80 }, (_, index) => {
+    const raw = Array.from({ length: 245 }, (_, index) => {
       const code = String(index + 1).padStart(3, '0');
       return { receipt, seller: 'Fictional store', external: 'P-01',
         barcode: '10' + code, sku: 'P-' + code, name: 'Product ' + code, qty: 3 };
@@ -43,32 +43,26 @@ test.describe('touch viewport', () => {
       buffer: Buffer.from(JSON.stringify({ version: 1, data: { raw, sku: [], loc: [] }, scans: [], receipt })) });
 
     const dialog = page.locator('#orderInfoPopover');
-    const list = page.locator('#orderInfoList');
-    const first = list.locator('[aria-posinset="1"]');
-    const last = list.locator('[aria-posinset="80"]');
+    const list = page.locator('#orderInfoPopover .inspection-results-scroll');
+    const first = list.locator('tbody tr').first();
+    const last = list.locator('tbody tr').last();
     await trigger.tap();
     await expect(dialog).toBeVisible();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('#orderInfoClose')).toBeFocused();
-    await expect(first).toHaveAttribute('aria-setsize', '80');
     await expect(first).toContainText('P-001');
-    await expect(last).toHaveCount(0);
-
-    await list.focus();
-    await page.keyboard.press('End');
-    await expect(last).toHaveAttribute('aria-setsize', '80');
-    await expect(last).toContainText('P-080');
-    await expect(first).toHaveCount(0);
+    await expect(list.locator('tbody tr')).toHaveCount(200);
+    await page.locator('#resultNext').tap();
+    await expect(last).toContainText('P-245');
+    await expect(list.locator('tbody tr')).toHaveCount(45);
+    await page.locator('#resultPrev').tap();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).toHaveAttribute('aria-expanded','false');
     await expect(trigger).toBeFocused();
-    await expect(list.locator('li')).toHaveCount(0);
-
-    await enterScan(page.locator('#barcode'), raw[0].barcode);
+    await enterScan(page.locator('#barcode'),raw[0].barcode);
     await trigger.tap();
-    await expect(first.locator('.quest-count b')).toHaveText(/1\s*\/\s*3/);
-    await expect(last).toHaveCount(0);
+    await expect(first.locator('[data-comparison-label=실물]')).toHaveText('1');
     await page.locator('#orderInfoClose').tap();
     await expect(trigger).toBeFocused();
   });

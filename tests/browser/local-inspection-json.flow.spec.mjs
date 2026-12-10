@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
-import { chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openWorkFolderManager, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openWorkFolderManager, test } from './beam-fixture.mjs';
 
 import { combinedWorkbook } from './reference-fixture.mjs';
 
@@ -19,7 +19,7 @@ test('a phone-sized Work folders download includes both blind and completed Outb
  await expect(page.locator('#cartonLastDetail')).toContainText('FULL +6 EA');
  await page.locator('#cartonScanEach').click();
  await enterScan(page.locator('#cartonScan'),'0001234567891');
- await page.locator('#cartonFinish').click();
+ await clickReceiptAction(page,'#cartonFinish');
  await expect(page.locator('#cartonFeedback')).toContainText(/검수를 완료했어요|실물 확인/);
  await page.reload();
  await loadReturnsFixture(page);

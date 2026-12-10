@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { test, returnsInspection, loadReturnsFixture, loadCartons, chooseInventoryScope, chooseOutboundCarton, enterScan } from './beam-fixture.mjs';
+import { openScopeReceipt, closeScopeReceipt, test, returnsInspection, loadReturnsFixture, loadCartons, chooseInventoryScope, chooseOutboundCarton, enterScan } from './beam-fixture.mjs';
 
 test.use({isMobile:true,hasTouch:true,viewport:{width:402,height:860}});
 
@@ -78,10 +78,13 @@ for(const workflow of ['returns','blind','outbound','inventory','inventory carto
   await expect.poll(async()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.screenshot({path:info.outputPath('recent.png')});
-  await root.getByRole('button',{name:'Results',exact:true}).click();
+  if(workflow==='returns'||workflow==='outbound')await openScopeReceipt(page,workflow);
+  else await root.getByRole('button',{name:'Results',exact:true}).click();
   const finish=page.locator(scope.finish);
   await expect(finish).toBeInViewport();
   await page.screenshot({path:info.outputPath('results.png')});
+  if(workflow==='returns'||workflow==='outbound')await closeScopeReceipt(page,workflow);
+  await expect(field).toBeInViewport();
   const anchor=await scan.boundingBox();
   const scrollBefore=await page.evaluate(()=>scrollY);
   await field.focus();
@@ -204,14 +207,26 @@ for(const panel of ['Recent Input','Results']){
   const field=page.locator('#barcode'),card=page.locator('#lastScanned');
   await enterScan(field,'0012345678901');
   await field.blur();
-  if(panel==='Results')await page.getByRole('button',{name:'Results',exact:true}).click();
+  if(panel==='Results'){
+   await openScopeReceipt(page);
+   await expect(page.locator('#orderInfoPopover')).toBeVisible();
+   await field.tap();
+   await expect(page.locator('#orderInfoPopover')).toBeHidden();
+   await expect(field).toBeFocused();
+   const before=await page.evaluate(()=>scrollY);
+   await keyboardMetrics(page,510);
+   await expect(field).toBeFocused();
+   expect(await page.evaluate(()=>scrollY)).toBe(before);
+   await enterScan(field,'0012345678901');
+   await expect(card).toContainText('2 /');
+   return;
+  }
   const position=await page.evaluate(()=>{
    const tail=document.createElement('div');tail.style.height='1000px';document.body.append(tail);
    const ledger=document.querySelector('#beamTerminal .inspection-ledger-deck');
    const header=document.querySelector('body>header');
    return Math.ceil(ledger.getBoundingClientRect().top+scrollY-header.getBoundingClientRect().bottom+8);
   });
-  if(panel==='Recent Input'){
    // Chromium's touch simulator does not move this nested layout consistently.
    // Reproduce touchmove and its document scroll together; field.tap below is a real tap.
    await page.evaluate(position=>{
@@ -224,10 +239,6 @@ for(const panel of ['Recent Input','Results']){
     window.scrollTo(0,position);
     origin.dispatchEvent(new TouchEvent('touchend',{bubbles:true}));
    },position);
-  }else{
-   await page.mouse.move(55,345);
-   await page.mouse.wheel(0,position);
-  }
   await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThanOrEqual(position-3);
   await page.evaluate(()=>{
    window.dockFocusJumps=[];

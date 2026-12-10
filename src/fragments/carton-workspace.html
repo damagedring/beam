@@ -42,17 +42,7 @@
     <span class="inspection-count-badge" data-kind="excess"><span data-ko="초과" data-en="Over">초과</span> <b id="inventoryOverCount">0</b> EA</span>
     <span class="inspection-count-badge" data-kind="unknown"><span data-ko="미확인" data-en="Unverified">미확인</span> <b id="inventoryUnknownCount">0</b> EA</span>
    </div>
-   <section id="outboundScopePopover" role="dialog" aria-modal="false" aria-labelledby="outboundScopeTitle" hidden inert>
-    <header><h3 id="outboundScopeTitle"></h3><button type="button" id="outboundScopeClose" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button></header>
-    <div class="scope-results-readout" role="status" aria-atomic="true">
-     <span data-ko="검수 진행" data-en="Inspection progress">검수 진행</span>
-     <strong id="outboundScopeResultsUnits"></strong>
-     <small id="outboundScopeQuantity"></small>
-    </div>
-    <small id="outboundScopeProgressDetails"></small><p id="outboundScopePlan" hidden></p>
-    <small id="cartonScanUnitNote" hidden></small><small id="cartonInnerBoxCount" hidden></small>
-   </section>
-   <div class="order-info-veil" aria-hidden="true"></div>
+
 </div>
  <div id="outboundShipment" class="return-waybill-row" hidden>
   <span class="shipment-method"></span>
@@ -62,6 +52,18 @@
   </header>
  <div id="cartonSheet" class="inspection-sheet" hidden>
  <section id="cartonInspection" class="inspection-console inspection-results-workspace" aria-labelledby="cartonInspectionTitle cartonCurrent" hidden>
+   <section id="outboundScopePopover" class="scope-receipt-popover inspection-console inspection-results-workspace" role="dialog" aria-modal="false" aria-labelledby="outboundScopeTitle" hidden inert>
+    <header><h3 id="outboundScopeTitle"></h3><button type="button" id="outboundScopeClose" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button></header>
+    <div class="scope-results-readout" role="status" aria-atomic="true">
+     <span data-ko="검수 진행" data-en="Inspection progress">검수 진행</span>
+     <strong id="outboundScopeResultsUnits"></strong>
+     <small id="outboundScopeQuantity"></small>
+    </div>
+    <small id="outboundScopeProgressDetails"></small><p id="outboundScopePlan" hidden></p>
+    <small id="cartonScanUnitNote" hidden></small><small id="cartonInnerBoxCount" hidden></small>
+    <div class="scope-receipt-slot"></div>
+   </section>
+   <div class="order-info-veil" aria-hidden="true"></div>
   <div class="inspection-glass-head">
   <section class="carton-coverage beam-coverage" aria-labelledby="cartonCoverageLabel">
    <div class="beam-coverage-head" aria-live="polite" aria-atomic="true"><span id="cartonCoverageLabel" class="beam-coverage-title"></span><strong id="cartonCount" class="beam-coverage-quantity"></strong></div>
@@ -101,7 +103,7 @@
   </form>
   <div class="carton-console inspection-workbench inspection-ledger-deck" tabindex="0" role="region" data-ko-label="입력 기록과 검수 대조" data-en-label="Recent scans and inspection comparison" aria-label="입력 기록과 검수 대조">
   <section class="inspection-glass-ledger inspection-recent-panel"><details class="carton-history" id="cartonHistoryPanel" open><summary aria-labelledby="recentScanLabelCarton"><span id="recentScanLabelCarton" data-ko="최근 입력 5건" data-en="Last 5 scans" hidden>최근 입력 5건</span><svg class="inspection-recent-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary><div id="cartonHistory" class="tablewrap inspection-recent-ledger"></div></details><span id="cartonScanSequence" hidden></span></section>
-  <section class="inspection-glass-ledger inspection-results-card" aria-label="Results">
+  <section id="cartonResultsReceipt" class="inspection-glass-ledger inspection-results-card" aria-label="Results">
   <details class="carton-comparison inspection-results-body inspection-results-filtered" aria-labelledby="cartonComparisonTitle" open>
   <summary id="cartonComparisonTitle"><span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small id="cartonComparisonContext">현재 박스 대조</small></span><strong id="cartonResultsUnits" class="inspection-results-units inventory-results-progress"></strong><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
   <div class="inspection-ledger-filter">

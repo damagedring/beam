@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 test('UX-05/06/08/09/10/11 Returns tracking, scanner routing, frozen verdicts and undo', async ({ beam: page }) => {
   await returnsInspection(page, { singleOrder: true });
@@ -55,7 +55,7 @@ test('UX-17/18/19/21/22 Outbound tracks each carton and uses mapped identity for
   await expect(page.locator('#cartonLastItem .last-scanned-label')).toHaveText('Last Scanned#1');
   await expect(page.locator('#cartonLastItem .last-scanned-heading #cartonLastBrand')).toHaveText('ACME');
   await expect(page.locator('#cartonLast')).toHaveText('Field jacket');
-  await page.locator('#cartonLabelTrigger').click();
+  await clickReceiptAction(page,'#cartonLabelTrigger');
   await expect(page.locator('#productLabelDialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#cartonLabelTrigger')).toBeFocused();

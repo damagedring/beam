@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {enterScan,returnsInspection} from './beam-fixture.mjs';
+import { clickReceiptAction, enterScan, returnsInspection } from './beam-fixture.mjs';
 
 const enabled=process.env.BEAM_ORGANIZATION_MODE==='1';
 const syntheticScope={id:'scope-a',site:'김포 센터',brand:'Cry Later',canManage:true,canWork:false};
@@ -130,7 +130,7 @@ test('an invited worker explicitly activates scope and sends only a summary from
  expect(history).toEqual([]);
  await returnsInspection(page,{singleOrder:true});
  for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
- await page.locator('#confirmInspection').click();
+ await clickReceiptAction(page,'#confirmInspection');
  await page.locator('#confirmDifferenceAccept').click();
  await expect.poll(()=>history.length).toBe(1);
  expect(history[0]).toEqual({
@@ -185,7 +185,7 @@ test('expired organization login does not switch an active inspection to persona
  await expect(dialog.getByRole('button',{name:'개인 모드 사용'})).toBeDisabled();
  await dialog.getByRole('button',{name:'닫기'}).click();
  for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
- await page.locator('#confirmInspection').click();
+ await clickReceiptAction(page,'#confirmInspection');
  await page.locator('#confirmDifferenceAccept').click();
  await expect(page.locator('#confirmInspection')).toBeHidden();
  await expect(page.locator('body')).toHaveAttribute('data-beam-work-mode','organization');

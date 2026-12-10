@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { enterScan, returnsInspection, test } from './beam-fixture.mjs';
+import { openScopeReceipt, enterScan, returnsInspection, test } from './beam-fixture.mjs';
 
 test('Results uses one centered chevron per control and the party tracking ratio',async({beam:page},info)=>{
  await returnsInspection(page);
@@ -8,7 +8,7 @@ test('Results uses one centered chevron per control and the party tracking ratio
  const filter=panel.locator('#filter'),mark=panel.locator('.inspection-ledger-filter svg');
  for(const width of [1440,390,320]){
   await page.setViewportSize({width,height:900});
-  if(width<761)await page.getByRole('button',{name:'Results',exact:true}).click();
+  await openScopeReceipt(page);
   await expect(disclosure).toBeVisible();
   await expect(mark).toBeVisible();
   const [h,d,f,m]=await Promise.all([heading.boundingBox(),disclosure.boundingBox(),filter.boundingBox(),mark.boundingBox()]);

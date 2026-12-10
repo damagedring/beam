@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
-import {chooseOutboundCarton, enterScan, loadCartons, returnsInspection} from './beam-fixture.mjs';
+import { clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, returnsInspection } from './beam-fixture.mjs';
 
 const app='https://beam.example.test',drive='https://drive.example.test',api='https://www.googleapis.com/upload/drive/v3/files';
 const fixture = (dir,file)=>readFile(new URL('../../'+dir+'/'+file,import.meta.url));
@@ -91,7 +91,7 @@ for(const shared of [false,true])test('inspection sync retains pending work and 
  };
  const finishReturns=async()=>{
   for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
-  await page.locator('#confirmInspection').click();
+  await clickReceiptAction(page,'#confirmInspection');
   await page.locator('#confirmDifferenceAccept').click();
  };
  await page.goto(app);
@@ -167,7 +167,7 @@ for(const shared of [false,true])test('inspection sync retains pending work and 
  await loadCartons(page,'Outbound');
  await chooseOutboundCarton(page,'OUT-1','BOX-1');
  for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
- await page.locator('#cartonFinish').click();
+ await clickReceiptAction(page,'#cartonFinish');
  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
  await settings();
  await expect(page.locator('#beamDriveSyncNote')).toContainText('갱신할 수 없어');

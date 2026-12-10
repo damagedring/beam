@@ -1,5 +1,5 @@
 import {expect} from '@playwright/test';
-import {enterScan, openReturnsFixtureOrder, returnsInspection, test} from './beam-fixture.mjs';
+import { clickReceiptAction, enterScan, openReturnsFixtureOrder, returnsInspection, test } from './beam-fixture.mjs';
 
 test('the built app keeps framing disabled and camera available on the controlled host', async ({page, request, baseURL}) => {
   const response = await request.get('./');
@@ -28,7 +28,7 @@ test('local import, inspection and reload use only packaged requests', async ({b
   page.on('request', request => requests.push(request));
   await returnsInspection(page, {singleOrder: true});
   for (let i = 0; i < 3; i++) await enterScan(page.locator('#barcode'), '0012345678901');
-  await page.locator('#confirmInspection').click();
+  await clickReceiptAction(page,'#confirmInspection');
   await page.locator('#confirmDifferenceAccept').click();
   await expect(page.locator('#confirmInspection')).toBeHidden();
   await page.reload();

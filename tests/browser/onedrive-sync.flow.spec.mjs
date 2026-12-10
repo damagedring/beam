@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
-import {chooseInventoryScope,chooseOutboundCarton,enterScan,loadCartons,returnsInspection} from './beam-fixture.mjs';
+import { clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, returnsInspection } from './beam-fixture.mjs';
 
 const app='https://beam.example.test',one='https://one.example.test';
 const graph='https://graph.microsoft.com/v1.0',storage='https://sample.files.1drv.com/fixture';
@@ -72,7 +72,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  await expect(page.locator('#beamCloudOneDriveSync')).toBeHidden();
  await page.locator('#dataClose').click();
  for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
- await page.locator('#confirmInspection').click();
+ await clickReceiptAction(page,'#confirmInspection');
  await page.locator('#confirmDifferenceAccept').click();
  await expect.poll(()=>puts.length).toBe(1);
  expect(history.inspections[0].log).toMatchObject({workflow:'return',order:'TEST-1',outcome:'matched'});
@@ -86,7 +86,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  await page.locator('#beamOneDriveDismiss').click();
  await page.locator('#dataClose').click();
  for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
- await page.locator('#cartonFinish').click();
+ await clickReceiptAction(page,'#cartonFinish');
  await settings();
  await expect(page.locator('#beamCloudOneDriveSync')).toHaveText(/^마지막 동기화 \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
  await expect(page.locator('#beamOneDriveSyncStatus')).toHaveText('동기화 대기 중인 검수 이력이 있어요.');
@@ -108,7 +108,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  await loadCartons(page,'Inventory');
  await chooseInventoryScope(page, 'LOC-1', 'BOX-1');
  for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
- await page.locator('#cartonFinish').click();
+ await clickReceiptAction(page,'#cartonFinish');
  await expect.poll(()=>puts.length).toBe(3);
  expect(history.inspections.map(entry=>entry.log.workflow)).toEqual(['return','outbound','inventory']);
  expect(puts.map(x=>x.method)).toEqual(['create','update','update']);

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseInventoryScope, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 async function wedge(page, value) {
   await page.keyboard.type(value);
@@ -33,7 +33,7 @@ test('UX-08 Returns scanner ignores ordinary, modified, composing, repeating and
   await field.blur();
   await expectIgnoredBursts(page, code, entries);
 
-  await page.locator('#asnShare').click();
+  await clickReceiptAction(page,'#asnShare');
   const dialog = page.locator('#asnShareDialog');
   await expect(dialog).toBeVisible();
   expect((await keydownBurst(dialog, code)).every(Boolean)).toBe(true);

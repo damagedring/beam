@@ -1,9 +1,9 @@
 import { expect } from '@playwright/test';
-import { test, returnsInspection, loadCartons, chooseOutboundCarton, enterScan } from './beam-fixture.mjs';
+import { openScopeReceipt, scopeBackdrop, test, returnsInspection, loadCartons, chooseOutboundCarton, enterScan } from './beam-fixture.mjs';
 
 test.describe('inspection context on touch', () => {
  test.use({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
- test('shows the store and order scope before opening the detail and swipes live order comparisons', async ({beam:page},info)=>{
+ test('shows the store and order scope before opening the live receipt on touch', async ({beam:page},info)=>{
   await returnsInspection(page);
   await expect(page.locator('#beamContextToggle')).toBeHidden();
   await expect(page.locator('#beamWorkName')).toBeVisible();
@@ -15,42 +15,15 @@ test.describe('inspection context on touch', () => {
   await expect(scope).toBeFocused();
   await enterScan(page.locator('#barcode'),'0012345678901');
   const deck=page.locator('#beamTerminal .inspection-ledger-deck');
-  const recent=deck.locator('#scanActivitySection'), result=deck.locator('#results');
-  await expect(deck.locator(':scope > .inspection-glass-ledger')).toHaveCount(2);
-  await expect(deck).toHaveCSS('scroll-snap-type','x mandatory');
-  await expect(recent).toHaveCSS('scroll-snap-align','start');
-  const tabs=page.locator('#beamTerminal .inspection-results-tabs');
-  const recentTab=tabs.getByRole('button',{name:'최근 입력'}),resultsTab=tabs.getByRole('button',{name:'Results'});
-  await expect(recentTab).toHaveAttribute('aria-pressed','true');
-  expect((await resultsTab.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  const deckWidth=await deck.evaluate(el=>el.clientWidth);
-  for(const card of await deck.locator(':scope > .inspection-glass-ledger').all()){
-   expect(Math.abs((await card.boundingBox()).width-deckWidth)).toBeLessThanOrEqual(1);
-  }
+  const recent=deck.locator('#scanActivitySection'), result=page.locator('#orderInfoPopover #results');
+  await expect(deck.locator(':scope > .inspection-glass-ledger')).toHaveCount(1);
   await expect(recent.locator('.sheet-row').first()).toHaveCSS('display','grid');
+  await expect(result).toBeHidden();
+  await scope.tap();
   await expect(result.locator('tbody tr')).toHaveCount(2);
-  await expect(result.locator('tbody tr').first()).toHaveCSS('scroll-snap-align','none');
-  await deck.scrollIntoViewIfNeeded();
-  const touch=await page.context().newCDPSession(page);
-  const swipe=async(from,direction)=>{
-   const bounds=await deck.boundingBox();
-   return touch.send('Input.synthesizeScrollGesture',{
-    x:Math.round(bounds.x+from*bounds.width),y:Math.round(bounds.y+64),xDistance:direction*Math.round(bounds.width*.68),
-    yDistance:0,gestureSourceType:'touch',speed:500,preventFling:true,
-   });
-  };
-  await page.screenshot({path:info.outputPath('recent-ledger.png')});
-  await swipe(.8,-1);
-  await expect.poll(()=>deck.evaluate(element=>element.scrollLeft)).toBeGreaterThan(200);
-  await expect(resultsTab).toHaveAttribute('aria-pressed','true');
-  await expect.poll(async()=>{
-   const card=await deck.locator('.inspection-results-card').boundingBox(),frame=await deck.boundingBox();
-   return Math.abs(card.x-frame.x);
-  }).toBeLessThanOrEqual(1);
   await expect(result.locator('[data-comparison-label=실물]').first()).toHaveText('1');
   await expect.poll(()=>result.locator('.comparison-ledger').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
-  await page.screenshot({path:info.outputPath('comparison-ledger.png')});
-  const filter=result.locator('#filter'), summary=result.locator(':scope > summary');
+  const filter=result.locator('#filter'),summary=result.locator('summary');
   await expect(filter).toBeInViewport();
   await expect(filter).toHaveCSS('border-radius','999px');
   const [headRect,filterRect]=await Promise.all([summary.boundingBox(),filter.boundingBox()]);
@@ -60,17 +33,10 @@ test.describe('inspection context on touch', () => {
   await expect(result.locator('[data-comparison-label=실물]')).toHaveCount(0);
   await filter.selectOption('all');
   await expect(result.locator('[data-comparison-label=실물]')).toHaveCount(2);
-  await swipe(.2,1);
-  await expect.poll(()=>deck.evaluate(el=>el.scrollLeft)).toBe(0);
-  await expect(recentTab).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#confirmInspection')).toBeInViewport();
+  await page.screenshot({path:info.outputPath('comparison-ledger.png')});
+  await page.locator('#orderInfoClose').tap();
   await expect(recent.locator('.sheet-row')).toHaveCount(1);
-  await resultsTab.tap();
-  await expect(resultsTab).toHaveAttribute('aria-pressed','true');
-  await expect.poll(async()=>{
-   const footer=await deck.locator('.inspection-results-actions').boundingBox(), dock=await page.locator('#scanform').boundingBox();
-   return footer.y+footer.height<=dock.y;
-  }).toBe(true);
-  await expect(result.locator('[data-comparison-label=실물]').first()).toHaveText('1');
   await expect(page.locator('#barcode')).toHaveCSS('border-radius','999px');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
  });
@@ -99,16 +65,15 @@ test('desktop ASN capsule previews the active order while leaving store informat
  await trigger.hover();
  await expect(pane).toBeVisible();
  await expect(pane).toHaveAttribute('data-preview','true');
- const veil=pane.locator('xpath=following-sibling::*[1]');
  const blur='blur(8px) saturate(0.72)';
- await expect(veil).toHaveCSS('backdrop-filter',blur);
+ await expect.poll(()=>scopeBackdrop(pane)).toBe(blur);
  await expect(page.locator('#returnResultsUnits')).toBeVisible();
  await expect(page.locator('#results #returnResultsUnits')).toHaveCount(0);
  await expect(page.locator('#orderInfoTitle')).toHaveText('EX-01');
  await page.locator('#beamWorkName').hover();await expect(pane).toBeHidden();
  await trigger.click();await expect(pane).toBeVisible();
  await expect(pane).toHaveAttribute('data-preview','false');
- await expect(veil).toHaveCSS('backdrop-filter',blur);
+ await expect.poll(()=>scopeBackdrop(pane)).toBe(blur);
  await expect(page.locator('#orderInfoClose')).toBeFocused();
  await page.keyboard.press('Escape');
  await expect(trigger).toBeFocused();await expect(pane).toBeHidden();
@@ -125,8 +90,7 @@ test('desktop carton capsule previews box-only totals, independently of the orde
  await expect(capsule.locator('.scope-info-glyph use')).toHaveAttribute('href','#beam-glyph-info');
  await capsule.hover();await expect(pane).toBeVisible();
  await expect(page.locator('#outboundScopeTitle')).toHaveText('BOX-1');
- const veil=pane.locator('xpath=following-sibling::*[1]');
- await expect(veil).toHaveCSS('backdrop-filter','blur(8px) saturate(0.72)');
+ await expect.poll(()=>scopeBackdrop(pane)).toBe('blur(8px) saturate(0.72)');
  await expect(page.locator('#outboundScopeResultsUnits')).toBeVisible();
  await expect(page.locator('#cartonResultsUnits')).toBeHidden();
  await expect(page.locator('#outboundScopeQuantity')).toContainText('전체 예정 3 EA');
@@ -134,9 +98,9 @@ test('desktop carton capsule previews box-only totals, independently of the orde
  await page.locator('#cartonInspectionTitle').hover();await expect(pane).toBeHidden();
  await capsule.click();
  await expect(pane).toHaveAttribute('data-preview','false');
- await expect(veil).toHaveCSS('backdrop-filter','blur(8px) saturate(0.72)');
+ await expect.poll(()=>scopeBackdrop(pane)).toBe('blur(8px) saturate(0.72)');
  await page.keyboard.press('Escape');
- await expect(veil).toBeHidden();
+ await expect(pane).toBeHidden();
 });
 test.describe('tap the full scope capsule',()=>{
  test.use({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
@@ -144,7 +108,7 @@ test.describe('tap the full scope capsule',()=>{
   await returnsInspection(page);
   await page.locator('#activeOrderInfo .order-key').tap();
   await expect(page.locator('#orderInfoPopover')).toHaveAttribute('data-preview','false');
-  await expect(page.locator('#orderInfoPopover + .order-info-veil')).toHaveCSS('backdrop-filter','blur(8px) saturate(0.72)');
+  await expect.poll(()=>scopeBackdrop(page.locator('#orderInfoPopover'))).toBe('blur(8px) saturate(0.72)');
   await page.locator('#orderInfoClose').tap();
   await expect(page.locator('#activeOrderInfo')).toBeFocused();
  });
@@ -186,6 +150,7 @@ test('ledger controls collapse, expand, and preserve the inspected totals', asyn
 test('outbound comparison folds independently of recent history', async ({beam:page})=>{
  await loadCartons(page,'Outbound');await chooseOutboundCarton(page,'OUT-1','BOX-1');
  await enterScan(page.locator('#cartonScan'),'0001234567890');
+ await openScopeReceipt(page,'outbound');
  const comparison=page.locator('#cartonComparisonTitle');
  await comparison.press('Space');await expect(page.locator('#cartonRows')).toBeHidden();
  await expect(page.locator('#cartonHistory .sheet-row')).toHaveCount(1);
@@ -216,7 +181,7 @@ for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
    await expect(page.locator('#activityExpand')).toHaveCSS('border-radius','999px');
    const card=page.locator('#beamTerminal .inspection-results-card');
    const list=card.locator('.inspection-results-scroll'), finish=card.locator('#confirmInspection'),share=card.locator('#asnShare');
-   if(viewport.width<700)await page.locator('#beamTerminal .inspection-results-tabs').getByRole('button',{name:'Results'}).click();
+   await openScopeReceipt(page);
    await expect(list.locator('tbody tr')).toHaveCount(30);
    for(const scope of [list,page.locator('#scanActivity')]){
     const identity=scope.locator('.inspection-product-identity').first();
@@ -236,8 +201,8 @@ for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
    await expect(page.locator('#beamTerminal .inspection-results-card .inspection-results-actions')).toHaveCSS('border-bottom-left-radius','0px');
    await expect(finish).toBeInViewport();
    await expect(share).toBeInViewport();
-   const before=await finish.boundingBox(),dock=await page.locator('#scanform').boundingBox();
-   expect(before.y+before.height).toBeLessThan(dock.y);
+   const before=await finish.boundingBox();
+   expect(before.y+before.height).toBeLessThan(page.viewportSize().height);
    await expect.poll(()=>list.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeGreaterThan(150);
    await list.evaluate(el=>{el.scrollTop=el.scrollHeight});
    expect(await finish.boundingBox()).toEqual(before);

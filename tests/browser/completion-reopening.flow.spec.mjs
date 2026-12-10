@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
 
 const barcode = '0001234567890';
 
@@ -18,7 +18,7 @@ async function openOrderProgress(page) {
 async function scanAndFinish(page, quantity) {
   const scan = page.locator('#cartonScan');
   for (let i = 0; i < quantity; i++) await enterScan(scan, barcode);
-  await page.locator('#cartonFinish').click();
+  await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
 }
 
@@ -81,7 +81,7 @@ test('two Inventory tabs keep both local ledgers and save only one counting meth
 
   for (let i = 0; i < 5; i++) await enterScan(page.locator('#cartonScan'), barcode);
   for (let i = 0; i < 3; i++) await enterScan(other.locator('#cartonScan'), barcode);
-  await Promise.all([page.locator('#cartonFinish').click(), other.locator('#cartonFinish').click()]);
+  await Promise.all([clickReceiptAction(page,'#cartonFinish'), clickReceiptAction(other,'#cartonFinish')]);
   const success = '검수를 완료했어요.';
   const conflict = /다른 창|다른 탭|실사 방식|충돌/;
   await expect.poll(async () => {

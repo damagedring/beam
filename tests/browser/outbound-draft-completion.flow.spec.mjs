@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
 
 async function draftExists(page) {
   return page.evaluate(async () => {
@@ -30,7 +30,7 @@ test('a durable Finish never reopens the exact checkpoint left by interrupted cl
       return this.transaction.db.name === 'beam-outbound-drafts' ? this.get(key) : remove.call(this, key);
     };
   });
-  await page.locator('#cartonFinish').click();
+  await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
   expect(await draftExists(page)).toBe(true);
 
@@ -64,7 +64,7 @@ test('a second tab keeps the edited FULL draft when an older quantity is complet
     return createIndexedRecoveryStore(undefined, 'beam-outbound-drafts').hasDraft(entry => entry.events[0].caseUnitsOverride === 4);
   })).toBe(true);
 
-  await first.locator('#cartonFinish').click();
+  await clickReceiptAction(first,'#cartonFinish');
   await expect(first.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
   await second.locator('#cartonBack').click();
   await second.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();

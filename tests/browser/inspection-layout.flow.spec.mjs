@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { test, returnsInspection, openReturnsFixtureOrder, enterScan, loadCartons, chooseOutboundCarton } from './beam-fixture.mjs';
+import { openScopeReceipt, closeScopeReceipt, test, returnsInspection, openReturnsFixtureOrder, enterScan, loadCartons, chooseOutboundCarton } from './beam-fixture.mjs';
 
 for(const workflow of ['Returns','Outbound']){
  test(workflow+' keeps one inspection layout in both themes and fits the camera inside the phone field',async({beam:page})=>{
@@ -21,12 +21,14 @@ for(const workflow of ['Returns','Outbound']){
    await expect(count).toBeHidden();
    await expect(last).toBeVisible();
    await expect(ledger).toBeVisible();
+   await openScopeReceipt(page,workflow.toLowerCase());
    const [fieldBox,lastBox,ledgerBox,toolBox]=await Promise.all([field,last,recent,tools].map(x=>x.boundingBox()));
    expect(fieldBox.y).toBeGreaterThan(lastBox.y);
    expect(fieldBox.y+fieldBox.height).toBeGreaterThan(1070);
    await expect(field).toHaveCSS("border-radius","999px");
    await expect(ledger).toHaveCSS("color",theme==="light"?"rgb(23, 23, 23)":"rgb(245, 245, 245)");
    expect(toolBox.y).toBeLessThan(fieldBox.y);
+   await closeScopeReceipt(page,workflow.toLowerCase());
    expect(ledgerBox.y).toBeGreaterThanOrEqual(lastBox.y+lastBox.height-1);
    if(returns){
     if(theme==='dark'){
@@ -235,15 +237,17 @@ test('expanding a long Results list does not shift the scan or recent panels',as
  await openReturnsFixtureOrder(page);
  await enterScan(page.locator('#barcode'),raw[0].barcode);
  const readout=page.locator('#lastScanned'),recent=page.locator('#scanActivitySection');
+ await openScopeReceipt(page);
  const panel=page.locator('#results'),heading=panel.locator('summary');
  await expect(panel).toHaveAttribute('open','');
  const [scan,ledger,result]=await Promise.all([readout.boundingBox(),recent.boundingBox(),heading.boundingBox()]);
  const inset=await recent.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue('--inspection-u'))*4);
  expect(scan.x).toBeCloseTo(ledger.x+inset,0);
  expect(scan.x+scan.width).toBeLessThanOrEqual(ledger.x+ledger.width-inset+0.5);
- expect(scan.x+scan.width).toBeLessThan(result.x);
+ expect(result.width).toBeGreaterThan(0);
+ await expect(page.locator('#orderInfoPopover #results')).toBeVisible();
  expect(ledger.y-scan.y-scan.height).toBeGreaterThanOrEqual(0);
- expect(ledger.y-scan.y-scan.height).toBeLessThanOrEqual(16);
+ await expect(recent).toBeInViewport();
  await heading.click();
  await expect(panel).not.toHaveAttribute('open','');
  expect((await recent.boundingBox()).y).toBeCloseTo(ledger.y,0);

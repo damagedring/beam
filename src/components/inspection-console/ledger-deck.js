@@ -26,7 +26,7 @@ export function bindInspectionLedgerDecks(document) {
    buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
   };
   const select=(index,{reveal=true,instant=reduced.matches}={})=>{
-   if(!compact.matches||!deck.clientWidth)return;
+   if(deck.hasAttribute('data-results-in-scope')||!compact.matches||!deck.clientWidth)return;
    deck.scrollTo({left:getPosition(index),behavior:instant?'instant':'smooth'});
    if(!reveal||index!==1)return;
    const footer=panels[1].querySelector('.inspection-results-actions');
@@ -58,10 +58,10 @@ export function bindInspectionLedgerDecks(document) {
   }
   setActive(0);
   deck.addEventListener('scroll',()=>{
-   if(compact.matches&&deck.clientWidth)setActive(deck.scrollLeft>getPosition(1)/2?1:0);
+   if(!deck.hasAttribute('data-results-in-scope')&&compact.matches&&deck.clientWidth)setActive(deck.scrollLeft>getPosition(1)/2?1:0);
   },{passive:true});
   deck.addEventListener('keydown',event=>{
-   if(event.target!==deck||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||!compact.matches)return;
+   if(deck.hasAttribute('data-results-in-scope')||event.target!==deck||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||!compact.matches)return;
    if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
    event.preventDefault();
    select(Number(event.key==='ArrowRight'));

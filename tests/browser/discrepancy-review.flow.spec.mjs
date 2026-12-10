@@ -1,17 +1,18 @@
 import {expect} from '@playwright/test';
-import {test, enterScan, returnsInspection} from './beam-fixture.mjs';
+import { openScopeReceipt, clickReceiptAction, test, enterScan, returnsInspection } from './beam-fixture.mjs';
 
 test('a discrepant physical count stays read-only while customer and adjustment steps are recorded', async ({beam: page}, info) => {
   await returnsInspection(page, {singleOrder: true});
   await enterScan(page.locator('#barcode'), '0012345678901');
   const finish = page.locator('#confirmInspection');
+  await openScopeReceipt(page);
   await expect(finish).toHaveText('실물 확인 완료');
   await finish.click();
   await page.locator('#confirmDifferenceAccept').click();
   await expect(page.locator('#confirmHint')).toContainText('고객사 전달 필요');
   for (const selector of ['#barcode','#undo','#reset']) await expect(page.locator(selector)).toBeDisabled();
   const review = page.locator('#discrepancyReviewDialog');
-  await page.locator('#returnReview').click();
+  await clickReceiptAction(page,'#returnReview');
   await expect(review).toBeVisible();
   await expect(review.locator('#discrepancyReviewStatus')).toContainText('고객사 전달 필요');
   await page.screenshot({path:info.outputPath('discrepancy-follow-up.png')});
@@ -29,13 +30,13 @@ test('a discrepant physical count stays read-only while customer and adjustment 
   await expect(review.locator('#discrepancyReviewStatus')).toContainText('최종 완료');
   await page.locator('#discrepancyReviewClose').click();
   await expect(page.locator('#actual')).toHaveText('1');
-  await page.locator('#returnRecheck').click();
+  await clickReceiptAction(page,'#returnRecheck');
   await page.locator('#returnRecheckStart').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#returnRecheckDialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#actual')).toHaveText('1');
-  await page.locator('#returnRecheck').click();
+  await clickReceiptAction(page,'#returnRecheck');
   await page.locator('#returnRecheckStart').click();
   await expect(page.locator('#barcode')).toBeEnabled();
   await expect(page.locator('#actual')).toHaveText('0');
@@ -61,7 +62,7 @@ test('viewing another ASN from the mix-up notice does not switch the active scan
   await search.fill('1111-2222-3333');
   await search.press('Enter');
   await enterScan(page.locator('#barcode'),'0012345678901');
-  await page.locator('#confirmInspection').click();
+  await clickReceiptAction(page,'#confirmInspection');
   await page.locator('#confirmDifferenceAccept').click();
   await expect(page.locator('#barcode')).toBeDisabled();
   await page.keyboard.press('Escape');

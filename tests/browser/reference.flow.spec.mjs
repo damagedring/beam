@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { buffer } from 'node:stream/consumers';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
 import { annexMapping, chooseReferenceFile, combinedWorkbook, expectImported, mapConfirm, mapWorkbook, referenceSettings } from './reference-fixture.mjs';
 
 const originalMapping = {
@@ -512,7 +512,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await history.getByRole('button',{name:'박스당 수량 수정 · SKU-A'}).first().click();
   await enterUnits('5');
   await expect(count).toContainText('정상 10 / 전체 예정 10');
-  await page.locator('#cartonFinish').click();
+  await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
   await page.setViewportSize({width:1440,height:900});
   await page.locator('#cartonBack').click();
@@ -523,7 +523,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await expect(page.locator('#cartonLastDetail')).toContainText('FULL +10 EA');
   await expect(page.locator('#cartonScanUnitNote')).toContainText('박스당 수량 · 10 EA');
   await expect(page.locator('#cartonCount')).toContainText('정상 10 / 전체 예정 10');
-  await page.locator('#cartonFinish').click();
+  await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
   await expect(page.locator('#cartonFinish')).toBeDisabled();
   await page.evaluate(async () => {

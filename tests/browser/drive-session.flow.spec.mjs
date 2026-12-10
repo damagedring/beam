@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {createDriveSessionRouter} from '../../server/drive-session.mjs';
-import {enterScan,returnsInspection} from './beam-fixture.mjs';
+import { clickReceiptAction, enterScan, returnsInspection } from './beam-fixture.mjs';
 const enabled=process.env.BEAM_DRIVE_SESSION==='1';
 const origin='https://beam-session.example.test',prefix='/integrations/google-drive/';
 
@@ -55,7 +55,7 @@ for(const language of ['ko','en'])test(`closing Google sign-in keeps the hosted 
  await expect(page.locator('#beamCloudGoogleSync')).toBeHidden();
  await page.locator('#dataClose').click();
  for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
- await page.locator('#confirmInspection').click();
+ await clickReceiptAction(page,'#confirmInspection');
  await page.locator('#confirmDifferenceAccept').click();
  await expect.poll(()=>saved.length).toBe(1);
  await settings();

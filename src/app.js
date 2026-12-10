@@ -462,7 +462,7 @@ const returnsScan = createReturnsScanCommands({
 $('scanform').onsubmit=e=>{e.preventDefault();if(confirmationOpen(document))return;const barcode=$('barcode').value.trim();if(!barcode)return;if(isInnerBoxCommand(barcode)||returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'})){$('barcode').value='';focusBeamInput('barcode');}};
 $('undo').onclick=()=>undoSheetEvent();
 $('reset').onclick=async()=>{if(returnReadOnly())return;const current=currentReturnDecision();if(await uiConfirm(`ASN ${state.receipt}의 스캔 기록만 초기화할까요? 저장된 작업파일은 바뀌지 않습니다.`)&&current()&&!returnReadOnly()){if(!returnsScan.reset())return;setUI('feedback','이 ASN의 스캔 기록을 초기화했습니다.',false,true);focusBeamInput('barcode');}};
-$('filter').onchange=draw;$('results').ontoggle=draw;
+const refreshResults=()=>drawComparison(reconcileView(state.data,state.receipt,state.scans));$('filter').onchange=refreshResults;$('results').ontoggle=refreshResults;
 function download(name,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 const date=()=>new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
 function checkedWorkJSONSize(value,limit){return checkWorkJSONSize(value,limit,language==='en');}
@@ -550,8 +550,7 @@ exampleWorkbook=attachExampleWorkbook({
 });
 
 const peeks=createReturnsPeeks({
- $,document,window,esc,tr,isEnglish:()=>language==='en',getState:()=>state,rawRows,
- asnStoreKey:id=>asnStoreKey(id),selectedWorkStoreKey:()=>selectedWorkStoreKey(),reconcileView,
+ $,document,window,esc,tr,isEnglish:()=>language==='en',getState:()=>state,
  receiptDisplay:id=>receiptDisplay(id),activityCellState:(...args)=>activityCellState(...args),beamIcon,
 });
 function closeOrderInfo(restore){peeks.closeOrderInfo(restore);}
@@ -675,8 +674,8 @@ $('receiptBarcodeDialog').addEventListener('close',()=>{
 peeks.bindOrder();
 
 $('results').append($('resultPager'));
-$('resultPrev').onclick=()=>{inspectionView.previousPage();draw();$('results').querySelector('.tablewrap').scrollTop=0;};
-$('resultNext').onclick=()=>{inspectionView.nextPage();draw();$('results').querySelector('.tablewrap').scrollTop=0;};
+$('resultPrev').onclick=()=>{inspectionView.previousPage();refreshResults();$('results').querySelector('.tablewrap').scrollTop=0;};
+$('resultNext').onclick=()=>{inspectionView.nextPage();refreshResults();$('results').querySelector('.tablewrap').scrollTop=0;};
 $('orderTabs').onclick=e=>{const tab=e.target.closest?.('[data-order-tab]');if(tab&&!tab.disabled&&tab.dataset.orderTab!==state.receipt)switchOrderTab(tab.dataset.orderTab);};
 $('orderTabs').onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const list=[...$('orderTabs').querySelectorAll('[data-order-tab]:not(:disabled)')],at=list.indexOf(e.target);if(at<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?list.length-1:(at+(e.key==='ArrowRight'?1:-1)+list.length)%list.length;list[n].focus();};
 const referenceImport=attachReferenceImport({

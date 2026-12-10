@@ -65,4 +65,4 @@ event’s own quantity. End or a new scan returns to the latest. The existing
 header retains icon-only disclosure controls and accessible names; the redundant visible title and rail caption are omitted. Results coverage still excludes surplus
 and unverified units, and a blind count has no denominator. Recent Input uses the product UI face for tabular quantities and clock readings; units and dates are secondary.
 
-ASN and parcel-carton Results omit the duplicate progress readouts. The existing scope popover owns the matched/expected total and the breakdown in both preview and pinned states, with the same optional backdrop treatment. Inventory and blind counts retain their footer readout.
+ASN and outbound carton capsules own the single live Results receipt, including the product comparison, filters and workflow actions. Hover only previews it; clicking, tapping or pressing Enter opens the interactive receipt. Both use the same optional backdrop. Inventory and blind keep their existing ledger and footer.

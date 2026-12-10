@@ -1,5 +1,5 @@
 import { cartonShipmentInfo } from '../../domain/carton-verification.js';
-import { bindScopeInfo,positionScopeInfo } from '../../components/inspection-console/scope-info.js';
+import { bindScopeInfo,positionScopeInfo,setScopePaneOpen } from '../../components/inspection-console/scope-info.js';
 
 const controllers=new WeakMap();
 export function bindOutboundScopeInfo(document){
@@ -9,7 +9,7 @@ export function bindOutboundScopeInfo(document){
  function close(restore=false){
   if(pane.hidden)return;
   const focusInside=pane.contains(document.activeElement);
-  pane.hidden=true;pane.inert=true;pinned=false;
+  setScopePaneOpen(pane,false);pane.inert=true;pinned=false;
   button.setAttribute('aria-expanded','false');
   if(restore&&focusInside)button.focus({preventScroll:true});
  }
@@ -24,15 +24,16 @@ export function bindOutboundScopeInfo(document){
  }
  function open(pin){
   if(!key||document.querySelector('dialog[open]')||(pinned&&!pin))return;
-  draw();pinned=pin;pane.hidden=false;pane.inert=!pin;
+  draw();pinned=pin;setScopePaneOpen(pane,true);pane.inert=!pin;
   pane.dataset.preview=String(!pin);button.setAttribute('aria-expanded','true');
-  positionScopeInfo(pane,capsule,window,330);
+  positionScopeInfo(pane,capsule,window,680);
   if(pin)$('outboundScopeClose').focus({preventScroll:true});
  }
  bindScopeInfo(capsule,{selector:'#cartonWorkspace[data-mode=outbound] #cartonScopeCapsule',
   ignore:'#cartonProgressMarkers,#cartonProgressNote',open:()=>open(false),leave:()=>{if(!pinned)close();},activate:()=>{if(pinned)close(true);else open(true);}});
  $('outboundScopeClose').onclick=()=>close(true);
  document.addEventListener('pointerdown',event=>{
+  if(document.querySelector('dialog[open]'))return;
   if(event.target.closest?.('#cartonProgressMarkers,#cartonProgressNote')||(!capsule.contains(event.target)&&!pane.contains(event.target)))close();
  });
  document.addEventListener('keydown',event=>{
@@ -40,13 +41,17 @@ export function bindOutboundScopeInfo(document){
   event.preventDefault();event.stopImmediatePropagation();close(true);
  },true);
  window.addEventListener('scroll',event=>{if(!pane.contains(event.target))close();},true);
- window.addEventListener('resize',()=>close());window.addEventListener('blur',()=>close());
- controllers.set(document,next=>{
+ window.addEventListener('resize',()=>{if(pinned&&capsule.getClientRects().length)positionScopeInfo(pane,capsule,window,680);else close();});window.addEventListener('blur',()=>close());
+ const receipt=$('cartonResultsReceipt'),deck=receipt.parentElement,slot=pane.querySelector('.scope-receipt-slot');
+ controllers.set(document,(next,outbound)=>{
+  const host=outbound?slot:deck;
+  if(receipt.parentElement!==host)host.append(receipt);
+  deck.toggleAttribute('data-results-in-scope',outbound);
   if(next!==key){close();key=next;}
   if(!pane.hidden)draw();
  });
 }
-export function refreshOutboundScopeInfo(document,key){controllers.get(document)?.(key);}
+export function refreshOutboundScopeInfo(document,key,outbound=false){controllers.get(document)?.(key,outbound);}
 
 const shipmentDrawings=new WeakMap();
 export function drawOutboundShipment(document,group,box,l){

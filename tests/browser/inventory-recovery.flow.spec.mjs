@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
 import { combinedWorkbook } from './reference-fixture.mjs';
 
 const location = 'LOC-RECOVERY', boxA = 'BOX-A', boxB = 'BOX-B';
@@ -67,7 +67,7 @@ test('UX-17a restores pasted and scanned events in carton order, then undo and F
 
   await page.locator('#cartonUndo').click();
   await expect.poll(checkpointEvents.bind(null, page)).toEqual([before.slice(0, 2)]);
-  await page.locator('#cartonFinish').click();
+  await clickReceiptAction(page,'#cartonFinish');
   await expect(feedback(page)).toHaveText('검수를 완료했어요.');
   await expect.poll(checkpointEvents.bind(null, page)).toEqual([]);
 

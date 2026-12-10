@@ -1,5 +1,5 @@
 import {expect} from '@playwright/test';
-import {test,returnsInspection} from './beam-fixture.mjs';
+import { clickReceiptAction, test, returnsInspection } from './beam-fixture.mjs';
 test('open ASN focus survives reset cancellation and draft restoration on a short desktop',async({beam:page})=>{
  await page.setViewportSize({width:1024,height:640});
  await returnsInspection(page,{singleOrder:true});
@@ -13,8 +13,8 @@ test('open ASN focus survives reset cancellation and draft restoration on a shor
  await page.reload(); await page.locator('#beamRecoverDraft').click();
  await scan();
  await expect(page.locator('#lastScannedProgress')).toContainText('3 / 3');
- await page.locator('#confirmInspection').click(); await page.locator('#confirmDifferenceAccept').click();
+ await clickReceiptAction(page,'#confirmInspection'); await page.locator('#confirmDifferenceAccept').click();
  await expect(field).toBeDisabled(); await expect(page.locator('#confirmHint')).toContainText('읽기 전용');
- await page.locator('#returnRecheck').click(); await page.locator('#returnRecheckStart').click();
+ await clickReceiptAction(page,'#returnRecheck'); await page.locator('#returnRecheckStart').click();
  await scan(); await expect(page.locator('#lastScannedProgress')).toContainText('1 / 3');
 });

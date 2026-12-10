@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseInventoryScope, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 const dialogOf = page => page.locator('#beamActionConfirmation');
 const accept = dialog => dialog.getByRole('button', { name: '확인', exact: true });
@@ -59,7 +59,7 @@ test('Inventory difference completion requires deliberate confirmation after sca
   await loadCartons(page, 'Inventory');
   await chooseInventoryScope(page, 'LOC-1');
   await enterScan(page.locator('#cartonScan'), '0001234567890');
-  await page.locator('#cartonFinish').click();
+  await clickReceiptAction(page,'#cartonFinish');
   const dialog = dialogOf(page);
   await expect(cancel(dialog)).toBeFocused();
   await page.keyboard.press('Tab');

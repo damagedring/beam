@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openCartons, test } from './beam-fixture.mjs';
+import { openScopeReceipt, chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openCartons, test } from './beam-fixture.mjs';
 
 async function checkLayout(page, info, name) {
   const size = await page.evaluate(() => ({viewport: innerWidth, document: document.documentElement.scrollWidth}));
@@ -59,6 +59,7 @@ test('coarse-pointer global controls stay reachable in home, search and Returns 
   await expect(page.locator('#barcode')).toBeEnabled();
   await enterScan(page.locator('#barcode'), '0012345678901');
   await checkLayout(page, info, 'returns-inspection');
+  await openScopeReceipt(page);
   const finish = page.locator('#confirmInspection');
   const left = (await finish.boundingBox()).x;
   const hidden = await page.evaluate(() => {
@@ -73,6 +74,7 @@ test('coarse-pointer global controls stay reachable in home, search and Returns 
   await page.evaluate(buttons => {
     for (const {id, hidden} of buttons) document.getElementById(id).hidden = hidden;
   }, hidden);
+  await page.locator('#orderInfoClose').tap();
   await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
   await page.locator('#fileMenuButton').tap();
   await page.locator('#workSidebarToggle').tap();
@@ -98,7 +100,7 @@ test('coarse-pointer Outbound keeps its scoped actions and scanner reachable', a
   await enterScan(scanner, '0001234567890');
   await checkLayout(page, info, 'outbound-inspection');
   const finish = page.locator('#cartonFinish');
-  await page.getByRole('button', {name: 'Results', exact: true}).tap();
+  await openScopeReceipt(page,'outbound');
   const footer = page.locator('#cartonInspection .inspection-results-actions');
   await expect(finish).toBeInViewport();
   const baseline = (await footer.boundingBox()).y;
@@ -111,7 +113,6 @@ test('coarse-pointer Outbound keeps its scoped actions and scanner reachable', a
   expect(footerBounds.y).toBeCloseTo(baseline, 0);
   expect(isolated.x + isolated.width).toBeLessThanOrEqual(footerBounds.x + footerBounds.width);
   await expect(page.locator('#cartonResultsCount')).toBeHidden();
-  await page.locator('#outboundScopeInfo').tap();
   await expect(page.locator('#outboundScopeResultsUnits')).toHaveText('1 / 3 EA');
   await page.locator('#outboundScopeClose').tap();
   await page.evaluate(() => {
@@ -123,13 +124,13 @@ test('coarse-pointer Outbound keeps its scoped actions and scanner reachable', a
   await page.locator('#fileMenuButton').click();
   await expect(finish).toHaveText('Finish inspection');
   const deck=page.locator('#cartonInspection .inspection-ledger-deck');
-  await expect(deck.locator(':scope > .inspection-glass-ledger')).toHaveCount(2);
+  await expect(deck.locator(':scope > .inspection-glass-ledger')).toHaveCount(1);
   await expect(deck.locator('#cartonHistoryPanel')).toHaveAttribute('open','');
   await checkLayout(page, info, 'outbound-inspection-english');
-  await deck.evaluate(el=>el.scrollTo({left:el.scrollWidth,behavior:'instant'}));
-  await expect.poll(()=>deck.evaluate(el=>el.scrollLeft)).toBeGreaterThan(200);
+  await expect(page.locator('#cartonInspection .inspection-results-tabs')).toBeHidden();
+  await openScopeReceipt(page,'outbound');
   for(const selector of ['#cartonHistory','#cartonInspection .carton-table']){
-    expect(await page.locator(selector).evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+    expect(await page.locator(selector).evaluate(el=>el.scrollWidth-el.clientWidth),selector).toBe(0);
   }
   await page.screenshot({path: info.outputPath('outbound-comparison-card.png'),fullPage:true});
 });

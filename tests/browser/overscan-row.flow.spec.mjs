@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { openScopeReceipt, closeScopeReceipt, chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 const red='rgb(185, 18, 32)';
 const coral=(page,token)=>page.evaluate(name=>{const el=document.createElement('span');el.style.color='var('+name+')';document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;},token);
@@ -33,10 +33,12 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   await marker.press('Escape');
  }
  await enterScan(scan,code);
+ await openScopeReceipt(page,workflow.toLowerCase());
  const result=page.locator((returns?'#rows':'#cartonRows')+' tr[data-results-delta=over]');
  await expect(result.locator('.results-delta')).toHaveText('+2');
  await expect(result.locator(returns?'.comparison-status':'.carton-row-status')).toBeVisible();
  await expect(result.locator(returns?'.comparison-status':'.carton-row-status')).toHaveText('초과');
+ await closeScopeReceipt(page,workflow.toLowerCase());
  await page.locator(returns?'#undo':'#cartonUndo').click();
  await expect(excess).toHaveCount(1);
  const beforeBoxCommand=await ledger.locator('.sheet-row').count();

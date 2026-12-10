@@ -144,11 +144,12 @@ header .header-availability #availabilityNote{position:absolute;width:1px;height
 #orderSummarySource[hidden],#orderInfoPopover[hidden]{display:none!important}
 #orderInfoPopover[data-preview=true]{pointer-events:none}
 #orderInfoPopover[data-preview=true] #orderInfoClose{visibility:hidden}
-.order-info-veil{display:none}
+.order-info-veil{display:none;z-index:179}
 @media screen and (forced-colors:none) and (not (prefers-reduced-transparency:reduce)){
  @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
-  :is(#orderInfoPopover,#outboundScopePopover):not([hidden])+.order-info-veil{
-   display:block;position:fixed;inset:0;z-index:179;pointer-events:none;
+  :is(#orderInfoPopover,#outboundScopePopover):not([hidden]):not([popover])+.order-info-veil,
+  .scope-receipt-popover:popover-open::backdrop{
+   display:block;position:fixed;inset:0;pointer-events:none;
    background:color-mix(in srgb,var(--surface-panel) 10%,transparent);
    -webkit-backdrop-filter:blur(8px) saturate(.72);backdrop-filter:blur(8px) saturate(.72);
   }

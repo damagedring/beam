@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, enterScan, loadCartons, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseInventoryScope, enterScan, loadCartons, test } from './beam-fixture.mjs';
 
 test('a deferred carton commit atomically keeps delivery under the original consent', async ({ beam: page }) => {
   const evidence=await page.evaluate(async()=>{
@@ -261,11 +261,11 @@ test('a rejected Finish keeps its scans and can be retried without a duplicate r
       return tx;
     };
   });
-  await page.locator('#cartonFinish').click();
+  await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toContainText('저장하지 못했어요');
   await expect(page.locator('#cartonCount')).toContainText('3 / 3');
   await expect(scan).toBeEnabled();
-  await page.locator('#cartonFinish').click();
+  await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
   await expect(scan).toBeDisabled();
   await page.reload();

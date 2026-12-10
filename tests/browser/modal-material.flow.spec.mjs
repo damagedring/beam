@@ -1,5 +1,5 @@
 import {expect} from '@playwright/test';
-import {chooseInventoryScope,chooseOutboundCarton,enterScan,loadCartons,returnsInspection,test} from './beam-fixture.mjs';
+import { openScopeReceipt, closeScopeReceipt, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 const backdrop=dialog=>dialog.evaluate(element=>getComputedStyle(element,'::backdrop').backdropFilter);
 const contrast=(locator,pseudo=null)=>locator.evaluate((element,pseudo)=>{
@@ -102,12 +102,14 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' keeps 
   await expect(ledger).toHaveCSS('backdrop-filter','none');
   await expect(ledger).toHaveCSS('color',theme==='dark'?'rgb(245, 245, 245)':'rgb(23, 23, 23)');
   await expect(ledger.locator('th').first()).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  const results=ledger.locator('.inspection-results-card');
+  const results=flatInventory?ledger.locator('.inspection-results-card'):page.locator((returns?'#orderInfoPopover':'#outboundScopePopover')+' .inspection-results-card');
   await expect(glass).toBeVisible();
+  if(!flatInventory){await expect(results).toBeHidden();await openScopeReceipt(page,workflow.toLowerCase());}
   await expect(results).toBeVisible();
   const [headBox,recentBox,resultsBox]=await Promise.all([consolePane.boundingBox(),glass.boundingBox(),results.boundingBox()]);
   expect(recentBox.y).toBeGreaterThanOrEqual(headBox.y+headBox.height);
-  expect(resultsBox.x).toBeGreaterThanOrEqual(recentBox.x+recentBox.width);
+  if(flatInventory)expect(resultsBox.x).toBeGreaterThanOrEqual(recentBox.x+recentBox.width);
+  else {await expect(results).toBeInViewport();await closeScopeReceipt(page,workflow.toLowerCase());}
   await expect(scan).toHaveCSS('background-image','none');
   expect(await contrast(scan)).toBeGreaterThanOrEqual(4.5);
   expect(await contrast(scan,'::placeholder')).toBeGreaterThanOrEqual(4.5);

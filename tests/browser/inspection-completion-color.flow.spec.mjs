@@ -1,3 +1,4 @@
+import { clickReceiptAction } from './beam-fixture.mjs';
 import { expect } from '@playwright/test';
 import {
   chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test,
@@ -23,8 +24,7 @@ for (const {width, dark} of [{width:1440,dark:false},{width:390,dark:true}]) {
     await expect(paper.locator('[data-outcome=matched]')).toHaveCount(0);
     const pending=await surface(paper,mobile);
     await paper.screenshot({path:info.outputPath('awaiting-finish.png')});
-    if(mobile)await page.getByRole('button',{name:'Results',exact:true}).click();
-    await page.locator('#confirmInspection').click();
+    await clickReceiptAction(page,'#confirmInspection');
     const dialog=page.getByRole('dialog',{name:'검수를 완료할까요?'});
     await expect(dialog).toBeVisible();
     expect(await dialog.evaluate(d=>getComputedStyle(d,'::backdrop').backdropFilter)).toContain('blur(18px)');
@@ -46,7 +46,7 @@ for (const {width, dark} of [{width:1440,dark:false},{width:390,dark:true}]) {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(page.locator('#confirmInspection')).toBeFocused();
-    await page.locator('#confirmInspection').click();
+    await clickReceiptAction(page,'#confirmInspection');
     await page.locator('#confirmDifferenceAccept').click();
     await expect(page.locator('#confirmInspection')).toBeHidden();
     await expect(paper.locator('[data-outcome=matched]')).toBeVisible();
@@ -66,7 +66,7 @@ test('Returns physical count with a shortage uses locked paper without a green m
   await returnsInspection(page,{singleOrder:true});
   await enterScan(page.locator('#barcode'),'0012345678901');
   const paper=page.locator('.return-scope-progress'),before=await surface(paper,false);
-  await page.locator('#confirmInspection').click();
+  await clickReceiptAction(page,'#confirmInspection');
   await page.locator('#confirmDifferenceAccept').click();
   await expect(page.locator('#confirmInspection')).toBeHidden();
   await expect(paper.locator('[data-outcome=difference]')).toBeVisible();
@@ -98,7 +98,7 @@ for (const kind of ['Outbound','Inventory']) {
     await expect(paper.locator('.sheet-progress-percent')).toHaveText('100%');
     await expect(paper).not.toHaveAttribute('data-inspection-complete','');
     const before=await surface(paper,false);
-    await page.locator('#cartonFinish').click();
+    await clickReceiptAction(page,'#cartonFinish');
     await expect(scan).toBeDisabled();
     await expect(paper).toHaveAttribute('data-inspection-complete','');
     expect(await surface(paper,false)).not.toBe(before);

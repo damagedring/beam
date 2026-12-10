@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { enterScan, openReturnsFixtureOrder, returnsInspection, test } from './beam-fixture.mjs';
+import { openScopeReceipt, enterScan, openReturnsFixtureOrder, returnsInspection, test } from './beam-fixture.mjs';
 import { chooseReferenceFile, referenceSettings } from './reference-fixture.mjs';
 
 test('a possible Returns mix appears in the top bar and clears on undo', async ({beam:page}, info) => {
@@ -119,10 +119,10 @@ test('phone ASN puts progress inside the capsule while Results still shows compl
  const count=page.locator('#orderInfoPopover #asnCoverageQuantity'),finish=page.locator('#confirmInspection');
  await expect(page.locator('#beamNoticeSlot #asnCoverageQuantity')).toHaveCount(0);
  await enterScan(page.locator('#barcode'),'0012345678901');
- await page.getByRole('button',{name:'Results',exact:true}).click();
  await expect(count).toBeHidden();
+ await expect(finish).toBeHidden();
+ await openScopeReceipt(page);
  await expect(finish).toBeInViewport();
- await page.locator('#activeOrderInfo').click();
  await expect(count).toBeInViewport();
  await expect(count).toContainText('정상 1');
  await page.screenshot({path:info.outputPath('returns-capsule-count-mobile.png')});

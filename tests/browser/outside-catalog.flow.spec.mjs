@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
+import { openScopeReceipt, closeScopeReceipt, chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
 
 test('catalog identity is kept separate from being on the current plan', async ({ beam: page }) => {
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -13,10 +13,12 @@ test('catalog identity is kept separate from being on the current plan', async (
   await enterScan(page.locator('#beamQuery'), '0003-0061-7061');
   await enterScan(page.locator('#barcode'), 'CLB01801');
   await expect(page.locator('#lastScannedName')).toHaveText(product);
+  await openScopeReceipt(page);
   const returnRow = page.locator('#rows tr').filter({ hasText: product });
   await expect(returnRow.locator('[data-comparison-label=예정]')).toHaveText('0');
   await expect(returnRow.locator('.store-unregistered-mark')).toBeVisible();
   await expect(returnRow.locator('.comparison-status')).toHaveAttribute('aria-label','매장 전체 ASN에 없음');
+  await closeScopeReceipt(page);
   await page.locator('#beamBack').click();
   await page.locator('#beamHomeBack').click();
 
@@ -32,11 +34,13 @@ test('catalog identity is kept separate from being on the current plan', async (
     await expect(page.locator('#cartonLastSku')).toHaveText(/^(?:CL-VW-18-01|VW018-PLTPRL-ONE)$/);
     await expect(page.locator('#cartonLastBarcode')).toHaveText('CLB01801');
     await expect(page.locator('#cartonHistory')).toContainText(product);
+    await openScopeReceipt(page,'outbound');
     const row = page.locator('#cartonRows tr').filter({ hasText: product });
     await expect(row.locator('[data-comparison-label=예정]')).toHaveText('0');
     await expect(row.locator('[data-comparison-label=실물]')).toHaveText('1');
     await expect(row).toHaveAttribute('data-state','warning');
     await expect(row.locator('.carton-row-status')).toHaveText(kind === 'Outbound' ? '현재 박스에 없음' : '현재 로케이션에 없음');
+    await closeScopeReceipt(page,'outbound');
     await page.locator('#cartonUndo').click();
     await expect(row).toHaveCount(0);
     if (kind === 'Outbound') {

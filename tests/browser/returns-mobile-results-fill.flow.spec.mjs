@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { enterScan, returnsInspection, test } from './beam-fixture.mjs';
+import { openScopeReceipt, closeScopeReceipt, enterScan, returnsInspection, test } from './beam-fixture.mjs';
 
 const clear = 'rgba(0, 0, 0, 0)';
 const fill = row => row.evaluate(element => {
@@ -23,6 +23,7 @@ test('mobile Returns Results paints one surface for each shortage and excess', a
   await enterScan(scan, '0099999999999');
 
   const results = page.locator('#results');
+  await openScopeReceipt(page);
   if (!(await results.evaluate(element => element.open))) await results.locator(':scope > summary').click();
   const over = results.locator('tr[data-results-delta=over]:not([data-store-unregistered])');
   const short = results.locator('tr[data-results-delta=short]');
@@ -32,7 +33,7 @@ test('mobile Returns Results paints one surface for each shortage and excess', a
   await expect(unregistered.locator('.store-unregistered-mark')).toHaveText('?');
 
   for (const theme of ['light', 'dark']) {
-    if (theme === 'dark') await page.locator('#theme').click();
+    if (theme === 'dark') {await closeScopeReceipt(page);await page.locator('#theme').click();await openScopeReceipt(page);}
     for (const row of [over, short]) {
       const signal = await fill(row);
       expect(signal).not.toBe(clear);

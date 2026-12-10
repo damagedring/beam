@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
 import { combinedWorkbook } from './reference-fixture.mjs';
 
 const location = 'LOC-PASTE', cartonA = 'BOX-A', cartonB = 'BOX-B';
@@ -119,11 +119,11 @@ test('UX-20 Excel clipboard appends exactly once in typed scan order and survive
       return tx;
     };
   });
-  await page.locator('#cartonFinish').click();
+  await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toContainText('저장하지 못했어요');
   await expect(scans(page)).toHaveCount(5);
   await expect(page.locator('#cartonFinish')).toBeEnabled();
-  await page.locator('#cartonFinish').click();
+  await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
   await expect(launcher(page)).toBeDisabled();
   const saved = await getCompletions(page);
@@ -244,7 +244,7 @@ test('a 2,500-line Excel paste saves and reloads without truncation; 2,501 adds 
   await chooseInventoryScope(page, 'LOC-BULK', 'BOX-BULK');
   await expect(page.locator('#cartonCount')).toContainText('2,500 / 2,500');
   await expect(launcher(page)).toBeEnabled();
-  await page.locator('#cartonFinish').click();
+  await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
   const [saved] = await getCompletions(page);
   expect(saved.events.map(event => event.value)).toEqual(rows);

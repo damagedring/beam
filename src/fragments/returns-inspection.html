@@ -267,7 +267,7 @@
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-undo"/></svg>
 </button>
 </form>
-<div class="inspection-workbench inspection-ledger-deck" tabindex="0" role="region" data-ko-label="입력 기록과 검수 대조" data-en-label="Recent scans and inspection comparison" aria-label="입력 기록과 검수 대조">
+<div class="inspection-workbench inspection-ledger-deck" data-results-in-scope tabindex="0" role="region" data-ko-label="입력 기록과 검수 대조" data-en-label="Recent scans and inspection comparison" aria-label="입력 기록과 검수 대조">
 <section id="scanActivitySection" class="scan-activity inspection-glass-ledger" aria-labelledby="scanActivityTitle">
 <div class="scan-activity-head inspection-ledger-heading">
 <div class="activity-heading-text"><span id="scanActivityTitle" hidden>최근 입력 5건</span></div>
@@ -288,7 +288,20 @@
 </div>
 <span id="returnScanSequence" hidden></span>
 </section>
-<section class="inspection-glass-ledger inspection-results-card" aria-label="Results">
+
+</div>
+<section id="orderInfoPopover" class="scope-receipt-popover" role="dialog" aria-modal="false" aria-labelledby="orderInfoTitle" tabindex="-1" hidden>
+<div class="order-info-heading">
+<strong id="orderInfoTitle">
+</strong>
+<button id="orderInfoClose" type="button" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+</div>
+<div class="scope-results-readout" id="returnResultsProgress" role="status" aria-atomic="true">
+ <span data-ko="검수 진행" data-en="Inspection progress">검수 진행</span>
+ <strong id="returnResultsUnits"></strong>
+ <small id="asnCoverageQuantity"></small>
+</div>
+<div class="scope-receipt-slot"><section class="inspection-glass-ledger inspection-results-card" aria-label="Results">
 <details class="tablepanel inspection-results-body inspection-results-filtered" id="results" open>
 <summary><span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small data-ko="현재 오더 대조" data-en="Order comparison">현재 오더 대조</small></span><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
 <div class="inspection-ledger-filter">
@@ -335,8 +348,9 @@
 <span id="confirmHint" role="status">
 </span>
 </div></footer>
+</section></div>
 </section>
-</div>
+<div class="order-info-veil" aria-hidden="true"></div>
 <div class="toolbar output-tools inspection-reset-actions">
 <button id="reset" class="danger" disabled>스캔 초기화</button>
 </div>

@@ -438,7 +438,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   paste.update(ready&&!outbound,ready&&!outbound&&canPasteInventory(selection()));
   updateInspectionContext(document,{view:'carton',key:ready?JSON.stringify([mode,group.id,box]):'',label:outbound?(group?.external||group?.id||''):l('Location 정보','Location details'),title:group?.id,outbound,rows:outbound?[]:[[l('검수 범위','Inspection scope'),box??l('Location 전체','Whole location')]]});
   drawOutboundShipment(document,ready&&outbound?group:null,box,l);
-  if(!ready||!outbound){showOutboundOverage();refreshOutboundScopeInfo(document,'');}
+  if(!ready||!outbound){showOutboundOverage();refreshOutboundScopeInfo(document,'',outbound);}
   if(!group)return;
   $('cartonGroupTitle').textContent=group.external||group.id;
   const details=$('cartonOrderDetails');
@@ -484,7 +484,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    plan.unspecifiedUnits?l('미지정 '+plan.unspecifiedUnits+' EA','Unspecified '+plan.unspecifiedUnits+' EA'):'',
   ].filter(Boolean).join(' · ');
 
-  if(outbound)refreshOutboundScopeInfo(document,scopeKey());
+  if(outbound)refreshOutboundScopeInfo(document,scopeKey(),true);
   const last=productReadout(work.latest(mode,group,box));
   const scans=work.recent(mode,group,box,scanSequenceSize).reverse(),scanTotal=work.scanCount(mode,group,box),rail=$('cartonScanSequence');
   const paintReadout=preview=>renderCartonReadout({$,l,last:preview?productReadout(preview.entry):last,

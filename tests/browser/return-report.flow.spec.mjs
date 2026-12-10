@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { enterScan, returnsInspection, test } from './beam-fixture.mjs';
+import { clickReceiptAction, enterScan, returnsInspection, test } from './beam-fixture.mjs';
 
 test('UX-39 Returns copies the report with one line break between entries', async ({ beam: page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -11,7 +11,7 @@ test('UX-39 Returns copies the report with one line break between entries', asyn
     '∙ 전체 입고 수량 1EA',
   ].join('\n');
   await expect(page.locator('#directReport')).toBeHidden();
-  await page.locator('#asnShare').click();
+  await clickReceiptAction(page,'#asnShare');
   await expect(page.locator('#asnShareDialog')).toBeVisible();
   await page.locator('#directReport').click();
   await expect(page.locator('#asnShareDialog')).toBeHidden();

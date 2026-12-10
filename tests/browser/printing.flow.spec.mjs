@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 async function interceptPrint(page) {
   await page.evaluate(() => {
@@ -16,7 +16,7 @@ test('UX-31 Returns comparison, history and native print retain both identifiers
   const report = page.locator('#printReport');
   const originalTitle = await page.title();
   for (const [action, title] of [['print', 'Return Inspection Report'], ['evidence', 'Return Inspection Scan History']]) {
-    await page.locator('#asnShare').click();
+    await clickReceiptAction(page,'#asnShare');
     await page.locator('#'+action).click();
     await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
     await expect(report.locator('h1')).toHaveText(title);
@@ -56,7 +56,7 @@ test('Outbound prints the selected carton on paper even in dark mode', async ({ 
   await page.locator('#theme').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await interceptPrint(page);
-  await page.locator('#cartonReport').click();
+  await clickReceiptAction(page,'#cartonReport');
   await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
 
   const report = page.locator('#printReport');
@@ -108,7 +108,7 @@ for (const { rows, paper } of [{ rows: 23, paper: 'portrait' }, { rows: 114, pap
     await expect(page.locator('#barcode')).toBeEnabled();
     await enterScan(page.locator('#barcode'), raw.at(-1).barcode);
     await interceptPrint(page);
-    await page.locator('#asnShare').click();
+    await clickReceiptAction(page,'#asnShare');
     await page.locator('#print').click();
     await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
 
@@ -149,7 +149,7 @@ test('UX-32/33 Outbound shipment summary stays separate from scoped, rotated A4 
   await page.pdf({ path: info.outputPath('shipment.pdf'), preferCSSPageSize: true });
   await page.evaluate(() => { window.printRequested = false; window.dispatchEvent(new Event('afterprint')); });
   await enterScan(page.locator('#cartonScan'), '0001234567890');
-  await page.locator('#cartonLabelTrigger').click();
+  await clickReceiptAction(page,'#cartonLabelTrigger');
   await page.locator('#productLabelRotate').click();
   await expect(page.locator('#productLabelOrientation')).toHaveText('297 × 210 mm');
   await page.locator('#productLabelPrint').click();
@@ -195,7 +195,7 @@ test('balanced return differences omit matching items and retain whole-order pro
   await expect(scanner).toBeEnabled();
   for (const barcode of ['00001', '00002', '00001', '00002', '00002', '00002', '00003']) await enterScan(scanner, barcode);
   await interceptPrint(page);
-  await page.locator('#asnShare').click();
+  await clickReceiptAction(page,'#asnShare');
   await page.locator('#print').click();
   await page.emulateMedia({ media: 'print' });
   const report = page.locator('#printReport');
@@ -218,7 +218,7 @@ test('balanced return differences omit matching items and retain whole-order pro
   expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(1);
   await page.emulateMedia({ media: 'screen' });
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
-  await page.locator('#asnShare').click();
+  await clickReceiptAction(page,'#asnShare');
   await page.locator('#evidence').click();
   await expect(report.locator('.pr-return-tracking dd')).toHaveText('0000-6128-8402');
 });

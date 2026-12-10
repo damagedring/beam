@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {createOrganizationDriveRouter} from '../../server/organization-drive.mjs';
 import {digest, organizationDriveError} from '../../server/organization-drive-provider.mjs';
 import {beamContentPolicy} from '../../tools/browser-policy.mjs';
-import {chooseInventoryScope, chooseOutboundCarton, enterScan, openCartons} from './beam-fixture.mjs';
+import { clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, openCartons } from './beam-fixture.mjs';
 import {binding, config, denied, event, organization, origin, profile, sibling, syntheticProvider, workerA, workerB} from '../fixtures/organization-drive.mjs';
 
 import {historyBytes, historyStream} from '../../src/platform/organization-history.js';
@@ -135,7 +135,7 @@ test('organization link connects in the same tab, pins profiles, publishes all w
   await a.page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(visibleProfile(a.page)).toHaveText('Warehouse Mapping 2');
   await expect(a.page.locator('#barcode')).toBeEnabled();
-  await a.page.locator('#confirmInspection').click();
+  await clickReceiptAction(a.page,'#confirmInspection');
   await a.page.locator('#confirmDifferenceAccept').click();
   await expect(a.page.locator('#confirmInspection')).toBeHidden();
   await showReference(a.page);
@@ -184,7 +184,7 @@ test('organization link connects in the same tab, pins profiles, publishes all w
   await cartons(b.page, 'Outbound');
   await chooseOutboundCarton(b.page, 'OUT-1', 'BOX-1');
   for (let i = 0; i < 3; i++) await enterScan(b.page.locator('#cartonScan'), '0001234567890');
-  await b.page.locator('#cartonFinish').click();
+  await clickReceiptAction(b.page,'#cartonFinish');
   await expect.poll(() => fixture.rows(workerB).length).toBe(1);
   await b.page.locator('#beamHomeBack').click();
   await cartons(b.page, 'Inventory');
@@ -205,7 +205,7 @@ test('organization link connects in the same tab, pins profiles, publishes all w
   await expect(visibleProfile(b.page)).toHaveText('Warehouse Mapping 2');
   await b.page.locator('#dataClose').click();
   await expect(b.page.locator('#cartonCount')).toContainText('5 / 5');
-  await b.page.locator('#cartonFinish').click();
+  await clickReceiptAction(b.page,'#cartonFinish');
   await expect.poll(() => fixture.rows(workerB).length).toBe(2);
   expect(fixture.rows(workerB)).toEqual([
     expect.objectContaining({workflow: 'outbound', work: 'OUT-1', carton: 'BOX-1'}),
@@ -289,7 +289,7 @@ test('provider full keeps the finished record; queue full blocks a different Fin
   await page.locator('#workbookFile').setInputFiles(files('reference-original.xlsx'));
   await enterScan(page.locator('#beamQuery'),'0011-2233-4455');
   for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
-  await page.locator('#confirmInspection').click();
+  await clickReceiptAction(page,'#confirmInspection');
   const confirmation=page.locator('#confirmDifferenceDialog');
   await expect(confirmation).toBeVisible();
   await expect(page.locator('#barcode')).toBeEnabled();
@@ -329,7 +329,7 @@ test('provider full keeps the finished record; queue full blocks a different Fin
     return createIndexedRecoveryStore(undefined,'beam-outbound-drafts').hasDraft();
   });
   await expect.poll(draftExists).toBe(true);
-  await page.locator('#cartonFinish').click();
+  await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonCount')).toContainText('정상 2 / 전체 예정 2 EA');
   await expect(page.locator('#message')).toContainText('동기화 공간을 확보');
   await expect(scan).toBeEnabled();
@@ -405,7 +405,7 @@ test('expired organization connection can reload clean references while unfinish
   await expect(page.locator('#cartonCount')).toContainText('1 / 5');
 
   for (let i = 0; i < 4; i++) await enterScan(page.locator('#cartonScan'), '0001234567890');
-  await page.locator('#cartonFinish').click();
+  await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
   await showReference(page);
   await expect(reload).toBeVisible();

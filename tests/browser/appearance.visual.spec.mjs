@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { expectDesktopAppearance } from './observed-raster.mjs';
-import { enterScan, loadCartons, loadReturnsFixture, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
+import { clickReceiptAction, closeScopeReceipt, enterScan, loadCartons, loadReturnsFixture, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
 
 async function loadReturnsAppearance(page) {
   await loadReturnsFixture(page);
@@ -41,9 +41,10 @@ test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: pag
   await page.locator('.outbound-carton').filter({hasText:'BOX-1'}).first().click();
   await enterScan(page.locator('#cartonScan'), '0001234567890');
   await expect.soft(page).toHaveScreenshot('outbound-inspection.png');
-  await page.locator('#cartonLabelTrigger').click();
+  await clickReceiptAction(page,'#cartonLabelTrigger');
   await expect.soft(page).toHaveScreenshot('outbound-labels.png');
   await page.locator('#productLabelClose').click();
+  await closeScopeReceipt(page,'outbound');
   // The close handler clears the preview and returns focus before scanning resumes.
   await expect(page.locator('#productLabelPreview')).toBeEmpty();
   for (let i = 0; i < 3; i++) await enterScan(page.locator('#cartonScan'), '0001234567890');
@@ -114,7 +115,7 @@ test.describe('touch viewport', () => {
     const trigger = page.locator('#activeOrderInfo');
     await trigger.tap();
     await expect(page.locator('#orderInfoClose')).toBeFocused();
-    await expect(page.locator('#orderInfoList')).toContainText('P-001');
+    await expect(page.locator('#orderInfoPopover .comparison-ledger')).toContainText('P-001');
     await page.evaluate(() => document.fonts.ready);
     await expect.soft(page).toHaveScreenshot('phone-quantities.png');
     await page.locator('#orderInfoClose').tap();

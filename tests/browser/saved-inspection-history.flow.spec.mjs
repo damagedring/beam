@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
 
 import { zip } from '../fixtures/scan-workload.mjs';
 
@@ -26,7 +26,7 @@ for(const {kind,scope,count} of [
   else await chooseInventoryScope(page,'LOC-1',count===3?'BOX-1':'');
   for(let i=0;i<count;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
   page.once('dialog',dialog=>dialog.accept());
-  await page.locator('#cartonFinish').click();
+  await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toContainText(/검수를 완료했어요|실물 확인/);
   await page.reload();
   if(kind==='Outbound'){

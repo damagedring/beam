@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, test } from './beam-fixture.mjs';
+import { openScopeReceipt, closeScopeReceipt, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, test } from './beam-fixture.mjs';
 
 for(const kind of ['Outbound','Inventory'])test(kind+' shares Results controls without changing the scan ledger',async({beam:page},info)=>{
  await loadCartons(page,kind);
@@ -7,13 +7,16 @@ for(const kind of ['Outbound','Inventory'])test(kind+' shares Results controls w
  else await chooseInventoryScope(page,'LOC-1');
  const scope=page.locator('#cartonInspection'), scan=scope.locator('#cartonScan'),body=scope.locator('#cartonRows');
  const filter=scope.locator('#cartonFilter'),count=scope.locator('.inspection-results-progress #cartonResultsCount');
+ await openScopeReceipt(page,kind.toLowerCase());
  await expect(filter).toBeVisible();
  if(kind==='Inventory')await expect(count).toBeVisible();else await expect(count).toBeHidden();
  await expect(page.locator('body>header #cartonResultsCount')).toHaveCount(0);
  const barcode=await body.locator('tr .primary-code').first().textContent();
  const expected=Number(await body.locator('tr').first().locator('td').nth(2).textContent());
  const before=await body.locator('tr').count();
+ await closeScopeReceipt(page,kind.toLowerCase());
  for(let n=0;n<expected;n++)await enterScan(scan,barcode);
+ await openScopeReceipt(page,kind.toLowerCase());
  const total=await count.textContent();
  await filter.selectOption('ok');
  await expect(body.locator('tr[data-state=ok]')).toHaveCount(1);
@@ -26,13 +29,14 @@ for(const kind of ['Outbound','Inventory'])test(kind+' shares Results controls w
  await expect(body.locator('tr')).toHaveCount(before);
  for(const [width,height] of [[1440,900],[390,844]]){
   await page.setViewportSize({width,height});
-  if(width<761){
+  if(width<761&&kind==='Inventory'){
    const tab=scope.getByRole('button',{name:'Results',exact:true});
    await tab.click();
    await expect(tab).toHaveAttribute('aria-pressed','true');
    await expect(scope.locator('#cartonUndo svg')).toBeVisible();
    expect((await scope.locator('#cartonUndo').boundingBox()).width).toBeGreaterThanOrEqual(44);
   }
+  await openScopeReceipt(page,kind.toLowerCase());
   const finish=scope.locator('#cartonFinish');
   await expect(finish).toBeInViewport();
   if(kind==='Inventory'){
@@ -42,12 +46,11 @@ for(const kind of ['Outbound','Inventory'])test(kind+' shares Results controls w
    else expect(a.x+a.width).toBeLessThanOrEqual(b.x);
   }else{
    await expect(count).toBeHidden();
-   await page.locator('#outboundScopeInfo').click();
    await expect(page.locator('#outboundScopeQuantity')).toHaveText(total);
-   await page.locator('#outboundScopeClose').click();
   }
   await page.screenshot({path:info.outputPath(kind.toLowerCase()+'-'+width+'.png'),animations:'disabled'});
  }
+ await closeScopeReceipt(page,kind.toLowerCase());
  await scope.locator('#cartonUndo').click();
  await expect(count).not.toHaveText(total);
 });

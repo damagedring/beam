@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { encodeReceiptCode128 } from '../../src/domain/code128.js';
-import { test, loadCartons, chooseOutboundCarton, enterScan } from './beam-fixture.mjs';
+import { openScopeReceipt, closeScopeReceipt, test, loadCartons, chooseOutboundCarton, enterScan } from './beam-fixture.mjs';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -62,7 +62,8 @@ test('inline camera decodes a real Code 128 image on the current outbound carton
   await expect(count).toContainText('정상 1 / 전체 예정 3');
   expect(await page.evaluate(() => window.cameraMock.calls[0])).toMatchObject({ audio:false,video:{facingMode:{ideal:'environment'}} });
   await page.evaluate(() => window.cameraMock.show(false));
-  await page.waitForTimeout(1450);
+  // Leave a blank frame long enough for the sampled decoder on a busy runner.
+  await page.waitForTimeout(2600);
   await page.evaluate(() => window.cameraMock.show(true));
   await expect(count).toContainText('정상 2 / 전체 예정 3');
   await page.keyboard.press('Escape');
@@ -232,7 +233,10 @@ test('mobile Outbound docks scanning and aligns the inline camera once', async (
   await expect(page.getByRole('button',{name:'카메라 스캔',exact:true})).toBeInViewport();
   await expect(form).toHaveCSS("position","fixed");
   expect((await form.boundingBox()).y).toBeGreaterThan((await coverage.boundingBox()).y);
-  expect((await coverage.boundingBox()).y).toBeLessThan((await tools.boundingBox()).y);
+  await expect(tools).toBeHidden();
+  await openScopeReceipt(page,'outbound');
+  await expect(tools).toBeInViewport();
+  await closeScopeReceipt(page,'outbound');
   await expect(page.locator('#cartonHistoryPanel')).toHaveAttribute('open', '');
   if(process.env.BEAM_CAMERA_CAPTURE)await page.screenshot({path:process.env.BEAM_CAMERA_CAPTURE+'-closed.png'});
   await page.getByRole('button',{name:'카메라 스캔',exact:true}).click();

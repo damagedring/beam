@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseOutboundCarton, enterScan, openCartons, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
+import { openScopeReceipt, closeScopeReceipt, chooseOutboundCarton, enterScan, openCartons, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
 import { zip } from '../fixtures/scan-workload.mjs';
 
 const barcode = '0012345678901';
@@ -88,7 +88,9 @@ test('normal reference import resolves a missing piece barcode for Returns and O
   await chooseOutboundCarton(page, 'OUT-DEMO', 'DEMO-A');
   await enterScan(page.locator('#cartonScan'), barcode);
   await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 3');
+  await openScopeReceipt(page,'outbound');
   await printRemaining(page, '#cartonLabelTrigger');
+  await closeScopeReceipt(page,'outbound');
   await page.locator('#cartonBack').click();
   await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="DEMO-B"]').click();

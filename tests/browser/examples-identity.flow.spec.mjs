@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { enterScan, returnsInspection, test } from './beam-fixture.mjs';
+import { openScopeReceipt, closeScopeReceipt, enterScan, returnsInspection, test } from './beam-fixture.mjs';
 import { demoButtonName, openHelp, openReference, chooseReference, confirmProfileImport, installFixtureProfile, scanCryLaterOrder } from './examples-fixture.mjs';
 
 test('Returns Location switch gates picking locations in the detail and comparison views', async ({beam:page})=>{
@@ -198,11 +198,13 @@ test('a catalog brand stays legible inside the store-wide Returns warning', asyn
     await expect(card).toHaveClass(/store-unregistered/);
     await expect(warning).toBeVisible();
     await expect(warning).toHaveCSS('background-color',signal);
+    await openScopeReceipt(page);
     const glyph=row.locator('.store-unregistered-mark');
     await expect(glyph).toBeVisible();
     const [delta,mark]=await Promise.all([row.locator('.results-delta').boundingBox(),glyph.boundingBox()]);
     expect(mark.height).toBe(delta.height);
     expect(Math.abs(mark.y-delta.y)).toBeLessThanOrEqual(1);
+    await closeScopeReceipt(page);
     await expect(recent.locator('.status-symbol')).toHaveCSS('height','24px');
     await expect(recent.locator('.sheet-status')).toHaveCSS('background-color',signal);
     await expect(page.locator('#outsideDetails')).toHaveCSS('background-color',signal);
