@@ -176,7 +176,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   stage.dataset.folders=String(phase==='folder');controls.replaceChildren();host.dataset.phase=phase;host.dataset.workflow=inventory?'inventory':'outbound';host.hidden=!f;
   if(!f)return;
   const inFolder=phase==='folder',n=inFolder?folders.length:f.orders.length,index=inFolder?folderIndex:at(f);
-  stage.dataset.folderSwipe=String(inFolder&&(n>1||f.orders.length>1));
+  stage.dataset.folderSwipe=String(inFolder?(n>1||f.orders.length>1):(inventory&&n>1));
   const nextFolders=new Set(),arrivals=[];
   for(const slot of visibleSlots(n,index)){
    const i=wrapOutboundIndex(index,slot,n),entry=inFolder?folders[i]:f.orders.at(i);
@@ -280,12 +280,12 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   folderIndex=idx;stepOrder(Math.sign(wheelDistance),stage.contains(document.activeElement));wheelAt=now;wheelDistance=0;
  },{passive:false});
  const mobileFolderSwipe=bindFolderSwipes(stage,{window,
-  canStart:e=>phase==='folder'&&(!inventory||stage.dataset.folderSwipe==='true')&&!!e.target.closest?.('.outbound-reel-card'),
+  canStart:e=>(phase==='folder'&&!inventory||stage.dataset.folderSwipe==='true')&&!!e.target.closest?.('.outbound-reel-card'),
   onTap:target=>{if(inventory)return false;target.closest('.outbound-reel-card')?.click();return true;},
-  step:(axis,step)=>(axis==='x'?stepFolder:stepOrder)(step)
+  step:(axis,step)=>(axis==='x'&&phase==='folder'?stepFolder:stepOrder)(step)
  });
  stage.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='touch'&&mobileFolderSwipe()&&phase==='folder')return;
+  if(e.pointerType==='touch'&&mobileFolderSwipe()&&(phase==='folder'||stage.dataset.folderSwipe==='true'))return;
   if(e.isPrimary&&e.button===0){gesture={id:e.pointerId,x:e.clientX,y:e.clientY};suppressClick=0;}
  });
  stage.addEventListener('pointercancel',e=>{if(gesture?.id===e.pointerId)gesture=null;});

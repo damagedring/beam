@@ -208,23 +208,35 @@ test.describe('UX-24 phone folder reel', () => {
     await expect(page.locator('#cartonScan')).toBeVisible();
   });
 
-  test('Inventory: up changes carton slip and does not change Location', async ({ beam: page }) => {
+  test('Inventory: up changes a matching carton slip after Location and label entry', async ({ beam: page }) => {
     await loadCartons(page, 'Inventory');
-    const card=page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]');
-    const count=card.locator('.beam-file-position');
-    await expect(count).toHaveText('1 / 3');
-    await touchReel(page,card,0,-86);
-    await expect(count).toHaveText('2 / 3');
-    await expect(card).toHaveAttribute('data-folder-index','0');
-    await touchReel(page,card,0,82);
-    await expect(count).toHaveText('1 / 3');
+    const location=page.locator('#cartonQuery'),label=page.locator('#cartonBoxQuery');
     const host=page.locator('#outboundReceiptHost');
+    const card=host.locator('.outbound-reel-card[data-center=true]');
+    await expect(label).toBeHidden();
+    await expect(card).toHaveAccessibleName(/LOC-1.*Location 전체/);
+    await location.fill('LOC-1');
+    await location.press('Enter');
+    await expect(label).toBeFocused();
+    await expect(card).toBeHidden();
+    await label.fill('BOX-');
+    await label.press('Enter');
+    const count=host.locator(':scope > .outbound-reel-tools .outbound-reel-position');
+    await expect(count).toHaveText('1 / 2');
+    await expect(card).toHaveAccessibleName(/LOC-1.*BOX-1/);
+    await touchReel(page,card,0,-86);
+    await expect(count).toHaveText('2 / 2');
+    await expect(card).toHaveAccessibleName(/LOC-1.*BOX-2/);
+    await expect(page.locator('#cartonInspection')).toBeHidden();
+    await touchReel(page,card,0,82);
+    await expect(count).toHaveText('1 / 2');
     await host.getByRole('button',{name:'영수증 펼쳐보기'}).press('Enter');
     const dialog=host.locator('.outbound-ticket-dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('.outbound-carton')).toHaveCount(0);
     await touchReel(page,dialog.locator('.outbound-ticket-scroll'),-86,0);
-    await expect(dialog.locator('.outbound-reel-position')).toHaveText('2 / 3');
+    await expect(dialog.locator('.outbound-reel-position')).toHaveText('2 / 2');
+    await expect(dialog.getByRole('heading')).toHaveText('LOC-1 · BOX-2');
     await expect(dialog.locator('.outbound-carton')).toHaveCount(0);
   });
 });
