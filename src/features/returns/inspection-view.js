@@ -21,8 +21,15 @@ function drawWorkspaceContext(){
  if($('receiptBarcodeDialog')?.open)$('receiptBarcodeDialog').close();
  closeDiscrepancyPreview();$('confirmationText').value='';$('copyConfirmation').disabled=true;
  const receipts=modeReceiptIds();
- setReceiptIds((!isB2C()&&getState().store?.trim()?storeReceiptCandidates():receipts).filter(workReceiptGate()));
- const selected=!!getState().receipt;
+ const activeId=getState().receipt;
+ const candidates=!isB2C()&&getState().store?.trim()?storeReceiptCandidates():receipts;
+ const allowsReceipt=workReceiptGate();
+ const available=candidates.filter(allowsReceipt);
+ // Scoped browser recovery omits store/address details. Keep the already selected,
+ // mode-eligible ASN available without opening up any other store's orders.
+ if(activeId&&!available.includes(activeId)&&allowsReceipt(activeId))available.unshift(activeId);
+ setReceiptIds(available);
+ const selected=!!activeId;
  $('receipt').value=receiptDisplay(getState().receipt);$('receipt').setAttribute('aria-invalid','false');
  closeReceiptList();syncStoreDisplay();drawWorkTabs();
  $('print').disabled=$('reset').disabled=!selected;

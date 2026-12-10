@@ -1,0 +1,20 @@
+import {expect} from '@playwright/test';
+import {test,returnsInspection} from './beam-fixture.mjs';
+test('open ASN focus survives reset cancellation and draft restoration on a short desktop',async({beam:page})=>{
+ await page.setViewportSize({width:1024,height:640});
+ await returnsInspection(page,{singleOrder:true});
+ const field=page.locator('#barcode');
+ const scan=async () => { await field.click({timeout:2000}); await expect(field).toBeFocused(); await page.keyboard.type('0012345678901'); await expect(field).toHaveValue('0012345678901'); await page.keyboard.press('Enter'); await expect(field).toHaveValue(''); };
+ await scan();
+ await page.locator('#reset').click(); await page.keyboard.press('Escape');
+ await scan();
+ await expect(page.locator('#lastScannedProgress')).toContainText('2 / 3');
+ await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+ await page.reload(); await page.locator('#beamRecoverDraft').click();
+ await scan();
+ await expect(page.locator('#lastScannedProgress')).toContainText('3 / 3');
+ await page.locator('#confirmInspection').click(); await page.locator('#confirmDifferenceAccept').click();
+ await expect(field).toBeDisabled(); await expect(page.locator('#confirmHint')).toContainText('읽기 전용');
+ await page.locator('#returnRecheck').click(); await page.locator('#returnRecheckStart').click();
+ await scan(); await expect(page.locator('#lastScannedProgress')).toContainText('1 / 3');
+});
