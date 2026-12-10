@@ -103,7 +103,7 @@
   html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive) .inspection-results-workspace .inspection-ledger-deck:has(>.inspection-results-card),
   html[data-theme] :is(#beamTerminal,#cartonInspection).inspection-results-workspace .inspection-ledger-deck:has(>.inspection-results-card){display:contents}
   .inspection-results-workspace>.inspection-glass-head{grid-area:1/1}
-  .inspection-results-workspace .inspection-ledger-deck>.inspection-glass-ledger:not(.inspection-results-card){grid-area:2/1;min-inline-size:0}
+  .inspection-results-workspace .inspection-ledger-deck>.inspection-glass-ledger:not(.inspection-results-card,[data-recent-drawer-open]){grid-area:2/1;min-inline-size:0}
   .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{grid-area:1/2/5/3;align-self:start;min-inline-size:0}
   .inspection-results-workspace>:is(.inspection-reset-actions,#physicalImport){grid-area:3/1}
  }
@@ -340,7 +340,7 @@
   --results-rule:color-mix(in srgb,var(--results-ink) 14%,var(--results-glass));
  }
  html[data-theme=light] .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{box-shadow:none}
- html[data-theme=light] .inspection-results-workspace .inspection-ledger-deck>.inspection-glass-ledger:not(.inspection-results-card){
+ html[data-theme=light] .inspection-results-workspace .inspection-ledger-deck>.inspection-glass-ledger:not(.inspection-results-card,[data-recent-drawer-open]){
   background:none;border-radius:0;box-shadow:none
  }
  .inspection-results-card .comparison-ledger tr[data-results-delta=short]>td:nth-child(5){
@@ -371,7 +371,7 @@
   .inspection-results-workspace .inspection-results-card>.inspection-results-body>summary{flex:none}
   .inspection-results-workspace .inspection-results-card>.inspection-results-body .inspection-results-scroll{min-block-size:0}
   .inspection-results-workspace .inspection-results-card>.inspection-results-actions{margin-block-start:auto;flex:none}
-  .inspection-results-workspace .inspection-ledger-deck>.inspection-glass-ledger:not(.inspection-results-card){align-self:end}
+  .inspection-results-workspace .inspection-ledger-deck>.inspection-glass-ledger:not(.inspection-results-card,[data-recent-drawer-open]){align-self:end}
  }
 }
 

@@ -204,7 +204,7 @@ html[data-theme="dark"] #undo:hover{background:#292929}
  #scanActivitySection #activityExpand svg{width:14px;height:14px}
  #scanActivityViewport:not([hidden]){margin-top:var(--ui-space-2)}
  #scanActivitySection .scan-activity-empty{padding:var(--ui-space-2) 0}
- @media(max-width:600px){#scanActivitySection{padding:var(--ui-space-2) var(--ui-space-3)}}
+ @media(max-width:600px){#scanActivitySection:not([data-recent-drawer-open]){padding:var(--ui-space-2) var(--ui-space-3)}}
  @media(forced-colors:active){#scanActivitySection{background:Canvas;border-color:CanvasText}#scanActivitySection :is(#activityMinimize,#activityExpand){color:ButtonText!important}}
 }
 @media screen{
@@ -218,7 +218,7 @@ html[data-theme="dark"] #undo:hover{background:#292929}
 @media screen and (min-width:1024px){
  #overviewStatus .asn-progress-row{gap:var(--ui-space-2);padding-top:var(--ui-space-2)}
  #scanform{gap:var(--ui-space-2)}
- #scanActivitySection{margin-top:var(--ui-panel-gap);padding:var(--ui-space-2) var(--ui-panel-inset)}
+ #scanActivitySection:not([data-recent-drawer-open]){margin-top:var(--ui-panel-gap);padding:var(--ui-space-2) var(--ui-panel-inset)}
 }
 @media screen and (min-width:1024px){
  #overviewStatus .asn-progress-row{grid-template-columns:minmax(0,1fr) auto;align-items:start}
@@ -282,7 +282,7 @@ html[data-theme="dark"] #undo:hover{background:#292929}
 }
 /* v1.10: recent scans as a compact, read-only worksheet. */
 @media screen{
- #scanActivitySection{padding:0 0 8px;margin-top:16px}
+ #scanActivitySection:not([data-recent-drawer-open]){padding:0 0 8px;margin-top:16px}
  #scanActivitySection .scan-activity-head{padding:0 0 8px}
  #scanActivitySection #scanActivityViewport,#activityHistoryViewport{overflow:auto!important;scrollbar-gutter:auto;border:1px solid var(--sheet-line);border-radius:5px;background:var(--surface-input)}
  #scanActivitySection,#activityDialog{--sheet-line:color-mix(in srgb,var(--muted) 26%,transparent);--sheet-head:color-mix(in srgb,var(--muted) 10%,var(--surface-input))}
@@ -429,7 +429,7 @@ html[data-theme="dark"] #undo:hover{background:#292929}
  }
  /* Two functional panels, using the v0.93 neutral surfaces and restrained density. */
  .inspection-workbench{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
- .inspection-workbench #scanActivitySection,.inspection-workbench #results{min-width:0;margin:0!important;padding:0!important;border:1px solid color-mix(in srgb,var(--muted) 26%,transparent)!important;border-radius:5px!important;background:var(--surface-input);box-shadow:none!important;overflow:hidden}
+ .inspection-workbench #scanActivitySection:not([data-recent-drawer-open]),.inspection-workbench #results{min-width:0;margin:0!important;padding:0!important;border:1px solid color-mix(in srgb,var(--muted) 26%,transparent)!important;border-radius:5px!important;background:var(--surface-input);box-shadow:none!important;overflow:hidden}
  .inspection-workbench .scan-activity-head,.inspection-workbench #results>summary{display:flex;align-items:center;box-sizing:border-box;min-height:44px;margin:0!important;padding:6px 12px!important;border-bottom:1px solid color-mix(in srgb,var(--muted) 22%,transparent);border-radius:0;background:var(--surface-panel);font-size:12px;font-weight:500;gap:8px}
  .inspection-workbench #scanActivityViewport{min-height:190px;max-height:440px;border:0!important;border-radius:0!important;overflow:auto!important}
  .inspection-workbench :is(#activityMinimize,#activityExpand){display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-width:32px;min-height:32px;margin:0;padding:7px;border-radius:4px}
@@ -490,7 +490,7 @@ html:not([data-theme="dark"]) .inspection-workbench #results tbody tr:nth-child(
 /* Store-wide unknown product alert, distinct from a different order or identity conflict. */
 /* Focus hierarchy and latest-record marker from multi-pane terminal tools.
    No new keymap, command prompt, graph decoration, or replacement of status-cell colors. */
-.inspection-workbench :is(#scanActivitySection,#results){border-radius:3px!important;border:1px solid var(--line)!important}
+.inspection-workbench :is(#scanActivitySection:not([data-recent-drawer-open]),#results){border-radius:3px!important;border:1px solid var(--line)!important}
 .inspection-workbench :is(.scan-activity-head,#results>summary){min-height:40px;gap:8px;font-size:12px;font-weight:600}
 .inspection-workbench #scanActivity .sheet-row:last-child>td:not(.sheet-status){background:color-mix(in srgb,var(--muted) 7%,var(--surface-input))}
 .inspection-workbench :is(.activity-sheet,#results table){font-size:12px;line-height:1.45}

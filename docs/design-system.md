@@ -66,3 +66,9 @@ header retains icon-only disclosure controls and accessible names; the redundant
 and unverified units, and a blind count has no denominator. Recent Input uses the product UI face for tabular quantities and clock readings; units and dates are secondary.
 
 ASN and outbound carton capsules own the single live Results receipt, including the product comparison, filters and workflow actions. Hover only previews it; clicking, tapping or pressing Enter opens the interactive receipt. Both use the same optional backdrop. The capsule popup owns the only surface; Results supplies the disclosure, comparison and footer without its standalone paper frame. The Results heading owns the matched/planned count; ASN displays the order identifier there and does not repeat a progress block. Scanned discrepancy rows use one continuous status fill; zero scans keep the row neutral. Inventory and blind keep their existing ledger and footer.
+
+The shared recent-input drawer reuses the inspection's live ledger and vertical scan
+rail, not a copy. A side disclosure keeps scan entry separate; the utility toolbar
+moves as a group to clear the right-hand sheet and returns on close. At narrow
+widths the sheet is below navigation and above the scan dock. The sheet owns
+its frosted material; scan status and quantity stay with the shared ledger.

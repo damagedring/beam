@@ -2,7 +2,7 @@
 @media screen{
  .inspection-workbench{--tui-edge:#b7c0c8;--tui-rule:#dce2e7;--tui-head:#eef2f5;--tui-surface:#fff;--tui-dim:#52606d;--tui-focus:#237d91;gap:12px;align-items:start}
  html[data-theme="dark"] .inspection-workbench{--tui-edge:#4a535d;--tui-rule:#303941;--tui-head:#242c33;--tui-surface:#181d22;--tui-dim:#b8c3ce;--tui-focus:#7cc5d6}
- .inspection-workbench :is(#scanActivitySection,#results){border:1px solid var(--tui-edge)!important;border-radius:3px!important;background:var(--tui-surface)!important;box-shadow:none!important}
+ .inspection-workbench :is(#scanActivitySection:not([data-recent-drawer-open]),#results){border:1px solid var(--tui-edge)!important;border-radius:3px!important;background:var(--tui-surface)!important;box-shadow:none!important}
 
  .inspection-workbench :is(.scan-activity-head,#results>summary){min-height:44px;padding:4px 10px!important;gap:8px;border-bottom:1px solid var(--tui-edge);background:var(--tui-head);color:var(--ink);font:600 12px/1.4 var(--font-ui);letter-spacing:0}
  .inspection-workbench .scan-activity-head h2{margin:0;font:inherit;min-width:0;overflow-wrap:anywhere}
@@ -29,7 +29,7 @@
 @media screen{
  .inspection-workbench{--tui-edge:#8f947b;--tui-rule:#dce0ce;--tui-head:#f3f4e9;--tui-surface:#fbfcf5;--tui-dim:#60664c;--tui-focus:#626b20;--tui-selected:#e7ebbc;--tui-code:#426c72;grid-template-columns:minmax(0,0.9fr) minmax(0,1.2fr);gap:14px;padding-top:10px}
  html[data-theme="dark"] .inspection-workbench{--tui-edge:#525646;--tui-rule:#2c3027;--tui-head:#11150f;--tui-surface:#0c100c;--tui-dim:#a0a68f;--tui-focus:#d3dc71;--tui-selected:#2d351c;--tui-code:#9cc7bd;color:#e1e6d9}
- .inspection-workbench :is(#scanActivitySection,#results){position:relative;border-color:var(--tui-edge)!important;border-radius:0!important;padding-top:0;min-width:0;overflow:visible!important}
+ .inspection-workbench :is(#scanActivitySection:not([data-recent-drawer-open]),#results){position:relative;border-color:var(--tui-edge)!important;border-radius:0!important;padding-top:0;min-width:0;overflow:visible!important}
  .inspection-workbench :is(.scan-activity-head,#results>summary){position:relative;margin:-11px 8px 0!important;padding:0 6px!important;min-height:29px!important;border:0!important;background:var(--tui-surface)!important;color:var(--tui-focus)!important;box-shadow:none!important;letter-spacing:.015em;width:fit-content;max-width:calc(100% - 16px)}
  .inspection-workbench .scan-activity-head{width:calc(100% - 16px);justify-content:flex-end}
  .inspection-workbench .activity-heading-text{margin-right:auto;flex:1;min-width:0}

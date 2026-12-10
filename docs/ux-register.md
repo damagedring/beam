@@ -241,3 +241,9 @@ Work folders → Export inspection records collects readable records in the curr
 - Blind physical input keeps at most 64 admitted-but-uncommitted scans or 64 KiB of queued input, whichever comes first. An overflow explicitly asks the operator to save pending scans and rescan; no accepted sound or saved count is emitted for that value. Retries preserve arrival order and the captured grade. Advance, correction and finish must not discard a pending accepted value.
 - Work-folder and saved count directories read bounded metadata pages; an operator opens one validated revision to review its full evidence. B2C intake filters by waybill/ASN and loads older records or older events only on request. The local retention policy does not change.
 - An older finished carton/location remains read-only while its exact saved scans load. Missing or unverifiable details are reported as unavailable rather than appearing to be a new inspection. Clearing saved completions does not silently drop still-retained in-tab evidence.
+
+**UX-49 · Recent Input side disclosure.** The live recent ledger opens on the
+right with aligned timestamps and ordinals. Up/Down reviews the same events in
+Last Scanned. The toolbar clears the drawer without hiding Location, theme or
+Settings. Closing or leaving inspection restores the original layout. Opening
+the drawer does not change counts, undo, correction or the separate full history.
