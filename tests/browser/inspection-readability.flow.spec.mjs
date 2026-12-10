@@ -54,6 +54,15 @@ for (const mode of ['returns', 'outbound']) {
         expect((await font(over.locator('td[data-comparison-label]').first())).size).toBeGreaterThanOrEqual(14);
         expect((await font(section.locator('.inspection-recent-ledger td.sheet-qty').first())).size).toBeGreaterThanOrEqual(14);
       }
+      const latest = section.locator('.inspection-recent-ledger .sheet-row').last();
+      const [productType, quantityType, clockType] = await Promise.all([
+        font(latest.locator('.product-name-inline')),font(latest.locator('.sheet-qty b')),font(latest.locator('.sheet-time time')),
+      ]);
+      expect(quantityType.family).toBe(productType.family);
+      expect(clockType.family).toBe(productType.family);
+      expect(quantityType.size).toBeGreaterThanOrEqual(13);
+      expect(clockType.size).toBeGreaterThanOrEqual(13);
+      expect(Number(quantityType.weight)).toBeGreaterThan(Number(clockType.weight));
       const readouts = [over.locator('td[data-comparison-label]').first(), over.locator('.results-delta'),
         over.locator('td:last-child'), results.locator('.inspection-results-progress strong')];
       for (const readout of readouts) expect((await font(readout)).size).toBeGreaterThanOrEqual(13);

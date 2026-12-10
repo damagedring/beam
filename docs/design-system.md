@@ -62,5 +62,5 @@ state stripe. Exception signals still fill the row. Tap a number or use Up/Down
 when the rail is focused to review the last 15 entries in the scope. The readout
 shows the selected ordinal and event; when reviewing an older scan it shows that
 event’s own quantity. End or a new scan returns to the latest. The existing
-header owns the Recent Input disclosure. Results coverage still excludes surplus
-and unverified units, and a blind count has no denominator.
+header retains icon-only disclosure controls and accessible names; the redundant visible title and rail caption are omitted. Results coverage still excludes surplus
+and unverified units, and a blind count has no denominator. Recent Input uses the product UI face for tabular quantities and clock readings; units and dates are secondary.

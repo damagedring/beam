@@ -38,7 +38,7 @@
   background:var(--term-bg)!important;color:var(--term-ink);border-bottom:var(--ledger-cell-rule,1px solid var(--term-rule))!important;padding:var(--ledger-cell-padding,5px 6px)!important
  }
  html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench :is(.compact-activity,#results table,.activity-sheet) tbody tr:hover>td:not(.sheet-status):not(.status-cell){background:var(--term-select)!important}
- #beamTerminal .inspection-workbench :is(.sheet-code,.sheet-time,.sheet-qty,.num,.status-cell,.sheet-status){font-family:var(--font-terminal);font-variant-numeric:tabular-nums}
+ #beamTerminal .inspection-workbench :is(.sheet-code,.num,.status-cell,.sheet-status){font-family:var(--font-terminal);font-variant-numeric:tabular-nums}
  #beamTerminal .inspection-workbench :is(.sheet-product,#rows td:nth-child(3)){font-family:var(--font-ui);overflow-wrap:anywhere}
  #beamTerminal .inspection-workbench :is(#scanActivityTitle,.tablebar,.empty,.data-pager){color:var(--term-dim)}
  #beamTerminal .output-tools{margin:0;padding:5px 9px;min-height:30px;background:var(--term-head);border:0;border-radius:0}

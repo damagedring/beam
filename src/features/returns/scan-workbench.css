@@ -470,7 +470,7 @@ html[data-theme="dark"] #undo:hover{background:#292929}
 #overviewStatus #skuQuest>summary .count-summary{width:100%}
 }
 /* v1.10: Proportional by default; terminal face in the two workbench tables. */
-.inspection-workbench #scanActivity :is(.sheet-code,.sheet-qty,.sheet-time),
+.inspection-workbench #scanActivity .sheet-code,
 .inspection-workbench #results tbody :is(td.comparison-code,td.num){font-family:var(--font-terminal)!important;font-variant-numeric:tabular-nums}
 @media screen{
 html:not([data-theme="dark"]) .inspection-workbench :is(#scanActivitySection,#results){border-color:var(--line)!important}

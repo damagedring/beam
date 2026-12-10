@@ -33,8 +33,6 @@ function renderWindow(container,{advance=false,focus=false}={}){
  const table=ledger.closest('table')||ledger.querySelector('table.inspection-recent-table');
  const rows=[...table.querySelectorAll('[data-sequence-row]')];
  const browser=ledger.ownerDocument.defaultView;
- const caption=ledger.ownerDocument.createElement('span');
- caption.className='inspection-sequence-caption';caption.textContent='Scan';caption.setAttribute('aria-hidden','true');
  const buttons=rows.map((row,i)=>{
   const number=first+i,current=number===selected;
   const button=ledger.ownerDocument.createElement('button');
@@ -60,7 +58,7 @@ function renderWindow(container,{advance=false,focus=false}={}){
  container.className='inspection-sequence-rail';
  container.setAttribute('role','group');
  container.setAttribute('aria-label',english?'Scan sequence':'스캔 순서');
- container.replaceChildren(caption,...buttons);
+ container.replaceChildren(...buttons);
  container.hidden=!rows.length;
  layout.observer?.disconnect();
  if(layout.frame)browser.cancelAnimationFrame(layout.frame);
@@ -68,8 +66,6 @@ function renderWindow(container,{advance=false,focus=false}={}){
   if(!rows.length||!wrap.getClientRects().length)return;
   const origin=wrap.getBoundingClientRect().top+wrap.clientTop-wrap.scrollTop;
   const center=node=>{const box=node.getBoundingClientRect();return box.top+box.height/2-origin;};
-  const header=table.tHead?.getBoundingClientRect();
-  caption.style.top=(header?.height?center(table.tHead):8)+'px';
   buttons.forEach((button,i)=>{button.style.top=center(rows[i])+'px';});
  }
  layout.observer=new browser.ResizeObserver(align);

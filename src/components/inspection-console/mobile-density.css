@@ -148,10 +148,9 @@
   grid-area:1/2;align-self:end;text-align:end;line-height:1.15;
  }
  html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity .sheet-row .sheet-time{
-  position:static;width:auto;height:auto;overflow:visible;clip-path:none;grid-area:2/2;align-self:start;text-align:end;font-size:10px;
+  position:static;width:auto;height:auto;overflow:visible;clip-path:none;grid-area:2/2;align-self:start;text-align:end;
  }
  html[data-theme] .inspection-ledger-deck #scanActivitySection .compact-activity .sheet-qty small{display:inline;margin-inline-start:.3em}
- .inspection-recent-ledger .sheet-time time{font:500 10px/1.15 var(--font-ui);font-variant-numeric:tabular-nums}
  .inspection-recent-ledger .sheet-time time>small{
   position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:hidden;
  }

@@ -16,7 +16,7 @@
  .inspection-workbench :is(.activity-sheet th,#results th){background:var(--tui-head);color:var(--tui-dim);font:500 11px/1.4 var(--font-ui);padding:7px 10px;border-bottom:1px solid var(--tui-edge);white-space:nowrap}
  .inspection-workbench :is(.activity-sheet td:not(.sheet-status),#results td){padding:9px 10px;border-bottom:1px solid var(--tui-rule);vertical-align:top}
  .inspection-workbench :is(.activity-sheet tbody tr,#results tbody tr):hover>td{box-shadow:inset 0 1px 0 var(--tui-edge),inset 0 -1px 0 var(--tui-edge)}
- .inspection-workbench :is(.sheet-code,.sheet-qty,.sheet-time,#results tbody td.num){font-family:var(--font-terminal);font-variant-numeric:tabular-nums}
+ .inspection-workbench :is(.sheet-code,#results tbody td.num){font-family:var(--font-terminal);font-variant-numeric:tabular-nums}
  .inspection-workbench :is(.sheet-name,#results td.name){font-family:var(--font-ui);font-weight:500;overflow-wrap:anywhere}
  .inspection-workbench :is(.original-input,#results td.name .small){font-family:var(--font-ui);font-weight:400;font-size:11px;line-height:1.45;color:var(--tui-dim);margin-top:3px}
  .inspection-workbench .sheet-time{font-size:11px;line-height:1.5}
@@ -253,7 +253,7 @@
  #sheetWorkspace .inspection-workbench :is(.activity-sheet,#results table) tbody tr>td{border-bottom-color:transparent!important}
  #sheetWorkspace .inspection-workbench :is(.activity-sheet,#results table) tbody tr:hover>td{background:var(--beam-face)!important;box-shadow:none!important}
  #sheetWorkspace .inspection-workbench #rows td:nth-child(3),#sheetWorkspace .inspection-workbench .sheet-product{font-family:var(--font-ui)}
- #sheetWorkspace .inspection-workbench :is(.sheet-time,.sheet-code,.sheet-qty,#rows .num){font-family:var(--font-terminal);font-variant-numeric:tabular-nums}
+ #sheetWorkspace .inspection-workbench :is(.sheet-code,#rows .num){font-family:var(--font-terminal);font-variant-numeric:tabular-nums}
  @media(min-width:1000px){
   #sheetWorkspace .inspection-workbench{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  }

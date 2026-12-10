@@ -27,6 +27,10 @@ test('Returns scan rail aligns with recent rows, reviews by event on phone and d
  await expect(final.locator('[data-cell-state=unknown]')).toBeVisible();
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:844});
+  await expect(page.locator('#scanActivityTitle')).toBeHidden();
+  await expect(page.getByRole('region',{name:'최근 입력 5건',exact:true})).toBeVisible();
+  await expect(rail.locator(':scope > :not(button)')).toHaveCount(0);
+  await expect(page.locator('#activityMinimize')).toBeVisible();
   await expect(current).toHaveText('16');
   await expect(current).toBeVisible();
   await expect(current).toHaveCSS('background-color','rgba(0, 0, 0, 0)');

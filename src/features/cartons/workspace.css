@@ -127,7 +127,7 @@
  #cartonHistory .activity-sheet :is(td,th),#cartonInspection .carton-table :is(td,th){padding:6px 5px;border-bottom:1px solid var(--term-rule);overflow-wrap:anywhere}
  #cartonInspection :is(.activity-sheet,.carton-table) th{background:var(--recent-sticky,var(--sheet-rail));color:inherit}
  #cartonHistory .activity-sheet td{background:var(--ledger-row-fill,var(--term-bg,var(--sheet-paper)))}
- #cartonHistory :is(.sheet-code,.sheet-qty,.sheet-time),#cartonRows :is(.sheet-code,.sheet-qty){font-family:var(--font-console-mono)}
+ #cartonHistory .sheet-code,#cartonRows :is(.sheet-code,.sheet-qty){font-family:var(--font-console-mono)}
  #cartonHistory :is(.sheet-status,.sheet-qty),#cartonInspection .carton-table :is(.carton-col-qty,.sheet-qty,.carton-col-status,.carton-row-status){text-align:center}
  #cartonInspection .carton-col-code{width:22%}
  #cartonInspection .carton-col-product{width:38%}
