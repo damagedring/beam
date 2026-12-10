@@ -32,6 +32,7 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 | UX-15 | Returns resumes local work by its saved ASN baseline, including without the old RAW. Latest quantities apply to the same verified ASN; a conflicting order or merchandise identity is not reassigned. Explicit work-only files and legacy local drafts retain exact-reference checks. A newer local draft takes precedence over a stale tab’s write. |
 | UX-16 | Returns restores valid drafts and compatible saved work and keeps the active session usable if browser storage fails. |
 | UX-17 | Outbound and Inventory keep separate work when switching workflows within a tab, and completed carton inspections can be reopened after reconnecting the exact same workbook and interpretation for the active local run. Outbound search no longer shows an unfinished-work list. Opening the matching order and carton after connecting picking data restores a compatible browser checkpoint. When a refreshed export has the same unambiguous order and carton, its new planned quantities appear while recorded scan counts, identifiers, timestamps and grouping remain. |
+| UX-17a | Inventory restores unfinished whole-Location and carton counts in the same browser after the worker reconnects the same reference and opens the same scope. Accepted single and pasted scans retain IDs, times and order. A different reference or new run never inherits them. A saved draft for one method prevents overlapping whole/box counts; undoing its last scan releases the restriction. Finish saves the completion and removes its draft together. |
 
 ## Outbound carton contracts
 
@@ -150,7 +151,7 @@ Work folders → Saved Outbound · Inventory opens completed scopes independentl
 
 ### Local completion retention
 
-Outbound carton and Inventory completion records stay in the current browser for up to 30 days. Reads omit expired entries. Beam prunes them periodically when opened or returned to the foreground. Settings → Saved inspection completions clears this browser's saved Outbound and Inventory records, run pointers, and derived summaries after confirmation. It does not clear Returns recovery drafts, saved profiles, downloaded files, or scans already open in the current tab. It does not change the warehouse system.
+Outbound carton and Inventory completion records stay in the current browser for up to 30 days. Reads omit expired entries. Beam prunes them periodically when opened or returned to the foreground. Settings → Saved inspection completions clears this browser's saved Outbound and Inventory completions and derived summaries after confirmation. It does not clear Returns or Inventory recovery drafts, saved profiles, downloaded files, or scans already open in the current tab. It does not change the warehouse system.
 
 ### Workspace navigation
 
@@ -229,7 +230,7 @@ Work folders: Hovering the home folder with a mouse shows the existing directory
 
 ### One local inspection records JSON
 
-Work folders → Export inspection records collects readable records in the current browser: Returns work and folder-only evidence, blind counts, completed Outbound and Inventory, active saved Outbound checkpoints, and B2C Intake totals. File contents are an allowlisted, versioned review report, not an import or recovery file. It omits RAW/reference rows, labels or notes that may contain customer details, tracking numbers, credentials, and sync queues. It does not reach other browser profiles, expired/cleared records, unmigrated archived carton formats, or unfinished Inventory held only in another tab. Do not change selections, records or their retention. If a source fails, identify the source in the report and report partial coverage in the folder UI. The control is not shown for organization mode.
+Work folders → Export inspection records collects readable records in the current browser: Returns work and folder-only evidence, blind counts, completed Outbound and Inventory, active saved Outbound checkpoints, and B2C Intake totals. File contents are an allowlisted, versioned review report, not an import or recovery file. It omits RAW/reference rows, labels or notes that may contain customer details, tracking numbers, credentials, and sync queues. It does not reach other browser profiles, expired/cleared records, unmigrated archived carton formats, or unfinished Inventory recovery checkpoints. Do not change selections, records or their retention. If a source fails, identify the source in the report and report partial coverage in the folder UI. The control is not shown for organization mode.
 - The inspection JSON preserves the observed quantity for new completed FULL scans. Older records without evidence of per-scan quantity retain their comparison totals and use null for the unknown scan quantity; the active RAW is never used to guess.
 
 ### Sustained use

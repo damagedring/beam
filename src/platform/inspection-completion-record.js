@@ -10,13 +10,13 @@
 /** @typedef {{key: string, revision: string}} DraftRevision */
 /** @typedef {DraftRevision & {run?: {referenceId: string, runId: string}}} ScopedDraftRevision */
 /** @typedef {{completed: Set<string>, retired: Set<string>}} OutboundDraftDisposition */
-/** @typedef {{id: string, revision: string, completedAt: string, outcome: 'matched' | 'difference', events: InspectionEvent[], archive?: ReturnType<typeof import('./inspection-history.js').captureInspectionHistory>, drafts?: DraftRevision[]}} InspectionCompletion */
+/** @typedef {{id: string, revision: string, completedAt: string, outcome: 'matched' | 'difference', events: InspectionEvent[], archive?: ReturnType<typeof import('./inspection-history.js').captureInspectionHistory>, drafts?: DraftRevision[], inventoryRevision?: string | null}} InspectionCompletion */
 /** @typedef {InspectionCompletion & {schemaVersion: 2, key: string, status: 'complete'}} CompletionRecord */
 /** @typedef {{schemaVersion: 2, key: string, groupId: string, box: string | null, revision: string, completedAt: string, progress: InspectionProgress, external?: string}} CompletionSummary */
 /** @typedef {{key: string, box: string | null, referenceId: string, eventPrefix: string}} LegacyScope */
 /** @typedef {{status: 'missing'} | {status: 'unsupported'} | {status: 'ready', completion: InspectionCompletion}} DecodedCompletion */
 /** @typedef {{record: CompletionRecord | null, summaries: CompletionSummary[], issue: 'stale' | 'invalid' | 'legacy-interpretation' | null}} InspectionRead */
-/** @typedef {{resume(reference: InspectionReference): Promise<InspectionRun>, startNewRun(run: InspectionRun): Promise<InspectionRun | null>, legacyKeys(scope: InspectionScope): Promise<string[]>, inspect(scope: InspectionScope, legacy?: LegacyScope[], project?: (box: string | null, events: InspectionEvent[], previousInterpretation?: boolean) => InspectionProgress | null): Promise<InspectionRead>, summaries(run: InspectionRun): Promise<CompletionSummary[]>, readHistorical(scope: InspectionScope, legacy?: LegacyScope[]): Promise<CompletionRecord | null>, commit(scope: InspectionScope, completion: InspectionCompletion, progress: InspectionProgress, deliveries?: import('./completion-deliveries.js').DeliveryEntry[]): Promise<'saved' | 'saved-without-delivery' | 'delivery-full' | 'scope-conflict' | 'method-conflict' | 'stale'>, outboundDraftDisposition(workspaceId: string, drafts: ScopedDraftRevision[]): Promise<OutboundDraftDisposition>, associateFinishedDrafts(scope: InspectionScope, revision: string, drafts: DraftRevision[]): Promise<boolean>, acknowledgeDraftCleanup(workspaceId: string, draft: DraftRevision): Promise<void>, prune(): Promise<void>, clear(): Promise<void>}} InspectionCompletionRepository */
+/** @typedef {{resume(reference: InspectionReference): Promise<InspectionRun>, startNewRun(run: InspectionRun): Promise<InspectionRun | null>, legacyKeys(scope: InspectionScope): Promise<string[]>, inspect(scope: InspectionScope, legacy?: LegacyScope[], project?: (box: string | null, events: InspectionEvent[], previousInterpretation?: boolean) => InspectionProgress | null): Promise<InspectionRead>, summaries(run: InspectionRun): Promise<CompletionSummary[]>, readHistorical(scope: InspectionScope, legacy?: LegacyScope[]): Promise<CompletionRecord | null>, commit(scope: InspectionScope, completion: InspectionCompletion, progress: InspectionProgress, deliveries?: import('./completion-deliveries.js').DeliveryEntry[]): Promise<'saved' | 'saved-without-delivery' | 'delivery-full' | 'scope-conflict' | 'method-conflict' | 'stale'>, outboundDraftDisposition(workspaceId: string, drafts: ScopedDraftRevision[]): Promise<OutboundDraftDisposition>, associateFinishedDrafts(scope: InspectionScope, revision: string, drafts: DraftRevision[]): Promise<boolean>, acknowledgeDraftCleanup(workspaceId: string, draft: DraftRevision): Promise<void>, readInventoryCheckpoint(scope: InspectionScope): Promise<{revision: string, events: InspectionEvent[]}|null>, saveInventoryCheckpoint(scope: InspectionScope, expected: string|null, checkpoint: {revision: string, events: InspectionEvent[]}|null): Promise<boolean>, inventoryCheckpointMethodConflict(scope: InspectionScope): Promise<boolean>, prune(): Promise<void>, clear(): Promise<void>}} InspectionCompletionRepository */
 
 export const defaultInspectionWorkspace = '43fb3e9a-d22f-4d47-a697-975c28a30ff4';
 export const completionSchemaVersion = 2;
@@ -115,7 +115,7 @@ export function validCaseQuantity(value) {
 
 /** @param {string} key @param {InspectionCompletion} completion @returns {CompletionRecord} */
 export function encodeInspectionCompletion(key, completion) {
-  const { drafts, ...record } = completion;
+  const { drafts, inventoryRevision, ...record } = completion;
   return { ...record, key, schemaVersion: completionSchemaVersion, status: 'complete' };
 }
 

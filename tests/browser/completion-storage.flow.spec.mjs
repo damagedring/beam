@@ -9,6 +9,7 @@ test('a deferred carton commit atomically keeps delivery under the original cons
     const {createInspectionCompletionStore}=await module('platform/inspection-completions.js');
     const {createCompletionDeliveryCoordinator}=await module('app/completion-delivery.js');
     const {createCartonCompletionController}=await module('features/cartons/completion-controller.js');
+    const {createInventoryCheckpoints}=await module('features/cartons/inventory-checkpoints.js');
     const original={provider:'onedrive',destination:'personal-a/folder',generation:'consent-a'};
     const newer={provider:'organization',destination:'organization-b/assignment/actor',generation:'consent-b'};
     const reconnected={...original,generation:'reconnected'};
@@ -29,9 +30,10 @@ test('a deferred carton commit atomically keeps delivery under the original cons
     const selection={source,mode:'inventory',group:{id:'LOCATION-A'},box:null,clearGeneration:0};
     const events=[{id:'scan-a',value:'00123',at:Date.now(),unit:'each'}];
     const controller=createCartonCompletionController({completions,workspaceId:'workspace-a',delivery:coordinator.cartons,
+      inventoryDrafts:createInventoryCheckpoints(completions,()=>{}),
       referenceIdentity:{reference:async()=>({referenceId:'reference-a',workbookId:'workbook-a'}),legacyScopes:async()=>[]},
       work:{completionSnapshot:()=>events,scopeProgress:()=>({covered:1,excess:0,unverified:0}),reference:()=>source,
-        matchesCompletion:()=>true,finish(){}},
+        matchesCompletion:()=>true,locked:()=>false,canScan:()=>true,latest:()=>events[0],finish(){}},
       matchesSelection:()=>visible,onSummaries(){},onRead(){},onRun(){},onChange(){},warn:text=>flushed.push(text),l:(ko,en)=>en,
     });
     await controller.verify(selection);

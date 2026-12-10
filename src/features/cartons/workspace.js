@@ -16,6 +16,7 @@ import { createScannerBurst, inspectScanShape,isInnerBoxCommand } from '../../do
 import { inspectionCoverage, masterInfo } from '../../domain/reconcile.js';
 import { createCartonProductReadout, createCartonWork } from './model.js';
 import { appendInventoryScanRows, attachInventoryScanPaste } from './inventory-scan-paste.js';
+import { createInventoryCheckpoints } from './inventory-checkpoints.js';
 import { createOutboundDrafts, draftCarton, matchingDraftCarton } from './drafts.js';
 import { createOutboundReceipts } from './outbound-receipts.js';
 import { catalogCasePacks, codeKey, inventoryCandidates, matchCartonScan, cartonCaseOptions, cartonCaseUnitCount, inventoryCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
@@ -32,15 +33,24 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   l('다른 창의 미완료 검수는 덮어쓰지 않았어요.','Unfinished work in the other tab was not overwritten.'):
   kind==='read-unavailable'?l('미완료 검수를 불러오지 못했어요. 박스를 다시 선택해 주세요.','Could not load unfinished work. Select the carton again to retry.'):
   l('미완료 검수를 이 브라우저에 저장하지 못했어요.','Could not save the unfinished inspection in this browser.'),'warning')});
+ const inventoryDrafts=createInventoryCheckpoints(completions,kind=>notice(kind==='conflict'?
+  l('다른 창 또는 다른 실사 방식의 기록이 있어요. 이 창의 스캔은 아직 저장되지 않았어요.','Another tab or counting method has saved work. Scans in this tab are not yet saved.'):
+  l('미완료 실사를 이 브라우저에 저장하지 못했어요. 이 탭을 닫지 마세요.','Could not save the unfinished count. Keep this tab open.'),'warning'));
  function checkpoint(g=group,b=box){
+  if (mode==='inventory'&&g) {
+   const selected=selection();
+   inventoryDrafts.queue(selected,persistence.checkpointScope(selected),work.inventoryCheckpoint(g,b));
+   return;
+  }
   if(mode!=='outbound'||!g||!b)return;
   const run=hasLiveCarton(g,b)?persistence.run(view()):null;
   drafts.queue(g,b,work.draftCheckpoint(g,b),
    run?{referenceId:run.referenceId,runId:run.runId}:undefined);
 
  }
- document.addEventListener('visibilitychange',()=>{if(document.hidden)void drafts.flush();});
- window.addEventListener('pagehide',()=>void drafts.flush());
+ const flushDrafts=()=>{void drafts.flush();void inventoryDrafts.flush();};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)flushDrafts();});
+ window.addEventListener('pagehide',flushDrafts);
  const markers=attachProgressMarkers(document,isEnglish,progressIcon,{track:'cartonScopeCapsule',markers:'cartonProgressMarkers',note:'cartonProgressNote',capsule:true});
  function writeQuantity(element,value){
   if(element.textContent===value.quantity&&!!element.firstElementChild===!!value.quantityBadge)return;
@@ -100,7 +110,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  };
  $('clearCompletionsLauncher').addEventListener('click',()=>{$('clearCompletionsStatus').textContent='';});
  const persistence=createCartonCompletionController({
-  completions,referenceIdentity,workspaceId,work,drafts,l,delivery,
+  completions,referenceIdentity,workspaceId,work,drafts,inventoryDrafts,l,delivery,
   matchesSelection:s=>matchesSelection(s),warn:value=>warn(value),
   onSummaries:()=>receiptPicker.refreshCompletionMarks(),onChange:()=>render(),
   onRun(kind,source,run){
@@ -196,7 +206,9 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   apply(s,rows){
    if(!canPasteInventory(s))return {issue:'scope'};
    if(rows.length+work.scanCount(s.mode,s.group,s.box)>maxCompletionEvents)return {issue:'capacity'};
-   return appendInventoryScanRows(rows,code=>work.scan(s.mode,s.group,s.box,code));
+   const result=appendInventoryScanRows(rows,code=>work.scan(s.mode,s.group,s.box,code));
+   if(result.added)checkpoint();
+   return result;
   },
   showResult(message,warning){
    warn('');render();notice(message,warning?'warning':'info');
@@ -458,9 +470,10 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   paintInventoryExceptions($,outbound||verifying||issue||!allowed?null:p,rows);
   const discrepant=rows.some(r=>r.conflict||r.expected!==r.actual);
   root.dataset.persistence=verifying?'reading':saving?'saving':issue||'idle';
-  for(const id of ['cartonScan','cartonAdd'])$(id).disabled=!allowed||locked()||verifying||saving;
+  const draftBlocked=issue==='draft-method-conflict'||issue==='draft-invalid';
+  for(const id of ['cartonScan','cartonAdd'])$(id).disabled=!allowed||locked()||verifying||saving||draftBlocked;
   $('cartonUndo').disabled=!allowed||locked()||!last||!!pendingCase||verifying||saving;
-  $('cartonFinish').disabled=!allowed||locked()||!last||!!pendingCase||(outbound&&!!work.innerBoxCounts(group,box).open)||verifying||saving||(issue==='stale'||issue==='completion-conflict'||issue==='legacy-interpretation')||(outbound&&!hasLiveCarton(group,box));
+  $('cartonFinish').disabled=!allowed||locked()||!last||!!pendingCase||(outbound&&!!work.innerBoxCounts(group,box).open)||verifying||saving||draftBlocked||(issue==='stale'||issue==='completion-conflict'||issue==='legacy-interpretation')||(outbound&&!hasLiveCarton(group,box));
   renderScanMode(outbound);
 
   $('cartonLabelTrigger').hidden=!outbound;
@@ -469,6 +482,8 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   if(method==='conflict')warn(l('저장된 실사 방식이 충돌합니다. 이 Location의 기록은 읽기 전용입니다.','Saved counting methods conflict. This Location is read-only.'));
   else if(!allowed)warn(method?l('이 Location은 이미 다른 실사 방식으로 완료했어요.','This Location was completed using the other counting method.'):
    l('중복 집계를 막기 위해 먼저 시작한 실사 방식에서만 입력할 수 있어요. 그 스캔을 모두 취소하면 방식을 바꿀 수 있어요.','To prevent double counting, use the counting method already started. Undo its scans to switch methods.'));
+  else if(issue==='draft-method-conflict')warn(l('다른 방식으로 시작한 미완료 실사가 있어요. 해당 Location 전체 또는 박스 검수를 다시 열어 주세요.','Unfinished work uses another counting method. Reopen the whole location or the carton you started.'));
+  else if(issue==='draft-invalid')warn(l('미완료 실사 기록을 읽지 못했어요. 이 범위를 다시 선택해 주세요.','Could not read the unfinished count. Select this scope again to retry.'));
   else if(issue==='detail-unavailable')warn(l('저장된 검수 기록을 열 수 없어요. 이 범위를 다시 선택해 주세요.','Could not open saved inspection details. Select this scope again to retry.'));
   else if(locked())warn(persistence.isSaved(mode,group,box)?(discrepant?l('실물 확인 완료 · 차이 처리 필요','Physical count confirmed · discrepancies unresolved'):l('검수를 완료했어요.','Inspection complete.')):l('현재 탭의 검수 기록을 표시하고 있어요.','Showing inspection scans from this tab.'));
   else if(issue==='completion-conflict')warn(l('다른 창의 완료 기록과 현재 입력이 달라요. 현재 입력은 미완료로 유지됩니다.','The saved completion differs from these inputs. Your inputs remain unfinished.'));
@@ -676,7 +691,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    (s.mode==='outbound'||(s.clearGeneration===persistence.generation()&&last===work.latest(mode,group,box))));
  };
  $('cartonLabelTrigger').onclick=e=>openLabels(e.currentTarget);
- window.addEventListener('beforeunload',e=>{if(work.hasScans('inventory')||drafts.unsaved()){e.preventDefault();e.returnValue='';}});
+ window.addEventListener('beforeunload',e=>{if(inventoryDrafts.unsaved()||drafts.unsaved()){e.preventDefault();e.returnValue='';}});
  return {
   input:{
    root,visible:()=>!root.hidden,
@@ -726,6 +741,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    const current=()=>version===selectionVersion&&source===view()&&kind===mode&&!root.hidden;
    if(!source||!current())return false;
    if(kind==='outbound')await drafts.flush();
+   else {await inventoryDrafts.flush();if(inventoryDrafts.unsaved())return false;}
    if(!current())return false;
    if(!await persistence.advancedRun(kind,source,current))return false;
    invalidateSelection();work.reset(kind);

@@ -4,6 +4,8 @@ import { createIndexedRecoveryStore } from './indexed-recovery.js';
 import { completionDatabase, expiredReturnJournal, isDeliveryState, requiresDeliveryAdmission, writeCompletionDeliveries } from './completion-deliveries.js';
 import { completionRetentionMs, completionSummary, decodeInspectionCompletion, defaultInspectionWorkspace, encodeInspectionCompletion, isCompletionSummary, savedInventoryMethod } from './inspection-completion-record.js';
 
+import { decodeInventoryCheckpoint, inventoryCheckpointExpired, inventoryCheckpointKey, inventoryCheckpointKind, readOppositeInventoryCheckpoint } from './inventory-checkpoint-record.js';
+
 export { completionRetentionMs };
 
 /** @typedef {import('./inspection-completion-record.js').InspectionCompletionRepository} InspectionCompletionRepository */
@@ -280,6 +282,46 @@ export function createInspectionCompletionStore({
     });
   }
 
+  /** @param {InspectionScope} scope */
+  async function readInventoryCheckpoint(scope) {
+    const entry = await store.readCurrent(inventoryCheckpointKey(scope), row => inventoryCheckpointExpired(row, now()));
+    return entry ? decodeInventoryCheckpoint(scope, entry) : null;
+  }
+
+  /** @param {InspectionScope} scope */
+  function inventoryCheckpointMethodConflict(scope) {
+    return store.transact('readonly', (records, finish) =>
+      readOppositeInventoryCheckpoint(records, scope, keyRange, now(), finish));
+  }
+
+  /** @param {InspectionScope} scope @param {string|null} expected @param {{revision: string, events: InspectionEvent[]}|null} checkpoint */
+  function saveInventoryCheckpoint(scope, expected, checkpoint) {
+    return store.transact('readwrite', (records, finish) => {
+      const key = inventoryCheckpointKey(scope);
+      const at = now(), expired = expirationCheck();
+      apply(records.get(runKey(scope)), pointer => {
+        if (pointer?.run?.generation !== scope.generation) { finish(false); return; }
+        apply(records.get(key), entry => {
+          const live = entry && !inventoryCheckpointExpired(entry, at);
+          if ((live ? entry.revision : null) !== expected) { finish(false); return; }
+          if (!checkpoint) { if (live) records.delete(key); finish(true); return; }
+          apply(records.get(scopeKey('inspection-record', scope)), completed => {
+            if (completed && !expired(completed)) { finish(false); return; }
+            listSummaries(records, scope, expired, entries => {
+              const method = savedInventoryMethod(entries);
+              if (method && method !== (scope.box === null ? 'whole' : 'box')) { finish(false); return; }
+              readOppositeInventoryCheckpoint(records, scope, keyRange, at, (/** @type {boolean} */ conflict) => {
+                if (conflict) { finish(false); return; }
+                records.put({ key, kind: inventoryCheckpointKind, schemaVersion: 1, savedAt: at, ...checkpoint });
+                finish(true);
+              });
+            }, scope.groupId);
+          });
+        });
+      });
+    });
+  }
+
   /** @param {InspectionScope} scope @param {InspectionCompletion} completion @param {InspectionProgress} progress @param {import('./completion-deliveries.js').DeliveryEntry[]} [deliveries] @returns {ReturnType<InspectionCompletionRepository['commit']>} */
   function commit(scope, completion, progress, deliveries=[]) {
     return store.transact('readwrite', (records, finish) => {
@@ -291,11 +333,21 @@ export function createInspectionCompletionStore({
           listSummaries(records, scope, expired, entries => {
             const method = scope.workflow === 'inventory' ? savedInventoryMethod(entries) : null;
             if (method && method !== (scope.box === null ? 'whole' : 'box')) { finish('method-conflict'); return; }
-            writeCompletionDeliveries(records,deliveries,enrolled=>{
+            const persist = () => writeCompletionDeliveries(records,deliveries,enrolled=>{
               if(!enrolled&&requiresDeliveryAdmission(deliveries)){finish('delivery-full');return;}
               writeCompletion(records, scope, completion, progress);
               if (scope.workflow === 'outbound') writeDraftReceipts(records, scope, completion.drafts || []);
+              else records.delete(inventoryCheckpointKey(scope));
               finish(enrolled?'saved':'saved-without-delivery');
+            });
+            if (scope.workflow !== 'inventory') { persist(); return; }
+            apply(records.get(inventoryCheckpointKey(scope)), draft => {
+              const revision = draft && !inventoryCheckpointExpired(draft, now()) ? draft.revision : null;
+              if (revision !== (completion.inventoryRevision ?? null)) { finish('stale'); return; }
+              readOppositeInventoryCheckpoint(records, scope, keyRange, now(), (/** @type {boolean} */ conflict) => {
+                if (conflict) finish('method-conflict');
+                else persist();
+              });
             });
           }, scope.groupId);
         });
@@ -373,14 +425,41 @@ export function createInspectionCompletionStore({
     });
   }
 
+  function clear() {
+    return store.transact('readwrite', (records, finish) => {
+      const at = now();
+      const request = records.openCursor();
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) { finish(undefined); return; }
+        const entry = cursor.value;
+        if (entry.kind === 'draft-receipt' || entry.kind === inventoryCheckpointKind || isDeliveryState(entry)) {
+          cursor.continue(); return;
+        }
+        const run = entry.kind === 'run' ? entry.run : null;
+        if (run?.workflow !== 'inventory') { cursor.delete(); cursor.continue(); return; }
+        // Preserve a draft's durable scope but invalidate an old tab's pending completion.
+        const drafts = records.openCursor(prefix([inventoryCheckpointKind, run.workspaceId, run.referenceId, run.runId]));
+        drafts.onsuccess = () => {
+          const draft = drafts.result;
+          if (draft && inventoryCheckpointExpired(draft.value, at)) { draft.continue(); return; }
+          if (draft) cursor.update({ ...entry, run: { ...run, generation: newId() } });
+          else cursor.delete();
+          cursor.continue();
+        };
+      };
+    });
+  }
+
   return {
     resume, startNewRun, legacyKeys, inspect, summaries, readHistorical, commit, outboundDraftDisposition,
     associateFinishedDrafts, acknowledgeDraftCleanup,
+    readInventoryCheckpoint, saveInventoryCheckpoint, inventoryCheckpointMethodConflict,
     read: key => store.readCurrent(key, expirationCheck()),
     prune: () => {
       const expired=expirationCheck(),at=now();
-      return store.prune(entry=>expiredReturnJournal(entry,at)||expired(entry));
+      return store.prune(entry=>expiredReturnJournal(entry,at)||inventoryCheckpointExpired(entry,at)||expired(entry));
     },
-    clear: () => store.prune(entry => entry.kind !== 'draft-receipt' && !isDeliveryState(entry)),
+    clear,
   };
 }
