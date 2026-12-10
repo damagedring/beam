@@ -34,10 +34,10 @@ export function createInventoryCheckpoints(repository, onError) {
       try {
         const checkpoint = entry.snapshot ? { revision: crypto.randomUUID(), events: entry.snapshot() } : null;
         const saved = await repository.saveInventoryCheckpoint(entry.scope, revisions.get(key) ?? null, checkpoint);
-        if (!saved) { onError('conflict'); continue; }
+        if (!saved) { entry.conflict = true; onError('conflict'); continue; }
         revisions.set(key, checkpoint?.revision ?? null);
         if (pending.get(key) === entry) pending.delete(key);
-      } catch { onError('unavailable'); }
+      } catch { entry.conflict = false; onError('unavailable'); }
     }
   }
 
@@ -53,8 +53,9 @@ export function createInventoryCheckpoints(repository, onError) {
   async function prepareFinish(scope) {
     await flush();
     const key = inventoryCheckpointKey(scope);
-    if (pending.has(key)) throw Error('Inventory checkpoint did not save');
-    return revisions.get(key) ?? null;
+    const unsaved = pending.get(key);
+    if (unsaved && !unsaved.conflict) throw Error('Inventory checkpoint did not save');
+    return { conflict: !!unsaved?.conflict, revision: revisions.get(key) ?? null };
   }
 
   return {

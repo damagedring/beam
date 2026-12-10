@@ -154,8 +154,14 @@ export function createCartonCompletionController({
     if(!work.matchesCompletion(s.mode,s.group,s.box,events))return;
     completion.drafts=drafts.finishCheckpoints(s.group,s.box);
    } else {
-    completion.inventoryRevision=await inventoryDrafts.prepareFinish(scope);
+    const draft=await inventoryDrafts.prepareFinish(scope);
     if(s.clearGeneration!==clearGeneration||!matchesSelection(s)||!work.matchesCompletion(s.mode,s.group,s.box,events))return;
+    if(draft.conflict){
+     warn(l('다른 창 또는 다른 실사 방식의 기록과 충돌했어요. 현재 스캔은 이 탭에 그대로 있어요.',
+      'Another tab or counting method has conflicting work. Your scans are still in this tab.'));
+     return;
+    }
+    completion.inventoryRevision=draft.revision;
    }
    let entries,deliveryUnavailable=false;
    try{entries=routes.length?delivery.prepare(routes,scope,completion):undefined;}
