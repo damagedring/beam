@@ -1,5 +1,14 @@
 const arrows = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 
+// The same short pull-away is used by carton stubs and Location receipts.
+export function animateCartonTear(paper){
+ if(!paper?.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
+ return paper.animate([
+  {transform:'translateY(2px) rotate(.4deg)',opacity:1},
+  {transform:'translateY(12px) rotate(2deg)',opacity:.15},
+ ],{duration:150,easing:'cubic-bezier(.34,.05,.6,1)',fill:'forwards'});
+}
+
 export function createOutboundCartons({l,onChoose,onDispatch,isComplete}) {
  const make=(tag,cls='',text='')=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;};
  const root=make('section','outbound-cartons');
@@ -18,12 +27,9 @@ export function createOutboundCartons({l,onChoose,onDispatch,isComplete}) {
    if(order!==chosen||root.closest('[hidden],[inert]'))return;
    onChoose(chosen,key);
   };
-  if(!slip||matchMedia('(prefers-reduced-motion: reduce)').matches||!slip.animate){pulling?.cancel();enter();return;}
   if(pulling)return;
-  const animation=slip.animate([
-   {transform:'translateY(2px) rotate(.4deg)',opacity:1},
-   {transform:'translateY(12px) rotate(2deg)',opacity:.15},
-  ],{duration:150,easing:'cubic-bezier(.34,.05,.6,1)',fill:'forwards'});
+  const animation=animateCartonTear(slip);
+  if(!animation){enter();return;}
   pulling=animation;
   animation.onfinish=()=>{if(pulling!==animation)return;pulling=null;animation.cancel();enter();};
   animation.oncancel=()=>{if(pulling===animation)pulling=null;};

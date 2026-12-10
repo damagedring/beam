@@ -124,7 +124,7 @@
 
 /* Local intake completion is independent of WMS receipt status. */
 @media screen and (forced-colors:none) {
- #beamSearch .beam-paper-ticket:has([data-intake-state=pending]){
+ #beamSearch .beam-paper-ticket:has([data-intake-state=pending],[data-intake-state=checking]){
   --intake-pending-stock:rgb(232 232 232);
   --stub-stock:var(--intake-pending-stock);--sheet-stock:var(--intake-pending-stock)
  }

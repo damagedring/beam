@@ -147,6 +147,11 @@
   .beam-ticket-code-scroll{display:block;min-width:0;max-width:100%}
   .beam-ticket-code-plate{display:flex;align-items:center;justify-content:center;background:white;color:black}
   .beam-ticket-code-plate svg{display:block;flex:none}
+  #beamSearch .beam-ticket-code-plate{background:transparent}
+  .beam-ticket-code-placeholder{
+    display:block;width:86%;height:64%;pointer-events:none;
+    background:currentColor;opacity:.22;filter:blur(5px);border-radius:4px
+  }
   .beam-ticket .beam-center-meta{display:flex;gap:6px;justify-content:space-between;align-items:baseline;min-height:0;padding:0}
   .beam-ticket .beam-center-meta>b{font:800 16px/1.2 var(--font-ui);white-space:normal;overflow-wrap:anywhere}
   .beam-ticket .beam-id{min-width:0;max-width:15ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:650 11px/1.2 var(--font-terminal)}
@@ -212,9 +217,6 @@
   #receiptBarcodeTicket .beam-ticket{height:auto}
   #receiptBarcodeTicket .beam-ticket>*{flex-shrink:0}
   #receiptBarcodeTicket .beam-center-meta{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline}
-}
-@media screen and (forced-colors:none){
-  html[data-theme] #beamSearch .beam-receipt[data-center="true"] .beam-ticket-code-plate{background:#fff}
 }
 @layer beam-work-navigation {
  @media screen {

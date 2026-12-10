@@ -188,6 +188,10 @@ header .header-availability #availabilityNote{position:absolute;width:1px;height
 .mapping-controls{border-top:1px solid var(--line);padding:10px 0;margin-top:8px;min-width:0}
 .mapping-controls label{margin:0 0 6px}.mapping-controls select{max-width:240px}.mapping-controls p{font-size:12px;max-width:65ch}.mapping-controls button{font-size:12px;margin:4px 6px 0 0}
 .mapping-dialog{width:min(960px,calc(100vw - 28px));max-height:calc(100dvh - 32px);overflow:auto;padding:22px;background:var(--surface-panel,var(--paper));color:var(--ink);border:1px solid var(--line);border-radius:8px;font-family:var(--font-ui)}
+.mapping-dialog .location-type-selection{display:grid;gap:4px;margin:4px 0 12px;padding:0;list-style:none}
+.mapping-dialog .location-type-selection:empty{display:none}
+.mapping-dialog .location-type-selection li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;font-size:14px;overflow-wrap:anywhere}
+.mapping-dialog .location-type-selection button{min-width:var(--touch-target-size,44px);min-height:var(--touch-target-size,44px)}
 .mapping-sheet-role{display:grid;gap:5px;margin-block:12px;font-weight:600}.mapping-sheet-role select{width:100%}
 .mapping-dialog::backdrop{background:#0008}.mapping-dialog h2{margin:0 0 8px}.mapping-dialog p{font-size:12px}.mapping-dialog select{min-height:40px}.mapping-dialog>p{font-weight:600}
 .mapping-preview{max-height:240px;overflow:auto;border:1px solid var(--line);margin:8px 0 16px}.mapping-preview table{width:max-content;min-width:100%}.mapping-preview td{max-width:260px;min-width:110px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}.mapping-preview th{white-space:nowrap;position:sticky;top:0;background:var(--surface-raised,var(--paper))}.mapping-preview td,.mapping-preview th{padding:6px 8px}

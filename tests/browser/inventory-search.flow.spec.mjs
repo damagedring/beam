@@ -19,9 +19,9 @@ const operationWorkbook=combinedWorkbook({
   ],
 });
 
-async function importOperationWorkbook(page) {
+async function importOperationWorkbook(page,workbook=operationWorkbook) {
   await page.getByRole('button',{name:/Returns/}).click();
-  await chooseReferenceFile(page,await referenceSettings(page),operationWorkbook);
+  await chooseReferenceFile(page,await referenceSettings(page),workbook);
   await mapConfirm(await mapWorkbook(page,'Fictional Annex',annexMapping)).click();
   await expectImported(page);
 }
@@ -62,7 +62,9 @@ test('UX-02 RAW name is present in Reference Data and absent at operational dept
   await expect(page.locator('#cartonSource')).toBeEmpty();
   await noFilename();
   await outbound.fill('ZONE-01');
+  await outbound.press('Enter');
   await page.locator('#cartonBoxQuery').fill('0007');
+  await page.locator('#cartonBoxQuery').press('Enter');
   await expect(page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]')).toContainText('0007');
   await noFilename();
   await chooseInventoryScope(page,'ZONE-01','0007');
@@ -97,26 +99,20 @@ test('UX-05/06/07/17/18/20 Inventory selects exact scopes and keeps separate cou
   const heading=/location (실사|verification)/i;
 
   await expect(query).toHaveAttribute('placeholder','Location');
-  await expect(carton).toHaveAttribute('placeholder','박스 라벨 (선택)');
-  await expect(page.locator('#cartonFind').getByText(heading)).toHaveCount(0);
+  await expect(carton).toHaveCount(0);
+  await expect(result).toBeVisible();
+  await expect(result).toHaveAccessibleName(/ZONE-01.*Location 전체/);
+  await expect(inspection).toBeHidden();
   await expect(page.locator('#cartonTitle')).toHaveText('재고 검색');
-  await carton.fill('0007');
-  await carton.press('Enter');
-  await expect(result).toBeFocused();
-  await expect(inspection).toBeHidden();
-  await page.keyboard.down('Enter');
-  await page.keyboard.down('Enter');
-  await page.keyboard.up('Enter');
-  await expect(inspection).toBeHidden();
-  await expect(page.locator('#outboundReceiptHost')).toHaveAttribute('data-phase','order');
-
   await query.fill('ZONE-');
-  await carton.fill('0099');
-  await carton.press('Enter');
-  await expect(inspection).toBeHidden();
-  await expect(result).toHaveAccessibleName(/ZONE-02.*0099/);
-
+  await query.press('Enter');
+  await expect(carton).toHaveCount(0);
+  await expect(page.locator('#cartonSearchNote')).toContainText('Location 한 곳');
   await query.fill('ZONE-01');
+  await query.press('Enter');
+  await expect(carton).toHaveAttribute('placeholder','박스 라벨 (선택)');
+  await expect(carton).toBeFocused();
+  await expect(result).toBeHidden();
   await carton.fill('0099');
   await carton.press('Enter');
   await expect(inspection).toBeHidden();
@@ -124,26 +120,28 @@ test('UX-05/06/07/17/18/20 Inventory selects exact scopes and keeps separate cou
   await expect(page.locator('#cartonSearchNote')).toContainText('일치하는 박스가 없어요');
 
   await carton.fill('000');
+  await expect(result).toBeHidden();
   await carton.press('Enter');
   await expect(inspection).toBeHidden();
+  await expect(result).toBeFocused();
   await expect(result).toHaveAccessibleName(/ZONE-01.*0007/);
   await result.press('ArrowDown');
   await expect(result).toHaveAccessibleName(/ZONE-01.*0008/);
 
   await carton.fill('0007');
+  expect(await carton.evaluate(node=>node.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true})))).toBe(false);
+  await expect(result).toBeHidden();
+  await carton.press('Enter');
   await expect(result).toHaveAccessibleName(/ZONE-01.*0007/);
   await expect(result).toContainText('3 EA');
+  await expect(result.locator('.inventory-paper-edge')).toBeVisible();
   await expect(page.locator('#cartonSearchNote')).toHaveText('일치하는 박스 1개');
-  await expect(page.locator('#beamNoticeStrip')).not.toContainText('일치하는 박스가 없어요');
-  await expect(page.locator('#cartonFind').getByText(heading)).toHaveCount(0);
-  expect(await carton.evaluate(node=>node.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true})))).toBe(false);
   await expect(inspection).toBeHidden();
-  await carton.blur();
   await page.evaluate(()=>document.fonts.ready);
   await page.screenshot({path:info.outputPath('inventory-desktop-light-search.png')});
   await page.locator('#theme').click();
   await page.screenshot({path:info.outputPath('inventory-desktop-dark-search.png')});
-  await carton.press('Enter');
+  await result.press('Enter');
   await expect(title).toBeVisible();
   await expect(title).toHaveText('ZONE-01');
   await expect(scope).toBeVisible();
@@ -173,11 +171,13 @@ test('UX-05/06/07/17/18/20 Inventory selects exact scopes and keeps separate cou
   await expect(count).toContainText('0 / 6');
   await back.click();
   await query.fill('ZONE-01');
-  await carton.clear();
-  await expect(result.locator('.beam-file-position')).toHaveText('1 / 1');
-  await result.press('ArrowDown');
-  await expect(result).toHaveAccessibleName(/ZONE-01.*Location 전체/);
+  await expect(carton).toHaveCount(0);
   await query.press('Enter');
+  await expect(carton).toHaveValue('');
+  await carton.press('Enter');
+  await expect(result).toHaveAccessibleName(/ZONE-01.*Location 전체/);
+  await expect(inspection).toBeHidden();
+  await result.press('Enter');
   await expect(count).toContainText('1 / 13');
   await expect(scan).toBeDisabled();
   await chooseInventoryScope(page,'ZONE-01','0007');
@@ -202,13 +202,20 @@ test.describe('Inventory touch layout', () => {
     const scope=page.locator('#cartonCurrent');
     const theme=page.locator('#theme');
     await expect(query).not.toBeFocused();
-    await expect(carton).not.toBeFocused();
+    await expect(carton).toBeHidden();
+    await expect(receipt).toBeVisible();
+    await page.evaluate(()=>document.fonts.ready);
+    await page.screenshot({path:info.outputPath('inventory-phone-location-only.png')});
     await expect(page.locator('#cartonFind').getByText(/location (실사|verification)/i)).toHaveCount(0);
     await query.tap();
     await expect(query).toBeFocused();
     await query.fill('ZONE-02');
+    await query.press('Enter');
+    await expect(carton).toBeFocused();
+    await expect(receipt).toBeHidden();
+    await page.screenshot({path:info.outputPath('inventory-phone-carton-step.png')});
     await carton.fill('0007');
-    await carton.blur();
+    await carton.press('Enter');
     await expect(receipt).toContainText('5 EA');
     const primary=await query.boundingBox(),secondary=await carton.boundingBox();
     expect(primary.y).toBe(secondary.y);
@@ -222,6 +229,7 @@ test.describe('Inventory touch layout', () => {
     await page.screenshot({path:info.outputPath('inventory-phone-light-search.png')});
     await theme.tap();
     await page.screenshot({path:info.outputPath('inventory-phone-dark-search.png')});
+    await page.emulateMedia({reducedMotion:'no-preference'});
     await page.getByRole('button',{name:'이 박스 검수',exact:true}).tap();
     await expect(page.locator('#cartonScan')).not.toBeFocused();
     await expect(title).toBeInViewport();
@@ -241,4 +249,24 @@ test.describe('Inventory touch layout', () => {
     await expect(carton).not.toBeFocused();
     await expect(receipt).toBeVisible();
   });
+});
+
+
+test('single RAW location shows its whole-location slip before any typing',async({beam:page})=>{
+ const oneLocation=combinedWorkbook({inventory:[
+  ['Location','Carton ID','Product Barcode','SKU','Product Name','Quantity'],
+  ['RACK-ONE','0007','0001234567890','SKU-A','Fictional jacket','2'],
+  ['RACK-ONE','0008','0001234567891','SKU-B','Fictional scarf','3'],
+ ]});
+ await importOperationWorkbook(page,oneLocation);
+ await page.locator('#beamHomeBack').click();
+ await openCartons(page,'Inventory');
+ const paper=page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]');
+ await expect(paper).toHaveAccessibleName(/RACK-ONE.*Location 전체/);
+ await expect(paper).toContainText('5 EA');
+ await expect(page.locator('#cartonBoxQuery')).toBeHidden();
+ await expect(page.locator('#cartonInspection')).toBeHidden();
+ await paper.press('Enter');
+ await expect(page.locator('#cartonInspectionTitle')).toHaveText('RACK-ONE');
+ await expect(page.locator('#cartonCount')).toContainText('0 / 5');
 });

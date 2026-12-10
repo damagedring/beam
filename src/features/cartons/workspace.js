@@ -149,6 +149,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  const matchesSelection=s=>s.version===selectionVersion&&s.mode===mode&&s.group===group&&s.box===box&&s.source===view()&&inspectionActive();
  let combinedReference=null,outboundDemand=[],loadingDemand=false,searchIntent=0;
  const receiptPicker=createOutboundReceipts($('outboundReceiptHost'),{l,onChoose:select,onDispatch:printDispatch,isComplete:(g,key)=>persistence.isSaved('outbound',g,key)});
+ let inventoryLocation=null,inventoryReceipt=false,inventoryLocationTried=false;
  let mode=null,group=null,box=null,loading=false,page=0,stage='search',outboundLocationOn=true,outboundKind='single',scanUnit='each',pendingCase=null;
  const locationMode=()=>!root.hidden&&mode==='outbound'?outboundLocationOn:null;
  const view=()=>work.reference(mode);
@@ -217,7 +218,8 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  function localize(){
   const inventory=mode==='inventory';
   $('cartonTitle').textContent=inventory?l('재고 검색','Inventory search'):l('출고','Outbound');
-  $('cartonLocationLabel').hidden=$('cartonBoxField').hidden=!inventory;
+  $('cartonLocationLabel').hidden=!inventory;
+  $('cartonBoxField').hidden=!inventory||!inventoryLocation;
   const modes=$('outboundSearchModes');
   modes.hidden=inventory||stage!=='search';
   for(const b of modes.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.outboundKind===outboundKind));
@@ -313,6 +315,23 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   if(mode==='outbound'&&!hasLiveCarton(group,box)&&!work.locked(mode,group,box))return;
   void persistence.verify(selection());
  }
+ function clearInventoryLookup(){
+  inventoryLocation=null;inventoryReceipt=false;inventoryLocationTried=false;$('cartonBoxQuery').value='';
+ }
+ function submitInventoryLookup(index,query){
+  if(!inventoryLocation||document.activeElement!==$('cartonBoxQuery')){
+   clearInventoryLookup();
+   inventoryLocation=codeKey(query)?inventoryCandidates(index,query,'').selection?.group.id??null:null;
+   inventoryLocationTried=true;
+   if(inventoryLocation)$('cartonQuery').value=inventoryLocation;
+   renderSearch();
+   if(inventoryLocation)$('cartonBoxQuery').focus({preventScroll:true});
+   return;
+  }
+  inventoryReceipt=true;
+  renderSearch();
+  if(!$('outboundReceiptHost').hidden)receiptPicker.focus();
+ }
  function installReference(kind,file,index,admission){
   const active=mode===kind&&group&&stage==='inspection'&&kind==='outbound'?{group,box,scanUnit}:null;
   connect(kind,file,index,admission);
@@ -326,7 +345,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    if(scanUnit==='case'&&!cartonCaseOptions(group,box).editable)scanUnit='each';
    verifySelection();return;
   }
-  group=null;box=null;stage='search';$('cartonBoxQuery').value=$('cartonQuery').value='';
+  group=null;box=null;stage='search';clearInventoryLookup();$('cartonQuery').value='';
  }
  async function select(g,boxMatch){
   if(mode==='outbound'&&(!boxMatch||!g.boxes.has(boxMatch)))return;
@@ -377,20 +396,28 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  function renderSearch(){
   const value=$('cartonQuery').value.trim(),i=searchIndex(),outbound=mode==='outbound',das=outbound&&outboundKind==='das';
   const note=$('cartonSearchNote'),label=outbound?'':codeKey($('cartonBoxQuery').value);
-  const result=i?(outbound?outboundCandidates(i,value):value||label?inventoryCandidates(i,value,label):null):null;
-  const key=label?JSON.stringify([value,label]):value;
-  note.hidden=!i||(outbound?!!result?.groups.length||(das&&!value?i.groups.size>0:!key):!label&&(!value||!!result?.groups.length));
+  if(!outbound){
+   $('cartonBoxField').hidden=!inventoryLocation;
+   root.dataset.lookup=inventoryLocation?'carton':'location';
+   const result=i&&inventoryReceipt&&inventoryLocation?inventoryCandidates(i,inventoryLocation,label):null;
+   const browse=!value&&!inventoryLocation&&!inventoryLocationTried;
+   receiptPicker.update(browse||result?i:null,browse?'':JSON.stringify([inventoryLocation,label]),result,{mode});
+   const matches=result?.cartons.get(result.groups[0])?.length??0;
+   const invalid=inventoryLocationTried&&!inventoryLocation;
+   note.hidden=!invalid&&(!result||!label);
+   note.textContent=invalid?l('Location 한 곳을 특정할 수 있도록 코드를 입력해 주세요.','Enter a code that identifies one location.'):
+    matches?l(`일치하는 박스 ${matches}개`,`${matches} matching ${matches===1?'carton':'cartons'}`):
+    l('일치하는 박스가 없어요. Location과 박스 라벨을 확인하세요.','No matching cartons. Check the location and carton label.');
+   return;
+  }
+  const result=i?outboundCandidates(i,value):null;
+  const key=value;
+  note.hidden=!i||!!result?.groups.length||(das&&!value?i.groups.size>0:!key);
   receiptPicker.update(i,key,result,{mode,das});
-  if(outbound){
-   note.textContent=!i?'':das?(i.groups.size?l('일치하는 DAS 주문이 없어요.','No matching DAS orders.'):l('연결한 자료에 DAS가 할당된 주문이 없어요.','No orders in the connected data are assigned to DAS.')):
+  note.textContent=!i?'':das?(i.groups.size?l('일치하는 DAS 주문이 없어요.','No matching DAS orders.'):l('연결한 자료에 DAS가 할당된 주문이 없어요.','No orders in the connected data are assigned to DAS.')):
     !value?l('매장 파일을 열거나 주문·박스 라벨을 검색하세요.','Open a store folder or search for an order or carton label.'):
     result.groups.length?l('파일을 열어 출고 주문을 선택하세요.','Open the folder and choose an outbound order.'):l('일치하는 출고 주문이 없어요.','No matching outbound orders.');
-  }else{
-   const matches=label&&result?[...result.cartons.values()].reduce((total,boxes)=>total+boxes.length,0):0;
-   note.textContent=matches?l(`일치하는 박스 ${matches}개`,`${matches} matching ${matches===1?'carton':'cartons'}`):
-    label?l('일치하는 박스가 없어요. Location과 박스 라벨을 확인하세요.','No matching cartons. Check the location and carton label.'):
-    l('일치하는 Location이 없어요.','No matching locations.');
-  }
+
  }
  function render(){
   localize();
@@ -615,9 +642,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    else renderSearch();
    return;
   }
-  const {selection:scope,groups}=inventoryCandidates(index,query,$('cartonBoxQuery').value);
-  if(scope)select(scope.group,scope.box);
-  else if(groups.length||!codeKey(query)&&!codeKey($('cartonBoxQuery').value))receiptPicker.focus();
+  submitInventoryLookup(index,query);
  };
  $('outboundSearchModes').onclick=e=>{
   const kind=e.target.closest('button[data-outbound-kind]')?.dataset.outboundKind;
@@ -630,10 +655,12 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   if(mode==='inventory'&&e.key==='Enter'&&(e.repeat||e.isComposing||e.keyCode===229)){e.preventDefault();return;}
   if(e.key==='ArrowDown'&&!e.isComposing&&e.keyCode!==229&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();receiptPicker.focus();}
  };
- $('cartonBoxQuery').oninput=$('cartonQuery').oninput=()=>{
+ $('cartonQuery').oninput=()=>{
   if(mode==='outbound'&&stage==='search')searchIntent++;
+  if(mode==='inventory')clearInventoryLookup();
   renderSearch();
  };
+ $('cartonBoxQuery').oninput=()=>{inventoryReceipt=false;renderSearch();};
  for(const [id,unit] of [['cartonScanEach','each'],['cartonScanCase','case']]){
   $(id).onclick=()=>{
    if($(id).disabled||!inspectionActive()||scanUnit===unit)return;
@@ -724,7 +751,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    if(!root.hidden)render();
    return retained;
   },
-  open(newMode){invalidateSelection();mode=newMode;outboundKind='single';group=null;box=null;page=0;stage='search';warn('');$('cartonBoxQuery').value=$('cartonQuery').value='';receiptPicker.update(searchIndex(),'',null,{reset:true,mode:newMode});root.hidden=false;root.inert=false;render();
+  open(newMode){invalidateSelection();mode=newMode;outboundKind='single';group=null;box=null;page=0;stage='search';warn('');clearInventoryLookup();$('cartonQuery').value='';receiptPicker.update(searchIndex(),'',null,{reset:true,mode:newMode});root.hidden=false;root.inert=false;render();
    if(mode==='outbound'){
     if(!view()&&!combinedReference)notice(l('기준 데이터 연결이 필요해요','Connect reference data'));
     void drafts.load();

@@ -125,7 +125,23 @@ function beamPartyLabel(id,mode){
  const head=rawRows(id)[0]||{},entry=uiIndex().orderSearch.get(id);
  return mode==='b2c'?entry?.names?.join(' / ')||head.seller||'—':head.seller||head.company||'—';
 }
-function beamTicketFace(id,mode,compact=false,{long=false,quick=false}={}){
+function ticketBarcodeSvg(value,search){
+ const encoded=encodeReceiptCode128(value);let x=10,rects='';
+ encoded.runs.forEach((n,i)=>{if(!(i%2))rects+='<rect x="'+x+'" y="13" width="'+n+'" height="62"/>';x+=n;});
+ const label=esc(beamL('내부 주문번호','Internal order ID')+' · Code 128 · '+value);
+ const background=search?'':'<rect width="100%" height="100%" fill="#fff"/>';
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+encoded.modules+' 88" width="'+(encoded.modules*2)+'" height="88" role="img" aria-label="'+label+'" preserveAspectRatio="none" shape-rendering="crispEdges">'+background+'<g fill="#000">'+rects+'</g></svg>';
+}
+const unscannableBarcode='<span class="beam-ticket-code-placeholder" aria-hidden="true"></span>';
+function paintIntakeBarcode(slot, confirmed){
+ const stub=slot.closest('.beam-paper-ticket')?.querySelector('[data-intake-barcode]');
+ if(!stub||stub.dataset.scannable===String(confirmed))return;
+ const plate=stub.querySelector('.beam-ticket-code-plate');
+ plate.innerHTML=confirmed?ticketBarcodeSvg(stub.dataset.intakeBarcode,true):unscannableBarcode;
+ stub.querySelector('.beam-ticket-code-label').textContent=confirmed?'CODE 128':beamL('스캔 불가','Not scannable');
+ stub.dataset.scannable=String(confirmed);
+}
+function beamTicketFace(id,mode,compact=false,{long=false,quick=false,search=false}={}){
  const raw=rawRows(id),entry=uiIndex().orderSearch.get(id),head=raw[0]||{};
  const party=beamPartyLabel(id,mode),ext=receiptDisplay(id)||'—',value=compact?'':receiptBarcodeValue(id),d=beamIndex().dateById.get(id);
  const amount=esc((entry?.expected??0).toLocaleString()),limit=long?200:compact?3:4;
@@ -139,15 +155,14 @@ function beamTicketFace(id,mode,compact=false,{long=false,quick=false}={}){
   ['unreported',beamL('미기재','Unreported'),stock.unreported]
  ].filter(([, , n])=>n>0).map(([type,label,n])=>'<span class="beam-receipt-stock-count" data-stock="'+type+'">'+label+' <b>'+esc(n.toLocaleString())+'</b></span>').join('')+'</span>':'';
  const date=d?'<span class="beam-center-date">'+beamL('전달일','Sent on')+' <time datetime="'+esc(d)+'">'+esc(d)+'</time></span>':'';
- let barcode='';
- if(value){
-  const encoded=encodeReceiptCode128(value);let x=10,rects='';
-  encoded.runs.forEach((n,i)=>{if(!(i%2))rects+='<rect x="'+x+'" y="13" width="'+n+'" height="62"/>';x+=n;});
-  barcode='<span class="beam-ticket-code-scroll"><span class="beam-ticket-code-plate"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+encoded.modules+' 88" width="'+(encoded.modules*2)+'" height="88" role="img" aria-label="'+esc(beamL('내부 주문번호','Internal order ID')+' · Code 128 · '+value)+'" preserveAspectRatio="none" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><g fill="#000">'+rects+'</g></svg></span></span>';
- }
- const pda=compact?'':(value?'<span class="beam-ticket-pda"><span class="beam-ticket-pda-caption"><b title="'+esc(value)+'">'+esc(value)+'</b><span>CODE 128</span></span>'+barcode+'</span>':'<small>'+beamL('바코드로 표시할 수 없는 키','Key unavailable for barcode')+'</small>');
+ const gated=search&&mode==='b2c'&&value;
+ const barcode=value?'<span class="beam-ticket-code-scroll"><span class="beam-ticket-code-plate">'+
+  (gated?unscannableBarcode:ticketBarcodeSvg(value,search))+'</span></span>':'';
+ const policy=gated?' data-intake-barcode="'+esc(value)+'" data-scannable="false"':'';
+ const codeLabel=gated?beamL('스캔 불가','Not scannable'):'CODE 128';
+ const pda=compact?'':(value?'<span class="beam-ticket-pda"'+policy+'><span class="beam-ticket-pda-caption"><b title="'+esc(value)+'">'+esc(value)+'</b><span class="beam-ticket-code-label">'+codeLabel+'</span></span>'+barcode+'</span>':'<small>'+beamL('바코드로 표시할 수 없는 키','Key unavailable for barcode')+'</small>');
  return '<span class="beam-ticket beam-paper-ticket '+(compact?'beam-side':'beam-center-paper')+(quick?' beam-ticket-quick':'')+'">'
- +'<span class="beam-paper-top"><span class="beam-paper-ref"><span>RETURN ORDER</span><b title="'+esc(ext)+'">'+esc(ext)+'</b></span><span class="beam-paper-party"><b title="'+esc(party)+'">'+esc(party)+'</b>'+(mode==='b2c'?'<span class="beam-intake-stamp" data-intake-stamp="'+esc(id)+'" hidden></span>':'')+'<b>'+amount+' EA</b></span>'+stockMarkup+(quick?pda:'')+'</span>'
+ +'<span class="beam-paper-top"><span class="beam-paper-ref"><span>RETURN ORDER</span><b title="'+esc(ext)+'">'+esc(ext)+'</b></span><span class="beam-paper-party"><b title="'+esc(party)+'">'+esc(party)+'</b>'+(mode==='b2c'?'<span class="beam-intake-stamp" data-intake-stamp="'+esc(id)+'" data-intake-state="checking" hidden></span>':'')+'<b>'+amount+' EA</b></span>'+stockMarkup+(quick?pda:'')+'</span>'
  +'<span class="beam-paper-tear" aria-hidden="true"></span>'
  +'<span class="beam-paper-body">'+(quick?'':pda)+date
  +'<span class="beam-line beam-headline"><span>'+beamL('상품','Items')+'</span><span>'+beamL('수량','Qty')+'</span></span>'+rows+more+tracking+'</span></span>';
@@ -197,7 +212,7 @@ function beamFolderFace(el,group,preview=false){
  const internal=quick?receiptBarcodeValue(id):'';
  el.dataset.quick=String(quick);el.dataset.folderIndex=String(at);
  el.dataset.peek=String(preview);el.dataset.longPeek=String(long);
- el.innerHTML=folderShellMarkup(at,group.ids.length,beamTicketFace(id,beam.mode,false,{long,quick}))
+ el.innerHTML=folderShellMarkup(at,group.ids.length,beamTicketFace(id,beam.mode,false,{long,quick,search:true}))
  +'<span class="beam-file-caption"><strong title="'+esc(label)+'">'+esc(label)+'</strong><span>'+beamL('주문 ','Orders: ')+group.ids.length.toLocaleString()+beamL('건','')+'</span></span>';
  el.setAttribute('aria-label',label+beamL(' · 주문 ',' · Orders: ')+group.ids.length+(preview||quick?' · '+position+' · '+ext+' · '+beamFolderCount(items.length)+' · '+beamL('합계 ','Total ')+beamFolderTotal(total):'')+(internal?' · '+beamL('내부 주문번호 ','Internal order ID ')+internal:''));
  el.title=label+beamL(' · 주문 ',' · Orders: ')+group.ids.length+(group.ids.length>1?' · '+beamL('휠 또는 Page ↑/↓로 영수증 미리보기','Wheel or Page ↑/↓ to preview receipts'):'');
@@ -276,6 +291,9 @@ function beamSizeLongFolder(){
  const needed=paper.getBoundingClientRect().bottom-stage.getBoundingClientRect().top+22;
  stage.style.setProperty('--beam-peek-height',Math.ceil(Math.max(base,needed))+'px');
 }
+function paintSearchIntakeStamps(stage){
+ if(beam.mode==='b2c')returnIntake.paintStamps(stage,paintIntakeBarcode);
+}
 function beamPeekFolder(el,step,{wrap=false,reveal=true}={}){
  const group=beam.phase!=='asn'&&beam.groups?.byId.get(el?.dataset.id);
  if(!group||isImportBusy())return false;
@@ -284,7 +302,9 @@ function beamPeekFolder(el,step,{wrap=false,reveal=true}={}){
  const center=el.dataset.id===beam.browseAnchor,firstPull=reveal&&center&&beam.openFolderPreview!==group.key;
  if(to===from&&!firstPull)return false;
  if(reveal&&center)beam.openFolderPreview=group.key;
- beam.folderPeek.set(group.key,to);beamFolderFace(el,group,true);beamSizeLongFolder();if(center)beamPositionReceiptAction();
+ beam.folderPeek.set(group.key,to);beamFolderFace(el,group,true);
+ paintSearchIntakeStamps($('beamStage'));
+ beamSizeLongFolder();if(center)beamPositionReceiptAction();
  if(center)$('beamFolderPage').textContent=(to+1)+' / '+count;
  const paper=el.querySelector('.beam-file-paper');
  if(paper?.animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -451,7 +471,7 @@ function beamRender(animate=false){
    el.beamFolderGroup=group;
   }else{
    delete el.dataset.folder;delete el.dataset.quick;delete el.dataset.folderIndex;delete el.dataset.peek;delete el.dataset.longPeek;el.removeAttribute('title');
-   if(el.dataset.face!==face)el.innerHTML=beamTicketFace(id,beam.mode);
+   if(el.dataset.face!==face)el.innerHTML=beamTicketFace(id,beam.mode,false,{search:true});
    if(slot===0&&animate==='open-folder'&&!reduced){
     el.insertAdjacentHTML('beforeend','<span class="beam-file-opening" aria-hidden="true"></span>');
     el.firstElementChild?.animate?.([
@@ -495,7 +515,7 @@ function beamRender(animate=false){
  // Standalone receipts move with the reel only; a second turn makes the paper flutter.
  if(folders&&active&&!reduced&&changedResult&&(animate==='query'||animate==='step'))beamTurnPaper(animate,beam.ribbonAxis||'x',turnDirection);
  beam.revealedReceipt=active;beam.hadQuery=!!lookup.q;beamSizeLongFolder();beamPositionReceiptAction();
- if(beam.mode==='b2c')returnIntake.paintStamps(stage);
+ paintSearchIntakeStamps(stage);
 }
 function beamInput(isSku=false){
  if(isSku){const next=beamCode($('beamSku').value);if(next===beam.sku)return;beam.sku=next;}else{const next=$('beamQuery').value;if(next===beam.query)return;beam.query=next;beam.sku='';$('beamSku').value='';}

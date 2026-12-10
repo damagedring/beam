@@ -75,8 +75,10 @@ export async function chooseInventoryScope(page, location, carton = '') {
   const label = page.locator('#cartonBoxQuery');
   if (await page.locator('#cartonInspection').isVisible()) await page.locator('#cartonBack').click();
   await query.fill(location);
+  await query.press('Enter');
   await label.fill(carton);
-  await (carton ? label : query).press('Enter');
+  await label.press('Enter');
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').press('Enter');
   await expect(page.locator('#cartonInspectionTitle')).toHaveText(location);
   await expect(page.locator('#cartonCurrent')).toHaveText(carton || 'Location 전체');
 }

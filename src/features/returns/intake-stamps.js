@@ -30,9 +30,13 @@ export function createIntakeStamps({ store, scope, planFor, current, document })
     delete slot.dataset.intakeState;
     slot.replaceChildren();
   }
-  function paint(root) {
+  function paint(root, paintBarcode) {
     const version = ++epoch, context = scope(), slots = [...root.querySelectorAll('[data-intake-stamp]')];
-    if (!same(lastScope, context)) for (const slot of slots) clear(slot);
+    if (!same(lastScope, context)) for (const slot of slots) {
+      clear(slot);
+      slot.dataset.intakeState = 'checking';
+      paintBarcode(slot, false);
+    }
     lastScope = context;
     const jobs = new Map();
     for (const slot of slots) {
@@ -50,6 +54,7 @@ export function createIntakeStamps({ store, scope, planFor, current, document })
         slot.id ||= 'beam-intake-stamp-' + ++sequence;
         if (!record || Date.parse(record.at) <= Date.now() - intakeRetentionMs) {
           clear(slot);
+          paintBarcode(slot, false);
           // An unsuccessful read or unusable plan is not proof of an unrecorded intake.
           if (record !== undefined) {
             slot.dataset.intakeState = 'pending';
@@ -70,6 +75,7 @@ export function createIntakeStamps({ store, scope, planFor, current, document })
           time.append(date, clock); slot.replaceChildren(time, label);
         }
         slot.hidden = false;
+        paintBarcode(slot, true);
         describe(slot, true);
       });
     }

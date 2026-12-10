@@ -1,6 +1,6 @@
 export function createMappingPreferences({getStore,isBusy,copy,modal,node,t,option,persist,refresh,draw,onError,
  defaultInspectionWorkspace,cartonProfiles,validateCartonMappings,
- returnReportFields,validateReturnReportProfile,dispatchFields,validateDispatchProfile,validateLabelPapers,locationTypeKey}) {
+ returnReportFields,validateReturnReportProfile,dispatchFields,validateDispatchProfile,validateLabelPapers,locationTypeKey,readLocationRows}) {
  function validateLocationRules(r){
   if(r===undefined)return {eligibleTypes:[],zoneSeparator:''};
   if(!r||typeof r!=='object'||!Array.isArray(r.eligibleTypes)||r.eligibleTypes.length>100||
@@ -14,12 +14,43 @@ export function createMappingPreferences({getStore,isBusy,copy,modal,node,t,opti
   const active=getStore().active,before=locationRules();
   try{
    const value=await modal(t('위치 표시 규칙','Location display rules'),body=>{
-    const typeLabel=node('label',t('피킹에 사용할 위치 유형 (한 줄에 하나)','Eligible picking location types (one per line)'));
-    const input=node('textarea',undefined,{value:before.eligibleTypes.join('\n'),rows:4});typeLabel.append(input);
+    const available=new Map();
+    for(const row of readLocationRows()){
+     const name=String(row.locationType??'').trim(),key=locationTypeKey(name);
+     if(key&&key.length<=128&&!/[\r\n]/u.test(name)&&!available.has(key))available.set(key,name);
+    }
+    const ordered=[...available.keys()].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+    const chosen=new Set(before.eligibleTypes);
+    const typeLabel=node('label',t('피킹에 사용할 위치 유형','Eligible picking location types'));
+    const input=node('select'),list=node('ul',undefined,{className:'location-type-selection'});
+    typeLabel.append(input);
+    function updateTypes(){
+     input.replaceChildren();
+     option(input,'',available.size?t('위치 유형 선택','Select a location type'):t('RAW에 연결된 위치 유형 없음','No location types connected from RAW'));
+     input.options[0].disabled=true;
+     for(const key of ordered)if(!chosen.has(key))option(input,key,available.get(key));
+     input.value='';
+     input.disabled=input.options.length===1||chosen.size>=100;
+     list.replaceChildren();
+     for(const key of chosen){
+      const name=available.get(key)||key;
+      const row=node('li'),remove=node('button','×',{type:'button'});
+      const caption=available.has(key)?name:name+t(' · 현재 RAW에 없음',' · Not in current RAW');
+      remove.setAttribute('aria-label',t('제거: ','Remove: ')+name);
+      remove.onclick=()=>{
+       const index=[...chosen].indexOf(key);
+       chosen.delete(key);updateTypes();
+       (list.querySelectorAll('button')[index]||list.lastElementChild?.querySelector('button')||(!input.disabled?input:body.querySelector('select:not(:disabled)')))?.focus();
+      };
+      row.append(node('span',caption),remove);list.append(row);
+     }
+    }
+    input.onchange=()=>{if(available.has(input.value)&&chosen.size<100){chosen.add(input.value);updateTypes();if(input.disabled)list.lastElementChild?.querySelector('button')?.focus();}};
+    updateTypes();
     const zoneLabel=node('label',t('Zone 열이 없을 때의 구분자 (선택)','Optional separator if no zone is mapped'));
     const sep=node('select');for(const v of ['','-','/','.','_',':'])option(sep,v,v||t('사용 안 함','None'));sep.value=before.zoneSeparator;zoneLabel.append(sep);
-    body.append(typeLabel,zoneLabel,node('p',t('지정한 유형만 표시합니다. 비워두면 피킹 위치를 표시하지 않습니다. Zone 열이 연결되어 있으면 그 값을 우선합니다.','Only explicitly selected types are shown. Leave blank to hide picking locations. A mapped zone takes priority.'),{className:'small'}));
-    return ()=>validateLocationRules({eligibleTypes:input.value.split(/\r?\n/u).map(v=>v.trim()).filter(Boolean),zoneSeparator:sep.value});
+    body.append(typeLabel,list,zoneLabel,node('p',t('지정한 유형만 표시합니다. 비워두면 피킹 위치를 표시하지 않습니다. Zone 열이 연결되어 있으면 그 값을 우선합니다.','Only explicitly selected types are shown. Leave blank to hide picking locations. A mapped zone takes priority.'),{className:'small'}));
+    return ()=>validateLocationRules({eligibleTypes:[...chosen],zoneSeparator:sep.value});
    },t('저장','Save'));
    if(getStore().active!==active)return;
    const next=copy(getStore());next.profiles[active].locationRules=value;persist(next);draw();

@@ -1,6 +1,6 @@
 import { bindFolderSwipes, bindReceiptPaging } from '../../components/folder-reel/touch.js';
 import { folderShellMarkup, placeFolderOnRibbon } from '../../components/folder-reel/view.js';
-import { createOutboundCartons } from './outbound-cartons.js';
+import { animateCartonTear, createOutboundCartons } from './outbound-cartons.js';
 import { productIdentityMarkup } from '../../components/product-identity/view.js';
 import { dasFolders, outboundFolders, wrapOutboundIndex } from '../../domain/carton-verification.js';
 import { encodeReceiptCode128 } from '../../domain/code128.js';
@@ -45,7 +45,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  const close=button('×',()=>closeReceipt());close.setAttribute('aria-label',l('닫기','Close'));
  const head=make('div','outbound-dialog-heading');head.append(heading,close);dialog.append(head,scroll,footer);
  host.classList.add('outbound-receipt-picker');host.append(stage,controls,dialog);
- let dialogLauncher=null,skipDialogFocus=false,dialogCartons=null;
+ let dialogLauncher=null,skipDialogFocus=false,dialogCartons=null,inventoryPull=null;
  function glyph(name){return '<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-'+name+'"/></svg>';}
 
  let inventory=false,dasView=false,folders=[],folderIndex=0,phase='folder',directInventory=false,resultKey=null,gesture=null,suppressClick=0,wheelAt=-Infinity,wheelDistance=0,wheelCard=-1;
@@ -84,6 +84,12 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   append(end);
   if(end<items.length&&(!barcode||summary))body.append(make('span','outbound-paper-meta',l(`+ ${items.length-end}종`,`+ ${items.length-end} items`)));
   card.append(top,make('span','beam-paper-tear'),body);
+  if(inventory){
+   card.classList.add('inventory-paper');
+   const edge=make('span','inventory-paper-edge');
+   edge.setAttribute('aria-hidden','true');
+   card.append(edge);
+  }
   return {card,more:()=>{end=Math.min(end+100,items.length);append(end);return end<items.length;},remaining:items.length-end};
  }
  function folderSummary(f){return inventory?(f.cartonScope?l('박스 단위','Carton scope'):l(`박스 ${f.cartonCount}개`,`${f.cartonCount} cartons`)):l(`주문 ${f.orders.length}건`,`${f.orders.length} orders`);}
@@ -118,7 +124,16 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   const f=current();if(!f)return false;
   if(!inventory){openReceipt(stage.querySelector('[data-center=true]'));return true;}
   if(phase==='folder'&&!directInventory){phase='order';render(1,'open');goFocus();return true;}
-  const o=f.orders.at(at(f));onChoose(o.group,o.scope);
+  const o=f.orders.at(at(f)),paper=stage.querySelector('[data-center=true] .inventory-paper');
+  if(inventoryPull?.paper===paper)return true;
+  const animation=animateCartonTear(paper);
+  if(!animation){onChoose(o.group,o.scope);return true;}
+  inventoryPull={paper,animation};
+  animation.onfinish=()=>{
+   if(inventoryPull?.animation!==animation)return;
+   inventoryPull=null;animation.cancel();
+   if(paper.isConnected&&!host.closest('[hidden],[inert]')&&current()?.orders.at(at(current()))===o)onChoose(o.group,o.scope);
+  };
   return true;
  }
  function openCartons(order,{focus=true,expand=false}={}){
@@ -132,7 +147,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  }
  function back(){
   if(dialog.open&&!inventory){closeReceipt();return true;}
-  if(phase!=='order')return false;
+  if(phase!=='order'||directInventory)return false;
   phase='folder';render(-1,'open');goFocus();return true;
  }
  function visibleSlots(count,index){
@@ -155,6 +170,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   skipDialogFocus=!restoreFocus;dialog.close();
  }
  function render(step=0,axis=''){
+  if(inventoryPull){const {animation}=inventoryPull;inventoryPull=null;animation.cancel();}
   const f=current(),lastFocus=[...controls.querySelectorAll('button')].indexOf(document.activeElement);
   if(!f||phase!=='folder'||stage.dataset.folders!=='true'){stage.replaceChildren();folderNodes.clear();}
   stage.dataset.folders=String(phase==='folder');controls.replaceChildren();host.dataset.phase=phase;host.dataset.workflow=inventory?'inventory':'outbound';host.hidden=!f;
@@ -192,7 +208,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
    controls.append(navButton('‹',inFolder?l('이전 파일','Previous folder'):l('이전 영수증','Previous receipt'),()=>stepper(-1)),status((index+1)+' / '+n),navButton('›',inFolder?l('다음 파일','Next folder'):l('다음 영수증','Next receipt'),()=>stepper(1)));
   }
   if(inventory)controls.append(button(l('영수증 펼쳐보기','Expand receipt'),e=>openReceipt(e.currentTarget)));
-  if(!inFolder)controls.append(button(l('파일 묶음으로','Back to folders'),back));
+  if(!inFolder&&!directInventory)controls.append(button(l('파일 묶음으로','Back to folders'),back));
   if(inventory){
    const label=inFolder&&!directInventory?l('파일 열기','Open folder'):f.orders.at(at(f)).scope?
     l('이 박스 검수','Verify this carton'):l('Location 전체 검수','Verify whole location');
@@ -285,7 +301,6 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
    if(!reset&&resultKey?.index===index&&resultKey?.key===key&&resultKey?.mode===mode&&resultKey?.das===das){if(resultKey.lang!==l('ko','en')){resultKey.lang=l('ko','en');render();if(dialog.open)renderDialog();}return;}
    if(dialog.open)closeReceipt(false);
    inventory=mode==='inventory';dasView=das;resultKey={index,key,mode,das,lang:l('ko','en')};phase='folder';folderIndex=0;positions.clear();
-   directInventory=inventory&&!!result?.selection;
    const makeFolders=inventory?locationFolders:das?dasFolders:outboundFolders;
    if(key)folders=makeFolders(result.groups,inventory?result.cartons:result.carton);
    else{
@@ -293,6 +308,8 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
     if(cached?.mode===mode)folders=cached.folders;
     else {folders=makeFolders(index.groups.values());allFolders.set(index,{mode,folders});}
    }
+   directInventory=inventory&&folders.length===1;
+   if(directInventory)phase='order';
    render();
   },
   resume:goFocus,

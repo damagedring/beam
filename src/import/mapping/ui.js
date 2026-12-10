@@ -11,7 +11,7 @@ export function createMappingUI({
  returnReportFields, validateReturnReportProfile, dispatchFields,
  validateDispatchProfile, validateLabelPapers, locationTypeKey,
  Engine, readWorkbook, applyLiveChannelProfile, runCombinedWorkbook,
- uiConfirm, download, draw, readRawSource=()=>null,
+ uiConfirm, download, draw, readRawSource=()=>null, readLocationRows=()=>[],
 }) {
  const KEY='logistics-local-mapping-v1',kinds=['raw','sku','loc','phoneOrders'];
  const copy=x=>JSON.parse(JSON.stringify(x));
@@ -138,7 +138,7 @@ export function createMappingUI({
   editLocationRules,editLabelPapers,editReturnReportProfile,editDispatchProfile}=createMappingPreferences({
   getStore:()=>db,isBusy:()=>busy,copy,modal,node,t,option,persist,refresh,draw,onError:message=>{storageNote=message;refresh();},
   defaultInspectionWorkspace,cartonProfiles,validateCartonMappings,returnReportFields,validateReturnReportProfile,
-  dispatchFields,validateDispatchProfile,validateLabelPapers,locationTypeKey,
+  dispatchFields,validateDispatchProfile,validateLabelPapers,locationTypeKey,readLocationRows,
  });
  function colLetter(i){let s='';for(i++;i;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s;}
  function sameConnection(a,b){

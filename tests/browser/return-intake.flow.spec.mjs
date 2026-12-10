@@ -228,7 +228,21 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await expect(intake).toHaveAttribute('data-intake-state', 'pending');
   await expect(receipt).toHaveAccessibleDescription('입고 미확인');
   await expectPaper(pendingPaper);
-  await expect(receipt.locator('.beam-ticket-code-plate svg rect').first()).toHaveAttribute('fill', '#fff');
+  const barcode = receipt.locator('.beam-ticket-code-plate');
+  const codeLabel = receipt.locator('.beam-ticket-code-label');
+  const placeholder = barcode.locator('.beam-ticket-code-placeholder');
+  await expect(codeLabel).toHaveText('스캔 불가');
+  await expect(barcode.locator('svg')).toHaveCount(0);
+  await expect(placeholder).toBeVisible();
+  await expect(placeholder).toHaveCSS('filter', 'blur(5px)');
+  for (const direction of ['ArrowDown', 'ArrowUp']) {
+    await receipt.press(direction);
+    await expect(receipt).toHaveAttribute('data-long-peek', 'true');
+    await expectPaper(pendingPaper);
+    await expect(intake).toHaveAttribute('data-intake-state', 'pending');
+    await expect(barcode.locator('svg')).toHaveCount(0);
+  }
+  await expect(barcode).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.screenshot({ path: info.outputPath('intake-pending.png') });
   await page.locator('#theme').click();
   await expectPaper(pendingPaper);
@@ -248,6 +262,15 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await expect(stamp).toContainText('2026.04.21');
   await expect(stamp).toContainText('00:00:08');
   await expectPaper(defaultPaper);
+  await expect(codeLabel).toHaveText('CODE 128');
+  await expect(barcode.locator('svg g rect').first()).toBeVisible();
+  await expect(barcode.locator('svg > rect')).toHaveCount(0);
+  await expect(placeholder).toHaveCount(0);
+  await receipt.press('ArrowDown');
+  await expect(receipt).toHaveAttribute('data-long-peek', 'true');
+  await expect(stamp).toHaveAttribute('datetime', '2026-04-20T15:00:08.000Z');
+  await expectPaper(defaultPaper);
+  await expect(barcode.locator('svg g rect').first()).toBeVisible();
   await page.screenshot({ path: info.outputPath('intake-stamp.png') });
   await page.locator('#beamQuery').fill('001235');
   await expect(page.locator('#beamStage [data-id=RET-102]')).toBeVisible();
@@ -266,6 +289,7 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await expect(page.locator('#beamStage [data-id=RET-101]')).toBeVisible();
   await expect(intake).toHaveAttribute('data-intake-state', 'pending');
   await expect(stamp).toHaveCount(0);
+  await expect(barcode.locator('svg')).toHaveCount(0);
   await expectPaper(pendingPaper);
 
   await page.locator('[data-beam-mode=b2b]').click();
@@ -274,6 +298,7 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await expect(b2b).toBeVisible();
   await expect(b2b.locator('.beam-paper-top')).toHaveCSS('background-color', defaultPaper);
   await expect(b2b.locator('[data-intake-stamp]')).toHaveCount(0);
+  await expect(b2b.locator('.beam-ticket-code-plate svg g rect').first()).toBeVisible();
 
   await page.evaluate(() => {
     const transaction = IDBDatabase.prototype.transaction;
@@ -287,6 +312,7 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await expect(intake).toHaveAttribute('id', /beam-intake-stamp-/);
   await expect(intake).not.toHaveAttribute('data-intake-state', 'pending');
   await expect(stamp).toHaveCount(0);
+  await expect(barcode.locator('svg')).toHaveCount(0);
   await expectPaper(defaultPaper);
 });
 

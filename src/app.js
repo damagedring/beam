@@ -131,7 +131,7 @@ const beamL=(ko,en)=>language==='en'?en:ko;
 function beamIcon(role){return '<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-'+role+'"/></svg>';}
 const cartonProfiles=createCartonProfileNamespaces();
 const MappingUI=createMappingUI({
- document, storage:()=>localStorage, performance, isEnglish:()=>language==='en', isImportBusy:()=>dataImportBusy, readRawSource:()=>state.sources?.raw,
+ document, storage:()=>localStorage, performance, isEnglish:()=>language==='en', isImportBusy:()=>dataImportBusy, readRawSource:()=>state.sources?.raw, readLocationRows:()=>state.data.loc,
  MappingCore, returnChannelExact, returnChannelKey, returnChannelValues,
  returnChannelFormText, returnChannelFormValues, returnChannelInputLimit,
  defaultInspectionWorkspace, cartonProfiles, validateCartonMappings,
