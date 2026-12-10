@@ -4,7 +4,7 @@ import { captureInspectionHistory } from '../../platform/inspection-history.js';
 import { projectCartonCompletion } from './model.js';
 
 export function createCartonCompletionController({
- completions, referenceIdentity, workspaceId, work, drafts, matchesSelection,
+ completions, referenceIdentity, workspaceId, work, drafts, inventoryDrafts, matchesSelection,
  onSummaries, onRun, onRead, onChange, warn, l, delivery,
 }){
  const cache=createCompletedDetailCache({work,readHistorical:scope=>completions.readHistorical(scope)});
@@ -68,6 +68,14 @@ export function createCartonCompletionController({
    const {scope,record,summaries,issue}=result;
    loadedStatus={selection:s,scope,issue};
    const method=s.mode==='inventory'?savedInventoryMethod(summaries):null;
+   if (s.mode === 'inventory' && scope && !issue && !record && (!method || method === (s.box === null ? 'whole' : 'box')) &&
+       !work.locked(s.mode,s.group,s.box) && work.canScan(s.mode,s.group,s.box) && !work.latest(s.mode,s.group,s.box)) {
+    const draft = await inventoryDrafts.read(scope);
+    const otherMethod = await completions.inventoryCheckpointMethodConflict(scope);
+    if (statusCheck !== s || !matchesSelection(s)) return;
+    if (otherMethod) loadedStatus.issue = 'draft-method-conflict';
+    else if (draft && !work.restoreInventoryCheckpoint(s.group, s.box, draft.events)) loadedStatus.issue = 'draft-invalid';
+   }
    const evicted=cache.find(s);
    if(evicted){
     const sameScope=scope&&scope.runId===evicted.scope.runId&&scope.referenceId===evicted.scope.referenceId;
@@ -145,6 +153,9 @@ export function createCartonCompletionController({
     if(s.clearGeneration!==clearGeneration||!matchesSelection(s))return;
     if(!work.matchesCompletion(s.mode,s.group,s.box,events))return;
     completion.drafts=drafts.finishCheckpoints(s.group,s.box);
+   } else {
+    completion.inventoryRevision=await inventoryDrafts.prepareFinish(scope);
+    if(s.clearGeneration!==clearGeneration||!matchesSelection(s)||!work.matchesCompletion(s.mode,s.group,s.box,events))return;
    }
    let entries,deliveryUnavailable=false;
    try{entries=routes.length?delivery.prepare(routes,scope,completion):undefined;}
@@ -164,6 +175,7 @@ export function createCartonCompletionController({
     if(routes.length)delivery.queued(committed==='saved'&&!deliveryUnavailable,routes);
     else onLocalOnly?.();
     if(s.mode==='outbound')drafts.finishCommitted(s.group,s.box,completion.drafts);
+    else inventoryDrafts.committed(s,scope);
     if(s.clearGeneration===clearGeneration&&s.source===work.reference(s.mode)&&runsBySource.get(s.source)?.generation===scope.generation){
      if(work.matchesCompletion(s.mode,s.group,s.box,events)){
       work.finish(s.mode,s.group,s.box);
@@ -221,6 +233,8 @@ export function createCartonCompletionController({
  }
  return {
   associate, clear, advancedRun, invalidate, verify, finish, savedFor, isSaved,
+  checkpointScope:s=>loadedStatus?.scope&&matchesSelection(loadedStatus.selection)?loadedStatus.scope:
+   runsBySource.has(s.source)?{...runsBySource.get(s.source),groupId:s.group.id,box:s.box}:null,
   run:source=>runsBySource.get(source), generation:()=>clearGeneration,
   checking:()=>!!statusCheck&&matchesSelection(statusCheck),
   saving:()=>!!statusSave&&matchesSelection(statusSave),

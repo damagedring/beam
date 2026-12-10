@@ -221,6 +221,20 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
       ...(captureQuantity && unit === 'case' && caseUnitsOverride === undefined ? { recordedCaseQuantity: qty } : {}),
       ...(caseUnitsOverride === undefined ? {} : {caseUnitsOverride}), ...(innerBox === undefined ? {} : {innerBox}), ...(product ? {product} : {}) })) || [];
   }
+  function inventoryCheckpoint(group, box) {
+    const active = scope('inventory', group, box);
+    return active?.events.length ? () => active.events.map(({ id, value, at, unit }) => ({ id, value, at, unit })) : null;
+  }
+  function restoreInventoryCheckpoint(group, box, events) {
+    if (scope('inventory', group, box)?.events.length || locked('inventory', group, box) || !canScan('inventory', group, box)) return false;
+    const replay = replayCompletion('inventory', group, box, events, true);
+    if (!replay) return false;
+    const current = job('inventory', group) || emptyJob(box);
+    current.scopes.set(box, replay.scopes.get(box));
+    for (const event of replay.events) { current.events.push(event); tally(current.totals, event, 1); }
+    rememberJob('inventory', group, current);
+    return true;
+  }
   function snapshotDraft(active) {
     return {innerOpen:active.innerOpen,innerNext:active.innerNext,events:active.events.map(e=>({
       id:e.id,value:e.value,at:e.at,unit:e.unit,...(e.unit==='case'?{caseUnitsOverride:e.qty}:{}),
@@ -376,7 +390,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return progress;
   }
   return {
-    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, completionSnapshot, draftSnapshot, draftCheckpoint, outboundDrafts, restoreDraft, moveDraft, matchesCompletion, restoreCompletion, evictCompletion, completionDetailBytes, clearSavedCompletions, outboundOrderProgress,
+    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, completionSnapshot, inventoryCheckpoint, restoreInventoryCheckpoint, draftSnapshot, draftCheckpoint, outboundDrafts, restoreDraft, moveDraft, matchesCompletion, restoreCompletion, evictCompletion, completionDetailBytes, clearSavedCompletions, outboundOrderProgress,
     reference: mode => sources.get(mode)?.reference,
     hasUnfinishedWork: () => [...sources.values()].some(source => [...source.jobs.values()].some(job =>
       [...job.scopes].some(([box, scope]) => !job.done.has(box) && (scope.events.length || scope.innerOpen)))),

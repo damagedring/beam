@@ -37,6 +37,17 @@ async function clipboard(page, text) {
   await expect(input(page)).toHaveValue(text.replace(/\r\n?/g, '\n'));
 }
 
+async function latestDraftSize(page) {
+  return page.evaluate(async () => {
+    const { createIndexedRecoveryStore } = await import(new URL('platform/indexed-recovery.js', document.baseURI));
+    const store = createIndexedRecoveryStore(undefined, 'beam-inspection-completions');
+    return store.transact('readonly', (records, finish) => {
+      const all = records.getAll();
+      all.onsuccess = () => finish(all.result.find(row => row.kind === 'inventory-checkpoint')?.events.length ?? 0);
+    });
+  });
+}
+
 async function getCompletions(page) {
   return page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
@@ -50,7 +61,7 @@ async function getCompletions(page) {
         items.onsuccess = () => resolve(items.result);
         items.onerror = () => reject(items.error);
       });
-      return all.filter(record => Array.isArray(record.events));
+      return all.filter(record => record.status === 'complete' && Array.isArray(record.events));
     } finally { db.close(); }
   });
 }
@@ -93,6 +104,8 @@ test('UX-20 Excel clipboard appends exactly once in typed scan order and survive
   await expect(page.locator('#cartonLast')).toHaveText('Other carton product');
   await expect(page.locator('#cartonCount')).toContainText('5 / 5');
   await expect(await getCompletions(page)).toEqual([]);
+
+  await expect.poll(() => latestDraftSize(page)).toBe(5);
 
   // A rejected persistence transaction is recoverable with Finish, not by pasting again.
   await page.evaluate(() => {
@@ -225,6 +238,12 @@ test('a 2,500-line Excel paste saves and reloads without truncation; 2,501 adds 
   await apply(page).click();
   await expect(page.locator('#cartonCount')).toContainText('2,500 / 2,500');
   await expect(page.locator('#cartonLast')).toHaveText('Paste demo B');
+  await expect.poll(() => latestDraftSize(page)).toBe(2500);
+  await page.reload();
+  await loadWorkbook(page);
+  await chooseInventoryScope(page, 'LOC-BULK', 'BOX-BULK');
+  await expect(page.locator('#cartonCount')).toContainText('2,500 / 2,500');
+  await expect(launcher(page)).toBeEnabled();
   await page.locator('#cartonFinish').click();
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
   const [saved] = await getCompletions(page);
