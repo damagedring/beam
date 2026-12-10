@@ -138,7 +138,7 @@ export function renderCartonHistory({$,l,make,events,renderActivity,outbound,edi
   }
   if(pendingCase&&editable){
    const row=make('tr',null,{className:'case-pending'});
-   const label=make('td',pendingCase.item.name+' · '+(pendingCase.item.sku||pendingCase.value),{colSpan:2});
+   const label=make('td',pendingCase.item.name+' · '+(pendingCase.item.sku||pendingCase.value),{colSpan:1});
    const cell=make('td',null,{colSpan:3});
    row.append(label,cell);history.querySelector('tbody').prepend(row);
    onCaseEdit(cell,null);

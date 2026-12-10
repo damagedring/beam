@@ -7,7 +7,7 @@
 #beamSearch #beamIncludeReceived:not([hidden]){display:inline-flex;align-items:center;gap:8px;min-height:var(--touch-target-size);font-size:var(--inspection-decision-size,13px);cursor:pointer}
 #beamSearch #beamIncludeReceivedInput{width:16px;height:16px;margin:0;flex:none}
 #beamSearch .beam-selection-line #beamSearchStatus{margin:0;min-height:0;text-align:center;overflow-wrap:anywhere}
-#beamEditSearch{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 11px!important;border:0!important;background:var(--beam-field)!important;color:var(--beam-type);font:650 12px/1 var(--font-ui);border-radius:999px!important}
+#beamEditSearch{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 var(--beam-pill-inset)!important;border:0!important;background:var(--beam-field)!important;color:var(--beam-type);font:650 12px/1 var(--font-ui);border-radius:999px!important}
 #beamEditSearch[hidden]{display:none!important}
 #beamEditSearch svg{width:15px;height:15px}
 #beamSearch .beam-stage .beam-receipt[data-center="true"],#beamSearch .beam-stage .beam-receipt:not([data-center="true"]){

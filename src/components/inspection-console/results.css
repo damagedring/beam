@@ -114,7 +114,7 @@
  html[data-theme] #beamTerminal .inspection-results-card #results .comparison-ledger table{min-inline-size:0}
  @media(max-width:760px){
   .inspection-results-tabs:not([hidden]){display:flex;gap:3px;padding:3px;background:var(--results-control);width:max-content;max-width:100%;margin-block:8px 5px;border-radius:var(--beam-radius-pill)}
-  .inspection-results-tabs button{min-height:var(--touch-target-size);border-radius:var(--beam-radius-pill);padding-inline:12px;font:650 12px var(--font-ui)}
+  .inspection-results-tabs button{min-height:var(--touch-target-size);border-radius:var(--beam-radius-pill);padding-inline:var(--beam-pill-inset);font:650 12px var(--font-ui)}
   .inspection-results-tabs button:focus-visible{outline:2px solid var(--beam-focus,Highlight);outline-offset:-2px}
   .inspection-results-tabs button[aria-pressed=true]{--satin-state:var(--beam-paper);--control-frost:var(--beam-paper);--frost-ink:var(--results-ink)}
   :is(.inspection-results-card,.inspection-intake-results) .inspection-results-scroll,
@@ -178,7 +178,7 @@
  }
  html[data-theme] .inspection-results-actions :is(#currentAsnActions,.carton-sheet-tools,.inspection-sheet-actions) button:not([hidden]){
   min-height:var(--touch-target-size);border-radius:var(--beam-radius-pill);
-  font-family:var(--font-ui);font-size:12px;padding-inline:11px;
+  font-family:var(--font-ui);font-size:12px;padding-inline:var(--beam-pill-inset);
  }
  html[data-theme] .inspection-results-actions :is(#currentAsnActions,.carton-sheet-tools,.inspection-sheet-actions) :is(.inspection-results-icon,#asnShare){
   padding-inline:0;
@@ -197,12 +197,10 @@
  .inspection-product-identity{display:grid;gap:var(--inspection-u,4px);min-width:0}
  .inspection-product-meta{display:flex;align-items:center;flex-wrap:wrap;gap:var(--inspection-u,4px);min-width:0}
  .inspection-product-meta .product-brand-inline{margin:0}
- .inspection-results-workspace .inspection-recent-ledger table:not(:has(.sheet-scan-number)) thead th:first-child,
  .inspection-results-workspace .inspection-results-card .comparison-ledger thead th:first-child,
- .inspection-results-workspace :is(.inspection-recent-ledger,.inspection-results-card .comparison-ledger) tr:has(.inspection-product-identity)>td:first-child:not(.sheet-scan-number){
+ .inspection-results-workspace .inspection-results-card .comparison-ledger tr:has(.inspection-product-identity)>td:first-child{
   display:none
  }
- .inspection-results-workspace .inspection-recent-ledger table:not(:has(.sheet-scan-number)) col:first-child{display:none}
  .inspection-results-card .comparison-ledger .carton-col-product{width:60%}
  @media(max-width:760px){
   .inspection-results-workspace .inspection-recent-ledger .sheet-row .sheet-name{grid-row:1/3}
@@ -223,7 +221,7 @@
 }
 
 @media screen and (max-width:760px){
- html[data-theme] .inspection-results-workspace :is(.inspection-recent-ledger,.inspection-results-card .comparison-ledger) tr:has(.inspection-product-identity)>td:first-child:not(.sheet-scan-number){display:none}
+ html[data-theme] .inspection-results-workspace .inspection-results-card .comparison-ledger tr:has(.inspection-product-identity)>td:first-child{display:none}
 }
 
 @media screen {
@@ -267,7 +265,8 @@
  .inspection-results-workspace .inspection-recent-ledger,.inspection-results-card .inspection-results-scroll{
   --ledger-cell-padding:var(--inspection-controls-gap) var(--inspection-u);
  }
- .inspection-results-workspace :is(.inspection-recent-ledger,.comparison-ledger) :is(td,th):nth-child(2){text-align:start}
+ .inspection-results-workspace .comparison-ledger :is(td,th):nth-child(2),
+ .inspection-results-workspace .inspection-recent-table :is(.sheet-name,.compact-col-1){text-align:start}
  .inspection-results-workspace .inspection-recent-ledger{margin-inline:var(--inspection-row-inset);width:auto}
  .inspection-results-workspace .inspection-recent-ledger>table{width:100%;min-width:0}
  html[data-theme] #cartonInspection .carton-history>summary,
@@ -288,7 +287,7 @@
  .inspection-results-filtered:not([open])>.inspection-ledger-filter{display:none}
  .inspection-ledger-filter>select{
   appearance:none;border:0;border-radius:var(--beam-radius-pill);min-block-size:32px;min-height:32px;
-  inline-size:100%;min-inline-size:0;margin:0;padding:0 29px 0 12px;
+  inline-size:100%;min-inline-size:0;margin:0;padding-block:0;padding-inline:var(--beam-pill-inset) calc(var(--beam-pill-inset) + 17px);
   font:620 12px/1.25 var(--font-ui);background:var(--results-control);color:var(--results-ink);
  }
  @media(forced-colors:none){

@@ -2,6 +2,11 @@
 :root {
  --touch-target-size:44px;
  --beam-radius-panel:24px;
+ /* Insets hug the content, independently of the gap between text and glyphs. */
+ --beam-pill-inset-compact:8px;
+ --beam-pill-inset:12px;
+ --beam-pill-inset-roomy:16px;
+ --beam-pill-gap:6px;
  --beam-stack-scan-dock:30;
  --beam-control-accent:#D7FEFF;
  --beam-control-accent-ink:#192D31;

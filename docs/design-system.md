@@ -21,6 +21,10 @@ Geist leads Latin display text, and bundled Pretendard supplies Hangul. Scan inp
 
 `styles/layers.css` fixes layer order. The build reads the physical groups in `tools/source-assets.mjs`. Important declarations use reverse layer order. The stylesheet extraction added physical lines for component ownership and measurable dock reservation. The maintenance check retains the independent limits for important declarations, literal hex tokens, width breakpoints, plus informative, type-aware size reporting. Use `node tools/inspect-layout.mjs` for inventory and verify computed styles on the built app in both themes, forced colors and reduced effects.
 
+### Capsule spacing
+
+Use the compact, standard or roomy pill inset from `styles/tokens/controls.css` on both ends of a text-bearing capsule. Keep spacing between children independent from the outer inset. The first and last visible items own their edge spacing: a trailing icon or warning stays inside the same inset instead of stacking two pads or sitting on the curve. Let text-bearing pills fit their content; in narrow layouts control wrapping or truncation explicitly while keeping required quantities and actions visible. Preserve circular icon-only targets, standard touch targets and the underlying progress/status colors.
+
 ### Inspection alignment
 
 Keep the existing workflow placement. The shared console uses a 4 px spacing unit, with the same inner rail for ledger titles, product names, and Results actions. On desktop, render decision text (product names, counts and status) at 13 px or larger at the default text scale; identifiers and timestamps can be secondary. Keep the dock, ledger switching and 44 px action targets independent of the grid. Blind counts still show only actual quantities, and carton and location inspections retain their own scopes.
@@ -51,7 +55,7 @@ The 0.15a starting inventory counted 65 literal `font-size:10px`, 111 at `11px`,
 3. Then migrate reused spacing, corners, elevations and stacking in one component family at a time. Record before/after and retire superseded selectors when safe. A raw number is not a defect by itself, and print keeps its own dimensions.
 
 Returns completion presentation belongs to `features/returns/completion-view.js`; the app and existing controllers still own sign-off, review actions and persistence.
-Recent Input and the vertical scan rail share a row, on desktop and phone.
+Recent Input has no number column. A separate vertical scan rail aligns its number controls to the same product rows on desktop and phone.
 The five visible entries run oldest to newest, with the latest at the bottom.
 Number and product move together; active text is stronger without a row-edge
 state stripe. Exception signals still fill the row. Tap a number or use Up/Down

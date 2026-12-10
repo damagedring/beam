@@ -515,7 +515,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   else if(issue==='invalid')warn(l('저장된 완료 기록을 확인할 수 없어요.','The saved completion could not be verified.'));
   else if(issue==='stale')warn(l('다른 창에서 검수 회차를 변경했어요. 다시 연결하면 현재 회차를 열 수 있어요.','The inspection run changed in another tab. Reconnect to open the active run.'));
   else if(issue==='unavailable')warn(l('완료 상태 저장소에 연결할 수 없어요.','Completion storage is unavailable.'));
-  const drawRows=recent=>renderCartonHistory({$,l,make,events:recent.map(({entry,ordinal})=>({...productReadout(entry),ordinal})),renderActivity,
+  const drawRows=recent=>renderCartonHistory({$,l,make,events:recent.map(productReadout),renderActivity,
    outbound,editable:!$('cartonScan').disabled,pendingCase,innerNumber,onCaseEdit:editCaseHistory});
   renderScanSequence(rail,scans.map(e=>e.result==='unexpected'?'unknown':e.result),scanTotal,isEnglish(),
    {records:scans,scope:scopeKey(),onPreview:paintReadout,drawRows});

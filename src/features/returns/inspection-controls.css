@@ -56,7 +56,7 @@
   flex:0 0 auto;gap:4px;padding:0!important;justify-content:flex-start;
  }
  html[data-theme] #sheetWorkspace #orderWorkspace #activeOrderSheet #currentAsnActions :is(#confirmInspection,#directReport,#orderMixReview){
-  border-radius:999px!important;min-height:34px;padding-inline:10px;white-space:nowrap;
+  border-radius:999px!important;min-height:34px;padding-inline:var(--beam-pill-inset);white-space:nowrap;
  }
  html[data-theme] #sheetWorkspace #orderWorkspace #activeOrderSheet #currentAsnActions #confirmHint:empty{display:none}
  @media(max-width:580px){

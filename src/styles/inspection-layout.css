@@ -5,7 +5,7 @@
   display:flex;align-items:center;justify-content:space-between;gap:8px;min-inline-size:0;margin-block-start:8px
  }
  .return-waybill-row .count-exceptions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:4px}
- .return-waybill-row .count-exceptions .metric{display:flex;align-items:center;min-inline-size:0;min-block-size:30px;padding:4px 8px;gap:4px;font-size:var(--inspection-decision-size)}
+ .return-waybill-row .count-exceptions .metric{display:flex;align-items:center;min-inline-size:0;min-block-size:30px;padding:4px var(--beam-pill-inset-compact);gap:4px;font-size:var(--inspection-decision-size)}
  .return-waybill-row .metric-quantity{display:inline-flex;align-items:baseline;gap:2px}
  .return-waybill-row .metric-quantity b{font-size:inherit}
  html[data-theme] body #sheetWorkspace #inspectionOrderSurface #orderWorkspace #activeOrderSheet{

@@ -30,7 +30,7 @@
 @layer beam-notice-controls{
  @media screen{
   html[data-theme] #beamRecoveryPanel button:not([hidden]){
-   display:inline-grid;place-items:center;min-block-size:34px;margin:0;padding:4px 11px!important;
+   display:inline-grid;place-items:center;min-block-size:34px;margin:0;padding:4px var(--beam-pill-inset)!important;
    color:var(--notice-ink)!important;background:var(--notice-surface)!important;
    border:1px solid var(--notice-ink)!important;border-radius:999px!important;
    box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;

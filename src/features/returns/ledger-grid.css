@@ -238,7 +238,7 @@
  #sheetWorkspace #overviewStatus .overview-content{row-gap:14px}
  #sheetWorkspace #scanform{position:relative}
  #sheetWorkspace #scanform .beam-scan-glyph{position:absolute;inset-inline-start:13px;top:12px;width:20px;height:20px;color:var(--beam-muted);pointer-events:none;z-index:1}
- #sheetWorkspace #scanform #barcode{padding-inline-start:42px!important;background:var(--beam-field)!important;border-color:transparent!important;color:var(--beam-type)}
+ #sheetWorkspace #scanform #barcode{padding-inline-start:calc(var(--beam-pill-inset) + 30px)!important;background:var(--beam-field)!important;border-color:transparent!important;color:var(--beam-type)}
  #sheetWorkspace #lastScanned:not(.store-unregistered){border:0!important;background:transparent!important}
  #sheetWorkspace .inspection-workbench{padding-top:4px}
  #sheetWorkspace .inspection-workbench #results{background:var(--inspection-glass-fill,var(--beam-paper))!important;border:0!important;box-shadow:none!important;border-radius:7px!important;overflow:hidden}

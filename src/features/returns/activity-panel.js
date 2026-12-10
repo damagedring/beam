@@ -47,7 +47,8 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
   });
   const {receipt,currentBatch}=getState();
   renderScanSequence(element('returnScanSequence'),verdicts,total,language==='en',{
-   records:entries,drawRows:recent=>{element('scanActivity').innerHTML=markup(recent.map(({entry,ordinal})=>({...entry,ordinal})),true);},scope:JSON.stringify([currentBatch,receipt]),onPreview:()=>onSequencePreview(rows)
+   records:entries,scope:JSON.stringify([currentBatch,receipt]),
+   drawRows:recent=>{element('scanActivity').innerHTML=markup(recent,true);},onPreview:()=>onSequencePreview(rows)
   });
   element('scanActivityTitle').textContent=label('최근 입력 5건','Recent 5');
   const pending=sheetEvents(false,'pending'),count=pending.reduce((sum,event)=>sum+units(event),0);

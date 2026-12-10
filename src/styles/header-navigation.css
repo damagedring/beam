@@ -11,7 +11,7 @@
   #beamWorkNav>button::before,#beamWorkNav>button::after{display:none!important}
   html[data-theme] #beamWorkNav #beamHomeBack{inline-size:44px!important;border-radius:50%!important}
   #beamHomeBack>svg:not(.beam-nav-join){width:23px;height:auto;pointer-events:none}
-  html[data-theme] #beamWorkNav :is(#beamBack,#cartonBack,#beamWorkStatus){padding-inline:var(--beam-work-pad,17px)!important;border-radius:999px!important;font:630 13px/1 var(--font-display)!important;letter-spacing:-.025em!important}
+  html[data-theme] #beamWorkNav :is(#beamBack,#cartonBack,#beamWorkStatus){padding-inline:var(--beam-work-pad,var(--beam-pill-inset-roomy))!important;border-radius:999px!important;font:630 13px/1 var(--font-display)!important;letter-spacing:-.025em!important}
   html[data-theme] #beamWorkNav #beamWorkStatus{padding-inline:var(--beam-work-pad,27px)!important}
   #beamWorkNav :is(#beamBack,#cartonBack) span{display:inline;color:inherit}
   #beamWorkNav small{color:var(--nav-sub);margin-inline-start:6px;font:550 11px/1 var(--font-ui)}
@@ -75,7 +75,7 @@
   html[data-theme] #beamWorkNav:has(#beamInspectionContext:not([hidden])) :is(#beamWorkStatus,#beamBack,#cartonBack){background:var(--nav-fill)!important}
   #beamInspectionContext{position:relative;isolation:isolate;min-inline-size:0}
   .beam-context-join{position:absolute;inset-block-start:0;inset-inline-start:calc(-17px - var(--beam-nav-gap,5px) / 2);inline-size:34px;block-size:44px;z-index:-1;fill:var(--nav-fill);pointer-events:none}
-  html[data-theme] #beamContextToggle{all:unset!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;gap:7px!important;min-block-size:44px!important;max-inline-size:var(--beam-context-max,min(216px,44vw))!important;padding-inline:var(--beam-context-pad,13px)!important;border-radius:999px!important;background:var(--nav-fill)!important;color:var(--nav-ink)!important;font:630 13px/1 var(--font-display)!important;cursor:pointer!important}
+  html[data-theme] #beamContextToggle{all:unset!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;gap:7px!important;min-block-size:44px!important;max-inline-size:var(--beam-context-max,min(216px,44vw))!important;padding-inline:var(--beam-context-pad,var(--beam-pill-inset))!important;border-radius:999px!important;background:var(--nav-fill)!important;color:var(--nav-ink)!important;font:630 13px/1 var(--font-display)!important;cursor:pointer!important}
   #beamContextLabel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #beamContextToggle svg{inline-size:13px;block-size:13px;flex:none;pointer-events:none}
   #beamContextToggle[aria-expanded=true] svg{transform:rotate(180deg)}

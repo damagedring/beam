@@ -10,6 +10,7 @@
  .inspection-party-head #asnPosition:not(:focus){position:absolute;clip-path:inset(50%);inline-size:1px;block-size:1px;overflow:hidden}
  .inspection-scope-capsule,.inspection-sheet-tabs{
   --scope-fill:0%;
+  --scope-content-inset:var(--beam-pill-inset);
   --scope-ink:var(--beam-type);
   --scope-idle:color-mix(in srgb,var(--scope-ink) 9%,transparent);
   --scope-progress:var(--status-info);
@@ -32,7 +33,7 @@
  }
  html[data-theme] body .inspection-sheet-tabs button.inspection-sheet-tab{
   border:1px solid color-mix(in srgb,var(--scope-ink) 62%,transparent);border-radius:999px;
-  min-block-size:40px;min-height:40px;align-self:center;padding:0 clamp(12px,1.5vw,19px);
+  min-block-size:40px;min-height:40px;align-self:center;padding:0 var(--scope-content-inset);
  }
  html[data-theme] body .inspection-sheet-tabs .inspection-sheet-tab .order-key{box-shadow:none;padding:0;transform:none}
  .return-active-sheet,.physical-sheet-rail,.inspection-sheet-tabs,#returnSheetRail{background:none}
@@ -48,7 +49,11 @@
  #orderCoverage:not(:has(#returnProgressMarkers:not([hidden]))){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0;padding:0;border:0}
  #returnProgressTrack:has(#returnProgressMarkers:not([hidden])){padding:0;min-block-size:0}
  .beam-capsule-markers:not([hidden]){position:static;display:flex}
- #returnProgressMarkers{padding-inline-end:8px}
+ /* The trailing warning becomes the last item inside the painted capsule. */
+ html[data-theme] body .inspection-sheet-tabs .return-scope-progress:has(#returnProgressMarkers:not([hidden]))>button.inspection-sheet-tab{
+  padding-inline-end:0;
+ }
+ #returnProgressMarkers{padding-inline-end:var(--scope-content-inset)}
  html[data-theme] .beam-capsule-markers button{position:static;translate:none;min-inline-size:29px}
  .beam-capsule-note{position:fixed;inset:auto;inline-size:min(290px,calc(100vw - 24px));z-index:181;margin:0;
   -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)
@@ -86,7 +91,7 @@
   background:none;color:var(--status-neutral-ink);
  }
  .inspection-scope-capsule{
-  display:inline-flex;position:relative;align-items:center;gap:10px;min-block-size:38px;padding:6px 14px;
+  display:inline-flex;position:relative;align-items:center;gap:var(--beam-pill-gap);min-block-size:38px;padding:6px var(--scope-content-inset);
   border-radius:999px;color:var(--beam-type);font:700 13px/1.3 var(--font-inspection);overflow-wrap:anywhere;
  }
  html[data-theme] #inspectionOrderSurface #orderCoverage{margin:0;padding:0;border:0}
@@ -147,7 +152,6 @@
  #activeOrderInfo .scope-info-glyph{margin-inline-start:2px}
  #cartonWorkspace[data-mode=inventory] #outboundScopeInfo,#outboundScopePopover[hidden]{display:none}
  #outboundScopeInfo.scope-info-hit{position:static;flex:none;align-self:stretch}
- #cartonScopeCapsule:has(>.scope-info-hit:not([hidden])){padding-inline-end:3px}
  #cartonWorkspace[data-mode=outbound] #cartonCurrent{overflow-wrap:anywhere}
  @media(max-width:760px){
   #cartonWorkspace[data-mode=outbound] #cartonScopeCapsule{
@@ -179,7 +183,7 @@
   html[data-theme] #sheetWorkspace>.inspection-party-head{margin-block-end:10px}
  }
  :is(.inspection-scope-capsule,.inspection-sheet-tabs){
-  --scope-content-gap:6px;--scope-content-inset:12px;
+  --scope-content-gap:var(--beam-pill-gap);
  }
  html[data-theme] body .inspection-sheet-tabs button.inspection-sheet-tab{
   gap:var(--scope-content-gap);padding-inline:var(--scope-content-inset);
@@ -199,7 +203,7 @@
 @media screen{
  .inspection-count-badges:not([hidden]){display:flex;flex-wrap:wrap;gap:4px;min-inline-size:0}
  .inspection-count-badge{
-  display:inline-flex;align-items:baseline;gap:4px;padding:4px 8px;border-radius:var(--beam-radius-pill);
+  display:inline-flex;align-items:baseline;gap:4px;padding:4px var(--beam-pill-inset-compact);border-radius:var(--beam-radius-pill);
   background:var(--status-neutral-bg);color:var(--status-neutral-ink);
   font:600 var(--inspection-decision-size)/1.35 var(--font-ui);font-variant-numeric:tabular-nums
  }

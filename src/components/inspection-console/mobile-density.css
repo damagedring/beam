@@ -22,12 +22,13 @@
  }
  html[data-theme] #sheetWorkspace>.inspection-party-head #orderTabs{flex:0 1 auto;max-inline-size:100%}
  html[data-theme] #sheetWorkspace>.inspection-party-head :is(.return-active-sheet,.return-scope-progress){flex:0 1 auto;min-inline-size:0}
+ .inspection-party-head :is(.inspection-sheet-tabs,.inspection-scope-capsule){--scope-content-inset:var(--beam-pill-inset-compact)}
  html[data-theme] body #sheetWorkspace>.inspection-party-head #activeOrderInfo{
-  flex:1 1 auto;gap:4px;padding-inline:8px;max-inline-size:100%;min-inline-size:62px;font-size:11px;
+  flex:1 1 auto;gap:4px;padding-inline:var(--scope-content-inset);max-inline-size:100%;min-inline-size:62px;font-size:11px;
  }
  #sheetWorkspace>.inspection-party-head #activeOrderInfo :is(.sheet-progress-percent,.scope-info-glyph){flex:none}
  #sheetWorkspace>.inspection-party-head #activeOrderInfo .scope-info-glyph{width:14px;height:14px;margin:0}
- #sheetWorkspace>.inspection-party-head #returnProgressMarkers{padding-inline-end:4px}
+ html[data-theme] body #sheetWorkspace>.inspection-party-head .return-scope-progress:has(#returnProgressMarkers:not([hidden]))>#activeOrderInfo{padding-inline-end:0}
  html[data-theme] #sheetWorkspace>.inspection-party-head #orderCoverage:has(#returnProgressMarkers:not([hidden])){
   flex:0 0 auto;inline-size:auto;
  }
@@ -41,7 +42,7 @@
  html[data-theme] #cartonWorkspace[data-stage=inspection]>.carton-sheet-head #cartonCurrent{font-size:12px}
  .inspection-party-head .return-waybill-row .count-exceptions{gap:3px}
  html[data-theme] .inspection-party-head .return-waybill-row .count-exceptions .metric{
-  gap:2px;padding:3px 5px;font-size:var(--inspection-decision-size);
+  gap:2px;padding:3px var(--beam-pill-inset-compact);font-size:var(--inspection-decision-size);
  }
  .inspection-party-head .return-waybill-row .count-exceptions .metric span{font-size:inherit}
  .inspection-party-head .return-waybill-row .metric-quantity b{font-size:var(--inspection-decision-size)}
@@ -63,7 +64,7 @@
   html[data-theme] #sheetWorkspace>.inspection-party-head :is(#receiptToggle,#receiptBarcode)::after{content:none}
   html[data-theme] #sheetWorkspace>.inspection-party-head .count-exceptions .metric{
    --mobile-metric-fill:color-mix(in srgb,var(--beam-type) 8%,var(--beam-paper));
-   position:relative;isolation:isolate;min-block-size:38px;padding:3px 5px;
+   position:relative;isolation:isolate;min-block-size:38px;padding:3px var(--beam-pill-inset-compact);
    background:none!important;box-shadow:none;
   }
   html[data-theme] #sheetWorkspace>.inspection-party-head .count-exceptions :is(#missingDetails:has(#missing:not(.quiet)),#outsideDetails:has(#unregistered:not(.quiet))){
@@ -137,18 +138,17 @@
   max-inline-size:100%;font-size:10px;line-height:1.16;
  }
  html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tbody tr.sheet-row{
-  grid-template-columns:44px minmax(0,1fr) minmax(44px,max-content) minmax(22px,max-content);
+  grid-template-columns:minmax(0,1fr) minmax(44px,max-content) minmax(22px,max-content);
   grid-template-rows:auto auto;column-gap:5px;row-gap:0;padding:4px 7px;min-block-size:43px;
  }
  html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tbody .sheet-row>td{padding:0 2px!important}
- html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tbody .sheet-row:has(.inspection-product-identity)>td:first-child:not(.sheet-scan-number){display:none}
- .inspection-recent-ledger .sheet-row .sheet-name{grid-area:1/2/3/3}
- .inspection-recent-ledger .sheet-row .sheet-status{grid-area:1/4/3/5}
+ .inspection-recent-ledger .sheet-row .sheet-name{grid-area:1/1/3/2}
+ .inspection-recent-ledger .sheet-row .sheet-status{grid-area:1/3/3/4}
  html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity .sheet-row .sheet-qty{
-  grid-area:1/3;align-self:end;text-align:end;line-height:1.15;
+  grid-area:1/2;align-self:end;text-align:end;line-height:1.15;
  }
  html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity .sheet-row .sheet-time{
-  position:static;width:auto;height:auto;overflow:visible;clip-path:none;grid-area:2/3;align-self:start;text-align:end;font-size:10px;
+  position:static;width:auto;height:auto;overflow:visible;clip-path:none;grid-area:2/2;align-self:start;text-align:end;font-size:10px;
  }
  html[data-theme] .inspection-ledger-deck #scanActivitySection .compact-activity .sheet-qty small{display:inline;margin-inline-start:.3em}
  .inspection-recent-ledger .sheet-time time{font:500 10px/1.15 var(--font-ui);font-variant-numeric:tabular-nums}

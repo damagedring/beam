@@ -209,7 +209,7 @@ body>header>.toolbar{position:static;grid-area:1/3;justify-self:end;gap:5px!impo
 #beamSearch{margin:0 auto 12px;width:calc(100% - 24px);max-width:1760px;min-height:calc(100svh - 72px);background:var(--beam-sheet);color:var(--beam-type);position:relative;isolation:isolate;padding:clamp(31px,6vh,74px) 14px 48px;display:flex;flex-direction:column;align-items:center;overflow:hidden;box-sizing:border-box}
 .beam-find{z-index:3;width:min(100%,390px);margin:0 auto;display:grid;gap:8px}
 .beam-modes{display:flex;justify-content:center;gap:4px;margin-bottom:3px}
-.beam-modes button{background:transparent;border:1px solid transparent!important;color:var(--beam-muted);font-size:11px;font-weight:700;padding:4px 11px!important;border-radius:999px!important;min-height:29px;letter-spacing:.035em}
+.beam-modes button{background:transparent;border:1px solid transparent!important;color:var(--beam-muted);font-size:11px;font-weight:700;padding:4px var(--beam-pill-inset)!important;border-radius:999px!important;min-height:29px;letter-spacing:.035em}
 .beam-modes button[aria-pressed="true"]{border-color:var(--beam-rule)!important;background:var(--beam-canvas);color:var(--beam-type)}
 .beam-input{position:relative}
 #beamQuery,#beamSku{box-sizing:border-box;width:100%;height:43px;padding:0 12px 0 38px;border:1px solid var(--beam-rule)!important;border-radius:6px!important;background:var(--beam-sheet)!important;color:var(--beam-type);font-size:15px}
@@ -239,7 +239,7 @@ body>header>.toolbar{position:static;grid-area:1/3;justify-self:end;gap:5px!impo
 .beam-receipt .beam-totals b{font-size:15px;font-variant-numeric:tabular-nums}
 .beam-receipt .beam-track{color:#59564e;font-size:10px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #beamStartArea{display:grid;justify-items:center;gap:13px;margin-top:0;z-index:2}
-#beamStart{display:flex;align-items:center;justify-content:space-between;gap:45px;min-width:168px;min-height:42px;border:1px solid transparent!important;background:var(--beam-action)!important;color:var(--beam-action-ink)!important;border-radius:999px!important;padding:7px 15px!important}
+#beamStart{display:flex;align-items:center;justify-content:space-between;gap:45px;min-width:168px;min-height:42px;border:1px solid transparent!important;background:var(--beam-action)!important;color:var(--beam-action-ink)!important;border-radius:999px!important;padding:7px var(--beam-pill-inset-roomy)!important}
 #beamStart svg{width:18px;height:18px}
 #beamStart:disabled{opacity:.42}
 #beamBrowse{display:flex;align-items:center;gap:14px;font:12px/1.2 var(--font-terminal);color:var(--beam-muted)}

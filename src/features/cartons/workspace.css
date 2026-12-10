@@ -30,7 +30,7 @@
 #cartonWorkspace #cartonFind{max-width:720px;margin:clamp(16px,4vh,44px) auto 0}
 #cartonSearchNote,#cartonOrderDetails{color:var(--muted);margin:10px 0 16px;overflow-wrap:anywhere}
 #cartonOrderMeta{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
-#cartonWorkspace #cartonAdd{padding-inline:18px}
+#cartonWorkspace #cartonAdd{padding-inline:var(--beam-pill-inset-roomy)}
 .carton-overview,.carton-console{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:12px;align-items:start}
 .carton-overview{align-items:center}
 .carton-last-item .last-scanned-label{color:var(--muted);font-size:.76rem}
@@ -73,11 +73,11 @@
  @media(max-width:680px){#cartonWorkspace[data-mode=inventory][data-lookup=carton] #cartonSearchForm{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
  #cartonWorkspace[data-mode=outbound] #cartonSearchForm{grid-template-columns:max-content minmax(0,1fr);align-items:center;width:min(100%,350px)}
  #cartonWorkspace .carton-search-control input{
-  width:100%;min-height:50px;padding-inline:14px;border:0;border-radius:999px;
+  width:100%;min-height:50px;padding-inline:var(--beam-pill-inset);border:0;border-radius:999px;
   background:var(--satin-body,var(--surface-panel));box-shadow:0 5px 16px -9px var(--satin-depth,transparent)
  }
- #cartonWorkspace #cartonQuery{padding-inline:36px 9px}
- #cartonWorkspace[data-mode=outbound] #cartonQuery{padding-inline:44px 18px}
+ #cartonWorkspace #cartonQuery{padding-inline:calc(var(--beam-pill-inset) + 24px) var(--beam-pill-inset)}
+ #cartonWorkspace[data-mode=outbound] #cartonQuery{padding-inline:calc(var(--beam-pill-inset-roomy) + 28px) var(--beam-pill-inset-roomy)}
  #cartonWorkspace[data-mode=outbound] .carton-search-icon{position:absolute;z-index:1;inset-inline-start:12px;top:50%;translate:0 -50%;width:17px;height:17px;pointer-events:none}
  #cartonWorkspace #cartonSearchNote{text-align:center;padding-inline:14px}
 }
@@ -89,13 +89,13 @@
  #cartonScanForm{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;max-inline-size:38rem}
  #cartonScanForm label{grid-column:1/-1;font:620 12px/1.2 var(--font-terminal);color:var(--term-dim,var(--muted));margin:0}
  html[data-theme] body #cartonInspection #cartonScan{
-  width:100%;min-height:44px;margin:0;padding-inline:12px;
+  width:100%;min-height:44px;margin:0;padding-inline:var(--beam-pill-inset);
   font:600 16px/1.3 var(--font-console-mono)!important;
   background:var(--scan-well,#151515)!important;color:var(--scan-text,#f5f5f5)!important;caret-color:var(--scan-text,#f5f5f5);
   border:0!important;border-radius:var(--beam-radius-pill)!important;box-shadow:inset 0 1px 0 #ffffff13,inset 0 2px 6px #0005!important
  }
  html[data-theme] body #cartonInspection #cartonAdd:not(:disabled){background:var(--console-go,var(--beam-type))!important;color:var(--console-go-ink,var(--beam-canvas))!important}
- #cartonScanForm button{white-space:nowrap;padding-inline:10px;min-width:44px}
+ #cartonScanForm button{white-space:nowrap;min-width:44px}
  #cartonInspection .carton-last-item{min-width:0}
  #cartonLastItem #cartonLast{font-size:clamp(1rem,2vw,1.45rem);line-height:var(--inspection-display-leading);letter-spacing:var(--inspection-display-tracking)}
  #cartonFeedback:empty{display:none}

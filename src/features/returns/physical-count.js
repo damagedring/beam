@@ -268,7 +268,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     }
     const sequence=events.slice(-scanSequenceSize);
     renderScanSequence(rail,sequence.map(e=>!e.sku?'unknown':e.grade?'accepted':'review'),eventCount,l('ko','en')==='en',
-     {records:sequence,scope:JSON.stringify([active.key,selectedGrade]),onPreview:paintReadout,drawRows:recent=>$("physicalRecent").replaceChildren(...recent.map(({entry,ordinal})=>physicalRecentRow(entry,{document,item:itemFor(entry),l,ordinal})))});
+     {records:sequence,scope:JSON.stringify([active.key,selectedGrade]),onPreview:paintReadout,drawRows:recent=>$("physicalRecent").replaceChildren(...recent.map(entry=>physicalRecentRow(entry,{document,item:itemFor(entry),l})))});
     paintReadout(scanSequencePreview(rail));
     $('physicalResultsUnits').textContent=inspectionResultsUnits(total);
     $('physicalTotal').textContent = l('실물 ', 'Counted ') + total.toLocaleString() + l('개', ' units');

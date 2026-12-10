@@ -16,23 +16,28 @@ export function renderScanSequence(container, entries, total, english, {records=
  const stable=previous?.scope===scope&&previous.total===total&&previous.lastId===lastId;
  const index=stable?Math.max(0,Math.min(previous.index,records.length-1)):records.length-1;
  const ledger=previous?.ledger;
- sessions.set(container,{records,entries,total,scope,lastId,index,english,ledger,drawRows,onPreview});
+ sessions.set(container,{records,entries,total,scope,lastId,index,english,ledger,layout:previous?.layout,drawRows,onPreview});
  renderWindow(container,{advance:previous?.scope===scope&&previous.total+1===total});
 }
 
 function renderWindow(container,{advance=false,focus=false}={}){
  const state=sessions.get(container);
- const {records,index,total,entries,english,ledger,drawRows}=state;
+ const {records,index,total,entries,english,ledger,drawRows,layout}=state;
  if(!ledger||!drawRows)return;
  const end=Math.min(records.length,Math.max(index+1,recentSize));
  const start=Math.max(0,end-recentSize), window=records.slice(start,end);
  const first=total-records.length+start+1, selected=total-records.length+index+1;
  const active=ledger.ownerDocument.activeElement;
- const restoreFocus=focus||active?.classList.contains('inspection-scan-ordinal')&&ledger.contains(active);
- drawRows(window.map((entry,i)=>({entry,ordinal:first+i})));
- ledger.querySelectorAll('.sheet-scan-number').forEach((cell,i)=>{
-  const number=first+i, current=number===selected;
-  const button=cell.ownerDocument.createElement('button');
+ const restoreFocus=focus||container.contains(active);
+ drawRows(window);
+ const table=ledger.closest('table')||ledger.querySelector('table.inspection-recent-table');
+ const rows=[...table.querySelectorAll('[data-sequence-row]')];
+ const browser=ledger.ownerDocument.defaultView;
+ const caption=ledger.ownerDocument.createElement('span');
+ caption.className='inspection-sequence-caption';caption.textContent='Scan';caption.setAttribute('aria-hidden','true');
+ const buttons=rows.map((row,i)=>{
+  const number=first+i,current=number===selected;
+  const button=ledger.ownerDocument.createElement('button');
   const verdict=entries[number-(total-records.length+1)];
   const [ko,en]=verdicts.get(verdict)??verdicts.get('review');
   button.type='button';
@@ -44,17 +49,44 @@ function renderWindow(container,{advance=false,focus=false}={}){
   button.setAttribute('aria-label',english?'Scan '+number+' · '+en:'스캔 '+number+' · '+ko);
   button.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown Home End');
   if(current)button.setAttribute('aria-current','true');
-  cell.closest('tr').toggleAttribute('data-scan-selected',current);
-  cell.replaceChildren(button);
+  row.toggleAttribute('data-scan-selected',current);
+  row.id=container.id+'-entry-'+number;
+  button.setAttribute('aria-controls',row.id);
+  return button;
  });
- const current=ledger.querySelector('[aria-current="true"].inspection-scan-ordinal');
- if(restoreFocus)current?.focus({preventScroll:true});
- if(advance&&ledger.ownerDocument.defaultView.matchMedia('(prefers-reduced-motion: no-preference)').matches)
-  (ledger.matches('tbody')?ledger:ledger.querySelector('tbody'))?.animate([{transform:'translateY(5px)',opacity:.8},{transform:'translateY(0)',opacity:1}],{duration:140,easing:'ease-out'});
+ const wrap=table.parentElement;
+ wrap.classList.add('inspection-sequence-layout');
+ wrap.prepend(container);
+ container.className='inspection-sequence-rail';
+ container.setAttribute('role','group');
+ container.setAttribute('aria-label',english?'Scan sequence':'스캔 순서');
+ container.replaceChildren(caption,...buttons);
+ container.hidden=!rows.length;
+ layout.observer?.disconnect();
+ if(layout.frame)browser.cancelAnimationFrame(layout.frame);
+ function align(){
+  if(!rows.length||!wrap.getClientRects().length)return;
+  const origin=wrap.getBoundingClientRect().top+wrap.clientTop-wrap.scrollTop;
+  const center=node=>{const box=node.getBoundingClientRect();return box.top+box.height/2-origin;};
+  const header=table.tHead?.getBoundingClientRect();
+  caption.style.top=(header?.height?center(table.tHead):8)+'px';
+  buttons.forEach((button,i)=>{button.style.top=center(rows[i])+'px';});
+ }
+ layout.observer=new browser.ResizeObserver(align);
+ layout.observer.observe(table);layout.observer.observe(wrap);
+ rows.forEach(row=>layout.observer.observe(row));
+ layout.frame=browser.requestAnimationFrame(()=>{
+  layout.frame=0;align();
+  if(restoreFocus)buttons.find(button=>button.tabIndex===0)?.focus({preventScroll:true});
+  if(advance&&browser.matchMedia('(prefers-reduced-motion: no-preference)').matches){
+   const motion=[{transform:'translateY(5px)',opacity:.84},{transform:'translateY(0)',opacity:1}];
+   wrap.animate(motion,{duration:140,easing:'ease-out'});
+  }
+ });
 }
 
 export function bindScanSequence(container, ledger){
- sessions.set(container,{ledger});
+ sessions.set(container,{ledger,layout:{}});
  const select=(next)=>{
   const state=sessions.get(container);
   if(ledger.querySelector('.case-edit-input')||next===state.index||next<0||next>=state.records.length)return;
@@ -62,11 +94,11 @@ export function bindScanSequence(container, ledger){
   renderWindow(container,{focus:true});
   state.onPreview?.(scanSequencePreview(container));
  };
- ledger.addEventListener('click',event=>{
+ container.addEventListener('click',event=>{
   const button=event.target.closest('.inspection-scan-ordinal'), state=sessions.get(container);
   if(button)select(Number(button.dataset.scanOrdinal)-state.total+state.records.length-1);
  });
- ledger.addEventListener('keydown',event=>{
+ container.addEventListener('keydown',event=>{
   if(!event.target.matches('.inspection-scan-ordinal')||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing)return;
   const state=sessions.get(container);
   const step=event.key==='ArrowUp'?-1:event.key==='ArrowDown'?1:0;
