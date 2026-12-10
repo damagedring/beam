@@ -52,7 +52,7 @@ import { createNavigation } from './app/navigation.js';
 import { attachReturnIntake } from './features/returns/intake.js';
 import { attachPhysicalReturns } from './features/returns/physical-count.js';
 import { createIntakeStore } from './features/returns/intake-store.js';
-import { attachProgressMarkers, coverageReadout, paintInspectionCapsule } from './components/inspection-progress/view.js';
+import { attachProgressMarkers, coverageReadout, paintInspectionCapsule, returnCapsuleDescription } from './components/inspection-progress/view.js';
 import { createReturnsScanCommands } from './features/returns/scan-commands.js';
 import { mergeProductBrands } from "./domain/product-identity.js";
 import { productIdentityMarkup } from "./components/product-identity/view.js";
@@ -181,9 +181,9 @@ function drawAsnProgress(){
  const saved=savedReturnConfirmation(state,state.receipt);
  const decision=!saved&&p.complete?completionState():null;
  const matchReady=decision?.mode==='matched'&&!decision.blocked;
- paintInspectionCapsule($('orderTabs').querySelector('[aria-current=true]'),readout,p.phase,{
-  grouped:true,completed:!!saved,matchReady,
- });
+ const capsule=$('orderTabs').querySelector('[aria-current=true]');
+ paintInspectionCapsule(capsule,readout,p.phase,{grouped:true,completed:!!saved,matchReady});
+ if(capsule)capsule.setAttribute('aria-description',returnCapsuleDescription(readout,english,{saved,matchReady,covered:p.complete}));
  bar.setAttribute('aria-valuetext',[qty.textContent,coverage.textContent,details.textContent].filter(Boolean).join(' · '));
  $('asnBatchCount').textContent=tr('현재 묶음')+' '+p.batch.toLocaleString()+' · '+tr('미배정 입력')+' '+p.unassigned.toLocaleString();
 }

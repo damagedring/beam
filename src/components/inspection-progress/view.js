@@ -119,6 +119,17 @@ export function coverageReadout(p,english,{unverified=0,locked=false,waiting,inl
  return {quantity,quantityBadge,percent,details,fill:p.expected?Math.min(100,p.covered/p.expected*100):0};
 }
 
+// The scope remains an info button. Its status does not rely on the paper hue.
+export function returnCapsuleDescription(readout,english,{saved,matchReady,covered}){
+ const l=(ko,en)=>english?en:ko;
+ const status=saved?(saved.outcome==='difference'
+  ?l('실물 확인 완료 · 차이 있음 · 읽기 전용','Physical count confirmed · discrepancies remain · read only')
+  :l('검수 완료 · 읽기 전용','Inspection complete · read only'))
+  :matchReady?l('수량 일치 · 완료 대기','Quantities match · ready to confirm')
+  :covered?l('확인 필요','Review needed'):readout.details;
+ return [readout.percent,status].filter(Boolean).join(' · ');
+}
+
 export const inspectionCapsuleOverageMark='<span class="sheet-progress-warning" aria-hidden="true" hidden><svg viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-warning"/></svg></span>';
 
 // The workflow owns the counts. The capsule only paints the existing scope.

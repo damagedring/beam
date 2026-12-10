@@ -19,6 +19,7 @@ for (const {width, dark} of [{width:1440,dark:false},{width:390,dark:true}]) {
     await expect(paper).not.toHaveAttribute('data-inspection-complete','');
     await expect(paper).toHaveAttribute('data-match-ready','');
     await expect(scan).toBeEnabled();
+    await expect(paper.locator('button.inspection-sheet-tab')).toHaveAttribute('aria-description',/수량 일치 · 완료 대기/);
     await expect(paper.locator('[data-outcome=matched]')).toHaveCount(0);
     const pending=await surface(paper,mobile);
     await paper.screenshot({path:info.outputPath('awaiting-finish.png')});
@@ -53,6 +54,7 @@ for (const {width, dark} of [{width:1440,dark:false},{width:390,dark:true}]) {
     await expect(paper.locator('.sheet-progress-percent')).toHaveText('100%');
     await expect(paper).toHaveAttribute('data-inspection-complete','');
     await expect(scan).toBeDisabled();
+    await expect(paper.locator('button.inspection-sheet-tab')).toHaveAttribute('aria-description',/검수 완료 · 읽기 전용/);
     await expect(paper).not.toHaveAttribute('data-match-ready','');
     expect(await surface(paper,mobile)).not.toBe(pending);
     expect(await surface(paper,mobile)).toMatch(/linear-gradient.*100%/);
@@ -98,6 +100,7 @@ for (const kind of ['Outbound','Inventory']) {
     const before=await surface(paper,false);
     await page.locator('#cartonFinish').click();
     await expect(scan).toBeDisabled();
+    await expect(paper.locator('button.inspection-sheet-tab')).toHaveAttribute('aria-description',/검수 완료 · 읽기 전용/);
     await expect(paper).toHaveAttribute('data-inspection-complete','');
     expect(await surface(paper,false)).not.toBe(before);
     await paper.screenshot({path:info.outputPath('saved-scope.png')});
