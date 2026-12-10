@@ -37,6 +37,12 @@ for(const width of [1440,390]){
   await enterScan(scan,'unverified-example');
   await expect(panel.locator('[data-sequence-row]')).toHaveCount(2);
   await expect(panel.locator('.inspection-sequence-time time')).toHaveCount(2);
+  if(width<761){
+   await expect.poll(async()=>{
+    const readout=await page.locator('#lastScanned').boundingBox();
+    return (await panel.boundingBox()).y-readout.y-readout.height;
+   }).toBeGreaterThanOrEqual(4);
+  }
   const last=panel.locator('[data-scan-ordinal="2"]');
   await last.press('ArrowUp');
   await expect(panel.locator('[data-scan-ordinal="1"]')).toBeFocused();

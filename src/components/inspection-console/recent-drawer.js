@@ -15,7 +15,8 @@ export function bindRecentDrawers(doc){
  };
  function close(restore=false){
   if(!active)return;
-  const {panel,opener,heading,history,historySlot}=active;
+  const {panel,opener,heading,history,historySlot,anchors}=active;
+  anchors.forEach(node=>resize.unobserve(node));
   active=null;
   delete body.dataset.recentDrawer;
   panel.hidePopover();
@@ -30,12 +31,10 @@ export function bindRecentDrawers(doc){
   if(!active)return;
   const toolbar=header.querySelector('.toolbar');
   const top=Math.max(0,header.getBoundingClientRect().bottom,toolbar.getBoundingClientRect().bottom)+4;
-  const console=active.panel.closest('.inspection-console');
-  const dock=console?.querySelector('.inspection-scan-dock');
+  const {readout,dock}=active;
   const visibleBottom=win.visualViewport?win.visualViewport.offsetTop+win.visualViewport.height:win.innerHeight;
   const dockTop=dock?.getClientRects().length?dock.getBoundingClientRect().top:visibleBottom;
   const usableBottom=Math.min(visibleBottom,dockTop)-8;
-  const readout=console?.querySelector('#lastScanned,#cartonLastItem,#physicalLast');
   const readoutEnd=readout?.getClientRects().length?readout.getBoundingClientRect().bottom+10:top;
   // Keep Last Scanned on-screen on taller phones without sacrificing access on shorter ones.
   const drawerTop=readoutEnd>top&&usableBottom-readoutEnd>=290?readoutEnd:top;
@@ -71,7 +70,12 @@ export function bindRecentDrawers(doc){
    if(viewport?.hidden)doc.getElementById('activityMinimize').click();
    const history=panel.querySelector('#activityExpand'),historySlot=history?.parentElement;
    if(history)heading.insertBefore(history,dismiss);
-   active={panel,opener,heading,history,historySlot};
+   const console=panel.closest('.inspection-console');
+   const readout=console?.querySelector('#lastScanned,#cartonLastItem,#physicalLast');
+   const dock=console?.querySelector('.inspection-scan-dock');
+   const anchors=[readout,dock].filter(Boolean);
+   active={panel,opener,heading,history,historySlot,anchors,readout,dock};
+   anchors.forEach(node=>resize.observe(node));
    heading.hidden=false;
    opener.setAttribute('aria-expanded','true');
    panel.setAttribute('data-recent-drawer-open','');
