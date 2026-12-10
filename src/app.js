@@ -171,11 +171,11 @@ function drawAsnProgress(){
  setUI('asnProgressStatus',p.phase==='waiting'?(state.receipt?'ASN 기준 데이터 없음':'ASN 선택 필요'):isInspectionConfirmed()?'✓ ASN 검수 완료':p.complete?'ASN 수량 일치 · 완료 대기':p.phase==='excess'?'! ASN 수량 초과':p.phase==='warning'?'! ASN 확인 필요':'… ASN 검수 진행',false,false);
  $('asnProgressCount').textContent=state.receipt?tr('실물')+' '+p.actual.toLocaleString()+' / '+tr('예정')+' '+p.expected.toLocaleString()+' EA':'— / —';
  setUI('asnProgressScope',(state.receipt?'ASN '+state.receipt+' · ':'')+'현재 ASN 전체 · 실물 / Expected quantity',false,true);
- const coverage=$('asnCoverage'),bar=$('asnProgressBar'),details=$('asnCoverageDetails'),qty=$('asnCoverageQuantity');
+ const coverage=$('asnCoverage'),bar=$('asnProgressBar'),details=$('asnCoverageDetails');
  const readout=coverageReadout({...p,remaining:Math.max(0,p.expected-p.covered)},english,{
   unverified:Math.max(0,p.actual-p.covered-p.excess),locked:isInspectionConfirmed(),
  });
- qty.textContent=readout.quantity;coverage.textContent=readout.percent;
+ coverage.textContent=readout.percent;
  details.textContent=p.percent===null?(english?'Waiting for order data':'오더 기준 대기'):readout.details;
  bar.value=readout.fill;
  const saved=savedReturnConfirmation(state,state.receipt);
@@ -184,7 +184,7 @@ function drawAsnProgress(){
  const capsule=$('orderTabs').querySelector('[aria-current=true]');
  paintInspectionCapsule(capsule,readout,p.phase,{grouped:true,completed:!!saved,matchReady});
  if(capsule)capsule.setAttribute('aria-description',returnCapsuleDescription(readout,english,{saved,matchReady,covered:p.complete}));
- bar.setAttribute('aria-valuetext',[qty.textContent,coverage.textContent,details.textContent].filter(Boolean).join(' · '));
+ bar.setAttribute('aria-valuetext',[readout.quantity,coverage.textContent,details.textContent].filter(Boolean).join(' · '));
  $('asnBatchCount').textContent=tr('현재 묶음')+' '+p.batch.toLocaleString()+' · '+tr('미배정 입력')+' '+p.unassigned.toLocaleString();
 }
 

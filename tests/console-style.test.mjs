@@ -137,13 +137,13 @@ test('overall progress cannot trade extra units of one SKU for missing units of 
  const map=new Map(),$=id=>{if(!map.has(id))map.set(id,{dataset:{},setAttribute(k,v){this[k]=v;},querySelector(){return null;}});return map.get(id);};
  const data={expected:6,actual:8,covered:5,percent:116,excess:2,phase:'excess',batch:8,unassigned:0,complete:false};
  runInNewContext(source+'\ndrawAsnProgress()',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,paintInspectionCapsule,isInspectionConfirmed:()=>false,savedReturnConfirmation:()=>null});
- assert.equal($('asnCoverageQuantity').textContent,'정상 5 + 초과 2 + 확인 필요 1 / 전체 예정 6 EA');
+ assert.ok($('asnProgressBar')['aria-valuetext'].startsWith('정상 5 + 초과 2 + 확인 필요 1 / 전체 예정 6 EA'));
  assert.equal($('asnCoverage').textContent,'116%');
  assert.equal($('asnCoverageDetails').textContent,'1개 남음 · 2개 초과');
  assert.ok($('asnProgressBar').value<100);
  Object.assign(data,{expected:4,actual:3,covered:2,percent:50,excess:1});
  runInNewContext(source+'\ndrawAsnProgress()',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,paintInspectionCapsule,isInspectionConfirmed:()=>false,savedReturnConfirmation:()=>null});
- assert.equal($('asnCoverageQuantity').textContent,'정상 2 + 초과 1 / 전체 예정 4 EA');
+ assert.ok($('asnProgressBar')['aria-valuetext'].startsWith('정상 2 + 초과 1 / 전체 예정 4 EA'));
  assert.equal($('asnProgressBar').value,50);
 });
 
@@ -160,9 +160,8 @@ test('Returns shows possible mix-ups in the shared top notice area and keeps ind
  assert.doesNotMatch(html,/id="(?:otherAsnDetails|allocationNotice)"/);
  assert.match(html,/id="beamNoticeSlot">[\s\S]*?id="returnMixNotice"[^>]*data-tone="warning"[^>]*>\s*<p id="returnMixHint"/);
  assert.doesNotMatch(html,/id="returnExceptionStack">\s*<p id="returnMixHint"/);
- assert.match(html,/id="orderInfoPopover"[\s\S]*?id="returnResultsProgress"[\s\S]*?id="asnCoverageQuantity"/);
- assert.doesNotMatch(html,/<footer class="inspection-results-actions">\s*<div id="returnResultsProgress"/);
- assert.equal(html.match(/id="asnCoverageQuantity"/g).length,1);
+ assert.match(html,/<summary>[^\n]*id="orderInfoTitle"[^\n]*id="returnResultsUnits"/);
+ assert.doesNotMatch(html,/id="(?:returnResultsProgress|asnCoverageQuantity)"/);
  assert.match(rail,/\.beam-coverage \.beam-coverage-meter\{color:color-mix\(in srgb,var\(--status-info\) 78%,var\(--info-ink\)\)/);
  assert.doesNotMatch(rail,/#orderCoverage\[data-phase/);
  assert.match(rail,/\.beam-progress-markers button[\s\S]*?color:var\(--return-overage-ink,var\(--coral-edge\)\)/);

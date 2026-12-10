@@ -68,7 +68,7 @@ test('desktop ASN capsule previews the active order while leaving store informat
  const blur='blur(8px) saturate(0.72)';
  await expect.poll(()=>scopeBackdrop(pane)).toBe(blur);
  await expect(page.locator('#returnResultsUnits')).toBeVisible();
- await expect(page.locator('#results #returnResultsUnits')).toHaveCount(0);
+ await expect(page.locator('#results summary #returnResultsUnits')).toHaveCount(1);
  await expect(page.locator('#orderInfoTitle')).toHaveText('EX-01');
  await page.locator('#beamWorkName').hover();await expect(pane).toBeHidden();
  await trigger.click();await expect(pane).toBeVisible();
@@ -91,9 +91,7 @@ test('desktop carton capsule previews box-only totals, independently of the orde
  await capsule.hover();await expect(pane).toBeVisible();
  await expect(page.locator('#outboundScopeTitle')).toHaveText('BOX-1');
  await expect.poll(()=>scopeBackdrop(pane)).toBe('blur(8px) saturate(0.72)');
- await expect(page.locator('#outboundScopeResultsUnits')).toBeVisible();
- await expect(page.locator('#cartonResultsUnits')).toBeHidden();
- await expect(page.locator('#outboundScopeQuantity')).toContainText('전체 예정 3 EA');
+ await expect(pane.locator('#cartonComparisonTitle #cartonResultsUnits')).toHaveText('0 / 3 EA');
  await expect(page.locator('#beamContextPanel')).toBeHidden();
  await page.locator('#cartonInspectionTitle').hover();await expect(pane).toBeHidden();
  await capsule.click();
@@ -144,7 +142,7 @@ test('ledger controls collapse, expand, and preserve the inspected totals', asyn
  await expect(page.locator('#activityExpand')).toBeFocused();
  const reset=page.locator('#reset'),depth=page.locator('#beamBack span[lang=en]');
  expect((await reset.boundingBox()).x).toBeCloseTo((await depth.boundingBox()).x,0);
- await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 1');
+ await expect(page.locator('#returnResultsUnits')).toHaveText('1 / 5 EA');
 });
 
 test('outbound comparison folds independently of recent history', async ({beam:page})=>{

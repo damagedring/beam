@@ -47,7 +47,8 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   const band=page.locator('#lastScannedProgressGroup');
   const coral=await band.evaluate(el=>getComputedStyle(el).backgroundColor);
   const delta=page.locator('#rows [data-results-delta=over] td').nth(4);
-  await expect(delta).toHaveCSS('background-color',coral);
+  await expect(delta.locator('..')).toHaveCSS('background-color',coral);
+  await expect(delta).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await expect(delta.locator('.results-delta')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   expect(coral).not.toBe(high);
   await page.screenshot({path:info.outputPath('returns-mix-recent-desktop.png')});
@@ -57,7 +58,7 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   await expect(recent).toHaveCSS('background-color',high);
   await expect(status).toHaveCSS('color','rgb(21, 21, 21)');
   await page.screenshot({path:info.outputPath('returns-mix-recent-mobile-dark.png')});
-  await expect(page.locator("#returnResultsProgress")).toContainText("초과 1");
+  await expect(page.locator("#asnProgressBar")).toHaveAttribute("aria-valuetext", /초과 1/);
   await expect(mix).toContainText('다른 ASN에 포함된 제품이 섞였을 수 있어요.');
   await expect(mix).toContainText('A · EX-02 입고 예정 2 EA');
   await expect(mix).toContainText('A · EX-03 입고 예정 5 EA');
@@ -116,15 +117,15 @@ test('lemon information fill and soft coral Returns overage triangle render in t
 test('phone ASN puts progress inside the capsule while Results still shows completion',async({beam:page},info)=>{
  await page.setViewportSize({width:390,height:844});
  await returnsInspection(page);
- const count=page.locator('#orderInfoPopover #asnCoverageQuantity'),finish=page.locator('#confirmInspection');
- await expect(page.locator('#beamNoticeSlot #asnCoverageQuantity')).toHaveCount(0);
+ const count=page.locator('#orderInfoPopover summary #returnResultsUnits'),finish=page.locator('#confirmInspection');
+ await expect(page.locator('#beamNoticeSlot #returnResultsUnits')).toHaveCount(0);
  await enterScan(page.locator('#barcode'),'0012345678901');
  await expect(count).toBeHidden();
  await expect(finish).toBeHidden();
  await openScopeReceipt(page);
  await expect(finish).toBeInViewport();
  await expect(count).toBeInViewport();
- await expect(count).toContainText('정상 1');
+ await expect(count).toHaveText('1 / 5 EA');
  await page.screenshot({path:info.outputPath('returns-capsule-count-mobile.png')});
  await page.locator('#orderInfoClose').click();
  await expect(count).toBeHidden();

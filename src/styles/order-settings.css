@@ -157,7 +157,6 @@ header .header-availability #availabilityNote{position:absolute;width:1px;height
 }
 
 #orderInfoPopover{position:fixed;z-index:180;background:var(--surface-panel);color:var(--ink);border:1px solid var(--line)!important;border-radius:7px;padding:14px;overflow:auto;overscroll-behavior:contain;box-shadow:0 6px 22px #0002!important}
-.order-info-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #orderInfoTitle{font-size:14px;overflow-wrap:anywhere}
 #orderInfoClose{flex:none;min-width:36px;min-height:36px;padding:4px;font-size:20px}
 #orderInfoCounts{font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums;margin:8px 0 4px}

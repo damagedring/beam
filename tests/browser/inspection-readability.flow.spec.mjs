@@ -42,6 +42,12 @@ for (const mode of ['returns', 'outbound']) {
         expect(b.x + b.width).toBeLessThan(c.x);
       } else await expect(context).toBeVisible();
 
+      const units = header.locator('.inspection-results-units');
+      await expect(units).toBeInViewport();
+      const [number, tail] = await Promise.all([units.boundingBox(), chevron.boundingBox()]);
+      expect(number.x + number.width).toBeLessThanOrEqual(tail.x);
+      if (isReturn) await expect(header.locator('#orderInfoTitle')).toHaveText('REF-1');
+
       await expect(results.locator('tr[data-results-delta=over]')).toHaveCount(1);
       const over = results.locator('tr[data-results-delta=over]');
       if (width >= 1201) {
@@ -61,7 +67,7 @@ for (const mode of ['returns', 'outbound']) {
       expect(clockType.size).toBeGreaterThanOrEqual(13);
       expect(Number(quantityType.weight)).toBeGreaterThan(Number(clockType.weight));
       const readouts = [over.locator('td[data-comparison-label]').first(), over.locator('.results-delta'),
-        over.locator('td:last-child'), page.locator(isReturn?'#returnResultsUnits':'#outboundScopeResultsUnits')];
+        over.locator('td:last-child'), page.locator(isReturn?'#returnResultsUnits':'#cartonResultsUnits')];
       for (const readout of readouts) expect((await font(readout)).size).toBeGreaterThanOrEqual(13);
       expect(await font(scan, '::placeholder')).toEqual(hint);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

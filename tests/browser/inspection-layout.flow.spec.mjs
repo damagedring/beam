@@ -9,7 +9,7 @@ for(const workflow of ['Returns','Outbound']){
   else{await loadCartons(page,workflow);await chooseOutboundCarton(page,'OUT-1','BOX-1');}
   const field=page.locator(returns?'#barcode':'#cartonScan');
   await enterScan(field,returns?'0012345678901':'0001234567890');
-  const count=page.locator(returns?'#asnCoverageQuantity':'#cartonResultsCount');
+  const count=page.locator(returns?'#returnResultsUnits':'#cartonResultsCount');
   const last=page.locator(returns?'#lastScanned':'#cartonLastItem');
   const ledger=page.locator(returns?'#beamTerminal .inspection-workbench':'#cartonInspection .inspection-workbench');
   const tools=page.locator(returns?'#currentAsnActions':'.carton-sheet-tools');

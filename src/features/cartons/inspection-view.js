@@ -107,7 +107,10 @@ export function renderCartonResults({$,l,make,rows,page,planned,box,productReado
     return cell;
    }),status);
    tr.dataset.state=state;
-   if(state==='excess'||state==='progress')tr.dataset.resultsDelta=state==='excess'?'over':'short';
+   if(state==='excess'||state==='progress'){
+    tr.dataset.resultsDelta=state==='excess'?'over':'short';
+    tr.toggleAttribute('data-results-scanned',r.actual>0);
+   }
    body.append(tr);
   }
   return page;

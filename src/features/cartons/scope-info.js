@@ -16,9 +16,6 @@ export function bindOutboundScopeInfo(document){
  function draw(){
   const copy=(target,source)=>{$(target).textContent=$(source).textContent;};
   copy('outboundScopeTitle','cartonCurrent');
-  copy('outboundScopeResultsUnits','cartonResultsUnits');
-  copy('outboundScopeQuantity','cartonCount');
-  copy('outboundScopeProgressDetails','cartonCoverageDetails');
   const plan=$('cartonVerificationPlan');
   copy('outboundScopePlan','cartonVerificationPlan');$('outboundScopePlan').hidden=plan.hidden;
  }

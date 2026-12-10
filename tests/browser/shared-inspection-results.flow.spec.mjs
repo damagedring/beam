@@ -46,7 +46,7 @@ for(const kind of ['Outbound','Inventory'])test(kind+' shares Results controls w
    else expect(a.x+a.width).toBeLessThanOrEqual(b.x);
   }else{
    await expect(count).toBeHidden();
-   await expect(page.locator('#outboundScopeQuantity')).toHaveText(total);
+   await expect(page.locator('#outboundScopePopover summary #cartonResultsUnits')).toHaveText(new RegExp('^'+expected+' / [0-9]+ EA$'));
   }
   await page.screenshot({path:info.outputPath(kind.toLowerCase()+'-'+width+'.png'),animations:'disabled'});
  }

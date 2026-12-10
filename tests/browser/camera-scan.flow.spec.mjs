@@ -86,7 +86,7 @@ test('Returns permission denial keeps the manual path available', async ({ beam:
   await expect(region.getByRole('status')).toContainText('카메라 권한이 필요해요');
   await expect(region.locator('video')).toBeHidden();
   await enterScan(page.locator('#barcode'), '0012345678901');
-  await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 1 / 전체 예정 3');
+  await expect(page.locator('#returnResultsUnits')).toHaveText('1 / 3 EA');
 });
 
 test('Returns reads a Code 128 inline and stops its camera when the user leaves', async ({ beam: page }) => {
@@ -94,7 +94,7 @@ test('Returns reads a Code 128 inline and stops its camera when the user leaves'
   await openReturns(page);
   const region=page.locator('#beamTerminal [data-scan-preview] .beam-camera');
   await page.getByRole('button',{name:'카메라 스캔',exact:true}).click();
-  await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 1 / 전체 예정 3');
+  await expect(page.locator('#returnResultsUnits')).toHaveText('1 / 3 EA');
   await expect(region.locator('video')).toBeVisible();
   await page.locator('#beamBack').click();
   await expect(region.locator('video')).toBeHidden();
@@ -114,7 +114,7 @@ test('opening Returns camera from a scrolled inspection brings its frame into vi
    const header=await page.locator('body > header').boundingBox();
    return (await frame.boundingBox()).y-(header.y+header.height);
   }).toBeCloseTo(6,0);
-  await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 1 / 전체 예정 3');
+  await expect(page.locator('#returnResultsUnits')).toHaveText('1 / 3 EA');
   await page.screenshot({path:info.outputPath('returns-scrolled-camera.png')});
   await frame.locator('.beam-camera-close').click();
   await expect(frame).toBeHidden();
@@ -167,11 +167,11 @@ test('a permission result from a closed camera releases only its own stream', as
   await toggle.click();
   await expect.poll(() => page.evaluate(() => window.cameraMock.pending.length)).toBe(2);
   await page.evaluate(() => window.cameraMock.pending[1]());
-  await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 1 / 전체 예정 3');
+  await expect(page.locator('#returnResultsUnits')).toHaveText('1 / 3 EA');
   await page.evaluate(() => window.cameraMock.pending[0]());
   await expect.poll(() => page.evaluate(() => window.cameraMock.stops)).toBe(1);
   await expect(page.locator('#barcode-camera-window video')).toBeVisible();
-  await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 1 / 전체 예정 3');
+  await expect(page.locator('#returnResultsUnits')).toHaveText('1 / 3 EA');
   await page.keyboard.press('Escape');
   await expect.poll(() => page.evaluate(() => window.cameraMock.stops)).toBe(2);
 });
@@ -193,10 +193,10 @@ test('pagehide disposes a camera waiting for the decoder and pageshow attaches a
   allowDecoder();
   await response;
   await expect(page.locator('#barcode-camera-window video')).toBeHidden();
-  await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 0 / 전체 예정 3');
+  await expect(page.locator('#returnResultsUnits')).toHaveText('0 / 3 EA');
   await transition('pageshow');
   await toggle.click();
-  await expect(page.locator('#asnCoverageQuantity')).toContainText('정상 1 / 전체 예정 3');
+  await expect(page.locator('#returnResultsUnits')).toHaveText('1 / 3 EA');
   await transition('pagehide');
   await expect.poll(() => page.evaluate(() => window.cameraMock.stops)).toBe(2);
 });

@@ -375,17 +375,18 @@
  }
 }
 
-  @media screen and (max-width:760px) and (forced-colors:none){
-   /* A compact Returns variance has one continuous surface, not a separate delta tile. */
-   #beamTerminal #results tr[data-results-delta=short]{--return-results-row-fill:var(--inspection-short-fill,var(--shortage-bg))}
-   #beamTerminal #results tr[data-results-delta=over]{--return-results-row-fill:var(--return-overage-bg)}
-   html[data-theme] #beamTerminal #results .comparison-ledger tbody tr[data-results-delta]:not([data-store-unregistered]){
-    --ledger-row-signal:transparent;background:var(--return-results-row-fill);border-radius:7px;
-   }
-   html[data-theme] #beamTerminal #results .comparison-ledger tbody tr[data-results-delta]:not([data-store-unregistered])>td:nth-child(5){
-    --result-cell-fill:transparent;
-   }
-  }
+@media screen and (forced-colors:none){
+ .scope-receipt-slot tr[data-results-scanned][data-results-delta=short]{--scope-variance-fill:var(--inspection-short-fill,var(--shortage-bg))}
+ .scope-receipt-slot tr[data-results-scanned][data-results-delta=over]{--scope-variance-fill:var(--excess-bg)}
+ #orderInfoPopover tr[data-results-scanned][data-results-delta=over]{--scope-variance-fill:var(--return-overage-bg)}
+ html[data-theme] :is(#orderInfoPopover,#outboundScopePopover) .comparison-ledger tbody tr[data-results-scanned][data-results-delta]:not([data-store-unregistered]){
+  --ledger-row-signal:transparent;background:var(--scope-variance-fill);
+ }
+ html[data-theme] :is(#orderInfoPopover,#outboundScopePopover) .comparison-ledger tbody tr[data-results-delta]:not([data-store-unregistered])>td:nth-child(5){
+  --result-cell-fill:transparent;
+ }
+ @media(max-width:760px){.scope-receipt-slot tr[data-results-scanned][data-results-delta]{border-radius:7px}}
+}
 @layer beam-console {
  @media screen and (forced-colors:none) {
   html[data-theme] .inspection-results-card .comparison-ledger tbody tr[data-results-delta]>td:nth-child(5){
@@ -445,7 +446,7 @@
  :is(#orderInfoPopover,#outboundScopePopover).scope-receipt-popover[hidden]{display:none}
  .scope-receipt-popover>:not(.scope-receipt-slot){flex:none}
  .scope-receipt-popover .inspection-results-card{
-  --results-inset:0px;--inspection-heading-inset:0px;
+  --results-inset:0px;--inspection-heading-inset:var(--scope-close-lane,0px);
   background:none;border:0;border-radius:0;box-shadow:none;
  }
  html[data-theme] :is(#beamTerminal,#cartonInspection) .scope-receipt-slot .inspection-results-body>summary{
@@ -465,6 +466,17 @@
  .scope-receipt-popover .inspection-results-body:not([open])>:not(summary){display:none}
  .scope-receipt-popover .inspection-results-body>summary{flex:none;min-block-size:44px}
  .scope-receipt-popover .inspection-results-title{font-size:20px}
+ .scope-receipt-popover .inspection-results-units{font-size:18px}
+ #orderInfoPopover.scope-receipt-popover{--scope-close-lane:48px}
+ #orderInfoPopover>#orderInfoClose{
+  position:absolute;z-index:2;inset-block-start:14px;inset-inline-end:14px;
+ }
+ #orderInfoTitle{overflow-wrap:anywhere}
+ @media(max-width:760px){
+  .scope-receipt-popover .inspection-results-units{font-size:16px}
+  #orderInfoPopover .inspection-results-filtered{--results-filter-width:68px}
+  #orderInfoPopover .inspection-results-heading{flex-direction:column;align-items:flex-start;flex:1 1 10ch}
+ }
  .scope-receipt-popover .inspection-results-scroll{
   min-block-size:0;max-block-size:40dvh;overflow:auto;overscroll-behavior:contain;
  }
