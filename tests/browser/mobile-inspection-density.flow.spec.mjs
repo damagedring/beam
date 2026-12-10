@@ -69,7 +69,9 @@ for(const workflow of ['returns','blind','outbound','inventory','inventory carto
   await expect(root.locator('.inspection-recent-ledger .sheet-row')).toHaveCount(5);
   const codeRow=scan.locator(':is(.last-scanned-codes,.carton-last-code)');
   const product=scan.locator('.scan-product-identity > :is(strong,output)');
-  expect((await codeRow.boundingBox()).y).toBeLessThan((await product.boundingBox()).y);
+  const [{y:codeY},{y:productY}]=await Promise.all([codeRow.boundingBox(),product.boundingBox()]);
+  if(workflow==='returns') expect(productY).toBeLessThan(codeY);
+  else expect(codeY).toBeLessThan(productY);
   const rows=root.locator('.inspection-recent-ledger .sheet-row');
   await expect(rows.first().locator('.sheet-time')).toBeVisible();
   await expect.poll(async()=>Math.ceil((await rows.first().boundingBox()).height)).toBeLessThanOrEqual(68);
