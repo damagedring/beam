@@ -1,3 +1,9 @@
+// Includes the active sheet. Keep creation and backup validation in sync.
+export const MAX_RETURN_WORK_SHEETS = 500;
+export const returnWorkCapacityMessage = (limit, english) => english
+ ? `The ${limit}-work limit was reached. Open an existing work.`
+ : `작업 ${limit}개 한도에 도달했어요. 기존 작업을 열어 주세요.`;
+
 export const savedReturnConfirmation = (work, receipt) => receipt
   ? (work.confirmations || []).findLast(item => item.receipt === receipt && item.batch === (work.currentBatch || '')) || null
   : null;
@@ -57,7 +63,7 @@ function drawWorkTabs(){
  getState().currentBatch??=makeId();getState().workNumber??=1;
  const tabs=[...(getState().workSheets||[]),getState()].sort((a,b)=>a.workNumber-b.workNumber);
  const label=getLanguage()==='en'?'Return work sheets':'반품 작업 시트';$('workDeck').setAttribute('aria-label',label);
- $('beamNewWorkLabel').textContent=getLanguage()==='en'?'New work':'새 작업';$('newWorkTab').disabled=!!isImportBusy()||tabs.length>=50;
+ $('beamNewWorkLabel').textContent=getLanguage()==='en'?'New work':'새 작업';$('newWorkTab').disabled=!!isImportBusy()||tabs.length>=MAX_RETURN_WORK_SHEETS;
  const visible=tabs.filter(returnsSheetScope(getState(),asnStoreKey).allowsSheet);
  const shown=workLabel(getState()),key=JSON.stringify([getLanguage(),shown,visible.map(w=>[w.currentBatch,workLabel(w),w===getState()])]);if($('workTabs').dataset.renderKey!==key){
   const strip=$('workTabs'),active=document.activeElement?.dataset?.workTab;
@@ -77,7 +83,10 @@ function switchWorkTab(id,create=false){
  if(isImportBusy())return false;
  const current=workSnapshot(getState()),sheets=getState().workSheets||[];
  if(!create&&id===current.currentBatch)return true;
- if(create&&sheets.length>=49)return false;
+ if(create&&sheets.length+1>=MAX_RETURN_WORK_SHEETS){
+  notice(returnWorkCapacityMessage(MAX_RETURN_WORK_SHEETS,getLanguage()==='en'),'warning');
+  return false;
+ }
  const other=create?{currentBatch:makeId(),workNumber:1+Math.max(getState().workNumber||1,...sheets.map(s=>s.workNumber)),searchMode:getState().searchMode||'b2b',receipt:'',store:'',assignment:'',autoPaused:false,receiptLocked:false,scans:[],pending:[],audit:[],orderTabs:[],confirmations:[]}:sheets.find(w=>w.currentBatch===id);
  if(!other)return false;
  closeStoreList();closeReceiptList();

@@ -1,3 +1,5 @@
+import {MAX_RETURN_WORK_SHEETS} from './work-session.js';
+
 export function createWorkDelta({getState, isEnglish, workFields, Engine, MappingCore, ReferenceFingerprint, awaitReferenceFingerprint, checkedWorkJSONSize}) {
  const customerScheme='customer-sha256-chunks-v1',legacyScheme='legacy-confirmation-string-chunks-v1',chunkRows=256,hashPattern=/^[a-f0-9]{64}$/,restorePlans=new WeakMap();
  const fail=(ko,en)=>Error(isEnglish()?en:ko);
@@ -44,7 +46,7 @@ export function createWorkDelta({getState, isEnglish, workFields, Engine, Mappin
  function validateWorkSheets(work){
   if(work.workNumber!==undefined&&(!Number.isSafeInteger(work.workNumber)||work.workNumber<1))throw Error('작업 시트 번호가 올바르지 않습니다.');
   if(work.workSheets===undefined)return;
-  if(!Array.isArray(work.workSheets)||work.workSheets.length>49||typeof work.currentBatch!=='string'||!work.currentBatch)throw Error('작업 시트 목록이 올바르지 않습니다.');
+  if(!Array.isArray(work.workSheets)||work.workSheets.length>=MAX_RETURN_WORK_SHEETS||typeof work.currentBatch!=='string'||!work.currentBatch)throw Error('작업 시트 목록이 올바르지 않습니다.');
   const batches=new Set([work.currentBatch]),numbers=new Set([work.workNumber||1]);
   for(const w of work.workSheets){
    if(!w||Array.isArray(w)||typeof w!=='object'||Object.keys(w).some(k=>!workFields.includes(k))||typeof w.currentBatch!=='string'||!w.currentBatch||batches.has(w.currentBatch)||!Number.isSafeInteger(w.workNumber)||w.workNumber<1||numbers.has(w.workNumber)||!Array.isArray(w.scans)||!Array.isArray(w.pending)||!Array.isArray(w.audit)||w.scans.some(e=>!e?.receipt||e.batch!==w.currentBatch)||w.pending.some(e=>!e||e.receipt||e.batch!==w.currentBatch)||(w.receiptLocked&&!w.receipt))throw Error('분리된 작업 시트의 기록이나 식별자가 올바르지 않습니다.');
