@@ -1,6 +1,6 @@
 import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
 import { defaultInspectionWorkspace } from '../../platform/inspection-completion-record.js';
-import { applyIntakeScan, intakeRetentionMs } from './intake-model.js';
+import { applyIntakeScan, intakeLocalDay, intakeRetentionMs } from './intake-model.js';
 import { createScopedHistoryDirectory } from './scoped-history-directory.js';
 import { decodeIntakeRecord, intakeKey, intakeSchemaVersion } from './intake-record.js';
 
@@ -85,6 +85,21 @@ export function createIntakeStore({
 
   function historyPage(profile, { after = null, limit = 40, matches = () => true } = {}) {
     return directory(profile).page({ after, limit, matches: record => live(record) && matches(record) });
+  }
+
+  async function historyDayCounts(profile, relevant = () => true) {
+    const counts = new Map();
+    let after = null;
+    do {
+      const batch = await historyPage(profile, { after, limit: 100 });
+      if (!relevant()) return counts;
+      for (const record of batch.rows) {
+        const day = intakeLocalDay(record.at);
+        counts.set(day, (counts.get(day) || 0) + 1);
+      }
+      after = batch.next;
+    } while (after !== null);
+    return counts;
   }
 
   async function historyEvents(profile, summary, options) {
@@ -180,5 +195,5 @@ export function createIntakeStore({
     return task;
   }
 
-  return { read, append, historyPage, historyEvents, eventPage, events, prune };
+  return { read, append, historyPage, historyDayCounts, historyEvents, eventPage, events, prune };
 }

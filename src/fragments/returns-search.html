@@ -25,10 +25,11 @@
 </div>
 </div>
  <section id="returnIntake" class="inspection-console" tabindex="-1" aria-labelledby="returnIntakeTitle" hidden inert>
-  <div class="return-intake-intro">
-   <h1 id="returnIntakeTitle" data-ko="반품 입고" data-en="Return intake">반품 입고</h1>
-   <p id="returnIntakeStep"></p>
-  </div>
+  <h1 id="returnIntakeTitle" class="beam-sr" data-ko="반품 입고" data-en="Return intake">반품 입고</h1>
+  <section id="returnIntakeCalendar" class="return-intake-calendar" aria-label="입고 기록 날짜">
+   <div class="intake-calendar-head"><h2 id="returnIntakeMonth"></h2><button id="returnIntakeToday" type="button" data-ko="오늘" data-en="Today">오늘</button></div>
+   <div id="returnIntakeDays" class="intake-calendar-days" role="group" aria-labelledby="returnIntakeMonth"></div>
+  </section>
   <div id="returnIntakeCurrent" hidden>
    <div class="inspection-party-head return-intake-identity">
     <div class="inspection-party-pair">
@@ -92,7 +93,7 @@
   </form>
   <p id="returnIntakeNotice" role="status" aria-live="polite"></p>
   <section id="returnIntakeHistorySurface" class="inspection-results-card inspection-intake-results" aria-label="Results">
-   <details id="returnIntakeHistory" class="inspection-results-body">
+   <details id="returnIntakeHistory" class="inspection-results-body" open>
     <summary>
      <span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small data-ko="입고 기록" data-en="Intake records">입고 기록</small></span>
      <svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg>
@@ -101,6 +102,10 @@
      <label class="beam-sr" for="returnIntakeFilter" data-ko="반송장 또는 ASN 검색" data-en="Search waybill or ASN">반송장 또는 ASN 검색</label>
      <input id="returnIntakeFilter" type="search" autocomplete="off" spellcheck="false" placeholder="반송장 / ASN">
      <small id="returnIntakeReference"></small>
+    </div>
+    <div class="return-intake-history-meta">
+     <span id="returnIntakeCount" role="status"></span>
+     <span data-ko="기록 / 예정" data-en="Recorded / Expected">기록 / 예정</span>
     </div>
     <div id="returnIntakeLog" class="inspection-results-scroll" tabindex="0" role="region" aria-labelledby="returnIntakeHistoryLabel"></div>
     <span id="returnIntakeHistoryLabel" class="beam-sr" data-ko="입고 기록" data-en="Intake records">입고 기록</span>

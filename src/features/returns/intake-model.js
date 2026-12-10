@@ -95,3 +95,10 @@ export function intakeRecordMatches(plan, record) {
   return !!record && record.expected === plan.expected && record.signature === plan.signature &&
     record.receipt === plan.receipt && record.waybill === plan.waybill;
 }
+
+// Both the wheel and the reduced history timestamp use the viewing device's local date.
+// Individual evidence timestamps still use the timezone saved with each scan.
+export function intakeLocalDay(value) {
+  const date = new Date(value);
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+}

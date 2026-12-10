@@ -11,9 +11,7 @@ export function createIntakeView(document, l) {
   let rowCells = new Map(), remainingProducts = null;
   $('returnIntakeMore').onclick = () => appendRows(shown);
 
-  function render(active, next, facts) {
-    $('returnIntakeStep').textContent = active ? l('상품 스캔', 'Scan products') :
-      next ? l('다음 반송장 스캔', 'Scan the next waybill') : l('반송장번호 스캔', 'Scan return waybill');
+  function render(active, facts) {
     $('returnIntakeCurrent').hidden = !active;
     $('returnIntake').toggleAttribute('data-intake-active', !!active);
     const details = $('returnIntakeCustomer');
