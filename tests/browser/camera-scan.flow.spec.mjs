@@ -104,7 +104,8 @@ test('Returns reads a Code 128 inline and stops its camera when the user leaves'
 test('opening Returns camera from a scrolled inspection brings its frame into view', async ({ beam: page }, info) => {
   await mockCamera(page, '0012345678901');
   await openReturns(page);
-  await page.setViewportSize({width:390,height:410});
+  // Without a footer reset rail, use a shorter viewport to keep the same scroll depth.
+  await page.setViewportSize({width:390,height:380});
   await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
   await page.getByRole('button', { name: '카메라 스캔', exact: true }).click();
@@ -127,7 +128,7 @@ for(const workflow of ['Returns','Outbound']){
   const returns=workflow==='Returns';
   if(returns)await openReturns(page);
   else{await loadCartons(page,workflow);await chooseOutboundCarton(page,'OUT-1','BOX-1');}
-  await page.setViewportSize({width:390,height:410});
+  await page.setViewportSize({width:390,height:returns?380:410});
   await page.evaluate(()=>{
    window.scrollTo(0,document.scrollingElement.scrollHeight);
    navigator.mediaDevices.getUserMedia=()=>new Promise((_,reject)=>{
