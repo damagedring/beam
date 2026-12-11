@@ -1,6 +1,6 @@
 import {expect} from '@playwright/test';
 import {buffer} from 'node:stream/consumers';
-import {openWorkFolderManager,test} from './beam-fixture.mjs';
+import {clickReceiptAction,openWorkFolderManager,test} from './beam-fixture.mjs';
 
 const at='2026-04-20T02:30:00Z';
 const raw=['A','B'].map(receipt=>({receipt,external:'REF-'+receipt,seller:'Store '+receipt,
@@ -15,9 +15,10 @@ const fixture={version:1,workNumber:1,currentBatch:'legacy-first',searchMode:'b2
 const asFile=work=>({name:'mixed-stores.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(work))});
 const buttons=(page,name)=>page.locator('#workFolderDialog').getByRole('button',{name,exact:typeof name==='string'});
 
-async function start(page){
-  await page.locator('#backup').setInputFiles(asFile(fixture));
+async function start(page,work=fixture,prepare){
+  await page.locator('#backup').setInputFiles(asFile(work));
   await expect(page.locator('#barcode')).toBeEnabled();
+  if(prepare)await prepare();
   await page.locator('#beamHomeBack').click();
   if(!await page.locator('#beamHome').isVisible())await page.locator('#beamHomeBack').click();
   await openWorkFolderManager(page);
@@ -68,4 +69,39 @@ for(const phone of [false,true])test.describe(phone?'phone':'desktop',()=>{
     await expect(page.locator('#barcode')).toBeEnabled();
     await expect(page.locator('#lastScannedProgress')).toHaveText(/3\s*\/\s*5/);
   });
+});
+
+test('a finished ASN stays locked and keeps the reported discrepancy after splitting and restore',async({beam:page})=>{
+  await start(page,{...fixture,receipt:'B',store:'Store B'},async()=>{
+    await clickReceiptAction(page,'#confirmInspection');
+    await page.locator('#confirmDifferenceAccept').click();
+    await expect(page.locator('#barcode')).toBeDisabled();
+    await clickReceiptAction(page,'#returnReview');
+    await page.getByRole('button',{name:'고객사에 전달했어요',exact:true}).click();
+    await page.locator('#discrepancyReviewClose').click();
+  });
+  await buttons(page,/REF-B.*Store B.*3 EA/).click();
+  await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
+  await expect(page.locator('#workFolderDialog').getByRole('heading')).toHaveText('작업 2 · Store B');
+  await expect(buttons(page,/REF-B.*고객사 답변 대기/)).toBeVisible();
+  await buttons(page,'뒤로').click();
+  const downloaded=page.waitForEvent('download');
+  await buttons(page,'변경사항 저장').click();
+  const work=JSON.parse(await buffer(await (await downloaded).createReadStream(),{encoding:'utf8'}));
+  expect(work.confirmations).toEqual([]);
+  const [child]=work.workSheets,[record]=child.confirmations;
+  expect(record).toMatchObject({batch:child.currentBatch,originalBatch:'legacy-first',at:new Date(at).toISOString(),outcome:'difference'});
+  expect(JSON.parse(record.signature.split('v2:sha256-chunks:')[1]).slice(1,3)).toEqual(['legacy-first','B']);
+  await page.reload();
+  await page.locator('#backup').setInputFiles(asFile(work));
+  await expect(page.locator('#barcode')).toBeEnabled();
+  await page.locator('#beamHomeBack').click();
+  if(!await page.locator('#beamHome').isVisible())await page.locator('#beamHomeBack').click();
+  await openWorkFolderManager(page);
+  await buttons(page,/미분류 작업/).click();
+  await buttons(page,/작업 2 · Store B/).click();
+  await buttons(page,/REF-B.*고객사 답변 대기/).click();
+  await expect(page.locator('#barcode')).toBeDisabled();
+  await expect(page.locator('#activeAsnMark .asn-tab-mark')).toHaveAttribute('data-outcome','difference');
+  await expect(page.locator('#confirmInspection')).toBeHidden();
 });

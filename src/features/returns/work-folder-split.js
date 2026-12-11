@@ -1,7 +1,7 @@
 export function createReturnWorkSplitPanel({view,l,workList,confirmSplit,repo,page,run,error,isOpen,showCreated}) {
   const {body,el,row,status}=view;
   function splitMessage(reason){
-    if(reason==='complete')return l('이미 완료한 ASN은 원래 작업에 남겨요.','A completed ASN stays in its original work.');
+    if(reason==='complete')return l('완료 당시 기록을 확인할 수 없어 분리하지 않았어요. 원본은 그대로예요.','The original completion evidence could not be verified. Nothing was split.');
     if(reason==='scope')return l('매장 또는 스캔 입력을 확인한 뒤 다시 시도해 주세요.','Check the store and pending input, then try again.');
     if(reason==='capacity')return l('작업 개수 한도에 도달했어요.','The work limit was reached.');
     return l('보류·이전 이력 또는 연결된 검수 기록이 있어 분리할 수 없어요. 원본은 그대로예요.',
@@ -9,7 +9,7 @@ export function createReturnWorkSplitPanel({view,l,workList,confirmSplit,repo,pa
   }
   function selectSplit(job,back){
     const {orders}=workList.splitWork(job.batch);
-    page(l('ASN을 새 작업으로 분리','Split an ASN into new work'),back);
+    page(l('ASN 분리','Split ASN'),back);
     if(!orders?.length){error(splitMessage('scope'));return;}
     body.append(el('p',l('옮길 ASN을 선택하세요. 나머지 기록은 원래 작업에 남아요.',
       'Choose the ASN to move. The other records stay in the original work.')));

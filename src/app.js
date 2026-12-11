@@ -284,7 +284,7 @@ const {splitWork, saveWorkDetails, workHasEntries, workReceiptGate, workAllowsRe
  getLanguage:()=>language, isImportBusy:()=>dataImportBusy, isB2C, selectedWorkStoreKey, modeAllowsReceipt,
  asnStoreKey, notice, receiptDisplay, rawRows, makeId, closeStoreList, closeReceiptList, resolvedStoreName,
  canSplit:()=>!isOrganizationInspection()&&!$('barcode').value.trim(),
- splitScopeAllowed:id=>uiIndex().modeSets.b2b.has(id), splitBusy:id=>returnReadOnly(id),
+ splitScopeAllowed:id=>uiIndex().modeSets.b2b.has(id), splitBusy:(batch,id)=>isReturnFinishing(batch,id),
  validateSplit:next=>{Engine.validateSession(next,{preserveIndex:true});WorkDelta.validateWorkSheets(next);},
  resetWorkView:()=>{lastBarcode='';orderSearchCache=null;activity.setPage(0);inspectionView.resetPage();}, changed, draw,
 });
@@ -294,7 +294,7 @@ const completionDelivery=createCompletionDeliveryCoordinator({connections:()=>({
 });
 const {inspectionReportState, referenceFingerprintState, awaitReferenceFingerprint, confirmationContext,
  confirmationSignature, invalidateConfirmations, inspectionCompletion, isInspectionConfirmed, completionLabel,
- completionMark, completionState, completeLocalInspection, confirmMatchedInspection, recoverDelivery, returnReadOnly}=createReturnsCompletion({
+ completionMark, completionState, completeLocalInspection, confirmMatchedInspection, recoverDelivery, returnReadOnly, isReturnFinishing}=createReturnsCompletion({
  getState:()=>state, setState:value=>{state=value;}, getLanguage:()=>language, getReadCache:()=>renderReadCache,
  selectedWorkStoreKey, readScanIndex, rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport,
  MappingUI, ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,

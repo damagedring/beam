@@ -1,3 +1,4 @@
+import {splitCompletionMatches} from './split-completion.js';
 import {savedReturnConfirmation} from './work-session.js';
 
 export function createReturnsCompletion({getState, setState, getLanguage, getReadCache, selectedWorkStoreKey, readScanIndex,
@@ -60,8 +61,10 @@ function signatureInContext(receipt,context){
 }
 function confirmationSignature(receipt){return signatureInContext(receipt,confirmationContext());}
 function matchingConfirmation(c,context){
- const signature=signatureInContext(c.receipt,context);
- if(c.signature!==signature&&!exactLegacyConfirmation(c.signature,c.receipt,context))return '';
+ const signature=c.originalBatch?c.signature:signatureInContext(c.receipt,context);
+ if(c.originalBatch){
+  if(!splitCompletionMatches(c,context.reference.root,context.byReceipt.get(c.receipt)||[],context.currentPending))return '';
+ }else if(c.signature!==signature&&!exactLegacyConfirmation(c.signature,c.receipt,context))return '';
  if(c.outcome){const rows=reconcileView(getState().data,c.receipt,context.byReceipt.get(c.receipt)||[]);
   const different=rows.some(r=>r.unregistered||r.actual!==r.expected)||context.currentPending.some(e=>e.holdOrigin===c.receipt&&e.holdForStore===asnStoreKey(c.receipt));
   if((c.outcome==='difference')!==different)return '';
@@ -85,8 +88,9 @@ function inspectionCompletion(id=getState().receipt){
  return records.find(c=>!!matchingConfirmation(c,ctx))||null;
 }
 function isInspectionConfirmed(){return !!inspectionCompletion();}
+function isReturnFinishing(batch,id){return finishing.has(JSON.stringify([batch||'',id]));}
 function returnReadOnly(id=getState().receipt){
- return !!savedReturnConfirmation(getState(),id)||finishing.has(JSON.stringify([getState().currentBatch||'',id]));
+ return !!savedReturnConfirmation(getState(),id)||isReturnFinishing(getState().currentBatch,id);
 }
 function completionLabel(record){
  return record?.outcome==='difference'?(getLanguage()==='en'?'Physical count confirmed · discrepancies recorded':'실물 확인 완료 · 차이 있음'):(getLanguage()==='en'?'Inspection complete · quantities matched':'검수 완료 · 수량 일치');
@@ -159,5 +163,5 @@ function confirmMatchedInspection(){return completeLocalInspection('matched');}
 
  return {inspectionReportState, referenceFingerprintState, awaitReferenceFingerprint, confirmationContext,
   confirmationSignature, invalidateConfirmations, inspectionCompletion, isInspectionConfirmed, completionLabel,
-  completionMark, completionState, completeLocalInspection, confirmMatchedInspection, recoverDelivery, returnReadOnly};
+  completionMark, completionState, completeLocalInspection, confirmMatchedInspection, recoverDelivery, returnReadOnly,isReturnFinishing};
 }

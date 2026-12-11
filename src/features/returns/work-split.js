@@ -1,5 +1,6 @@
-// This operation moves local work membership, never ASN assignment. Completion
-// evidence is batch-bound and is not reissued or moved by this command.
+import {movableCompletion} from './split-completion.js';
+
+// Move local work membership without changing ASN assignment or signing off again.
 export function planReturnWorkSplit(work, asn, storeFor) {
   if (!work?.currentBatch || work.searchMode === 'b2c') return { reason: 'scope' };
   const moved = [], kept = [], ids = new Set();
@@ -13,7 +14,9 @@ export function planReturnWorkSplit(work, asn, storeFor) {
   const remainingAsn = work.receipt !== asn && kept.some(e => e.receipt === work.receipt) ? work.receipt : kept.at(-1).receipt;
   const remaining = storeFor(remainingAsn);
   if (!remaining || remaining.key === target.key) return { reason: 'scope' };
-  if ([...(work.confirmations ?? []), ...(work.confirmationCommitments ?? [])].some(e => e.receipt === asn)) return { reason: 'complete' };
+  const completed = (work.confirmations ?? []).filter(record => record.receipt === asn);
+  if (work.confirmationCommitments?.some(e => e.receipt === asn) || completed.length > 1 ||
+      completed.some(record => !movableCompletion(record,moved,work.currentBatch))) return { reason: 'complete' };
   if (work.pending?.length || work.archivedPending?.length || work.archivedScans?.some(e => e.receipt === asn)) return { reason: 'evidence' };
 
   const movedIds = new Set(moved.map(e => e.id));
@@ -30,17 +33,18 @@ export function planReturnWorkSplit(work, asn, storeFor) {
     }
     // Parent retains its historical audit. The child's copy is history only,
     // not a second counted event; it preserves observed ASN/source details.
-    if (touches) childAudit.push(entry);
+    if (touches || entry.receipt === asn && events.length === 0) childAudit.push(entry);
   }
-  return { moved, kept, childAudit, target, remaining, remainingAsn };
+  return { moved, kept, childAudit, completed, target, remaining, remainingAsn };
 }
 
 export function applyReturnWorkSplit(work, asn, plan, batch, number) {
-  const { moved, kept, childAudit, target, remaining, remainingAsn } = plan;
+  const { moved, kept, childAudit, completed, target, remaining, remainingAsn } = plan;
   return {
     parent: {
       ...work,
       scans: kept,
+      confirmations: (work.confirmations ?? []).filter(record => record.receipt !== asn),
       receipt: remainingAsn,
       store: remaining.selection.name,
       storeSelection: remaining.selection,
@@ -62,7 +66,7 @@ export function applyReturnWorkSplit(work, asn, plan, batch, number) {
       assignment: '',
       receiptLocked: work.receipt === asn && !!work.receiptLocked,
       autoPaused: true,
-      confirmations: [],
+      confirmations: completed.map(record => ({...record,batch,originalBatch:record.originalBatch || record.batch})),
     },
   };
 }

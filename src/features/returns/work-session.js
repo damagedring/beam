@@ -83,7 +83,7 @@ function splitWork(batch, asn='', apply=false){
  if(sheets.length+1>=MAX_RETURN_WORK_SHEETS)return {reason:'capacity'};
  const plan=planReturnWorkSplit(work,asn,storeFor);
  if(plan.reason||!apply)return plan;
- if(active&&splitBusy(asn))return {reason:'evidence'};
+ if(splitBusy(batch,asn))return {reason:'evidence'};
  const moving=new Set(plan.moved.map(e=>e.id));
  const others=[...sheets,state].filter(w=>w.currentBatch!==batch);
  if(others.some(w=>['scans','pending','archivedScans','archivedPending'].some(k=>w[k]?.some(e=>moving.has(e.id))))||

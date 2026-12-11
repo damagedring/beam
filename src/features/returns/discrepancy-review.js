@@ -17,7 +17,7 @@ const reviewTransitions = Object.freeze({
 
 export function discrepancyReview(record, audit = []) {
   if (record?.outcome !== 'difference') return null;
-  const note = JSON.stringify([record.batch, record.at]);
+  const note = JSON.stringify([record.originalBatch || record.batch, record.at]);
   let stage = 'counted';
   for (const event of audit) {
     if (event.receipt !== record.receipt || event.note !== note || !event.action?.startsWith(actionPrefix)) continue;
