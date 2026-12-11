@@ -29,7 +29,10 @@ for(const workflow of ['Returns','Outbound']){
    await expect(ledger).toHaveCSS("color",theme==="light"?"rgb(23, 23, 23)":"rgb(245, 245, 245)");
    expect(toolBox.y).toBeLessThan(fieldBox.y);
    await closeScopeReceipt(page,workflow.toLowerCase());
-   expect(ledgerBox.y).toBeGreaterThanOrEqual(lastBox.y+lastBox.height-1);
+   if(returns){
+    expect(ledgerBox.x).toBeGreaterThanOrEqual(lastBox.x+lastBox.width);
+    expect(ledgerBox.y).toBeLessThan(lastBox.y+lastBox.height);
+   }else expect(ledgerBox.y).toBeGreaterThanOrEqual(lastBox.y+lastBox.height-1);
    if(returns){
     if(theme==='dark'){
      await expect(page.locator('#inspectionOrderSurface')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
@@ -74,7 +77,7 @@ for(const workflow of ['Returns','Outbound']){
  });
 }
 
-test('all five Cry Later scans remain above the bottom dock in the compact desktop console',async({beam:page})=>{
+test('the latest Cry Later row remains above the bottom dock in the compact desktop console',async({beam:page})=>{
  await page.setViewportSize({width:1440,height:760});
  await page.getByRole('button',{name:'Settings'}).click();
  await page.locator('#helpLauncher').click();
@@ -83,11 +86,13 @@ test('all five Cry Later scans remain above the bottom dock in the compact deskt
  await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
  await help.getByRole('button',{name:'닫기',exact:true}).click();
  await enterScan(page.locator('#beamQuery'),'0003-0055-7055');
- for(let i=0;i<6;i++)await enterScan(page.locator('#barcode'),'CLB01704');
+ for(let i=0;i<16;i++)await enterScan(page.locator('#barcode'),'CLB01704');
  const location=page.locator('#availabilityToggle');if(await location.getAttribute('aria-checked')!=='true')await location.click();
  await page.mouse.move(800,500);
  const row=page.locator('#scanActivity tbody tr').last(),dock=page.locator('#scanform');
- await expect(page.locator('#scanActivity tbody tr')).toHaveCount(5);
+ await expect(page.locator('#scanActivity tbody tr')).toHaveCount(15);
+ await expect(row.locator('[data-scan-ordinal]')).toHaveText('→16');
+ await expect.poll(()=>page.locator('#scanActivityViewport').evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop)).toBeLessThan(3);
  for(const theme of ['light','dark']){
   if(theme==='dark')await page.locator('#theme').click();
   await page.evaluate(()=>window.scrollTo(0,0));
@@ -244,18 +249,19 @@ test('expanding a long Results list does not shift the scan or recent panels',as
  const panel=page.locator('#results'),heading=panel.locator('summary');
  await expect(panel).toHaveAttribute('open','');
  const [scan,ledger,result]=await Promise.all([readout.boundingBox(),recent.boundingBox(),heading.boundingBox()]);
- const inset=await recent.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue('--inspection-u'))*4);
- expect(scan.x).toBeCloseTo(ledger.x+inset,0);
- expect(scan.x+scan.width).toBeLessThanOrEqual(ledger.x+ledger.width-inset+0.5);
+ expect(ledger.x).toBeGreaterThanOrEqual(scan.x+scan.width);
+ expect(ledger.x+ledger.width).toBeLessThanOrEqual(1440);
  expect(result.width).toBeGreaterThan(0);
  await expect(page.locator('#orderInfoPopover #results')).toBeVisible();
- expect(ledger.y-scan.y-scan.height).toBeGreaterThanOrEqual(0);
+ expect(ledger.y).toBeLessThan(scan.y+scan.height);
  await expect(recent).toBeInViewport();
  await heading.click();
  await expect(panel).not.toHaveAttribute('open','');
- expect((await recent.boundingBox()).y).toBeCloseTo(ledger.y,0);
+ await expect.poll(()=>recent.boundingBox()).toEqual(ledger);
+ await expect.poll(()=>readout.boundingBox()).toEqual(scan);
  await heading.click();
  await expect(panel).toHaveAttribute('open','');
- expect((await recent.boundingBox()).y).toBeCloseTo(ledger.y,0);
+ await expect.poll(()=>recent.boundingBox()).toEqual(ledger);
+ await expect.poll(()=>readout.boundingBox()).toEqual(scan);
  await expect(page.locator('#lastScannedProgress')).toContainText('1 / 2');
 });

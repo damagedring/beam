@@ -107,7 +107,11 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' keeps 
   if(!flatInventory){await expect(results).toBeHidden();await openScopeReceipt(page,workflow.toLowerCase());}
   await expect(results).toBeVisible();
   const [headBox,recentBox,resultsBox]=await Promise.all([consolePane.boundingBox(),glass.boundingBox(),results.boundingBox()]);
-  expect(recentBox.y).toBeGreaterThanOrEqual(headBox.y+headBox.height);
+  if(returns){
+   const readout=await stack.locator('#lastScanned').boundingBox();
+   expect(recentBox.x).toBeGreaterThanOrEqual(readout.x+readout.width);
+   expect(recentBox.y).toBeLessThan(readout.y+readout.height);
+  }else expect(recentBox.y).toBeGreaterThanOrEqual(headBox.y+headBox.height);
   if(flatInventory)expect(resultsBox.x).toBeGreaterThanOrEqual(recentBox.x+recentBox.width);
   else {await expect(results).toBeInViewport();await closeScopeReceipt(page,workflow.toLowerCase());}
   await expect(scan).toHaveCSS('background-image','none');

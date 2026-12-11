@@ -15,7 +15,7 @@ test('the functional icon family is local, complete and keeps control semantics'
  for(const role of directRoles)assert.ok(roles.has(role),role);
  for(const role of [...(js+activity+completion+panel).matchAll(/beamIcon\('([\w-]+)'\)/g)].map(m=>m[1]))assert.ok(roles.has(role),role);
  const button=(id)=>html.match(new RegExp('<button\\b[^>]*id="'+id+'"[^>]*>[\\s\\S]*?<\\/button>'))?.[0]??'';
- for(const id of ['workSidebarToggle','beamBack','theme','fileMenuButton','beamPrev','beamNext','receiptBarcode','receiptToggle','asnShare','cartonLabelTrigger','undo','activityMinimize','activityExpand','dataClose','addRaw']){
+ for(const id of ['workSidebarToggle','beamBack','theme','fileMenuButton','beamPrev','beamNext','receiptBarcode','receiptToggle','asnShare','cartonLabelTrigger','undo','activityExpand','dataClose','addRaw']){
   assert.match(button(id),/aria-label="[^"]+"/,id);
   assert.match(button(id),/<svg\b[^>]*aria-hidden="true"[^>]*focusable="false"/,id);
  }
@@ -28,7 +28,15 @@ test('the functional icon family is local, complete and keeps control semantics'
  assert.match(button('theme'),/beam-glyph-moon.*beam-glyph-sun/);
  assert.match(button('fileMenuButton'),/beam-glyph-header-settings/);
  assert.match(activity,/class="status-symbol.*beamIcon\('warning'\)/);
- assert.match(panel,/minimize\.setAttribute\('aria-expanded',String\(!minimized\)\)/);
+ assert.doesNotMatch(html,/id="activityMinimize"/);
+ for(const id of ['cartonHistoryPanel','physicalRecentPanel']){
+  assert.match(html,new RegExp('<details\\b[^>]*id="'+id+'"[^>]*open[^>]*>\\s*<summary\\b'),id);
+ }
+ assert.match(html,/<section id="scanActivitySection"[^>]+aria-labelledby="scanActivityTitle"/);
+ assert.match(button('activityExpand'),/aria-expanded="false" aria-controls="activityDialog" aria-haspopup="dialog"/);
+ assert.match(panel,/if\(scope==='all'\)expand\.setAttribute\('aria-expanded','true'\)/);
+ assert.match(panel,/openUtilityDialog\('activityDialog',launcher,'activityClose'\)/);
+ assert.match(panel,/historyDialog\.addEventListener\('close',\(\)=>expand\.setAttribute\('aria-expanded','false'\)\)/);
  assert.match(completion,/role="img" aria-label="'\+label[^\n]+beamIcon\('check'\)/);
 });
 

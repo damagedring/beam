@@ -54,7 +54,14 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   await expect(marker.locator('svg')).toHaveCSS('color',returns?ink:red);
   await expect(marker.locator('svg')).toHaveCSS('width','22px');
   await expect(marker.locator('svg')).toHaveCSS('height','22px');
-  expect(await excess.locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor))).toEqual(Array(3).fill(fill));
+  const rowPaint=async(row,expected)=>{
+   const colors=await row.locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor));
+   if(returns){
+    await expect(row).toHaveCSS('background-color',expected);
+    expect(colors).toEqual(Array(4).fill('rgba(0, 0, 0, 0)'));
+   }else expect(colors).toEqual(Array(3).fill(expected));
+  };
+  await rowPaint(excess,fill);
   const cell=excess.locator('td.sheet-status');
   await expect(cell).toHaveCSS('color',ink);
   const [box,icon]=await Promise.all([cell.boundingBox(),cell.locator('svg').boundingBox()]);
@@ -66,14 +73,16 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   expect(new Set(hovered).size).toBe(1);
   await expect(normal.first().locator('.status-symbol')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await excess.first().locator('td:visible').first().hover();
-  expect(await excess.first().locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor))).toEqual(Array(3).fill(fill));
+  await rowPaint(excess.first(),fill);
   const warning=ledger.locator('tr:has([data-cell-state=unknown])'),cells=warning.locator('td:visible');
   const paints=()=>cells.evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).backgroundColor));
   const idle=await paints();
   expect(new Set(idle).size).toBe(1);
-  if(returns)expect(idle[0]).toBe(theme==='light'?'rgb(254, 227, 234)':'rgb(48, 48, 48)');else expect(idle[0]).not.toBe(red);
+  const unknownFill=theme==='light'?'rgb(254, 227, 234)':'rgb(48, 48, 48)';
+  if(returns)await rowPaint(warning,unknownFill);else expect(idle[0]).not.toBe(red);
   await cells.first().hover();
   expect(await paints()).toEqual(idle);
+  if(returns)await rowPaint(warning,unknownFill);
   await expect(warning.locator('.status-symbol')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   if(!returns)await expect(warning.locator('.status-symbol')).toHaveCSS('font-size','20px');
   if(returns){

@@ -8,10 +8,15 @@ test('all Returns recent input columns share one row divider',async({beam:page})
  const table=page.locator('#scanActivity .compact-activity');
  for(const theme of ['light','dark']){
   if(theme==='dark')await page.locator('#theme').click();
-  const lines=await table.locator('tr').evaluateAll(rows=>rows.filter(r=>r.cells.length>1).map(r=>Array.from(r.cells,c=>{
-   const css=getComputedStyle(c);
-   return [css.borderBottomWidth,css.borderBottomStyle,css.borderBottomColor];
+  const styles=await table.locator('tbody tr.sheet-row').evaluateAll(rows=>rows.map(row=>({
+   separator:getComputedStyle(row).boxShadow,
+   cells:Array.from(row.cells,cell=>{const css=getComputedStyle(cell);return [css.borderBottomWidth,css.borderBottomStyle];}),
   })));
-  for(const cells of lines)expect(cells.at(-1)).toEqual(cells.at(-2));
+  expect(styles).toHaveLength(4);
+  expect(new Set(styles.map(row=>row.separator)).size).toBe(1);
+  for(const {separator,cells} of styles){
+   expect(separator).toMatch(/0px -1px 0px 0px inset/);
+   expect(cells).toEqual(Array(4).fill(['0px','none']));
+  }
  }
 });
