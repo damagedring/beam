@@ -41,10 +41,7 @@ test('Returns scan rail aligns with recent rows, reviews by event on phone and d
   const line=await current.evaluate(b=>{const row=document.getElementById(b.getAttribute('aria-controls')).getBoundingClientRect(),n=b.getBoundingClientRect();return {delta:Math.abs(row.top+row.height/2-n.top-n.height/2),lane:n.right<=row.left};});
   expect(line.lane).toBe(true);
   expect(line.delta).toBeLessThan(2);
-  const placement=await reset.evaluate(b=>{const box=b.getBoundingClientRect(),dock=document.querySelector('#scanform').getBoundingClientRect();return{left:box.left,right:box.right,bottom:box.bottom,dockLeft:dock.left,dockTop:dock.top};});
-  expect(placement.left).toBeGreaterThanOrEqual(0);
-  if(width>900)expect(placement.right).toBeLessThan(placement.dockLeft);
-  else expect(placement.bottom).toBeLessThanOrEqual(placement.dockTop);
+  await expect(reset).toBeHidden();
   await page.screenshot({path:info.outputPath('returns-'+width+'.png')});
  }
  await numbers.nth(2).click();

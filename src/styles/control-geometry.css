@@ -117,7 +117,6 @@
  }
 
  body #message.notice-error{background:var(--excess-bg);color:var(--excess-ink);border-left-color:var(--coral-edge)}
- #reset.danger{color:var(--coral-ink)}
 
  .quest-item[data-phase="progress"] :is(.quest-symbol,.quest-count small),:root #lastScannedProgress[data-phase="progress"]{color:var(--warning-ink)}
  .quest-item[data-phase="progress"] .quest-meter>span{background:var(--lemon-edge)}

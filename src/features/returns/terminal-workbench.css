@@ -42,7 +42,6 @@
  #beamTerminal .inspection-workbench :is(.sheet-product,#rows td:nth-child(3)){font-family:var(--font-ui);overflow-wrap:anywhere}
  #beamTerminal .inspection-workbench :is(#scanActivityTitle,.tablebar,.empty,.data-pager){color:var(--term-dim)}
  #beamTerminal .output-tools{margin:0;padding:5px 9px;min-height:30px;background:var(--term-head);border:0;border-radius:0}
- #beamTerminal .output-tools #reset{border-radius:0!important;min-height:28px;font:630 11px/1.2 var(--font-terminal)}
  @media(max-width:1060px){
   html[data-theme] #sheetWorkspace #beamTerminal .inspection-workbench{grid-template-columns:1fr}
  }
@@ -58,8 +57,7 @@
 }
 @media screen{
  html[data-theme] body #sheetWorkspace #beamTerminal #scanform :is(#scanbutton,#undo),
- html[data-theme] body #sheetWorkspace #beamTerminal .inspection-workbench :is(#activityMinimize,#activityExpand,#filter),
- html[data-theme] body #sheetWorkspace #beamTerminal .output-tools #reset{
+ html[data-theme] body #sheetWorkspace #beamTerminal .inspection-workbench :is(#activityMinimize,#activityExpand,#filter){
   border-radius:var(--ledger-control-radius,0)!important;box-shadow:none;
  }
  html[data-theme] body #sheetWorkspace #beamTerminal #scanform :is(#scanbutton,#undo){min-height:44px;height:44px}
@@ -70,7 +68,7 @@
 }
 @layer beam-control-geometry{
  @media screen{
-  #beamTerminal :is(#activityMinimize,#activityExpand,#reset,.count-exceptions button){border-radius:var(--ledger-control-radius,5px)!important}
+  #beamTerminal :is(#activityMinimize,#activityExpand,.count-exceptions button){border-radius:var(--ledger-control-radius,5px)!important}
   #beamTerminal #scanform :is(#scanbutton,#undo){border-radius:var(--beam-radius-pill)!important}
   #beamTerminal #undo{--beam-icon-size:44px}
  }
@@ -80,7 +78,6 @@
   background:none!important;color:var(--term-dim)!important;opacity:1
  }
  #beamTerminal #results .tablebar,#beamTerminal #recentActivityBar{height:auto;min-height:38px;padding-block:4px}
- #beamTerminal .output-tools #reset:not(:disabled){color:var(--term-ink);background:var(--term-side);border:1px solid var(--term-edge)}
 }
 @media screen and (forced-colors:none){
 }
@@ -144,8 +141,7 @@
  }
 
  html[data-theme] body #sheetWorkspace #beamTerminal #scanform :is(#scanbutton,#undo),
- html[data-theme] body #sheetWorkspace #beamTerminal .inspection-workbench :is(#activityMinimize,#activityExpand,#filter),
- html[data-theme] body #sheetWorkspace #beamTerminal .output-tools #reset{
+ html[data-theme] body #sheetWorkspace #beamTerminal .inspection-workbench :is(#activityMinimize,#activityExpand,#filter){
   border:0!important;background:var(--ledger-control-fill,transparent)!important;color:var(--term-ink)!important;
   box-shadow:none!important;
  }

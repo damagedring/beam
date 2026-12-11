@@ -105,7 +105,7 @@
   .inspection-results-workspace>.inspection-glass-head{grid-area:1/1}
   .inspection-results-workspace .inspection-ledger-deck>.inspection-glass-ledger:not(.inspection-results-card,[data-recent-drawer-open]){grid-area:2/1;min-inline-size:0}
   .inspection-results-workspace .inspection-ledger-deck>.inspection-results-card{grid-area:1/2/5/3;align-self:start;min-inline-size:0}
-  .inspection-results-workspace>:is(.inspection-reset-actions,#physicalImport){grid-area:3/1}
+  .inspection-results-workspace>#physicalImport{grid-area:3/1}
  }
  @media(min-width:1061px) and (max-width:1200px){
   html[data-theme] #beamTerminal.inspection-results-workspace{--inspection-results-columns:minmax(0,1fr)}
@@ -252,7 +252,6 @@
  .inspection-results-card tr[data-store-unregistered] .results-delta{color:var(--return-variance-ink);background:var(--return-variance-bg)}
  .store-unregistered-mark{color:var(--return-variance-ink);font-size:18px}
  .inspection-results-actions #confirmInspection::before,.inspection-results-actions #confirmInspection::after{display:none}
- html[data-theme] #beamTerminal .inspection-reset-actions #reset{margin-inline-start:0}
  @media(max-width:760px){
   html[data-theme] #beamTerminal .inspection-results-card #results>.inspection-results-scroll,
   html[data-theme] #cartonInspection .inspection-results-card .inspection-results-scroll{margin-inline:9px}
@@ -500,6 +499,24 @@
  .scope-receipt-popover .inspection-results-actions,
  .scope-receipt-popover :is(.data-pager,.carton-pages){flex:none}
  .scope-receipt-popover .inspection-results-actions button{font-size:var(--inspection-decision-size)}
+ #orderInfoPopover .inspection-results-actions:has(.inspection-results-reset){
+  justify-content:space-between;flex-wrap:wrap;
+ }
+ #orderInfoPopover .inspection-results-actions #currentAsnActions{
+  justify-content:flex-start;margin:0;max-inline-size:100%;
+ }
+ #orderInfoPopover .inspection-results-reset{
+  flex:none;margin:0;margin-inline-start:auto;padding-inline:var(--beam-pill-inset);
+  font:650 var(--inspection-decision-size)/1.2 var(--font-ui);
+  --reset-ink:var(--inspection-notice-danger-fill);--button-ink:var(--reset-ink);
+  --glass-ink:var(--reset-ink);--frost-ink:var(--reset-ink);--control-frost:transparent;
+  --satin-state:transparent;--satin-polish:transparent;--satin-control-shadow:none;color:var(--reset-ink);
+ }
+ html[data-theme=dark] #orderInfoPopover .inspection-results-reset{--reset-ink:var(--coral-ink)}
+ @media(forced-colors:active){
+  html[data-theme] #orderInfoPopover .inspection-results-reset{--reset-ink:ButtonText}
+ }
+ #orderInfoPopover .inspection-results-reset:disabled{opacity:.48}
 }
 
 @media screen and (max-width:760px){

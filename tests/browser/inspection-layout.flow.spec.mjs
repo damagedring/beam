@@ -48,11 +48,14 @@ for(const workflow of ['Returns','Outbound']){
     await expect(page.locator('#overviewTrackingLabel')).toHaveText('Tracking no.');
     await expect(page.locator('#overviewTracking')).toBeVisible();
     await expect(page.locator('#orderCoverageTitle')).toHaveClass('beam-sr');
+    await expect(page.locator('#reset')).toBeHidden();
+    await openScopeReceipt(page);
     await expect(page.locator('#reset')).toBeEnabled();
     const resetColor=await page.locator('#reset').evaluate(node=>{
      const ctx=document.createElement('canvas').getContext('2d');ctx.fillStyle=getComputedStyle(node).color;ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data);
     });
     expect(resetColor[0]).toBeGreaterThan(resetColor[1]+30);
+    await closeScopeReceipt(page);
    }
    if(desktop)expect(fieldBox).toEqual(desktop);else desktop=fieldBox;
    if(process.env.BEAM_LAYOUT_CAPTURE)await page.screenshot({path:process.env.BEAM_LAYOUT_CAPTURE+'-'+workflow+'-'+theme+'.png',fullPage:true});
@@ -105,11 +108,11 @@ test('all five Cry Later scans remain above the bottom dock in the compact deskt
    expect(radius).toBeGreaterThanOrEqual(22);
   }
  }
- await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
- const reset=page.locator('#reset');await expect(reset).toBeInViewport();
- const [resetBox,dockBox,depth]=await Promise.all([reset,dock,page.locator('#beamBack span[lang=en]')].map(el=>el.boundingBox()));
- expect(resetBox.x).toBeCloseTo(depth.x,0);
- expect(resetBox.x+resetBox.width).toBeLessThanOrEqual(dockBox.x);
+ await expect(page.locator('#reset')).toBeHidden();
+ await openScopeReceipt(page);
+ const reset=page.locator('#orderInfoPopover .inspection-results-actions #reset');
+ await expect(reset).toBeInViewport();
+ expect((await reset.boundingBox()).height).toBeGreaterThanOrEqual(44);
 });
 
 test('Outbound recent status cells clear the fixed dock after ordinary scrolling in either theme',async({beam:page})=>{

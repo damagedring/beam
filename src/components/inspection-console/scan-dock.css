@@ -116,27 +116,3 @@
   --satin-state:var(--inspection-dock-surface);--control-frost:var(--inspection-dock-surface);--frost-ink:var(--inspection-dock-ink);
  }
 }
-
-/* Reset remains separate from the scan controls and never moves into their tab order. */
-@media screen{
- html[data-theme] body #sheetWorkspace #beamTerminal>.inspection-reset-actions{
-  --return-reset-anchor:24px;
-  position:fixed;z-index:var(--beam-stack-scan-dock);margin:0;padding:0;
-  inset:auto auto calc(12px + env(safe-area-inset-bottom)) var(--return-reset-anchor,24px);
-  inline-size:max-content;min-block-size:0;background:none;border:0;box-shadow:none;
- }
- html[data-theme] body #sheetWorkspace #beamTerminal .inspection-reset-actions #reset{
-  min-block-size:44px;padding-inline:0;font:650 13px/1.2 var(--font-ui);
-  color:var(--scan-reset-ink,var(--inspection-notice-danger))!important;background:none!important;
- }
- html[data-theme] body #sheetWorkspace #beamTerminal .inspection-reset-actions #reset:disabled{opacity:.48}
- @media(max-width:900px){
-  html[data-theme] body #sheetWorkspace #beamTerminal>.inspection-reset-actions{
-   inset-inline:0;inline-size:auto;
-   padding-inline-start:max(var(--return-reset-anchor),env(safe-area-inset-left));
-   background:var(--surface-canvas);
-   inset-block-end:calc(11px + var(--scan-dock-height,56px) + env(safe-area-inset-bottom) + var(--scan-keyboard-inset,0px));
-  }
-  #beamTerminal:has(>.inspection-reset-actions){padding-block-end:calc(var(--scan-dock-reserve) + 44px)}
- }
-}

@@ -1,12 +1,13 @@
 import {expect} from '@playwright/test';
-import { clickReceiptAction, test, returnsInspection } from './beam-fixture.mjs';
+import { clickReceiptAction, closeScopeReceipt, test, returnsInspection } from './beam-fixture.mjs';
 test('open ASN focus survives reset cancellation and draft restoration on a short desktop',async({beam:page})=>{
  await page.setViewportSize({width:1024,height:640});
  await returnsInspection(page,{singleOrder:true});
  const field=page.locator('#barcode');
  const scan=async () => { await field.click({timeout:2000}); await expect(field).toBeFocused(); await page.keyboard.type('0012345678901'); await expect(field).toHaveValue('0012345678901'); await page.keyboard.press('Enter'); await expect(field).toHaveValue(''); };
  await scan();
- await page.locator('#reset').click(); await page.keyboard.press('Escape');
+ await clickReceiptAction(page,'#reset'); await page.keyboard.press('Escape');
+ await closeScopeReceipt(page);
  await scan();
  await expect(page.locator('#lastScannedProgress')).toContainText('2 / 3');
  await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');

@@ -140,8 +140,7 @@ test('ledger controls collapse, expand, and preserve the inspected totals', asyn
  await expect(page.locator('#activityDialog')).toBeVisible();
  await page.keyboard.press('Escape');
  await expect(page.locator('#activityExpand')).toBeFocused();
- const reset=page.locator('#reset'),depth=page.locator('#beamBack span[lang=en]');
- expect((await reset.boundingBox()).x).toBeCloseTo((await depth.boundingBox()).x,0);
+ await expect(page.locator('#reset')).toBeHidden();
  await expect(page.locator('#returnResultsUnits')).toHaveText('1 / 5 EA');
 });
 
@@ -159,7 +158,7 @@ test('outbound comparison folds independently of recent history', async ({beam:p
 for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
  test.describe('Results at '+viewport.width,()=>{
   test.use({viewport,isMobile:viewport.width<700,hasTouch:viewport.width<700});
-  test('keeps completion and share above the dock while the long comparison scrolls',async({beam:page},info)=>{
+  test('keeps completion, share and reset in the Results footer while the long comparison scrolls',async({beam:page},info)=>{
    const raw=Array.from({length:30},(_,i)=>({receipt:'TEST-1',external:'REF-1',seller:'Fictional store',returnTracking:'1111-2222-3333',
     barcode:'001234567'+String(i).padStart(4,'0'),sku:'ITEM-'+i,name:'Field jacket '+String(i).padStart(2,'0'),brand:'Sample Label',qty:3}));
    await page.locator('#backup').setInputFiles({name:'results.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[],receipt:'TEST-1'}))});
@@ -199,11 +198,16 @@ for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
    await expect(page.locator('#beamTerminal .inspection-results-card .inspection-results-actions')).toHaveCSS('border-bottom-left-radius','0px');
    await expect(finish).toBeInViewport();
    await expect(share).toBeInViewport();
+   const reset=card.locator('.inspection-results-actions #reset');
+   await expect(reset).toBeInViewport();
+   const resetBefore=await reset.boundingBox();
+   expect(resetBefore.height).toBeGreaterThanOrEqual(44);
    const before=await finish.boundingBox();
    expect(before.y+before.height).toBeLessThan(page.viewportSize().height);
    await expect.poll(()=>list.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeGreaterThan(150);
    await list.evaluate(el=>{el.scrollTop=el.scrollHeight});
    expect(await finish.boundingBox()).toEqual(before);
+   expect(await reset.boundingBox()).toEqual(resetBefore);
    await share.click();
    await expect(page.locator('#asnShareDialog')).toBeVisible();
    await page.keyboard.press('Escape');

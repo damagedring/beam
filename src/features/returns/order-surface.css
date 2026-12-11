@@ -6,13 +6,6 @@
   margin-inline:clamp(8px,1.8vw,24px);color:var(--beam-type);
   background:none!important;border-color:transparent;border-radius:0;box-shadow:none;
  }
- /* The cards, not the sheet wrapper or the reset strip, own the visible surfaces. */
- @media (forced-colors:none){
-  html[data-theme=dark] #sheetWorkspace #inspectionOrderSurface,
-  html[data-theme=dark] #sheetWorkspace #beamTerminal>.inspection-reset-actions{
-   background:none;
-  }
- }
  html[data-theme] #sheetWorkspace #inspectionOrderSurface #orderWorkspace{
   position:relative;z-index:2;padding:8px var(--order-inset) 0;border:0;background:none;
  }

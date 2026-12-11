@@ -5,17 +5,6 @@ import { bindScanSequence, renderScanSequence, scanSequenceSize } from '../../co
 export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,beamIcon,units,
  scanActivityRows,sheetEvents,latestSheetEvent,undoSheetEvent,receiptDisplay,comparison,openUtilityDialog,onSequencePreview}) {
  const pageSize=200;
- const resetRail=element('reset').parentElement;
- const workNav=element('beamWorkNav');
- const depth=element('beamBack').querySelector('span[lang=en]');
- const anchorReset=()=>{
-  if(depth.getClientRects().length)resetRail.style.setProperty('--return-reset-anchor',depth.getBoundingClientRect().left+'px');
- };
- const resize=new workNav.ownerDocument.defaultView.ResizeObserver(anchorReset);
- resize.observe(workNav);
- resize.observe(depth);
- workNav.ownerDocument.defaultView.addEventListener('resize',anchorReset);
-
  const historyScope=element('historyScope');
  const historyDialog=element('activityDialog');
  const expand=element('activityExpand');

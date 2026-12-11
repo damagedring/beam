@@ -17,7 +17,7 @@ for (const width of [390, 1440]) test('ASN shell collapses the inactive strip at
   await enterScan(scanner, '0012345678901');
   await expect(page.locator('#scanActivity tbody tr')).toHaveCount(1);
   await expect(page.locator('#lastScanned')).toBeVisible();
-  await expect(page.locator('#reset')).toBeEnabled();
+  await expect(page.locator('#reset')).toBeHidden();
   await page.locator('#undo').click();
   await expect(page.locator('#scanActivity tbody tr.sheet-row')).toHaveCount(0);
 });

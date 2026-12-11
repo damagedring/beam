@@ -29,7 +29,7 @@ test('Returns reset stays in fullscreen and scanner Enter and Space cannot confi
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
 
   const dialog = dialogOf(page);
-  await page.locator('#reset').click();
+  await clickReceiptAction(page,'#reset');
   await expect(cancel(dialog)).toBeFocused();
   await wedge(page, '0012345678901');
   await expect(cancel(dialog)).toBeFocused();
@@ -46,12 +46,14 @@ test('Returns reset stays in fullscreen and scanner Enter and Space cannot confi
   await cancel(dialog).click();
   await expect(dialog).toBeHidden();
   await expect(progress).toHaveText(/1\s*\/\s*3/);
-  await page.locator('#reset').click();
+  await expect(page.locator('#reset')).toBeFocused();
+  await clickReceiptAction(page,'#reset');
   await page.keyboard.press('Tab');
   await expect(accept(dialog)).toHaveAttribute('aria-keyshortcuts', 'Control+Enter');
   await page.keyboard.press('Control+Enter');
   await expect(dialog).toBeHidden();
   await expect(progress).not.toHaveText(/1\s*\/\s*3/);
+  await expect(page.locator('#orderInfoPopover')).toBeHidden();
   await expect(barcode).toBeFocused();
 });
 
