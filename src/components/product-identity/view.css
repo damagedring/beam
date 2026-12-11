@@ -54,3 +54,17 @@
  .product-copy-code:focus-visible{outline:2px solid currentColor;outline-offset:2px}
  .product-copy-code:hover{text-decoration:underline;text-underline-offset:2px}
 }
+
+@media screen{
+ .product-copy-code[data-copy-product-code=barcode]{position:relative}
+ .product-copy-code[data-copy-confirmed]>.product-copy-value{opacity:0}
+ .product-copy-code[data-copy-confirmed]::after{
+  content:"";position:absolute;inset:0;margin:auto;box-sizing:border-box;
+  inline-size:9px;block-size:5px;border:solid currentColor;border-width:0 0 1.5px 1.5px;
+  transform:translateY(-1px) rotate(-45deg);pointer-events:none;
+ }
+}
+@media screen and (prefers-reduced-motion:no-preference){
+ .product-copy-code[data-copy-confirmed]::after{animation:product-copy-confirm 700ms ease-out both}
+ @keyframes product-copy-confirm{0%,100%{opacity:0} 12%,78%{opacity:1}}
+}

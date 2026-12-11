@@ -253,7 +253,7 @@ Last Scanned. The toolbar clears the drawer without hiding Location, theme or
 Settings. Closing or leaving inspection restores the original layout. Opening
 the drawer does not change counts, undo, correction or the separate full history.
 
-**Product identifier copy.** The existing product SKU and barcode badges copy the displayed identifier, without a label and without stripping leading zeroes. Pointer activation preserves an active scan input; copying does not modify the inspection. Feedback distinguishes success from unavailable clipboard access. [Browser coverage](../tests/browser/product-code-copy.flow.spec.mjs).
+**Product identifier copy.** The existing product SKU and barcode badges copy the displayed identifier, without a label and without stripping leading zeroes. Pointer activation preserves an active scan input; copying does not modify the inspection. Successful barcode copies briefly show a check in the clicked badge, keep the badge footprint, and announce the copy without a top notice. SKU successes and clipboard failures retain their notices. [Browser coverage](../tests/browser/product-code-copy.flow.spec.mjs).
 
 **Inventory folder carton shortcuts.** Hover or focus the current Location folder, or tap it on a touch screen, to show carton-label capsules from that Location only. A capsule opens the existing exact carton inspection; the folder's separate Open folder action, whole-Location counting and Settings reference import remain available.
 
