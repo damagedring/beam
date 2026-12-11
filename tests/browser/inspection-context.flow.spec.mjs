@@ -82,7 +82,7 @@ test('desktop carton capsule previews box-only totals, independently of the orde
  await loadCartons(page,'Outbound');await chooseOutboundCarton(page,'OUT-1','BOX-1');
  const capsule=page.locator('#cartonScopeCapsule'),pane=page.locator('#outboundScopePopover');
  const orderContext=page.locator('#beamContextToggle'),bridge=page.locator('.beam-context-join');
- await expect(bridge.locator('use')).toHaveAttribute('href','#beam-nav-context-bridge');
+ await expect(bridge.locator('use')).toHaveAttribute('href','#beam-nav-bridge');
  const [back,context,join]=await Promise.all([page.locator('#cartonBack').boundingBox(),orderContext.boundingBox(),bridge.boundingBox()]);
  expect(join.x+join.width/2).toBeCloseTo((back.x+back.width+context.x)/2,0);
  expect(join.y).toBeCloseTo(context.y,0);
