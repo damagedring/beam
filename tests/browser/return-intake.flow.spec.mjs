@@ -3,7 +3,7 @@ import { enterScan, test } from './beam-fixture.mjs';
 import { zip } from '../fixtures/scan-workload.mjs';
 
 
-function workbook(units = '2', collisions = false, identity) {
+function workbook(units = '2', collisions = false, identity, evidence) {
   const roles = [
     { kind: 'raw', name: 'Returns',
       headers: { receipt: 'ASN', returnTracking: 'Waybill', returnChannel: 'Channel', sku: 'SKU', barcode: 'Barcode', name: 'Product', qty: 'Quantity', intakeItemType: 'Type', customerName: 'Customer Name', customerPhone: 'Customer Phone', customerAddress: 'Shipping Address' },
@@ -22,6 +22,14 @@ function workbook(units = '2', collisions = false, identity) {
       rows: [['PRODUCT-A', '0000001', 'Field jacket', 'PRODUCT'], ['BOX-A', 'PKG002', 'Mailer', 'PRODUCT'], ['PRODUCT-B', '0000003', 'Field cap', '상품']],
     },
   ];
+  if (evidence) {
+    const names = evidence === 'new' ? ['New jacket name', 'New cap name'] : ['Original jacket', 'Original cap'];
+    roles[0].rows = ['001234', '001235'].flatMap((waybill, index) => [
+      ['ORDER-'+index,waybill,'B2C','PRODUCT-A','0000001',names[0],'2','PRODUCT'],
+      ['ORDER-'+index,waybill,'B2C','PRODUCT-B','0000003',names[1],'1','PRODUCT'],
+      ['ORDER-'+index,waybill,'B2C','BOX-A','PKG002','Mailer','1','PACKAGING'],
+    ]);
+  }
   if (identity) {
     for (const row of roles[0].rows.slice(0, 2)) {
       row[0] = identity.asn;
@@ -478,4 +486,52 @@ test('mobile intake filters saved records by local day, shows receipt identity a
   await attachReference(page, null, workbook('3')[1]);
   await openIntake(page);
   await expect(log.locator('details > summary')).toContainText('2 / 2 EA');
+});
+
+test('tied-time B2C receipts keep A-B-A versus A-A-B and original names without RAW', async ({beam:page},info) => {
+  await attachReference(page,...workbook('2',false,null,'original'));
+  await openIntake(page);
+  const field=page.locator('#returnIntakeScan'), target=page.locator('#returnIntakeTarget');
+  const firstCode='0000001', secondCode='0000003';
+  await enterScan(field,'001234');
+  await expect(target).toHaveText('상품 바코드 스캔');
+  await enterScan(field,'PRODUCT-A');
+  await expect(page.locator('#returnIntakeProgress')).toContainText('1 / 3 EA');
+  await page.reload();
+  await attachReference(page,null,workbook('2',false,null,'new')[1]);
+  await openIntake(page);
+  await enterScan(field,'001234');
+  await expect(page.locator('#returnIntakeProgress')).toContainText('1 / 3 EA');
+  await enterScan(field,'PKG002');
+  await expect(page.locator('#returnIntakeNotice')).toContainText('포장재는 건너뛰었어요');
+  await enterScan(field,secondCode);
+  await expect(page.locator('#returnIntakeProgress')).toContainText('2 / 3 EA');
+  await enterScan(field,firstCode);
+  await expect(target).toHaveText('반송장번호 스캔');
+  await enterScan(field,'001235');
+  await expect(target).toHaveText('상품 바코드 스캔');
+  for(const [index,code] of [firstCode,firstCode,secondCode].entries()){
+    await enterScan(field,code);
+    if(index<2)await expect(page.locator('#returnIntakeProgress')).toContainText(index+1+' / 3 EA');
+  }
+  await expect(target).toHaveText('반송장번호 스캔');
+  await page.reload();
+  await page.locator('#beamHomeReturns').click();
+  await openIntake(page);
+  const history=page.locator('#returnIntakeLog');
+  await expect(history.locator('details')).toHaveCount(2);
+  for(const [waybill,names] of [
+    ['001234', [/Original jacket/,/Original cap/,/Original jacket/]],
+    ['001235', [/New cap name/,/New jacket name/,/New jacket name/]],
+  ]){
+    const receipt=history.locator('details').filter({hasText:waybill});
+    await receipt.locator('summary').click();
+    await expect(receipt.locator('ol > li')).toHaveText(names);
+    await expect(receipt.locator('ol[reversed]')).toBeVisible();
+    await expect(receipt.locator('li time')).toHaveCount(3);
+    for(const time of await receipt.locator('li time').all())await expect(time).toHaveAttribute('datetime','2026-04-20T02:30:00.000Z');
+  }
+  await expect(history).not.toContainText('PKG002');
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:info.outputPath('intake-original-sequence-phone.png'),animations:'disabled'});
 });

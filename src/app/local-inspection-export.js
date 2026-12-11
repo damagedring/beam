@@ -68,7 +68,7 @@ export function createLocalInspectionExport({workspaceId,getState,validateEnvelo
   const prefix=JSON.stringify(['outbound-draft',workspaceId]).slice(0,-1)+',';
   const saved=await recordsFrom(outbound,(row,key)=>decodeOutboundDraft(row,workspaceId,key),keyRange(prefix));
   const {completed,retired}=await completions.outboundDraftDisposition(workspaceId,saved);
-  return saved.filter(row=>!completed.has(row.revision)&&!retired.has(row.revision));
+  return saved.filter(row=>row.events.length&&!completed.has(row.revision)&&!retired.has(row.revision));
  }
  async function readIntake(){
   const cutoff=now()-intakeRetentionMs;

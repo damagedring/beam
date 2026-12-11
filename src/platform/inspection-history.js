@@ -1,6 +1,7 @@
 import { createIndexedRecoveryStore } from './indexed-recovery.js';
 import { completionDatabase } from './completion-deliveries.js';
-import { completionRetentionMs, decodeInspectionCompletion, isCompletionSummary } from './inspection-completion-record.js';
+import { completionRetentionMs, decodeInspectionCompletion, isCompletionSummary, validCaseQuantity } from './inspection-completion-record.js';
+import { actionsPerPage, decodeInspectionActionPage, inspectionActionPageKey, isInspectionEvidence } from './inspection-action-history.js';
 
 const kinds=['outbound','inventory'];
 const text=(value,max)=>typeof value==='string'?value.slice(0,max):'';
@@ -22,8 +23,42 @@ export function captureInspectionHistory({group,rows}) {
   return {version:1,external:text(group?.external,200),items};
 }
 
+// Unlike the legacy projection, current Outbound evidence must identify
+// clipped scope or product fields instead of silently changing a code.
+export function captureOutboundInspection({group,box,rows}) {
+  const overflow = (value, max) => typeof value === 'string' && value.length > max;
+  if ([group?.external,group?.id,box].some(value => overflow(value,200))) return {snapshotStatus:'clipped'};
+  if (!Array.isArray(rows) || rows.length > maxRows) return {snapshotStatus:'omitted'};
+  const planned = group?.boxes?.get(box);
+  for (const row of rows) {
+    const item = planned?.get(row?.key);
+    if (overflow(row?.sku,200) || overflow(row?.barcode,200) || overflow(row?.name,1000) ||
+        overflow(item?.caseInput?.code ?? item?.verification?.caseBarcode,200)) return {snapshotStatus:'clipped'};
+  }
+  const snapshot = captureInspectionHistory({group,rows});
+  if (!snapshot) return {snapshotStatus:'omitted'};
+  let rulesBudget = 500_000;
+  const rules = rows.map(row => {
+    const item = planned?.get(row.key);
+    const pack = item?.catalogPack ?? null;
+    const units = item?.verification?.unit === 'case' ? item.verification.unitsPerCase : null;
+    const code = item?.caseInput?.code ?? item?.verification?.caseBarcode ?? '';
+    const hint = item?.caseInput?.hint ?? null;
+    rulesBudget -= 32 + code.length;
+    return item ? [code, hint, units, pack] : null;
+  });
+  if (rulesBudget < 0 || rules.some(value => !validRule(value))) return {snapshotStatus:'omitted'};
+  return {archive:{...snapshot,version:2,rules}};
+}
+
+function validRule(rule) {
+  return rule === null || Array.isArray(rule) && rule.length === 4 &&
+    typeof rule[0] === 'string' && rule[0].length <= 200 &&
+    rule.slice(1).every(value => value === null || validCaseQuantity(value));
+}
+
 function readSnapshot(value){
-  if(value?.version!==1||typeof value.external!=='string'||value.external.length>200||
+  if(![1,2].includes(value?.version)||typeof value.external!=='string'||value.external.length>200||
     !Array.isArray(value.items)||!value.items.length||value.items.length>maxRows)return null;
   let budget=1_500_000;
   for(const row of value.items){
@@ -31,6 +66,15 @@ function readSnapshot(value){
       !amount(row[3])||!amount(row[4])||!['','conflict','unknown'].includes(row[5]))return null;
     budget-=row[0].length+row[1].length+row[2].length+32;
     if(budget<0)return null;
+  }
+  if (value.version === 2) {
+    if (!Array.isArray(value.rules) || value.rules.length !== value.items.length) return null;
+    let rulesBudget = 500_000;
+    for (const rule of value.rules) {
+      if (!validRule(rule)) return null;
+      rulesBudget -= 32 + (rule?.[0].length ?? 0);
+      if (rulesBudget < 0) return null;
+    }
   }
   return value;
 }
@@ -50,6 +94,53 @@ export function createInspectionHistory(workspaceId,{
   now=Date.now, range=(start,end)=>IDBKeyRange.bound(start,end),
 }={}) {
   const current=entry=>Date.parse(entry?.completedAt)>now()-completionRetentionMs;
+  const bodyKey = scope => JSON.stringify(['inspection-record',...scope.slice(1)]);
+  async function readResult(entry) {
+    const scope=scopeOf(entry?.key,workspaceId);
+    if(!scope)return {status:'missing'};
+    const key=bodyKey(scope);
+    try {
+      const raw=await store.read(key);
+      if(!raw||raw.key!==key)return {status:'missing'};
+      if(Number.isFinite(Date.parse(raw.completedAt))&&!current(raw))return {status:'expired'};
+      if(raw.revision!==entry.revision)return {status:'changed'};
+      const decoded=decodeInspectionCompletion(raw,scope[2]);
+      if(decoded.status!=='ready')return {status:'unsupported'};
+      const snapshot=readSnapshot(raw.archive);
+      const snapshotStatus=snapshot
+        ? snapshot.version===1&&snapshot.items.some(row=>row[0].length===200||row[1].length===200||row[2].length===1000)
+          ? 'legacy-limits' : 'ready'
+        : raw.snapshotStatus || (raw.archive ? 'invalid' : 'legacy');
+      return {status:'ready',record:{outcome:decoded.completion.outcome,completedAt:decoded.completion.completedAt,
+        snapshot,snapshotStatus,events:decoded.completion.events,evidence:raw.evidence}};
+    } catch { return {status:'unavailable'}; }
+  }
+  function readActions(entry,evidence,page) {
+    const scope = scopeOf(entry?.key,workspaceId);
+    if (!scope || scope[2] !== 'outbound' || !isInspectionEvidence(evidence) ||
+        !Number.isSafeInteger(page) || page < 0 || page >= Math.ceil(evidence.count / actionsPerPage)) {
+      return Promise.resolve({status:'unsupported'});
+    }
+    return store.transact('readonly',(records,finish)=>{
+      const selected = records.get(entry.key);
+      selected.onsuccess = () => {
+        const summary = selected.result;
+        if (!isCompletionSummary(summary)) { finish({status:'missing'}); return; }
+        if (summary.key !== entry.key || summary.revision !== entry.revision) { finish({status:'changed'}); return; }
+        if (!current(summary)) { finish({status:'expired'}); return; }
+        if (!isInspectionEvidence(summary.evidence) ||
+            ['version','workId','count','bytes','lastId','partial','capped'].some(field => summary.evidence[field] !== evidence[field])) {
+          finish({status:'unsupported'}); return;
+        }
+        const key = inspectionActionPageKey(bodyKey(scope),entry.revision,page);
+        const request = records.get(key);
+        request.onsuccess = () => {
+          const actions = decodeInspectionActionPage(request.result,key,entry.revision,evidence,page);
+          finish(actions ? {status:'ready',actions} : {status:'missing-page'});
+        };
+      };
+    }).catch(()=>({status:'unavailable'}));
+  }
   return {
     list(){
       const prefix=JSON.stringify(['inspection-summary',workspaceId]).slice(0,-1)+',';
@@ -61,23 +152,13 @@ export function createInspectionHistory(workspaceId,{
             if(!isCompletionSummary(summary)||!current(summary))continue;
             const scope=scopeOf(summary.key,workspaceId);
             if(!scope||scope[5]!==summary.groupId||scope[6]!==summary.box)continue;
-            entries.push({key:summary.key,kind:scope[2],group:scope[5],box:scope[6],external:text(summary.external,200),completedAt:summary.completedAt,revision:summary.revision});
+            entries.push({key:summary.key,kind:scope[2],group:scope[5],box:scope[6],external:text(summary.external,200),completedAt:summary.completedAt,revision:summary.revision,progress:summary.progress});
           }
           finish(entries.sort((a,b)=>Date.parse(b.completedAt)-Date.parse(a.completedAt)));
         };
       });
     },
-    read(entry){
-      const scope=scopeOf(entry?.key,workspaceId);
-      if(!scope)return Promise.resolve(null);
-      const key=JSON.stringify(['inspection-record',...scope.slice(1)]);
-      return store.read(key).then(raw=>{
-        if(!current(raw)||raw.key!==key||raw.revision!==entry.revision)return null;
-        const decoded=decodeInspectionCompletion(raw,scope[2]);
-        if(decoded.status!=='ready')return null;
-        return {outcome:decoded.completion.outcome,completedAt:decoded.completion.completedAt,
-          snapshot:readSnapshot(raw.archive),events:decoded.completion.events};
-      });
-    },
+    async read(entry){ return (await readResult(entry)).record ?? null; },
+    readResult, readActions,
   };
 }

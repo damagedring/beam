@@ -100,10 +100,19 @@ test('an older open tab and a new tab keep one readable intake history', async (
       signature: JSON.stringify([['000125', 'SKU-C', 3]]),
       scannable: new Map([['000125', 3]]), packageCodes: new Set() };
     const repository = createIntakeStore({ storage: raw, now: () => now, newId: () => 'new-run-id' });
-    await repository.append('profile', plan, '000125');
+    const firstKey = JSON.stringify(['shipment','profile',plan.waybill,plan.receipt]);
+    const firstEventKey = JSON.stringify(['event','profile',plan.waybill,plan.receipt,'0000000000000001']);
+    // Seed an inspection written by the supported older tab. It cannot
+    // acquire a new, action-backed receipt that uses the protected schema.
+    const started = applyIntakeScan(null,plan,'000125',{at:now.toISOString(),timezone:'UTC'});
+    const old = {schemaVersion:1,workspaceId:'43fb3e9a-d22f-4d47-a697-975c28a30ff4',profileId:'profile',runId:'old-v1-run'};
+    await raw.transact('readwrite',(records,finish)=>{
+      records.put({...started.record,...old,key:firstKey,kind:'shipment',revision:1});
+      records.put({...started.event,...old,key:firstEventKey,kind:'event',revision:started.record.startedAt,recordRevision:1});
+      finish();
+    });
     const first = await repository.read('profile', plan);
     const oldDirectory = await repository.historyPage('profile');
-    const firstEventKey = JSON.stringify(['event', 'profile', plan.waybill, plan.receipt, '0000000000000001']);
     const firstEvent = await raw.read(firstEventKey);
     const oldTab = applyIntakeScan(first, plan, '000125', { at: now.toISOString(), timezone: 'UTC' });
     const secondEventKey = JSON.stringify(['event', 'profile', plan.waybill, plan.receipt, '0000000000000002']);
@@ -133,4 +142,67 @@ test('an older open tab and a new tab keep one readable intake history', async (
   expect(result.before).toEqual([2, 1]);
   expect(result.finished.recorded).toBe(3);
   expect(result.after).toEqual([3, 2, 1]);
+});
+
+test('Intake plan is written once, final append failure is atomic, and missing or foreign pages stay incomplete', async ({ beam: page }) => {
+  const result = await page.evaluate(async () => {
+    const load = path => import(new URL(path, document.baseURI));
+    const { createIndexedRecoveryStore } = await load('platform/indexed-recovery.js');
+    const { createIntakeStore } = await load('features/returns/intake-store.js');
+    const { intakeKey } = await load('features/returns/intake-record.js');
+    const { intakePlanKey } = await load('features/returns/intake-evidence.js');
+    const { defaultInspectionWorkspace } = await load('platform/inspection-completion-record.js');
+    const db = 'synthetic-intake-evidence-'+crypto.randomUUID(), profile='p', code='000001';
+    const raw = createIndexedRecoveryStore(undefined, db);
+    const plan = { receipt:'ASN', waybill:'00045', expected:101, signature:JSON.stringify([[code,'SKU-가',101]]),
+      scannable:new Map([[code,101]]), products:new Map([[code,{sku:'SKU-가',name:'Original jacket',brand:'Demo'}]]),
+      packageCodes:new Set(['BOX']), customerName:'never persist', originalAddress:'never persist' };
+    const options = { storage:raw, newId:()=> 'original-run' };
+    const repository = createIntakeStore(options);
+    for (let i=0;i<100;i++) await repository.append(profile, plan, code);
+    const before=await repository.read(profile,plan);
+    const closeToFinish={runId:before.runId,revision:before.revision};
+    const oldSummary=(await repository.historyPage(profile)).rows[0];
+    const original = IDBObjectStore.prototype.put;
+    let failed=false;
+    IDBObjectStore.prototype.put=function(value,...args) {
+      if(!failed && this.transaction.db.name===db && value.kind==='event' && value.sequence===101){
+        failed=true; throw new DOMException('synthetic quota','QuotaExceededError');
+      }
+      return original.call(this,value,...args);
+    };
+    let rejected=false;
+    try { await repository.append(profile,plan,code,{expected:closeToFinish}); }
+    catch { rejected=true; }
+    finally { IDBObjectStore.prototype.put=original; }
+    const reopened=createIntakeStore(options);
+    const afterFailure=await reopened.read(profile,plan);
+    const changed={...plan,products:new Map([[code,{sku:'SKU-가',name:'New product name',brand:'New brand'}]])};
+    await reopened.append(profile,changed,code,{expected:closeToFinish,input:{value:'SKU-가',source:'camera'}});
+    const retry=await reopened.append(profile,changed,code,{expected:closeToFinish});
+    let revisionRefused=false;
+    try{await reopened.historyEvents(profile,oldSummary,{before:50});}catch{revisionRefused=true;}
+    const summary=(await reopened.historyPage(profile)).rows[0];
+    const page1=await reopened.historyEvents(profile,summary);
+    const page2=await reopened.historyEvents(profile,summary,{before:page1.next});
+    const key = sequence => intakeKey(defaultInspectionWorkspace,'event',profile,plan.waybill,plan.receipt,String(sequence).padStart(16,'0'));
+    await raw.transact('readwrite',(records,finish)=>{
+      records.delete(key(50));const get=records.get(key(51));get.onsuccess=()=>{
+        const record=get.result;const runId='foreign-run';
+        records.put({...record,runId,id:JSON.stringify([runId,51])});
+        const unknown=records.get(key(52));
+        unknown.onsuccess=()=>{ records.put({...unknown.result,code:'outside-original-product-plan'}); finish(); };
+      };
+    });
+    const partial=await reopened.historyEvents(profile,summary);
+    const snapshot=await raw.read(intakePlanKey(before.key));
+    return {rejected,capturedSchema:before.schemaVersion,afterFailure:afterFailure.recorded,finished:summary.recorded,retry:retry.status,revisionRefused,
+      newest:page1.rows[0],middle:page1.rows.at(-1).sequence,oldest:page2.rows.map(e=>e.sequence),
+      plan:page1.plan.products.get(code),partial:[partial.integrity,partial.rows.length,partial.next],
+      snapshot,privateData:JSON.stringify(snapshot).includes('never persist')};
+  });
+  expect(result).toMatchObject({rejected:true,capturedSchema:2,afterFailure:100,finished:101,retry:'advanced',revisionRefused:true,
+    newest:{sequence:101,code:'000001',input:'SKU-가',inputSource:'camera',quantity:1,outcome:'accepted'},
+    middle:2,oldest:[1],plan:{name:'Original jacket',brand:'Demo',expected:101},partial:['partial',97,2],privateData:false});
+  expect(result.snapshot.runId).toBe('original-run');
 });

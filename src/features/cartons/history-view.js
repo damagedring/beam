@@ -1,4 +1,5 @@
 import { createInspectionHistory } from '../../platform/inspection-history.js';
+import { actionsPerPage, isInspectionEvidence } from '../../platform/inspection-action-history.js';
 
 const perPage=60;
 export function createInspectionHistoryView({view,l,workspaceId,run,page,isOpen,matchFolderText}) {
@@ -7,20 +8,33 @@ export function createInspectionHistoryView({view,l,workspaceId,run,page,isOpen,
  const title=()=>l('출고 · 재고 완료 기록','Saved Outbound · Inventory');
  const caption=entry=>[entry.kind==='outbound'?l('출고','Outbound'):l('재고','Inventory'),
   entry.group,entry.box??l('Location 전체','Whole location')].join(' · ');
- const date=value=>new Date(value).toLocaleString();
- function paged(target,draw,count){
+ const dates=new Map();
+ const date=(value,zone,includeZone=false)=>{
+  const key=zone||'';
+  if(!dates.has(key)){
+   const format={year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'};
+   if(dates.size>=32)dates.clear();
+   try{dates.set(key,{format:new Intl.DateTimeFormat(undefined,{...format,timeZone:zone}),zone});}
+   catch{dates.set(key,{format:new Intl.DateTimeFormat(undefined,format)});}
+  }
+  const clock=dates.get(key);
+  return clock.format.format(new Date(value))+(includeZone&&clock.zone?' · '+clock.zone:'');
+ };
+ function paged(target,draw,count,size=perPage){
   const actions=el('div','','work-folder-nav');
   let index=0;
-  const prev=button(l('이전','Previous'),()=>{index--;paint();},'work-folder-tertiary');
-  const next=button(l('다음','Next'),()=>{index++;paint();},'work-folder-tertiary');
+  const prev=button(l('이전','Previous'),()=>paint(index-1),'work-folder-tertiary');
+  const next=button(l('다음','Next'),()=>paint(index+1),'work-folder-tertiary');
   const position=el('span');
-  const pages=Math.max(1,Math.ceil(count/perPage));
-  function paint(){
-   draw(index*perPage,(index+1)*perPage);
+  position.setAttribute('aria-live','polite');
+  const pages=Math.max(1,Math.ceil(count/size));
+  function paint(nextIndex){
+   index=Math.max(0,Math.min(pages-1,nextIndex));
+   draw(index*size,(index+1)*size,index);
    position.textContent=(index+1)+' / '+pages;
    prev.disabled=index===0;next.disabled=index===pages-1;
   }
-  actions.append(prev,position,next);target.append(actions);actions.hidden=pages===1;paint();
+  actions.append(prev,position,next);target.append(actions);actions.hidden=pages===1;paint(0);
  }
  async function directory(back,query=''){
   const entries=await history.list();if(!isOpen())return;
@@ -38,37 +52,125 @@ export function createInspectionHistoryView({view,l,workspaceId,run,page,isOpen,
   };
   search.oninput=paint;body.append(search,region);paint();
  }
+ const message = status => ({
+  missing:l('이 기록이 이 브라우저에 없어요.','This record is missing from this browser.'),
+  changed:l('기록이 변경됐어요. 목록에서 다시 열어 주세요.','The record changed. Reopen it from the list.'),
+  expired:l('이 기록의 보관 기간이 지났어요.','This record’s retention period ended.'),
+  unsupported:l('이 기록 형식은 이 버전에서 읽을 수 없어요.','This version cannot read this record format.'),
+  unavailable:l('저장소에서 기록을 읽지 못했어요. 다시 시도해 주세요.','Could not read the record. Try again.'),
+  'missing-page':l('이 페이지의 일부 또는 전체 스캔 기록이 없어요.','Some or all events on this page are missing.'),
+ })[status] || l('이 기록을 확인할 수 없어요.','This record could not be verified.');
+ const card = title => {
+  const item=el('article','','work-folder-row-copy work-folder-archive-entry');
+  item.append(el('strong',title));
+  return item;
+ };
+ function summary(region,entry,record) {
+  const list=el('div','','work-folder-list');
+  if(!record.snapshot){
+   const issue=record.snapshotStatus;
+   region.append(el('p',issue==='clipped'
+    ? l('식별자가 저장 한도를 넘어 당시 대조표가 없어요.','An identifier exceeded the storage limit, so the original comparison is unavailable.')
+    : l('당시 대조표는 저장되지 않았어요.','The original comparison is unavailable.')));
+   const {covered,excess,unverified}=entry.progress;
+   region.append(el('p',l('저장된 실물 ','Saved quantity ')+(covered+excess+unverified)+' EA'));
+   return;
+  }
+  if(record.snapshotStatus==='legacy-limits')region.append(el('p',
+   l('이전 기록의 일부 문자가 잘렸을 수 있어요.','Some text in this older record may have been clipped.')));
+  region.append(list);
+  const {items,rules}=record.snapshot;
+  paged(region,(start,end)=>list.replaceChildren(...items.slice(start,end).map(([sku,code,name,expected,actual,status],index)=>{
+   const item=card(name||sku||code||l('미확인 상품','Unverified item'));
+   const ids=[sku,code].filter(Boolean).join(' · ');
+   if(ids)item.append(el('small',ids));
+   const state=status==='conflict'?l('정보 충돌','Identity conflict'):status==='unknown'?l('예정 외','Not planned'):'';
+   item.append(el('span',[l('예정 ','Expected ')+expected+' · '+l('실물 ','Counted ')+actual,state].filter(Boolean).join(' · ')));
+   const rule=rules?.[start+index];
+   if(rule?.slice(1).some(value=>value!==null)||rule?.[0]){
+    const [caseCode,hint,verified,catalog]=rule;
+    const values=[caseCode,verified?l('검증 기준 ','Verified pack ')+verified+' EA':'',
+     hint?l('포장 단위 ','Case hint ')+hint+' EA':'',catalog?l('상품 기준 ','Catalog pack ')+catalog+' EA':''];
+    item.append(el('small',['FULL',...values.filter(Boolean)].join(' · ')));
+   }
+   return item;
+  })),items.length);
+ }
+ function effectiveScans(region,events) {
+  const list=el('div','','work-folder-list');region.append(list);
+  paged(region,(start,end)=>list.replaceChildren(...events.slice(start,end).map((event,index)=>{
+   const item=card('#'+(start+index+1)+' · '+(event.product?.name||event.value));
+   const quantity=event.caseUnitsOverride??event.recordedCaseQuantity;
+   const unit=event.unit==='case'?'FULL · '+(quantity?quantity+' EA':l('수량 기록 없음','Quantity not recorded')):'1 EA';
+   item.append(el('small',[event.product?.name?event.value:'',unit,date(event.at)].filter(Boolean).join(' · ')));
+   return item;
+  })),events.length);
+ }
+ function actionRow(action) {
+  const labels={scan:l('스캔','Scan'),adjust:l('수량 수정','Quantity correction'),undo:l('되돌림','Undo'),
+   'box-open':l('작은 박스 열기','Inner box opened'),'box-close':l('작은 박스 닫기','Inner box closed')};
+  const item=card('#'+action.sequence+' · '+labels[action.kind]+(action.product?.name?' · '+action.product.name:''));
+  const quantities=action.kind==='scan'?(action.unit==='case'?'FULL · ':'')+action.quantity+' EA':
+   action.kind==='adjust'?action.before+' → '+action.quantity+' EA':action.kind==='undo'?action.before+' → 0 EA':'';
+  const state=action.outcome==='excess'?l('초과','Excess'):action.outcome==='unexpected'?l('예정 외','Not planned'):'';
+  const ids=action.kind==='scan'?[...new Set([action.input,action.product.sku].filter(Boolean))]:
+   action.scanSequence?[l('스캔 #','Scan #')+action.scanSequence]:[];
+  item.append(el('span',[...ids,quantities,state,action.innerBox?l('작은 박스 ','Inner box ')+action.innerBox:''].filter(Boolean).join(' · ')),
+   el('small',date(action.at,action.timezone,true)));
+  return item;
+ }
+ function actionList(region,entry,record){
+  const evidence=record.evidence;
+  if(!isInspectionEvidence(evidence)||!evidence.count){
+   region.append(el('p',evidence&&!isInspectionEvidence(evidence)?message('unsupported'):
+    evidence?.partial?l('확인할 수 없는 작업 이력이 있어요. 저장된 실물 스캔만 보여요.',
+     'Action history is incomplete. Showing only the saved physical scans.'):
+    l('이 기록의 작업 이력은 남아 있지 않아요. 확인 가능한 스캔만 보여요.','This record has no action history. Showing available scans only.')));
+   effectiveScans(region,record.events);return;
+  }
+  if(evidence.partial)region.append(el('p',l('일부 작업 이력만 저장됐어요. 완료 수량은 당시 대조에서 확인할 수 있어요.',
+   'Only part of the action history was captured. See the original comparison for completed quantities.')));
+  const list=el('div','','work-folder-list');list.setAttribute('aria-live','polite');region.append(list);
+  let selected=0;
+  async function load(index){
+   const request=++selected;
+   list.replaceChildren(el('p',l('작업 이력을 읽는 중…','Reading action history…')));
+   const result=await history.readActions(entry,evidence,index);
+   if(request!==selected||!list.isConnected||!isOpen())return;
+   list.replaceChildren(...(result.status==='ready'?result.actions.map(actionRow):[
+    el('p',message(result.status)),button(l('다시 읽기','Try again'),()=>void load(index),'work-folder-tertiary'),
+   ]));
+  }
+  paged(region,(_start,_end,index)=>void load(index),evidence.count,actionsPerPage);
+ }
  async function detail(entry,back){
-  const record=await history.read(entry);if(!isOpen())return;
+  const result=await history.readResult(entry);if(!isOpen())return;
   page(caption(entry),back);
-  if(!record){body.append(el('p',l('이 기록은 더 이상 이 브라우저에 없어요.','This record is no longer available in this browser.')));return;}
+  if(result.status!=='ready'){
+   body.append(el('p',message(result.status)),button(l('다시 읽기','Try again'),()=>void run(()=>detail(entry,back)),'work-folder-tertiary'));
+   return;
+  }
+  const {record}=result;
   body.append(el('p',date(record.completedAt)+' · '+(record.outcome==='matched'?l('일치','Matched'):l('차이 있음','Difference recorded'))));
   body.append(el('p',l('읽기 전용 기록','Read-only record')));
   if(entry.external&&entry.external!==entry.group)body.append(el('p',entry.external));
-  const list=el('div','','work-folder-list');
-  if(record.snapshot){
-   body.append(list);
-   const {items}=record.snapshot;
-   paged(body,(start,end)=>list.replaceChildren(...items.slice(start,end).map(([sku,code,name,expected,actual,status])=>{
-    const item=el('article','','work-folder-row-copy work-folder-archive-entry');
-    item.append(el('strong',name||sku||code||l('미확인 상품','Unverified item')));
-    const ids=[sku,code].filter(Boolean).join(' · ');
-    if(ids)item.append(el('small',ids));
-    const state=status==='conflict'?l('정보 충돌','Identity conflict'):status==='unknown'?l('예정 외','Not planned'):'';
-    item.append(el('span',[l('예정 ','Expected ')+expected+' · '+l('실물 ','Counted ')+actual,state].filter(Boolean).join(' · ')));
-    return item;
-   })),items.length);
+  const region=el('section');
+  if(entry.kind==='outbound'){
+   const actions=el('div','','work-folder-nav');
+   const compare=button(l('당시 대조','Original comparison'),()=>draw(false),'work-folder-tertiary');
+   const chronology=button(l('작업 이력','Action history'),()=>draw(true),'work-folder-tertiary');
+   actions.append(compare,chronology);
+   body.append(actions,region);
+   function draw(showActions){
+    compare.setAttribute('aria-pressed',String(!showActions));
+    chronology.setAttribute('aria-pressed',String(showActions));
+    region.replaceChildren();
+    if(showActions)actionList(region,entry,record);else summary(region,entry,record);
+   }
+   draw(false);
   }else{
-   body.append(el('p',l('당시 대조표는 저장되지 않아 스캔 기록만 보여요.','Only the captured scans are available; the original comparison was not stored.')));
-   body.append(list);
-   const {events}=record;
-   paged(body,(start,end)=>list.replaceChildren(...events.slice(start,end).map(event=>{
-    const item=el('article','','work-folder-row-copy work-folder-archive-entry');
-    item.append(el('strong',event.value));
-    const unit=event.unit==='case'?'FULL'+(event.caseUnitsOverride?' · '+event.caseUnitsOverride+' EA':''):'1 EA';
-    item.append(el('small',[event.product?.name,unit,date(event.at)].filter(Boolean).join(' · ')));
-    return item;
-   })),events.length);
+   body.append(region);summary(region,entry,record);
+   if(!record.snapshot)effectiveScans(region,record.events);
   }
  }
  return {title,directory};

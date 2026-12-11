@@ -12,6 +12,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
   const title = $('returnIntakeTarget'), notice = $('returnIntakeNotice');
   const l = (ko, en) => isEnglish() ? en : ko;
   let enabled = false, active = null, busy = false, composing = false, dockLifetime;
+  let inputSource;
   let lastContext = null, loadedCatalog = null, catalog = null, status = '', completed = 0;
   const current = () => enabled && isVisible();
   const matchesContext = context => {
@@ -71,6 +72,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
       done: l('입고 기록 완료 · 다음 반송장을 스캔해 주세요.', 'Intake complete. Scan the next waybill.'),
       left: l('반송장 기록을 닫았어요. 다음 반송장을 스캔해 주세요.', 'Waybill closed. Scan the next waybill.'),
       paused: l('기록을 보관했어요. 이어서 하려면 같은 반송장을 다시 스캔해 주세요.', 'Scans saved. Scan the same waybill to resume.'),
+      advanced: l('다른 입력이 먼저 저장됐어요. 수량을 확인한 뒤 다시 스캔해 주세요.', 'An earlier input was saved first. Review the count, then rescan.'),
       storage: l('이 기기에 기록을 저장하지 못했어요. 다시 시도해 주세요.', 'Could not save the record on this device. Try again.'),
       busy: l('저장 중이라 다음 스캔은 받지 못했어요. 현재 단계에서 다시 스캔해 주세요.', 'The next scan arrived during a save. Scan it again on this step.'),
       doneBusy: l('입고 기록 완료 · 저장 중에 스캔한 다음 반송장은 다시 스캔해 주세요.', 'Intake complete. Rescan the next waybill if scanned during the save.'),
@@ -111,7 +113,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     } else { refreshLookup(); focus('beamQuery', 'beamSearch'); }
   }
 
-  async function scan(value, modeContext) {
+  async function scan(value, modeContext, source) {
     if (!active) {
       const waybill = intakeWaybill(value);
       if (!waybill) return 'missing';
@@ -126,18 +128,34 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
       if (previous && !intakeRecordMatches(plan, previous)) return 'revised';
       if (previous?.recorded === plan.expected) return 'duplicate';
       active = { ...plan, customer: customerFor(id) || id, recorded: previous?.recorded || 0,
-        counts: new Map(previous?.counts), lastCode: '' };
+        counts: new Map(previous?.counts), lastCode: '', runId: previous?.runId ?? null, revision: previous?.revision ?? 0 };
       return '';
     }
     const target = active;
     const { status, code } = resolveIntakeScan(target, value);
     if (status !== 'resolved') return status;
-    const result = await store.append(modeContext.profile, target, code);
+    const result = await store.append(modeContext.profile, target, code, {
+      expected: { runId: target.runId, revision: target.revision },
+      input: { value, source },
+    });
     if (!matchesContext(modeContext) || active !== target) return;
+    if (result.status === 'advanced') {
+      const record = result.record;
+      if (!record || !intakeRecordMatches(target, record)) { active = null; return 'changed'; }
+      if (record.recorded === target.expected) { active = null; return 'duplicate'; }
+      target.recorded = record.recorded;
+      target.counts = new Map(record.counts);
+      target.runId = record.runId;
+      target.revision = record.revision;
+      history.invalidate();
+      return 'advanced';
+    }
     if (result.status === 'complete') { active = null; return 'duplicate'; }
     if (result.status === 'changed') { active = null; return 'revised'; }
     if (result.status !== 'recorded') return result.status;
     active.recorded = result.record.recorded;
+    active.runId = result.record.runId;
+    active.revision = result.record.revision;
     active.counts = new Map(result.record.counts);
     active.lastCode = code;
     history.invalidate();
@@ -150,7 +168,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
   async function submit(event) {
     event.preventDefault();
     if (!current() || composing) return;
-    const value = field.value.trim();
+    const value = field.value.trim(), source = inputSource;
     if (!value) return;
     if (isInnerBoxCommand(value)) { field.value = ''; return; }
     if (busy) { field.value = ''; status = 'busy'; render(); return; }
@@ -159,7 +177,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     const capture = lastContext;
     field.value = ''; busy = true; status = ''; render();
     try {
-      const response = await scan(value, capture);
+      const response = await scan(value, capture, source);
       if (response !== undefined) status = status === 'busy' ? response === 'done' ? 'doneBusy' : status : response;
       if (response === 'done' && current()) notifyComplete(l('입고 기록 완료', 'Intake recorded') + ' · ' + completed + ' / ' + completed + ' EA', panel);
     } catch { if (matchesContext(capture)) status = 'storage'; }
@@ -191,7 +209,8 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
   function submitCamera(value) {
     if (!current() || busy || composing || field.value) return false;
     field.value = value;
-    form.requestSubmit();
+    inputSource = 'camera';
+    try { form.requestSubmit(); } finally { inputSource = undefined; }
     // Storage is asynchronous. Only the accepted record updates the shared readout.
     return false;
   }

@@ -1,8 +1,11 @@
 // @ts-check
 
 import { defaultInspectionWorkspace } from '../../platform/inspection-completion-record.js';
+import { validIntakeEventEvidence } from './intake-evidence.js';
 
 export const intakeSchemaVersion = 1;
+// The old writer must not replace or prune a shipment with an attached plan.
+export const intakeEvidenceSchemaVersion = 2;
 
 /** @typedef {{kind: 'shipment' | 'event', workspaceId: string, profileId: string, waybill: string, receipt: string, sequence?: string}} IntakeOwner */
 
@@ -81,7 +84,8 @@ export function decodeIntakeRecord(value) {
   if (!owner) return null;
   const legacy = entry.schemaVersion === undefined;
   if (legacy && owner.workspaceId !== defaultInspectionWorkspace) return null;
-  if (!legacy && (entry.schemaVersion !== intakeSchemaVersion || entry.kind !== owner.kind ||
+  const captured = entry.schemaVersion === intakeEvidenceSchemaVersion;
+  if (!legacy && ((!captured && entry.schemaVersion !== intakeSchemaVersion) || entry.kind !== owner.kind ||
       entry.workspaceId !== owner.workspaceId || entry.profileId !== owner.profileId ||
       !nonempty(entry.runId))) return null;
 
@@ -92,6 +96,7 @@ export function decodeIntakeRecord(value) {
   if (!nonempty(entry.code) || !timestamp(entry.at) || !timezone(entry.timezone) ||
       !positiveInteger(entry.sequence) ||
       owner.sequence !== String(entry.sequence).padStart(16, '0') || !timestamp(entry.revision) ||
-      (!legacy && entry.recordRevision !== entry.sequence)) return null;
+      (!legacy && entry.recordRevision !== entry.sequence) ||
+      ((captured || entry.id !== undefined) && !validIntakeEventEvidence(entry))) return null;
   return { owner, legacy, record: { ...entry, runId: legacy ? `legacy:${entry.revision}` : entry.runId } };
 }

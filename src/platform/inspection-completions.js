@@ -4,6 +4,7 @@ import { createIndexedRecoveryStore } from './indexed-recovery.js';
 import { completionDatabase, expiredReturnJournal, isDeliveryState, requiresDeliveryAdmission, writeCompletionDeliveries } from './completion-deliveries.js';
 import { completionRetentionMs, completionSummary, decodeInspectionCompletion, defaultInspectionWorkspace, encodeInspectionCompletion, isCompletionSummary, savedInventoryMethod } from './inspection-completion-record.js';
 
+import { isInspectionEvidence, validateActionCoverage, writeInspectionActionPages } from './inspection-action-history.js';
 import { decodeInventoryCheckpoint, inventoryCheckpointExpired, inventoryCheckpointKey, inventoryCheckpointKind, readOppositeInventoryCheckpoint } from './inventory-checkpoint-record.js';
 
 export { completionRetentionMs };
@@ -322,8 +323,12 @@ export function createInspectionCompletionStore({
     });
   }
 
-  /** @param {InspectionScope} scope @param {InspectionCompletion} completion @param {InspectionProgress} progress @param {import('./completion-deliveries.js').DeliveryEntry[]} [deliveries] @returns {ReturnType<InspectionCompletionRepository['commit']>} */
-  function commit(scope, completion, progress, deliveries=[]) {
+  /** @param {InspectionScope} scope @param {InspectionCompletion} completion @param {InspectionProgress} progress @param {import('./completion-deliveries.js').DeliveryEntry[]} [deliveries] @param {import('./inspection-action-history.js').CapturedInspectionEvidence} [capture] @returns {ReturnType<InspectionCompletionRepository['commit']>} */
+  function commit(scope, completion, progress, deliveries=[], capture) {
+    if (capture && (scope.workflow !== 'outbound' || !isInspectionEvidence(capture.evidence) ||
+        !validateActionCoverage(capture.actions, capture.evidence, completion.events))) {
+      return Promise.reject(Error('Invalid inspection action evidence'));
+    }
     return store.transact('readwrite', (records, finish) => {
       const expired = expirationCheck();
       apply(records.get(runKey(scope)), current => {
@@ -335,7 +340,10 @@ export function createInspectionCompletionStore({
             if (method && method !== (scope.box === null ? 'whole' : 'box')) { finish('method-conflict'); return; }
             const persist = () => writeCompletionDeliveries(records,deliveries,enrolled=>{
               if(!enrolled&&requiresDeliveryAdmission(deliveries)){finish('delivery-full');return;}
-              writeCompletion(records, scope, completion, progress);
+              if (capture) {
+                const accepted = writeCompletion(records, scope, { ...completion, evidence:capture.evidence }, progress);
+                writeInspectionActionPages(records, accepted.key, accepted.revision, accepted.completedAt, capture);
+              } else writeCompletion(records, scope, completion, progress);
               if (scope.workflow === 'outbound') writeDraftReceipts(records, scope, completion.drafts || []);
               else records.delete(inventoryCheckpointKey(scope));
               finish(enrolled?'saved':'saved-without-delivery');
@@ -452,6 +460,7 @@ export function createInspectionCompletionStore({
   }
 
   return {
+    enableCapture: () => store.transact('readonly',(_records,finish)=>finish(undefined)),
     resume, startNewRun, legacyKeys, inspect, summaries, readHistorical, commit, outboundDraftDisposition,
     associateFinishedDrafts, acknowledgeDraftCleanup,
     readInventoryCheckpoint, saveInventoryCheckpoint, inventoryCheckpointMethodConflict,

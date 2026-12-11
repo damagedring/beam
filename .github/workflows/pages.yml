@@ -64,6 +64,15 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: evidence/default-longevity/results.json
         timeout-minutes: 5
+      - name: Default Outbound evidence longevity regression
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          mkdir -p evidence/outbound-evidence
+          npm run test:perf -- outbound-evidence --output=evidence/outbound-evidence/results --reporter=list,json 2>&1 | tee evidence/outbound-evidence/check.log
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: evidence/outbound-evidence/results.json
+        timeout-minutes: 5
       - name: Verify configured organization build with synthetic provider
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |

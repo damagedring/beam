@@ -1,6 +1,7 @@
 import { cartonRows, codeKey, matchCartonScan, matchCapturedCartonProduct, pieceVerificationEvidence } from '../../domain/carton-verification.js';
 import { getIndex, masterInfo, quantityOutcome } from '../../domain/reconcile.js';
 import { maxCompletionEvents, validCapturedProduct, validInnerBox, validCaseQuantity } from '../../platform/inspection-completion-record.js';
+import { createOutboundActionLedger } from './action-ledger.js';
 
 const methodFor = box => box === null ? 'whole' : 'box';
 const emptyCounts = () => ({ counts: new Map(), unknown: new Map() });
@@ -129,7 +130,8 @@ export function projectCartonCompletion(mode, group, box, events, previousInterp
 }
 
 export function createCartonWork(now = Date.now, newEventId = () => crypto.randomUUID()) {
-  const sources = new Map();
+  const sources = new Map(), ledger = createOutboundActionLedger();
+  const actionsFor = active => active.actions ??= ledger.empty();
   const jobKey = (mode, group) => mode === 'outbound' ? JSON.stringify([group.id, group.external || '']) : group.id;
   const job = (mode, group) => sources.get(mode)?.jobs.get(jobKey(mode, group));
   function rememberJob(mode, group, work) {
@@ -152,7 +154,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   function locked(mode, group, box) {
     return completed(mode, group, box) || !!job(mode, group)?.reviewed.has(box);
   }
-  function scan(mode, group, box, input, time = now(), unit = 'each', caseUnitsOverride) {
+  function scan(mode, group, box, input, time = now(), unit = 'each', caseUnitsOverride, inputSource) {
     const value = codeKey(input);
     if (!value || value.length > 200 || !canScan(mode, group, box) || locked(mode, group, box)) return null;
     const current = job(mode, group) || emptyJob(box);
@@ -162,6 +164,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     const result = recordScan(current, active, mode, group, box, value, time, mode === 'outbound' ? unit : 'each', newEventId, mode === 'outbound' ? caseUnitsOverride : undefined, innerBox);
     if (result && result !== 'conflict' && result !== 'wrong-unit' && result !== 'case-size') {
       if (current.events.length === 1 && !current.done.size && !current.reviewed.size) current.method = methodFor(box);
+      if (mode === 'outbound') ledger.scan(actionsFor(active), active.events.at(-1), inputSource);
       current.scopes.set(box, active);
       rememberJob(mode, group, current);
     }
@@ -171,6 +174,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     const current = job(mode, group), active = scope(mode, group, box);
     if (!active?.events.length || locked(mode, group, box)) return false;
     const event = active.events.pop();
+    if (mode === 'outbound') ledger.append(actionsFor(active), 'undo', now(), {scanId:event.id,before:event.qty});
     if (event.unit === 'case') active.fullCount--;
     if (event.innerBox !== undefined) {
       const remaining = active.innerCounts.get(event.innerBox) - 1;
@@ -191,7 +195,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
       current.totals.unknown.clear();
       for (const entry of current.events) if (entry.key === null) tally(current.totals, entry, 1);
     }
-    if (!current.events.length && !current.done.size && !current.reviewed.size && ![...current.scopes.values()].some(entry => entry.innerOpen)) sources.get(mode).jobs.delete(jobKey(mode, group));
+    if (!current.events.length && !current.done.size && !current.reviewed.size && ![...current.scopes.values()].some(entry => entry.innerOpen || entry.actions?.scanned)) sources.get(mode).jobs.delete(jobKey(mode, group));
     return true;
   }
   function reviseCaseUnits(group, box, id, quantity) {
@@ -213,6 +217,8 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     current.events = current.events.map(event => event.box === box ? replacement.get(event.id) : event);
     const updated = replay.scopes.get(box);
     updated.innerOpen = active.innerOpen;updated.innerNext = active.innerNext;
+    updated.actions = actionsFor(active);
+    ledger.append(updated.actions, 'adjust', now(), {scanId:id,before:target.qty,quantity});
     current.scopes.set(box, updated);
     return true;
   }
@@ -236,7 +242,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return true;
   }
   function snapshotDraft(active) {
-    return {innerOpen:active.innerOpen,innerNext:active.innerNext,events:active.events.map(e=>({
+    return {innerOpen:active.innerOpen,innerNext:active.innerNext, actionCapture:ledger.checkpoint(actionsFor(active)), events:active.events.map(e=>({
       id:e.id,value:e.value,at:e.at,unit:e.unit,...(e.unit==='case'?{caseUnitsOverride:e.qty}:{}),
       ...(e.innerBox===undefined?{}:{innerBox:e.innerBox}),
       product:e.product??{known:e.key!==null,sku:e.sku||'',barcode:e.barcode||'',name:e.name||'',...(e.brand?{brand:e.brand}:{})},
@@ -244,7 +250,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   }
   function draftCheckpoint(group, box) {
     const active = scope('outbound', group, box);
-    return active?.events.length ? () => snapshotDraft(active) : null;
+    return active && (active.events.length || active.actions?.scanned) ? () => snapshotDraft(active) : null;
   }
   function draftSnapshot(group, box) {
     return draftCheckpoint(group, box)?.() ?? null;
@@ -253,7 +259,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     for (const current of sources.get('outbound')?.jobs.values() || []) {
       for (const [box, active] of current.scopes) {
         const order = current.order;
-        if (active.events.length && !locked('outbound', order, box)) yield { order, box, state: draftSnapshot(order, box) };
+        if ((active.events.length || active.actions?.scanned) && !locked('outbound', order, box)) yield { order, box, state: draftSnapshot(order, box) };
       }
     }
   }
@@ -267,13 +273,16 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   }
   function restoreDraft(group,box,draft) {
     if(locked('outbound',group,box)||!group.boxes.has(box))return false;
-    const replay=replayCompletion('outbound',group,box,draft.events,true);
+    const captured = ledger.restore(draft);
+    if (!captured) return false;
+    const replay=draft.events.length ? replayCompletion('outbound',group,box,draft.events,true) : emptyJob(box);
     if(!replay)return false;
     const current=job('outbound',group)||emptyJob(box);
     const old=scope('outbound',group,box);
     if(!Number.isSafeInteger(totalProgress(current.progress)-totalProgress(old?.progress||emptyProgress())+totalProgress(replay.progress)))return false;
     removeScope(group,box);
-    const active=replay.scopes.get(box);
+    const active=replay.scopes.get(box) ?? emptyScope();
+    active.actions = captured;
     active.innerOpen=validInnerBox(draft.innerOpen)?draft.innerOpen:0;
     active.innerNext=Math.max(active.innerNext,active.innerOpen+1,validInnerBox(draft.innerNext)?draft.innerNext:1);
     current.scopes.set(box,active);
@@ -358,12 +367,15 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
       if (active.innerOpen) return 'already-open';
       if (!validInnerBox(active.innerNext)) return null;
       active.innerOpen = active.innerNext++;
+      ledger.append(actionsFor(active), 'box-open', now(), {innerBox:active.innerOpen});
       current.scopes.set(box, active);rememberJob(mode, group, current);
       return 'opened';
     }
     if (!active.innerOpen) return 'not-open';
+    ledger.append(actionsFor(active), 'box-close', now(), {innerBox:active.innerOpen});
     active.innerOpen = 0;
-    if (!current.events.length && !current.done.size && !current.reviewed.size && ![...current.scopes.values()].some(entry => entry.innerOpen)) source.jobs.delete(jobKey(mode, group));
+    if (!current.events.length && !current.done.size && !current.reviewed.size &&
+      ![...current.scopes.values()].some(entry => entry.innerOpen || entry.actions?.scanned)) source.jobs.delete(jobKey(mode, group));
     return 'closed';
   }
   function innerBoxCounts(group, box) {
@@ -396,7 +408,15 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
       [...job.scopes].some(([box, scope]) => !job.done.has(box) && (scope.events.length || scope.innerOpen)))),
     hasJobs: mode => !!sources.get(mode)?.jobs.size,
     hasScans: mode => [...sources].some(([kind,source]) => (!mode||kind===mode)&& [...source.jobs.values()].some(work => work.events.some(event => !work.done.has(event.box) && !work.reviewed.has(event.box)))),
-    finish: (mode, group, box) => job(mode, group)?.done.add(box),
+    outboundActionCapture: (group, box) => {
+      const active = scope('outbound', group, box);
+      return active ? ledger.checkpoint(actionsFor(active)) : null;
+    },
+    finish: (mode, group, box) => {
+      job(mode, group)?.done.add(box);
+      const active = scope(mode, group, box);
+      if (active) delete active.actions;
+    },
     scopeProgress: (mode, group, box) => scope(mode, group, box)?.progress ?? emptyProgress(),
     outboundPieceEvidence: (group, box) => pieceVerificationEvidence(group, box, scope('outbound', group, box)?.events || []),
     printScans: (mode, group, box) => (scope(mode, group, box)?.events || []).map(({key,qty,at})=>({key,qty,at})),

@@ -251,14 +251,14 @@ test('a rejected Finish keeps its scans and can be retried without a duplicate r
   const scan = page.locator('#cartonScan');
   for (let i = 0; i < 3; i++) await enterScan(scan, '0001234567890');
   await page.evaluate(() => {
-    const transaction = IDBDatabase.prototype.transaction;
-    IDBDatabase.prototype.transaction = function (stores, mode, options) {
-      const tx = transaction.call(this, stores, mode, options);
-      if (this.name === 'beam-inspection-completions' && mode === 'readwrite') {
-        IDBDatabase.prototype.transaction = transaction;
-        queueMicrotask(() => tx.abort());
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(value, ...options) {
+      const request = put.call(this, value, ...options);
+      if (this.transaction.db.name === 'beam-inspection-completions' && value.status === 'complete') {
+        IDBObjectStore.prototype.put = put;
+        queueMicrotask(() => this.transaction.abort());
       }
-      return tx;
+      return request;
     };
   });
   await clickReceiptAction(page,'#cartonFinish');
@@ -375,7 +375,7 @@ test('durable carton detail exceeds two resident windows, reloads exact FULL sca
    completions:{...storage,readHistorical:scope=>failHistory?Promise.resolve(null):storage.readHistorical(scope)},
    workspaceId:reference.workspaceId,work,
    referenceIdentity:{reference:async()=>reference,legacyScopes:async()=>[]},
-   drafts:{flush:async()=>{},finishCheckpoints:()=>[],finishCommitted(){}},
+   drafts:{lockFinish:(_group,_box,_id,run)=>run(),flush:async()=>{},finishCheckpoints:()=>[],finishCommitted(){},workId:group=>'cache-fixture:'+group.id},
    matchesSelection:s=>s===selection,onSummaries(){},onRead(){},onRun(){},onChange(){},warn(){},l:(ko,en)=>en,
   });
   function select(id){
@@ -445,7 +445,7 @@ test('a background Finish and failed Clear preserve the oversized active record 
    }},
    workspaceId:ref.workspaceId,work,
    referenceIdentity:{reference:async()=>ref,legacyScopes:async()=>[]},
-   drafts:{flush:async()=>{},finishCheckpoints:()=>[],finishCommitted(){}},
+   drafts:{lockFinish:(_group,_box,_id,run)=>run(),flush:async()=>{},finishCheckpoints:()=>[],finishCommitted(){},workId:group=>'cache-fixture:'+group.id},
    matchesSelection:s=>s===active,onSummaries(){},onRead(){},onRun(){},onChange(){},warn:v=>warnings.push(v),l:(ko,en)=>en,
   });
   async function select(id){

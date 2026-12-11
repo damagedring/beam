@@ -1,7 +1,12 @@
 // @ts-check
 import { decodeInspectionEvents, maxCompletionEvents, validCaseQuantity, validInnerBox } from '../../platform/inspection-completion-record.js';
 
+import { isActionManifest } from '../../platform/inspection-action-history.js';
+
 export const outboundDraftVersion = 2;
+// A 0.16a tab must not claim an action-backed checkpoint: its old discard
+// only removes the parent and cannot retire the accompanying action rows.
+export const outboundActionDraftVersion = 3;
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 const record = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -45,11 +50,15 @@ export function decodeOutboundDraft(value, workspace, key) {
       typeof value.savedAt !== 'number' || !Number.isFinite(value.savedAt) ||
       !(value.innerOpen === 0 || validInnerBox(value.innerOpen)) ||
       !(validInnerBox(value.innerNext) || value.innerNext === maxCompletionEvents + 1)) return null;
-  if (value.schemaVersion !== undefined && (value.schemaVersion !== outboundDraftVersion || value.workspaceId !== workspace)) return null;
+  const actionBacked = value.schemaVersion === outboundActionDraftVersion;
+  if (value.schemaVersion !== undefined && ((!actionBacked && value.schemaVersion !== outboundDraftVersion) ||
+      value.workspaceId !== workspace)) return null;
   const run = value.run;
   if (run !== undefined && (!record(run) || !text(run.referenceId) || !run.referenceId || !text(run.runId) || !run.runId)) return null;
-  const events = decodeInspectionEvents(value.events, 'outbound');
+  const events = Array.isArray(value.events) && !value.events.length &&
+    isActionManifest(value.actionManifest) && (value.actionManifest.count || value.actionManifest.partial)
+    ? [] : decodeInspectionEvents(value.events, 'outbound');
   if (!events || !Array.isArray(value.rows) || !value.rows.length || value.rows.length > maxCompletionEvents ||
       !value.rows.every(row => validRow(row, /** @type {string} */ (value.order), /** @type {string} */ (value.box)))) return null;
-  return { ...value, key, events, order: value.order, box: value.box, revision: value.revision, savedAt: value.savedAt, rows: value.rows };
+  return { ...value, ...(actionBacked && value.actionManifest === undefined ? {actionManifest:null} : {}), key, events, order: value.order, box: value.box, revision: value.revision, savedAt: value.savedAt, rows: value.rows };
 }

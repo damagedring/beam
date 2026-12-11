@@ -22,3 +22,7 @@ The deployment record above is updated only after the public Pages deployment an
 Package version: **0.16.0**; built title: **Beam 0.16a**. Based on the public 0.15 baseline, including its 500-work hotfix. Carries forward the intake history calendar and receipt states, Location lookup and draft recovery, mobile Results, and the Last Scanned layout. Returns now distinguishes an editable exact match from a saved, read-only confirmation.
 
 This is a branch candidate, not a public Pages deployment or a Google Drive activation.
+
+### 0.161 inspection evidence candidate
+
+Package version: **0.16.1**; built title: **Beam 0.161**. Carries forward the complete 0.16a candidate, including local Returns ASN splitting with original completed evidence intact. Outbound cartons and B2C Intake retain original inspection details within the existing browser retention period. No public deployment, portable archive, key management or provider changes are implied.

@@ -1,7 +1,9 @@
 import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
 import { createCartonIndex } from '../../domain/carton-verification.js';
 import { maxCompletionEvents } from '../../platform/inspection-completion-record.js';
-import { decodeOutboundDraft, outboundDraftKey, outboundDraftVersion } from './draft-record.js';
+import { decodeOutboundDraft, outboundActionDraftVersion, outboundDraftKey, outboundDraftVersion } from './draft-record.js';
+import { discardOutboundCheckpoint, readOutboundCheckpoint, withOutboundDraftLock,
+  writeOutboundCheckpoint, verifyOutboundDraftCoordination } from './draft-evidence.js';
 
 export const createOutboundDraftRepository = () => createIndexedRecoveryStore(undefined, 'beam-outbound-drafts');
 
@@ -24,7 +26,7 @@ export function matchingDraftCarton(index,order,box,baseline){
   return matched;
 }
 
-export function createOutboundDrafts(workspace, {store=createOutboundDraftRepository(), disposition=async()=>({completed:new Set(),retired:new Set()}), onCleaned=async()=>{}, onError=()=>{}}={}){
+export function createOutboundDrafts(workspace, {store=createOutboundDraftRepository(), admit=async()=>{}, disposition=async()=>({completed:new Set(),retired:new Set()}), onCleaned=async()=>{}, onError=()=>{}}={}){
   const known=new Map(), owned=new Map(), pending=new Map(), dirty=new Set(), blocked=new Set(), identityConflicts=new Set();
   let chain=Promise.resolve(),timer,loading,opened=false,retiredRevisions=new Set();
   const materialize=e=>{
@@ -32,10 +34,13 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     if(e.entry!==undefined)return e.entry;
     const state=e.snapshot();
     if(!state)throw Error('Missing draft checkpoint');
-    if(state.events.length>maxCompletionEvents)throw Error('Too many draft scans');
+    const {actionCapture, ...effective}=state;
+    if(effective.events.length>maxCompletionEvents)throw Error('Too many draft scans');
+    e.actionCapture=actionCapture;
     const {group,box,key,jobId,revision,savedAt,run}=e;
     return e.entry={
-      schemaVersion:outboundDraftVersion,workspaceId:workspace,...state,order:group.id,box,key,jobId,revision,savedAt,
+      schemaVersion:actionCapture?outboundActionDraftVersion:outboundDraftVersion,workspaceId:workspace,...effective,order:group.id,box,key,jobId,revision,savedAt,
+      ...(actionCapture?{actionManifest:actionCapture.manifest}:{}),
       ...(run?{run}:{}),rows:captureCarton(group,box),
     };
   };
@@ -53,7 +58,16 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
         if(blocked.has(key)||!pending.has(key)||pending.get(key)!==change)continue;
         const prior=owned.get(key)??null;
         try{
-          const ok=entry?await store.write(entry,prior):!prior||await store.discard(key,prior);
+          const ok=await withOutboundDraftLock(key,async()=>{
+            if(entry && change.actionCapture)await admit();
+            if(!entry)return !prior||await discardOutboundCheckpoint(store,key,prior);
+            if(prior && change.actionCapture){
+              // A Finish can commit before separate cleanup completes.
+              const {completed}=await disposition([{key,revision:prior}]);
+              if(completed.has(prior))return false;
+            }
+            return writeOutboundCheckpoint(store,entry,prior,change.actionCapture);
+          });
           if(!ok){blocked.add(key);onError('conflict');continue;}
           if(entry){known.set(key,entry);owned.set(key,entry.revision);}
           else {known.delete(key);owned.delete(key);}
@@ -115,7 +129,7 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     // Starting a new run explicitly permits refreshing that view.
     if(opened&&!refresh)return Promise.resolve(true);
     opened=false;
-    loading=flush().then(()=>store.transact('readonly',(records,finish)=>{
+    loading=flush().then(verifyOutboundDraftCoordination).then(admit).then(()=>store.transact('readonly',(records,finish)=>{
       const lower=JSON.stringify(['outbound-draft',workspace]).slice(0,-1)+',';
       const cursor=records.openCursor(IDBKeyRange.bound(lower,lower+'\uffff'));
       const rows=[];
@@ -152,14 +166,24 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
   async function resolve(order,box){
     const entry=get(order,box);
     if(!entry)return null;
-    if(!pending.has(entry.key)&&(await store.read(entry.key))?.revision!==entry.revision){
-      if(known.get(entry.key)?.revision===entry.revision)known.delete(entry.key);
-      return null;
+    if(!pending.has(entry.key)){
+      const stored=await store.read(entry.key);
+      if(stored && stored.revision!==entry.revision)throw Error('Outbound checkpoint revision changed');
+      if(!stored){
+        if(known.get(entry.key)?.revision===entry.revision)known.delete(entry.key);
+        return null;
+      }
     }
     const {completed,retired}=await disposition([entry]);
     if(retired.has(entry.revision)){retiredRevisions.add(entry.revision);return null;}
     if(completed.has(entry.revision)){discardCheckpoint(entry);return null;}
-    return get(order,box)?.revision===entry.revision?entry:null;
+    if(get(order,box)?.revision!==entry.revision)return null;
+    const pendingEntry=pending.get(entry.key);
+    if(pendingEntry?.revision===entry.revision)return {...entry,actionCapture:pendingEntry.actionCapture};
+    if(entry.actionManifest===undefined)return entry;
+    const restored=await readOutboundCheckpoint(store,entry);
+    if(!restored||get(order,box)?.revision!==entry.revision)throw Error('Outbound checkpoint changed');
+    return restored;
   }
   function finishCheckpoints(group,box){
     const key=outboundDraftKey(workspace,group.id,box);
@@ -170,6 +194,18 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     }
     if(change&&agrees(change.group.external,group.external))revisions.add(change.revision);
     return [...revisions].map(revision=>({key,revision}));
+  }
+  function lockFinish(group,box,id,task){
+    const key=outboundDraftKey(workspace,group.id,box);
+    return withOutboundDraftLock(key,async()=>{
+      const current=await store.read(key), expected=owned.get(key);
+      // A stale copy of the same work cannot sign off a superseded count.
+      // Separate attempts retain the existing independent Finish policy.
+      const superseded=current?.jobId===id && current.revision!==expected;
+      const discarded=!current && expected && known.get(key)?.jobId===id;
+      if(superseded||discarded)return 'draft-stale';
+      return task();
+    });
   }
   function finishCommitted(group,box,checkpoints){
     identityConflicts.delete(conflictKey(group,box));
@@ -184,10 +220,12 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     }
   }
   async function deleteCheckpoint(checkpoint){
-    await store.discard(checkpoint.key,checkpoint.revision);
-    const removed=(await store.read(checkpoint.key))?.revision!==checkpoint.revision;
-    if(removed)await onCleaned(checkpoint);
-    return removed;
+    return withOutboundDraftLock(checkpoint.key,async()=>{
+      await discardOutboundCheckpoint(store,checkpoint.key,checkpoint.revision);
+      const removed=(await store.read(checkpoint.key))?.revision!==checkpoint.revision;
+      if(removed)await onCleaned(checkpoint);
+      return removed;
+    });
   }
   function discardCheckpoint(checkpoint){
     if(!checkpoint)return;
@@ -207,7 +245,16 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     const key=outboundDraftKey(workspace,order,box);
     try{return pending.has(key)?materialize(pending.get(key)):known.get(key);}catch{return known.get(key);}
   }
-  return {load,list,flush,queue,get,resolve,finishCheckpoints,finishCommitted,discardCheckpoint,
+  function workId(group,box){
+    const key=outboundDraftKey(workspace,group.id,box);
+    const change=pending.get(key);
+    // Another tab's CAS winner is not this tab's identity. Its checkpoint
+    // stays intact even if this independent attempt is allowed to Finish.
+    if(change&&agrees(change.group.external,group.external))return change.jobId;
+    const saved=known.get(key);
+    return saved&&saved.revision===owned.get(key)&&agrees(saved.rows[0]?.external,group.external)?saved.jobId:null;
+  }
+  return {load,list,flush,queue,get,resolve,workId,lockFinish,finishCheckpoints,finishCommitted,discardCheckpoint,
     claim:entry=>{owned.set(entry.key,entry.revision);blocked.delete(entry.key);},
     unsaved:()=>pending.size>0||blocked.size>0||identityConflicts.size>0,
   };

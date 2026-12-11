@@ -1,6 +1,6 @@
 import { createCompletedDetailCache } from './completed-detail-cache.js';
 import { completionRetentionMs, completionSummary, maxCompletionEvents, savedInventoryMethod } from '../../platform/inspection-completion-record.js';
-import { captureInspectionHistory } from '../../platform/inspection-history.js';
+import { captureInspectionHistory, captureOutboundInspection } from '../../platform/inspection-history.js';
 import { projectCartonCompletion } from './model.js';
 
 export function createCartonCompletionController({
@@ -97,6 +97,12 @@ export function createCartonCompletionController({
      if(!work.restoreCompletion(s.mode,s.group,s.box,record.events))loadedStatus.issue='invalid';
     }else if(work.matchesCompletion(s.mode,s.group,s.box,record.events)){
      if(s.mode==='outbound'){
+      const localActions=work.outboundActionCapture(s.group,s.box)?.manifest;
+      if(record.evidence && (!localActions || record.evidence.workId!==drafts.workId(s.group,s.box) ||
+          record.evidence.lastId!==localActions.lastId || record.evidence.count!==localActions.count ||
+          record.evidence.partial!==localActions.partial)){
+       loadedStatus.issue='completion-conflict';return;
+      }
       const checkpoints=drafts.finishCheckpoints(s.group,s.box);
       const linked=await completions.associateFinishedDrafts(scope,record.revision,checkpoints);
       if(statusCheck!==s||!matchesSelection(s))return;
@@ -136,8 +142,11 @@ export function createCartonCompletionController({
   const completion={id:'completion:'+events.at(-1)?.id,revision:crypto.randomUUID(),completedAt:new Date().toISOString(),outcome:hasDifference?'difference':'matched',events};
   const {routes,onLocalOnly}=delivery?.capture(s.source?.organizationAdmission)??{routes:[]};
   const requiresAdmission=routes.some(route=>route.provider==='organization-drive');
-  const archive=captureInspectionHistory({group:s.group,rows});
-  if(archive)completion.archive=archive;
+  if(s.mode==='outbound') Object.assign(completion,captureOutboundInspection({group:s.group,box:s.box,rows}));
+  else {
+   const archive=captureInspectionHistory({group:s.group,rows});
+   if(archive)completion.archive=archive;
+  }
   savesInFlight++;statusSave=s;onChange();
   try{
    let scope=loadedStatus&&matchesSelection(loadedStatus.selection)?loadedStatus.scope:null;
@@ -148,10 +157,18 @@ export function createCartonCompletionController({
     scope=result.scope;
    }
    if(!events.length||events.length>maxCompletionEvents)throw Error('Unsupported completion size');
+   let capture;
    if(s.mode==='outbound'){
     await drafts.flush();
     if(s.clearGeneration!==clearGeneration||!matchesSelection(s))return;
     if(!work.matchesCompletion(s.mode,s.group,s.box,events))return;
+    const workId=drafts.workId(s.group,s.box), actions=work.outboundActionCapture(s.group,s.box);
+    if(!workId||!actions){
+     warn(l('이 박스의 저장 상태를 확인할 수 없어요. 다른 창의 작업을 확인한 뒤 다시 여세요. 현재 스캔은 그대로예요.',
+      'Could not verify this carton’s saved work. Check the other tab and reopen the carton. Your scans are unchanged.'));
+     return;
+    }
+    capture={evidence:{...actions.manifest,workId},actions:actions.tail(0)};
     completion.drafts=drafts.finishCheckpoints(s.group,s.box);
    } else {
     const draft=await inventoryDrafts.prepareFinish(scope);
@@ -167,15 +184,26 @@ export function createCartonCompletionController({
    try{entries=routes.length?delivery.prepare(routes,scope,completion):undefined;}
    catch(error){if(requiresAdmission)throw error;deliveryUnavailable=true;}
    let committed;
-   try{committed=await completions.commit(scope,completion,progress,entries);}
+   const commit=queued=>{
+    const persist=()=>s.clearGeneration!==clearGeneration||!matchesSelection(s)
+     ?'selection-changed':completions.commit(scope,completion,progress,queued,capture);
+    return capture?drafts.lockFinish(s.group,s.box,capture.evidence.workId,persist):persist();
+   };
+   try{committed=await commit(entries);}
    catch(error){
+    if(capture&&error.name==='QuotaExceededError'){
+     if(matchesSelection(s))warn(l('기기 저장 공간이 부족해 완료하지 못했어요. 스캔은 그대로예요. 공간을 확보한 뒤 다시 시도해 주세요.',
+      'Not enough device storage to save completion. Your scans are unchanged. Free up space, then try again.'));
+     return;
+    }
     if(requiresAdmission&&error.name==='QuotaExceededError'){
      delivery.queued(false,routes);return;
     }
     if(!entries?.length||error.name!=='QuotaExceededError')throw error;
     deliveryUnavailable=true;
-    committed=await completions.commit(scope,completion,progress);
+    committed=await commit(undefined);
    }
+   if(committed==='selection-changed')return;
    if(committed==='delivery-full'){delivery.queued(false,routes);return;}
    if(committed==='saved'||committed==='saved-without-delivery'){
     if(routes.length)delivery.queued(committed==='saved'&&!deliveryUnavailable,routes);
@@ -199,7 +227,10 @@ export function createCartonCompletionController({
     return;
    }
    if(!matchesSelection(s))return;
-   if(committed==='stale'){
+   if(committed==='draft-stale'){
+    warn(l('다른 창에서 이 작업을 변경했어요. 그 창에서 이어서 검수해 주세요. 현재 스캔은 그대로예요.',
+     'This work changed in another tab. Continue in that tab. Your scans here are unchanged.'));
+   }else if(committed==='stale'){
     loadedStatus=null;
     warn(l('완료 기록이 변경됐어요. 다시 시도해 주세요.','Saved completion state changed. Try again.'));
    }else if(committed==='scope-conflict'){

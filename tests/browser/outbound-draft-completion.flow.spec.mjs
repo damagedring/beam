@@ -40,7 +40,7 @@ test('a durable Finish never reopens the exact checkpoint left by interrupted cl
   await expect.poll(() => draftExists(page)).toBe(false);
 });
 
-test('a second tab keeps the edited FULL draft when an older quantity is completed', async ({ beam: first, context }) => {
+test('only the newest tab may Finish an edited FULL draft of the same work', async ({ beam: first, context }) => {
   await openCaseFixture(first);
   await chooseOutboundCarton(first, 'CL-OB-DEMO-TRY', 'TRY-02');
   await first.locator('#cartonScanCase').click();
@@ -61,19 +61,66 @@ test('a second tab keeps the edited FULL draft when an older quantity is complet
   await expect(second.locator('#cartonCount')).toContainText('4 / 전체 예정 10');
   await expect.poll(() => second.evaluate(async () => {
     const { createIndexedRecoveryStore } = await import(new URL('platform/indexed-recovery.js', document.baseURI));
-    return createIndexedRecoveryStore(undefined, 'beam-outbound-drafts').hasDraft(entry => entry.events[0].caseUnitsOverride === 4);
+    return createIndexedRecoveryStore(undefined, 'beam-outbound-drafts').hasDraft(entry => entry.events?.[0]?.caseUnitsOverride === 4);
   })).toBe(true);
 
   await clickReceiptAction(first,'#cartonFinish');
-  await expect(first.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
-  await second.locator('#cartonBack').click();
-  await second.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
-  await second.locator('.outbound-carton[title="TRY-02"]').click();
-  await expect(second.locator('#cartonFeedback')).toContainText('현재 입력이 달라요');
+  await expect(first.locator('#cartonFeedback')).toContainText('다른 창에서 이 작업을 변경했어요');
+  await expect(first.locator('#cartonScan')).toBeEnabled();
   await expect(second.locator('#cartonCount')).toContainText('4 / 전체 예정 10');
-  await expect(second.locator('#cartonFinish')).toBeDisabled();
-  await expect(second.locator('#cartonReport')).toBeDisabled();
   expect(await draftExists(second)).toBe(true);
+  await clickReceiptAction(second,'#cartonFinish');
+  await second.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
+  await expect(second.locator('#cartonFeedback')).toContainText('실물 확인 완료');
+  await expect.poll(() => draftExists(second)).toBe(false);
+  await second.reload();
+  await openCaseFixture(second);
+  await chooseOutboundCarton(second, 'CL-OB-DEMO-TRY', 'TRY-02');
+  await expect(second.locator('#cartonCount')).toContainText('4 / 전체 예정 10');
+  await expect(second.locator('#cartonScan')).toBeDisabled();
+});
+
+test('a second writer waits between the Finish revision read and commit, even if cleanup is interrupted', async ({ beam: first, context }) => {
+  await loadCartons(first, 'Outbound');
+  await chooseOutboundCarton(first, 'OUT-1', 'BOX-2');
+  for (let i = 0; i < 2; i++) await enterScan(first.locator('#cartonScan'), '0001234567890');
+  await expect.poll(() => draftExists(first)).toBe(true);
+
+  const second = await context.newPage();
+  await second.clock.setFixedTime(new Date('2026-04-20T02:30:00Z'));
+  await second.goto(first.url());
+  await loadCartons(second, 'Outbound');
+  await chooseOutboundCarton(second, 'OUT-1', 'BOX-2');
+  await expect(second.locator('#cartonCount')).toContainText('2 / 전체 예정 2');
+
+  await first.evaluate(() => {
+    const { get, delete: remove } = IDBObjectStore.prototype;
+    window.pendingFinishCheck = true;
+    IDBObjectStore.prototype.get = function(key) {
+      const request=get.call(this,key);
+      if(window.pendingFinishCheck && this.transaction.mode==='readonly' &&
+          this.transaction.db.name==='beam-outbound-drafts' && key.startsWith('["outbound-draft",')){
+        window.pendingFinishCheck=false;
+        const tx=this.transaction, complete=tx.oncomplete;
+        tx.oncomplete=event=>{window.releaseFinishCheck=()=>complete.call(tx,event);};
+      }
+      return request;
+    };
+    IDBObjectStore.prototype.delete=function(key){
+      return this.transaction.db.name==='beam-outbound-drafts'?this.get(key):remove.call(this,key);
+    };
+  });
+  await clickReceiptAction(first,'#cartonFinish');
+  await expect.poll(() => first.evaluate(() => typeof window.releaseFinishCheck)).toBe('function');
+  await enterScan(second.locator('#cartonScan'), '0001234567890');
+  await expect.poll(() => second.evaluate(async () => (await navigator.locks.query()).pending.some(row => row.name.startsWith('beam-checkpoint:')))).toBe(true);
+  await first.evaluate(() => window.releaseFinishCheck());
+  await expect(first.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
+  await expect.poll(() => second.evaluate(async () => (await navigator.locks.query()).pending.filter(row => row.name.startsWith('beam-checkpoint:')).length)).toBe(0);
+  expect(await second.evaluate(async () => {
+    const { createIndexedRecoveryStore } = await import(new URL('platform/indexed-recovery.js', document.baseURI));
+    return createIndexedRecoveryStore(undefined, 'beam-outbound-drafts').hasDraft(row => row.events?.length === 3);
+  })).toBe(false);
 });
 
 test('an earlier interpretation migrates compatible content once with its original retention time', async ({ beam: page }) => {

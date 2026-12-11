@@ -1,17 +1,21 @@
 /* Local work-only checkpoints with optimistic revision checks. */
 const storeName='drafts';
+// Version 2 fences older completion writers before Outbound action capture.
+// The existing object store and all record keys are preserved in place.
+const completionStore='beam-inspection-completions';
 export function createIndexedRecoveryStore(getIndexedDB=()=>globalThis.indexedDB,databaseName='beam-work-recovery'){
  let opening;
  function open(){
   if(opening)return opening;
   opening=new Promise((resolve,reject)=>{
    const idb=getIndexedDB();if(!idb)throw Error('IndexedDB unavailable');
-   const request=idb.open(databaseName,1);
+   const request=idb.open(databaseName,databaseName===completionStore?2:1);
+   let blocked=false;
    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains(storeName))request.result.createObjectStore(storeName,{keyPath:'key'});};
    request.onerror=()=>reject(request.error||Error('IndexedDB open failed'));
-   request.onblocked=()=>reject(Error('IndexedDB is blocked by another tab'));
+   request.onblocked=()=>{blocked=true;reject(Error('IndexedDB is blocked by another tab'));};
    request.onsuccess=()=>{
-    const db=request.result;db.onversionchange=()=>{db.close();opening=null;};resolve(db);
+    const db=request.result;if(blocked){db.close();return;}db.onversionchange=()=>{db.close();opening=null;};resolve(db);
    };
   }).catch(error=>{opening=null;throw error;});
   return opening;

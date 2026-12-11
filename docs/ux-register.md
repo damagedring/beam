@@ -255,3 +255,9 @@ the drawer does not change counts, undo, correction or the separate full history
 **Product identifier copy.** The existing product SKU and barcode badges copy the displayed identifier, without a label and without stripping leading zeroes. Pointer activation preserves an active scan input; copying does not modify the inspection. Feedback distinguishes success from unavailable clipboard access. [Browser coverage](../tests/browser/product-code-copy.flow.spec.mjs).
 
 **Inventory folder carton shortcuts.** Hover or focus the current Location folder, or tap it on a touch screen, to show carton-label capsules from that Location only. A capsule opens the existing exact carton inspection; the folder's separate Open folder action, whole-Location counting and Settings reference import remain available.
+
+### Original inspection evidence
+
+Saved Outbound details open the original comparison and let the operator switch to read-only **Action history**. It shows applied FULL quantities, deliberate edits, cancellations and inner-box boundaries in original order. An undo does not increase the saved count. Legacy and incomplete evidence exposes what is known and does not fill historical gaps from current RAW. Opening either view does not alter any live carton.
+
+B2C Intake Results shows original product labels for accepted scans in the saved receipt's existing newest-first order. Older pages preserve canonical scan numbers and report missing evidence. Packaging, rejected input and overages never become admitted scans. The existing final scan, next-waybill transition, stamp and 30-day device retention are unchanged. If another tab or a lost response changes the stored count before a scan can be admitted, the operator reviews the current count and rescans rather than counting a replay twice.

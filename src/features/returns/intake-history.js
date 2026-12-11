@@ -17,15 +17,20 @@ export function createIntakeHistory({ document, store, l, customerName, matchesC
   let read = null, queued = null;
   let markerVersion = 0, dayCounts = new Map(), countsReady = false, markersReading = false;
 
+  const formats=new Map();
   function time(entry, evidence = false) {
-    const options = evidence ? { dateStyle: 'medium', timeStyle: 'medium' } : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
-    const date = new Date(entry.at);
-    let value;
-    try { value = new Intl.DateTimeFormat(locale(), evidence ? { ...options, timeZone: entry.timezone } : options).format(date); }
-    catch { value = new Intl.DateTimeFormat(locale(), options).format(date); }
-    const element = node('time', value);
+    const language=locale(), zone=evidence?entry.timezone:undefined;
+    const key=[language,evidence,zone].join('|');
+    if(!formats.has(key)){
+      const options=evidence?{dateStyle:'medium',timeStyle:'medium'}:{hour:'2-digit',minute:'2-digit',hourCycle:'h23'};
+      if(formats.size>=32)formats.clear();
+      try{formats.set(key,{format:new Intl.DateTimeFormat(language,{...options,timeZone:zone}),zone});}
+      catch{formats.set(key,{format:new Intl.DateTimeFormat(language,options)});}
+    }
+    const clock=formats.get(key);
+    const element = node('time', clock.format.format(new Date(entry.at)));
     element.dateTime = entry.at;
-    if (evidence) element.title = entry.timezone || '';
+    if (evidence) element.title = clock.zone || '';
     return element;
   }
 
@@ -45,6 +50,11 @@ export function createIntakeHistory({ document, store, l, customerName, matchesC
     detail.addEventListener('toggle', async () => {
       if (!detail.open || detail.childNodes.length > 1 || !matchesContext(owner)) return;
       const list = node('ol'), more = node('button', l('이전 스캔 더 보기', 'Show older scans'));
+      const planNote = node('p'), eventNote = node('p');
+      planNote.hidden = eventNote.hidden = true;
+      eventNote.setAttribute('role', 'status');
+      let products;
+
       more.type = 'button';
       more.hidden = true;
       const relevant = () => detail.isConnected && visible && matchesContext(owner);
@@ -54,16 +64,36 @@ export function createIntakeHistory({ document, store, l, customerName, matchesC
         try {
           const page = await store.historyEvents(owner.profile, record, { before });
           if (!relevant()) return;
+          if (page.plan) {
+            products = page.plan.products;
+            planNote.hidden = false;
+            planNote.textContent = page.plan.status === 'ready' ?
+              l('입고 당시 상품 기록', 'Original product evidence') :
+              l('당시 상품 정보가 없어 저장된 스캔 코드만 보여요.', 'Original product details unavailable. Showing captured codes only.');
+          }
+          if (page.integrity !== 'complete' || page.rows.some(event => event.inputOmitted)) {
+            eventNote.hidden = false;
+            eventNote.textContent = l('일부 스캔 정보가 없어요. 위의 입고 합계는 그대로예요.', 'Some scan evidence is unavailable. The recorded total is unchanged.');
+          }
           for (const event of page.rows) {
+            const item = products?.get(event.code);
             const line = node('li');
-            line.append(event.code + ' · ', time(event, true));
+            line.value = event.sequence;
+            const evidence = [item?.name, item?.sku, event.code].filter(Boolean);
+            if (item) evidence.push(l('예정 ', 'Expected ') + item.expected + ' EA');
+            if (event.input) evidence.push(l('입력 ', 'Input ') + event.input);
+            line.append(evidence.join(' · ') + ' · ', time(event, true));
             list.append(line);
           }
           before = page.next;
           more.hidden = before === null;
-        } catch {
+        } catch (error) {
           if (relevant()) {
-            list.append(node('li', l('이력을 열지 못했어요. 목록을 다시 확인해 주세요.', 'Could not open the scan history. Refresh the list.')));
+            const message = error.code === 'changed' ? l('기록이 바뀌었어요. 목록을 다시 열어 주세요.', 'The record changed. Refresh the list.') :
+              error.code === 'expired' ? l('기록 보관 기간이 지났어요.', 'The record’s retention period ended.') :
+              error.code === 'missing' ? l('이 기기에 이 기록이 없어요.', 'This record is missing from this device.') :
+              l('이력을 열지 못했어요. 목록을 다시 확인해 주세요.', 'Could not open the scan history. Refresh the list.');
+            list.append(node('li', message));
             more.textContent = l('목록 다시 불러오기', 'Refresh list');
             more.hidden = false;
             more.onclick = () => refresh();
@@ -71,7 +101,8 @@ export function createIntakeHistory({ document, store, l, customerName, matchesC
         } finally { more.disabled = false; }
       };
       more.onclick = load;
-      detail.append(list, more);
+      list.reversed = true;
+      detail.append(planNote, list, eventNote, more);
       await load();
     });
     return detail;
