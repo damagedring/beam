@@ -17,6 +17,7 @@ test('Cry Later example loads fictional B2B and B2C orders and preserves the act
   await help.getByRole('button', { name: demoButtonName }).click();
   await page.locator('#beamActionConfirmation').getByRole('button',{name:'취소',exact:true}).click();
   await help.getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused();
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*3/);
   expect(await savedProfile(page)).toBe(profileBefore);
 
@@ -24,8 +25,29 @@ test('Cry Later example loads fictional B2B and B2C orders and preserves the act
   await example.getByRole('button', { name: demoButtonName }).click();
   await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
   await expect(example.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+  // Hold only the app's queued close handler, not native modal dismissal or focus.
+  await page.evaluate(() => {
+    const dialog = document.getElementById('helpDialog'), restore = dialog.onclose;
+    dialog.onclose = event => {
+      dialog.onclose = restore;
+      window.deliverHelpClose = () => restore.call(dialog, event);
+    };
+  });
   await example.getByRole('button', { name: '닫기', exact: true }).click();
-  await scanCryLaterOrder(page, { tracking: '0003-0001-7001', code: 'CLB00602', progress: /1\s*\/\s*6/ });
+  await expect.poll(() => page.evaluate(() => typeof window.deliverHelpClose)).toBe('function');
+  const query = page.locator('#beamQuery');
+  await query.fill('0003-0001-7001');
+  await query.press('Enter');
+  const field = page.locator('#barcode');
+  await expect(field).toBeFocused();
+  await page.evaluate(() => {
+    const deliver = window.deliverHelpClose;
+    delete window.deliverHelpClose;
+    deliver();
+  });
+  await expect(field).toBeFocused();
+  await enterScan(field, 'CLB00602');
+  await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*6/);
   expect(await savedProfile(page)).toBe(profileBefore);
 
   await page.locator('#beamBack').click();

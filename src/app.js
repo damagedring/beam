@@ -613,12 +613,23 @@ $('confirmInspection').onclick=()=>{
 $('orderMixReview').onclick=()=>{const first=allocationReviewEntries().find(e=>(e.receipt||e.holdOrigin)===state.receipt);if(first&&!state.receiptLocked)openAllocation(first.id,$('orderMixReview'));};
 $('copyConfirmation').onclick=async()=>{const result=refreshReportDialog();if(result.blocked){$('copyConfirmation').disabled=true;return;}try{if(!globalThis.navigator?.clipboard?.writeText)throw Error('clipboard unavailable');await navigator.clipboard.writeText(result.message);notice('안내문을 복사했습니다.');}catch{$('confirmationText').focus();$('confirmationText').select?.();notice('안내문을 선택했습니다. Ctrl+C 또는 복사 메뉴를 사용하세요.');}};
 
-let skipWorkbookDataDialogFocusRestore=false;
+let skipWorkbookDataDialogFocusRestore=false,helpClosingView;
+function closeUtilityDialog(dialog){
+ if(dialog.id==='helpDialog')helpClosingView=document.body.dataset.beamView;
+ dialog.close();
+}
 function openUtilityDialog(id,launcher,focusId){const d=$(id);d.returnFocus=launcher;if(typeof d.showModal==='function')d.showModal();else{notice('이 브라우저는 대화상자를 지원하지 않습니다. 최신 Chrome 또는 Edge에서 열어 주세요.','error');return;}if(id==='dataDialog')MappingUI.refresh();$(focusId).focus();}
-for(const [id,launcher,close,focusId]of [['dataDialog','dataLauncher','dataClose','openWorkbook'],['helpDialog','helpLauncher','helpClose','helpClose'],['activityDialog','activityExpand','activityClose','activityClose'],['reportDialog',null,'reportClose','confirmationText'],['confirmDifferenceDialog',null,'confirmDifferenceClose','confirmDifferenceClose'],['allocationDialog',null,'allocationClose','allocationClose'],['mixAsnDialog',null,'mixAsnClose','mixAsnClose'],['discrepancyReviewDialog',null,'discrepancyReviewClose','discrepancyReviewClose'],['returnRecheckDialog',null,'returnRecheckClose','returnRecheckClose'],['newWorkDialog',null,'newWorkClose','newWorkClose'],['clearCompletionsDialog','clearCompletionsLauncher','clearCompletionsCancel','clearCompletionsCancel']]){const d=$(id);if(launcher)$(launcher).onclick=()=>openUtilityDialog(id,launcher,focusId);$(close).onclick=()=>d.close();d.onclose=()=>{
+for(const [id,launcher,close,focusId]of [['dataDialog','dataLauncher','dataClose','openWorkbook'],['helpDialog','helpLauncher','helpClose','helpClose'],['activityDialog','activityExpand','activityClose','activityClose'],['reportDialog',null,'reportClose','confirmationText'],['confirmDifferenceDialog',null,'confirmDifferenceClose','confirmDifferenceClose'],['allocationDialog',null,'allocationClose','allocationClose'],['mixAsnDialog',null,'mixAsnClose','mixAsnClose'],['discrepancyReviewDialog',null,'discrepancyReviewClose','discrepancyReviewClose'],['returnRecheckDialog',null,'returnRecheckClose','returnRecheckClose'],['newWorkDialog',null,'newWorkClose','newWorkClose'],['clearCompletionsDialog','clearCompletionsLauncher','clearCompletionsCancel','clearCompletionsCancel']]){const d=$(id);if(launcher)$(launcher).onclick=()=>openUtilityDialog(id,launcher,focusId);$(close).onclick=()=>closeUtilityDialog(d);d.onclose=()=>{
  if(id==='dataDialog'&&skipWorkbookDataDialogFocusRestore){skipWorkbookDataDialogFocusRestore=false;return;}
  if(id==='dataDialog'&&dataImportBusy)return;
- const target=$(d.returnFocus||launcher);if(target&&!target.hidden&&!target.disabled)target.focus();else if(id==='confirmDifferenceDialog')focusBeamInput('barcode','receiptBarcode');};d.oncancel=e=>{e.preventDefault();d.close();};d.onkeydown=e=>{if(id==='confirmDifferenceDialog'&&e.key==='Enter'){e.preventDefault();return;}if(e.key!=='Tab')return;const nodes=Array.from(d.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,a[href],[tabindex="0"]')).filter(n=>n.getClientRects().length);if(!nodes.length){e.preventDefault();return;}const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}};}
+ const target=$(d.returnFocus||launcher);
+ if(id==='helpDialog'){
+  // The close event may arrive after Enter has already moved focus to scanning.
+  const focused=document.activeElement;
+  const newerFocus=focused&&focused!==document.body&&focused!==document.documentElement&&!d.contains(focused);
+  if(d.open||newerFocus||helpClosingView!==document.body.dataset.beamView)return;
+ }
+ if(target&&!target.hidden&&!target.disabled)target.focus();else if(id==='confirmDifferenceDialog')focusBeamInput('barcode','receiptBarcode');};d.oncancel=e=>{e.preventDefault();closeUtilityDialog(d);};d.onkeydown=e=>{if(id==='confirmDifferenceDialog'&&e.key==='Enter'){e.preventDefault();return;}if(e.key!=='Tab')return;const nodes=Array.from(d.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,a[href],[tabindex="0"]')).filter(n=>n.getClientRects().length);if(!nodes.length){e.preventDefault();return;}const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}};}
 
 function updateConfirmButton(){paintReturnCompletion({
  $,state,completionState,savedReturnConfirmation,inspectionCompletion,returnReadOnly,receiptIds,latestSheetEvent,
