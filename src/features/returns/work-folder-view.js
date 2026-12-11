@@ -1,3 +1,4 @@
+import { validWorkDetails,workDetailLimits } from './work-details.js';
 import { folderShellMarkup } from '../../components/folder-reel/view.js';
 const folderAsset = new URL('../../assets/work-folders/folder.svg', import.meta.url);
 const receiptAsset = new URL('../../assets/work-folders/receipt.svg', import.meta.url);
@@ -31,6 +32,23 @@ export function createWorkFolderView({document,l,dialog}) {
   function input(label,placeholder) {
     const n=el('input'); n.setAttribute('aria-label',label); n.placeholder=placeholder ?? label; return n;
   }
+  function workDetailsForm(job,commit) {
+    const editor=el('section','','work-folder-work-details');
+    const labels={workName:l('작업 이름','Work name'),workWaybill:l('실물 반송장번호','Physical return waybill')};
+    const controls=new Map();
+    for(const [key,max] of Object.entries(workDetailLimits)){
+      const label=el('label','','work-folder-review-field'), field=input(labels[key],'');
+      field.value=job[key]||'';field.maxLength=max;field.autocomplete='off';
+      if(key==='workWaybill'){field.spellcheck=false;field.autocapitalize='off';}
+      label.append(el('span',labels[key]),field);editor.append(label);controls.set(key,field);
+    }
+    const save=button(l('저장','Save'),()=>{
+      const details=Object.fromEntries([...controls].map(([key,field])=>[key,field.value.trim()]));
+      if(!validWorkDetails(details)||!commit(details))status.textContent=l('작업 정보를 저장하지 못했어요.','Could not save work details.');
+    },'work-folder-primary');
+    editor.append(el('p',l('이 작업에만 기록해요. ASN의 반송장번호는 바뀌지 않아요.','Applies only to this work. It does not change the ASN waybill.')),save);
+    body.append(editor);
+  }
   function fileIcon(isFolder) {
     const img=el('img','', 'work-folder-receipt-icon'); img.src=isFolder?folderAsset:receiptAsset; img.alt=''; return img;
   }
@@ -42,6 +60,7 @@ export function createWorkFolderView({document,l,dialog}) {
   function receipt(part) {
     const paper=el('article','','work-folder-paper');
     paper.append(el('small','RETURN INSPECTION'),el('strong',part.link?.label || part.stores.join(' · ') || l('매장 미기재','Store not recorded')));
+    if(part.link?.workWaybill)paper.append(el('span',l('실물 반송장번호','Physical return waybill')+' · '+part.link.workWaybill));
     for (const value of [part.waybills.join(' · '),part.asns.join(' · '),part.scanUnits?part.scanUnits+' Units':part.link?.mode]) if(value)paper.append(el('span',value));
     return paper;
   }
@@ -51,7 +70,7 @@ export function createWorkFolderView({document,l,dialog}) {
     n.querySelector('.beam-file-paper').append(receipt(part)); return n;
   }
   const folderRow=(name,sub,action)=>row(name,sub,action,true);
-  return {body,el,input,row,folderRow,button,moveRecordsButton,page,receipt,folder,status};
+  return {body,el,input,row,folderRow,button,moveRecordsButton,page,receipt,folder,status,workDetailsForm};
 }
 
 export function bindWorkFolderSurface({$,document,window,navigation,showHome,dialog,launcher,l,isBusy,loadDirectory,onClose}) {

@@ -1,9 +1,11 @@
 import {MAX_RETURN_WORK_SHEETS} from './work-session.js';
 
+import {validWorkDetails,workDetailLimits} from './work-details.js';
+
 export function createWorkDelta({getState, isEnglish, workFields, Engine, MappingCore, ReferenceFingerprint, awaitReferenceFingerprint, checkedWorkJSONSize}) {
  const customerScheme='customer-sha256-chunks-v1',legacyScheme='legacy-confirmation-string-chunks-v1',chunkRows=256,hashPattern=/^[a-f0-9]{64}$/,restorePlans=new WeakMap();
  const fail=(ko,en)=>Error(isEnglish()?en:ko);
- const workKeys=new Set(['version','savedAt','archivedPending','archivedScans','assignment','audit','autoPaused','availabilityEnabled','confirmations','currentBatch','orderTabs','pending','receipt','receiptLocked','scans','store','storeSelection','confirmationCommitments','searchMode','workNumber','workSheets']),excludedKeys=new Set(['data','customerNames','sources']);
+ const workKeys=new Set([...Object.keys(workDetailLimits),'version','savedAt','archivedPending','archivedScans','assignment','audit','autoPaused','availabilityEnabled','confirmations','currentBatch','orderTabs','pending','receipt','receiptLocked','scans','store','storeSelection','confirmationCommitments','searchMode','workNumber','workSheets']),excludedKeys=new Set(['data','customerNames','sources']);
  function checkedWorkKeys(work,fullState=false){if(!work||typeof work!=='object'||Array.isArray(work)||Object.keys(work).some(k=>!workKeys.has(k)&&!(fullState&&excludedKeys.has(k))))throw fail('지원하지 않는 추가 작업 정보가 있어 기록 전용 저장·복원을 중단합니다. 전체 작업파일 기능은 유지됩니다.','Unsupported additional work fields prevent work-only backup/restore. Full work-file functionality remains available.');}
  function validTimestamp(value){if(typeof value!=='string')return false;const m=value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(?:Z|([+-])(\d{2}):(\d{2}))$/);if(!m)return false;const y=+m[1],month=+m[2],day=+m[3],days=[31,(y%4===0&&(y%100!==0||y%400===0))?29:28,31,30,31,30,31,31,30,31,30,31];return month>=1&&month<=12&&day>=1&&day<=days[month-1]&&+m[4]<24&&+m[5]<60&&+m[6]<60&&(!m[7]||(+m[8]<24&&+m[9]<60))&&Number.isFinite(Date.parse(value));}
  function checkedConfirmations(value){if(value===undefined)return [];if(!Array.isArray(value)||value.some(c=>!c||typeof c!=='object'||Array.isArray(c)||Object.keys(c).some(k=>!['receipt','batch','at','signature','outcome'].includes(k))||typeof c.receipt!=='string'||!c.receipt.trim()||typeof c.batch!=='string'||typeof c.signature!=='string'||(c.outcome!==undefined&&!['matched','difference'].includes(c.outcome))||!validTimestamp(c.at)))throw fail('확정 기록의 추가 정보 또는 형식을 확인할 수 없습니다. 기록 전용 저장을 중단합니다.','Unsupported confirmation fields or format prevent work-only backup.');return value;}
@@ -55,6 +57,7 @@ export function createWorkDelta({getState, isEnglish, workFields, Engine, Mappin
  }
  function checkedWorkShape(work,fullState=false,validateSheets=true){
   if(validateSheets)validateWorkSheets(work);
+  if(!validWorkDetails(work))throw fail('작업 이름 또는 실물 반송장번호가 올바르지 않습니다.','Invalid work name or physical return waybill.');
   checkedWorkKeys(work,fullState);if(work.searchMode!==undefined&&!['b2b','b2c'].includes(work.searchMode))throw fail('검색 방식 설정이 올바르지 않습니다.','Invalid search mode.');
   for(const key of ['scans','pending','archivedScans','archivedPending'])if(work[key]!==undefined)checkedEvents(work[key]);
   for(const key of ['savedAt'])if(work[key]!==undefined&&!validTimestamp(work[key]))throw fail('작업 시각 형식이 올바르지 않습니다.','Invalid work timestamp.');

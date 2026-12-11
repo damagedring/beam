@@ -1,3 +1,5 @@
+import {validWorkDetails} from './work-details.js';
+
 // Includes the active sheet. Keep creation and backup validation in sync.
 export const MAX_RETURN_WORK_SHEETS = 500;
 export const returnWorkCapacityMessage = (limit, english) => english
@@ -8,7 +10,7 @@ export const savedReturnConfirmation = (work, receipt) => receipt
   ? (work.confirmations || []).findLast(item => item.receipt === receipt && item.batch === (work.currentBatch || '')) || null
   : null;
 
-export const workFields=['workNumber','currentBatch','searchMode','receipt','store','storeSelection','receiptLocked','assignment','autoPaused','scans','pending','audit','orderTabs','archivedScans','archivedPending','confirmations','confirmationCommitments'];
+export const workFields=['workName','workWaybill','workNumber','currentBatch','searchMode','receipt','store','storeSelection','receiptLocked','assignment','autoPaused','scans','pending','audit','orderTabs','archivedScans','archivedPending','confirmations','confirmationCommitments'];
 
 // A display scope, not a storage filter. Search still finds work in other stores.
 export function returnsSheetScope(work, asnStoreKey, scope='store'){
@@ -45,7 +47,19 @@ function workContextWarning(){
  return false;
 }
 function workSnapshot(s){return Object.fromEntries(workFields.filter(k=>Object.hasOwn(s,k)).map(k=>[k,s[k]]));}
+function saveWorkDetails(batch,details){
+ if(isImportBusy()||!validWorkDetails(details))return false;
+ const state=getState(),active=state.currentBatch===batch;
+ const sheets=state.workSheets||[],work=active?state:sheets.find(w=>w.currentBatch===batch);
+ if(!work)return false;
+ const {workName,workWaybill}=details;
+ if((work.workName||'')===workName&&(work.workWaybill||'')===workWaybill)return true;
+ const next={...work,workName,workWaybill};
+ setState(active?next:{...state,workSheets:sheets.map(w=>w===work?next:w)});
+ changed();draw();return true;
+}
 function workLabel(w){
+ if(w.workName)return w.workName;
  const base=(getLanguage()==='en'?'Work ':'작업 ')+(w.workNumber||1);
  const target=w.searchMode==='b2c'?(w.receipt?getState().customerNames?.[w.receipt]?.[0]||receiptDisplay(w.receipt)||w.receipt:''):w.storeSelection?.name||w.store||rawRows(w.receipt)[0]?.seller||'';
  return base+(target?' · '+target:'');
@@ -109,6 +123,6 @@ function activeWorkAudit(){
  return audit.slice(start);
 }
 
- return {workHasEntries, workReceiptGate, workAllowsReceipt, workContextWarning, workSnapshot,
+ return {saveWorkDetails,workHasEntries, workReceiptGate, workAllowsReceipt, workContextWarning, workSnapshot,
   workLabel, normalizedActiveWork, drawWorkTabs, switchWorkTab, startNewWork, activeWorkAudit};
 }

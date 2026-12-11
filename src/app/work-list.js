@@ -2,14 +2,15 @@ import {discrepancyReview,discrepancyReviewLabel} from '../features/returns/disc
 import {savedReturnConfirmation} from '../features/returns/work-session.js';
 
 export function attachWorkList({
- $,window,getState,isImportBusy,isDirty,beamKnownJobs,beamKnownAsns,workLabel,
+ $,window,getState,isImportBusy,isDirty,beamKnownJobs,beamKnownAsns,workLabel,saveWorkDetails,
  navigation,receiptDisplay,beamL,beamView,switchWorkTab,switchOrderTab,notice,focusBeamInput,
 }){
  const save=$('beamSaveHint');
  function list(){
   const state=getState();
-  return beamKnownJobs().filter(w=>w.currentBatch&&(w.receipt||w.store||w.scans?.length||w.pending?.length||w.audit?.length)).map(w=>({
+  return beamKnownJobs().filter(w=>w.currentBatch&&(w.workNumber>1||w.workName||w.workWaybill||w.receipt||w.store||w.scans?.length||w.pending?.length||w.audit?.length)).map(w=>({
    batch:w.currentBatch,number:w.workNumber||1,label:workLabel(w),mode:w.searchMode==='b2c'?'B2C':'B2B',
+   workName:w.workName||'',workWaybill:w.workWaybill||'',
    active:w===state&&navigation.isInspection(),
    orders:beamKnownAsns(w).map(id=>{
     const saved=savedReturnConfirmation(w,id),review=discrepancyReview(saved,w.audit);
@@ -42,5 +43,5 @@ export function attachWorkList({
  };
  navigation.watchView(view=>{$('workSidebarToggle').hidden=view==='home'||view==='folders';});
  new window.MutationObserver(updateSave).observe($('saved'),{childList:true,subtree:true,characterData:true});
- return {list,open,focus:()=>focusBeamInput('barcode'),updateSave};
+ return {list,open,saveDetails:saveWorkDetails,focus:()=>focusBeamInput('barcode'),updateSave};
 }

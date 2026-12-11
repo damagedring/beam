@@ -11,7 +11,7 @@ import { refreshLinkedReturnWork } from './work-folder-live.js';
 import { bindWorkFolderSurface, createWorkFolderView, matchFolderText } from './work-folder-view.js';
 
 const labelFor=(p,l)=>p.link?.label || p.stores.join(' · ') || l('매장 미기재','Store not recorded');
-const recordMeta=p=>[p.retainedLabel,p.link?.mode,...p.waybills,...p.asns,p.scanUnits?p.scanUnits+' Units':''].filter(Boolean).join(' · ');
+const recordMeta=p=>[p.retainedLabel,p.link?.mode,p.link?.workWaybill,...p.waybills,...p.asns,p.scanUnits?p.scanUnits+' Units':''].filter(Boolean).join(' · ');
 const normalizeCode=value=>/^[\p{L}\p{N}_.-]{1,40}$/u.test(value.trim()) ? value.trim() : '';
 
 export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId,historyView,localExport,canLocalExport}) {
@@ -52,7 +52,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     const known=new Map(snapshots.map(part=>[part.batch,part]));
     for(const job of workList.list()){
       const part=known.get(job.batch)??{batch:job.batch,stores:[],waybills:[],asns:[],scanUnits:0,observations:[]};
-      known.set(job.batch,{...part,link:{label:job.mode==='B2C'?l('작업 ','Work ')+job.number:job.label,mode:job.mode}});
+      known.set(job.batch,{...part,link:{label:job.mode==='B2C'?(job.workName||l('작업 ','Work ')+job.number):job.label,mode:job.mode,workName:job.workName,workWaybill:job.workWaybill}});
     }
     return [...known.values()];
   }
@@ -83,13 +83,28 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     afterClose=workList.focus;
     surface.close();
   }
-  function liveActions(job){
+  function editWorkDetails(job,back){
+    page(l('작업 정보','Work details'),back);
+    view.workDetailsForm(job,details=>{
+      if(!workList.saveDetails(job.batch,details))return false;
+      back();
+      status.textContent=l('작업 정보를 저장했어요.','Work details saved.');
+      return true;
+    });
+  }
+  function liveActions(job,back){
+    if(job.workWaybill)body.append(el('p',l('실물 반송장번호','Physical return waybill')+' · '+job.workWaybill));
+    body.append(button(l('작업 정보 편집','Edit work details'),()=>editWorkDetails(job,back),'work-folder-tertiary'));
     body.append(button(l('작업 열기','Open work'),()=>reopen(job),'work-folder-primary'));
     for(const order of job.orders){
       body.append(row(order.label,order.status,()=>reopen(job,order.id)));
     }
   }
-  function liveDetail(job,back){page(job.label,back);liveActions(job);}
+  function liveDetail(job,back){
+    const current=workList.list().find(item=>item.batch===job.batch);
+    if(!current){back();return;}
+    page(current.label,back);liveActions(current,()=>liveDetail(current,back));
+  }
   async function inbox(checked=new Set()){
     const folders=await repo.list();if(!dialog.open)return;
     const jobs=unfiledFrom(folders), moved=folders.find(record=>record.id===unfiledReturnWorkId);
@@ -100,7 +115,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     const list=el('div','','work-folder-list');
     const file=button(l('폴더에 담기','Add to folder'),()=>void run(()=>directory(selected)),'work-folder-primary');
     const paint=()=>{
-      const jobsShown=jobs.filter(job=>matchFolderText([job.label,job.mode,...job.orders.map(order=>order.label)].join(' '),search.value));
+      const jobsShown=jobs.filter(job=>matchFolderText([job.label,job.mode,job.workWaybill,...job.orders.map(order=>order.label)].join(' '),search.value));
       list.replaceChildren(...jobsShown.map(job=>{
         const group=el('div','','work-folder-select-row'),label=el('label'),check=el('input');
         check.type='checkbox';check.checked=selected.has(job.batch);check.setAttribute('aria-label',job.label);
@@ -376,7 +391,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       paper.focus({preventScroll:true});
       body.append(nav);
     }
-    if(live)liveActions(live);
+    if(live)liveActions(live,()=>peek(part.batch));
   }
   async function refresh() {
     if(!active.selection.workLinks?.length)return 'unchanged';
@@ -407,11 +422,12 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     const scope=summarizeWorkOrderIds(selection,getIndex(getState().data).rawByReceipt);
     const list=el('div','','work-folder-list');
     list.setAttribute('role','list');
-    for(const {number,ids} of scope.works){
+    for(const {number,ids,workName,workWaybill} of scope.works){
       const item=el('div','','work-folder-row-copy work-folder-order');
       item.setAttribute('role','listitem');
-      item.append(el('strong',l('작업 ','Work ')+number),
+      item.append(el('strong',workName||l('작업 ','Work ')+number),
         el('small',[...ids].sort().join(' · ')||l('외부 오더 식별자 없음','No external order ID')));
+      if(workWaybill)item.append(el('small',l('실물 반송장번호','Physical return waybill')+' · '+workWaybill));
       list.append(item);
     }
     body.append(el('p',l('외부 오더 식별자','External order IDs')),list);

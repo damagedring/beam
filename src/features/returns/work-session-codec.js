@@ -1,6 +1,8 @@
 import { eventCode, getIndex, invalidate, reconcile, units } from '../../domain/reconcile.js';
 import { MappingCore } from '../../import/mapping/profiles.js';
 
+import {validWorkDetails} from './work-details.js';
+
 const outcomes = new Set(['accepted', 'excess', 'unknown', 'conflict', 'held']);
 const dataKinds = ['raw', 'sku', 'loc'];
 
@@ -35,6 +37,7 @@ export function validateReturnsWorkSession(session, { preserveIndex = false } = 
   if (session?.searchMode !== undefined && !['b2b', 'b2c'].includes(session.searchMode)) {
     throw Error('검색 방식 설정이 올바르지 않습니다.');
   }
+  if(session&&!validWorkDetails(session))throw Error('작업 이름 또는 실물 반송장번호가 올바르지 않습니다.');
   const data = session?.data;
   if (session?.version !== 1 || !data || !Array.isArray(session.scans) ||
       !dataKinds.every(kind => Array.isArray(data[kind]))) {

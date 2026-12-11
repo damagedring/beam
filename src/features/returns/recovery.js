@@ -3,10 +3,12 @@ import { utf8ByteLength } from "./work-size.js";
 
 const checkpointFields=['scans','pending','archivedScans','archivedPending','confirmations','confirmationCommitments'];
 
+const hasScanEvidence=sheet=>checkpointFields.some(key=>Array.isArray(sheet?.[key])&&sheet[key].length)||
+ (Array.isArray(sheet?.audit)&&sheet.audit.some(entry=>entry?.events?.length));
+
 export function hasRecoveryRecords(work){
  return [work,...(Array.isArray(work?.workSheets)?work.workSheets:[])].some(sheet=>
-  checkpointFields.some(key=>Array.isArray(sheet?.[key])&&sheet[key].length)||
-  (Array.isArray(sheet?.audit)&&sheet.audit.some(entry=>entry?.events?.length)));
+  !!(sheet?.workName||sheet?.workWaybill)||hasScanEvidence(sheet));
 }
 
 export function offerRecoveryDraft(draft){
@@ -169,7 +171,7 @@ export function createBrowserRecovery(api){
 const scopesOf=work=>{
  const ids=new Set();
  for(const w of [work,...(work.workSheets||[])]){
-  if(!hasRecoveryRecords({...w,workSheets:undefined}))continue;
+  if(!hasScanEvidence(w))continue;
   for(const id of [w.receipt,...(w.orderTabs||[]),...(w.scans||[]).map(e=>e.receipt),...(w.pending||[]).map(e=>e.holdOrigin),...(w.confirmations||[]).map(e=>e.receipt)])if(id)ids.add(id);
  }
  return ids;

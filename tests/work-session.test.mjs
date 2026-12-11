@@ -15,13 +15,20 @@ test('switching work sheets preserves the previous records and restores each act
   selectedWorkStoreKey:()=>state.store,modeAllowsReceipt:()=>true,asnStoreKey:()=>state.store,notice(){},
   receiptDisplay:id=>id,rawRows:()=>[],makeId:()=>`new-${++id}`,closeStoreList(){},closeReceiptList(){},
   resolvedStoreName:()=>'',resetWorkView(){resets++;},changed(){},draw(){}});
+ assert.equal(session.saveWorkDetails('first',{workName:'Day shift',workWaybill:'000031'}),true);
  assert.equal(session.switchWorkTab('',true),true);
+ assert.equal(state.workWaybill,undefined);
+ assert.equal(session.saveWorkDetails('first',{workName:'Recount',workWaybill:'000031'}),true);
+ assert.equal(state.workName,undefined);
  assert.equal(state.currentBatch,'new-1');
  assert.deepEqual(state.scans,[]);
  assert.equal(state.workSheets[0].scans[0].id,'one');
  state.scans.push({id:'two',batch:'new-1',receipt:'ASN-2'});
  assert.equal(session.switchWorkTab('first'),true);
  assert.equal(state.scans[0].id,'one');
+ assert.equal(state.workName,'Recount');
+ assert.equal(state.workWaybill,'000031');
+ assert.equal(session.saveWorkDetails('first',{workName:'bad\nvalue',workWaybill:'000031'}),false);
  assert.equal(state.workSheets[0].scans[0].id,'two');
  blocked=true;
  assert.equal(session.switchWorkTab('new-1'),false);

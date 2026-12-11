@@ -1,0 +1,47 @@
+import {expect} from '@playwright/test';
+import {buffer} from 'node:stream/consumers';
+import {enterScan,openWorkFolderManager,returnsInspection,test} from './beam-fixture.mjs';
+
+for(const phone of [false,true])test.describe(phone?'compact':'desktop',()=>{
+if(phone)test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+test(`work details round-trip without changing ASN tracking or counts (${phone?'compact':'desktop'})`,async({beam:page})=>{
+  await returnsInspection(page,{singleOrder:true});
+  await enterScan(page.locator('#barcode'),'0012345678901');
+  await page.locator('#beamHomeBack').click();
+  if(!await page.locator('#beamHome').isVisible())await page.locator('#beamHomeBack').click();
+  await openWorkFolderManager(page);
+  const folder=page.locator('#workFolderDialog');
+  const button=name=>folder.getByRole('button',{name,exact:typeof name==='string'});
+  await button(/미분류 작업/).click();
+  await button(/작업 1/).click();
+  await button('작업 정보 편집').click();
+  await folder.getByRole('textbox',{name:'작업 이름',exact:true}).fill('12월 실물 대조');
+  const waybill=folder.getByRole('textbox',{name:'실물 반송장번호',exact:true});
+  await waybill.fill('0000-3150');
+  if(process.env.BEAM_DETAILS_CAPTURE)await page.screenshot({path:`/tmp/beam-work-details-${phone?'phone':'desktop'}.png`});
+  await waybill.press('Enter');
+  await expect(waybill).toBeVisible();
+  await button('저장').click();
+  await expect(folder.getByRole('heading')).toHaveText('12월 실물 대조');
+  await expect(folder.getByText('실물 반송장번호 · 0000-3150')).toBeVisible();
+  await button('뒤로').click();
+  await folder.getByRole('checkbox',{name:'12월 실물 대조'}).check();
+  await button('폴더에 담기').click();
+  await button(/새 작업폴더/).click();
+  await folder.getByRole('textbox',{name:'폴더 이름'}).fill('현장 대조');
+  await button('폴더 만들기').click();
+  await button('합산 확인').click();
+  await expect(folder.getByText('실물 반송장번호 · 0000-3150')).toBeVisible();
+  const pending=page.waitForEvent('download');
+  await button('스캔 합산 XLSX 저장').click();
+  const xlsx=(await buffer(await (await pending).createReadStream())).toString('utf8');
+  expect(xlsx).toContain('12월 실물 대조');
+  expect(xlsx).toContain('0000-3150');
+  expect(xlsx).toContain('1111-2222-3333');
+  await button('뒤로').click();
+  await button(/12월 실물 대조/).click();
+  await button('작업 열기').click();
+  await expect(page.locator('#barcode')).toBeEnabled();
+  await expect(page.locator('#workTabs')).toContainText('12월 실물 대조');
+});
+});

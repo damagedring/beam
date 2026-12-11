@@ -17,7 +17,9 @@ function externalIds(event, byReceipt, lookups) {
 }
 
 export function summarizeWorkOrderIds(selection, byReceipt) {
-  const grouped=new Map(selection.batches.map((batch,index)=>[batch,{batch,number:index+1,ids:new Set()}]));
+  const links=new Map(selection.workLinks??[]);
+  const grouped=new Map(selection.batches.map((batch,index)=>[batch,{batch,number:index+1,ids:new Set(),
+    workName:links.get(batch)?.workName||'',workWaybill:links.get(batch)?.workWaybill||''}]));
   const externalByScan=new Map(), lookups=new Map();
   for(const event of selection.observations){
     const external=externalIds(event,byReceipt,lookups);
@@ -84,7 +86,7 @@ export function exportWorkFolderScans(source, decisions, scope, cartons, {layout
         row[6],e.code,row[9],entry.qty,carton.confirmed?'Recorded':'Unreviewed']);
     }
   }
-  const workRows=scope.works.flatMap(({number,ids})=>ids.size
-    ? [...ids].sort().map(id=>[number,id]) : [[number,'']]);
+  const workRows=scope.works.flatMap(({number,ids,workName,workWaybill})=>
+    (ids.size?[...ids].sort():['']).map(id=>[number,id,workName,workWaybill]));
   return workFolderScanWorkbook({lines:[...result.lines,...totals.values()],layout,workRows,evidence,mix,english});
 }

@@ -1,3 +1,4 @@
+import { validWorkDetails } from './work-details.js';
 import { createScopedHistoryDirectory } from './scoped-history-directory.js';
 import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
 import { innerCartonMixRows, pinInnerCartonReferences, validateInnerCartons } from './inner-carton-mix.js';
@@ -132,7 +133,7 @@ function validateReturnFolder({selection,decisions,innerCartons}) {
   valid(selection.workLinks===undefined||isList(selection.workLinks,maxFolderBatches));
   for(const link of selection.workLinks??[]) {
     valid(Array.isArray(link)&&link.length===2&&batches.has(link[0])&&!links.has(link[0])&&
-      ['B2B','B2C'].includes(link[1]?.mode)&&optionalText(link[1].label));
+      ['B2B','B2C'].includes(link[1]?.mode)&&optionalText(link[1].label)&&validWorkDetails(link[1]));
     links.add(link[0]);
   }
   valid(decisions instanceof Map&&decisions.size<=ids.size&&isList(innerCartons,maxFolderScans));

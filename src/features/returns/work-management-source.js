@@ -47,7 +47,8 @@ function extractPart(sheet, data, ix, savedAt, external) {
   if (!observations.length) return null;
   const lastScanAt=observations.reduce((last,e)=>Date.parse(e.at)>Date.parse(last)?e.at:last,observations[0].at);
   return {
-    batch, number:sheet.workNumber ?? null, savedAt:text(savedAt), lastScanAt,
+    batch, ...(sheet.workName||sheet.workWaybill?{link:{mode:'B2B',label:text(sheet.workName)||one(observations.map(e=>e.store)),workName:text(sheet.workName),workWaybill:text(sheet.workWaybill)}}:{}),
+    number:sheet.workNumber ?? null, savedAt:text(savedAt), lastScanAt,
     stores:unique(observations.map(e=>e.store)), waybills:unique(observations.map(e=>e.waybill)),
     asns:unique(observations.flatMap(e=>[e.observedAsn,e.assignedAsn])),
     scanUnits:observations.reduce((n,e)=>n+e.qty,0), observations,

@@ -27,7 +27,7 @@ test('saved return work reads 0.14-style split sheets without applying them and 
       archivedScans:[scan('archived','previous','0001','ASN-A')],pending:[],audit:[
         {id:'history-undo',at,action:'오더 최근 입력 취소',receipt:'ASN-A',events:[scan('undone','first','0001','ASN-A')]},
       ],workSheets:[
-        {workNumber:2,currentBatch:'third',searchMode:'b2b',receipt:'ASN-C',scans:[scan('moved','third','0001','ASN-A',2)],
+        {workNumber:2,currentBatch:'third',workName:'Parcel recount',workWaybill:'00003150',searchMode:'b2b',receipt:'ASN-C',scans:[scan('moved','third','0001','ASN-A',2)],
           pending:[{...scan('outside','third','0002',''),holdOrigin:'ASN-C',holdForStore:'Fiction Store'}],
           audit:[{id:'history',at,action:'스캔',receipt:'ASN-C',events:[scan('moved','third','0001','ASN-C',2)]}]},
         {workNumber:3,currentBatch:'customer',searchMode:'b2c',receipt:'B2C',scans:[scan('customer-scan','customer','0001','B2C')],pending:[],audit:[]},
@@ -81,6 +81,7 @@ test('saved return work reads 0.14-style split sheets without applying them and 
     const overlap=await a.save({...draft,name:'Different'},null);
     const reloaded=await createReturnWorkStore('personal-one').read(draft.id);
     return {
+      workDetails:[parts,fromDelta,fromRecovery].map(list=>[list[1].link.workName,list[1].link.workWaybill]),
       parts:parts.map(p=>[p.batch,p.scanUnits]), restored:fromRecovery.map(p=>p.scanUnits), same:original===JSON.stringify(live),
       mismatched, conflicting, blocked, before:before.unresolved.map(x=>x.reason), observed:evidence.observed,
       included:evidence.included, excluded:evidence.excluded, sheets, first, overlap,
@@ -88,7 +89,7 @@ test('saved return work reads 0.14-style split sheets without applying them and 
       other:await b.list(), size:(await a.list()).length,
     };
   });
-  expect(result).toMatchObject({parts:[['first',3],['third',3]],restored:[3,3],same:true,mismatched:true,conflicting:true,
+  expect(result).toMatchObject({workDetails:Array(3).fill(['Parcel recount','00003150']),parts:[['first',3],['third',3]],restored:[3,3],same:true,mismatched:true,conflicting:true,
     blocked:true,before:['grade','grade','grade','pending'],observed:6,included:5,excluded:1,first:true,overlap:false,
     preserved:'Fiction return',qty:5,other:[],size:1});
   const [order,trace]=result.sheets;

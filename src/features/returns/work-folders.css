@@ -60,6 +60,9 @@ html[data-theme=dark] #workFolderDialog .work-folder-primary {background:rgb(239
 #workFolderDialog .work-folder-move {margin-inline-start:auto;inline-size:44px;block-size:44px;padding:0;display:grid;place-items:center;}
 #workFolderDialog .work-folder-move svg {inline-size:23px;block-size:23px;}
 #workFolderDialog .work-folder-review {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border-block-end:1px solid rgb(136 136 136 / 0.4);padding-block:12px;}
+#workFolderDialog .work-folder-work-details {display:grid;gap:14px;padding:8px 12px 12px;font-size:13px;}
+#workFolderDialog .work-folder-work-details input {font-size:16px;}
+#workFolderDialog .work-folder-work-details p {margin:0;}
 #workFolderDialog .work-folder-review strong {grid-column:1/-1;overflow-wrap:anywhere;}
 #workFolderDialog .work-folder-order {padding-block:10px;border-block-end:1px solid color-mix(in srgb,currentColor 14%,transparent);overflow-wrap:anywhere;}
 #workFolderDialog .work-folder-totals {margin:0;padding-inline-start:20px;font-size:13px;}

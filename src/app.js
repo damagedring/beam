@@ -278,7 +278,7 @@ const {closeReceiptList, closeStoreList, receiptDisplay, receiptIdentityLabel, r
  trackingOrders:value=>trackingOrders(value), uiIndex, workContextWarning:()=>workContextWarning(),
  workHasEntries:()=>workHasEntries(), workReceiptGate:()=>workReceiptGate(),
 });
-const {workHasEntries, workReceiptGate, workAllowsReceipt, workContextWarning, workSnapshot,
+const {saveWorkDetails, workHasEntries, workReceiptGate, workAllowsReceipt, workContextWarning, workSnapshot,
  workLabel, normalizedActiveWork, drawWorkTabs, switchWorkTab, startNewWork, activeWorkAudit}=createWorkSession({
  $, document, requestAnimationFrame, getState:()=>state, setState:value=>{state=value;},
  getLanguage:()=>language, isImportBusy:()=>dataImportBusy, isB2C, selectedWorkStoreKey, modeAllowsReceipt,
@@ -763,7 +763,7 @@ $('scanSound').onchange=()=>scanAudio.setEnabled($('scanSound').checked);
 $('beamConnect').onclick=()=>$('dataLauncher').click();
 $('beamStart').onclick=beamAdvance;
 const workList=attachWorkList({
- $,window,getState:()=>state,isImportBusy:()=>dataImportBusy,isDirty:()=>dirty,beamKnownJobs,beamKnownAsns,workLabel,
+ $,window,getState:()=>state,isImportBusy:()=>dataImportBusy,isDirty:()=>dirty,beamKnownJobs,beamKnownAsns,workLabel,saveWorkDetails,
  navigation,receiptDisplay,beamL,beamView,switchWorkTab,switchOrderTab,notice,focusBeamInput,
 });
 attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download,workList,
