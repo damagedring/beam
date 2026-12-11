@@ -23,6 +23,7 @@ async function observeNavigation(page,info,name,hasContext=false) {
   }
   const bounds=await nav.boundingBox();
   expect(bounds.x+bounds.width).toBeLessThanOrEqual(suffix);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(suffix);
   await nav.screenshot({path:info.outputPath(name+'-'+suffix+'-'+theme+'.png')});
  }
 }
@@ -42,6 +43,7 @@ for(const width of [320,390,1440]) test('shared Beam navigation shape across wor
  await expect(panel).toBeVisible();
  const rect=await panel.boundingBox();
  expect(rect.x+rect.width).toBeLessThanOrEqual(width);
+ if(width<=760)expect(rect.y).toBeGreaterThanOrEqual((await page.locator('body>header').boundingBox()).height);
  await context.press('Escape');
  await expect(panel).toBeHidden();
  await expect(context).toBeFocused();

@@ -5,11 +5,11 @@ test.use({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
 
 async function joinedNav(page,{context=false}={}){
  const nav=page.locator('#beamWorkNav'),logo=nav.locator('#beamHomeBack'),bridge=logo.locator('.beam-nav-join');
- const [a,b]=await Promise.all([logo.boundingBox(),bridge.boundingBox()]);
+ const work=nav.locator(':is(#beamBack,#cartonBack,#beamWorkStatus):visible');
+ const [a,b,right]=await Promise.all([logo.boundingBox(),bridge.boundingBox(),work.boundingBox()]);
  expect(b.y).toBeCloseTo(a.y,0);
- expect(b.x-a.x).toBeCloseTo(32,0);
+ expect(b.x+b.width/2).toBeCloseTo((a.x+a.width+right.x)/2,0);
  expect(a.x+a.width).toBeGreaterThan(b.x);
- const right=await nav.locator(':is(#beamBack,#cartonBack,#beamWorkStatus):visible').boundingBox();
  expect(b.x+b.width).toBeGreaterThan(right.x);
  await expect(nav.locator('#beamContextToggle'))[context?'toBeVisible':'toBeHidden']();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
