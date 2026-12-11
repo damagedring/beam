@@ -73,7 +73,8 @@ for(const workflow of ['returns','blind','outbound','inventory','inventory carto
   if(workflow==='returns') expect(productY).toBeLessThan(codeY);
   else expect(codeY).toBeLessThan(productY);
   const rows=root.locator('.inspection-recent-ledger .sheet-row');
-  await expect(root.locator('.inspection-sequence-time time').first()).toBeVisible();
+  const timestamp=workflow==='returns'?'.sheet-time time':'.inspection-sequence-time time';
+  await expect(root.locator(timestamp).first()).toBeVisible();
   await expect.poll(async()=>Math.ceil((await rows.first().boundingBox()).height)).toBeLessThanOrEqual(68);
   await expect.poll(async()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
   await page.evaluate(()=>window.scrollTo(0,0));

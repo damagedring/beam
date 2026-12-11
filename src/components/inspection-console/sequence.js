@@ -131,7 +131,7 @@ function captureOutgoing(ledger,first,entries){
  clone.inert=true;
  clone.setAttribute('aria-hidden','true');
  clone.style.cssText='position:absolute;pointer-events:none;inset-inline:0;top:'+(bounds.top-origin.top)+'px';
- return {clone,height:bounds.height};
+ return {clone,distance:Math.max(0,bounds.bottom-origin.top)};
 }
 
 function drawInlineSequence(container,state,first,selected,focus,before,outgoing){
@@ -155,19 +155,24 @@ function drawInlineSequence(container,state,first,selected,focus,before,outgoing
  });
  if(focus)ledger.querySelector('[aria-current=true]')?.focus({preventScroll:true});
  if(!before.size)return;
- const timing={duration:180,easing:'cubic-bezier(.2,.7,.3,1)'};
+ // Start gently, keep the motion monotonic, and measure live row positions when
+ // a new scan arrives before the previous roll has settled.
+ const timing={duration:240,easing:'cubic-bezier(.24,.12,.32,1)'};
  if(outgoing){
-  const {clone,height}=outgoing;
+  const {clone,distance}=outgoing;
   ledger.querySelector('tbody').append(clone);
-  clone.animate([{transform:'translateY(0)'},{transform:'translateY(-'+height+'px)',opacity:0}],{...timing,fill:'forwards'})
+  clone.animate([{transform:'translateY(0)'},
+   {transform:'translateY(-'+distance+'px)',opacity:0}],{...timing,fill:'forwards'})
    .finished.then(()=>clone.remove(),()=>clone.remove());
  }
  const motions=rows.map((row,i)=>{
   const top=row.getBoundingClientRect().top;
   const previous=before.get(row.dataset.scanEvent);
   const entrance=previous==null;
-  const offset=entrance&&i>0?top-rows[i-1].getBoundingClientRect().top:0;
-  return {row,entrance,offset:entrance?(before.size===recentSize?offset:0):previous-top};
+  const predecessor=rows[i-1];
+  const lead=entrance&&predecessor?before.get(predecessor.dataset.scanEvent):null;
+  const offset=entrance ? (before.size===recentSize&&lead!=null?lead+predecessor.getBoundingClientRect().height-top:0) : previous-top;
+  return {row,entrance,offset:Math.max(0,offset)};
  });
  for(const {row,entrance,offset} of motions){
   if(!entrance&&Math.abs(offset)<1)continue;

@@ -103,4 +103,41 @@ test('only appends move the full five-row window and the ordinal rides inside ea
  await enterScan(scan,'CLB01502');
  await expect(ordinal.last()).toHaveText('→9');
  expect(await page.evaluate(()=>window.recentAnimations)).toEqual([]);
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const geometry = await scan.evaluate(async field=>{
+  const panel=document.getElementById('scanActivity');
+  const labels=()=>[...panel.querySelectorAll('[data-scan-ordinal]')].map(el=>Number(el.dataset.scanOrdinal));
+  const snapshot=()=>Array.from(panel.querySelectorAll('tr[data-scan-event]'),row=>{
+   const button=row.querySelector('[data-scan-ordinal]'), r=row.getBoundingClientRect(), b=button.getBoundingClientRect();
+   return [Number(button.dataset.scanOrdinal),r.top,Math.abs(r.top+r.height/2-b.top-b.height/2)];
+  });
+  const count=()=>panel.querySelectorAll('.recent-exit-row').length;
+  const post=()=>{field.value='CLB01501';field.form.requestSubmit();};
+  const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  const frames=[{rows:snapshot(),ghost:count()}];
+  post();
+  for(let i=0;i<3;i++){
+   await frame();
+   frames.push({rows:snapshot(),ghost:count()});
+  }
+  const firstStillMoving=panel.getAnimations({subtree:true}).length>0;
+  post();
+  for(let i=0;i<25;i++){
+   await frame();
+   frames.push({rows:snapshot(),ghost:count()});
+  }
+  return {firstStillMoving,labels:labels(),frames};
+ });
+ expect(geometry.firstStillMoving).toBe(true);
+ expect(geometry.labels).toEqual([7,8,9,10,11]);
+ for(const frame of geometry.frames){
+  expect(frame.rows).toHaveLength(5);
+  expect(frame.ghost).toBeLessThanOrEqual(1);
+  for(const [, ,distance] of frame.rows)expect(distance).toBeLessThan(2);
+ }
+ for(const n of [7,8,9]){
+  const tops=geometry.frames.map(frame=>frame.rows.find(row=>row[0]===n)[1]);
+  for(let i=1;i<tops.length;i++)expect(tops[i]-tops[i-1]).toBeLessThan(1);
+ }
+ await expect(page.locator('#scanActivity .recent-exit-row')).toHaveCount(0);
 });
