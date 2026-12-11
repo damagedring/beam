@@ -1,3 +1,4 @@
+import { createReturnWorkSplitPanel } from './work-folder-split.js';
 import { getIndex } from '../../domain/reconcile.js';
 import { exportWorkFolderScans, summarizeWorkOrderIds } from './work-folder-scan-export.js';
 import { bindReceiptPaging } from '../../components/folder-reel/touch.js';
@@ -14,7 +15,7 @@ const labelFor=(p,l)=>p.link?.label || p.stores.join(' · ') || l('매장 미기
 const recordMeta=p=>[p.retainedLabel,p.link?.mode,p.link?.workWaybill,...p.waybills,...p.asns,p.scanUnits?p.scanUnits+' Units':''].filter(Boolean).join(' · ');
 const normalizeCode=value=>/^[\p{L}\p{N}_.-]{1,40}$/u.test(value.trim()) ? value.trim() : '';
 
-export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId,historyView,localExport,canLocalExport}) {
+export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,confirmSplit,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId,historyView,localExport,canLocalExport}) {
   const dialog=$('workFolderDialog'), launcher=$('beamWorkFolder');
   const view=createWorkFolderView({document,l,dialog});
   const {body,el,input,row,button,moveRecordsButton,page:showPage,folder,receipt,folderRow,status}=view;
@@ -92,10 +93,14 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       return true;
     });
   }
+  const selectSplit=createReturnWorkSplitPanel({view,l,workList,confirmSplit,repo,page,run,error,
+    isOpen:()=>dialog.open, showCreated:job=>liveDetail(job,()=>void run(()=>inbox()))});
   function liveActions(job,back){
     if(job.workWaybill)body.append(el('p',l('실물 반송장번호','Physical return waybill')+' · '+job.workWaybill));
     body.append(button(l('작업 정보 편집','Edit work details'),()=>editWorkDetails(job,back),'work-folder-tertiary'));
     body.append(button(l('작업 열기','Open work'),()=>reopen(job),'work-folder-primary'));
+    if(workList.splitWork(job.batch).orders?.length)body.append(button(l('ASN을 새 작업으로 분리','Split an ASN into new work'),
+      ()=>selectSplit(job,back),'work-folder-tertiary'));
     for(const order of job.orders){
       body.append(row(order.label,order.status,()=>reopen(job,order.id)));
     }

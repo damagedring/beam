@@ -2,7 +2,7 @@ import {discrepancyReview,discrepancyReviewLabel} from '../features/returns/disc
 import {savedReturnConfirmation} from '../features/returns/work-session.js';
 
 export function attachWorkList({
- $,window,getState,isImportBusy,isDirty,beamKnownJobs,beamKnownAsns,workLabel,saveWorkDetails,
+ $,window,getState,isImportBusy,isDirty,beamKnownJobs,beamKnownAsns,workLabel,saveWorkDetails,splitWork,workRevision,
  navigation,receiptDisplay,beamL,beamView,switchWorkTab,switchOrderTab,notice,focusBeamInput,
 }){
  const save=$('beamSaveHint');
@@ -43,5 +43,5 @@ export function attachWorkList({
  };
  navigation.watchView(view=>{$('workSidebarToggle').hidden=view==='home'||view==='folders';});
  new window.MutationObserver(updateSave).observe($('saved'),{childList:true,subtree:true,characterData:true});
- return {list,open,saveDetails:saveWorkDetails,focus:()=>focusBeamInput('barcode'),updateSave};
+ return {list,open,splitWork,workRevision,saveDetails:saveWorkDetails,focus:()=>focusBeamInput('barcode'),updateSave};
 }

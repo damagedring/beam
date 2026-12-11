@@ -1,3 +1,4 @@
+import {applyReturnWorkSplit, planReturnWorkSplit} from './work-split.js';
 import {validWorkDetails} from './work-details.js';
 
 // Includes the active sheet. Keep creation and backup validation in sync.
@@ -28,7 +29,7 @@ export function createWorkSession({
  $, document, requestAnimationFrame, getState, setState, getLanguage, isImportBusy,
  isB2C, selectedWorkStoreKey, modeAllowsReceipt, asnStoreKey, notice,
  receiptDisplay, rawRows, makeId, closeStoreList, closeReceiptList,
- resolvedStoreName, resetWorkView, changed, draw,
+ resolvedStoreName, resetWorkView, changed, draw, canSplit, splitScopeAllowed, splitBusy, validateSplit,
 }) {
 function workHasEntries(){
  if(getState().scans.length||getState().pending?.length||getState().confirmations?.some(c=>c.batch===getState().currentBatch))return true;
@@ -57,6 +58,46 @@ function saveWorkDetails(batch,details){
  const next={...work,workName,workWaybill};
  setState(active?next:{...state,workSheets:sheets.map(w=>w===work?next:w)});
  changed();draw();return true;
+}
+function splitWork(batch, asn='', apply=false){
+ if(isImportBusy()||!canSplit())return {reason:'scope'};
+ const state=getState(),sheets=state.workSheets||[],active=state.currentBatch===batch;
+ const work=active?workSnapshot(state):sheets.find(w=>w.currentBatch===batch);
+ if(!work||work.searchMode==='b2c')return {reason:'scope'};
+ const storeFor=id=>{
+  const key=asnStoreKey(id);
+  if(!key||!splitScopeAllowed(id))return null;
+  const [name,company,address]=JSON.parse(key);
+  return {key,selection:{name,company,address}};
+ };
+ if(!asn){
+  const rows=new Map();
+  for(const event of work.scans||[]){
+   if(!rows.has(event.receipt))rows.set(event.receipt,{id:event.receipt,qty:0});
+   rows.get(event.receipt).qty+=event.qty??1;
+  }
+  const stores=new Map([...rows.keys()].map(id=>[id,storeFor(id)]));
+  if(new Set([...stores.values()].filter(Boolean).map(s=>s.key)).size<2)return {orders:[]};
+  return {orders:[...rows.values()].map(row=>({...row,label:receiptDisplay(row.id)||row.id,store:stores.get(row.id)?.selection?.name||''}))};
+ }
+ if(sheets.length+1>=MAX_RETURN_WORK_SHEETS)return {reason:'capacity'};
+ const plan=planReturnWorkSplit(work,asn,storeFor);
+ if(plan.reason||!apply)return plan;
+ if(active&&splitBusy(asn))return {reason:'evidence'};
+ const moving=new Set(plan.moved.map(e=>e.id));
+ const others=[...sheets,state].filter(w=>w.currentBatch!==batch);
+ if(others.some(w=>['scans','pending','archivedScans','archivedPending'].some(k=>w[k]?.some(e=>moving.has(e.id))))||
+    work.archivedScans?.some(e=>moving.has(e.id)))return {reason:'evidence'};
+ const nextBatch=makeId(),nextNumber=1+Math.max(state.workNumber||1,...sheets.map(w=>w.workNumber));
+ const {parent,child}=applyReturnWorkSplit(work,asn,plan,nextBatch,nextNumber);
+ const next=active?{...state,...parent,workSheets:[...sheets,child]}
+  :{...state,workSheets:[...sheets.map(w=>w===work?parent:w),child]};
+ try{validateSplit(next);}catch{return {reason:'evidence'};}
+ setState(next);
+ if(active){
+  $('store').value=parent.store;$('customerQuery').value='';resetWorkView();
+ }
+ changed();draw();return {batch:nextBatch,number:nextNumber};
 }
 function workLabel(w){
  if(w.workName)return w.workName;
@@ -123,6 +164,6 @@ function activeWorkAudit(){
  return audit.slice(start);
 }
 
- return {saveWorkDetails,workHasEntries, workReceiptGate, workAllowsReceipt, workContextWarning, workSnapshot,
+ return {splitWork,saveWorkDetails,workHasEntries, workReceiptGate, workAllowsReceipt, workContextWarning, workSnapshot,
   workLabel, normalizedActiveWork, drawWorkTabs, switchWorkTab, startNewWork, activeWorkAudit};
 }

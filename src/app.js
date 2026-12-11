@@ -278,11 +278,14 @@ const {closeReceiptList, closeStoreList, receiptDisplay, receiptIdentityLabel, r
  trackingOrders:value=>trackingOrders(value), uiIndex, workContextWarning:()=>workContextWarning(),
  workHasEntries:()=>workHasEntries(), workReceiptGate:()=>workReceiptGate(),
 });
-const {saveWorkDetails, workHasEntries, workReceiptGate, workAllowsReceipt, workContextWarning, workSnapshot,
+const {splitWork, saveWorkDetails, workHasEntries, workReceiptGate, workAllowsReceipt, workContextWarning, workSnapshot,
  workLabel, normalizedActiveWork, drawWorkTabs, switchWorkTab, startNewWork, activeWorkAudit}=createWorkSession({
  $, document, requestAnimationFrame, getState:()=>state, setState:value=>{state=value;},
  getLanguage:()=>language, isImportBusy:()=>dataImportBusy, isB2C, selectedWorkStoreKey, modeAllowsReceipt,
  asnStoreKey, notice, receiptDisplay, rawRows, makeId, closeStoreList, closeReceiptList, resolvedStoreName,
+ canSplit:()=>!isOrganizationInspection()&&!$('barcode').value.trim(),
+ splitScopeAllowed:id=>uiIndex().modeSets.b2b.has(id), splitBusy:id=>returnReadOnly(id),
+ validateSplit:next=>{Engine.validateSession(next,{preserveIndex:true});WorkDelta.validateWorkSheets(next);},
  resetWorkView:()=>{lastBarcode='';orderSearchCache=null;activity.setPage(0);inspectionView.resetPage();}, changed, draw,
 });
 
@@ -763,10 +766,10 @@ $('scanSound').onchange=()=>scanAudio.setEnabled($('scanSound').checked);
 $('beamConnect').onclick=()=>$('dataLauncher').click();
 $('beamStart').onclick=beamAdvance;
 const workList=attachWorkList({
- $,window,getState:()=>state,isImportBusy:()=>dataImportBusy,isDirty:()=>dirty,beamKnownJobs,beamKnownAsns,workLabel,saveWorkDetails,
+ $,window,getState:()=>state,isImportBusy:()=>dataImportBusy,isDirty:()=>dirty,beamKnownJobs,beamKnownAsns,workLabel,saveWorkDetails,splitWork,workRevision:()=>workMutation,
  navigation,receiptDisplay,beamL,beamView,switchWorkTab,switchOrderTab,notice,focusBeamInput,
 });
-attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download,workList,
+attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download,workList,confirmSplit:uiConfirm,
  navigation,showHome:()=>beamShowHome(false),physicalWorkspace:physicalReturns.currentScope,localExport:createLocalInspectionExport({workspaceId:defaultInspectionWorkspace,getState:()=>state,validateEnvelope:WorkDelta.validateEnvelope}),canLocalExport:()=>!isOrganizationInspection(),historyView:createInspectionHistoryView,beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
 function beamSaveState(){workList.updateSave();}
 workbenchReady=true;
