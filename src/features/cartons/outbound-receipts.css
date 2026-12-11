@@ -171,7 +171,7 @@
 
 @media screen{
  #outboundReceiptHost .inventory-carton-shortcuts{
-  display:none;position:absolute;inset-block-start:calc(50% + 10px);inset-inline:0;margin-inline:auto;z-index:30;
+  display:none;position:absolute;inset-block-start:calc(50% - 20px);inset-inline:0;margin-inline:auto;z-index:30;
   inline-size:max-content;max-inline-size:min(232px,calc(100% - 20px));overflow-x:auto;scrollbar-width:thin;
   justify-content:safe center;gap:6px;padding:4px;
   overscroll-behavior-inline:contain;touch-action:pan-x pan-y pinch-zoom;

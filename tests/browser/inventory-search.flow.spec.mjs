@@ -286,11 +286,13 @@ for (const mobile of [false,true]) {
    const inspection=page.locator('#cartonInspection');
    await expect(folder).toHaveAccessibleName(/ZONE-01.*Location 전체/);
    await expect(shortcuts).toBeHidden();
-   if(mobile) await folder.tap(); else await folder.hover();
+   if(mobile) await folder.tap(); else await folder.hover({position:{x:24,y:100}});
    await expect(shortcuts).toBeVisible();
    await expect(shortcuts.getByRole('button').filter({visible:true})).toHaveCount(3);
    await expect(shortcuts.getByText('0099',{exact:true})).toHaveCount(0);
    await expect(inspection).toBeHidden();
+   const [rail,counter]=await Promise.all([shortcuts.boundingBox(),folder.locator('.beam-file-position').boundingBox()]);
+   expect(rail.y+rail.height).toBeLessThanOrEqual(counter.y+2);
    await page.screenshot({path:info.outputPath('inventory-folder-shortcuts.png')});
    if(mobile) await target.tap(); else{
     await target.hover();
