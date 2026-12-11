@@ -56,7 +56,7 @@ The 0.15a starting inventory counted 65 literal `font-size:10px`, 111 at `11px`,
 
 Returns completion presentation belongs to `features/returns/completion-view.js`; the app and existing controllers still own sign-off, review actions and persistence.
 Recent Input has no number column. ASN Returns owns an in-flow list with an ordinal control inside each product row; other inspection consoles retain the shared scan rail.
-The five visible entries run oldest to newest, with the latest at the bottom.
+Visible entries run oldest to newest, with the latest at the bottom. Wide ASN Returns shows up to 15 in a bounded scroll region; compact ASN Returns and other workflows keep five.
 Number and product move together; active text is stronger without a row-edge
 state stripe. Exception signals still fill the row. Tap a number or use Up/Down
 when the rail is focused to review the last 15 entries in the scope. The timestamp stays in the ASN Returns row and in the unframed lane of the shared rail elsewhere; the recent list leaves column titles to assistive technology. The readout

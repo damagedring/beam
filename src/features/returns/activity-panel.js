@@ -10,7 +10,9 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  const expand=element('activityExpand');
  const unassigned=element('unassignedActivity');
  const viewport=element('activityHistoryViewport');
- bindScanSequence(element('returnScanSequence'),element('scanActivity'),{placement:'inline'});
+ bindScanSequence(element('returnScanSequence'),element('scanActivity'),{
+  placement:'inline',scrollViewport:element('scanActivityViewport'),multiRowQuery:'(min-width:1061px) and (pointer:fine)',
+ });
  let historyPage=0;
 
  const label=(ko,en)=>getLanguage()==='en'?en:ko;
@@ -78,7 +80,7 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  element('historyPendingUndo').onclick=()=>undoSheetEvent('pending');
  unassigned.onclick=()=>openHistory('pending','unassignedActivity');
  expand.onclick=()=>openHistory('all','activityExpand');
- historyDialog.onclose=()=>{expand.setAttribute('aria-expanded','false');expand.focus();};
+ historyDialog.addEventListener('close',()=>expand.setAttribute('aria-expanded','false'));
  element('historyPrev').onclick=()=>stepPage(-1);
  element('historyNext').onclick=()=>stepPage(1);
  return {drawRecent,markup,page:()=>historyPage,setPage:value=>{historyPage=value;}};

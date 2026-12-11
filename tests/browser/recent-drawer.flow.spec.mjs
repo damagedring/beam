@@ -9,7 +9,7 @@ const positions=page=>Promise.all(tools.map(id=>page.locator(id).boundingBox()))
 for(const width of [1440,390,320]){
  test.describe('inline Returns at '+width,()=>{
   test.use({viewport:{width,height:844},isMobile:width<761,hasTouch:width<761});
-  test('keeps five in the work layout, full history separate, and scope controls unchanged',async({beam:page},info)=>{
+  test('keeps recent inputs in the work layout, full history separate, and scope controls unchanged',async({beam:page},info)=>{
    await page.emulateMedia({reducedMotion:'reduce'});
    await returnsInspection(page,{singleOrder:true});
    const scan=page.locator('#barcode'), panel=page.locator('#scanActivitySection');
@@ -21,9 +21,18 @@ for(const width of [1440,390,320]){
    const prior=await positions(page);
    await page.locator('#lastScanned').scrollIntoViewIfNeeded();
    for(let i=0;i<6;i++)await enterScan(scan,'0012345678901');
-   await expect(rows).toHaveCount(5);
-   await expect(rows.locator('time')).toHaveCount(5);
-   await expect(rows.locator('.inspection-scan-ordinal')).toHaveText(['2','3','4','5','→6']);
+   const wanted=width>1060?['1','2','3','4','5','→6']:['2','3','4','5','→6'];
+   await expect(rows).toHaveCount(wanted.length);
+   await expect(rows.locator('time')).toHaveCount(wanted.length);
+   expect(await rows.locator('time').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(13);
+   await expect(rows.locator('.inspection-scan-ordinal')).toHaveText(wanted);
+   if(width>1060){
+    const flagged=rows.last();
+    await expect(flagged.locator('[data-cell-state=excess]')).toBeVisible();
+    const paint=await flagged.evaluate(el=>[getComputedStyle(el).backgroundColor,...[...el.cells].map(cell=>getComputedStyle(cell).backgroundColor)]);
+    expect(paint[0]).not.toBe('rgba(0, 0, 0, 0)');
+    expect(paint.slice(1)).toEqual(paint.slice(1).map(()=> 'rgba(0, 0, 0, 0)'));
+   }
    const last=panel.locator('[aria-current=true]');
    await expect(last).toContainText('6');
    const box=await panel.boundingBox(), item=await readout.boundingBox();
@@ -49,7 +58,7 @@ for(const width of [1440,390,320]){
    await expect(page.locator('#activityDialog')).toBeVisible();
    await page.keyboard.press('Escape');
    await expect(panel.locator('#activityExpand')).toBeFocused();
-   await expect(rows).toHaveCount(5);
+   await expect(rows).toHaveCount(wanted.length);
   });
  });
 }

@@ -24,22 +24,29 @@ function renderWindow(container,{advance=false,focus=false}={}){
  const state=sessions.get(container);
  const {records,index,total,entries,english,ledger,drawRows,layout}=state;
  if(!ledger||!drawRows)return;
- const end=Math.min(records.length,Math.max(index+1,recentSize));
- const start=Math.max(0,end-recentSize), window=records.slice(start,end);
+ const windowSize=layout.wide?.matches?scanSequenceSize:recentSize;
+ const end=windowSize===scanSequenceSize?records.length:Math.min(records.length,Math.max(index+1,windowSize));
+ const start=Math.max(0,end-windowSize), window=records.slice(start,end);
  const first=total-records.length+start+1, selected=total-records.length+index+1;
  const active=ledger.ownerDocument.activeElement;
  const restoreFocus=focus||(layout.placement==='inline'?ledger.contains(active)&&active.matches('.inspection-scan-ordinal'):container.contains(active));
  if(layout.placement==='inline'){
-  const nextRecord=records.at(-2)?.id;
-  const following=advance&&layout.wasLatest&&layout.lastId!=null&&layout.lastId===nextRecord;
-  const motion=following&&ledger.ownerDocument.defaultView.matchMedia('(prefers-reduced-motion: no-preference)').matches;
-  const previousRows=motion?[...ledger.querySelectorAll('[data-scan-event]')]:[];
-  const before=new Map(previousRows.map(row=>[row.dataset.scanEvent,row.getBoundingClientRect().top]));
-  const outgoing=previousRows.length===recentSize?captureOutgoing(ledger,previousRows[0],window):null;
+  const scroller=layout.wide?.matches?layout.scrollViewport:null;
+  const oldRows=[...ledger.querySelectorAll('[data-scan-event]')];
+  const pinned=!scroller||scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop<=2;
+  const freshScope=layout.lastScope!==state.scope;
+  const following=advance&&layout.wasLatest&&layout.lastId!=null&&layout.lastId===records.at(-2)?.id;
+  const motion=following&&pinned&&ledger.ownerDocument.defaultView.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+  const before=motion?new Map(oldRows.map(row=>[row.dataset.scanEvent,row.getBoundingClientRect().top])):new Map();
+  const visibleStart=scroller?.getBoundingClientRect().top??-Infinity;
+  const firstVisible=oldRows[0]?.getBoundingClientRect().bottom>visibleStart;
+  const outgoing=motion&&oldRows.length===windowSize&&firstVisible?captureOutgoing(ledger,oldRows[0],window):null;
+  const anchor=scroller&&!freshScope&&!pinned&&!focus?rememberInlineScroll(scroller,oldRows,window):null;
   layout.lastId=state.lastId;
+  layout.lastScope=state.scope;
   layout.wasLatest=index===records.length-1;
   drawRows(window);
-  drawInlineSequence(container,state,first,selected,restoreFocus,before,outgoing);
+  drawInlineSequence(container,state,{first,selected,restoreFocus,before,outgoing,windowSize,scroller,anchor,focus});
   return;
  }
  drawRows(window);
@@ -134,7 +141,26 @@ function captureOutgoing(ledger,first,entries){
  return {clone,distance:Math.max(0,bounds.bottom-origin.top)};
 }
 
-function drawInlineSequence(container,state,first,selected,focus,before,outgoing){
+function rememberInlineScroll(scroller,rows,records){
+ const edge=scroller.getBoundingClientRect().top;
+ const valid=new Set(records.map(record=>record.id));
+ const row=rows.find(row=>row.getBoundingClientRect().bottom>edge&&valid.has(row.dataset.scanEvent));
+ return row?{id:row.dataset.scanEvent,offset:row.getBoundingClientRect().top-edge}:null;
+}
+
+function positionInlineScroll(scroller,rows,anchor,selected){
+ const edge=scroller.getBoundingClientRect();
+ if(selected){
+  const box=selected.getBoundingClientRect();
+  if(box.top<edge.top)scroller.scrollTop+=box.top-edge.top;
+  else if(box.bottom>edge.bottom)scroller.scrollTop+=box.bottom-edge.bottom;
+ }else if(anchor){
+  const row=rows.find(row=>row.dataset.scanEvent===anchor.id);
+  if(row)scroller.scrollTop+=row.getBoundingClientRect().top-edge.top-anchor.offset;
+ }else scroller.scrollTop=scroller.scrollHeight;
+}
+
+function drawInlineSequence(container,state,{first,selected,restoreFocus,before,outgoing,windowSize,scroller,anchor,focus}){
  const {ledger}=state;
  const rows=[...ledger.querySelectorAll('[data-sequence-row]')];
  rows.forEach((row,i)=>{
@@ -153,7 +179,9 @@ function drawInlineSequence(container,state,first,selected,focus,before,outgoing
   }
   row.querySelector('.sheet-name').prepend(ordinal);
  });
- if(focus)ledger.querySelector('[aria-current=true]')?.focus({preventScroll:true});
+ const selectedButton=ledger.querySelector('[aria-current=true]');
+ if(scroller)positionInlineScroll(scroller,rows,anchor,focus?selectedButton?.closest('tr'):null);
+ if(restoreFocus)selectedButton?.focus({preventScroll:true});
  if(!before.size)return;
  // Start gently, keep the motion monotonic, and measure live row positions when
  // a new scan arrives before the previous roll has settled.
@@ -165,13 +193,14 @@ function drawInlineSequence(container,state,first,selected,focus,before,outgoing
    {transform:'translateY(-'+distance+'px)',opacity:0}],{...timing,fill:'forwards'})
    .finished.then(()=>clone.remove(),()=>clone.remove());
  }
+ const rolling=before.size===windowSize||scroller?.scrollHeight>scroller?.clientHeight;
  const motions=rows.map((row,i)=>{
   const top=row.getBoundingClientRect().top;
   const previous=before.get(row.dataset.scanEvent);
   const entrance=previous==null;
   const predecessor=rows[i-1];
   const lead=entrance&&predecessor?before.get(predecessor.dataset.scanEvent):null;
-  const offset=entrance ? (before.size===recentSize&&lead!=null?lead+predecessor.getBoundingClientRect().height-top:0) : previous-top;
+  const offset=entrance ? (rolling&&lead!=null?lead+predecessor.getBoundingClientRect().height-top:0) : previous-top;
   return {row,entrance,offset:Math.max(0,offset)};
  });
  for(const {row,entrance,offset} of motions){
@@ -181,8 +210,10 @@ function drawInlineSequence(container,state,first,selected,focus,before,outgoing
  }
 }
 
-export function bindScanSequence(container, ledger, {placement='rail'}={}){
- sessions.set(container,{ledger,layout:{placement}});
+export function bindScanSequence(container, ledger, {placement='rail',scrollViewport,multiRowQuery}={}){
+ const wide=multiRowQuery?ledger.ownerDocument.defaultView.matchMedia(multiRowQuery):null;
+ sessions.set(container,{ledger,layout:{placement,wide,scrollViewport}});
+ wide?.addEventListener('change',()=>renderWindow(container));
  const controls=placement==='inline'?ledger:container;
  const select=(next)=>{
   const state=sessions.get(container);
