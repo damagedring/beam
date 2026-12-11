@@ -148,7 +148,6 @@ html[data-theme="dark"] #undo:hover{background:#292929}
 #activityDialog .activity-time{font-size:11px}
 }
 @media screen{#activityExpand{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}}
-@media screen{#activityMinimize{padding:0;min-width:32px;min-height:32px;font-size:18px;line-height:1;margin-left:auto}.scan-activity-head #activityExpand{margin-left:0}#scanActivityViewport[hidden]{display:none!important}}
 @media screen{.scan form #undo{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;min-width:44px;min-height:44px;padding:0;font-size:0;line-height:1}#undo .undo-icon{display:block;flex:none;width:20px;height:20px;overflow:visible;pointer-events:none}}
 @media screen{
  #scanform{display:grid;grid-template-columns:minmax(0,1fr) auto var(--ui-target);gap:var(--ui-space-2);align-items:center}
@@ -284,7 +283,7 @@ html[data-theme="dark"] #undo:hover{background:#292929}
 @media screen{
  #scanActivitySection:not([data-recent-drawer-open]){padding:0 0 8px;margin-top:16px}
  #scanActivitySection .scan-activity-head{padding:0 0 8px}
- #scanActivitySection #scanActivityViewport,#activityHistoryViewport{overflow:auto!important;scrollbar-gutter:auto;border:1px solid var(--sheet-line);border-radius:5px;background:var(--surface-input)}
+ #activityHistoryViewport{overflow:auto!important;scrollbar-gutter:auto;border:1px solid var(--sheet-line);border-radius:5px;background:var(--surface-input)}
  #scanActivitySection,#activityDialog{--sheet-line:color-mix(in srgb,var(--muted) 26%,transparent);--sheet-head:color-mix(in srgb,var(--muted) 10%,var(--surface-input))}
  .activity-sheet{border-collapse:separate;border-spacing:0;width:100%;min-width:860px;table-layout:fixed;font-size:12px;line-height:1.4;margin:0;color:var(--ink)}
  .activity-sheet th,.activity-sheet td{box-sizing:border-box;padding:9px 12px;border:0;border-right:1px solid var(--sheet-line)!important;border-bottom:1px solid var(--sheet-line)!important;vertical-align:middle;text-align:left;background:none;box-shadow:none;white-space:normal;overflow-wrap:anywhere}
@@ -431,7 +430,6 @@ html[data-theme="dark"] #undo:hover{background:#292929}
  .inspection-workbench{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
  .inspection-workbench #scanActivitySection:not([data-recent-drawer-open]),.inspection-workbench #results{min-width:0;margin:0!important;padding:0!important;border:1px solid color-mix(in srgb,var(--muted) 26%,transparent)!important;border-radius:5px!important;background:var(--surface-input);box-shadow:none!important;overflow:hidden}
  .inspection-workbench .scan-activity-head,.inspection-workbench #results>summary{display:flex;align-items:center;box-sizing:border-box;min-height:44px;margin:0!important;padding:6px 12px!important;border-bottom:1px solid color-mix(in srgb,var(--muted) 22%,transparent);border-radius:0;background:var(--surface-panel);font-size:12px;font-weight:500;gap:8px}
- .inspection-workbench #scanActivityViewport{min-height:190px;max-height:440px;border:0!important;border-radius:0!important;overflow:auto!important}
  .inspection-workbench :is(#activityMinimize,#activityExpand){display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-width:32px;min-height:32px;margin:0;padding:7px;border-radius:4px}
  .inspection-workbench #activityExpand svg{width:16px;height:16px;stroke-width:1.7}
  .inspection-workbench .activity-sheet{font-size:12px;line-height:1.45}

@@ -8,11 +8,10 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  const historyScope=element('historyScope');
  const historyDialog=element('activityDialog');
  const expand=element('activityExpand');
- const minimize=element('activityMinimize');
  const unassigned=element('unassignedActivity');
  const viewport=element('activityHistoryViewport');
- bindScanSequence(element('returnScanSequence'),element('scanActivity'));
- let historyPage=0,minimized=false;
+ bindScanSequence(element('returnScanSequence'),element('scanActivity'),{placement:'inline'});
+ let historyPage=0;
 
  const label=(ko,en)=>getLanguage()==='en'?en:ko;
  const currentReceipt=()=>{const {receipt}=getState();return receipt&&(receiptDisplay(receipt)||receipt);};
@@ -20,15 +19,7 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  function markup(events,compact=false){
   return activityMarkup(events,compact,{language:getLanguage(),historyPage,state:getState(),tr,esc,beamIcon,productIdentityMarkup});
  }
- function syncVisibility(){
-  element('scanActivityViewport').hidden=minimized;
-  element('recentActivityBar').hidden=minimized;
-  minimize.setAttribute('aria-expanded',String(!minimized));
-  const text=minimized?label('최근 입력 복원','Restore recent entries'):label('최근 입력 최소화','Minimize recent entries');
-  minimize.setAttribute('aria-label',text);minimize.setAttribute('title',text);
- }
  function drawRecent(rows){
-  syncVisibility();
   const entries=scanActivityRows(rows,false,scanSequenceSize), language=getLanguage();
   const total=sheetEvents().length;
   const verdicts=entries.map(entry=>{
@@ -40,7 +31,6 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
    records:entries,scope:JSON.stringify([currentBatch,receipt]),
    drawRows:recent=>{element('scanActivity').innerHTML=markup(recent,true);},onPreview:()=>onSequencePreview(rows)
   });
-  element('scanActivityTitle').textContent=label('최근 입력 5건','Recent 5');
   const pending=sheetEvents(false,'pending'),count=pending.reduce((sum,event)=>sum+units(event),0);
   unassigned.hidden=!count;
   unassigned.textContent=label('매장 미배정 ','Store unassigned ')+count+' EA'+
@@ -87,7 +77,6 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  historyScope.onchange=()=>{historyPage=0;drawHistory(comparison());};
  element('historyPendingUndo').onclick=()=>undoSheetEvent('pending');
  unassigned.onclick=()=>openHistory('pending','unassignedActivity');
- minimize.onclick=()=>{minimized=!minimized;syncVisibility();};
  expand.onclick=()=>openHistory('all','activityExpand');
  historyDialog.onclose=()=>{expand.setAttribute('aria-expanded','false');expand.focus();};
  element('historyPrev').onclick=()=>stepPage(-1);

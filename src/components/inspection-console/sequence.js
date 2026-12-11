@@ -28,7 +28,20 @@ function renderWindow(container,{advance=false,focus=false}={}){
  const start=Math.max(0,end-recentSize), window=records.slice(start,end);
  const first=total-records.length+start+1, selected=total-records.length+index+1;
  const active=ledger.ownerDocument.activeElement;
- const restoreFocus=focus||container.contains(active);
+ const restoreFocus=focus||(layout.placement==='inline'?ledger.contains(active)&&active.matches('.inspection-scan-ordinal'):container.contains(active));
+ if(layout.placement==='inline'){
+  const nextRecord=records.at(-2)?.id;
+  const following=advance&&layout.wasLatest&&layout.lastId!=null&&layout.lastId===nextRecord;
+  const motion=following&&ledger.ownerDocument.defaultView.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+  const previousRows=motion?[...ledger.querySelectorAll('[data-scan-event]')]:[];
+  const before=new Map(previousRows.map(row=>[row.dataset.scanEvent,row.getBoundingClientRect().top]));
+  const outgoing=previousRows.length===recentSize?captureOutgoing(ledger,previousRows[0],window):null;
+  layout.lastId=state.lastId;
+  layout.wasLatest=index===records.length-1;
+  drawRows(window);
+  drawInlineSequence(container,state,first,selected,restoreFocus,before,outgoing);
+  return;
+ }
  drawRows(window);
  const table=ledger.closest('table')||ledger.querySelector('table.inspection-recent-table');
  const rows=[...table.querySelectorAll('[data-sequence-row]')];
@@ -42,21 +55,7 @@ function renderWindow(container,{advance=false,focus=false}={}){
  }
  const railRows=rows.map((row,i)=>{
   const number=first+i,current=number===selected;
-  const button=ledger.ownerDocument.createElement('button');
-  const verdict=entries[number-(total-records.length+1)];
-  const [ko,en]=verdicts.get(verdict)??verdicts.get('review');
-  button.type='button';
-  button.className='inspection-scan-ordinal';
-  button.dataset.scanOrdinal=String(number);
-  button.dataset.verdict=verdicts.has(verdict)?verdict:'review';
-  button.textContent=String(number);
-  button.tabIndex=current?0:-1;
-  button.setAttribute('aria-label',english?'Scan '+number+' · '+en:'스캔 '+number+' · '+ko);
-  button.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown Home End');
-  if(current)button.setAttribute('aria-current','true');
-  row.toggleAttribute('data-scan-selected',current);
-  row.id=container.id+'-entry-'+number;
-  button.setAttribute('aria-controls',row.id);
+  const button=makeOrdinal(container,state,row,number,current);
   const lane=ledger.ownerDocument.createElement('div');
   lane.className='inspection-sequence-entry';
   const stamp=ledger.ownerDocument.createElement('span');
@@ -100,8 +99,86 @@ function renderWindow(container,{advance=false,focus=false}={}){
  });
 }
 
-export function bindScanSequence(container, ledger){
- sessions.set(container,{ledger,layout:{}});
+function makeOrdinal(container,{ledger,entries,records,total,english},row,number,current){
+ const button=ledger.ownerDocument.createElement('button');
+ const verdict=entries[number-(total-records.length+1)];
+ const [ko,en]=verdicts.get(verdict)??verdicts.get('review');
+ button.type='button';
+ button.className='inspection-scan-ordinal';
+ button.dataset.scanOrdinal=String(number);
+ button.dataset.verdict=verdicts.has(verdict)?verdict:'review';
+ button.textContent=String(number);
+ button.tabIndex=current?0:-1;
+ button.setAttribute('aria-label',english?'Scan '+number+' · '+en:'스캔 '+number+' · '+ko);
+ button.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown Home End');
+ if(current)button.setAttribute('aria-current','true');
+ row.toggleAttribute('data-scan-selected',current);
+ row.id=container.id+'-entry-'+number;
+ button.setAttribute('aria-controls',row.id);
+ return button;
+}
+
+function captureOutgoing(ledger,first,entries){
+ if(entries.some(entry=>entry.id===first.dataset.scanEvent))return null;
+ const bounds=first.getBoundingClientRect(), origin=ledger.getBoundingClientRect();
+ const clone=first.cloneNode(true);
+ clone.removeAttribute('id');
+ delete clone.dataset.scanEvent;
+ delete clone.dataset.sequenceRow;
+ clone.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
+ clone.querySelectorAll('[data-scan-ordinal]').forEach(node=>delete node.dataset.scanOrdinal);
+ clone.classList.add('recent-exit-row');
+ clone.inert=true;
+ clone.setAttribute('aria-hidden','true');
+ clone.style.cssText='position:absolute;pointer-events:none;inset-inline:0;top:'+(bounds.top-origin.top)+'px';
+ return {clone,height:bounds.height};
+}
+
+function drawInlineSequence(container,state,first,selected,focus,before,outgoing){
+ const {ledger}=state;
+ const rows=[...ledger.querySelectorAll('[data-sequence-row]')];
+ rows.forEach((row,i)=>{
+  const ordinal=makeOrdinal(container,state,row,first+i,first+i===selected);
+  const stamp=row.querySelector('.sheet-time time');
+  if(stamp){
+   stamp.id=row.id+'-time';
+   ordinal.setAttribute('aria-describedby',stamp.id);
+  }
+  if(first+i===selected){
+   const arrow=ledger.ownerDocument.createElement('span');
+   arrow.className='return-recent-arrow';
+   arrow.setAttribute('aria-hidden','true');
+   arrow.textContent='→';
+   ordinal.prepend(arrow);
+  }
+  row.querySelector('.sheet-name').prepend(ordinal);
+ });
+ if(focus)ledger.querySelector('[aria-current=true]')?.focus({preventScroll:true});
+ if(!before.size)return;
+ const timing={duration:180,easing:'cubic-bezier(.2,.7,.3,1)'};
+ if(outgoing){
+  const {clone,height}=outgoing;
+  ledger.querySelector('tbody').append(clone);
+  clone.animate([{transform:'translateY(0)'},{transform:'translateY(-'+height+'px)',opacity:0}],{...timing,fill:'forwards'})
+   .finished.then(()=>clone.remove(),()=>clone.remove());
+ }
+ const motions=rows.map((row,i)=>{
+  const top=row.getBoundingClientRect().top;
+  const previous=before.get(row.dataset.scanEvent);
+  const entrance=previous==null;
+  const offset=entrance&&i>0?top-rows[i-1].getBoundingClientRect().top:0;
+  return {row,entrance,offset:entrance?(before.size===recentSize?offset:0):previous-top};
+ });
+ for(const {row,entrance,offset} of motions){
+  if(!entrance&&Math.abs(offset)<1)continue;
+  row.animate([{transform:'translateY('+offset+'px)',opacity:entrance?0:1},
+   {transform:'translateY(0)',opacity:1}],timing);
+ }
+}
+
+export function bindScanSequence(container, ledger, {placement='rail'}={}){
+ sessions.set(container,{ledger,layout:{placement}});
+ const controls=placement==='inline'?ledger:container;
  const select=(next)=>{
   const state=sessions.get(container);
   if(ledger.querySelector('.case-edit-input')||next===state.index||next<0||next>=state.records.length)return;
@@ -109,11 +186,11 @@ export function bindScanSequence(container, ledger){
   renderWindow(container,{focus:true});
   state.onPreview?.(scanSequencePreview(container));
  };
- container.addEventListener('click',event=>{
+ controls.addEventListener('click',event=>{
   const button=event.target.closest('.inspection-scan-ordinal'), state=sessions.get(container);
   if(button)select(Number(button.dataset.scanOrdinal)-state.total+state.records.length-1);
  });
- container.addEventListener('keydown',event=>{
+ controls.addEventListener('keydown',event=>{
   if(!event.target.matches('.inspection-scan-ordinal')||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing)return;
   const state=sessions.get(container);
   const step=event.key==='ArrowUp'?-1:event.key==='ArrowDown'?1:0;

@@ -128,14 +128,12 @@ test.describe('tap the full scope capsule',()=>{
  });
 });
 
-test('ledger controls collapse, expand, and preserve the inspected totals', async ({beam:page})=>{
+test('inline recent records and full history preserve the inspected totals', async ({beam:page})=>{
  await returnsInspection(page);
  await page.setViewportSize({width:390,height:844});
  await enterScan(page.locator('#barcode'),'0012345678901');
- const recent=page.locator('#scanActivityViewport'),fold=page.locator('#activityMinimize');
- await fold.click();await expect(recent).toBeHidden();
- await expect(fold).toHaveAttribute('aria-expanded','false');
- await fold.click();await expect(recent.locator('.sheet-row')).toHaveCount(1);
+ await expect(page.locator('#scanActivityViewport .sheet-row')).toHaveCount(1);
+ await expect(page.locator('#activityMinimize')).toHaveCount(0);
  await page.locator('#activityExpand').click();
  await expect(page.locator('#activityDialog')).toBeVisible();
  await page.keyboard.press('Escape');

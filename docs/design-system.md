@@ -55,11 +55,11 @@ The 0.15a starting inventory counted 65 literal `font-size:10px`, 111 at `11px`,
 3. Then migrate reused spacing, corners, elevations and stacking in one component family at a time. Record before/after and retire superseded selectors when safe. A raw number is not a defect by itself, and print keeps its own dimensions.
 
 Returns completion presentation belongs to `features/returns/completion-view.js`; the app and existing controllers still own sign-off, review actions and persistence.
-Recent Input has no number column. A separate vertical scan rail aligns its number controls to the same product rows on desktop and phone.
+Recent Input has no number column. ASN Returns owns an in-flow list with an ordinal control inside each product row; other inspection consoles retain the shared scan rail.
 The five visible entries run oldest to newest, with the latest at the bottom.
 Number and product move together; active text is stronger without a row-edge
 state stripe. Exception signals still fill the row. Tap a number or use Up/Down
-when the rail is focused to review the last 15 entries in the scope. The timestamp occupies the unframed lane immediately before each aligned scan ordinal; the recent list leaves column titles to assistive technology. The readout
+when the rail is focused to review the last 15 entries in the scope. The timestamp stays in the ASN Returns row and in the unframed lane of the shared rail elsewhere; the recent list leaves column titles to assistive technology. The readout
 shows the selected ordinal and event; when reviewing an older scan it shows that
 event’s own quantity. End or a new scan returns to the latest. The existing
 header retains icon-only disclosure controls and accessible names; the redundant visible title and rail caption are omitted. Results coverage still excludes surplus

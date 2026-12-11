@@ -15,7 +15,7 @@ export function bindRecentDrawers(doc){
  };
  function close(restore=false){
   if(!active)return;
-  const {panel,opener,heading,history,historySlot,anchors}=active;
+  const {panel,opener,heading,anchors}=active;
   anchors.forEach(node=>resize.unobserve(node));
   active=null;
   delete body.dataset.recentDrawer;
@@ -23,7 +23,6 @@ export function bindRecentDrawers(doc){
   panel.removeAttribute('popover');
   panel.removeAttribute('data-recent-drawer-open');
   heading.hidden=true;
-  if(history)historySlot.insertBefore(history,historySlot.querySelector('#activityMinimize'));
   opener.setAttribute('aria-expanded','false');
   if(restore)opener.focus({preventScroll:true});
  }
@@ -47,7 +46,7 @@ export function bindRecentDrawers(doc){
  win.addEventListener('scroll',size,{passive:true});
  win.visualViewport?.addEventListener('resize',size);
  doc.getElementById('fileMenuButton').addEventListener('click',()=>close(),true);
- for(const [railId,ledgerId] of [['returnScanSequence','scanActivity'],['cartonScanSequence','cartonHistory'],['physicalScanSequence','physicalRecentViewport']]){
+ for(const [railId,ledgerId] of [['cartonScanSequence','cartonHistory'],['physicalScanSequence','physicalRecentViewport']]){
   const panel=doc.getElementById(railId).closest('.inspection-glass-ledger');
   const ledger=doc.getElementById(ledgerId);
   panel.id ||= railId+'Panel';
@@ -66,15 +65,11 @@ export function bindRecentDrawers(doc){
   opener.onclick=()=>{
    close();
    if(ledger.closest('details'))ledger.closest('details').open=true;
-   const viewport=ledger.closest('#scanActivityViewport');
-   if(viewport?.hidden)doc.getElementById('activityMinimize').click();
-   const history=panel.querySelector('#activityExpand'),historySlot=history?.parentElement;
-   if(history)heading.insertBefore(history,dismiss);
    const console=panel.closest('.inspection-console');
    const readout=console?.querySelector('#lastScanned,#cartonLastItem,#physicalLast');
    const dock=console?.querySelector('.inspection-scan-dock');
    const anchors=[readout,dock].filter(Boolean);
-   active={panel,opener,heading,history,historySlot,anchors,readout,dock};
+   active={panel,opener,heading,anchors,readout,dock};
    anchors.forEach(node=>resize.observe(node));
    heading.hidden=false;
    opener.setAttribute('aria-expanded','true');

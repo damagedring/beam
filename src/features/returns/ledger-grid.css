@@ -60,7 +60,6 @@
  .inspection-workbench{--tui-accent:#D7FEFF;--tui-focus:#465e16;--tui-selected:color-mix(in srgb,var(--tui-accent) 33%,var(--tui-surface))}
  html[data-theme="dark"] .inspection-workbench{--tui-focus:var(--tui-accent);--tui-selected:color-mix(in srgb,var(--tui-accent) 14%,var(--tui-surface))}
  .inspection-workbench :is(#scanActivityTitle,#results>summary)::before{background:var(--tui-accent);color:#202711;opacity:1;padding:0 4px;margin-right:5px}
- #scanActivitySection #scanActivityViewport{container-type:inline-size;overflow-x:hidden!important;overflow-y:auto!important}
  #scanActivitySection .compact-activity{width:100%;min-width:0;table-layout:fixed}
  #scanActivitySection .compact-activity .compact-col-0{width:29%}
  #scanActivitySection .compact-activity .compact-col-1{width:auto}
@@ -115,14 +114,12 @@
  #scanActivitySection .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .inspection-workbench #scanActivitySection .scan-activity-head{display:inline-flex;width:fit-content;justify-content:flex-start;min-height:32px!important}
  .inspection-workbench #scanActivityTitle{font:inherit;color:var(--tui-focus);white-space:nowrap}
- .inspection-workbench #scanActivitySection #activityMinimize{width:32px;min-width:32px;height:32px;min-height:32px;color:var(--tui-dim)!important}
  .inspection-workbench :is(#results .tablebar,#recentActivityBar){display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:40px;padding:3px 9px 8px;margin:0;background:var(--tui-surface);color:var(--tui-dim);border:0!important;font-size:11px}
  #recentActivityBar .recent-tools{display:flex;align-items:center;gap:5px;flex:none}
  #scanActivitySection #recentActivityBar :is(#activityExpand,#unassignedActivity){border:1px solid var(--tui-edge)!important;border-radius:0;background:var(--tui-head)!important;color:var(--ink)!important;min-height:29px;height:29px;margin:0}
  #scanActivitySection #activityExpand{padding:5px;width:32px;min-width:32px}
  #scanActivitySection #unassignedActivity{font-size:10px;padding:2px 5px;white-space:normal;width:auto;height:auto}
  #scanActivitySection #unassignedActivity[hidden]{display:none!important}
- #scanActivitySection #scanActivityViewport{margin:0;border:0;border-radius:0}
  #scanActivitySection .compact-activity .compact-col-0{width:28%}
  #scanActivitySection .compact-activity .compact-col-2{width:12%}
  #scanActivitySection .compact-activity .compact-col-3{width:23%}
@@ -149,7 +146,6 @@
  }
 }
 @media screen{
- #scanActivitySection #scanActivityViewport{background:var(--tui-surface)!important}
  #scanActivitySection #scanActivity .compact-activity .sheet-row:last-child>td:not(.sheet-status){background:transparent!important}
  #scanActivitySection #scanActivity .compact-activity .sheet-row:last-child:hover>td:not(.sheet-status){background:var(--tui-selected)!important}
  .inspection-workbench :is(#scanActivitySection .scan-activity-head,#results>summary){margin-top:-11px!important;min-height:32px!important;vertical-align:top}

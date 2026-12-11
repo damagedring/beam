@@ -203,3 +203,79 @@
 @media screen and (min-width:1201px){
  #beamTerminal{--returns-readout-measure:1fr}
 }
+
+/* Returns recent inputs are part of the workbench, not a second floating surface. */
+@media screen{
+ html[data-theme] #sheetWorkspace #beamTerminal .return-recent-workbench{
+  --ledger-cell-rule:0;--ledger-cell-padding:6px 3px;--recent-ordinal-width:48px;
+  background:none;border:0;overflow:visible;scroll-snap-type:none;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal .return-recent-workbench #scanActivitySection{
+  background:none!important;border:0!important;border-radius:0!important;box-shadow:none;inline-size:100%;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal .return-recent-workbench #scanActivitySection .scan-activity-head{
+  display:flex;justify-content:space-between;align-items:center;
+  min-block-size:44px!important;padding:0!important;border:0!important;
+ }
+ #scanActivityTitle{margin:0;color:var(--term-ink);font:720 19px/1.15 var(--font-ui);letter-spacing:var(--inspection-display-tracking)}
+ html[data-theme] #sheetWorkspace #beamTerminal .return-recent-workbench #scanActivityViewport{
+  margin-block-start:0;min-block-size:0;max-block-size:none;border:0;overflow:visible!important;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal .return-recent-workbench #scanActivity{
+  position:relative;margin-inline:0;min-inline-size:0;overflow:clip;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivity :is(table,tbody){
+  display:block;inline-size:100%;min-inline-size:0;
+ }
+ #scanActivity thead{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivityTitle{
+  font:720 19px/1.15 var(--font-ui);color:var(--term-ink);
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivity tr.sheet-row{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(42px,max-content) minmax(8ch,max-content) 28px;
+  grid-template-rows:auto;column-gap:4px;min-block-size:48px;height:auto;padding:0;align-items:stretch;
+  border-block-end:1px solid transparent;box-shadow:inset 0 -1px var(--term-rule);
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivity tr.sheet-row>td{
+  grid-area:auto;display:grid;align-content:center;min-inline-size:0;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivity tr.recent-exit-row>td{background:transparent!important}
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivity tr.sheet-row>.sheet-name{
+  display:grid;grid-template-columns:var(--recent-ordinal-width) minmax(0,1fr);align-items:center;align-content:stretch;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivity tr.sheet-row>.sheet-time{
+  white-space:nowrap;font:550 var(--inspection-decision-size)/1.2 var(--font-ui);font-variant-numeric:tabular-nums;
+ }
+ #scanActivity .sheet-time small{display:block;color:var(--ledger-row-ink,var(--term-dim));font-size:11px}
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivity .inspection-scan-ordinal{
+  grid-area:1/1;align-self:stretch;inline-size:100%;min-block-size:0;padding-inline-start:11px;
+  background:none;box-shadow:none!important;border:0;backdrop-filter:none;
+ }
+ #scanActivity .inspection-scan-ordinal::before,#scanActivity .inspection-scan-ordinal::after{content:none}
+ #scanActivity .inspection-scan-ordinal[aria-current=true] .return-recent-arrow{
+  position:absolute;inset-inline-start:3px;font:650 13px/1 var(--font-ui);
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivity .sheet-qty{
+  display:flex;flex-direction:row;align-items:center;justify-content:flex-end;align-self:stretch;gap:2px;white-space:nowrap;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivity .sheet-qty small{margin:0}
+ #scanActivity .inspection-product-identity{grid-area:1/2}
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivity .sheet-status{
+  place-items:center;background:transparent!important;
+ }
+ @media(min-width:1061px){
+  html[data-theme] #sheetWorkspace #beamTerminal.inspection-results-workspace:has(>.return-recent-workbench){
+   grid-template-columns:minmax(0,1fr) clamp(412px,37vw,535px);
+  }
+  html[data-theme] #sheetWorkspace #beamTerminal.inspection-results-workspace>.return-recent-workbench{
+   grid-area:1/2/3/3;align-self:start;min-inline-size:0;
+  }
+ }
+ @media(max-width:760px){
+  html[data-theme] #sheetWorkspace #beamTerminal .return-recent-workbench{--recent-ordinal-width:41px;padding-inline:4px}
+  html[data-theme] #sheetWorkspace #beamTerminal #scanActivity tr.sheet-row{
+   grid-template-columns:minmax(0,1fr) 37px minmax(8ch,max-content) 23px;min-block-size:43px;padding-block:3px;
+  }
+  #scanActivity .sheet-time time>small{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+ }
+}

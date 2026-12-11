@@ -6,62 +6,51 @@ const closeName=/최근 입력 사이드바 닫기|Close recent input sidebar/;
 const tools=['#availabilityToggle','#theme','#fileMenuButton'];
 const positions=page=>Promise.all(tools.map(id=>page.locator(id).boundingBox()));
 
-for(const width of [1440,390]){
- test('UX-49 recent input drawer preserves the live ASN console at '+width,async ({beam:page},info)=>{
-  await page.setViewportSize({width,height:900});
-  await returnsInspection(page,{singleOrder:true});
-  const scan=page.locator('#barcode');
-  const open=page.getByRole('button',{name:openName});
-  const close=page.getByRole('button',{name:closeName});
-  const prior=await positions(page);
-  await open.click();
-  const panel=page.locator('[data-recent-drawer-open]');
-  await expect(panel).toBeVisible();
-  await expect(close).toBeFocused();
-  await expect(panel.locator('[data-sequence-row]')).toHaveCount(0);
-  const box=await panel.boundingBox();
-  expect(box.x+box.width).toBeCloseTo(width,0);
-  const after=await positions(page);
-  after.forEach(({x,width:w},i)=>{
-   expect(x).toBeLessThan(prior[i].x);
-   if(width>1060)expect(x+w).toBeLessThan(box.x);
-   else expect(after[i].y+after[i].height).toBeLessThan(box.y);
+for(const width of [1440,390,320]){
+ test.describe('inline Returns at '+width,()=>{
+  test.use({viewport:{width,height:844},isMobile:width<761,hasTouch:width<761});
+  test('keeps five in the work layout, full history separate, and scope controls unchanged',async({beam:page},info)=>{
+   await page.emulateMedia({reducedMotion:'reduce'});
+   await returnsInspection(page,{singleOrder:true});
+   const scan=page.locator('#barcode'), panel=page.locator('#scanActivitySection');
+   const readout=page.locator('#lastScanned'), rows=panel.locator('[data-sequence-row]');
+   await expect(panel).toBeVisible();
+   await expect(page.getByRole('button',{name:openName})).toHaveCount(0);
+   await expect(panel).not.toHaveAttribute('popover');
+   await expect(panel.locator('h2')).toHaveText('Recent Input');
+   const prior=await positions(page);
+   await page.locator('#lastScanned').scrollIntoViewIfNeeded();
+   for(let i=0;i<6;i++)await enterScan(scan,'0012345678901');
+   await expect(rows).toHaveCount(5);
+   await expect(rows.locator('time')).toHaveCount(5);
+   await expect(rows.locator('.inspection-scan-ordinal')).toHaveText(['2','3','4','5','→6']);
+   const last=panel.locator('[aria-current=true]');
+   await expect(last).toContainText('6');
+   const box=await panel.boundingBox(), item=await readout.boundingBox();
+   if(width>1060){expect(box.x).toBeGreaterThan(item.x+item.width);expect(box.width).toBeGreaterThan(395);}
+   else expect(box.y).toBeGreaterThanOrEqual(item.y+item.height-2);
+   expect(box.x+box.width).toBeLessThanOrEqual(width);
+   expect(await panel.evaluate(p=>p.scrollWidth)).toBeLessThanOrEqual(await panel.evaluate(p=>p.clientWidth)+1);
+   expect(await page.locator('#scanform').evaluate(el=>el.getBoundingClientRect().bottom)).toBeLessThan(844);
+   await last.press('ArrowUp');
+   await expect(last).toBeFocused();
+   await expect(page.locator('.last-scanned-ordinal')).toHaveText('#5');
+   await expect(page.locator('#scanActivity')).toHaveCount(1);
+   await last.press('End');
+   await scan.blur();
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.screenshot({path:info.outputPath('recent-light.png')});
+   await page.locator('#theme').click();
+   await expect(panel).toBeVisible();
+   await page.screenshot({path:info.outputPath('recent-dark.png')});
+   const after=await positions(page);
+   after.forEach(({x},i)=>expect(x).toBeCloseTo(prior[i].x,0));
+   await panel.locator('#activityExpand').click();
+   await expect(page.locator('#activityDialog')).toBeVisible();
+   await page.keyboard.press('Escape');
+   await expect(panel.locator('#activityExpand')).toBeFocused();
+   await expect(rows).toHaveCount(5);
   });
-  const overlap=await close.evaluate(node=>{
-   const {x,y,width,height}=node.getBoundingClientRect();
-   return node.contains(document.elementFromPoint(x+width/2,y+height/2));
-  });
-  expect(overlap).toBe(true);
-  await scan.click();
-  await enterScan(scan,'0012345678901');
-  await enterScan(scan,'unverified-example');
-  await expect(panel.locator('[data-sequence-row]')).toHaveCount(2);
-  await expect(panel.locator('.inspection-sequence-time time')).toHaveCount(2);
-  if(width<761){
-   await expect.poll(async()=>{
-    const readout=await page.locator('#lastScanned').boundingBox();
-    return (await panel.boundingBox()).y-readout.y-readout.height;
-   }).toBeGreaterThanOrEqual(4);
-  }
-  const last=panel.locator('[data-scan-ordinal="2"]');
-  await last.press('ArrowUp');
-  await expect(panel.locator('[data-scan-ordinal="1"]')).toBeFocused();
-  await expect(page.locator('.last-scanned-ordinal')).toHaveText('#1');
-  await page.screenshot({path:info.outputPath('drawer-light.png')});
-  await page.locator('#theme').click();
-  await expect(panel).toBeVisible();
-  await page.screenshot({path:info.outputPath('drawer-dark.png')});
-  await close.press('Escape');
-  await expect(panel).toHaveCount(0);
-  await expect(open).toBeFocused();
-  const restored=await positions(page);
-  restored.forEach(({x},i)=>expect(x).toBeCloseTo(prior[i].x,0));
-  await enterScan(scan,'0012345678901');
-  await expect(page.locator('#scanActivity [data-sequence-row]')).toHaveCount(3);
-  await open.click();
-  await page.locator('#fileMenuButton').click();
-  await expect(page.locator('#fileMenuPanel')).toBeVisible();
-  await expect(panel).toHaveCount(0);
  });
 }
 for(const workflow of ['Outbound','Inventory']){

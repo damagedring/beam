@@ -247,11 +247,7 @@ Work folders → Export inspection records collects readable records in the curr
 - Work-folder and saved count directories read bounded metadata pages; an operator opens one validated revision to review its full evidence. B2C intake filters by waybill/ASN and loads older records or older events only on request. The local retention policy does not change.
 - An older finished carton/location remains read-only while its exact saved scans load. Missing or unverifiable details are reported as unavailable rather than appearing to be a new inspection. Clearing saved completions does not silently drop still-retained in-tab evidence.
 
-**UX-49 · Recent Input side disclosure.** The live recent ledger opens on the
-right with aligned timestamps and ordinals. Up/Down reviews the same events in
-Last Scanned. The toolbar clears the drawer without hiding Location, theme or
-Settings. Closing or leaving inspection restores the original layout. Opening
-the drawer does not change counts, undo, correction or the separate full history.
+**UX-49 · Recent Input layout.** ASN Returns keeps the five latest inputs in a flat in-flow list beside Last Scanned on wide screens and below it on phones. The current ordinal and matching product are emphasized in the same row, with the latest at the bottom. New scans roll the list without changing counters, scan focus, or history. Older inputs retain keyboard review and the independent full-history dialog. Outbound, Inventory and blind count retain their side disclosure.
 
 **Product identifier copy.** The existing product SKU and barcode badges copy the displayed identifier, without a label and without stripping leading zeroes. Pointer activation preserves an active scan input; copying does not modify the inspection. Successful barcode copies briefly show a check in the clicked badge, keep the badge footprint, and announce the copy without a top notice. SKU successes and clipboard failures retain their notices. [Browser coverage](../tests/browser/product-code-copy.flow.spec.mjs).
 
