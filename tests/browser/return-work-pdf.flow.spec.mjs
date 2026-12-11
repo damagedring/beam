@@ -52,3 +52,50 @@ for(const phone of [false,true])test.describe(phone?'phone':'desktop',()=>{
     if(process.env.BEAM_WORK_PDF_CAPTURE)await page.pdf({path:info.outputPath('work-totals.pdf'),preferCSSPageSize:true});
   });
 });
+
+test('work PDF rechecks the persisted selected folder after fonts are ready',async({beam:page,context})=>{
+  await page.locator('#backup').setInputFiles({name:'fictional-work.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await expect(page.locator('#barcode')).toBeEnabled();
+  await page.locator('#beamHomeBack').click();
+  if(!await page.locator('#beamHome').isVisible())await page.locator('#beamHomeBack').click();
+  await openWorkFolderManager(page);
+  const folder=page.locator('#workFolderDialog');
+  const action=(name)=>folder.getByRole('button',{name,exact:typeof name==='string'});
+  await action(/미분류 작업/).click();
+  await folder.getByRole('checkbox',{name:/Shelf recount/}).check();
+  await action('폴더에 담기').click();
+  await action(/새 작업폴더/).click();
+  await folder.getByRole('textbox',{name:'폴더 이름'}).fill('Freshness fixture');
+  await action('폴더 만들기').click();
+  await action('합산 확인').click();
+
+  await page.evaluate(()=>{
+    window.print=()=>{document.body.dataset.printRequested='yes';};
+    const ready=new Promise(resolve=>{window.releaseWorkPdfFonts=resolve;});
+    Object.defineProperty(document.fonts,'ready',{configurable:true,get(){
+      document.body.dataset.workPdfWaiting='yes';return ready;
+    }});
+  });
+  await action('작업 합산 PDF 저장·인쇄').click();
+  await expect(page.locator('body')).toHaveAttribute('data-work-pdf-waiting','yes');
+  await expect(page.locator('#printReport .pr-work-return')).toHaveCount(0);
+  const other=await context.newPage();
+  try {
+    await other.clock.setFixedTime(new Date(at));
+    await other.goto(page.url());
+    expect(await other.evaluate(async()=>{
+      const load=path=>import(new URL(path,document.baseURI));
+      const {createReturnWorkStore}=await load('features/returns/work-management.js');
+      const {defaultInspectionWorkspace}=await load('platform/inspection-completion-record.js');
+      const repo=createReturnWorkStore(defaultInspectionWorkspace);
+      const header=(await repo.list()).find(row=>row.name==='Freshness fixture');
+      const current=await repo.read(header.id);
+      const selection={...current.selection,observations:current.selection.observations.filter(scan=>scan.id!=='physical-once')};
+      return repo.save({...current,selection},current.revision);
+    })).toBe(true);
+    await page.evaluate(()=>window.releaseWorkPdfFonts());
+    await expect(folder.getByRole('status')).toContainText('다른 창에서 이 폴더를 변경했어요.');
+    await expect(page.locator('body')).not.toHaveAttribute('data-print-requested','yes');
+    await expect(page.locator('#printReport .pr-work-return')).toHaveCount(0);
+  } finally { await other.close(); }
+});

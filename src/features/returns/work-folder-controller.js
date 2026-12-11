@@ -437,8 +437,9 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     }
     body.append(el('p',l('외부 오더 식별자','External order IDs')),list);
     if(splitCarton)body.append(el('p',l('같은 소박스에 속한 검수 기록을 모두 선택해야 저장할 수 있어요.','Select every record from the same inner carton to save.')));
-    const folder=active, selected=selectedBatches, data=getState().data;
-    const stillCurrent=()=>active===folder&&selectedBatches===selected&&getState().data===data&&save.isConnected;
+    const folder=active, batches=[...selectedBatches], data=getState().data;
+    const stillCurrent=()=>active===folder&&getState().data===data&&save.isConnected&&
+      batches.length===selectedBatches.size&&batches.every(batch=>selectedBatches.has(batch));
     const verifyCurrent=async()=>{
       const freshness=await refresh();
       if(freshness!=='unchanged'){if(freshness==='updated')renderTotals();return false;}
@@ -459,13 +460,21 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     }),'work-folder-primary');
     save.disabled=splitCarton||!selection.observations.length;
     const print=button(l('작업 합산 PDF 저장·인쇄','Print or save work totals PDF'),()=>void run(async()=>{
-      if(!await verifyCurrent())return;
+      const state=getState(),revision=workList.workRevision();
+      const current=()=>stillCurrent()&&getState()===state&&workList.workRevision()===revision;
+      // Wait before the final durable read so no stale report is mounted while fonts are pending.
+      try{await document.fonts?.ready;}catch{/* The existing print fallback permits a failed font load. */}
+      const checkLocal=()=>{
+        if(current())return true;
+        if(stillCurrent())error(l('작업이 바뀌었어요. 합산을 다시 확인해 주세요.','Work changed. Review the totals again.'));
+        return false;
+      };
+      if(!checkLocal()||!await verifyCurrent()||!checkLocal())return;
       const {evidence}=projectWorkFolderScans(selection,decisions,scope,{layout,index:getIndex(data)});
       if(evidence.every(row=>row[11]==='Excluded')){
         error(l('인쇄할 실물 스캔이 없어요.','There are no included scans to print.'));return;
       }
-      const initialState=getState();
-      printWorkTotals({works:scope.works,evidence},()=>stillCurrent()&&getState()===initialState,error);
+      printWorkTotals({works:scope.works,evidence},current,error);
     }),'work-folder-tertiary');
     print.disabled=save.disabled;
     body.append(save,print,el('p',l('기록된 스캔을 저장해요. 미확인 SKU나 등급은 확정하지 않아요.','Saves recorded scans without confirming unknown SKUs or grades.')),

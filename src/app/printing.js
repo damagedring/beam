@@ -131,7 +131,7 @@ for(const [id,kind] of [['print','comparison'],['evidence','history']]){
    }
    const target=renderReturnWorkTotals(report,printL);
    printSession.open(target,{
-    title:'Beam · '+target.title+' · '+date().slice(0,10),stillCurrent,
+    title:'Beam · '+target.title+' · '+date().slice(0,10),stillCurrent,defer:false,
     onError:()=>onError(printL('인쇄 창을 열지 못했어요.','Could not open the print dialog.')),
    });
   },
