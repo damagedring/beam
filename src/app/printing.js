@@ -1,3 +1,4 @@
+import { projectReturnWorkPaper, renderReturnWorkTotals } from '../components/print/return-work-report.js';
 import { inspectionPrintScans, eventCode, units } from '../domain/reconcile.js';
 import { renderInspectionHeader, renderInspectionReport, renderOutboundDispatch } from '../components/print/inspection-report.js';
 import { returnTrackingDisplayValues } from '../domain/search-keys.js';
@@ -121,6 +122,19 @@ for(const [id,kind] of [['print','comparison'],['evidence','history']]){
  };
  return {
   openLabels:productLabels.open,
+  printReturnWorkTotals:(data,stillCurrent,onError)=>{
+   if(printSession.busy())return;
+   const report=projectReturnWorkPaper(data.works,data.evidence);
+   if(report.tooLarge){
+    onError(printL('인쇄할 행이 너무 많아요. 작업을 나누어 선택하거나 XLSX로 저장해 주세요.','Too many rows to print. Select fewer works or save as XLSX.'));
+    return;
+   }
+   const target=renderReturnWorkTotals(report,printL);
+   printSession.open(target,{
+    title:'Beam · '+target.title+' · '+date().slice(0,10),stillCurrent,
+    onError:()=>onError(printL('인쇄 창을 열지 못했어요.','Could not open the print dialog.')),
+   });
+  },
   printReturnsComparison:()=>openPrintDocument('comparison'),
   openReport:(context,stillCurrent)=>openCartonPrint(renderInspectionReport(context),context.orderId,stillCurrent),
   openDispatch:(context,stillCurrent)=>openCartonPrint(renderOutboundDispatch(context),context.orderId,stillCurrent),

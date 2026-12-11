@@ -770,7 +770,7 @@ const workList=attachWorkList({
  navigation,receiptDisplay,beamL,beamView,switchWorkTab,switchOrderTab,notice,focusBeamInput,
 });
 attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download,workList,confirmSplit:uiConfirm,
- navigation,showHome:()=>beamShowHome(false),physicalWorkspace:physicalReturns.currentScope,localExport:createLocalInspectionExport({workspaceId:defaultInspectionWorkspace,getState:()=>state,validateEnvelope:WorkDelta.validateEnvelope}),canLocalExport:()=>!isOrganizationInspection(),historyView:createInspectionHistoryView,beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
+ navigation,showHome:()=>beamShowHome(false),physicalWorkspace:physicalReturns.currentScope,localExport:createLocalInspectionExport({workspaceId:defaultInspectionWorkspace,getState:()=>state,validateEnvelope:WorkDelta.validateEnvelope}),canLocalExport:()=>!isOrganizationInspection(),printWorkTotals:printing.printReturnWorkTotals,historyView:createInspectionHistoryView,beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
 function beamSaveState(){workList.updateSave();}
 workbenchReady=true;
 

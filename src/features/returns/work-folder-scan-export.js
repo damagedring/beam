@@ -51,13 +51,12 @@ export function projectDraftCatalog(selection, decisions, {sku:catalog,skuByBarc
   })};
 }
 
-export function exportWorkFolderScans(source, decisions, scope, cartons, {layout,english,index}) {
+export function projectWorkFolderScans(source, decisions, scope, {layout,index}) {
   const selection=projectDraftCatalog(source,decisions,index);
   const result=reviewReturnWork(selection,decisions,{requireStoreCode:Number.isInteger(layout?.columns?.storeCode)});
   const unresolved=new Set(result.unresolved.map(row=>row.id));
-  const totals=new Map(), evidence=[], mix=[];
+  const totals=new Map(), evidence=[];
   const workNumbers=new Map(scope.works.map(work=>[work.batch,work.number]));
-  const evidenceById=new Map();
   for(const [i,e] of selection.observations.entries()){
     const d=decisions.get(e.id), excluded=e.packaging||d?.include===false;
     const state=excluded?'Excluded':unresolved.has(e.id)?'Unreviewed':'Reviewed';
@@ -67,7 +66,6 @@ export function exportWorkFolderScans(source, decisions, scope, cartons, {layout
     const row=[workNumbers.get(e.batch), observedId, assignedId, e.physicalWaybill || d?.waybill || '', e.box,
       e.at, e.id, e.sourceScanId, e.code, sku, e.qty, state, e.observedAsn, e.assignedAsn, e.waybill, source.observations[i].sku];
     evidence.push(row);
-    evidenceById.set(e.id,{e,row});
     if(state!=='Unreviewed')continue;
     const store=d?.store??e.store, storeCode=d?.storeCode??e.storeCode, waybill=e.physicalWaybill||d?.waybill||'';
     // Keep unknown SKU scans separated by scanned code without treating it as an SKU.
@@ -77,16 +75,22 @@ export function exportWorkFolderScans(source, decisions, scope, cartons, {layout
     line.qty+=e.qty;
     totals.set(key,line);
   }
+  return {lines:[...result.lines,...totals.values()],evidence};
+}
+
+export function exportWorkFolderScans(source, decisions, scope, cartons, {layout,english,index}) {
+  const {lines,evidence}=projectWorkFolderScans(source,decisions,scope,{layout,index});
+  const evidenceById=new Map(evidence.map(row=>[row[6],row])),mix=[];
   for(const carton of cartons){
     for(const entry of carton.entries){
       const match=evidenceById.get(entry.id);
       if(!match)continue;
-      const {e,row}=match;
+      const row=match;
       mix.push([row[0],carton.waybill,carton.outerBox,carton.label,carton.labeledSku,carton.markedQty,
-        row[6],e.code,row[9],entry.qty,carton.confirmed?'Recorded':'Unreviewed']);
+        row[6],row[8],row[9],entry.qty,carton.confirmed?'Recorded':'Unreviewed']);
     }
   }
   const workRows=scope.works.flatMap(({number,ids,workName,workWaybill})=>
     (ids.size?[...ids].sort():['']).map(id=>[number,id,workName,workWaybill]));
-  return workFolderScanWorkbook({lines:[...result.lines,...totals.values()],layout,workRows,evidence,mix,english});
+  return workFolderScanWorkbook({lines,layout,workRows,evidence,mix,english});
 }

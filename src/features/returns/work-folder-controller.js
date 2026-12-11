@@ -1,6 +1,6 @@
 import { createReturnWorkSplitPanel } from './work-folder-split.js';
 import { getIndex } from '../../domain/reconcile.js';
-import { exportWorkFolderScans, summarizeWorkOrderIds } from './work-folder-scan-export.js';
+import { exportWorkFolderScans, projectWorkFolderScans, summarizeWorkOrderIds } from './work-folder-scan-export.js';
 import { bindReceiptPaging } from '../../components/folder-reel/touch.js';
 import { readFinishedCounts } from './work-folder-sources.js';
 import { createReturnWorkReader } from './work-management-source.js';
@@ -15,7 +15,7 @@ const labelFor=(p,l)=>p.link?.label || p.stores.join(' · ') || l('매장 미기
 const recordMeta=p=>[p.retainedLabel,p.link?.mode,p.link?.workWaybill,...p.waybills,...p.asns,p.scanUnits?p.scanUnits+' Units':''].filter(Boolean).join(' · ');
 const normalizeCode=value=>/^[\p{L}\p{N}_.-]{1,40}$/u.test(value.trim()) ? value.trim() : '';
 
-export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,confirmSplit,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId,historyView,localExport,canLocalExport}) {
+export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,confirmSplit,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId,historyView,localExport,canLocalExport,printWorkTotals}) {
   const dialog=$('workFolderDialog'), launcher=$('beamWorkFolder');
   const view=createWorkFolderView({document,l,dialog});
   const {body,el,input,row,button,moveRecordsButton,page:showPage,folder,receipt,folderRow,status}=view;
@@ -437,20 +437,38 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     }
     body.append(el('p',l('외부 오더 식별자','External order IDs')),list);
     if(splitCarton)body.append(el('p',l('같은 소박스에 속한 검수 기록을 모두 선택해야 저장할 수 있어요.','Select every record from the same inner carton to save.')));
-    const save=button(l('스캔 합산 XLSX 저장','Save scan totals XLSX'),()=>void run(async()=>{
+    const folder=active, selected=selectedBatches, data=getState().data;
+    const stillCurrent=()=>active===folder&&selectedBatches===selected&&getState().data===data&&save.isConnected;
+    const verifyCurrent=async()=>{
       const freshness=await refresh();
-      if(freshness!=='unchanged'){if(freshness==='updated')renderTotals();return;}
-      const stored=await repo.read(active.id);
-      if(stored?.revision!==active.revision){
-        error(l('다른 창에서 이 폴더를 변경했어요. 닫고 다시 열어 주세요.','This folder changed in another tab. Close and reopen it.'));return;
+      if(freshness!=='unchanged'){if(freshness==='updated')renderTotals();return false;}
+      if(!stillCurrent())return false;
+      const stored=await repo.read(folder.id);
+      if(!stillCurrent())return false;
+      if(stored?.revision!==folder.revision){
+        error(l('다른 창에서 이 폴더를 변경했어요. 닫고 다시 열어 주세요.','This folder changed in another tab. Close and reopen it.'));return false;
       }
+      return true;
+    };
+    const save=button(l('스캔 합산 XLSX 저장','Save scan totals XLSX'),()=>void run(async()=>{
+      if(!await verifyCurrent())return;
       const blob=exportWorkFolderScans(selection,decisions,scope,innerCartons,
         {layout,english:l('ko','en')==='en',index:getIndex(getState().data)});
       download('Return-Scan-Totals.xlsx',blob,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       status.textContent=l('XLSX 다운로드를 확인해 주세요.','Check your XLSX download.');
     }),'work-folder-primary');
     save.disabled=splitCarton||!selection.observations.length;
-    body.append(save,el('p',l('기록된 스캔을 저장해요. 미확인 SKU나 등급은 확정하지 않아요.','Saves recorded scans without confirming unknown SKUs or grades.')),
+    const print=button(l('작업 합산 PDF 저장·인쇄','Print or save work totals PDF'),()=>void run(async()=>{
+      if(!await verifyCurrent())return;
+      const {evidence}=projectWorkFolderScans(selection,decisions,scope,{layout,index:getIndex(data)});
+      if(evidence.every(row=>row[11]==='Excluded')){
+        error(l('인쇄할 실물 스캔이 없어요.','There are no included scans to print.'));return;
+      }
+      const initialState=getState();
+      printWorkTotals({works:scope.works,evidence},()=>stillCurrent()&&getState()===initialState,error);
+    }),'work-folder-tertiary');
+    print.disabled=save.disabled;
+    body.append(save,print,el('p',l('기록된 스캔을 저장해요. 미확인 SKU나 등급은 확정하지 않아요.','Saves recorded scans without confirming unknown SKUs or grades.')),
       button(l('ASN 작성용 상세 검토','Review for ASN preparation'),()=>renderReview(),'work-folder-tertiary'));
   }
   function renderReview(offset=0) {
