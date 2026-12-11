@@ -113,8 +113,11 @@ export function workFolderScanWorkbook({lines,layout,workRows,evidence,mix,engli
   const name='Scan Totals - Draft';
   const fallback={header:['Store','Store Code','Return Waybill','SKU','Barcode','Return Reason Code','Grading Status','Actual Quantity',english?'Scanned Code (unknown SKU)':'입력값 (SKU 미확인)'],
     columns:{seller:0,storeCode:1,returnTracking:2,sku:3,barcode:4,returnReasonCode:5,expectedInventoryStatus:6,qty:7,scannedCode:8}};
+  const workHeader=english?['Work','External Order ID']:['작업','외부 오더 식별자'];
+  const hasDetails=workRows.some(row=>row[2]||row[3]);
+  if(hasDetails)workHeader.push(...(english?['Work name','Work physical return waybill']:['작업 이름','작업 실물 반송장번호']));
   const sheets=[returnOrderSheet(lines,layout??fallback,english,name,true),
-    {name:'Work Orders',header:english?['Work','External Order ID','Work name','Work physical return waybill']:['작업','외부 오더 식별자','작업 이름','작업 실물 반송장번호'],rows:workRows,numeric:new Set([0])},
+    {name:'Work Orders',header:workHeader,rows:hasDetails?workRows:workRows.map(row=>row.slice(0,2)),numeric:new Set([0])},
     {name:'Scan Evidence',header:english?['Work','Observed External Order ID','Assigned External Order ID','Physical Return Waybill',
       'Outer Box','Scan Time','Scan ID','Source Scan ID','Scanned Code','SKU','Actual Units','Review State','Original ASN','Assigned ASN','Original ASN Waybill','Recorded SKU']:
       ['작업','당시 외부 오더 식별자','배정 외부 오더 식별자','실물 반송장번호','겉박스번호','스캔 시각','스캔 ID','원본 스캔 ID','입력값','SKU',
