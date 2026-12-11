@@ -12,7 +12,9 @@ function locationFolders(groups, cartons) {
     const cartonCount = group.boxes.size - Number(group.boxes.has(''));
     const scopes = cartons?.get(group);
     let cartonLabels, slips;
+    function labels() { return cartonLabels ??= [...group.boxes.keys()].filter(Boolean); }
     return {
+      cartonLabels: labels,
       key: JSON.stringify(['location', group.id]), label: group.id, cartonCount, cartonScope: !!scopes?.[0],
       orders: {
         length: scopes?.length ?? cartonCount + 1,
@@ -20,8 +22,7 @@ function locationFolders(groups, cartons) {
           if (index < 0 || index >= this.length) return;
           slips ??= new Map();
           if (slips.has(index)) return slips.get(index);
-          if (!scopes && index && !cartonLabels) cartonLabels = [...group.boxes.keys()].filter(Boolean);
-          const scope = scopes ? scopes[index] : index ? cartonLabels[index - 1] : null;
+          const scope = scopes ? scopes[index] : index ? labels()[index - 1] : null;
           const totals = scope === null ? group.totals : group.boxes.get(scope);
           let qty = scope === null ? group.qty : 0;
           if (scope !== null) for (const row of totals.values()) qty += row.expected;
@@ -42,10 +43,13 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  heading.append(party,title);
  const scroll=make('div','outbound-ticket-scroll'),footer=make('div','outbound-reel-tools');scroll.tabIndex=0;
  dialog.setAttribute('aria-labelledby',title.id);
+ const cartonShortcuts=make('div','inventory-carton-shortcuts');
+ cartonShortcuts.setAttribute('role','group');
+ cartonShortcuts.hidden=true;
  const close=button('×',()=>closeReceipt());close.setAttribute('aria-label',l('닫기','Close'));
  const head=make('div','outbound-dialog-heading');head.append(heading,close);dialog.append(head,scroll,footer);
  host.classList.add('outbound-receipt-picker');host.append(stage,controls,dialog);
- let dialogLauncher=null,skipDialogFocus=false,dialogCartons=null,inventoryPull=null;
+ let dialogLauncher=null,skipDialogFocus=false,dialogCartons=null,inventoryPull=null,shortcutFolder=null;
  function glyph(name){return '<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-'+name+'"/></svg>';}
 
  let inventory=false,dasView=false,folders=[],folderIndex=0,phase='folder',directInventory=false,resultKey=null,gesture=null,suppressClick=0,wheelAt=-Infinity,wheelDistance=0,wheelCard=-1;
@@ -169,11 +173,51 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  function closeReceipt(restoreFocus=true){
   skipDialogFocus=!restoreFocus;dialog.close();
  }
+ function showCartonShortcuts() {
+  const f=current();
+  if(!inventory||phase!=='folder'||!f?.cartonCount)return false;
+  if(shortcutFolder===f)return true;
+  const labels=f.cartonLabels();
+  const group=f.orders.at(0).group;
+  let offset=0;
+  const more=button(l('더 보기','Show more'),()=>{
+   const first=appendPage();
+   first?.focus({preventScroll:true});
+   first?.scrollIntoView({block:'nearest',inline:'nearest'});
+  });
+  function appendPage(){
+   const fragment=document.createDocumentFragment();
+   const page=labels.slice(offset,offset+12);
+   offset+=page.length;
+   for(const label of page){
+    const open=button(label,()=>{if(current()===f&&phase==='folder')onChoose(group,label);});
+    open.setAttribute('aria-label',label+' · '+l('박스 검수','Verify carton'));
+    fragment.append(open);
+   }
+   const first=fragment.firstElementChild;
+   cartonShortcuts.insertBefore(fragment,more);
+   more.hidden=offset>=labels.length;
+   return first;
+  }
+  shortcutFolder=f;
+  cartonShortcuts.setAttribute('aria-label',l('이 로케이션의 박스','Cartons in this location'));
+  cartonShortcuts.replaceChildren(more);
+  appendPage();
+  return true;
+ }
  function render(step=0,axis=''){
   if(inventoryPull){const {animation}=inventoryPull;inventoryPull=null;animation.cancel();}
   const f=current(),lastFocus=[...controls.querySelectorAll('button')].indexOf(document.activeElement);
   if(!f||phase!=='folder'||stage.dataset.folders!=='true'){stage.replaceChildren();folderNodes.clear();}
   stage.dataset.folders=String(phase==='folder');controls.replaceChildren();host.dataset.phase=phase;host.dataset.workflow=inventory?'inventory':'outbound';host.hidden=!f;
+  cartonShortcuts.hidden=!(inventory&&phase==='folder'&&f?.cartonCount);
+  delete cartonShortcuts.dataset.tapped;
+  delete cartonShortcuts.dataset.hover;
+  if(cartonShortcuts.hidden||shortcutFolder!==f||resultKey?.lang!==cartonShortcuts.dataset.lang){
+   shortcutFolder=null;
+   cartonShortcuts.replaceChildren();
+   cartonShortcuts.dataset.lang=resultKey?.lang??'';
+  }
   if(!f)return;
   const inFolder=phase==='folder',n=inFolder?folders.length:f.orders.length,index=inFolder?folderIndex:at(f);
   stage.dataset.folderSwipe=String(inFolder?(n>1||f.orders.length>1):(inventory&&n>1));
@@ -182,9 +226,16 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
    const i=wrapOutboundIndex(index,slot,n),entry=inFolder?folders[i]:f.orders.at(i);
    const existing=inFolder?folderNodes.get(entry):null;
    const b=existing||button('',null,'outbound-reel-card');
-   b.onclick=()=>{
+   b.onclick=event=>{
     if(performance.now()<suppressClick)return;
-    if(!slot){activate();return;}
+    if(!slot){
+     if((event.pointerType==='touch'||event.pointerType==='pen')&&showCartonShortcuts()){
+      if(cartonShortcuts.dataset.tapped==='true')delete cartonShortcuts.dataset.tapped;
+      else cartonShortcuts.dataset.tapped='true';
+      return;
+     }
+     activate();return;
+    }
     if(inFolder)stepFolder(slot,true);else stepOrder(slot,true);
    };
    b.dataset.slot=String(slot);b.dataset.center=String(!slot);
@@ -202,6 +253,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
    if(!existing)stage.append(b);
   }
   for(const [entry,node] of folderNodes)if(!nextFolders.has(entry)){node.remove();folderNodes.delete(entry);}
+  if(!cartonShortcuts.hidden)stage.append(cartonShortcuts);
   if(arrivals.length){void stage.offsetWidth;for(const [node,slot] of arrivals)placeFolderOnRibbon(node,slot);}
   if(inFolder&&folders.length>1||!inFolder&&f.orders.length>1){
    const stepper=inFolder?stepFolder:stepOrder;
@@ -263,11 +315,26 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   dialogLauncher=null;dialogCartons=null;scroll.replaceChildren();
  });
  host.addEventListener('keydown',e=>{
+  if(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&
+     e.target.matches('.outbound-reel-card[data-center=true]')&&showCartonShortcuts()){
+   e.preventDefault();cartonShortcuts.dataset.keyboard='true';
+   cartonShortcuts.firstElementChild?.focus({preventScroll:true});
+   delete cartonShortcuts.dataset.keyboard;
+   return;
+  }
   if(inventory&&e.key==='Enter'&&(e.repeat||e.isComposing||e.keyCode===229)){e.preventDefault();return;}
-  if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing||e.keyCode===229||dialog.open||e.target.closest('.outbound-cartons'))return;
+  if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing||e.keyCode===229||dialog.open||e.target.closest('.outbound-cartons,.inventory-carton-shortcuts'))return;
   const horizontal={ArrowLeft:-1,ArrowRight:1},vertical={ArrowUp:-1,ArrowDown:1,PageUp:-1,PageDown:1};
   if(Object.hasOwn(horizontal,e.key)){e.preventDefault();(phase==='folder'?stepFolder:stepOrder)(horizontal[e.key],true);}
   else if(Object.hasOwn(vertical,e.key)){e.preventDefault();stepOrder(vertical[e.key],true);}
+ });
+ stage.addEventListener('pointerover',e=>{
+  if(e.pointerType!=='mouse'||!e.target.closest('.outbound-reel-card[data-center=true]'))return;
+  if(showCartonShortcuts())cartonShortcuts.dataset.hover='true';
+ });
+ stage.addEventListener('pointerleave',()=>{delete cartonShortcuts.dataset.hover;});
+ stage.addEventListener('focusin',e=>{
+  if(e.target.matches('.outbound-reel-card[data-center=true]:focus-visible'))showCartonShortcuts();
  });
  stage.addEventListener('wheel',e=>{
   if(phase!=='folder'||e.ctrlKey||e.metaKey||Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;
@@ -286,6 +353,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  });
  stage.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch'&&mobileFolderSwipe()&&(phase==='folder'||stage.dataset.folderSwipe==='true'))return;
+  if(e.target.closest('.inventory-carton-shortcuts'))return;
   if(e.isPrimary&&e.button===0){gesture={id:e.pointerId,x:e.clientX,y:e.clientY};suppressClick=0;}
  });
  stage.addEventListener('pointercancel',e=>{if(gesture?.id===e.pointerId)gesture=null;});

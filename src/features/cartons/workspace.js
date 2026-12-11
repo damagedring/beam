@@ -240,15 +240,12 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   };
   const connected=!!view()?.name,reason=messages[status];
   const previous=connected&&reason&&status!=='preserved'?l('이전 기준 파일 사용 중','Using previous reference'):'';
-  $('cartonSource').textContent=[reason,previous].filter(Boolean).join(' · ')||(!connected&&inventory?l('기준 파일을 연결하면 검색할 수 있어요.','Connect a workbook to search.'):'');
+  $('cartonSource').textContent=[reason,previous].filter(Boolean).join(' · ')||(!connected&&inventory?l('설정에서 기준 파일을 연결하면 검색할 수 있어요.','Connect a workbook in Settings to search.'):'');
   $('cartonMapButton').hidden=stage!=='search'||!combinedReference||!status||status==='ready';
   $('cartonMapButton').disabled=loading;
-  $('cartonFileButton').hidden=!inventory||stage!=='search';
   $('outboundReferenceFiles').hidden=inventory||stage!=='search'||root.hidden;
   $('outboundDemandButton').disabled=loading||loadingDemand;
   $('outboundPickingButton').disabled=loading||loadingDemand;
-  $('cartonFileButton').textContent=l('기준 파일 연결','Connect workbook');
-  $('cartonFileButton').disabled=loading;
  }
  function make(tag,value,attrs={}){
   const {dataset,...props}=attrs,el=document.createElement(tag);Object.assign(el,props);if(dataset)Object.assign(el.dataset,dataset);if(value!==null)el.textContent=value;return el;
@@ -670,7 +667,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  }
  $('cartonScanForm').onsubmit=e=>{e.preventDefault();add($('cartonScan').value);};
  attachMobileCamera({field:$('cartonScan'),l,unlockAudio,focusFrame:()=>inspection.classList.contains('carton-scan-first'),scope:()=>inspectionActive()&&!pendingCase?JSON.stringify([selectionVersion,mode,group?.id,box]):null,submit:add});
- $('cartonFileButton').onclick=$('outboundPickingButton').onclick=()=>$('cartonFile').click();
+ $('outboundPickingButton').onclick=()=>$('cartonFile').click();
  $('outboundDemandButton').onclick=()=>$('outboundDemandFile').click();
  $('outboundDemandFile').onchange=async e=>{
   const file=e.currentTarget.files[0];e.currentTarget.value='';

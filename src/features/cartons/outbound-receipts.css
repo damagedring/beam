@@ -168,3 +168,19 @@
  }
  @media(forced-colors:active){.inventory-paper-edge{clip-path:none}}
 }
+
+@media screen{
+ #outboundReceiptHost .inventory-carton-shortcuts{
+  display:none;position:absolute;inset-block-start:calc(50% + 10px);inset-inline:0;margin-inline:auto;z-index:30;
+  inline-size:max-content;max-inline-size:min(232px,calc(100% - 20px));overflow-x:auto;scrollbar-width:thin;
+  justify-content:safe center;gap:6px;padding:4px;
+  overscroll-behavior-inline:contain;touch-action:pan-x pan-y pinch-zoom;
+ }
+ #outboundReceiptHost .inventory-carton-shortcuts:not([hidden]):not(:empty):is([data-hover=true],[data-tapped=true],[data-keyboard=true],:focus-within),
+ #outboundReceiptHost .outbound-reel:has(.outbound-reel-card[data-center=true]:focus-visible) .inventory-carton-shortcuts:not([hidden]):not(:empty){display:flex}
+ #outboundReceiptHost[data-workflow=inventory] .outbound-reel-card[data-folder=true]{-webkit-tap-highlight-color:transparent}
+ #outboundReceiptHost .inventory-carton-shortcuts button{
+  flex:0 0 auto;max-inline-size:100%;min-block-size:var(--touch-target-size);padding-inline:var(--beam-pill-inset,12px);
+  overflow-wrap:anywhere;white-space:normal;font:700 13px/1.2 var(--font-terminal)
+ }
+}

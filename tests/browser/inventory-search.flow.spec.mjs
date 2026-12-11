@@ -270,3 +270,46 @@ test('single RAW location shows its whole-location slip before any typing',async
  await expect(page.locator('#cartonInspectionTitle')).toHaveText('RACK-ONE');
  await expect(page.locator('#cartonCount')).toContainText('0 / 5');
 });
+
+for (const mobile of [false,true]) {
+ test.describe(mobile?'touch folder shortcuts':'mouse and keyboard folder shortcuts',()=>{
+  test.use(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true}:{});
+  test('opens an exact carton from the current Location folder',async({beam:page},info)=>{
+   await importOperationWorkbook(page);
+   await page.locator('#beamHomeBack').click();
+   await openCartons(page,'Inventory');
+   await expect(page.getByRole('button',{name:'기준 파일 연결',exact:true})).toHaveCount(0);
+   await expect(page.locator('#fileMenuButton')).toBeVisible();
+   const folder=page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]');
+   const shortcuts=page.getByRole('group',{name:'이 로케이션의 박스'});
+   const target=shortcuts.getByRole('button',{name:'0008 · 박스 검수',exact:true});
+   const inspection=page.locator('#cartonInspection');
+   await expect(folder).toHaveAccessibleName(/ZONE-01.*Location 전체/);
+   await expect(shortcuts).toBeHidden();
+   if(mobile) await folder.tap(); else await folder.hover();
+   await expect(shortcuts).toBeVisible();
+   await expect(shortcuts.getByRole('button').filter({visible:true})).toHaveCount(3);
+   await expect(shortcuts.getByText('0099',{exact:true})).toHaveCount(0);
+   await expect(inspection).toBeHidden();
+   await page.screenshot({path:info.outputPath('inventory-folder-shortcuts.png')});
+   if(mobile) await target.tap(); else{
+    await target.hover();
+    await expect(shortcuts).toBeVisible();
+    await target.click();
+   }
+   await expect(page.locator('#cartonInspectionTitle')).toHaveText('ZONE-01');
+   await expect(page.locator('#cartonCurrent')).toHaveText('0008');
+   await expect(page.locator('#cartonCount')).toContainText('0 / 4');
+   await page.getByRole('button',{name:'재고 검색으로 돌아가기'}).click();
+   await expect(folder).toHaveAccessibleName(/ZONE-01.*Location 전체/);
+   if(!mobile) {
+    await page.mouse.move(10,10);
+    await folder.press('Tab');
+    await expect(shortcuts.getByRole('button').first()).toBeFocused();
+   }
+   await page.getByRole('button',{name:'파일 열기',exact:true}).click();
+   await page.getByRole('button',{name:'Location 전체 검수',exact:true}).click();
+   await expect(page.locator('#cartonCount')).toContainText('0 / 13');
+  });
+ });
+}
