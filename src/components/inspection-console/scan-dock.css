@@ -1,7 +1,7 @@
-/* Reserve space for the dock in flow; only the fixed dock tracks the keyboard inset. */
+/* Reserve space for the dock in flow; only the fixed dock tracks the visible-viewport inset. */
 @media screen {
  html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection],#physicalActive,#returnIntake){
-  --scan-dock-height:56px;--scan-keyboard-inset:0px;--camera-align-space:0px;
+  --scan-dock-height:56px;--scan-viewport-inset:0px;--camera-align-space:0px;
   --scan-dock-reserve:calc(var(--scan-dock-height) + 16px + env(safe-area-inset-bottom));
  }
  html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection],#physicalActive,#returnIntake)::after{
@@ -11,7 +11,7 @@
  html:has([data-scan-keyboard]:not([hidden])){overflow-anchor:none}
  .inspection-workbench :is(button,summary,a,[tabindex="0"],tbody tr){scroll-margin-block-end:var(--scan-dock-reserve)}
  html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#physicalActive .physical-dock-zone,#returnIntakeForm).inspection-scan-dock{
-  --inspection-action-radius:var(--beam-radius-pill);--scan-dock-gap:5px;position:fixed;z-index:var(--beam-stack-scan-dock);inset:auto auto calc(7px + env(safe-area-inset-bottom) + var(--scan-keyboard-inset,0px)) 50%;transform:translateX(-50%);
+  --inspection-action-radius:var(--beam-radius-pill);--scan-dock-gap:5px;position:fixed;z-index:var(--beam-stack-scan-dock);inset:auto auto calc(7px + env(safe-area-inset-bottom) + var(--scan-viewport-inset,0px)) 50%;transform:translateX(-50%);
   box-sizing:border-box;width:min(570px,calc(100% - 22px));max-width:none;margin:0;padding:var(--scan-dock-gap);gap:var(--scan-dock-gap);align-items:center;
   grid-template-columns:minmax(0,1fr) 54px var(--touch-target-size);border-radius:27px;background:var(--scan-dock-background,var(--console-blend));box-shadow:var(--scan-dock-shadow,0 4px 16px var(--console-cast));
  }
@@ -36,7 +36,7 @@
    --scan-dock-reserve:calc(var(--scan-dock-height,56px) + 16px + env(safe-area-inset-bottom));
   }
   html[data-theme] body #returnIntakeForm.inspection-scan-dock{
-   --scan-dock-gap:5px;position:fixed;z-index:var(--beam-stack-scan-dock);inset:auto auto calc(7px + env(safe-area-inset-bottom) + var(--scan-keyboard-inset,0px)) 50%;
+   --scan-dock-gap:5px;position:fixed;z-index:var(--beam-stack-scan-dock);inset:auto auto calc(7px + env(safe-area-inset-bottom) + var(--scan-viewport-inset,0px)) 50%;
    transform:translateX(-50%);box-sizing:border-box;width:min(570px,calc(100% - 22px));margin:0;padding:var(--scan-dock-gap);
    border-radius:27px;background:var(--scan-dock-background,var(--console-blend));box-shadow:var(--scan-dock-shadow,0 4px 16px var(--console-cast));
   }

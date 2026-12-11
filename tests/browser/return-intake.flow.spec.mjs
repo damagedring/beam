@@ -535,3 +535,47 @@ test('tied-time B2C receipts keep A-B-A versus A-A-B and original names without 
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:info.outputPath('intake-original-sequence-phone.png'),animations:'disabled'});
 });
+
+test('Intake keeps the dock inside the visible desktop viewport through completion and history focus', async ({beam:page}, info) => {
+  await page.setViewportSize({width:1480,height:802});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await attachReference(page,...workbook());
+  await openIntake(page);
+  const field=page.locator('#returnIntakeScan');
+  const dock=page.locator('#returnIntakeForm');
+  const bounds=()=>dock.evaluate(el=>{
+    const v=window.visualViewport,rect=el.getBoundingClientRect();
+    return {bottom:Math.round(rect.bottom),visibleBottom:Math.round(v.offsetTop+v.height),
+      centered:Math.abs(rect.left+rect.width/2-innerWidth/2)<1};
+  });
+  await enterScan(field,'00-1234');
+  await enterScan(field,'PRODUCT-A');
+  await expect.poll(bounds).toEqual({bottom:795,visibleBottom:802,centered:true});
+  await enterScan(field,'PRODUCT-A');
+  const notice=page.locator('#beamNoticeSlot [data-tone=complete]');
+  await expect(notice).toContainText('입고 기록 완료 · 2 / 2 EA');
+  await expect(field).toBeFocused();
+  await expect.poll(bounds).toEqual({bottom:795,visibleBottom:802,centered:true});
+  // Emulate a desktop host exposing a shorter visible area without changing its
+  // layout viewport. The notice itself does not change Chromium's viewport.
+  await page.evaluate(()=>{
+    const v=window.visualViewport;
+    Object.defineProperty(v,'height',{configurable:true,get:()=>innerHeight-32});
+    v.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(bounds).toEqual({bottom:763,visibleBottom:770,centered:true});
+  const filter=page.locator('#returnIntakeFilter');
+  await filter.focus();
+  await expect(filter).toBeFocused();
+  await expect(notice).toBeVisible();
+  await expect.poll(bounds).toEqual({bottom:763,visibleBottom:770,centered:true});
+  await page.screenshot({path:info.outputPath('intake-notice-short-visible-area.png')});
+  await page.evaluate(()=>{
+    delete window.visualViewport.height;
+    window.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(bounds).toEqual({bottom:795,visibleBottom:802,centered:true});
+  await enterScan(field,'001235');
+  await expect(page.locator('#returnIntakeTarget')).toBeVisible();
+  await expect(field).toBeFocused();
+});
