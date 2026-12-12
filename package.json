@@ -19,11 +19,11 @@
     "check:types": "tsc --project tools/tsconfig.completions.json"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "es-module-lexer": "3.0.5",
     "typescript": "5.9.3"
   },
   "dependencies": {
-    "@zxing/library": "0.22.0"
+    "@zxing/library": "0.23.0"
   }
 }
