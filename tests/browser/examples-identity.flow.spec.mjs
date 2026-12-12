@@ -108,6 +108,8 @@ test('blind Returns uses the same rack card beside Last Scanned without an ASN',
   await expect(aside.locator('.picking-route-pack')).toHaveText('[10 / FULL]');
   await expect(aside).not.toContainText('Suggested Location');
   await expect(tile).toHaveCSS('background-color','rgb(21, 21, 21)');
+  await expect(page.locator('#physicalCountSheet')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(page.locator('#physicalCountSheet')).toHaveCSS('box-shadow','none');
   const [folder,desktopRack]=await Promise.all([page.locator('#physicalLast').boundingBox(),tile.boundingBox()]);
   const shoulder=await page.locator('#physicalLast').evaluate(el=>parseFloat(getComputedStyle(el,'::before').top));
   expect(desktopRack.y).toBeCloseTo(folder.y+shoulder,0);
@@ -116,6 +118,8 @@ test('blind Returns uses the same rack card beside Last Scanned without an ASN',
   await page.setViewportSize({width:390,height:844});
   await page.locator('#theme').click();
   await expect(tile).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(page.locator('#physicalCountSheet')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(page.locator('#physicalCountSheet')).toHaveCSS('box-shadow','none');
   const [mobileFolder,rack,arrow]=await Promise.all([
     page.locator('#physicalLast').boundingBox(),tile.boundingBox(),aside.locator('svg').boundingBox(),
   ]);
@@ -134,6 +138,13 @@ test('blind Returns uses the same rack card beside Last Scanned without an ASN',
   await toggle.click();
   await expect(aside).toBeHidden();
   await expect(page.locator('#physicalRecent tr')).toHaveCount(1);
+  const verdict=page.locator('#physicalRecent tr .sheet-status');
+  await expect(verdict).toHaveText('미확인');
+  expect(await verdict.evaluate(cell=>{
+    const range=document.createRange(), box=cell.getBoundingClientRect();
+    range.selectNodeContents(cell);
+    return [...range.getClientRects()].every(rect=>rect.left>=box.left-1 && rect.right<=Math.min(box.right,innerWidth)+1);
+  })).toBe(true);
 });
 
 test('blind Returns displays catalog identity for both Cry Later scan codes and a manual SKU',async({beam:page},info)=>{

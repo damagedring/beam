@@ -258,11 +258,14 @@
   .inspection-sequence-layout .sheet-qty.case-editable:has(>.case-edit) :is(b,small){grid-column:1}
   .inspection-sequence-layout .sheet-qty.case-editable>.case-edit{grid-area:1/2/3/3;margin:0}
   .inspection-sequence-layout .case-edit-input{max-inline-size:100%;min-inline-size:0;box-sizing:border-box}
- #physicalRecentViewport.inspection-sequence-layout{--ledger-verdict-track:32px}
+ #physicalRecentViewport.inspection-sequence-layout{--ledger-verdict-track:clamp(52px,17vw,82px)}
 
  html[data-theme] .inspection-sequence-layout .sheet-time time{font:550 var(--inspection-decision-size,13px)/1.2 var(--font-ui)}
  html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tr[data-sequence-row]>:is(.sheet-time,.sheet-qty,.sheet-status),
  .inspection-sequence-layout .sheet-time time>:is(span:not(.beam-sr),.inspection-scan-date){white-space:nowrap;overflow-wrap:normal}
+ html[data-theme] #physicalRecentViewport .compact-activity tr[data-sequence-row]>td.sheet-status{
+  white-space:normal;overflow-wrap:anywhere;
+ }
  html[data-theme] .inspection-console .inspection-sequence-layout .compact-activity tbody tr[data-sequence-row]{
   display:grid;grid-template-columns:minmax(0,1fr) var(--ledger-qty-track,34px) var(--ledger-clock-track,103px) var(--ledger-verdict-track,25px);align-items:stretch;column-gap:6px;
  }
