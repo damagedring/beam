@@ -290,7 +290,8 @@ test('UX-04 append rejects overlapping orders and replacement reuses the existin
   await chooseWorkbook(page, 'reordered', 'append');
   await expect(page.locator('#beamRawMessage')).toContainText('[RAW-APPLY]');
   await expect(page.locator('#dialogNotice')).toContainText('기존 오더 키가 겹칩니다.');
-  await enterInspection(page, wholesaleTracking);
+  // The rejected import stays in the original inspection, rather than routing through search.
+  await expect(page.locator('#barcode')).toBeVisible();
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*3/);
 
   await chooseWorkbook(page, 'append', 'append');
