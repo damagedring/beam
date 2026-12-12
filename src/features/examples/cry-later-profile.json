@@ -82,9 +82,11 @@
             "barcode": "Scan Code",
             "date": "Order Date",
             "name": "Product Name",
-            "qty": "Shipped Units"
+            "qty": "Shipped Units",
+            "originalTracking": "Outbound Tracking Number"
           },
           "signature": [
+            "Brand",
             "Channel",
             "Channel Code",
             "Country",
@@ -93,6 +95,7 @@
             "Order Date",
             "Order Line",
             "Original Order ID",
+            "Outbound Tracking Number",
             "Product Name",
             "SKU",
             "Scan Code",

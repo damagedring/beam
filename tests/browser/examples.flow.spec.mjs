@@ -93,7 +93,7 @@ test('Cry Later mapped return reason codes support the documented ASN-free grade
   await confirmProfileImport(page);
   await chooseReference(page, reference, new URL('../../src/features/examples/cry-later-demo.xlsx', import.meta.url).pathname);
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
-  await seedOtherPhysicalCounts(page, 'Cry Later 홍대', 'CL-IM-06-02');
+  await seedOtherPhysicalCounts(page, 'Cry Later 홍대', 'IM006-CBN-3');
   await page.setViewportSize({width:390,height:720});
   await page.locator('#physicalReturnsLaunch').click();
   await page.locator('#physicalReturnsChoose').click();
@@ -110,7 +110,7 @@ test('Cry Later mapped return reason codes support the documented ASN-free grade
     await page.locator('#physicalGradeForm button').click();
     for (let i=0;i<count;i++) await enterScan(page.locator('#physicalScan'),'CLB00602');
     await expect(page.locator('#physicalTotal')).toHaveText('실물 '+total+'개');
-    await expect(page.locator('#physicalRows .inspection-product-meta')).toContainText('CL-IM-06-02');
+    await expect(page.locator('#physicalRows .inspection-product-meta')).toContainText('IM006-CBN-3');
     await expect(page.locator('#physicalRows .physical-row > strong')).toHaveText(code+' · × '+count);
   }
   await page.locator('#physicalFinish').click();
@@ -130,8 +130,8 @@ test('Cry Later mapped return reason codes support the documented ASN-free grade
     'Original Line','Brand','Carton LPN','Demo Tag ID','Return Reason','Return Reason Code','Expected Inventory Status','Return Condition Notes']);
   const field=(row,name)=>row[columns.indexOf(name)];
   expect(lines.map(row=>['Store','Store Code','Return Tracking','SKU','Return Reason Code','Expected Units','Return Order ID'].map(name=>field(row,name)))).toEqual([
-    ['Cry Later 홍대','SEO-HD','00012345678901234567','CL-IM-06-02','A','2',''],
-    ['Cry Later 홍대','SEO-HD','00012345678901234567','CL-IM-06-02','DP','1',''],
+    ['Cry Later 홍대','SEO-HD','00012345678901234567','IM006-CBN-3','A','2',''],
+    ['Cry Later 홍대','SEO-HD','00012345678901234567','IM006-CBN-3','DP','1',''],
   ]);
 });
 
@@ -237,7 +237,7 @@ test('explicit Settings reconnect accepts new case mapping while retaining Outbo
   const fullCase = page.locator('#cartonScanCase');
   const unitNote = page.locator('#cartonScanUnitNote');
   await enterScan(scan, 'CLB00101');
-  await expect(count).toContainText('정상 1 / 전체 예정 5');
+  await expect(count).toContainText('정상 1 / 전체 예정 12');
 
   reference = await openReference(page);
   expect(await loadProfile(reference, profile)).toContain('RAW를 다시 연결');
@@ -251,9 +251,9 @@ test('explicit Settings reconnect accepts new case mapping while retaining Outbo
   await page.locator('#cartonBack').click();
   await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="TRY-01"]').click();
-  await expect(count).toContainText('정상 1 / 전체 예정 5');
+  await expect(count).toContainText('정상 1 / 전체 예정 12');
   await page.locator('#cartonUndo').click();
-  await expect(count).toContainText('정상 0 / 전체 예정 5');
+  await expect(count).toContainText('정상 0 / 전체 예정 12');
   await page.locator('#cartonBack').click();
   await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="TRY-02"]').click();
@@ -297,10 +297,10 @@ test('Cry Later Help guides piece scans, case labels, and catalog SKU packs', as
   await expect(each).toHaveAttribute('aria-pressed', 'true');
   await expect(fullCase).toBeEnabled();
   await enterScan(field, 'CLB00101');
-  await expect(count).toContainText('정상 1 / 전체 예정 5');
+  await expect(count).toContainText('정상 1 / 전체 예정 12');
   await enterScan(field, 'CLB00201');
-  await expect(count).toContainText('정상 2 / 전체 예정 5');
-  await expect(orderTotal).toContainText('정상 2 / 전체 예정 17');
+  await expect(count).toContainText('정상 2 / 전체 예정 12');
+  await expect(orderTotal).toContainText('정상 2 / 전체 예정 32');
 
   await page.locator('#cartonBack').click();
   await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
@@ -318,7 +318,7 @@ test('Cry Later Help guides piece scans, case labels, and catalog SKU packs', as
   await page.locator('#cartonUndo').click();
   await enterScan(field, 'CLCASE00110');
   await expect(count).toContainText('정상 10 / 전체 예정 10');
-  await expect(orderTotal).toContainText('정상 12 / 전체 예정 17');
+  await expect(orderTotal).toContainText('정상 12 / 전체 예정 32');
   await expect(page.locator('#cartonHistory [data-result]')).toHaveCount(1);
   await page.locator('#cartonUndo').click();
   await expect(count).toContainText('정상 0 / 전체 예정 10');
@@ -330,10 +330,10 @@ test('Cry Later Help guides piece scans, case labels, and catalog SKU packs', as
   await expect(each).toHaveAttribute('aria-pressed', 'true');
   await expect(fullCase).toBeEnabled();
   await enterScan(field, 'CLB00101');
-  await expect(count).toContainText('정상 1 / 전체 예정 2');
+  await expect(count).toContainText('정상 1 / 전체 예정 10');
   await page.locator('#cartonUndo').click();
   await fullCase.click();
-  await enterScan(field, 'CL-RO-01-01');
+  await enterScan(field, 'RO001-BLK-IT46');
   const history=page.locator('#cartonHistory');
   await expect(history.locator('.sheet-qty b')).toHaveText('10');
   await history.getByRole('button',{name:/박스당 수량 수정/}).click();
@@ -341,7 +341,7 @@ test('Cry Later Help guides piece scans, case labels, and catalog SKU packs', as
   await expect(edit).toHaveValue('10');
   await edit.fill('2');
   await edit.press('Enter');
-  await expect(count).toContainText('정상 2 / 전체 예정 2');
+  await expect(count).toContainText('정상 2 / 전체 예정 10');
 
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('#language').click();

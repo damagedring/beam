@@ -17,6 +17,8 @@ The build in `tools/build.mjs` lists every shipped file and stylesheet in order.
 
 The default artifact serves static files and processes workbooks and inspection records in the browser. Local fonts and license notices ship with it. Development tools, fixtures, tests and the optional exporters have independent paths. Exporter configuration uses deliberately supplied distinct HTTPS origins and retains the existing consent and one-use message boundaries. [Drive export](drive-export.md) and [OneDrive export](onedrive-export.md) describe the packaging inputs.
 
+The bundled Cry Later workbook and mapping profile are exact copies of the two approved synthetic distribution files. Review both together when refreshing them: shared ASN, SKU and barcode identities must match the distributed workbook, while older inspection evidence must never be rewritten. The browser parity check exercises loading the built-in example, recovering one scan, then reconnecting the distributed-equivalent profile and XLSX.
+
 ## Local completion storage
 
 Outbound and Inventory share a repository injected by the app composition root. An opaque local workspace and a workflow own references, which identify the workbook bytes and their resolved carton interpretation. A run pointer chooses the active run for each reference. A deliberate new-run command changes that pointer and leaves prior completed work within the same original retention window. Historical reads can resolve a matching legacy completion that was never opened, without saving a new copy. Existing carton mapping profiles keep their current format in the default workspace. Other workspace contexts have separate validated mapping entries.

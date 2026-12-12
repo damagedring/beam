@@ -162,9 +162,9 @@ test('blind Returns displays catalog identity for both Cry Later scan codes and 
   await page.getByRole('button',{name:'검수 시작',exact:true}).click();
   const scan=page.locator('#physicalScan');
   for(const [value,brand,name,sku,barcode] of [
-    ['CLB00101','Sick Owens','Longline Button Coat','CL-RO-01-01','CLB00101'],
-    ['CLB01101','Dust Archive Faction','Foldline Jacket','CL-PAF-11-01','CLB01101'],
-    ['CL-PAF-11-01','Dust Archive Faction','Foldline Jacket','CL-PAF-11-01','CLB01101'],
+    ['CLB00101','Sick Owens','Longline Button Coat','RO001-BLK-IT46','CLB00101'],
+    ['CLB01101','Dust Archive Faction','Foldline Jacket','PAF011-CBLK-S','CLB01101'],
+    ['PAF011-CBLK-S','Dust Archive Faction','Foldline Jacket','PAF011-CBLK-S','CLB01101'],
   ]){
     await enterScan(scan,value);
     await expect(page.locator('#physicalLastBrand')).toHaveText(brand);

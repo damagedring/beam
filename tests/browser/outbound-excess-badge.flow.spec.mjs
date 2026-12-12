@@ -27,7 +27,7 @@ test('UX-52/53 Outbound highlights excess and retains its scoped notice', async 
   await expect(page.locator('#cartonMeter')).toHaveAttribute('aria-valuetext', /초과 10/);
   await expect(page.locator('#cartonProgressMarkers button')).toHaveCount(1);
   const alert = page.locator('#outboundOverageNotice .beam-notice-face');
-  const sku = 'CL-RO-01-01';
+  const sku = 'RO001-BLK-IT46';
   await expect(page.locator('#cartonLastSku')).toHaveText(sku);
   await expect(alert).toBeVisible();
   await expect(alert).toHaveText('초과 스캔 · '+sku+' +10 EA');

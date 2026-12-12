@@ -181,7 +181,7 @@ test('Cry Later store and mapped ASN condition survive barcode search and physic
   await page.locator('#missingDetails').click();
   await page.locator('#productLabelTrigger').click();
   const dialog=page.locator('#productLabelDialog'),search=dialog.locator('#productLabelSearch');
-  await search.fill('CL-HL-04-02');
+  await search.fill('HL004-RBM-M');
   await expect(dialog.locator('.product-label-stock')).toHaveText('ASN 불용');
   await search.fill('CLB00403');
   await expect(dialog.locator('.product-label-stock')).toHaveText('ASN 가용');

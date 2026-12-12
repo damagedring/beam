@@ -246,9 +246,9 @@ test('a linked folder exports new same-SKU scans and removes undone scans from X
     const file=await pending;
     await file.saveAs(info.outputPath('live-folder-'+units+'.xlsx'));
     const xlsx=(await buffer(await file.createReadStream())).toString('utf8');
-    expect(xlsx).toContain('CL-IM-06-02');
+    expect(xlsx).toContain('IM006-CBN-3');
     expect(xlsx).toContain('<c r="I2" t="n"><v>'+units+'</v></c>');
-    expect(xlsx.match(/>CL-IM-06-02<[/]t>/g)).toHaveLength(units+1);
+    expect(xlsx.match(/>IM006-CBN-3<[/]t>/g)).toHaveLength(units+1);
   }
   await confirmOne();await confirmOne();
   await checkWorkbook(2);
