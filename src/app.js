@@ -1,3 +1,4 @@
+import { paintInspectionCount } from './components/inspection-console/status-summary.js';
 import { bindProductCodeCopy } from './components/product-identity/copy.js';
 import { isInnerBoxCommand } from './domain/scanner-input.js';
 import { attachMobileCamera } from './platform/camera-scan.js';
@@ -167,6 +168,7 @@ function syncStoreDisplay(){
 function matchesStore(r){const selected=state.storeSelection;if(selected&&state.store===selected.name)return (r.seller||r.company||'')===selected.name&&(r.company||'')===selected.company&&(r.address||'')===selected.address;return Engine.storeMatches(r,state.store);}
 function drawAsnProgress(){
  const p=Engine.asnProgress(state.data,state.receipt,state.scans,state.pending||[],state.currentBatch||''),english=language==='en';
+ paintInspectionCount($('returnInspectionCount'),state.receipt&&p.expected?p.covered:null,p.expected,english);
  $('asnProgress').dataset.phase=p.phase;
  $('orderCoverage').dataset.phase=p.phase;
  setUI('asnProgressStatus',p.phase==='waiting'?(state.receipt?'ASN 기준 데이터 없음':'ASN 선택 필요'):isInspectionConfirmed()?'✓ ASN 검수 완료':p.complete?'ASN 수량 일치 · 완료 대기':p.phase==='excess'?'! ASN 수량 초과':p.phase==='warning'?'! ASN 확인 필요':'… ASN 검수 진행',false,false);
@@ -530,7 +532,7 @@ const { drawOverviewTracking, trackingMatches, trackingOrders, trackingNotFound 
  $,document,getState:()=>state,getIndex:Engine.getIndex,workReceiptGate,isEnglish:()=>language==='en',isB2C,noticeStrips,
 });
 let exampleWorkbook;
-const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingLocation, drawPhysicalPickingLocation } = createPickingLocationView({
+const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingLocation, drawPhysicalPickingLocation, drawCartonPickingLocation } = createPickingLocationView({
  $,document,getState:()=>state,getLocationRules:raw=>exampleWorkbook?.getLocationRules(raw)??MappingUI.locationRules(),
  getIndex:Engine.getIndex,masterInfo:Engine.masterInfo,isEnglish:()=>language==='en',tr,esc,
 });
@@ -539,7 +541,7 @@ const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraft
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,organizationCartonProfile:MappingUI.organizationCartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
  showHome:()=>beamShowHome(),notice:showImportNotice,
  renderActivity:entries=>activity.markup(entries,true),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,unlockAudio:scanAudio.unlock,
- locationFor:outboundLocation,getProductCatalog:()=>state.data.sku, syncLocation:syncAvailabilitySetting,progressIcon:()=>beamIcon('warning')});
+ locationFor:outboundLocation,drawCartonPickingLocation,getProductCatalog:()=>state.data.sku, syncLocation:syncAvailabilitySetting,progressIcon:()=>beamIcon('warning')});
 inspectionInput.bindCartons(cartonWorkspace.input);
 const navigation = createNavigation(document, cartonWorkspace);
 attachMobileCamera({

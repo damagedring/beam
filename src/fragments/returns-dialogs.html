@@ -130,7 +130,8 @@
   <div class="physical-scroll">
   <div class="physical-waybill-header inspection-party-head">
    <div class="beam-inspect-identity">
-    <div class="beam-inspect-party inspection-party-pair"><h1 id="physicalStoreName"></h1></div>
+    <div class="beam-inspect-party inspection-party-pair"><h1 id="physicalStoreName"></h1>
+    <span id="physicalInspectionCount" class="inspection-count-pill" hidden></span></div>
     <div class="return-waybill-row">
      <div class="inspection-waybill"><span>Tracking no.</span><span class="inspection-waybill-values"><span id="physicalWaybillName"></span></span></div>
      <output id="physicalReviewStatus" class="physical-review-status" role="status" hidden></output>
@@ -151,7 +152,7 @@
     <label><span data-ko="내부 등급 코드" data-en="Internal grade code">내부 등급 코드</span><input id="physicalGrade" list="physicalGradeCodes" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" required><datalist id="physicalGradeCodes"></datalist></label>
     <button type="submit" data-ko="시트 추가" data-en="Add sheet">시트 추가</button>
    </form>
-   <div class="physical-last-context">
+   <div class="physical-last-context inspection-location-readout">
    <section id="physicalLast" class="last-scanned scan-folder" data-scan-empty aria-live="polite" aria-atomic="true">
    <p class="last-scanned-empty" data-ko="아직 스캔한 상품이 없어요." data-en="No items scanned yet.">아직 스캔한 상품이 없어요.</p>
     <div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span><span id="physicalLastBrand" class="scan-brand-badge" hidden></span></div>
@@ -159,7 +160,7 @@
     <div class="last-scanned-codes" id="physicalLastCode"><span role="button" id="physicalLastSku" class="scan-folder-sku product-copy-code" data-copy-product-code="sku"></span><span role="button" id="physicalLastBarcode" class="scan-folder-barcode product-copy-code" data-copy-product-code="barcode"></span><span id="physicalLastGrade"></span></div>
     <div class="physical-last-quantity"><strong id="physicalLastQuantity"></strong><span id="physicalLastCountScope"></span></div>
    </section>
-    <aside id="physicalPutaway" hidden><section id="physicalLastPicking" class="last-scanned-picking" data-ko-label="피킹 위치 안내" data-en-label="Picking location guidance" aria-label="피킹 위치 안내"></section></aside>
+    <aside id="physicalPutaway" class="inspection-location-guide" hidden><section id="physicalLastPicking" class="last-scanned-picking inspection-location-list" data-ko-label="피킹 위치 안내" data-en-label="Picking location guidance" aria-label="피킹 위치 안내"></section></aside>
    </div>
   </div>
   <div class="inspection-workbench physical-workbench inspection-ledger-deck" tabindex="0" role="region" aria-label="입력 기록과 기록한 제품" data-ko-label="입력 기록과 기록한 제품" data-en-label="Recent scans and counted products">

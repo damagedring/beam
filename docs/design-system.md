@@ -17,13 +17,15 @@ Beam uses shared tokens for color, typography and controls. Workflow views choos
 
 Geist leads Latin display text, and bundled Pretendard supplies Hangul. Scan input uses Source Code Pro for Latin. The on-screen label sample shows the chosen content and quantity with the print reading stack. Physical labels and their fit probe share the display font and label document weights. The probe waits for fonts and verifies the full content at the selected stock size before opening print.
 
-`platform/scan-dock.js` owns dock observation independent of the camera; `platform/inspection-reading-anchor.js` owns the reading anchor. The shared scan dock reserves its observed height in the active inspection, including safe area and the emulated viewport inset when the scan field has focus. Recent events and comparison tables scroll within their own surfaces where the workflow calls for it. Returns Location and Outbound Each/FULL remain workflow controls. The Returns and Outbound paper dialogs share a layout and scrolling surface while each workflow owns its rows, output and selected scope.
+`platform/scan-dock.js` owns dock observation independent of the camera; `platform/inspection-reading-anchor.js` owns the reading anchor. The shared scan dock reserves its observed height in the active inspection, including safe area and the emulated viewport inset when the scan field has focus. Recent events and comparison tables scroll within their own surfaces where the workflow calls for it. Location mode uses the same readout in Returns, blind Returns, Outbound and Inventory, with the location reference kept separate from the current inspection scope. Outbound Each/FULL remains a workflow control. The Returns and Outbound paper dialogs share a layout and scrolling surface while each workflow owns its rows, output and selected scope.
 
 `styles/layers.css` fixes layer order. The build reads the physical groups in `tools/source-assets.mjs`. Important declarations use reverse layer order. The stylesheet extraction added physical lines for component ownership and measurable dock reservation. The maintenance check retains the independent limits for important declarations, literal hex tokens, width breakpoints, plus informative, type-aware size reporting. Use `node tools/inspect-layout.mjs` for inventory and verify computed styles on the built app in both themes, forced colors and reduced effects.
 
 ### Capsule spacing
 
 Use the compact, standard or roomy pill inset from `styles/tokens/controls.css` on both ends of a text-bearing capsule. Keep spacing between children independent from the outer inset. The first and last visible items own their edge spacing: a trailing icon or warning stays inside the same inset instead of stacking two pads or sitting on the curve. Let text-bearing pills fit their content; in narrow layouts control wrapping or truncation explicitly while keeping required quantities and actions visible. Preserve circular icon-only targets, standard touch targets and the underlying progress/status colors.
+
+The picking location guide belongs to `components/inspection-console/picking-location.js` and `.css`. It stacks below Last Scanned on phones and aligns alongside its body on desktop. The location lookup remains a read-only projection of the configured location reference.
 
 ### Inspection alignment
 
@@ -59,7 +61,7 @@ Recent Input has no number column. A separate vertical scan rail aligns its numb
 The five visible entries run oldest to newest, with the latest at the bottom.
 Number and product move together; active text is stronger without a row-edge
 state stripe. Exception signals still fill the row. Tap a number or use Up/Down
-when the rail is focused to review the last 15 entries in the scope. The timestamp occupies the unframed lane immediately before each aligned scan ordinal; the recent list leaves column titles to assistive technology. The readout
+when the rail is focused to review the last 15 entries in the scope. The scan ordinal sits to the left of the product and its timestamp stays to the right (one line on desktop, stacked on phones); the recent list leaves column titles to assistive technology. The readout
 shows the selected ordinal and event; when reviewing an older scan it shows that
 event’s own quantity. End or a new scan returns to the latest. The existing
 header retains icon-only disclosure controls and accessible names; the redundant visible title and rail caption are omitted. Results coverage still excludes surplus

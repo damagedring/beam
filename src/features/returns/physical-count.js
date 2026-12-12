@@ -1,3 +1,4 @@
+import { paintInspectionCount } from '../../components/inspection-console/status-summary.js';
 import { inspectionResultsUnits } from '../../components/inspection-progress/view.js';
 import { bindScanSequence, paintSequenceHeading, renderScanSequence, scanSequencePreview, scanSequenceOrdinal, scanSequenceSize } from '../../components/inspection-console/sequence.js';
 import { isInnerBoxCommand } from '../../domain/scanner-input.js';
@@ -272,6 +273,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     paintReadout(scanSequencePreview(rail));
     $('physicalResultsUnits').textContent=inspectionResultsUnits(total);
     $('physicalTotal').textContent = l('실물 ', 'Counted ') + total.toLocaleString() + l('개', ' units');
+    paintInspectionCount($('physicalInspectionCount'),total,null,l("ko","en")==="en");
     const reviewStatus = $('physicalReviewStatus');
     reviewStatus.hidden = !finished && !review;
     reviewStatus.dataset.review = String(!finished && review > 0);

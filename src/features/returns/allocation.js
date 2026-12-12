@@ -169,7 +169,7 @@ function switchOrderTab(id){
 function hasOtherAsnCandidate(e){return allocationOptions(e).some(o=>(o.fits||o.closed)&&o.id!==(e.receipt||e.holdOrigin||getState().receipt));}
 function drawWorkUnverified(){
  const entries=wmsUnverifiedEntries(),value=entries.reduce((n,x)=>n+x.qty,0);
- $('unregistered').textContent=value.toLocaleString();$('unverifiedScope').textContent='';
+ $('unregistered').textContent=value.toLocaleString();$('unregistered').classList.toggle('quiet',value===0);$('unverifiedScope').textContent='';
  const info=(getLanguage()==='en'?'Unverified barcode':'미확인 바코드')+' '+value+' EA · '+(getLanguage()==='en'?'No assignable order found; entries counted once.':'배정 가능한 오더를 찾지 못한 입력 · 같은 입력은 한 번만 집계');
  $('outsideDetails').toggleAttribute('data-store-unregistered',entries.some(entry=>entry.outsideStore));
  $('outsideDetails').setAttribute('title',info);$('outsideDetails').setAttribute('aria-label',info);

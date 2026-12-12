@@ -38,13 +38,13 @@ test('blind Returns loads reference data without leaving the count or clearing s
   await expect(page.locator('#physicalScanSequence .inspection-scan-ordinal')).toHaveText(['1','2']);
   await expect(page.locator('#physicalScanSequence .inspection-scan-ordinal[aria-current=true]')).toHaveText('2');
   await expect(page.locator('#physicalScanSequence')).toBeVisible();
-  await expect(page.locator('#physicalRecentLedger thead th')).toHaveCount(3);
-  await expect(page.locator('#physicalScanSequence time')).toHaveCount(2);
-  await expect(page.locator('#physicalRecentLedger td.sheet-time')).toHaveCount(0);
+  await expect(page.locator('#physicalRecentLedger thead th')).toHaveCount(4);
+  await expect(page.locator('#physicalScanSequence time')).toHaveCount(0);
+  await expect(page.locator('#physicalRecentLedger td.sheet-time time')).toHaveCount(2);
   await expect(page.locator('#physicalRecentLedger .inspection-scan-ordinal')).toHaveCount(0);
   await expect(page.locator('#physicalResultsUnits')).toHaveText('2 EA');
   await page.getByRole('button',{name:'최근 입력 사이드바 열기'}).click();
-  await expect(page.locator('[data-recent-drawer-open] #physicalScanSequence time')).toHaveCount(2);
+  await expect(page.locator('[data-recent-drawer-open] #physicalScanSequence time')).toHaveCount(0);
   await page.getByRole('button',{name:'최근 입력 사이드바 닫기'}).click();
   await expect(page.locator('#physicalResultsUnits')).toHaveText('2 EA');
   const railToggle=page.locator('#physicalRecentPanel>summary');

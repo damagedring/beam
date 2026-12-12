@@ -1,3 +1,4 @@
+import { paintInspectionCount } from '../../components/inspection-console/status-summary.js';
 import { inspectionResultsUnits } from '../../components/inspection-progress/view.js';
 import { bindScanSequence, renderScanSequence, scanSequencePreview, scanSequenceOrdinal, scanSequenceSize } from '../../components/inspection-console/sequence.js';
 import { paintInventoryExceptions,renderCartonHistory,renderCartonReadout,renderCartonResults } from './inspection-view.js';
@@ -21,7 +22,7 @@ import { createOutboundDrafts, draftCarton, matchingDraftCarton } from './drafts
 import { createOutboundReceipts } from './outbound-receipts.js';
 import { catalogCasePacks, codeKey, inventoryCandidates, matchCartonScan, cartonCaseOptions, cartonCaseUnitCount, inventoryCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch, outboundSearchScope } from '../../domain/carton-verification.js';
 
-export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery}){
+export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,drawCartonPickingLocation,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
  bindScanSequence($('cartonScanSequence'),$('cartonHistory'));
  const work=createCartonWork(),combinedStatus=new Map();bindOutboundScopeInfo(document);
@@ -151,8 +152,8 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  let combinedReference=null,outboundDemand=[],loadingDemand=false,searchIntent=0;
  const receiptPicker=createOutboundReceipts($('outboundReceiptHost'),{l,onChoose:select,onDispatch:printDispatch,isComplete:(g,key)=>persistence.isSaved('outbound',g,key)});
  let inventoryLocation=null,inventoryReceipt=false,inventoryLocationTried=false;
- let mode=null,group=null,box=null,loading=false,page=0,stage='search',outboundLocationOn=true,outboundKind='single',scanUnit='each',pendingCase=null;
- const locationMode=()=>!root.hidden&&mode==='outbound'?outboundLocationOn:null;
+ let mode=null,group=null,box=null,loading=false,page=0,stage='search',outboundLocationOn=true,inventoryLocationOn=false,outboundKind='single',scanUnit='each',pendingCase=null;
+ const locationMode=()=>root.hidden?null:mode==='outbound'?outboundLocationOn:mode==='inventory'?inventoryLocationOn:null;
  const view=()=>work.reference(mode);
  const searchIndex=()=>mode==='outbound'?outboundSearchScope(view()?.index,outboundKind):view()?.index;
  const rowList=()=>group?work.rows(mode,group,box):[], productReadout=createCartonProductReadout(getProductCatalog);
@@ -452,7 +453,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   $('outboundOrderBreakdown').hidden=verifying;
   $('cartonPercent').hidden=!outbound;
   if(!ready||!outbound)markers.update(null,{events:[],expected:0});
-  if(!ready){paintInventoryExceptions($);return;}
+  if(!ready){paintInventoryExceptions($);paintInspectionCount($('cartonInspectionCount'),null);return;}
   const rows=rowList(),p=inspectionCoverage(rows);
   $('cartonResultsUnits').textContent=inspectionResultsUnits(p.covered,p.expected);
   const pct=p.percent===null?'—':p.percent+'%';
@@ -488,10 +489,11 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   const last=productReadout(work.latest(mode,group,box));
   const scans=work.recent(mode,group,box,scanSequenceSize).reverse(),scanTotal=work.scanCount(mode,group,box),rail=$('cartonScanSequence');
   const paintReadout=preview=>renderCartonReadout({$,l,last:preview?productReadout(preview.entry):last,
-   preview,ordinal:scanSequenceOrdinal(rail),showLocations:locationMode()===true,locationFor,quantityLabel,english:isEnglish(),inventoryPack:outbound?null:inventoryPack});
+   preview,ordinal:scanSequenceOrdinal(rail),showLocations:locationMode()===true,drawCartonPickingLocation,quantityLabel,english:isEnglish(),inventoryPack:outbound?null:inventoryPack});
   const method=savedMethod(),allowed=scopeAllowed(),saving=persistence.saving();
   const issue=persistence.issue()||(!verifying&&persistence.detailEvicted(selection())?'detail-unavailable':null);
-  paintInventoryExceptions($,outbound||verifying||issue||!allowed?null:p,rows);
+  paintInventoryExceptions($,verifying||issue||!allowed?null:p,rows);
+  paintInspectionCount($('cartonInspectionCount'),verifying||issue||!allowed?null:p.covered,p.expected,isEnglish());
   const discrepant=rows.some(r=>r.conflict||r.expected!==r.actual);
   root.dataset.persistence=verifying?'reading':saving?'saving':issue||'idle';
   const draftBlocked=issue==='draft-method-conflict'||issue==='draft-invalid';
@@ -777,7 +779,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    return true;
   },
   locationMode,
-  toggleLocation(){if(locationMode()===null)return false;outboundLocationOn=!outboundLocationOn;render();return true;},
+  toggleLocation(){if(locationMode()===null)return false;if(mode==='inventory')inventoryLocationOn=!inventoryLocationOn;else outboundLocationOn=!outboundLocationOn;render();return true;},
   refresh(){if(!root.hidden)render();},
   printContext(){
    if(inspectionActive())return reportAvailable()?{report:inspectionContext()}:null;

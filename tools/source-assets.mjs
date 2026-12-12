@@ -51,6 +51,8 @@ export const consoleStyles = Object.freeze([
   'components/inspection-console/material.css',
   'features/returns/scan-material.css',
   'features/returns/ledger-status.css',
+  'components/inspection-console/picking-location.css',
+  'components/inspection-console/status-summary.css',
   'components/inspection-console/results.css',
 ]);
 

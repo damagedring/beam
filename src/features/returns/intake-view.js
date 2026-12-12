@@ -1,3 +1,4 @@
+import { paintInspectionCount } from '../../components/inspection-console/status-summary.js';
 import { productIdentityMarkup } from '../../components/product-identity/view.js';
 
 export function createIntakeView(document, l) {
@@ -64,6 +65,7 @@ export function createIntakeView(document, l) {
       readout.dataset.language = language;
     }
     const units = active.recorded + ' / ' + active.expected + ' EA';
+    paintInspectionCount($('intakeInspectionCount'),active.recorded,active.expected,language==='en');
     for (const id of ['returnIntakeProgress', 'returnIntakeTotal']) {
       if ($(id).textContent !== units) $(id).textContent = units;
     }

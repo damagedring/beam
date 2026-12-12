@@ -1,0 +1,77 @@
+@media screen {
+ html[data-theme] .inspection-location-readout .inspection-location-guide:not([hidden]){
+  --location-fill:rgb(21 21 21);--location-ink:white;
+  display:grid;grid-template-columns:minmax(0,1fr);min-inline-size:0;inline-size:100%;padding:0;margin:0;
+  background:none;border:0;box-shadow:none;align-self:start;
+ }
+ html[data-theme=dark] .inspection-location-readout .inspection-location-guide:not([hidden]){
+  --location-fill:white;--location-ink:rgb(21 21 21);
+ }
+ html[data-theme] .inspection-location-guide .inspection-location-list.inspection-location-list{
+  display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:6px;inline-size:100%;min-inline-size:0;
+  margin:0;padding:0;border:0;max-block-size:none;overflow:visible;
+ }
+ html[data-theme] .inspection-location-guide .inspection-location-list .picking-zone-group{
+  display:grid;align-content:center;justify-items:center;gap:5px;min-inline-size:0;min-block-size:74px;
+  padding:10px 12px;margin:0;background:var(--location-fill);color:var(--location-ink);
+  text-align:center;border:0;border-radius:12px;overflow-wrap:anywhere;box-shadow:none;
+  background-color:var(--location-fill)!important;
+ }
+ html[data-theme] .inspection-location-guide .picking-zone-group strong{
+  color:inherit;font:760 clamp(24px,2.65vw,38px)/1 var(--font-ui);letter-spacing:-.035em;
+ }
+ html[data-theme] .inspection-location-guide .picking-loc{
+  color:inherit;background:none;border:0;padding:0;font:600 13px/1.3 var(--font-console-mono);
+ }
+ html[data-theme] .inspection-location-guide .picking-note{
+  margin:0;color:var(--beam-muted);font:620 var(--inspection-decision-size,13px)/1.35 var(--font-ui);
+ }
+ .inspection-location-guide .picking-route{
+  display:grid;grid-template-columns:max-content 20px minmax(0,1fr);align-items:center;gap:10px;min-inline-size:0;
+ }
+ .inspection-location-guide .picking-route-pack{
+  font:750 clamp(13px,1.15vw,16px)/1.1 var(--font-ui);white-space:nowrap;color:var(--term-ink);
+ }
+ .inspection-location-guide .picking-route>svg{display:block;width:100%;height:auto;fill:currentColor;color:var(--term-ink)}
+ @media(min-width:761px){
+  html[data-theme] #beamTerminal #overviewStatus #scanReadout:has(#overviewPutaway .picking-route){
+   grid-template-columns:minmax(0,min(calc(100% - 235px),390px)) minmax(235px,1fr);
+  }
+  html[data-theme] #cartonWorkspace[data-stage=inspection] #cartonInspection
+    .carton-overview:has(.inspection-location-guide:not([hidden])){
+   display:grid;grid-template-columns:minmax(0,min(calc(100% - 200px),390px)) minmax(0,235px);
+   column-gap:clamp(12px,2vw,18px);align-items:start;
+  }
+  html[data-theme] .inspection-location-readout .inspection-location-guide:has(.picking-zone-single):not(:has(.picking-note)){
+   align-self:stretch;margin-block-start:var(--scan-folder-shoulder,0px);
+  }
+  html[data-theme] .inspection-location-guide .inspection-location-list:has(.picking-zone-single):not(:has(.picking-note)){
+   align-content:stretch;align-items:stretch;
+  }
+  .inspection-location-guide .picking-route:has(.picking-zone-single){align-items:stretch;grid-template-columns:max-content 20px minmax(112px,1fr)}
+  .inspection-location-guide .picking-route>svg{align-self:center}
+  .inspection-location-guide .picking-route-pack{align-self:center}
+ }
+ @media(max-width:760px){
+  html[data-theme] .inspection-location-readout .inspection-location-guide:not([hidden]){
+   grid-column:1/-1;justify-self:stretch;max-inline-size:none;
+  }
+  html[data-theme] #beamTerminal #overviewStatus #scanReadout.inspection-location-readout,
+  html[data-theme] #physicalActive .physical-last-context.inspection-location-readout:has(.inspection-location-guide:not([hidden])){
+   grid-template-columns:minmax(0,1fr);row-gap:10px;
+  }
+  html[data-theme] #cartonWorkspace[data-stage=inspection] #cartonInspection .carton-overview.inspection-location-readout{
+   grid-template-columns:minmax(0,1fr);row-gap:10px;
+  }
+  html[data-theme] .inspection-location-guide .inspection-location-list .picking-zone-group{
+   min-block-size:44px;grid-auto-flow:column;align-items:center;justify-content:start;gap:10px;padding:8px 12px;
+  }
+  html[data-theme] .inspection-location-guide .picking-zone-group strong{font-size:21px}
+  .inspection-location-guide .picking-route{gap:6px;inline-size:100%}
+  html[data-theme] .inspection-location-guide .picking-zone-single strong{white-space:nowrap}
+  html[data-theme] .inspection-location-guide .picking-zone-single .picking-loc{min-inline-size:0;white-space:normal;overflow-wrap:normal}
+ }
+ @media(forced-colors:active){
+  html[data-theme] .inspection-location-guide .inspection-location-list .picking-zone-group{outline:1px solid CanvasText;outline-offset:-1px}
+ }
+}

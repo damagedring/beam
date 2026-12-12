@@ -30,7 +30,7 @@ export function paintInventoryExceptions($, coverage, rows) {
   }
 }
 
-export function renderCartonReadout({$,l,last,preview,ordinal,showLocations,locationFor,quantityLabel,english,inventoryPack}){
+export function renderCartonReadout({$,l,last,preview,ordinal,showLocations,drawCartonPickingLocation,quantityLabel,english,inventoryPack}){
   const readout=$('cartonLastItem');
   paintSequenceHeading(readout,preview,english,ordinal);
   const item=scannedProductLabel(last?.name,last?.brand),badge=$('cartonLastBrand');
@@ -38,13 +38,7 @@ export function renderCartonReadout({$,l,last,preview,ordinal,showLocations,loca
   badge.hidden=!item.brand;badge.textContent=item.brand;
   $('cartonLast').textContent=last?(item.name||last.value):'';
   paintScanCodes({sku:$('cartonLastSku'),barcode:$('cartonLastBarcode')},last,l('상품 바코드','Barcode'));
-  const location=$('cartonLastLocation');
-  location.hidden=!last||!showLocations;
-  if(!location.hidden){
-   const locations=locationFor(last);
-   location.toggleAttribute('data-location-known',locations.length>0);
-   $('cartonLastLocationValue').textContent=locations.join(' · ')||l('확인된 피킹 위치 없음','No verified picking location');
-  }
+  drawCartonPickingLocation(last,showLocations);
   const progress=$('cartonLastProgress'),bar=$('cartonLastMeter'),valid=!!last?.expected;
   progress.hidden=!valid&&!preview;
   const pack = $('inventoryPackReadout');

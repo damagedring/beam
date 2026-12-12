@@ -33,13 +33,6 @@ function renderWindow(container,{advance=false,focus=false}={}){
  const table=ledger.closest('table')||ledger.querySelector('table.inspection-recent-table');
  const rows=[...table.querySelectorAll('[data-sequence-row]')];
  const browser=ledger.ownerDocument.defaultView;
- // Recent renderers supply the same timestamp element used by full history.
- // Only this compact composition moves it into the navigation rail.
- table.querySelector('thead .compact-col-3,thead [data-sequence-time-heading]')?.remove();
- if(table.querySelector('colgroup')?.children.length===4)table.querySelector('colgroup').children[2].remove();
- for(const cell of table.querySelectorAll('tbody .sheet-empty, .case-pending td:last-child')){
-  if(cell.colSpan>1)cell.colSpan--;
- }
  const railRows=rows.map((row,i)=>{
   const number=first+i,current=number===selected;
   const button=ledger.ownerDocument.createElement('button');
@@ -59,16 +52,14 @@ function renderWindow(container,{advance=false,focus=false}={}){
   button.setAttribute('aria-controls',row.id);
   const lane=ledger.ownerDocument.createElement('div');
   lane.className='inspection-sequence-entry';
-  const stamp=ledger.ownerDocument.createElement('span');
-  stamp.className='inspection-sequence-time';
-  stamp.id=row.id+'-time';
-  const timeCell=row.querySelector('.sheet-time');
-  if(timeCell){
-   stamp.append(...timeCell.childNodes);
-   timeCell.remove();
+  const stamp=row.querySelector('.sheet-time time');
+  if(stamp?.textContent.trim()){
+   stamp.id=row.id+'-time';
+   button.setAttribute('aria-describedby',stamp.id);
+   const date=stamp.querySelector('small'), localDate=date?.textContent.match(/\d{4}-\d{2}-\d{2}/)?.[0];
+   if(/^\d{4}-\d{2}-\d{2}$/.test(localDate))date.dataset.compactDate=localDate.slice(5).replace('-','.');
   }
-  if(stamp.textContent.trim())button.setAttribute('aria-describedby',stamp.id);
-  lane.append(stamp,button);
+  lane.append(button);
   return lane;
  });
  const wrap=table.parentElement;

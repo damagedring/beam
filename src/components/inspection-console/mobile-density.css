@@ -55,7 +55,6 @@
   background:linear-gradient(90deg,var(--scope-progress) var(--scope-fill),var(--scope-idle) var(--scope-fill));
  }
  html[data-theme] #sheetWorkspace>.inspection-party-head .return-waybill-row{column-gap:3px}
- html[data-theme] #sheetWorkspace>.inspection-party-head #returnExceptionStack{margin-inline-start:auto}
  @layer beam-console{
   html[data-theme] #sheetWorkspace>.inspection-party-head :is(#receiptToggle,#receiptBarcode){
    background:none!important;box-shadow:none;padding:0;backdrop-filter:none;

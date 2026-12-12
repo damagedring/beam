@@ -36,7 +36,7 @@ for(const width of [1440,390]){
   await enterScan(scan,'0012345678901');
   await enterScan(scan,'unverified-example');
   await expect(panel.locator('[data-sequence-row]')).toHaveCount(2);
-  await expect(panel.locator('.inspection-sequence-time time')).toHaveCount(2);
+  await expect(panel.locator('.sheet-time time')).toHaveCount(2);
   if(width<761){
    await expect.poll(async()=>{
     const readout=await page.locator('#lastScanned').boundingBox();
@@ -73,7 +73,7 @@ for(const workflow of ['Outbound','Inventory']){
   }else await chooseInventoryScope(page,'LOC-1');
   await enterScan(page.locator('#cartonScan'),'0001234567890');
   await page.getByRole('button',{name:openName}).click();
-  await expect(page.locator('[data-recent-drawer-open] .inspection-sequence-time time')).toHaveCount(1);
+  await expect(page.locator('[data-recent-drawer-open] .sheet-time time')).toHaveCount(1);
   await page.getByRole('button',{name:closeName}).click();
   await expect(page.locator('[data-recent-drawer-open]')).toHaveCount(0);
  });

@@ -73,7 +73,7 @@ for(const workflow of ['returns','blind','outbound','inventory','inventory carto
   if(workflow==='returns') expect(productY).toBeLessThan(codeY);
   else expect(codeY).toBeLessThan(productY);
   const rows=root.locator('.inspection-recent-ledger .sheet-row');
-  await expect(root.locator('.inspection-sequence-time time').first()).toBeVisible();
+  await expect(root.locator('.sheet-time time').first()).toBeVisible();
   await expect.poll(async()=>Math.ceil((await rows.first().boundingBox()).height)).toBeLessThanOrEqual(68);
   await expect.poll(async()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
   await page.evaluate(()=>window.scrollTo(0,0));
@@ -119,8 +119,11 @@ test('long ASN scope stays in place during a late viewport pan',async({beam:page
  expect((await scope.locator('.order-key').boundingBox()).width).toBeGreaterThan(32);
  await field.blur();
  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
- const center=box=>box.y+box.height/2;
- expect(Math.abs(center(await scope.boundingBox())-center(await party.boundingBox()))).toBeLessThan(8);
+ const initialScope=await scope.boundingBox();
+ const recentHead=await page.locator('#scanActivitySection .scan-activity-head').boundingBox();
+ expect(initialScope.y).toBeGreaterThanOrEqual(recentHead.y);
+ expect(initialScope.y+initialScope.height).toBeLessThanOrEqual(recentHead.y+recentHead.height+1);
+ expect(initialScope.x+initialScope.width).toBeLessThanOrEqual(402);
  const closed=await page.locator('.beam-inspect-identity.inspection-party-head').boundingBox();
  await page.screenshot({path:info.outputPath('long-asn-closed.png')});
  const initial=await page.evaluate(()=>scrollY);
@@ -146,6 +149,7 @@ test('long ASN scope stays in place during a late viewport pan',async({beam:page
  await page.waitForTimeout(230);
  expect(await page.evaluate(()=>scrollY)).toBe(initial);
  expect((await band.boundingBox()).y).toBeCloseTo(initialBand.y,0);
+ expect((await scope.boundingBox()).y).toBeCloseTo(initialScope.y,0);
  await expect(field).toBeFocused();
  const opened=await page.locator('.beam-inspect-identity.inspection-party-head').boundingBox();
  expect(opened.height).toBeCloseTo(closed.height,0);

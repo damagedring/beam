@@ -37,12 +37,12 @@
     <div id="cartonProgressNote" class="beam-progress-note beam-capsule-note" role="region" aria-label="초과 스캔 상세" data-ko-label="초과 스캔 상세" data-en-label="Excess scan details" tabindex="-1" hidden></div>
     <button type="button" id="outboundScopeInfo" class="inspection-inline-icon scope-info-hit" aria-expanded="false" aria-haspopup="dialog" aria-controls="outboundScopePopover" aria-label="현재 박스 검수 정보" data-ko-label="현재 박스 검수 정보" data-en-label="Current carton inspection info"><svg class="scope-info-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg></button>
    </div>
-   <div id="inventoryExceptions" class="inspection-count-badges" role="group" aria-label="로케이션 검수 차이" data-ko-label="로케이션 검수 차이" data-en-label="Location discrepancies" hidden>
-    <span class="inspection-count-badge" data-kind="short"><span data-ko="부족" data-en="Short">부족</span> <b id="inventoryShortCount">0</b> EA</span>
-    <span class="inspection-count-badge" data-kind="excess"><span data-ko="초과" data-en="Over">초과</span> <b id="inventoryOverCount">0</b> EA</span>
-    <span class="inspection-count-badge" data-kind="unknown"><span data-ko="미확인" data-en="Unverified">미확인</span> <b id="inventoryUnknownCount">0</b> EA</span>
+   <div id="inventoryExceptions" class="inspection-count-badges inspection-signals" role="group" aria-label="검수 차이" data-ko-label="검수 차이" data-en-label="Inspection discrepancies" hidden>
+    <span class="inspection-count-badge" data-kind="short"><svg class="inspection-signal-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#beam-glyph-inspection-short"/></svg><span data-ko="부족" data-en="Short">부족</span> <b id="inventoryShortCount">0</b><span class="metric-unit">EA</span></span>
+    <span class="inspection-count-badge" data-kind="excess"><svg class="inspection-signal-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#beam-glyph-inspection-excess"/></svg><span data-ko="초과" data-en="Over">초과</span> <b id="inventoryOverCount">0</b><span class="metric-unit">EA</span></span>
+    <span class="inspection-count-badge" data-kind="unknown"><svg class="inspection-signal-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#beam-glyph-inspection-unknown"/></svg><span data-ko="미확인" data-en="Unverified">미확인</span> <b id="inventoryUnknownCount">0</b><span class="metric-unit">EA</span></span>
    </div>
-
+ <span id="cartonInspectionCount" class="inspection-count-pill" hidden></span>
 </div>
  <div id="outboundShipment" class="return-waybill-row" hidden>
   <span class="shipment-method"></span>
@@ -68,7 +68,7 @@
    <span id="cartonCoverageDetails" class="beam-coverage-details"></span>
   </section>
   <div class="beam-term-bar"><strong data-ko="검수 콘솔" data-en="INSPECTION CONSOLE">검수 콘솔</strong></div>
-  <div class="carton-overview" data-scan-preview>
+  <div class="carton-overview inspection-location-readout" data-scan-preview>
 
   <div class="carton-last-item scan-folder" id="cartonLastItem" data-scan-empty>
    <p class="last-scanned-empty" data-ko="아직 스캔한 상품이 없어요." data-en="No items scanned yet.">아직 스캔한 상품이 없어요.</p>
@@ -82,7 +82,7 @@
    </div>
    <span id="cartonLastWarning" class="last-scanned-warning-band" data-ko="현재 검수 대상에 미등록" data-en="Not listed in this inspection" hidden>현재 검수 대상에 미등록</span>
   </div>
-  <aside id="cartonLastLocation" class="inspection-location-card" aria-label="위치 안내" data-ko-label="위치 안내" data-en-label="Location guidance" hidden><strong lang="en">Location</strong><span id="cartonLastLocationValue"></span></aside>
+  <aside id="cartonLastLocation" class="inspection-location-guide" hidden><section id="cartonPickingLocations" class="inspection-location-list" aria-label="피킹 위치 안내" data-ko-label="피킹 위치 안내" data-en-label="Picking location guidance"></section></aside>
   </div>
   <p id="cartonFeedback" role="status"></p>
   </div>
