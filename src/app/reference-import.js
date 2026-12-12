@@ -179,7 +179,7 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
   beamRawStatus('read',l('통합 RAW 읽는 중…','Reading combined workbook…'));
   // Give the main screen a paint opportunity before decompression or indexing.
   await new Promise(resolve=>setTimeout(resolve,0));
-  tx=await MappingUI.begin(null,'file',{canChangeProfile:reusable&&!pairedProfile,autoProfile:true,pairedProfile,workbookFile:file,onReview:(kind,waiting)=>{
+  tx=await MappingUI.begin(null,'file',{canChangeProfile:reusable&&!pairedProfile,autoProfile:true,pairedProfile,workbookFile:retry?null:file,onReview:(kind,waiting)=>{
    if(waiting)beamRawStatus('review',kind==='profile'?l('RAW에 사용할 프로필 선택 대기 중','Waiting for the workbook profile'):kind==='sheet'?l('시트 연결 확인 대기 중','Waiting for worksheet mapping'):l('열 연결 확인 대기 중','Waiting for column mapping'),false);
    else beamRawStatus('read',l('통합 RAW 읽는 중…','Reading combined workbook…'));
   }});

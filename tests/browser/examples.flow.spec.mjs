@@ -242,8 +242,10 @@ test('explicit Settings reconnect accepts new case mapping while retaining Outbo
   reference = await openReference(page);
   expect(await loadProfile(reference, profile)).toContain('RAW를 다시 연결');
   const retry = reference.getByRole('button', { name: '이 프로필로 다시 연결: Cry-Later-Demo.xlsx' });
+  await expect(retry).toHaveAttribute('title', '현재 프로필: Cry Later · Demo · Full case');
   await retry.click();
-  await expect(status).not.toContainText('출고는 이전 기준 데이터를 사용해요.');
+  await expect(status).toHaveText('기준 데이터 연결 완료');
+  await expect(page.getByRole('dialog', { name: 'RAW에 사용할 프로필' })).toBeHidden();
   await openOrderCarton('TRY-02');
   await expect(scan).toBeEnabled();
   await expect(fullCase).toBeEnabled();

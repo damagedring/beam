@@ -17,10 +17,11 @@ export function attachProfileShelf({
   const prev=node('button',undefined,{type:'button',className:'profile-shelf-arrow'});prev.append(icon('back'));
   const next=node('button',undefined,{type:'button',className:'profile-shelf-arrow'});next.append(icon('forward'));
   const rail=node('div',undefined,{className:'profile-documents'});
-  const activeInfo=node('p','',{className:'profile-active-info'});activeInfo.setAttribute('role','status');
+  const activeInfo=node('p','',{className:'profile-active-info',id:'profileActiveConnection'});activeInfo.setAttribute('role','status');
   const status=node('p','',{className:'small profile-storage-note beam-notice-source'});status.setAttribute('role','status');
   statusNodes.push(status);row.append(prev,rail,next);
   const retry=node('button','',{id:'retryCombinedWorkbook',type:'button',className:'profile-workbook-button profile-retry-workbook'});
+  retry.setAttribute('aria-describedby','profileActiveConnection');
   retry.onclick=()=>{if(getLastWorkbook()?.offer&&!isBusy())void runCombinedWorkbook(getLastWorkbook().file,{retry:true});};
   shelf.append(top,row,activeInfo,retry,status);
   let direction=0,gesture=null,suppressUntil=0,wheelAt=-Infinity,wheelDistance=0,wheelUsed=false;
@@ -110,6 +111,7 @@ export function attachProfileShelf({
   localizers.push(()=>{
    const list=entries(),index=activeIndex(list),profile=list[index][1],files=fileMappingCount(profile);
    retry.hidden=!getLastWorkbook()?.offer;retry.disabled=isBusy();
+   retry.title=t('현재 프로필: ','Selected profile: ')+profile.name;
    retry.textContent=getLastWorkbook()?.offer?t('이 프로필로 다시 연결: ','Reconnect with this profile: ')+getLastWorkbook().file.name:'';
    title.textContent=t('사용 중인 파일','Active files');
    const shared=organization();
