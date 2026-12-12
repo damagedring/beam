@@ -151,7 +151,7 @@
   --inspection-deck-backdrop:none;
  }
  html[data-theme] .inspection-console .inspection-workbench>
- :is(#scanActivitySection,.inspection-recent-panel):not([data-recent-drawer-open]):has(.inspection-recent-ledger),
+ :is(#scanActivitySection,.inspection-recent-panel):has(.inspection-recent-ledger),
  html[data-theme] .inspection-console .inspection-workbench :is(#scanActivityViewport,#cartonHistory,#physicalRecentViewport){
   background:none;border-radius:0;box-shadow:none;backdrop-filter:none;
  }
@@ -224,7 +224,7 @@
 
 /* Inspection history is flat; the selected order capsule stays with its ledger. */
 @media screen {
- html[data-theme] body #sheetWorkspace #beamTerminal #scanActivitySection:not([data-recent-drawer-open]) .scan-activity-head{
+ html[data-theme] body #sheetWorkspace #beamTerminal #scanActivitySection .scan-activity-head{
   border:0!important;background:transparent!important;box-shadow:none;
  }
  #scanActivitySection .scan-activity-head #returnSheetRail{
@@ -239,7 +239,7 @@
   display:flex;align-items:center;gap:0;flex:none;
  }
  html[data-theme] body #sheetWorkspace #beamTerminal #scanActivitySection .inspection-ledger-actions
-  :is(#receiptBarcode,.recent-drawer-open,#activityExpand,#activityMinimize){
+  :is(#receiptBarcode,#activityExpand,#activityMinimize){
    display:inline-grid;place-items:center;inline-size:var(--touch-target-size);block-size:var(--touch-target-size);
    min-inline-size:var(--touch-target-size);min-block-size:var(--touch-target-size);
    margin:0;padding:0;border:0;box-shadow:none;

@@ -75,10 +75,7 @@ export function bindInspectionLedgerDecks(document) {
   resize.observe(deck);
   bindFolderSwipes(deck,{window,
    canStart:event=>{
-    if(event.target.closest?.('[data-recent-drawer-open]'))return false;
-    const control=event.target.closest?.('button,a,input,select,textarea,[contenteditable=true]');
-    // The sidebar disclosure is a tap target; a deliberate drag from it still pages the ledger.
-    return !control||control.matches('.recent-drawer-open');
+    return !event.target.closest?.('button,a,input,select,textarea,[contenteditable=true]');
    },
    step(axis,direction){
     if(axis==='x')select(direction>0?1:0);

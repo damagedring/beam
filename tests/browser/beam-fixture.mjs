@@ -112,11 +112,10 @@ export async function openWorkFolderManager(page) {
   await expect(page.locator('#workFolderScreen')).toBeVisible();
 }
 
-// Use the real keyboard action on the active capsule; Inventory keeps its inline receipt.
+// Use the real keyboard action on the active scope capsule.
 export async function openScopeReceipt(page, workflow = 'returns') {
-  if (workflow === 'inventory' || workflow === 'blind') return;
-  const outbound = workflow === 'outbound';
-  if (outbound && await page.locator('#cartonWorkspace').getAttribute('data-mode') !== 'outbound') return;
+  if (workflow === 'blind') return;
+  const outbound = workflow === 'outbound' || workflow === 'inventory';
   const pane = page.locator(outbound ? '#outboundScopePopover' : '#orderInfoPopover');
   if (await pane.isVisible() && await pane.getAttribute('data-preview') === 'false') return;
   await page.locator(outbound ? '#outboundScopeInfo' : '#activeOrderInfo').press('Enter');
@@ -129,8 +128,8 @@ export async function clickReceiptAction(page, id, input = 'click') {
 }
 
 export async function closeScopeReceipt(page, workflow = 'returns') {
-  if (workflow === 'inventory' || workflow === 'blind') return;
-  const pane = page.locator(workflow === 'outbound' ? '#outboundScopePopover' : '#orderInfoPopover');
+  if (workflow === 'blind') return;
+  const pane = page.locator(workflow === 'outbound' || workflow === 'inventory' ? '#outboundScopePopover' : '#orderInfoPopover');
   if (await pane.isVisible() && await pane.getAttribute('data-preview') === 'false')
     await pane.getByRole('button', {name: /^(닫기|Close)$/}).click();
 }

@@ -78,12 +78,12 @@ for(const workflow of ['returns','blind','outbound','inventory','inventory carto
   await expect.poll(async()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.screenshot({path:info.outputPath('recent.png')});
-  if(workflow==='returns'||workflow==='outbound')await openScopeReceipt(page,workflow);
+  if(workflow!=='blind')await openScopeReceipt(page,workflow.startsWith('inventory')?'inventory':workflow);
   else await root.getByRole('button',{name:'Results',exact:true}).click();
   const finish=page.locator(scope.finish);
   await expect(finish).toBeInViewport();
   await page.screenshot({path:info.outputPath('results.png')});
-  if(workflow==='returns'||workflow==='outbound')await closeScopeReceipt(page,workflow);
+  if(workflow!=='blind')await closeScopeReceipt(page,workflow.startsWith('inventory')?'inventory':workflow);
   await expect(field).toBeInViewport();
   const anchor=await scan.boundingBox();
   const scrollBefore=await page.evaluate(()=>scrollY);

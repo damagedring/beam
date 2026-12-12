@@ -1,12 +1,10 @@
 import { attachInspectionContext } from './inspection-context.js';
 import { bindInspectionLedgerDecks } from '../components/inspection-console/ledger-deck.js';
-import { bindRecentDrawers } from '../components/inspection-console/recent-drawer.js';
 export function createNavigation(doc, cartons) {
   const element = id => doc.getElementById(id);
   const screens = { home: element('beamHome'), search: element('beamSearch'), inspection: element('sheetWorkspace'), physical: element('physicalActive'), folders: element('workFolderScreen') };
   const context=attachInspectionContext(doc);
   bindInspectionLedgerDecks(doc);
-  const closeRecentDrawer=bindRecentDrawers(doc);
   let view = 'home', returnsIntake = false, intakeProduct = false, intakeSaving = false;
   const viewListeners = new Set();
   let mayLeavePhysical = () => true;
@@ -30,7 +28,7 @@ export function createNavigation(doc, cartons) {
 
   function show(next, cartonMode) {
     if (view === 'physical' && next !== view && !mayLeavePhysical()) return false;
-    if (next !== view) { context.clear(); closeRecentDrawer(); }
+    if (next !== view) context.clear();
     if (next !== 'carton') cartons.hide();
     view = next;
     for (const [name, screen] of Object.entries(screens)) {

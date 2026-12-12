@@ -30,7 +30,7 @@ test('Cry Later Centum keeps status glyphs bare, actions separate and the select
   }));
   expect(bare).toBe(true);
   const boxes=await actions.evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length).map(n=>n.getBoundingClientRect().toJSON()));
-  expect(boxes.length).toBe(4);
+  expect(boxes.length).toBe(3);
   expect(boxes.every((b,i)=>b.width>=43.9&&b.height>=43.9&&b.right<=width+.5&&(!i||b.left>=boxes[i-1].right-.5)),JSON.stringify({width,boxes})).toBe(true);
   const looks=await row.evaluate(n=>{
    const cellStyles=[...n.cells].map(c=>getComputedStyle(c).backgroundColor);

@@ -5,6 +5,8 @@ const controllers=new WeakMap();
 export function bindOutboundScopeInfo(document){
  const $=id=>document.getElementById(id),window=document.defaultView;
  const capsule=$('cartonScopeCapsule'),button=$('outboundScopeInfo'),pane=$('outboundScopePopover');
+ const heading=capsule.parentElement,headingNext=capsule.nextElementSibling;
+ const inventoryRecent=$('inventoryRecentScope');
  let key='',pinned=false;
  function close(restore=false){
   if(pane.hidden)return;
@@ -26,7 +28,7 @@ export function bindOutboundScopeInfo(document){
   positionScopeInfo(pane,capsule,window,680);
   if(pin)$('outboundScopeClose').focus({preventScroll:true});
  }
- bindScopeInfo(capsule,{selector:'#cartonWorkspace[data-mode=outbound] #cartonScopeCapsule',
+ bindScopeInfo(capsule,{selector:'#cartonScopeCapsule',
   ignore:'#cartonProgressMarkers,#cartonProgressNote',open:()=>open(false),leave:()=>{if(!pinned)close();},activate:()=>{if(pinned)close(true);else open(true);}});
  $('outboundScopeClose').onclick=()=>close(true);
  document.addEventListener('pointerdown',event=>{
@@ -41,10 +43,15 @@ export function bindOutboundScopeInfo(document){
  window.addEventListener('resize',()=>{if(pinned&&capsule.getClientRects().length)positionScopeInfo(pane,capsule,window,680);else close();});window.addEventListener('blur',()=>close());
  const receipt=$('cartonResultsReceipt'),deck=receipt.parentElement,slot=pane.querySelector('.scope-receipt-slot');
  controllers.set(document,(next,outbound)=>{
-  const host=outbound?slot:deck;
-  if(receipt.parentElement!==host)host.append(receipt);
-  deck.toggleAttribute('data-results-in-scope',outbound);
   if(next!==key){close();key=next;}
+  const inRecent=!!next&&!outbound;
+  if(inRecent&&capsule.parentElement!==inventoryRecent)inventoryRecent.append(capsule);
+  if(!inRecent&&capsule.parentElement!==heading)heading.insertBefore(capsule,headingNext);
+  if(receipt.parentElement!==slot)slot.append(receipt);
+  deck.setAttribute('data-results-in-scope','');
+  const ko=outbound?'현재 박스 검수 정보':'재고 검수 결과',en=outbound?'Current carton inspection info':'Inventory inspection results';
+  button.dataset.koLabel=ko;button.dataset.enLabel=en;
+  button.setAttribute('aria-label',document.documentElement.lang==='en'?en:ko);
   if(!pane.hidden)draw();
  });
 }

@@ -37,7 +37,7 @@ test('UX-17a restores pasted and scanned events in carton order, then undo and F
   await load(page);
   await chooseInventoryScope(page, location, boxA);
   await enterScan(input(page), code);
-  await page.locator('#cartonPasteScans').click();
+  await clickReceiptAction(page,'#cartonPasteScans');
   await page.locator('#inventoryScanPasteInput').fill(code+'\n'+unknown);
   await page.locator('#inventoryScanPasteApply').click();
   await expect.poll(async () => (await checkpointEvents(page))[0]?.map(e => e.value)).toEqual([code, code, unknown]);

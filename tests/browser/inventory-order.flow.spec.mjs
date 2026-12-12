@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, enterScan, loadCartons, test } from './beam-fixture.mjs';
+import { chooseInventoryScope, openScopeReceipt, closeScopeReceipt, enterScan, loadCartons, test } from './beam-fixture.mjs';
 import { zip } from '../fixtures/scan-workload.mjs';
 
 test('UX-20 Inventory orders displayed product names across pages and keeps scan order', async ({ beam: page }) => {
@@ -25,8 +25,10 @@ test('UX-20 Inventory orders displayed product names across pages and keeps scan
     await expect(products.first()).toHaveText('Alpha 1');
     await expect(products.nth(1)).toHaveText('Alpha 2');
     await expect(products.last()).toHaveText('Alpha 60');
+    await openScopeReceipt(page,'inventory');
     await page.locator('#cartonNext').click();
     await expect(products).toHaveText(['Zebra', '가방', '나무', '하늘']);
+    await closeScopeReceipt(page,'inventory');
   }
   await chooseInventoryScope(page, 'LOC-01', 'BOX-01');
   const scan = page.locator('#cartonScan');

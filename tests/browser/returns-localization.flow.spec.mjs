@@ -18,7 +18,11 @@ test('Returns localizes entire barcode and discrepancy labels in both layouts',a
  await expect(exceptions.locator('.exception-label')).toHaveText(['Shortage','Excess','Unverified barcode']);
  await expect(exceptions.locator('.exception-label').last()).toBeVisible();
  await page.setViewportSize({width:390,height:844});
- await expect(exceptions.locator('.exception-short').last()).toBeVisible();
+ await expect(exceptions.locator('.exception-short').last()).toBeHidden();
+ const symbols=exceptions.locator('button .inspection-signal-icon');
+ await expect(symbols).toHaveCount(3);
+ for (const symbol of await symbols.all()) await expect(symbol).toBeVisible();
+ for (const name of [/Shortage/,/Excess/,/Unverified barcode/]) await expect(exceptions.getByRole('button',{name})).toBeVisible();
  await expect(exceptions.locator('.exception-short')).toHaveText(['Short','Over','Unverified']);
  await expect(outside).toHaveAccessibleName(/Unverified barcode/);
  await expect(exceptions).not.toContainText(/[가-힣]/);

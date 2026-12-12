@@ -150,7 +150,10 @@
 @media screen{
  .scope-info-glyph{display:inline-block;flex:none;width:17px;height:17px}
  #activeOrderInfo .scope-info-glyph{margin-inline-start:2px}
- #cartonWorkspace[data-mode=inventory] #outboundScopeInfo,#outboundScopePopover[hidden]{display:none}
+ #outboundScopePopover[hidden]{display:none}
+ #inventoryRecentScope:empty{display:none}
+ #inventoryRecentScope{display:flex;min-inline-size:0;padding-inline:var(--inspection-heading-inset,12px);padding-block:4px}
+ #inventoryRecentScope #cartonScopeCapsule{max-inline-size:100%;min-block-size:var(--touch-target-size);padding-block:0;margin:0}
  #outboundScopeInfo.scope-info-hit{position:static;flex:none;align-self:stretch}
  #cartonWorkspace[data-mode=outbound] #cartonCurrent{overflow-wrap:anywhere}
  @media(max-width:760px){
@@ -158,7 +161,7 @@
    padding-block:0;gap:6px;min-block-size:var(--touch-target-size);
   }
  }
- #cartonWorkspace[data-mode=outbound] #cartonScopeCapsule{cursor:pointer}
+ #cartonScopeCapsule{cursor:pointer}
  #cartonScopeCapsule:has(#outboundScopeInfo[aria-expanded=true]),#activeOrderInfo[aria-expanded=true]{filter:brightness(.95)}
  html[data-theme=dark] :is(#cartonScopeCapsule:has(#outboundScopeInfo[aria-expanded=true]),#activeOrderInfo[aria-expanded=true]){filter:brightness(1.16)}
  #cartonScopeCapsule:has(#outboundScopeInfo:focus-visible),#activeOrderInfo:focus-visible{box-shadow:inset 0 0 0 2px var(--beam-focus)}

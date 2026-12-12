@@ -30,9 +30,7 @@ for(const kind of ['Outbound','Inventory'])test(kind+' shares Results controls w
  for(const [width,height] of [[1440,900],[390,844]]){
   await page.setViewportSize({width,height});
   if(width<761&&kind==='Inventory'){
-   const tab=scope.getByRole('button',{name:'Results',exact:true});
-   await tab.click();
-   await expect(tab).toHaveAttribute('aria-pressed','true');
+   await expect(scope.locator('.inspection-results-tabs')).toBeHidden();
    await expect(scope.locator('#cartonUndo svg')).toBeVisible();
    expect((await scope.locator('#cartonUndo').boundingBox()).width).toBeGreaterThanOrEqual(44);
   }

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
 import { annexMapping, chooseReferenceFile, combinedWorkbook, expectImported, mapConfirm, mapWorkbook, referenceSettings } from './reference-fixture.mjs';
 
 const location = 'A-27-REPLENISHMENT-ANNEX';
@@ -141,7 +141,7 @@ test('Location badges and SKU pack counter stay correct when products are scanne
   await expect(pack).toBeHidden();
 
   const paste = async (code, count) => {
-    await page.locator('#cartonPasteScans').click();
+    await clickReceiptAction(page,'#cartonPasteScans');
     await page.locator('#inventoryScanPasteInput').fill(Array(count).fill(code).join('\n'));
     await page.locator('#inventoryScanPasteApply').click();
   };

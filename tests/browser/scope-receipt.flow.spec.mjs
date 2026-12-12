@@ -57,12 +57,30 @@ for (const type of ['ASN','Outbound']) {
   await page.screenshot({path:info.outputPath('receipt-phone.png')});
  });
 }
-test('Inventory retains its own live Results in the ledger',async({beam:page})=>{
- await loadCartons(page,'Inventory');await chooseInventoryScope(page,'LOC-1');
- await expect(page.locator('#cartonResultsReceipt')).toBeVisible();
- await expect(page.locator('#outboundScopePopover')).toBeHidden();
- await expect(page.locator('#cartonInspection .inspection-ledger-deck #cartonResultsReceipt')).toHaveCount(1);
-});
+for(const width of [390,1440]){
+ test(`Inventory opens the only Results from the progress capsule in Recent Input at ${width}`,async({beam:page})=>{
+  await page.setViewportSize({width,height:900});
+  await loadCartons(page,'Inventory');await chooseInventoryScope(page,'LOC-1');
+  const capsule=page.locator('#inventoryRecentScope #cartonScopeCapsule');
+  const pane=page.locator('#outboundScopePopover'),result=page.locator('#cartonResultsReceipt');
+  await expect(capsule).toBeVisible();
+  await expect(page.locator('#cartonInspection .inspection-results-tabs')).toBeHidden();
+  await expect(pane).toBeHidden();await expect(result).toHaveCount(1);
+  await capsule.click();await expect(pane).toHaveAttribute('data-preview','false');
+  await expect(result).toBeVisible();
+  await expect(result.locator('#cartonPasteScans')).toBeInViewport();
+  await expect(result.locator('#cartonFinish')).toBeInViewport();
+  await expect(result.locator('#cartonReport')).toBeInViewport();
+  await page.keyboard.press('Escape');await expect(result).toBeHidden();
+  await expect(capsule.getByRole('button',{name:'재고 검수 결과'})).toBeFocused();
+  await chooseInventoryScope(page,'LOC-1','BOX-1');
+  await expect(result).toBeHidden();
+  await expect(capsule).toContainText('BOX-1');
+  await capsule.getByRole('button',{name:'재고 검수 결과'}).press('Enter');
+  await expect(pane.locator('#outboundScopeTitle')).toHaveText('BOX-1');
+  await expect(result).toHaveCount(1);await expect(result).toBeVisible();
+ });
+}
 
 test.describe('touch receipt actions',()=>{
  test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:610}});

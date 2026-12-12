@@ -98,10 +98,7 @@ test.describe('blind Returns ledger on touch',()=>{
   await expect.poll(()=>deck.evaluate(el=>el.scrollLeft)).toBe(0);
   await expect(active.locator('#physicalRecent .sheet-row')).toHaveCount(1);
   expect((await scan.boundingBox()).y).toBeCloseTo(before.y,0);
-  await active.getByRole('button',{name:'최근 입력 사이드바 열기'}).tap();
-  await expect(active.locator('[data-recent-drawer-open]')).toBeVisible();
-  await active.getByRole('button',{name:'최근 입력 사이드바 닫기'}).tap();
-  await expect(active.locator('[data-recent-drawer-open]')).toHaveCount(0);
+  await expect(active.getByRole('button',{name:'최근 입력 사이드바 열기'})).toHaveCount(0);
  });
 });
 

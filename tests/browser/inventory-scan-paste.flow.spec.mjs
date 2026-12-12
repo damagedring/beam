@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
+import { clickReceiptAction, openScopeReceipt, closeScopeReceipt, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
 import { combinedWorkbook } from './reference-fixture.mjs';
 
 const location = 'LOC-PASTE', cartonA = 'BOX-A', cartonB = 'BOX-B';
@@ -72,7 +72,7 @@ test('UX-20 Excel clipboard appends exactly once in typed scan order and survive
   await expect(launcher(page)).toBeEnabled();
   await enterScan(page.locator('#cartonScan'), codeA);
   await page.locator('#cartonScan').fill('UNSUBMITTED');
-  await launcher(page).click();
+  await clickReceiptAction(page,'#cartonPasteScans');
   await expect(input(page)).toBeFocused();
   await expect(page.locator('#inventoryScanPasteScope')).toHaveText(location+' · Location 전체');
 
@@ -152,7 +152,7 @@ test.describe('touch inventory carton', () => {
     await loadWorkbook(page);
     await chooseInventoryScope(page, location, cartonA);
     await expect(launcher(page)).toBeEnabled();
-    await launcher(page).tap();
+    await clickReceiptAction(page,'#cartonPasteScans','tap');
     await expect(page.locator('#inventoryScanPasteScope')).toHaveText(location+' · '+cartonA);
     await clipboard(page, codeA+'\n'+altCode+'\n'+rogue);
     const bounds = await dialog(page).boundingBox();
@@ -171,12 +171,13 @@ test.describe('touch inventory carton', () => {
     await expect(page.locator('#cartonRows')).toContainText(altCode);
     await expect(page.locator('#cartonRows')).toContainText(rogue);
     await expect(page.locator('#beamNoticeStrip')).toContainText('3개 추가 · 2개 미예정');
+    await closeScopeReceipt(page,'inventory');
     await page.locator('#cartonUndo').tap();
     await expect(scans(page)).toHaveCount(2);
     await expect(page.locator('#cartonRows')).not.toContainText(rogue);
     await expect(page.locator('#cartonRows')).toContainText(altCode);
     await page.locator('#theme').tap();
-    await launcher(page).tap();
+    await clickReceiptAction(page,'#cartonPasteScans','tap');
     await expect(input(page)).toHaveValue('');
     await clipboard(page, codeB);
     await page.screenshot({ path: info.outputPath('paste-dialog-mobile-dark.png') });
@@ -202,6 +203,7 @@ test('paste control and dialog have English labels, do not apply on Escape, and 
   await page.locator('#language').click();
   if (await page.locator('#fileMenuPanel').isVisible()) await page.locator('#fileMenuButton').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await openScopeReceipt(page,'inventory');
   const button = page.getByRole('button', { name: 'Paste Excel scans' });
   await expect(button).toHaveAttribute('title', 'Paste Excel scans');
   await button.click();
@@ -227,7 +229,7 @@ test('a 2,500-line Excel paste saves and reloads without truncation; 2,501 adds 
   const text = rows.join('\r\n');
   await loadWorkbook(page);
   await chooseInventoryScope(page, 'LOC-BULK', 'BOX-BULK');
-  await launcher(page).click();
+  await clickReceiptAction(page,'#cartonPasteScans');
   await clipboard(page, text + '\r\n' + codeA);
   await expect(page.locator('#inventoryScanPasteStatus')).toHaveText(/2,500줄까지/);
   await expect(apply(page)).toBeDisabled();

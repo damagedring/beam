@@ -41,9 +41,11 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   const high='rgb(247, 252, 161)';
   const status=recent.locator('[data-cell-state=excess]');
   await expect(status).toHaveAttribute('aria-label',/다른 ASN 혼입 가능성/);
-  await expect(status).toHaveCSS('background-color',high);
+  await expect(recent).toHaveCSS('background-color',high);
+  await expect(status).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await recent.locator('.sheet-name').hover();
-  await expect(status).toHaveCSS('background-color',high);
+  await expect(recent).toHaveCSS('background-color',high);
+  await expect(status).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   const band=page.locator('#lastScannedProgressGroup');
   const coral=await band.evaluate(el=>getComputedStyle(el).backgroundColor);
   const delta=page.locator('#rows [data-results-delta=over] td').nth(4);
