@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {consoleStyles, readStyleGroup, workspaceStyles} from '../tools/source-assets.mjs';
+import {paintInspectionCount} from '../src/components/inspection-console/status-summary.js';
 import {coverageReadout,paintInspectionCapsule} from '../src/components/inspection-progress/view.js';
 import {bindReturnCompletionDialog,paintReturnCompletion} from '../src/features/returns/completion-view.js';
 import {attachReturnsAllocation} from '../src/features/returns/allocation.js';
@@ -134,22 +135,23 @@ test('folder and paper positions use the same eased transition after keyboard in
 test('overall progress cannot trade extra units of one SKU for missing units of another',async()=>{
  const app=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
  const source=app.slice(app.indexOf('function drawAsnProgress()'),app.indexOf('const $=id=>',app.indexOf('function drawAsnProgress()')));
- const map=new Map(),$=id=>{if(!map.has(id))map.set(id,{dataset:{},setAttribute(k,v){this[k]=v;},querySelector(){return null;}});return map.get(id);};
+ const map=new Map(),$=id=>{if(!map.has(id))map.set(id,{dataset:{},setAttribute(k,v){this[k]=v;},getAttribute(k){return this[k];},querySelector(){return null;}});return map.get(id);};
  const data={expected:6,actual:8,covered:5,percent:116,excess:2,phase:'excess',batch:8,unassigned:0,complete:false};
- runInNewContext(source+'\ndrawAsnProgress()',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,paintInspectionCapsule,isInspectionConfirmed:()=>false,savedReturnConfirmation:()=>null});
+ runInNewContext(source+'\ndrawAsnProgress()',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,paintInspectionCapsule,paintInspectionCount,isInspectionConfirmed:()=>false,savedReturnConfirmation:()=>null});
  assert.ok($('asnProgressBar')['aria-valuetext'].startsWith('정상 5 + 초과 2 + 확인 필요 1 / 전체 예정 6 EA'));
  assert.equal($('asnCoverage').textContent,'116%');
+ assert.equal($('returnInspectionCount').textContent,'5 / 6 EA');
  assert.equal($('asnCoverageDetails').textContent,'1개 남음 · 2개 초과');
  assert.ok($('asnProgressBar').value<100);
  Object.assign(data,{expected:4,actual:3,covered:2,percent:50,excess:1});
- runInNewContext(source+'\ndrawAsnProgress()',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,paintInspectionCapsule,isInspectionConfirmed:()=>false,savedReturnConfirmation:()=>null});
+ runInNewContext(source+'\ndrawAsnProgress()',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,paintInspectionCapsule,paintInspectionCount,isInspectionConfirmed:()=>false,savedReturnConfirmation:()=>null});
  assert.ok($('asnProgressBar')['aria-valuetext'].startsWith('정상 2 + 초과 1 / 전체 예정 4 EA'));
  assert.equal($('asnProgressBar').value,50);
 });
 
 test('the selected Returns sheet owns one progress meter and its labeled summary',async()=>{
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
- const rail=html.slice(html.indexOf('id="returnSheetRail"'),html.indexOf('id="returnExceptionStack"'));
+ const rail=html.slice(html.indexOf('id="returnSheetRail"'),html.indexOf('class="activity-heading-text"'));
  assert.match(rail,/id="returnSheetTools"[\s\S]*?id="asnCoverage"/);
  assert.match(rail,/<section id="orderCoverage"[^>]*aria-labelledby="orderCoverageTitle"[\s\S]*?<progress id="asnProgressBar"[\s\S]*?id="asnCoverageDetails"/);
  assert.equal(html.match(/id="asnProgressBar"/g).length,1);
@@ -168,12 +170,13 @@ test('Returns shows possible mix-ups in the shared top notice area and keeps ind
  assert.doesNotMatch(workspace,/#beamRawProgress,#asnProgressBar/);
 });
 
-test('Return sheet rail keeps order tools while the ASN list sits next to the party name',async()=>{
+test('Return sheet rail keeps order tools while the ASN list sits above the recent ledger',async()=>{
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
- const rail=html.slice(html.indexOf('id="returnSheetRail"'),html.indexOf('<input id="receipt"'));
+ const rail=html.slice(html.indexOf('id="returnSheetRail"'),html.indexOf('class="activity-heading-text"'));
  assert.match(rail,/id="orderTabs"[\s\S]+id="returnSheetTools"[\s\S]+id="receiptBarcode"/);
  assert.doesNotMatch(rail,/id="(?:receipt|receiptToggle)"/);
- assert.match(html,/<div class="beam-inspect-party inspection-party-pair">\s*<h1 id="beamWorkName"[\s\S]+?id="receiptToggle"[^>]*aria-controls="receiptList"[^>]*>[\s\S]+?href="#beam-glyph-info"\/>[\s\S]+?id="returnSheetRail"[\s\S]+?<input id="receipt"[\s\S]+?id="receiptList"/);
+ assert.match(html,/<div class="beam-inspect-party inspection-party-pair">\s*<h1 id="beamWorkName"[\s\S]+?id="receiptToggle"[^>]*aria-controls="receiptList"[^>]*>[\s\S]+?href="#beam-glyph-info"\/>[\s\S]+?<input id="receipt"[\s\S]+?id="receiptList"/);
+ assert.match(html,/id="scanActivitySection"[^>]*>\s*<div class="scan-activity-head[^"]*">\s*<div id="returnSheetRail"/);
  for(const id of ['receiptToggle','receiptBarcode'])assert.equal(html.split('id="'+id+'"').length,2);
 });
 

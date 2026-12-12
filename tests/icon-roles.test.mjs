@@ -6,7 +6,7 @@ import {activityCellState} from '../src/features/returns/activity-view.js';
 const read=(name)=>readFile(new URL('../dist/'+name,import.meta.url),'utf8');
 test('the functional icon family is local, complete and keeps control semantics',async()=>{
  const [html,js,activity,completion,panel]=await Promise.all(['index.html','app.js','features/returns/activity-view.js','features/returns/completion.js','features/returns/activity-panel.js'].map(read));
- const definitions=[...html.matchAll(/<symbol id="beam-glyph-([\w-]+)" viewBox="0 0 24 24">/g)].map(m=>m[1]);
+ const definitions=[...html.matchAll(/<symbol id="beam-glyph-([\w-]+)" viewBox="0 0 (?:24 24|32 32)">/g)].map(m=>m[1]);
  assert.ok(definitions.length>=24);
  assert.equal(new Set(definitions).size,definitions.length);
  const roles=new Set(definitions);

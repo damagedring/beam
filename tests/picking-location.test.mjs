@@ -12,7 +12,8 @@ const node = tag => ({
 
 function fixture({ locations = ['A01-01-A01'], packs = ['4'], pending = false,
   assignedReceipt = 'ASN-1', locationEnabled = true, unknownType = false } = {}) {
-  const rackNode = node('section');
+  const document = { createElement: node, createElementNS: (_, tag) => node(tag) };
+  const rackNode = {...node('section'), ownerDocument:document};
   const aside = node('aside');
   const data = {
     raw: [],
@@ -22,7 +23,7 @@ function fixture({ locations = ['A01-01-A01'], packs = ['4'], pending = false,
   };
   const view = createPickingLocationView({
     $: id => id === 'lastScannedPicking' ? rackNode : aside,
-    document: { createElement: node, createElementNS: (_, tag) => node(tag) },
+    document,
     getState: () => ({ data, receipt: 'ASN-1', availabilityEnabled: locationEnabled }),
     getLocationRules: () => ({ eligibleTypes: ['PICK'], zoneSeparator: '-' }),
     getIndex, isEnglish: () => true, tr: key => key,
