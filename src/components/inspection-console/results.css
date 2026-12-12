@@ -527,6 +527,13 @@
  #cartonWorkspace[data-mode=inventory] #outboundScopePopover{--inventory-receipt-height:420px}
  #cartonWorkspace[data-mode=inventory] #outboundScopePopover .inspection-ledger-guide{display:none}
  html[data-theme] #cartonWorkspace[data-mode=inventory] #outboundScopePopover .inspection-results-scroll{
-  max-block-size:max(72px,calc(var(--inventory-receipt-height) - 204px));
+  max-block-size:max(var(--inventory-scroll-min,72px),calc(var(--inventory-receipt-height) - 204px - var(--inventory-pager-space,0px)));
+ }
+}
+
+@media screen{
+ /* Reserve the pager before laying out the scrolling rows and action footer. */
+ #cartonWorkspace[data-mode=inventory] #outboundScopePopover:has(#cartonPager:not([hidden])){
+  --inventory-scroll-min:48px;--inventory-pager-space:calc(var(--touch-target-size) + 22px);
  }
 }

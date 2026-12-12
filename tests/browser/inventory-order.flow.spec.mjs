@@ -18,18 +18,30 @@ test('UX-20 Inventory orders displayed product names across pages and keeps scan
       'xl/worksheets/sheet1.xml': `<worksheet xmlns="${ns}"><sheetData>${rows}</sheetData></worksheet>`,
     }),
   });
-  for (const carton of ['', 'BOX-01']) {
-    await chooseInventoryScope(page, 'LOC-01', carton);
-    const products = page.locator('#cartonRows .product-name-inline');
-    await expect(products).toHaveCount(60);
-    await expect(products.first()).toHaveText('Alpha 1');
-    await expect(products.nth(1)).toHaveText('Alpha 2');
-    await expect(products.last()).toHaveText('Alpha 60');
-    await openScopeReceipt(page,'inventory');
-    await page.locator('#cartonNext').click();
-    await expect(products).toHaveText(['Zebra', '가방', '나무', '하늘']);
-    await closeScopeReceipt(page,'inventory');
+  for (const [width, height] of [[1440, 900], [1280, 720], [390, 844], [320, 700]]) {
+    await page.setViewportSize({ width, height });
+    for (const carton of ['', 'BOX-01']) {
+      await chooseInventoryScope(page, 'LOC-01', carton);
+      const products = page.locator('#cartonRows .product-name-inline');
+      await expect(products).toHaveCount(60);
+      await expect(products.first()).toHaveText('Alpha 1');
+      await expect(products.nth(1)).toHaveText('Alpha 2');
+      await expect(products.last()).toHaveText('Alpha 60');
+      await openScopeReceipt(page,'inventory');
+      const pager = page.locator('#cartonPager');
+      const footer = page.locator('#cartonResultsReceipt > .inspection-results-actions');
+      await expect(pager).toBeInViewport();
+      await expect(footer).toBeInViewport();
+      const [pagerBox, footerBox] = await Promise.all([pager.boundingBox(), footer.boundingBox()]);
+      expect(pagerBox.y + pagerBox.height).toBeLessThanOrEqual(footerBox.y + 1);
+      await page.locator('#cartonNext').click();
+      await expect(products).toHaveText(['Zebra', '가방', '나무', '하늘']);
+      await page.locator('#cartonPrev').click();
+      await expect(products.first()).toHaveText('Alpha 1');
+      await closeScopeReceipt(page,'inventory');
+    }
   }
+  await page.setViewportSize({ width: 1440, height: 900 });
   await chooseInventoryScope(page, 'LOC-01', 'BOX-01');
   const scan = page.locator('#cartonScan');
   await enterScan(scan, '1100000000003');
