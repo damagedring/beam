@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { clickReceiptAction, closeScopeReceipt, openScopeReceipt, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 async function interceptPrint(page) {
   await page.evaluate(() => {
@@ -235,7 +235,7 @@ for (const { carton, scope, expected } of [
     await enterScan(page.locator('#cartonScan'), '0001234567890');
     await expect(page.locator('#cartonResultsCount')).toContainText('1 / ' + expected);
     await interceptPrint(page);
-    await button.click();
+    await clickReceiptAction(page,'#cartonReport');
     await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
 
     const report = page.locator('#printReport');
@@ -270,8 +270,8 @@ test('Inventory uses the shared inspection surfaces at phone and desktop widths'
   await expect(panel.locator('.inspection-scan-dock')).toHaveCSS('position','fixed');
   await expect(panel.locator('#cartonScan')).toHaveCSS('border-radius','999px');
   await expect(workbench).toHaveCSS('color-scheme','light');
-  await expect(page.locator('.inspection-party-pair #cartonCurrent')).toHaveText('Location 전체');
-  await expect(page.locator('.inspection-party-pair #cartonCurrent')).toBeVisible();
+  await expect(page.locator('#inventoryRecentScope #cartonCurrent')).toHaveText('Location 전체');
+  await expect(page.locator('#inventoryRecentScope #cartonCurrent')).toBeVisible();
   await expect(page.locator('#cartonSheet .inspection-sheet-tab')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   const dock = panel.locator('.inspection-scan-dock');
@@ -284,7 +284,10 @@ test('Inventory uses the shared inspection surfaces at phone and desktop widths'
   await page.locator('#theme').click();
   await expect(panel).not.toHaveClass(/carton-scan-first/);
   await expect(workbench).toHaveCSS('color-scheme','dark');
-  await expect(panel.locator('#cartonReport')).toBeVisible();
+  await expect(panel.locator('#cartonReport')).toBeHidden();
+  await openScopeReceipt(page,'inventory');
+  await expect(panel.locator('#cartonReport')).toBeInViewport();
+  await closeScopeReceipt(page,'inventory');
   await expect(panel.locator('#cartonScanCase')).toBeHidden();
   const history = panel.locator('#cartonHistory tbody tr');
   await expect(history).toHaveCount(5);
@@ -316,8 +319,9 @@ test('Inventory print does not export an alternate count or outdated scan result
     });
   });
   const originalTitle = await page.title();
-  await button.click();
+  await clickReceiptAction(page,'#cartonReport');
   await expect(page).not.toHaveTitle(originalTitle);
+  await closeScopeReceipt(page,'inventory');
   await page.locator('#cartonUndo').click();
   await page.evaluate(() => {
     delete document.fonts.ready;
@@ -325,7 +329,7 @@ test('Inventory print does not export an alternate count or outdated scan result
   });
   await expect(page).toHaveTitle(originalTitle);
   expect(await page.evaluate(() => window.printRequested)).toBeUndefined();
-  await button.click();
+  await clickReceiptAction(page,'#cartonReport');
   await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
   await expect(page.locator('#printReport .pr-checked dd')).toHaveText('0 / 5');
 });

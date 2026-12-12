@@ -88,7 +88,6 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' keeps 
   const material=await page.locator('#fileMenuPanel').evaluate(el=>getComputedStyle(el).backgroundImage);
   expect(material).toMatch(/^linear-gradient/);
   await page.locator('#settingsClose').click();
-  const flatInventory=workflow==='Inventory';
   await expect(consolePane).toHaveCSS('background-image','none');
   if(!returns){
    await expect(page.locator('#cartonSheet')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
@@ -101,15 +100,16 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' keeps 
   await expect(ledger).toHaveCSS('backdrop-filter','none');
   await expect(ledger).toHaveCSS('color',theme==='dark'?'rgb(245, 245, 245)':'rgb(23, 23, 23)');
   await expect(ledger.locator('th').first()).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  const results=flatInventory?ledger.locator('.inspection-results-card'):page.locator((returns?'#orderInfoPopover':'#outboundScopePopover')+' .inspection-results-card');
+  const results=page.locator((returns?'#orderInfoPopover':'#outboundScopePopover')+' .inspection-results-card');
   await expect(glass).toBeVisible();
-  if(!flatInventory){await expect(results).toBeHidden();await openScopeReceipt(page,workflow.toLowerCase());}
+  await expect(results).toBeHidden();
+  await openScopeReceipt(page,workflow.toLowerCase());
   await expect(results).toBeVisible();
-  const [headBox,recentBox,resultsBox]=await Promise.all([consolePane.boundingBox(),glass.boundingBox(),results.boundingBox()]);
+  const [headBox,recentBox]=await Promise.all([consolePane.boundingBox(),glass.boundingBox()]);
   if(returns&&page.viewportSize().width>=1201)expect(recentBox.x).toBeGreaterThanOrEqual(headBox.x+headBox.width-1);
   else expect(recentBox.y).toBeGreaterThanOrEqual(headBox.y+headBox.height);
-  if(flatInventory)expect(resultsBox.x).toBeGreaterThanOrEqual(recentBox.x+recentBox.width);
-  else {await expect(results).toBeInViewport();await closeScopeReceipt(page,workflow.toLowerCase());}
+  await expect(results).toBeInViewport();
+  await closeScopeReceipt(page,workflow.toLowerCase());
   await expect(scan).toHaveCSS('background-image','none');
   expect(await contrast(scan)).toBeGreaterThanOrEqual(4.5);
   expect(await contrast(scan,'::placeholder')).toBeGreaterThanOrEqual(4.5);
@@ -148,10 +148,10 @@ test('Inventory uses the common progress track and ledger at desktop and touch w
  await expect(page.locator('#cartonScopeCapsule')).toHaveCSS('background-image',/linear-gradient/);
  await expect(page.locator(shared+' th').first()).toHaveCSS('position','sticky');
  await expect(page.locator(shared+' .carton-history')).toHaveCSS('border-top-width','0px');
- await expect(page.locator(shared+' .carton-comparison')).toHaveCSS('border-left-width','0px');
+ await expect(page.locator('#cartonResultsReceipt .carton-comparison')).toHaveCSS('border-left-width','0px');
  await page.setViewportSize({width:390,height:844});
- await expect(page.locator(shared+' .carton-comparison')).toHaveCSS('border-left-width','0px');
- await expect(page.locator(shared+' .carton-comparison')).toHaveCSS('border-top-width','0px');
+ await expect(page.locator('#cartonResultsReceipt .carton-comparison')).toHaveCSS('border-left-width','0px');
+ await expect(page.locator('#cartonResultsReceipt .carton-comparison')).toHaveCSS('border-top-width','0px');
  await page.locator('#theme').click();
  await expect(page.locator(shared+' th').first()).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
  const scan=page.locator('#cartonScan');

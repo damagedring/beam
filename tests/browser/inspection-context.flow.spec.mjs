@@ -138,8 +138,12 @@ test('ledger controls collapse, expand, and preserve the inspected totals', asyn
  await fold.click();await expect(recent.locator('.sheet-row')).toHaveCount(1);
  await page.locator('#activityExpand').click();
  await expect(page.locator('#activityDialog')).toBeVisible();
+ await expect(page.locator('#historyScope')).toHaveValue('all');
+ await expect(page.locator('#activityHistory tbody tr')).toHaveCount(1);
+ await expect(page.locator('#activityExpand')).toHaveAttribute('aria-expanded','true');
  await page.keyboard.press('Escape');
  await expect(page.locator('#activityExpand')).toBeFocused();
+ await expect(page.locator('#activityExpand')).toHaveAttribute('aria-expanded','false');
  await expect(page.locator('#reset')).toBeHidden();
  await expect(page.locator('#returnResultsUnits')).toHaveText('1 / 5 EA');
 });

@@ -152,8 +152,19 @@
  #activeOrderInfo .scope-info-glyph{margin-inline-start:2px}
  #outboundScopePopover[hidden]{display:none}
  #inventoryRecentScope:empty{display:none}
- #inventoryRecentScope{display:flex;min-inline-size:0;padding-inline:var(--inspection-heading-inset,12px);padding-block:4px}
- #inventoryRecentScope #cartonScopeCapsule{max-inline-size:100%;min-block-size:var(--touch-target-size);padding-block:0;margin:0}
+ .inspection-recent-panel:has(>#inventoryRecentScope:not(:empty)){position:relative}
+ #inventoryRecentScope:not(:empty){
+  position:absolute;z-index:1;display:flex;align-items:center;pointer-events:none;
+  inset-block-start:2px;inset-inline:var(--inspection-heading-inset,12px) calc(var(--touch-target-size) + 12px);
+  min-block-size:var(--touch-target-size);min-inline-size:0;
+ }
+ #cartonInspection:has(#inventoryRecentScope:not(:empty)) #cartonHistoryPanel>summary{
+  min-block-size:calc(var(--touch-target-size) + 4px);
+  box-sizing:border-box;inline-size:var(--touch-target-size);margin-inline-start:auto;
+ }
+ #inventoryRecentScope #cartonScopeCapsule{
+  pointer-events:auto;max-inline-size:100%;min-block-size:var(--touch-target-size);padding-block:0;margin:0;
+ }
  #outboundScopeInfo.scope-info-hit{position:static;flex:none;align-self:stretch}
  #cartonWorkspace[data-mode=outbound] #cartonCurrent{overflow-wrap:anywhere}
  @media(max-width:760px){

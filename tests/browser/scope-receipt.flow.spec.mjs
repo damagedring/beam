@@ -64,6 +64,12 @@ for(const width of [390,1440]){
   const capsule=page.locator('#inventoryRecentScope #cartonScopeCapsule');
   const pane=page.locator('#outboundScopePopover'),result=page.locator('#cartonResultsReceipt');
   await expect(capsule).toBeVisible();
+  const fold=page.locator('#cartonHistoryPanel>summary');
+  const [toggle,pill]=await Promise.all([fold.boundingBox(),capsule.boundingBox()]);
+  expect(toggle.width).toBeGreaterThanOrEqual(44);
+  expect(toggle.x).toBeGreaterThanOrEqual(pill.x+pill.width);
+  await fold.click();await expect(page.locator('#cartonHistory')).toBeHidden();
+  await fold.press('Enter');await expect(page.locator('#cartonHistory')).toBeVisible();
   await expect(page.locator('#cartonInspection .inspection-results-tabs')).toBeHidden();
   await expect(pane).toBeHidden();await expect(result).toHaveCount(1);
   await capsule.click();await expect(pane).toHaveAttribute('data-preview','false');
@@ -71,6 +77,9 @@ for(const width of [390,1440]){
   await expect(result.locator('#cartonPasteScans')).toBeInViewport();
   await expect(result.locator('#cartonFinish')).toBeInViewport();
   await expect(result.locator('#cartonReport')).toBeInViewport();
+  const [table,footer]=await Promise.all([result.locator('.inspection-results-scroll').boundingBox(),result.locator('footer').boundingBox()]);
+  expect(table.y+table.height).toBeLessThanOrEqual(footer.y+1);
+  await expect(result.locator('.inspection-ledger-guide')).toBeHidden();
   await page.keyboard.press('Escape');await expect(result).toBeHidden();
   await expect(capsule.getByRole('button',{name:'재고 검수 결과'})).toBeFocused();
   await chooseInventoryScope(page,'LOC-1','BOX-1');

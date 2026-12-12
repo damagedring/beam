@@ -16,14 +16,18 @@ export function bindScopeInfo(host,{selector,open,leave,activate,ignore}){
  });
 }
 
-export function positionScopeInfo(pane,anchor,window,maxWidth=520){
+export function positionScopeInfo(pane,anchor,window,maxWidth=520,{clearAnchor=false}={}){
  const rect=anchor.getBoundingClientRect();
  const width=`min(${maxWidth}px, calc(100vw - 24px))`;
  const reserve=pane.classList.contains('scope-receipt-popover')?Math.min(420,window.innerHeight*.76):180;
- const top=Math.min(rect.bottom+8,Math.max(12,window.innerHeight-reserve));
+ const below=window.innerHeight-rect.bottom-20;
+ const separated=clearAnchor&&below>=260;
+ const top=separated?rect.bottom+8:Math.min(rect.bottom+8,Math.max(12,window.innerHeight-reserve));
+ const height=Math.max(140,Math.min(window.innerHeight-top-12,window.innerHeight*.7))+'px';
+ if(clearAnchor)pane.style.setProperty('--inventory-receipt-height',height);
  Object.assign(pane.style,{
   left:`clamp(12px, ${rect.left}px, calc(100vw - ${width} - 12px))`,top:top+'px',
-  width,maxHeight:Math.max(140,Math.min(window.innerHeight-top-12,window.innerHeight*.7))+'px'
+  width,maxHeight:height
  });
 }
 

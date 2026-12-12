@@ -89,7 +89,7 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  unassigned.onclick=()=>openHistory('pending','unassignedActivity');
  minimize.onclick=()=>{minimized=!minimized;syncVisibility();};
  expand.onclick=()=>openHistory('all','activityExpand');
- historyDialog.onclose=()=>{expand.setAttribute('aria-expanded','false');expand.focus();};
+ historyDialog.addEventListener('close',()=>expand.setAttribute('aria-expanded','false'));
  element('historyPrev').onclick=()=>stepPage(-1);
  element('historyNext').onclick=()=>stepPage(1);
  return {drawRecent,markup,page:()=>historyPage,setPage:value=>{historyPage=value;}};

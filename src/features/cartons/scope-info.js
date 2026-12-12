@@ -7,7 +7,8 @@ export function bindOutboundScopeInfo(document){
  const capsule=$('cartonScopeCapsule'),button=$('outboundScopeInfo'),pane=$('outboundScopePopover');
  const heading=capsule.parentElement,headingNext=capsule.nextElementSibling;
  const inventoryRecent=$('inventoryRecentScope');
- let key='',pinned=false;
+ let key='',pinned=false,inventory=false;
+ const position=()=>positionScopeInfo(pane,capsule,window,680,{clearAnchor:inventory});
  function close(restore=false){
   if(pane.hidden)return;
   const restoreTrigger=restore&&pinned;
@@ -25,11 +26,11 @@ export function bindOutboundScopeInfo(document){
   if(!key||document.querySelector('dialog[open]')||(pinned&&!pin))return;
   draw();pinned=pin;setScopePaneOpen(pane,true);pane.inert=!pin;
   pane.dataset.preview=String(!pin);button.setAttribute('aria-expanded','true');
-  positionScopeInfo(pane,capsule,window,680);
+  position();
   if(pin)$('outboundScopeClose').focus({preventScroll:true});
  }
  bindScopeInfo(capsule,{selector:'#cartonScopeCapsule',
-  ignore:'#cartonProgressMarkers,#cartonProgressNote',open:()=>open(false),leave:()=>{if(!pinned)close();},activate:()=>{if(pinned)close(true);else open(true);}});
+  ignore:'#cartonProgressMarkers,#cartonProgressNote',open:()=>{if(!inventory)open(false);},leave:()=>{if(!pinned)close();},activate:()=>{if(pinned)close(true);else open(true);}});
  $('outboundScopeClose').onclick=()=>close(true);
  document.addEventListener('pointerdown',event=>{
   if(document.querySelector('dialog[open]'))return;
@@ -40,11 +41,12 @@ export function bindOutboundScopeInfo(document){
   event.preventDefault();event.stopImmediatePropagation();close(true);
  },true);
  window.addEventListener('scroll',event=>{if(!pane.contains(event.target))close();},true);
- window.addEventListener('resize',()=>{if(pinned&&capsule.getClientRects().length)positionScopeInfo(pane,capsule,window,680);else close();});window.addEventListener('blur',()=>close());
+ window.addEventListener('resize',()=>{if(pinned&&capsule.getClientRects().length)position();else close();});window.addEventListener('blur',()=>close());
  const receipt=$('cartonResultsReceipt'),deck=receipt.parentElement,slot=pane.querySelector('.scope-receipt-slot');
  controllers.set(document,(next,outbound)=>{
   if(next!==key){close();key=next;}
-  const inRecent=!!next&&!outbound;
+  inventory=!outbound;
+  const inRecent=!!next&&inventory;
   if(inRecent&&capsule.parentElement!==inventoryRecent)inventoryRecent.append(capsule);
   if(!inRecent&&capsule.parentElement!==heading)heading.insertBefore(capsule,headingNext);
   if(receipt.parentElement!==slot)slot.append(receipt);

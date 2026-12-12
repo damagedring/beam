@@ -522,3 +522,11 @@
 @media screen and (max-width:760px){
  html[data-theme] #cartonInspection .scope-receipt-slot .carton-table table{min-inline-size:0}
 }
+
+@media screen{
+ #cartonWorkspace[data-mode=inventory] #outboundScopePopover{--inventory-receipt-height:420px}
+ #cartonWorkspace[data-mode=inventory] #outboundScopePopover .inspection-ledger-guide{display:none}
+ html[data-theme] #cartonWorkspace[data-mode=inventory] #outboundScopePopover .inspection-results-scroll{
+  max-block-size:max(72px,calc(var(--inventory-receipt-height) - 204px));
+ }
+}
