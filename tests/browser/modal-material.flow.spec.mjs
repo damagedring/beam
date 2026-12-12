@@ -88,10 +88,9 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' keeps 
   const material=await page.locator('#fileMenuPanel').evaluate(el=>getComputedStyle(el).backgroundImage);
   expect(material).toMatch(/^linear-gradient/);
   await page.locator('#settingsClose').click();
-  const flatReturns=returns&&theme==='dark';
   const flatInventory=workflow==='Inventory';
-  await expect(consolePane).toHaveCSS('background-image',flatReturns||flatInventory?'none':material);
-  if(flatInventory){
+  await expect(consolePane).toHaveCSS('background-image','none');
+  if(!returns){
    await expect(page.locator('#cartonSheet')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
    await expect(page.locator('#cartonSheet')).toHaveCSS('box-shadow','none');
   }
@@ -107,7 +106,8 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' keeps 
   if(!flatInventory){await expect(results).toBeHidden();await openScopeReceipt(page,workflow.toLowerCase());}
   await expect(results).toBeVisible();
   const [headBox,recentBox,resultsBox]=await Promise.all([consolePane.boundingBox(),glass.boundingBox(),results.boundingBox()]);
-  expect(recentBox.y).toBeGreaterThanOrEqual(headBox.y+headBox.height);
+  if(returns&&page.viewportSize().width>=1201)expect(recentBox.x).toBeGreaterThanOrEqual(headBox.x+headBox.width-1);
+  else expect(recentBox.y).toBeGreaterThanOrEqual(headBox.y+headBox.height);
   if(flatInventory)expect(resultsBox.x).toBeGreaterThanOrEqual(recentBox.x+recentBox.width);
   else {await expect(results).toBeInViewport();await closeScopeReceipt(page,workflow.toLowerCase());}
   await expect(scan).toHaveCSS('background-image','none');

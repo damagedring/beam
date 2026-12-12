@@ -35,7 +35,8 @@
   background:var(--inspection-deck-backdrop,radial-gradient(ellipse 76% 110% at 50% 92%,var(--inspection-mist) 12%,transparent 78%))!important;
   border:0;gap:0;margin-block-start:6px;border-radius:12px;overflow:clip;
  }
- html[data-theme=dark] #beamTerminal .inspection-workbench{--inspection-deck-backdrop:none}
+ html[data-theme=dark] #beamTerminal .inspection-workbench,
+ html[data-theme] #physicalActive .physical-workbench{--inspection-deck-backdrop:none}
  html[data-theme] .inspection-console .inspection-workbench>.inspection-glass-ledger:not(#scanActivitySection,.inspection-recent-panel),
  html[data-theme] #returnIntakeHistory.inspection-glass-ledger{
   background:var(--inspection-glass-fill,var(--beam-float-fill))!important;

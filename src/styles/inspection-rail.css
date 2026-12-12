@@ -12,7 +12,7 @@
   box-shadow:0 18px 38px -25px #000b;
  }
  /* Location uses the page canvas behind its independent inspection cards. */
- #cartonWorkspace[data-mode=inventory][data-stage=inspection]>#cartonSheet{
+ #cartonWorkspace[data-stage=inspection]>#cartonSheet{
   background:none;box-shadow:none;
  }
  .inspection-sheet-tabs{

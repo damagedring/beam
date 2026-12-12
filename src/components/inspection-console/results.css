@@ -375,16 +375,16 @@
 }
 
 @media screen and (forced-colors:none){
- .scope-receipt-slot tr[data-results-scanned][data-results-delta=short]{--scope-variance-fill:var(--inspection-short-fill,var(--shortage-bg))}
- .scope-receipt-slot tr[data-results-scanned][data-results-delta=over]{--scope-variance-fill:var(--excess-bg)}
+ :is(.scope-receipt-slot,#cartonWorkspace[data-mode=inventory] .inspection-results-card) tr[data-results-scanned][data-results-delta=short]{--scope-variance-fill:var(--inspection-short-fill,var(--shortage-bg))}
+ :is(.scope-receipt-slot,#cartonWorkspace[data-mode=inventory] .inspection-results-card) tr[data-results-scanned][data-results-delta=over]{--scope-variance-fill:var(--excess-bg)}
  #orderInfoPopover tr[data-results-scanned][data-results-delta=over]{--scope-variance-fill:var(--return-overage-bg)}
- html[data-theme] :is(#orderInfoPopover,#outboundScopePopover) .comparison-ledger tbody tr[data-results-scanned][data-results-delta]:not([data-store-unregistered]){
+ html[data-theme] :is(#orderInfoPopover,#outboundScopePopover,#cartonWorkspace[data-mode=inventory] .inspection-results-card) .comparison-ledger tbody tr[data-results-scanned][data-results-delta]:not([data-store-unregistered]){
   --ledger-row-signal:transparent;background:var(--scope-variance-fill);
  }
- html[data-theme] :is(#orderInfoPopover,#outboundScopePopover) .comparison-ledger tbody tr[data-results-delta]:not([data-store-unregistered])>td:nth-child(5){
+ html[data-theme] :is(#orderInfoPopover,#outboundScopePopover,#cartonWorkspace[data-mode=inventory] .inspection-results-card) .comparison-ledger tbody tr[data-results-delta]:not([data-store-unregistered])>td:nth-child(5){
   --result-cell-fill:transparent;
  }
- @media(max-width:760px){.scope-receipt-slot tr[data-results-scanned][data-results-delta]{border-radius:7px}}
+ @media(max-width:760px){:is(.scope-receipt-slot,#cartonWorkspace[data-mode=inventory] .inspection-results-card) tr[data-results-scanned][data-results-delta]{border-radius:7px}}
 }
 @layer beam-console {
  @media screen and (forced-colors:none) {

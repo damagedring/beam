@@ -36,14 +36,14 @@
   #orderInfoPopover,#questPeek,body>header .toolbar #fileMenuPanel{background:var(--beam-float-fill)!important;backdrop-filter:blur(22px) saturate(1.13)}
  }
  header .header-availability{position:relative}
- header .header-availability:is(:hover,:focus-within) #availabilityNote{
+ header .header-availability:has(#availabilityToggle:focus-visible) #availabilityNote{
   inset-inline-end:0;top:calc(100% + 7px);z-index:165;width:max-content;max-width:min(248px,calc(100vw - 45px));
   height:auto;clip-path:none;overflow:visible;margin:0;padding:10px 12px;white-space:normal;
   background:var(--beam-float-solid);color:var(--beam-type);border:1px solid var(--beam-float-edge);border-radius:13px;
   box-shadow:var(--beam-float-shadow);font:580 11px/1.5 var(--font-ui);pointer-events:none;
  }
  @supports (backdrop-filter:blur(12px)){
-  header .header-availability:is(:hover,:focus-within) #availabilityNote{background:var(--beam-float-fill);backdrop-filter:blur(22px)}
+  header .header-availability:has(#availabilityToggle:focus-visible) #availabilityNote{background:var(--beam-float-fill);backdrop-filter:blur(22px)}
  }
  @media(max-width:760px){
   #beamSearch[data-has-receipts="true"] .beam-stage::after,
@@ -51,7 +51,7 @@
  }
  @media(prefers-reduced-transparency:reduce){
   #beamSearch .beam-stage::after{display:none!important}
-  #orderInfoPopover,#questPeek,header .header-availability:is(:hover,:focus-within) #availabilityNote{
+  #orderInfoPopover,#questPeek,header .header-availability:has(#availabilityToggle:focus-visible) #availabilityNote{
    background:var(--beam-float-solid)!important;backdrop-filter:none!important
   }
  }

@@ -88,11 +88,12 @@ test('party identity is above the sheet and order actions and ledgers stay insid
 
 test('switching inspection orders never regenerates a second action header',()=>{
  const orders=new Map([['i-1',[{seller:'Test store'}]],['i-2',[{seller:'Test store'}]]]);
- const nodes=new Map(),scope={append(el){this.coverage=el;}},selected={append(el){this.tools=el;},querySelector:()=>scope};
+ const nodes=new Map(),scope={append(el){this.coverage=el;}},selected={querySelector:()=>scope};
  const $=id=>{
   if(!nodes.has(id))nodes.set(id,{dataset:{},classList:{toggle(){}},setAttribute(k,v){this[k]=v},removeAttribute(){},append(){},focus(){this.focused=true},querySelector(selector){return selector==='.return-active-sheet'&&this.innerHTML.includes('return-active-sheet')?selected:null;}});
   return nodes.get(id);
  };
+ const stableTools=$('returnSheetTools');
  const state={data:{},orderTabs:['i-1','i-2'],currentBatch:'b',scans:[{batch:'b',receipt:'i-1'}],pending:[],receipt:'i-1'};
  let api;
  api=attachReturnsAllocation({$,document:{},getState:()=>state,getLanguage:()=> 'en',setLastBarcode(){},
@@ -111,7 +112,7 @@ test('switching inspection orders never regenerates a second action header',()=>
   assert.match($('orderTabs').innerHTML,new RegExp('data-order-tab="'+other+'"'));
   assert.doesNotMatch($('orderTabs').innerHTML,/data-order-open|data-order-barcode|type="text"/);
   assert.strictEqual(scope.coverage,$('orderCoverage'));
-  assert.strictEqual(selected.tools,$('returnSheetTools'));
+  assert.strictEqual(stableTools,$('returnSheetTools'));
   assert.strictEqual(state.scans[0],originalScan);
  }
  assert.equal($('barcode').focused,true);
@@ -152,7 +153,7 @@ test('overall progress cannot trade extra units of one SKU for missing units of 
 test('the selected Returns sheet owns one progress meter and its labeled summary',async()=>{
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const rail=html.slice(html.indexOf('id="returnSheetRail"'),html.indexOf('class="activity-heading-text"'));
- assert.match(rail,/id="returnSheetTools"[\s\S]*?id="asnCoverage"/);
+ assert.match(html,/id="returnLedgerActions"[^>]*>\s*<div id="returnSheetTools"[\s\S]*?id="asnCoverage"/);
  assert.match(rail,/<section id="orderCoverage"[^>]*aria-labelledby="orderCoverageTitle"[\s\S]*?<progress id="asnProgressBar"[\s\S]*?id="asnCoverageDetails"/);
  assert.equal(html.match(/id="asnProgressBar"/g).length,1);
 });
@@ -173,7 +174,8 @@ test('Returns shows possible mix-ups in the shared top notice area and keeps ind
 test('Return sheet rail keeps order tools while the ASN list sits above the recent ledger',async()=>{
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const rail=html.slice(html.indexOf('id="returnSheetRail"'),html.indexOf('class="activity-heading-text"'));
- assert.match(rail,/id="orderTabs"[\s\S]+id="returnSheetTools"[\s\S]+id="receiptBarcode"/);
+ assert.match(rail,/id="orderTabs"/);
+ assert.match(html,/id="returnLedgerActions"[^>]*>\s*<div id="returnSheetTools"[\s\S]+?id="receiptBarcode"/);
  assert.doesNotMatch(rail,/id="(?:receipt|receiptToggle)"/);
  assert.match(html,/<div class="beam-inspect-party inspection-party-pair">\s*<h1 id="beamWorkName"[\s\S]+?id="receiptToggle"[^>]*aria-controls="receiptList"[^>]*>[\s\S]+?href="#beam-glyph-info"\/>[\s\S]+?<input id="receipt"[\s\S]+?id="receiptList"/);
  assert.match(html,/id="scanActivitySection"[^>]*>\s*<div class="scan-activity-head[^"]*">\s*<div id="returnSheetRail"/);

@@ -9,9 +9,14 @@
   border:0;border-radius:9px;background:none!important;color:var(--beam-type)!important;box-shadow:none!important;
   text-align:center;font:750 var(--inspection-decision-size,13px)/1.15 var(--font-ui);
  }
- html[data-theme] .inspection-signals > button:focus-visible{
-  background:var(--term-select,var(--beam-field))!important;outline-offset:2px;
+ html[data-theme] #sheetWorkspace>.inspection-party-head .inspection-signals>button[data-kind]{
+  min-inline-size:var(--touch-target-size);min-block-size:var(--touch-target-size);
  }
+ html[data-theme] .inspection-signals > button:focus-visible{
+  outline:0;text-decoration:underline;text-underline-offset:4px;
+ }
+ html[data-theme] .inspection-party-head .inspection-signals > [data-kind]::before,
+ html[data-theme] .inspection-party-head .inspection-signals > [data-kind]::after{content:none}
  .inspection-signals .inspection-signal-icon{display:block;inline-size:100%;block-size:auto}
  .inspection-signals :is([data-active],[data-kind]:has(.metric-quantity>b:not(.quiet)))[data-kind=short]{--inspection-signal-ring:var(--lemon-alert)}
  .inspection-signals :is([data-active],[data-kind]:has(.metric-quantity>b:not(.quiet)))[data-kind=excess]{--inspection-signal-ring:var(--status-over)}
@@ -33,10 +38,19 @@
   html[data-theme] .inspection-party-head .inspection-signals > [data-kind]{inline-size:30px;min-block-size:44px;}
   .inspection-signals .inspection-signal-icon{inline-size:22px}
   .inspection-count-pill:not([hidden]){min-block-size:30px}
+  html[data-theme] body #sheetWorkspace>.inspection-party-head .inspection-party-pair{
+   display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;justify-content:start;
+   row-gap:4px;column-gap:8px;
+  }
+  #sheetWorkspace .inspection-party-pair #beamWorkName{grid-column:1}
+  #sheetWorkspace .inspection-party-pair #receiptToggle{grid-column:2;justify-self:end}
+  #sheetWorkspace .inspection-party-pair #returnExceptionStack{grid-column:1;justify-self:start}
+  #sheetWorkspace .inspection-party-pair #returnInspectionCount:not([hidden]){grid-column:2;justify-self:end}
  }
  @media(forced-colors:active){
   .inspection-signals {--inspection-signal-ring:CanvasText!important;--inspection-signal-mark:CanvasText!important}
   .inspection-signals{--inspection-signal-disc:Canvas!important}
+  html[data-theme] .inspection-signals > button:focus-visible{outline:2px solid Highlight}
   .inspection-count-pill:not([hidden]){background:ButtonFace;color:ButtonText;border:1px solid ButtonText}
  }
 }

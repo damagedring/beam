@@ -7,7 +7,7 @@ test.describe('inspection context on touch', () => {
   await returnsInspection(page);
   await expect(page.locator('#beamContextToggle')).toBeHidden();
   await expect(page.locator('#beamWorkName')).toBeVisible();
-  const scope=page.locator('.inspection-party-pair #orderTabs [aria-current=true]');
+  const scope=page.locator('#scanActivitySection #orderTabs [aria-current=true]');
   await expect(scope).toBeVisible();
   await scope.tap();
   await expect(page.locator('#orderInfoPopover')).toBeVisible();

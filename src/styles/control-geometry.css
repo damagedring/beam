@@ -19,7 +19,7 @@
    max-block-size:var(--beam-icon-size)!important;
    padding:0!important;display:inline-grid!important;place-items:center;
   }
-  #undo,#receiptToggle{--beam-icon-size:44px}
+  #undo,#receiptToggle,#returnLedgerActions :is(#receiptBarcode,#activityExpand,#activityMinimize){--beam-icon-size:var(--touch-target-size)}
   #fileMenuButton,#workSidebarToggle{--beam-icon-size:36px}
   #workSidebarToggle{box-sizing:border-box}
   #workSidebarToggle svg{border-radius:3px}

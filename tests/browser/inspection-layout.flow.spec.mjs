@@ -29,7 +29,10 @@ for(const workflow of ['Returns','Outbound']){
    await expect(ledger).toHaveCSS("color",theme==="light"?"rgb(23, 23, 23)":"rgb(245, 245, 245)");
    expect(toolBox.y).toBeLessThan(fieldBox.y);
    await closeScopeReceipt(page,workflow.toLowerCase());
-   expect(ledgerBox.y).toBeGreaterThanOrEqual(lastBox.y+lastBox.height-1);
+   if(returns){
+    expect(ledgerBox.x).toBeGreaterThanOrEqual(lastBox.x+lastBox.width);
+    expect(Math.abs(ledgerBox.y-lastBox.y)).toBeLessThan(84);
+   }else expect(ledgerBox.y).toBeGreaterThanOrEqual(lastBox.y+lastBox.height-1);
    if(returns){
     if(theme==='dark'){
      await expect(page.locator('#inspectionOrderSurface')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
@@ -38,7 +41,7 @@ for(const workflow of ['Returns','Outbound']){
     }
     const sheet=page.locator('#orderTabs .return-active-sheet');
     await expect(sheet.locator('[aria-current=true]')).toBeVisible();
-    const sheetTools=sheet.locator('#returnSheetTools');
+    const sheetTools=page.locator('#returnLedgerActions #returnSheetTools');
     await expect(sheet.locator('#activeOrderInfo .scope-info-glyph use')).toHaveAttribute('href','#beam-glyph-info');
     await expect(sheetTools.locator('#receiptBarcode')).toHaveCount(1);
     await expect(sheet.locator('.sheet-progress-percent')).toHaveText('20%');
@@ -208,21 +211,25 @@ for(const width of [320,390,1440])test('Returns header actions follow the select
  await page.locator('#backup').setInputFiles({name:'sheet-tools.json',mimeType:'application/json',
   buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[],receipt:'FIRST',orderTabs:raw.map(r=>r.receipt)}))});
  const sheet=page.locator('#orderTabs .return-active-sheet');
- const barcode=(width<761?page.locator('#returnBarcodeTouchSlot'):sheet).locator('#receiptBarcode'),exceptions=page.locator('.return-waybill-row .count-exceptions');
+ const barcode=page.locator('#returnLedgerActions #receiptBarcode'),exceptions=page.locator('#returnExceptionStack .inspection-signals');
+ await expect(barcode).toHaveCount(1);
+ const stableBarcode=await barcode.elementHandle();
  await expect(page.locator('#orderTabs [data-order-tab]')).toHaveCount(3);
  for(const id of ['FIRST','SECOND','FIRST']){
   if((await sheet.locator('[aria-current=true]').getAttribute('data-order-tab'))!==id)await page.locator('[data-order-tab='+id+']').click();
-  const [anchor,tool]=await Promise.all([(width<761?page.locator('#overviewTracking'):sheet.locator('.return-scope-progress')).boundingBox(),barcode.boundingBox()]);
-  if(width<761){await expect(barcode).toBeInViewport();expect(tool.x).toBeGreaterThanOrEqual(anchor.x);expect(Math.abs(tool.y+tool.height/2-anchor.y-anchor.height/2)).toBeLessThan(4);}
-  else expect(tool.x-anchor.x-anchor.width).toBeLessThan(10);
+  const [ledgerActions,tool]=await Promise.all([page.locator('#returnLedgerActions').boundingBox(),barcode.boundingBox()]);
+  expect(tool.x).toBeGreaterThanOrEqual(ledgerActions.x);
+  expect(tool.x+tool.width).toBeLessThanOrEqual(width+1);
+  expect(await barcode.evaluate((node,original)=>node===original,stableBarcode)).toBe(true);
   await barcode.click();
   await expect(page.locator('#receiptBarcodeTicket .beam-ticket-pda')).toContainText(id);
   await page.locator('#receiptBarcodeClose').click();
   await expect(barcode).toBeFocused();
  }
- const [waybill,flags]=await Promise.all([page.locator('#overviewTracking').boundingBox(),exceptions.boundingBox()]);
- if(width===1440){expect(flags.x).toBeGreaterThan(waybill.x+waybill.width);expect(flags.y).toBeCloseTo(waybill.y+(waybill.height-flags.height)/2,0);}
- else expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+ const [identity,flags]=await Promise.all([page.locator('#beamWorkName').boundingBox(),exceptions.boundingBox()]);
+ if(width===1440)expect(flags.x).toBeGreaterThanOrEqual(identity.x+identity.width);
+ else expect(flags.y).toBeGreaterThanOrEqual(identity.y+identity.height);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
  await page.locator('#excessDetails').click();
  await expect(page.locator('#productLabelTrigger')).toBeHidden();
  await page.locator('#discrepancyClose').click();
@@ -244,12 +251,12 @@ test('expanding a long Results list does not shift the scan or recent panels',as
  const panel=page.locator('#results'),heading=panel.locator('summary');
  await expect(panel).toHaveAttribute('open','');
  const [scan,ledger,result]=await Promise.all([readout.boundingBox(),recent.boundingBox(),heading.boundingBox()]);
- const inset=await recent.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue('--inspection-u'))*4);
- expect(scan.x).toBeCloseTo(ledger.x+inset,0);
- expect(scan.x+scan.width).toBeLessThanOrEqual(ledger.x+ledger.width-inset+0.5);
+ const party=await page.locator('#beamWorkName').boundingBox();
+ expect(scan.x).toBeCloseTo(party.x,0);
+ expect(scan.x+scan.width).toBeLessThanOrEqual(ledger.x);
  expect(result.width).toBeGreaterThan(0);
  await expect(page.locator('#orderInfoPopover #results')).toBeVisible();
- expect(ledger.y-scan.y-scan.height).toBeGreaterThanOrEqual(0);
+ expect(Math.abs(ledger.y-scan.y)).toBeLessThan(84);
  await expect(recent).toBeInViewport();
  await heading.click();
  await expect(panel).not.toHaveAttribute('open','');
@@ -258,4 +265,5 @@ test('expanding a long Results list does not shift the scan or recent panels',as
  await expect(panel).toHaveAttribute('open','');
  expect((await recent.boundingBox()).y).toBeCloseTo(ledger.y,0);
  await expect(page.locator('#lastScannedProgress')).toContainText('1 / 2');
+ expect(await readout.boundingBox()).toEqual(scan);
 });

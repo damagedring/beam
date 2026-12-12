@@ -34,8 +34,8 @@
  }
  .inspection-location-guide .picking-route>svg{display:block;width:100%;height:auto;fill:currentColor;color:var(--term-ink)}
  @media(min-width:761px){
-  html[data-theme] #beamTerminal #overviewStatus #scanReadout:has(#overviewPutaway .picking-route){
-   grid-template-columns:minmax(0,min(calc(100% - 235px),390px)) minmax(235px,1fr);
+  html[data-theme] #sheetWorkspace #beamTerminal #overviewStatus #scanReadout:has(#overviewPutaway:not([hidden])){
+   grid-template-columns:minmax(0,min(calc(100% - 247px),390px)) minmax(0,235px);column-gap:12px;
   }
   html[data-theme] #cartonWorkspace[data-stage=inspection] #cartonInspection
     .carton-overview:has(.inspection-location-guide:not([hidden])){

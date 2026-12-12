@@ -36,14 +36,14 @@
   .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])) :is(.status-symbol,.excess-move-trigger){
    background:none;box-shadow:none;
   }
-  @media(max-width:760px){
-   .inspection-ledger-deck .inspection-recent-ledger tr:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])),
-   .inspection-ledger-deck .inspection-recent-ledger tr[data-store-unregistered]{
-    background:var(--ledger-row-signal);color:var(--ledger-row-ink);border-radius:7px;
-   }
-   .inspection-ledger-deck .inspection-recent-ledger tr:is([data-store-unregistered],:has(>[data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])))>td{
-    background:transparent!important;
-   }
+  .inspection-ledger-deck .inspection-recent-ledger tr[data-sequence-row]{
+   background:var(--ledger-row-signal,transparent);color:var(--ledger-row-ink,inherit);
+  }
+  .inspection-ledger-deck .inspection-recent-ledger tr[data-sequence-row][data-scan-selected]{
+   background:var(--ledger-row-signal,var(--term-select));
+  }
+  html[data-theme] .inspection-console .inspection-ledger-deck .inspection-recent-ledger tr[data-sequence-row]>td{
+   background:transparent!important;box-shadow:none!important;
   }
  }
 }
@@ -113,7 +113,6 @@
   .inspection-inline-icon :is(.beam-ui-icon,.scope-info-glyph){inline-size:18px;block-size:18px}
   .inspection-inline-icon::before,.inspection-inline-icon::after{content:none}
   html[data-theme] .inspection-inline-icon:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
-  #cartonHistory .case-editable .case-edit{margin-inline-start:2px}
   @media(pointer:fine){
    .inspection-inline-icon.case-edit:hover:not(:disabled) svg{transform:scale(1.12)}
   }
@@ -156,9 +155,7 @@
  html[data-theme] .inspection-console .inspection-workbench :is(#scanActivityViewport,#cartonHistory,#physicalRecentViewport){
   background:none;border-radius:0;box-shadow:none;backdrop-filter:none;
  }
- html[data-theme] .inspection-console .inspection-workbench #scanActivitySection .scan-activity-head{
-  background:none!important;box-shadow:none;
- }
+
  html[data-theme] .inspection-console .inspection-workbench .inspection-recent-ledger .sheet-row:not(:has([data-cell-state]:is([data-cell-state=excess],[data-cell-state=unknown],[data-cell-state=review])))>td{
   background-color:transparent;
  }
@@ -216,8 +213,7 @@
  html[data-theme] .inspection-sequence-layout [data-sequence-row] .sheet-time time{display:flex;justify-content:flex-end;align-items:baseline;gap:4px}
  html[data-theme] .inspection-sequence-layout [data-sequence-row] .sheet-time time small{color:inherit;margin:0}
  @media(min-width:761px){
-  .inspection-sequence-layout .sheet-time time small[data-compact-date]{font-size:0!important;order:-1}
-  .inspection-sequence-layout .sheet-time time small[data-compact-date]::before{content:attr(data-compact-date);font-size:11px}
+  .inspection-sequence-layout .sheet-time time .inspection-scan-date{order:-1}
  }
  @media(max-width:760px){
   .inspection-ledger-deck .inspection-sequence-layout{--sequence-lane-width:31px;--sequence-number-width:27px}
@@ -236,9 +232,39 @@
  }
  #scanActivitySection #orderTabs{min-inline-size:0;padding-inline:0}
  #scanActivitySection .scan-activity-head .activity-heading-text{display:none}
- .inspection-sequence-layout .sheet-time time{font-size:11px}
+ html[data-theme] body #sheetWorkspace #beamTerminal #scanActivitySection .scan-activity-head{
+  display:flex;align-items:center;justify-content:space-between;gap:4px;max-inline-size:100%;
+ }
+ #scanActivitySection .inspection-ledger-actions{
+  display:flex;align-items:center;gap:0;flex:none;
+ }
+ html[data-theme] body #sheetWorkspace #beamTerminal #scanActivitySection .inspection-ledger-actions
+  :is(#receiptBarcode,.recent-drawer-open,#activityExpand,#activityMinimize){
+   display:inline-grid;place-items:center;inline-size:var(--touch-target-size);block-size:var(--touch-target-size);
+   min-inline-size:var(--touch-target-size);min-block-size:var(--touch-target-size);
+   margin:0;padding:0;border:0;box-shadow:none;
+ }
+ html[data-theme] #scanActivitySection #returnSheetTools:not([hidden]){display:flex;flex:none;align-items:center;padding:0;margin:0}
+ #scanActivitySection #returnSheetTools[hidden]{display:none}
+ #scanActivitySection .inspection-ledger-actions button::before{pointer-events:none}
+ .inspection-sequence-layout .sheet-qty{white-space:nowrap}
+  html[data-theme] .inspection-console .inspection-sequence-layout tr[data-sequence-row]:has(.sheet-qty.case-editable){
+   --ledger-qty-track:calc(var(--touch-target-size) + 28px);
+  }
+  html[data-theme] .inspection-console .inspection-sequence-layout .sheet-qty.case-editable:has(>.case-edit){
+   display:grid;grid-template-columns:minmax(0,1fr) var(--touch-target-size);grid-template-rows:auto auto;
+   align-items:center;column-gap:2px;
+  }
+  .inspection-sequence-layout .sheet-qty.case-editable:has(>.case-edit) :is(b,small){grid-column:1}
+  .inspection-sequence-layout .sheet-qty.case-editable>.case-edit{grid-area:1/2/3/3;margin:0}
+  .inspection-sequence-layout .case-edit-input{max-inline-size:100%;min-inline-size:0;box-sizing:border-box}
+ #physicalRecentViewport.inspection-sequence-layout{--ledger-verdict-track:32px}
+
+ html[data-theme] .inspection-sequence-layout .sheet-time time{font:550 var(--inspection-decision-size,13px)/1.2 var(--font-ui)}
+ html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tr[data-sequence-row]>:is(.sheet-time,.sheet-qty,.sheet-status),
+ .inspection-sequence-layout .sheet-time time>:is(span:not(.beam-sr),.inspection-scan-date){white-space:nowrap;overflow-wrap:normal}
  html[data-theme] .inspection-console .inspection-sequence-layout .compact-activity tbody tr[data-sequence-row]{
-  display:grid;grid-template-columns:minmax(0,1fr) 34px 86px 25px;align-items:stretch;
+  display:grid;grid-template-columns:minmax(0,1fr) var(--ledger-qty-track,34px) var(--ledger-clock-track,103px) var(--ledger-verdict-track,25px);align-items:stretch;column-gap:6px;
  }
  html[data-theme] .inspection-console .inspection-sequence-layout .compact-activity tr[data-sequence-row] > td{
   min-inline-size:0;inline-size:auto;grid-row:1;align-content:center;
@@ -247,6 +273,18 @@
  html[data-theme] .inspection-console .inspection-sequence-layout .compact-activity tr[data-sequence-row] > .sheet-qty{grid-area:1/2}
  html[data-theme] .inspection-console .inspection-sequence-layout .compact-activity tr[data-sequence-row] > .sheet-time{grid-area:1/3}
  html[data-theme] .inspection-console .inspection-sequence-layout .compact-activity tr[data-sequence-row] > .sheet-status{grid-area:1/4}
+ html[data-theme] .inspection-console .inspection-sequence-layout tr[data-sequence-row]:has(>.sheet-status>.excess-move-trigger){
+  --ledger-verdict-track:var(--touch-target-size);
+ }
+ html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tr[data-sequence-row]>td.sheet-status{
+  padding-inline:0;text-align:center;
+ }
+ html[data-theme] .inspection-sequence-layout tr[data-sequence-row]>.sheet-status:has(>.excess-move-trigger){
+  display:grid;place-items:center;padding:0;
+ }
+ html[data-theme] .inspection-sequence-layout .sheet-status>.excess-move-trigger{
+  min-inline-size:var(--touch-target-size);min-block-size:var(--touch-target-size);margin:0;padding:0;
+ }
  @media(min-width:1201px){
   html[data-theme] body #sheetWorkspace #beamTerminal{
    display:grid;grid-template-columns:minmax(0,1.56fr) minmax(384px,1fr);align-items:start;gap:16px;
@@ -258,10 +296,15 @@
   html[data-theme] body #sheetWorkspace #beamTerminal> :not(.inspection-glass-head,.inspection-workbench,.inspection-scan-dock){grid-column:1/-1}
  }
  @media(max-width:760px){
-  html[data-theme] .inspection-console .inspection-sequence-layout .compact-activity tbody tr[data-sequence-row]{
-   grid-template-columns:minmax(0,1fr) 29px 64px 19px;
+
+  html[data-theme] .inspection-sequence-layout [data-sequence-row] .sheet-time time small{font-size:10px}
+  html[data-theme] body #sheetWorkspace #beamTerminal #scanActivitySection .scan-activity-head{flex-wrap:wrap}
+  #scanActivitySection .scan-activity-head #returnSheetRail{flex:1 1 130px}
+  #scanActivitySection .inspection-ledger-actions{margin-inline-start:auto}
+  .inspection-sequence-layout{--ledger-qty-track:32px;--ledger-clock-track:63px;--ledger-verdict-track:20px}
+  html[data-theme] .inspection-console .inspection-sequence-layout .compact-activity tbody tr[data-sequence-row]{column-gap:3px}
+  html[data-theme] .inspection-console .inspection-sequence-layout .sheet-row>td.sheet-qty small{
+   display:block;margin-inline-start:0;
   }
-  html[data-theme] .inspection-sequence-layout [data-sequence-row] .sheet-time time small{font-size:9px}
-  html[data-theme] body #sheetWorkspace #beamTerminal #scanActivitySection .scan-activity-head{flex-wrap:nowrap}
  }
 }

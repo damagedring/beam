@@ -23,7 +23,8 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   await expect(notice).toHaveAttribute('data-tone','overage');
   await expect(notice.locator('.beam-notice-face:not(.beam-notice-next)')).toHaveCSS('background-color',await coral(page,'--coral-fill'));
   await expect(page.locator('.return-active-sheet .return-scope-progress #returnProgressMarkers button')).toBeVisible();
-  await expect(page.locator('#inspectionOrderSurface #returnProgressMarkers')).toHaveCount(0);
+  await expect(page.locator('#scanActivitySection #returnProgressMarkers')).toHaveCount(1);
+  await expect(page.locator('#returnProgressMarkers')).toHaveCount(1);
  }else{
   await expect(page.locator('#cartonScopeCapsule #cartonProgressMarkers button')).toBeVisible();
   await expect(page.locator('#cartonProgressTrack button')).toHaveCount(0);
@@ -54,7 +55,14 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   await expect(marker.locator('svg')).toHaveCSS('color',returns?ink:red);
   await expect(marker.locator('svg')).toHaveCSS('width','22px');
   await expect(marker.locator('svg')).toHaveCSS('height','22px');
-  expect(await excess.locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor))).toEqual(Array(3).fill(fill));
+  const transparent='rgba(0, 0, 0, 0)';
+  const keepsOneSurface=async row=>{
+   const cellFills=await row.locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor));
+   expect(cellFills).toHaveLength(4);
+   expect(cellFills.every(color=>color===transparent)).toBe(true);
+  };
+  await expect(excess).toHaveCSS('background-color',fill);
+  await keepsOneSurface(excess);
   const cell=excess.locator('td.sheet-status');
   await expect(cell).toHaveCSS('color',ink);
   const [box,icon]=await Promise.all([cell.boundingBox(),cell.locator('svg').boundingBox()]);
@@ -66,14 +74,14 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   expect(new Set(hovered).size).toBe(1);
   await expect(normal.first().locator('.status-symbol')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await excess.first().locator('td:visible').first().hover();
-  expect(await excess.first().locator('td').evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor))).toEqual(Array(3).fill(fill));
-  const warning=ledger.locator('tr:has([data-cell-state=unknown])'),cells=warning.locator('td:visible');
-  const paints=()=>cells.evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).backgroundColor));
-  const idle=await paints();
-  expect(new Set(idle).size).toBe(1);
-  if(returns)expect(idle[0]).toBe(theme==='light'?'rgb(254, 227, 234)':'rgb(48, 48, 48)');else expect(idle[0]).not.toBe(red);
-  await cells.first().hover();
-  expect(await paints()).toEqual(idle);
+  await expect(excess).toHaveCSS('background-color',fill);
+  await keepsOneSurface(excess);
+  const warning=ledger.locator('tr:has([data-cell-state=unknown])');
+  const idle=await warning.evaluate(node=>getComputedStyle(node).backgroundColor);
+  if(returns)expect(idle).toBe(theme==='light'?'rgb(254, 227, 234)':'rgb(48, 48, 48)');else expect(idle).not.toBe(red);
+  await warning.locator('td:visible').first().hover();
+  await expect(warning).toHaveCSS('background-color',idle);
+  await keepsOneSurface(warning);
   await expect(warning.locator('.status-symbol')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   if(!returns)await expect(warning.locator('.status-symbol')).toHaveCSS('font-size','20px');
   if(returns){

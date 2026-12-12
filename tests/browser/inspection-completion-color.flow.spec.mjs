@@ -4,13 +4,12 @@ import {
   chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test,
 } from './beam-fixture.mjs';
 
-async function surface(locator, mobile) {
-  return locator.evaluate((node, compact) => getComputedStyle(node, compact ? '::before' : null).backgroundImage, mobile);
+async function surface(locator) {
+  return locator.evaluate(node => getComputedStyle(node).backgroundImage);
 }
 
 for (const {width, dark} of [{width:1440,dark:false},{width:390,dark:true}]) {
   test('Returns capsule distinguishes full coverage from saved completion at '+width, async ({beam:page}, info) => {
-    const mobile=width===390;
     await page.setViewportSize({width,height:900});
     await returnsInspection(page,{singleOrder:true});
     if(dark)await page.locator('#theme').click();
@@ -22,7 +21,7 @@ for (const {width, dark} of [{width:1440,dark:false},{width:390,dark:true}]) {
     await expect(scan).toBeEnabled();
     await expect(paper.locator('button.inspection-sheet-tab')).toHaveAttribute('aria-description',/수량 일치 · 완료 대기/);
     await expect(paper.locator('[data-outcome=matched]')).toHaveCount(0);
-    const pending=await surface(paper,mobile);
+    const pending=await surface(paper);
     await paper.screenshot({path:info.outputPath('awaiting-finish.png')});
     await clickReceiptAction(page,'#confirmInspection');
     const dialog=page.getByRole('dialog',{name:'검수를 완료할까요?'});
@@ -56,8 +55,8 @@ for (const {width, dark} of [{width:1440,dark:false},{width:390,dark:true}]) {
     await expect(scan).toBeDisabled();
     await expect(paper.locator('button.inspection-sheet-tab')).toHaveAttribute('aria-description',/검수 완료 · 읽기 전용/);
     await expect(paper).not.toHaveAttribute('data-match-ready','');
-    expect(await surface(paper,mobile)).not.toBe(pending);
-    expect(await surface(paper,mobile)).toMatch(/linear-gradient.*100%/);
+    expect(await surface(paper)).not.toBe(pending);
+    expect(await surface(paper)).toMatch(/linear-gradient.*100%/);
     await paper.screenshot({path:info.outputPath('saved-finish.png')});
   });
 }

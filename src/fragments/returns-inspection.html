@@ -74,7 +74,6 @@
 <span id="overviewTrackingValues" class="inspection-waybill-values">
 </span>
 </div>
-<div id="returnBarcodeTouchSlot"></div>
 </div>
 <span id="asnPosition" role="status">
 </span>
@@ -261,18 +260,21 @@
 <span id="asnCoverageDetails" class="beam-sr"></span>
 </section>
 
+
+</div>
+<div class="activity-heading-text"><span id="scanActivityTitle" hidden>최근 입력 5건</span></div>
+<div id="returnLedgerActions" class="inspection-ledger-actions">
 <div id="returnSheetTools" hidden role="group" aria-label="오더 시트 도구">
 <strong id="asnCoverage" class="beam-sr"></strong>
 <button id="receiptBarcode" type="button" aria-label="Order ID PDA 바코드" title="Order ID PDA 바코드" aria-haspopup="dialog" aria-controls="receiptBarcodeDialog" disabled>
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-barcode"/></svg>
 </button>
 </div>
-</div>
-<div class="activity-heading-text"><span id="scanActivityTitle" hidden>최근 입력 5건</span></div>
 <button type="button" id="activityExpand" aria-expanded="false" aria-controls="activityDialog" aria-haspopup="dialog" aria-label="입력 기록 펼치기" title="입력 기록 펼치기">
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-expand"/></svg>
 </button>
 <button type="button" id="activityMinimize" aria-expanded="true" aria-controls="scanActivityViewport" aria-label="최근 입력 최소화" title="최근 입력 최소화"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></button>
+</div>
 </div>
 <div id="recentActivityBar" class="tablebar">
 <div class="recent-tools">

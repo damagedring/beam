@@ -7,12 +7,6 @@ export function attachReturnsAllocation({ $, document, Engine, audit, beamL, can
  refreshReportDialog, getReadCache, startNewWork, getState, setState, storeReceiptCandidates,
  tr, uiIndex, workAllowsReceipt, workReceiptGate, returnReadOnly }) {
 var allocationEventId='',allocationSnapshot='',allocationReturnFocus=null;
-const phoneScope=document.defaultView?.matchMedia('(max-width: 760px)');
-function placeBarcodeTool(selected=$('orderTabs').querySelector('.return-active-sheet')){
- const tools=$('returnSheetTools'),host=phoneScope?.matches?$('returnBarcodeTouchSlot'):selected||$('returnSheetRail');
- if(tools.parentElement!==host)host.append(tools);
-}
-phoneScope?.addEventListener('change',()=>placeBarcodeTool());
 function asnStoreKey(id){return Engine.getIndex(getState().data).receiptStoreKey.get(id)||'';}
 function sameStoreAsns(key){const ids=key?(Engine.getIndex(getState().data).storeReceipts.get(key)||[]):[];const allow=workReceiptGate(),b=isB2C();return ids.filter(id=>allow(id)&&(!b||id===getState().receipt));}
 $('newWork').onclick=()=>openUtilityDialog('newWorkDialog','newWork','newWorkClose');
@@ -146,12 +140,11 @@ function drawOrderWorkspace(){
  }).join('');
  if(rail.beamMarkup!==tabs){
   const tools=$('returnSheetTools'),coverage=$('orderCoverage');
-  // Keep singleton tools intact when changing the selected sheet.
-  $('returnSheetRail').append(coverage,tools);
+  // Move only the meter between capsules. The toolbar stays mounted.
+  $('returnSheetRail').append(coverage);
   rail.beamMarkup=tabs;rail.innerHTML=tabs;
   const selected=rail.querySelector('.return-active-sheet');tools.hidden=!selected;
   if(selected)selected.querySelector('.return-scope-progress').append(coverage);
-  placeBarcodeTool(selected);
   if(selected&&rail.clientWidth&&rail.scrollWidth>rail.clientWidth){
    const r=rail.getBoundingClientRect(),tab=selected.getBoundingClientRect();
    if(tab.left<r.left)rail.scrollLeft+=tab.left-r.left-6;

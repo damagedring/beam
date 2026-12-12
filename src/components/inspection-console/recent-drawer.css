@@ -24,7 +24,7 @@
  html[data-theme] .inspection-console button.recent-drawer-open{
   position:absolute;inset-block-start:0;inset-inline-end:44px;z-index:1;
  }
- html[data-theme] #scanActivitySection button.recent-drawer-open{inset-inline-end:88px}
+ html[data-theme] #scanActivitySection .inspection-ledger-actions button.recent-drawer-open{position:static;inset:auto;z-index:auto}
  html[data-theme] .inspection-console .inspection-recent-drawer[data-recent-drawer-open]{
   position:fixed;inset:0 0 0 auto;z-index:calc(var(--beam-stack-scan-dock) - 1);
   display:flex;flex-direction:column;
@@ -49,7 +49,7 @@
  html[data-theme] .inspection-console [data-recent-drawer-open] .recent-drawer-open,
  html[data-theme] .inspection-console [data-recent-drawer-open] :is(summary,#activityMinimize){display:none}
  html[data-theme] .inspection-console [data-recent-drawer-open] .inspection-sequence-layout{
-  --sequence-lane-width:108px;--sequence-number-width:38px;max-block-size:none;overflow:visible;
+  --sequence-lane-width:37px;--sequence-number-width:31px;max-block-size:none;overflow:visible;
  }
  html[data-theme] .inspection-console [data-recent-drawer-open] [data-sequence-row]>td{
   padding-block:12px;vertical-align:middle;
@@ -75,7 +75,7 @@
  }
  @media(max-width:760px){
   html[data-theme] .inspection-console [data-recent-drawer-open] .inspection-sequence-layout{
-   --sequence-lane-width:95px;--sequence-number-width:33px;
+   --sequence-lane-width:31px;--sequence-number-width:27px;
   }
  }
  @media(forced-colors:active){
@@ -86,7 +86,6 @@
  html[data-theme] #sheetWorkspace #beamTerminal #scanActivitySection[data-recent-drawer-open] .scan-activity-head{visibility:hidden;position:absolute;pointer-events:none}
  html[data-theme] .inspection-console [data-recent-drawer-open] tr[data-sequence-row]{--ledger-cell-rule:0}
  html[data-theme] .inspection-console [data-recent-drawer-open] tr[data-sequence-row] .sheet-qty b{font-size:var(--inspection-decision-size)}
- [data-recent-drawer-open] .inspection-sequence-time time>small{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
  @media(width > 1060px){
   html[data-theme] body[data-recent-drawer] :is(#sheetWorkspace #beamTerminal #scanform,#cartonInspection #cartonScanForm,#physicalActive .physical-dock-zone).inspection-scan-dock{
    inset-inline-start:calc((100vw - var(--recent-drawer-width)) / 2);

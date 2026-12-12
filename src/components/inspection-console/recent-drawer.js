@@ -62,7 +62,10 @@ export function bindRecentDrawers(doc){
   title.lang='en';title.textContent='Recent Input';
   const dismiss=button('close','최근 입력 사이드바 닫기','Close recent input sidebar');
   heading.append(title,dismiss);
-  panel.prepend(opener,heading);
+  const inlineActions=panel.querySelector('.inspection-ledger-actions');
+  panel.prepend(heading);
+  if(inlineActions)inlineActions.insertBefore(opener, inlineActions.querySelector('#activityExpand'));
+  else panel.prepend(opener);
   opener.onclick=()=>{
    close();
    if(ledger.closest('details'))ledger.closest('details').open=true;

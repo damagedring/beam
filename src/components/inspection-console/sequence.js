@@ -57,7 +57,16 @@ function renderWindow(container,{advance=false,focus=false}={}){
    stamp.id=row.id+'-time';
    button.setAttribute('aria-describedby',stamp.id);
    const date=stamp.querySelector('small'), localDate=date?.textContent.match(/\d{4}-\d{2}-\d{2}/)?.[0];
-   if(/^\d{4}-\d{2}-\d{2}$/.test(localDate))date.dataset.compactDate=localDate.slice(5).replace('-','.');
+   if(localDate){
+    const full=date.textContent;
+    date.setAttribute('aria-hidden','true');
+    date.textContent=localDate.slice(5).replace('-','.');
+    date.classList.add('inspection-scan-date');
+    const accessible=ledger.ownerDocument.createElement('span');
+    accessible.className='beam-sr';
+    accessible.textContent=full;
+    stamp.append(accessible);
+   }
   }
   lane.append(button);
   return lane;

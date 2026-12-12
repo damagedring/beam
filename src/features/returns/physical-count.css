@@ -54,8 +54,6 @@
  #physicalActive .inspection-ledger-panel label:has(input[type=number]){flex:0 1 94px}
  @media(max-width:760px){
   #physicalActive .physical-last-context:has(#physicalPutaway:not([hidden])){grid-template-columns:minmax(0,1fr)}
-  #physicalActive .physical-last-context:has(#physicalPutaway:not([hidden]) .picking-zone-single):not(:has(.picking-note)){grid-template-columns:minmax(0,1fr) minmax(0,max-content)}
-  #physicalActive #physicalPutaway:has(.picking-zone-single){max-inline-size:clamp(126px,43vw,185px)}
   #physicalActive .physical-sheet-rail{flex-basis:132px}
   #physicalRecentViewport .compact-activity tbody .sheet-row>td{border-block-end:0!important}
   #physicalActive .inspection-sheet-actions{margin-inline-start:auto}

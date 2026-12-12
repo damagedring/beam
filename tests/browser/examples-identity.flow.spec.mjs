@@ -38,7 +38,12 @@ test('Returns Location switch gates picking locations in the detail and comparis
       const shoulder=await folder.evaluate(el=>parseFloat(getComputedStyle(el,'::before').top));
       expect(rack.y).toBeCloseTo(bounds.y+shoulder,0);
       expect(rack.y+rack.height).toBeCloseTo(bounds.y+bounds.height,0);
-    }else expect(Math.abs(rack.width-rack.height)).toBeLessThan(1);
+    }else{
+      const folder=await page.locator('#lastScanned').boundingBox();
+      expect(rack.y).toBeGreaterThanOrEqual(folder.y+folder.height);
+      expect(rack.width).toBeGreaterThan(rack.height*2);
+      expect(rack.x+rack.width).toBeLessThanOrEqual(page.viewportSize().width);
+    }
   };
   await expectHorizontalRack();
   const heading=page.locator('#lastScanned .last-scanned-label');
@@ -111,13 +116,14 @@ test('blind Returns uses the same rack card beside Last Scanned without an ASN',
   await page.setViewportSize({width:390,height:844});
   await page.locator('#theme').click();
   await expect(tile).toHaveCSS('background-color','rgb(255, 255, 255)');
-  const [heading,rack,arrow]=await Promise.all([
-    page.locator('#physicalLast .last-scanned-label').boundingBox(),tile.boundingBox(),aside.locator('svg').boundingBox(),
+  const [mobileFolder,rack,arrow]=await Promise.all([
+    page.locator('#physicalLast').boundingBox(),tile.boundingBox(),aside.locator('svg').boundingBox(),
   ]);
-  expect(rack.x).toBeGreaterThan(heading.x);
-  expect(Math.abs(rack.y-heading.y)).toBeLessThan(20);
+  expect(rack.x).toBeGreaterThanOrEqual(mobileFolder.x);
+  expect(rack.y).toBeGreaterThanOrEqual(mobileFolder.y+mobileFolder.height);
+  expect(Math.abs(arrow.y+arrow.height/2-rack.y-rack.height/2)).toBeLessThan(2);
   expect(arrow.x+arrow.width).toBeLessThan(rack.x);
-  expect(Math.abs(rack.width-rack.height)).toBeLessThan(1);
+  expect(rack.width).toBeGreaterThan(rack.height*2);
   expect(rack.x+rack.width).toBeLessThanOrEqual(390);
   await page.screenshot({path:testInfo.outputPath('blind-rack-phone.png')});
   await enterScan(field,'UNKNOWN-FIXTURE');
@@ -206,8 +212,9 @@ test('a catalog brand stays legible inside the store-wide Returns warning', asyn
     expect(Math.abs(mark.y-delta.y)).toBeLessThanOrEqual(1);
     await closeScopeReceipt(page);
     await expect(recent.locator('.status-symbol')).toHaveCSS('height','24px');
-    await expect(recent.locator('.sheet-status')).toHaveCSS('background-color',signal);
-    await expect(page.locator('#outsideDetails')).toHaveCSS('background-color',signal);
+    await expect(recent).toHaveCSS('background-color',signal);
+    await expect(recent.locator('.sheet-status')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(page.locator('#outsideDetails')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
     await expect(badge).toHaveCSS('background-color',theme==='light'?'rgb(255, 255, 255)':'rgb(17, 17, 17)');
     await expect(badge).toHaveCSS('color',theme==='light'?'rgb(23, 23, 23)':'rgb(255, 255, 255)');
     await page.screenshot({path:info.outputPath('brand-alert-'+theme+'.png'),animations:'disabled'});
