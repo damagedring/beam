@@ -188,6 +188,13 @@ header .header-availability #availabilityNote{position:absolute;width:1px;height
 .mapping-controls{border-top:1px solid var(--line);padding:10px 0;margin-top:8px;min-width:0}
 .mapping-controls label{margin:0 0 6px}.mapping-controls select{max-width:240px}.mapping-controls p{font-size:12px;max-width:65ch}.mapping-controls button{font-size:12px;margin:4px 6px 0 0}
 .mapping-dialog{width:min(960px,calc(100vw - 28px));max-height:calc(100dvh - 32px);overflow:auto;padding:22px;background:var(--surface-panel,var(--paper));color:var(--ink);border:1px solid var(--line);border-radius:8px;font-family:var(--font-ui)}
+.mapping-dialog .mapping-pair-file{display:flex;align-items:baseline;gap:10px;font-size:14px;overflow-wrap:anywhere}
+.mapping-dialog .mapping-pair-file span{flex:none;color:var(--muted)}
+.mapping-dialog:has(.mapping-pair-file){width:min(480px,calc(100vw - 28px));border-color:transparent}
+.mapping-dialog:has(.mapping-pair-file) :is(h2,p,label,select){font-size:13px}
+.mapping-dialog:has(.mapping-pair-file) h2{font-size:16px}
+.mapping-dialog:has(.mapping-pair-file) .mapping-actions{background:transparent}
+.mapping-dialog:has(.mapping-pair-file) .mapping-error:empty{display:none}
 .mapping-dialog .location-type-selection{display:grid;gap:4px;margin:4px 0 12px;padding:0;list-style:none}
 .mapping-dialog .location-type-selection:empty{display:none}
 .mapping-dialog .location-type-selection li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;font-size:14px;overflow-wrap:anywhere}

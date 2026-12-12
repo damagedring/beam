@@ -17,6 +17,44 @@ export function returnChannelValues(value){
  return {b2b:b2b.length===1?b2b[0]:b2b,b2c:b2c.length===1?b2c[0]:b2c,...(exact?{exact:true}:{})};
 }
 
+// Importing a validated profile selects it; it never silently replaces a different saved profile.
+export function mergeLocalProfiles(current,incoming){
+ const combined=Object.assign(Object.create(null),current.profiles),origins=new Set();
+ const blank=combined.default;
+ if(Object.keys(combined).length===1&&blank&&!Object.keys(blank.file).length&&!Object.keys(blank.paste).length&&Object.keys(blank).length===3&&['기본 프로필','Default profile'].includes(blank.name))delete combined.default;
+ const order=(key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?
+  Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value;
+ const contents=({name,...rest})=>JSON.stringify(rest,order);
+ const fingerprints=new Map(Object.entries(combined).map(([id,p])=>[id,contents(p)]));
+ const names=new Set(Object.values(combined).map(p=>p.name));
+ let active=current.active;
+ for(const [original,p] of Object.entries(incoming.profiles)){
+  const fingerprint=contents(p);
+  let id=Object.keys(combined).find(id=>combined[id].name===p.name&&fingerprints.get(id)===fingerprint);
+  if(!id){
+   let name=p.name;
+   for(let i=2;names.has(name);i++){
+    const suffix=' ('+i+')';
+    name=p.name.slice(0,100-suffix.length).trimEnd()+suffix;
+    id=Object.keys(combined).find(id=>combined[id].name===name&&fingerprints.get(id)===fingerprint);
+    if(id)break;
+   }
+   if(!id){
+    if(names.size>=50)return null;
+    id=original;
+    for(let i=2;Object.hasOwn(combined,id);i++){
+     const suffix='_import_'+i;
+     id=original.slice(0,80-suffix.length)+suffix;
+    }
+    combined[id]={...p,name};fingerprints.set(id,fingerprint);names.add(name);
+   }
+  }
+  origins.add(id);
+  if(original===incoming.active)active=id;
+ }
+ return {store:{version:1,active,profiles:combined},origins};
+}
+
 export const MappingCore=(()=>{
 function checkedCustomerNames(value,raw){
  if(value===undefined)return Object.create(null);

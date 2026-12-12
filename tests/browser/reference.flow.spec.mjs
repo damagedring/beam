@@ -251,6 +251,9 @@ test('UX-03 Escape cancels pending mapping without applying data and a new schem
   });
 
   await chooseWorkbook(page, 'reordered');
+  const pairing = page.getByRole('dialog', { name: 'RAW에 사용할 프로필' });
+  await pairing.getByRole('combobox', { name: '사용할 프로필' }).selectOption(profiles.active);
+  await pairing.getByRole('button', { name: '이 프로필로 연결' }).click();
   const sheets = page.getByRole('dialog', { name: '시트 연결' });
   await sheets.getByRole('button', { name: '다른 프로필 사용' }).click();
   const settings = page.getByRole('dialog', { name: '기준 데이터' });
@@ -262,11 +265,16 @@ test('UX-03 Escape cancels pending mapping without applying data and a new schem
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(originalProfiles)),
   });
-  await expect(profileImportDialog(page)).toContainText('현재 프로필 목록을 가져온 목록으로 바꿀까요?');
+  await expect(profileImportDialog(page)).toContainText('기존 프로필을 유지하고 선택한 프로필을 추가할까요?');
   await confirmProfileImport(page);
   await expect(retry).toBeFocused();
   await expect(settings.locator('#profileShelf .profile-storage-note')).toHaveText('프로필 적용 완료 · 저장된 Excel 시트 1개');
   await retry.click();
+  const retryPairing=page.getByRole('dialog',{name:'RAW에 사용할 프로필'});
+  if(await retryPairing.isVisible()){
+   await retryPairing.getByRole('combobox',{name:'사용할 프로필'}).selectOption(originalProfiles.active);
+   await retryPairing.getByRole('button',{name:'이 프로필로 연결'}).click();
+  }
   await expectImported(page);
   await page.locator('#beamQuery').fill('Juniper Supply');
   await expect(page.getByRole('button', { name: /Juniper Supply · 주문 1/ })).toBeVisible();

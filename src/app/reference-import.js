@@ -40,7 +40,7 @@ return async (selection,{origin}={})=>{
  const [profile]=profiles,[workbook]=workbooks;
  if(!profile)return importWorkbook(workbook);
  if(!workbook)return importProfile(profile);
- const destination=captureWork(),pairedProfile=await importProfile(profile,{withWorkbook:true});
+ const destination=captureWork(),pairedProfile=await importProfile(profile,{withWorkbook:true,workbookName:workbook.name});
  if(!pairedProfile)return;
  if(!currentWork(destination)){
   notice(isEnglish()?'Work changed. Select the files again.':'작업이 변경됐어요. 파일을 다시 선택해 주세요.','warning');return;
@@ -58,7 +58,7 @@ export function attachReferenceImport({
  const l=(ko,en)=>isEnglish()?en:ko;
  function showAppliedWorkbook(file,mixed){
   const state=getState(),raw=state.data.raw;
-  MappingUI.setActiveWorkbook(mixed?state.sources.raw:file.name,mixed?'mixed':MappingUI.referenceFileOrigin(file),()=>getState()===state&&state.data.raw===raw);
+  MappingUI.setActiveWorkbook(mixed?state.sources.raw:file.name,mixed?'mixed':MappingUI.referenceFileOrigin(file),()=>getState()===state&&state.data.raw===raw,mixed?null:file);
  }
  const captureWork=()=>({data:getState().data,batch:getState().currentBatch});
  const currentWork=destination=>getState().data===destination.data&&getState().currentBatch===destination.batch;
@@ -165,20 +165,22 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
  if(!await MappingUI.waitForProfileImport()){if(request===combinedWorkbookRequest)notice(l('프로필이 적용되지 않았어요. 프로필 확인 후 RAW를 다시 선택해 주세요.','The profile was not applied. Confirm it, then select the workbook again.'),'warning');return;}
  if(request!==combinedWorkbookRequest||isBusy()||!currentWork(destination))return;
  const reusable=$('rawImportMode').value!=='append';
+ if(!reusable&&!MappingUI.organizationMode()&&destination.data.raw.length&&(pairedProfile||MappingUI.activeWorkbookUsesOtherProfile())){
+  showImportNotice(l('현재 RAW와 다른 프로필로 오더를 추가할 수 없어요. 원래 프로필을 선택하거나 RAW 교체를 사용하세요.','Cannot append orders with a different profile. Choose the original profile or use Replace RAW.'),'warning');
+  return;
+ }
  if(retry&&!reusable){notice(l('오더 추가 모드에서는 파일을 다시 선택해 주세요.','In append mode, select the workbook again.'),'warning');return;}
  if(!pairedProfile)MappingUI.rememberWorkbook(file,reusable);
- let tx,workbookSource,phase='read',changeProfile=false;
+ let tx,workbookSource,phase='read',changeProfile=false,reviewConflict=false;
  const keepPhysicalCount=navigation.isPhysical();
- if(!keepPhysicalCount&&$('beamFindFold'))beamResetSelection();
  mappingBusyUI(true);
  try{
   closeSettings();
-  if(!keepPhysicalCount)beamView(true,false);
   beamRawStatus('read',l('통합 RAW 읽는 중…','Reading combined workbook…'));
   // Give the main screen a paint opportunity before decompression or indexing.
   await new Promise(resolve=>setTimeout(resolve,0));
-  tx=await MappingUI.begin(null,'file',{canChangeProfile:reusable&&!pairedProfile,autoProfile:true,pairedProfile,onReview:(kind,waiting)=>{
-   if(waiting)beamRawStatus('review',kind==='sheet'?l('시트 연결 확인 대기 중','Waiting for worksheet mapping'):l('열 연결 확인 대기 중','Waiting for column mapping'),false);
+  tx=await MappingUI.begin(null,'file',{canChangeProfile:reusable&&!pairedProfile,autoProfile:true,pairedProfile,workbookFile:file,onReview:(kind,waiting)=>{
+   if(waiting)beamRawStatus('review',kind==='profile'?l('RAW에 사용할 프로필 선택 대기 중','Waiting for the workbook profile'):kind==='sheet'?l('시트 연결 확인 대기 중','Waiting for worksheet mapping'):l('열 연결 확인 대기 중','Waiting for column mapping'),false);
    else beamRawStatus('read',l('통합 RAW 읽는 중…','Reading combined workbook…'));
   }});
   workbookSource=createWorkbookSource(file);
@@ -210,18 +212,25 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
   const detail=partial||warning;
   const connected=applied||Object.entries(cartons.results).some(([kind,result])=>result.status==='ready'&&!retained.includes(kind));
   if(connected&&!rawChanged&&!retained.length&&!getState().data.raw.length)showAppliedWorkbook(file,false);
+  if(connected&&!keepPhysicalCount){
+   if($('beamFindFold'))beamResetSelection();
+   beamView(true,false);
+  }
   beamRawStatus('done',detail||(connected?referenceConnected(isEnglish()):headersOnly()),false,detail?'warning':'info');
  }catch(error){
   tx?.abort();
   changeProfile=error.changeProfile===true;
   if(changeProfile){MappingUI.offerWorkbookRetry();beamRawStatus('done');return;}
+  reviewConflict=error.code==='RETURN-REFERENCE-CONFLICT'&&!MappingUI.organizationMode();
+  if(reviewConflict)MappingUI.reportReferenceConflict(file,tx.profileName(),reusable&&!pairedProfile);
   const cancelled=error.name==='AbortError';
   const code=cancelled?'MAP-CANCEL':phase==='apply'?'RAW-APPLY':'RAW-READ';
-  beamRawStatus(cancelled?'cancelled':'error','['+code+'] '+error.message,false);
+  const detail=reviewConflict?l(' · 작업 기록은 지우지 말고 이 RAW와 프로필 조합을 확인해 주세요.',' Keep your work records and check the RAW and profile pairing.'):'';
+  beamRawStatus(cancelled?'cancelled':'error','['+code+'] '+error.message+detail,false);
  }finally{
   workbookSource?.dispose();
   mappingBusyUI(false);beamRender();
-  if(changeProfile){$('dataProfileDetails').open=true;openUtilityDialog('dataDialog','dataLauncher','openWorkbook');return;}
+  if(changeProfile||reviewConflict){$('dataProfileDetails').open=true;openUtilityDialog('dataDialog','dataLauncher','openWorkbook');return;}
   const focused=document.activeElement;
   if(!focused||focused===document.body||focused===$('dataLauncher')||focused===$('fileMenuButton')){
    if(keepPhysicalCount&&navigation.isPhysical()&&!$('physicalScan').disabled)focusBeamInput('physicalScan');

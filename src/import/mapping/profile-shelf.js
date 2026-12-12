@@ -151,6 +151,9 @@ export function attachProfileShelf({
    }
    if(direction){const selected=rail.querySelector('[aria-current="true"]');selected?.classList.add(direction>0?'profile-doc-from-right':'profile-doc-from-left');direction=0;}
    activeInfo.replaceChildren(node('span',profile.name+' · ',{className:'beam-sr'}),node('span',files?t('저장된 시트 '+files+'개',files+' saved worksheets'):t('저장된 시트 연결 없음','No saved worksheet mappings')));
+   if(!shared&&workbook?.profileName&&workbook.profileId!==getStore().active)
+    activeInfo.append(node('span',t(' · 현재 RAW는 ', ' · Active RAW uses ')+workbook.profileName+
+     t('에 연결됨. 새 프로필을 쓰려면 RAW를 다시 연결하세요.','; reconnect the RAW to use the selected profile.')));
    named.textContent=profile.name;mappings.replaceChildren();
    const saved=savedConnections();
    for(const {source,kind,profile:mapping} of saved){

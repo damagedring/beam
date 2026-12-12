@@ -290,5 +290,9 @@ export function createReturnsRecoveryScope({
 export function protectReturnRefresh(state,next,english=false,index){
  if(!hasRecoveryRecords(state))return next;
  try{return withScopedRows(next,minimizedRows(state.data.raw,state,index?.(state.data)),state,index?.(next));}
- catch{throw Error(english?'The return order or item identity could not be verified. Existing work is unchanged.':'반품 오더 또는 상품 식별 정보를 확인할 수 없어 기존 작업을 유지했어요.');}
+ catch{
+  const error=Error(english?'The return order or item identity could not be verified. Existing work is unchanged.':'반품 오더 또는 상품 식별 정보를 확인할 수 없어 기존 작업을 유지했어요.');
+  error.code='RETURN-REFERENCE-CONFLICT';
+  throw error;
+ }
 }

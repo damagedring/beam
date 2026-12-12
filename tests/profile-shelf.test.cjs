@@ -269,3 +269,27 @@ test('profile arrows work from import button, but preserve editable controls and
  row.dispatch('pointercancel',{pointerId:1});
  row.dispatch('pointerup',{pointerId:1,clientX:100,clientY:80});assert.equal(read().active,'b');
 });
+
+test('local JSON import retains existing profiles, remembers distinct names, and deduplicates the same imported copy',async()=>{
+ const {mergeLocalProfiles}=await import('../src/import/mapping/profiles.js');
+ const current={version:1,active:'field',profiles:{field:{name:'Warehouse',file:{},paste:{},locationRules:{eligibleTypes:['RESERVE']}}}};
+ const incoming={version:1,active:'field',profiles:{field:{name:'Warehouse',file:{},paste:{},locationRules:{eligibleTypes:['HOLD']}}}};
+ const {store,origins}=mergeLocalProfiles(current,incoming);
+ assert.equal(store.active,'field_import_2');
+ assert.deepEqual([...origins],['field_import_2']);
+ assert.equal(store.profiles.field_import_2.name,'Warehouse (2)');
+ assert.equal(store.profiles.field.name,'Warehouse');
+ assert.deepEqual(store.profiles.field.locationRules.eligibleTypes,['RESERVE']);
+ assert.deepEqual(Object.keys(mergeLocalProfiles(store,incoming).store.profiles),['field','field_import_2']);
+ assert.deepEqual(Object.keys(current.profiles),['field']);
+});
+
+test('attempting to add a distinct profile to a full shelf has no side effects',async()=>{
+ const {mergeLocalProfiles}=await import('../src/import/mapping/profiles.js');
+ const profiles=Object.fromEntries(Array.from({length:50},(_,i)=>['p'+i,{name:'Warehouse '+i,file:{},paste:{}}]));
+ const current={version:1,active:'p0',profiles};
+ const incoming={version:1,active:'extra',profiles:{extra:{name:'Extra',file:{},paste:{}}}};
+ assert.equal(mergeLocalProfiles(current,incoming),null);
+ assert.equal(Object.keys(profiles).length,50);
+ assert.equal(current.active,'p0');
+});
