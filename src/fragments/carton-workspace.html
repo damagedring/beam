@@ -6,14 +6,9 @@
  </header>
  <div id="cartonFind">
  <form id="cartonSearchForm" class="carton-action-row">
- <div id="outboundSearchModes" role="group" aria-label="Outbound search mode" data-ko-label="출고 검색 방식" data-en-label="Outbound search mode" hidden>
-  <button type="button" data-outbound-kind="single" aria-pressed="true" data-ko="단일 오더" data-en="Single order">단일 오더</button>
-  <button type="button" data-outbound-kind="das" aria-pressed="false">DAS</button>
- </div>
  <div class="carton-search-control">
   <label for="cartonQuery" id="cartonLocationLabel" hidden>Location</label>
   <div class="beam-return-search-field">
-   <svg class="beam-search-join" viewBox="32 0 34 44" preserveAspectRatio="none" aria-hidden="true" focusable="false"><use href="#beam-shape-join"/></svg>
    <svg class="carton-search-icon beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-search"/></svg>
    <span class="beam-return-search-icon" aria-hidden="true"><svg class="beam-ui-icon" viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-search"/></svg></span>
    <input id="cartonQuery" type="search" autocomplete="off" autocapitalize="off" enterkeyhint="search" spellcheck="false">
@@ -28,21 +23,21 @@
  <p id="cartonSearchNote" role="status" hidden></p>
  <div id="outboundReceiptHost" hidden></div>
  </div>
+ <div id="cartonSheet" class="inspection-sheet" hidden>
+ <section id="cartonInspection" class="inspection-console inspection-results-workspace" aria-labelledby="cartonInspectionTitle cartonCurrent" hidden>
+   <section id="outboundScopePopover" class="scope-receipt-popover inspection-console inspection-results-workspace" role="dialog" aria-modal="false" aria-labelledby="outboundScopeTitle" hidden inert>
+    <button type="button" class="scope-results-close" id="outboundScopeClose" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button>
+    <div class="scope-receipt-slot"></div>
+   </section>
+   <div class="order-info-veil" aria-hidden="true"></div>
+  <div class="inspection-glass-head">
    <header class="carton-sheet-head inspection-party-head">
    <div class="inspection-party-pair"><h2 id="cartonInspectionTitle" tabindex="-1"></h2>
-   <div id="cartonScopeCapsule" class="inspection-scope-capsule">
-    <span id="cartonCurrent"></span><span class="sheet-progress-percent" aria-hidden="true"></span>
-    <span class="sheet-progress-warning" id="inventoryScopeWarning" aria-hidden="true" hidden><svg viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-warning"/></svg></span>
-    <div id="cartonProgressMarkers" class="beam-progress-markers beam-capsule-markers" role="group" aria-label="초과 스캔 지점" data-ko-label="초과 스캔 지점" data-en-label="Excess scan points" hidden></div>
-    <div id="cartonProgressNote" class="beam-progress-note beam-capsule-note" role="region" aria-label="초과 스캔 상세" data-ko-label="초과 스캔 상세" data-en-label="Excess scan details" tabindex="-1" hidden></div>
-    <button type="button" id="outboundScopeInfo" class="inspection-inline-icon scope-info-hit" aria-expanded="false" aria-haspopup="dialog" aria-controls="outboundScopePopover" aria-label="현재 박스 검수 정보" data-ko-label="현재 박스 검수 정보" data-en-label="Current carton inspection info"><svg class="scope-info-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-info"/></svg></button>
-   </div>
    <div id="inventoryExceptions" class="inspection-count-badges inspection-signals" role="group" aria-label="검수 차이" data-ko-label="검수 차이" data-en-label="Inspection discrepancies" hidden>
-    <span class="inspection-count-badge" data-kind="short"><svg class="inspection-signal-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#beam-glyph-inspection-short"/></svg><span data-ko="부족" data-en="Short">부족</span> <b id="inventoryShortCount">0</b><span class="metric-unit">EA</span></span>
-    <span class="inspection-count-badge" data-kind="excess"><svg class="inspection-signal-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#beam-glyph-inspection-excess"/></svg><span data-ko="초과" data-en="Over">초과</span> <b id="inventoryOverCount">0</b><span class="metric-unit">EA</span></span>
-    <span class="inspection-count-badge" data-kind="unknown"><svg class="inspection-signal-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#beam-glyph-inspection-unknown"/></svg><span data-ko="미확인" data-en="Unverified">미확인</span> <b id="inventoryUnknownCount">0</b><span class="metric-unit">EA</span></span>
+    <button type="button" class="metric" aria-expanded="false" data-kind="short" aria-haspopup="dialog" aria-controls="cartonDiscrepancyPopover"><svg class="inspection-signal-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#beam-glyph-inspection-short"/></svg><span data-ko="부족" data-en="Short">부족</span> <b id="inventoryShortCount">0</b><span class="metric-unit">EA</span></button>
+    <button type="button" class="metric" aria-expanded="false" data-kind="excess" aria-haspopup="dialog" aria-controls="cartonDiscrepancyPopover"><svg class="inspection-signal-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#beam-glyph-inspection-excess"/></svg><span data-ko="초과" data-en="Over">초과</span> <b id="inventoryOverCount">0</b><span class="metric-unit">EA</span></button>
+    <button type="button" class="metric" aria-expanded="false" data-kind="unknown" aria-haspopup="dialog" aria-controls="cartonDiscrepancyPopover"><svg class="inspection-signal-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#beam-glyph-inspection-unknown"/></svg><span data-ko="미확인" data-en="Unverified">미확인</span> <b id="inventoryUnknownCount">0</b><span class="metric-unit">EA</span></button>
    </div>
- <span id="cartonInspectionCount" class="inspection-count-pill" hidden></span>
 </div>
  <div id="outboundShipment" class="return-waybill-row" hidden>
   <span class="shipment-method"></span>
@@ -50,16 +45,6 @@
  </div>
  <small id="cartonVerificationPlan" hidden></small>
   </header>
- <div id="cartonSheet" class="inspection-sheet" hidden>
- <section id="cartonInspection" class="inspection-console inspection-results-workspace" aria-labelledby="cartonInspectionTitle cartonCurrent" hidden>
-   <section id="outboundScopePopover" class="scope-receipt-popover inspection-console inspection-results-workspace" role="dialog" aria-modal="false" aria-labelledby="outboundScopeTitle" hidden inert>
-    <header><h3 id="outboundScopeTitle"></h3><button type="button" id="outboundScopeClose" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button></header>
-    <p id="outboundScopePlan" hidden></p>
-    <small id="cartonScanUnitNote" hidden></small><small id="cartonInnerBoxCount" hidden></small>
-    <div class="scope-receipt-slot"></div>
-   </section>
-   <div class="order-info-veil" aria-hidden="true"></div>
-  <div class="inspection-glass-head">
   <section class="carton-coverage beam-coverage" aria-labelledby="cartonCoverageLabel">
    <div class="beam-coverage-head" aria-live="polite" aria-atomic="true"><span id="cartonCoverageLabel" class="beam-coverage-title"></span><strong id="cartonCount" class="beam-coverage-quantity"></strong></div>
    <div id="cartonProgressTrack" class="beam-progress-track">
@@ -97,14 +82,41 @@
    <button id="cartonUndo" type="button" aria-label="최근 입력 취소" data-ko-label="최근 입력 취소" data-en-label="Undo last scan"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-undo"/></svg><span data-ko="되돌리기" data-en="Undo">되돌리기</span></button>
   </form>
   <div class="carton-console inspection-workbench inspection-ledger-deck" tabindex="0" role="region" data-ko-label="입력 기록과 검수 대조" data-en-label="Recent scans and inspection comparison" aria-label="입력 기록과 검수 대조">
-  <section class="inspection-glass-ledger inspection-recent-panel"><div id="inventoryRecentScope"></div><details class="carton-history" id="cartonHistoryPanel" open><summary aria-labelledby="recentScanLabelCarton"><span id="recentScanLabelCarton" data-ko="최근 입력 5건" data-en="Last 5 scans" hidden>최근 입력 5건</span><svg class="inspection-recent-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary><div id="cartonHistory" class="tablewrap inspection-recent-ledger"></div></details><span id="cartonScanSequence" hidden></span></section>
+  <section class="inspection-glass-ledger inspection-recent-panel"><button id="cartonActivityExpand" type="button" class="inspection-inline-icon inspection-history-expand" aria-expanded="false" aria-controls="activityDialog" aria-haspopup="dialog" aria-label="입력 기록 펼치기" data-ko-label="입력 기록 펼치기" data-en-label="Open scan history" title="입력 기록 펼치기" data-ko-title="입력 기록 펼치기" data-en-title="Open scan history"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-expand"/></svg></button>   <div id="inventoryRecentScope" class="inspection-ledger-scope">
+    <div id="cartonScopeCapsule" class="inspection-scope-capsule inspection-progress-widget">
+     <span id="cartonCurrent"></span><span class="sheet-progress-percent" aria-hidden="true"></span>
+     <span class="sheet-progress-warning" id="inventoryScopeWarning" aria-hidden="true" hidden><svg viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-warning"/></svg></span>
+     <div id="cartonProgressMarkers" class="beam-progress-markers beam-capsule-markers" role="group" aria-label="초과 스캔 지점" data-ko-label="초과 스캔 지점" data-en-label="Excess scan points" hidden></div>
+     <div id="cartonProgressNote" class="beam-progress-note beam-capsule-note" role="region" aria-label="초과 스캔 상세" data-ko-label="초과 스캔 상세" data-en-label="Excess scan details" tabindex="-1" hidden></div>
+     <button type="button" id="outboundScopeInfo" class="inspection-action-results" aria-describedby="cartonCurrent cartonInspectionCount" aria-expanded="false" aria-haspopup="dialog" aria-controls="outboundScopePopover" aria-label="현재 박스 검수 정보" data-ko-label="현재 박스 검수 정보" data-en-label="Current carton inspection info"></button>
+    </div>
+   </div>
+<details class="carton-history" id="cartonHistoryPanel" open><summary class="inspection-recent-header" aria-labelledby="recentScanLabelCarton"><span id="recentScanLabelCarton" data-ko="최근 입력 5건" data-en="Last 5 scans" hidden>최근 입력 5건</span><svg class="inspection-recent-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary><div id="cartonHistory" class="tablewrap inspection-recent-ledger"></div></details><span id="cartonScanSequence" hidden></span>
+  <div id="cartonInspectorIdentity" class="inspection-identity-widget" aria-hidden="true" hidden><svg class="beam-ui-icon" viewBox="0 0 24 24" focusable="false"><use href="#beam-glyph-folder"/></svg><div><strong></strong><small></small></div></div>
+<div id="cartonPrimaryActions" class="inspection-primary-actions inspection-action-widget" role="group" aria-label="검수 동작" data-ko-label="검수 동작" data-en-label="Inspection actions">
+   <div class="inspection-action-progress"><span id="cartonInspectionCount" class="inspection-count-pill" hidden></span></div>
+   <div class="carton-sheet-tools">
+    <button id="cartonPasteScans" type="button" class="inspection-results-icon inspection-action-icon" hidden
+     aria-haspopup="dialog" aria-controls="inventoryScanPasteDialog" aria-label="엑셀 스캔 기록 붙여넣기" title="엑셀 스캔 기록 붙여넣기">
+     <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-paste"/></svg>
+    </button>
+    <button id="cartonLabelTrigger" class="inspection-results-icon inspection-action-icon" type="button" aria-haspopup="dialog" aria-controls="productLabelDialog" aria-label="미스캔 라벨" title="미스캔 라벨" data-ko-label="미스캔 라벨" data-en-label="Unscanned labels" data-ko-title="미스캔 라벨" data-en-title="Unscanned labels"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-barcode"/></svg></button>
+    <button id="cartonReport" type="button" class="inspection-results-icon inspection-action-icon" aria-label="검수 결과 공유" data-ko-label="검수 결과 공유" data-en-label="Share inspection results" title="공유" data-ko-title="공유" data-en-title="Share" aria-haspopup="dialog" aria-controls="cartonShareDialog"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-share"/></svg></button>
+    <button id="inventoryReinspect" class="inspection-action-primary" type="button" hidden>재검수 시작</button>
+    <button id="cartonFinish" class="inspection-action-primary" type="button" aria-haspopup="dialog" data-ko="검수 완료" data-en="Finish inspection">검수 완료</button>
+   </div>
+  </div>
+  </section>
   <section id="cartonResultsReceipt" class="inspection-glass-ledger inspection-results-card" aria-label="Results">
   <details class="carton-comparison inspection-results-body inspection-results-filtered" aria-labelledby="cartonComparisonTitle" open>
-  <summary id="cartonComparisonTitle"><span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small id="cartonComparisonContext">현재 박스 대조</small></span><strong id="cartonResultsUnits" class="inspection-results-units" role="status"></strong><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
+  <summary id="cartonComparisonTitle"><span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small id="outboundScopeTitle" class="scope-results-context"></small></span><strong id="cartonResultsUnits" class="inspection-results-units" role="status"></strong><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
   <div class="inspection-ledger-filter">
    <select id="cartonFilter" aria-label="검수 결과 필터" data-ko-label="검수 결과 필터" data-en-label="Filter inspection results">
     <option value="all" data-ko="전체" data-en="All">전체</option>
     <option value="mismatch" data-ko="불일치만" data-en="Differences">불일치만</option>
+    <option value="short" data-ko="부족" data-en="Short">부족</option>
+    <option value="excess" data-ko="초과" data-en="Over">초과</option>
+    <option value="unknown" data-ko="미확인" data-en="Unverified">미확인</option>
     <option value="ok" data-ko="일치만" data-en="Matches">일치만</option>
    </select>
    <svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg>
@@ -115,14 +127,9 @@
   </table></div>
   <nav id="cartonPager" class="carton-pages" aria-label="Result pages" hidden><button id="cartonPrev" type="button" data-ko="이전" data-en="Previous">이전</button><span id="cartonPage"></span><button id="cartonNext" type="button" data-ko="다음" data-en="Next">다음</button></nav>
   </details>
-  <footer class="inspection-results-actions"><div class="inspection-results-progress inventory-results-progress" role="status" aria-atomic="true"><strong id="cartonResultsCount"></strong></div><div class="carton-sheet-tools">
-    <button id="cartonPasteScans" type="button" class="inspection-results-icon" hidden
-     aria-haspopup="dialog" aria-controls="inventoryScanPasteDialog" aria-label="엑셀 스캔 기록 붙여넣기" title="엑셀 스캔 기록 붙여넣기">
-     <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-paste"/></svg>
-    </button>
-    <button id="cartonLabelTrigger" class="inspection-results-icon" type="button" aria-haspopup="dialog" aria-controls="productLabelDialog" aria-label="미스캔 라벨" title="미스캔 라벨" data-ko-label="미스캔 라벨" data-en-label="Unscanned labels" data-ko-title="미스캔 라벨" data-en-title="Unscanned labels"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-barcode"/></svg></button>
-    <button id="cartonFinish" type="button" data-ko="검수 완료" data-en="Finish inspection">검수 완료</button>
-   <button id="cartonReport" type="button" class="inspection-results-icon" aria-label="검수결과 PDF" data-ko-label="검수결과 PDF" data-en-label="Inspection PDF" title="검수결과 PDF" data-ko-title="검수결과 PDF" data-en-title="Inspection PDF"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-share"/></svg></button></div></footer>
+  <div class="scope-results-meta">
+   <p id="outboundScopePlan" hidden></p><small id="cartonScanUnitNote" hidden></small><small id="cartonInnerBoxCount" hidden></small>
+  </div>
   </section>
   </div>
  </section>
@@ -146,3 +153,41 @@
   <button id="inventoryScanPasteApply" type="button" class="primary" data-ko="스캔 추가" data-en="Add scans" disabled>스캔 추가</button>
  </div>
 </dialog>
+
+<dialog id="outboundNextDialog" class="beam-next-carton" aria-labelledby="outboundNextTitle" aria-describedby="outboundNextPrevious">
+ <div class="dialog-heading">
+  <h2 id="outboundNextTitle" data-ko="다음 박스" data-en="Next carton">다음 박스</h2>
+  <button type="button" id="outboundNextClose" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+ </div>
+ <p id="outboundNextPrevious"></p>
+ <form id="outboundNextForm">
+  <label for="outboundNextLabel" class="beam-sr" data-ko="다음 박스 라벨" data-en="Next carton label">다음 박스 라벨</label>
+  <input id="outboundNextLabel" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="outboundNextFeedback" autofocus data-ko-placeholder="다음 박스 라벨 스캔" data-en-placeholder="Scan next carton label" placeholder="다음 박스 라벨 스캔">
+  <button type="submit" id="outboundNextSubmit" data-ko="열기" data-en="Open">열기</button>
+ </form>
+ <p id="outboundNextFeedback" role="status"></p>
+ <button type="button" id="outboundNextSearch" data-ko="출고 검색으로" data-en="Back to Outbound search">출고 검색으로</button>
+</dialog>
+
+<dialog class="inspection-share-dialog" id="cartonShareDialog" data-beam-confirmation aria-labelledby="cartonShareTitle" aria-describedby="cartonShareScope">
+ <div class="dialog-heading">
+  <h2 id="cartonShareTitle" data-ko="공유" data-en="Share">공유</h2>
+  <button id="cartonShareClose" type="button" aria-label="닫기" data-ko-label="닫기" data-en-label="Close" autofocus><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+ </div>
+ <div class="beam-share-actions">
+  <button id="cartonSharePrint" type="button">
+   <span data-ko="대조 결과 PDF" data-en="Comparison PDF">대조 결과 PDF</span>
+   <small id="cartonShareScope"></small>
+  </button>
+ </div>
+</dialog>
+
+
+<section id="cartonDiscrepancyPopover" class="inspection-discrepancy-pane" role="dialog" aria-labelledby="cartonDiscrepancyTitle" hidden>
+ <div class="discrepancy-top settings-menu-heading">
+  <h2 id="cartonDiscrepancyTitle"></h2>
+  <button id="cartonDiscrepancyClose" class="settings-pane-close" type="button" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+ </div>
+ <div id="cartonDiscrepancyRows"></div>
+ <button id="cartonDiscrepancyResults" type="button" data-ko="대조 결과 보기" data-en="Open comparison results">대조 결과 보기</button>
+</section>

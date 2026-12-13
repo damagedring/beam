@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { openScopeReceipt, chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, openScopeReceipt, chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openCartons, test } from './beam-fixture.mjs';
 
 async function checkLayout(page, info, name) {
   const size = await page.evaluate(() => ({viewport: innerWidth, document: document.documentElement.scrollWidth}));
@@ -59,11 +59,11 @@ test('coarse-pointer global controls stay reachable in home, search and Returns 
   await expect(page.locator('#barcode')).toBeEnabled();
   await enterScan(page.locator('#barcode'), '0012345678901');
   await checkLayout(page, info, 'returns-inspection');
-  await openScopeReceipt(page);
-  const finish = page.locator('#confirmInspection');
+  const finish = page.locator('#returnPrimaryActions #confirmInspection');
+  await expect(finish).toBeInViewport();
   const left = (await finish.boundingBox()).x;
   const hidden = await page.evaluate(() => {
-    const buttons = [...document.querySelectorAll('#currentAsnActions button:not(#confirmInspection)')];
+    const buttons = [...document.querySelectorAll('#returnPrimaryActions button:not(#confirmInspection)')];
     return buttons.map(button => {
       const state = {id: button.id, hidden: button.hidden};
       button.hidden = true;
@@ -74,13 +74,12 @@ test('coarse-pointer global controls stay reachable in home, search and Returns 
   await page.evaluate(buttons => {
     for (const {id, hidden} of buttons) document.getElementById(id).hidden = hidden;
   }, hidden);
-  await page.locator('#orderInfoClose').tap();
   await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
   await page.locator('#fileMenuButton').tap();
   await page.locator('#workSidebarToggle').tap();
   await expect(page.locator('#workFolderDialog h2')).toHaveText('미분류 작업');
   await page.locator('#workFolderClose').tap();
-  await page.locator('#beamHomeBack').tap();
+  await goBeamHome(page, 'tap');
   await checkLayout(page, info, 'home-return-from-unfiled-work');
   await page.reload();
   await expect(page.locator('#beamRecoverDraft')).toBeVisible();
@@ -100,8 +99,8 @@ test('coarse-pointer Outbound keeps its scoped actions and scanner reachable', a
   await enterScan(scanner, '0001234567890');
   await checkLayout(page, info, 'outbound-inspection');
   const finish = page.locator('#cartonFinish');
-  await openScopeReceipt(page,'outbound');
-  const footer = page.locator('#cartonInspection .inspection-results-actions');
+  const footer = page.locator('#cartonPrimaryActions');
+  await expect(page.locator('#outboundScopePopover')).toBeHidden();
   await expect(finish).toBeInViewport();
   const baseline = (await footer.boundingBox()).y;
   await page.evaluate(() => {
@@ -112,9 +111,8 @@ test('coarse-pointer Outbound keeps its scoped actions and scanner reachable', a
   const footerBounds = await footer.boundingBox();
   expect(footerBounds.y).toBeCloseTo(baseline, 0);
   expect(isolated.x + isolated.width).toBeLessThanOrEqual(footerBounds.x + footerBounds.width);
-  await expect(page.locator('#cartonResultsCount')).toBeHidden();
+  await expect(page.locator('#cartonInspectionCount')).toHaveText('1 / 3 EA');
   await expect(page.locator('#cartonResultsUnits')).toHaveText('1 / 3 EA');
-  await page.locator('#outboundScopeClose').tap();
   await page.evaluate(() => {
     document.getElementById('cartonLabelTrigger').hidden = false;
     document.getElementById('cartonReport').hidden = false;
@@ -122,7 +120,7 @@ test('coarse-pointer Outbound keeps its scoped actions and scanner reachable', a
   await page.locator('#fileMenuButton').click();
   await page.locator('#language').click();
   await page.locator('#fileMenuButton').click();
-  await expect(finish).toHaveText('Finish inspection');
+  await expect(finish).toHaveText('Confirm physical count');
   const deck=page.locator('#cartonInspection .inspection-ledger-deck');
   await expect(deck.locator(':scope > .inspection-glass-ledger')).toHaveCount(1);
   await expect(deck.locator('#cartonHistoryPanel')).toHaveAttribute('open','');
@@ -142,7 +140,7 @@ test('coarse-pointer Outbound keeps case quantity editing and inner-box controls
   await help.getByRole('button', {name: 'Cry Later 예제 체험'}).click();
   await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
   await help.getByRole('button', {name: '닫기', exact: true}).click();
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page, 'Outbound');
   await chooseOutboundCarton(page, 'CL-OB-DEMO-TRY', 'TRY-02');
   const scanner = page.locator('#cartonScan');

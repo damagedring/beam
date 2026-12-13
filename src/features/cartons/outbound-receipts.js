@@ -10,19 +10,22 @@ import { productBarcodeSvg } from '../../components/print/barcode.js';
 function locationFolders(groups, cartons) {
   return [...groups].map(group => {
     const cartonCount = group.boxes.size - Number(group.boxes.has(''));
-    const scopes = cartons?.get(group);
+    const matches = cartons?.get(group);
+    const scopes = matches?.length === 1 && matches[0] !== null ? matches : [null];
     let cartonLabels, slips;
     function labels() { return cartonLabels ??= [...group.boxes.keys()].filter(Boolean); }
     return {
       cartonLabels: labels,
-      key: JSON.stringify(['location', group.id]), label: group.id, cartonCount, cartonScope: !!scopes?.[0],
+      key: JSON.stringify(['location', group.id]), label: group.id, cartonCount, cartonScope: !!scopes[0],
+      tearOff: scopes[0] === null && cartonCount > 1,
+      stubKeys: () => matches?.[0] ? matches : labels(),
       orders: {
-        length: scopes?.length ?? cartonCount + 1,
+        length: scopes.length,
         at(index) {
           if (index < 0 || index >= this.length) return;
           slips ??= new Map();
           if (slips.has(index)) return slips.get(index);
-          const scope = scopes ? scopes[index] : index ? labels()[index - 1] : null;
+          const scope = scopes[index];
           const totals = scope === null ? group.totals : group.boxes.get(scope);
           let qty = scope === null ? group.qty : 0;
           if (scope !== null) for (const row of totals.values()) qty += row.expected;
@@ -49,10 +52,10 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  const close=button('×',()=>closeReceipt());close.setAttribute('aria-label',l('닫기','Close'));
  const head=make('div','outbound-dialog-heading');head.append(heading,close);dialog.append(head,scroll,footer);
  host.classList.add('outbound-receipt-picker');host.append(stage,controls,dialog);
- let dialogLauncher=null,skipDialogFocus=false,dialogCartons=null,inventoryPull=null,shortcutFolder=null;
+ let dialogLauncher=null,skipDialogFocus=false,dialogCartons=null,stageCartons=null,inventoryPull=null,shortcutFolder=null;
  function glyph(name){return '<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-'+name+'"/></svg>';}
 
- let inventory=false,dasView=false,folders=[],folderIndex=0,phase='folder',directInventory=false,resultKey=null,gesture=null,suppressClick=0,wheelAt=-Infinity,wheelDistance=0,wheelCard=-1;
+ let inventory=false,folders=[],folderIndex=0,phase='folder',directInventory=false,resultKey=null,gesture=null,suppressClick=0,wheelAt=-Infinity,wheelDistance=0,wheelCard=-1;
  const folderNodes=new Map();
  const positions=new Map(),allFolders=new WeakMap(),receiptItems=new WeakMap();
  const at=(f)=>positions.get(f.key)||0;
@@ -60,6 +63,14 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  const goFocus=()=>stage.querySelector('[data-center=true]')?.focus({preventScroll:true});
  const labelFor=f=>f.label||f.orders.at(0).external||f.orders.at(0).id;
  const receiptName=o=>inventory?[o.id,o.scope??l('Location 전체','Whole location')].join(' · '):o.external||o.id;
+ function locationStubs(f,receipt,onPick){
+  const view=createOutboundCartons({l,isComplete,location:true,onChoose:(group,key)=>{
+   if(current()===f&&!host.closest('[hidden],[inert]'))onPick(group,key);
+  }});
+  view.root.classList.add('inventory-tear-receipt');
+  view.update(f.orders.at(0).group,receipt,f.stubKeys());
+  return view;
+ }
  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
  function move(el,keyframes){
   if(!reduced())el?.animate?.(keyframes,{duration:450,easing:'cubic-bezier(.28,.08,.22,1)'});
@@ -207,6 +218,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  }
  function render(step=0,axis=''){
   if(inventoryPull){const {animation}=inventoryPull;inventoryPull=null;animation.cancel();}
+  stageCartons=null;
   const f=current(),lastFocus=[...controls.querySelectorAll('button')].indexOf(document.activeElement);
   if(!f||phase!=='folder'||stage.dataset.folders!=='true'){stage.replaceChildren();folderNodes.clear();}
   stage.dataset.folders=String(phase==='folder');controls.replaceChildren();host.dataset.phase=phase;host.dataset.workflow=inventory?'inventory':'outbound';host.hidden=!f;
@@ -250,7 +262,10 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
    else b.append(ticket(entry,slot?3:8).card);
    const aria=inFolder?[labelFor(entry),folderSummary(entry),...(!slot?[receiptName(entry.orders.at(at(entry))),(at(entry)+1)+' / '+entry.orders.length]:[])].join(' · '):inventory?[entry.id,entry.scope??l('Location 전체','Whole location')].join(' · '):[entry.external||entry.id,entry.id,l(`박스 ${entry.boxes.size}개`,`${entry.boxes.size} cartons`)].join(' · ');
    b.setAttribute('aria-label',aria);b.setAttribute('aria-current',String(!slot));b.tabIndex=slot?-1:0;
-   if(!existing)stage.append(b);
+   if(!existing){
+    if(inventory&&!inFolder&&f.tearOff){stageCartons=locationStubs(f,b,onChoose);stage.append(stageCartons.root);}
+    else stage.append(b);
+   }
   }
   for(const [entry,node] of folderNodes)if(!nextFolders.has(entry)){node.remove();folderNodes.delete(entry);}
   if(!cartonShortcuts.hidden)stage.append(cartonShortcuts);
@@ -281,7 +296,10 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   dialogCartons=null;
   const hasStubs=!inventory&&Array.from(order.boxes.keys()).some(Boolean);
   if(paper.remaining)paper.card.append(button(l('상품 더 보기','Show more items'),e=>{if(!paper.more()){e.currentTarget.remove();scroll.focus({preventScroll:true});}},'outbound-ticket-more'));
-  if(hasStubs){
+  if(inventory&&f.tearOff){
+   dialogCartons=locationStubs(f,paper.card,(group,key)=>{if(dialog.open){closeReceipt(false);onChoose(group,key);}});
+   scroll.replaceChildren(dialogCartons.root);
+  }else if(hasStubs){
    const view=createOutboundCartons({l,isComplete,onDispatch,onChoose:(chosen,key)=>{
     if(!dialog.open||current()?.orders.at(at(current()))!==chosen)return;
     closeReceipt(false);onChoose(chosen,key);
@@ -353,7 +371,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  });
  stage.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch'&&mobileFolderSwipe()&&(phase==='folder'||stage.dataset.folderSwipe==='true'))return;
-  if(e.target.closest('.inventory-carton-shortcuts'))return;
+  if(e.target.closest('.inventory-carton-shortcuts,.outbound-cartons-list,.outbound-cartons-more'))return;
   if(e.isPrimary&&e.button===0){gesture={id:e.pointerId,x:e.clientX,y:e.clientY};suppressClick=0;}
  });
  stage.addEventListener('pointercancel',e=>{if(gesture?.id===e.pointerId)gesture=null;});
@@ -363,12 +381,12 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   if(Math.abs(dx)<34||Math.abs(dx)<Math.abs(dy)*1.3)return;
   suppressClick=performance.now()+350;(phase==='folder'?stepFolder:stepOrder)(dx<0?1:-1);
  });
- return {refreshCompletionMarks:()=>dialogCartons?.refreshCompletionMarks(),
+ return {refreshCompletionMarks:()=>{dialogCartons?.refreshCompletionMarks();stageCartons?.refreshCompletionMarks();},
   update(index,key,result,{reset=false,mode='outbound',das=false}={}){
    if(!index){if(dialog.open)closeReceipt(false);folders=[];resultKey=null;phase='folder';render();return;}
    if(!reset&&resultKey?.index===index&&resultKey?.key===key&&resultKey?.mode===mode&&resultKey?.das===das){if(resultKey.lang!==l('ko','en')){resultKey.lang=l('ko','en');render();if(dialog.open)renderDialog();}return;}
    if(dialog.open)closeReceipt(false);
-   inventory=mode==='inventory';dasView=das;resultKey={index,key,mode,das,lang:l('ko','en')};phase='folder';folderIndex=0;positions.clear();
+   inventory=mode==='inventory';resultKey={index,key,mode,das,lang:l('ko','en')};phase='folder';folderIndex=0;positions.clear();
    const makeFolders=inventory?locationFolders:das?dasFolders:outboundFolders;
    if(key)folders=makeFolders(result.groups,inventory?result.cartons:result.carton);
    else{
@@ -380,7 +398,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
    if(directInventory)phase='order';
    render();
   },
-  resume:goFocus,
+  resume(box){if(box&&stageCartons?.focus({box}))return;goFocus();},
   focus:goFocus,back,openCartons
  };
 }

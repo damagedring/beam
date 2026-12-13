@@ -1,3 +1,4 @@
+import { correctionHeadKind, correctionScope, originalSummaryKey, validCorrectionHead, isCorrectionSlot } from './carton-completion-lineage.js';
 import { createIndexedRecoveryStore } from './indexed-recovery.js';
 import { completionDatabase } from './completion-deliveries.js';
 import { completionRetentionMs, decodeInspectionCompletion, isCompletionSummary, validCaseQuantity } from './inspection-completion-record.js';
@@ -57,7 +58,7 @@ function validRule(rule) {
     rule.slice(1).every(value => value === null || validCaseQuantity(value));
 }
 
-function readSnapshot(value){
+export function readInspectionSnapshot(value){
   if(![1,2].includes(value?.version)||typeof value.external!=='string'||value.external.length>200||
     !Array.isArray(value.items)||!value.items.length||value.items.length>maxRows)return null;
   let budget=1_500_000;
@@ -106,7 +107,7 @@ export function createInspectionHistory(workspaceId,{
       if(raw.revision!==entry.revision)return {status:'changed'};
       const decoded=decodeInspectionCompletion(raw,scope[2]);
       if(decoded.status!=='ready')return {status:'unsupported'};
-      const snapshot=readSnapshot(raw.archive);
+      const snapshot=readInspectionSnapshot(raw.archive);
       const snapshotStatus=snapshot
         ? snapshot.version===1&&snapshot.items.some(row=>row[0].length===200||row[1].length===200||row[2].length===1000)
           ? 'legacy-limits' : 'ready'
@@ -142,7 +143,7 @@ export function createInspectionHistory(workspaceId,{
     }).catch(()=>({status:'unavailable'}));
   }
   return {
-    list(){
+    list({effectiveOnly=false}={}){
       const prefix=JSON.stringify(['inspection-summary',workspaceId]).slice(0,-1)+',';
       return store.transact('readonly',(records,finish)=>{
         const request=records.getAll(range(prefix,prefix+'\uffff'));
@@ -154,7 +155,23 @@ export function createInspectionHistory(workspaceId,{
             if(!scope||scope[5]!==summary.groupId||scope[6]!==summary.box)continue;
             entries.push({key:summary.key,kind:scope[2],group:scope[5],box:scope[6],external:text(summary.external,200),completedAt:summary.completedAt,revision:summary.revision,progress:summary.progress});
           }
-          finish(entries.sort((a,b)=>Date.parse(b.completedAt)-Date.parse(a.completedAt)));
+          const sorted=entries.sort((a,b)=>Date.parse(b.completedAt)-Date.parse(a.completedAt));
+          if(!effectiveOnly){finish(sorted);return;}
+          const headPrefix=JSON.stringify([correctionHeadKind,workspaceId]).slice(0,-1)+',';
+          const pointers=records.getAll(range(headPrefix,headPrefix+'\uffff'));
+          pointers.onsuccess=()=>{
+            const replaced=new Set(), active=new Map();
+            for(const row of pointers.result){
+              const scope=correctionScope(row);
+              if(!scope||scope.workspaceId!==workspaceId)continue;
+              replaced.add(originalSummaryKey(scope));
+              if(validCorrectionHead(row,scope)&&current(row))active.set(row.effectiveSummary,row.revision);
+            }
+            finish(sorted.filter(entry=>{
+              const scope=scopeOf(entry.key,workspaceId);
+              return isCorrectionSlot(scope[4])?active.get(entry.key)===entry.revision:!replaced.has(entry.key);
+            }));
+          };
         };
       });
     },

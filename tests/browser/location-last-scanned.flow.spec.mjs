@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { clickReceiptAction, chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
 import { annexMapping, chooseReferenceFile, combinedWorkbook, expectImported, mapConfirm, mapWorkbook, referenceSettings } from './reference-fixture.mjs';
 
 const location = 'A-27-REPLENISHMENT-ANNEX';
@@ -68,7 +68,7 @@ test('UX-49 Location keeps long Last Scanned identifiers clear of the brand and 
     }
   }
   await page.locator('#cartonUndo').tap();
-  await expect(page.locator('#cartonResultsCount')).toContainText('0 / 3');
+  await expect(page.locator('#cartonInspectionCount')).toContainText('0 / 3');
 });
 });
 
@@ -94,9 +94,9 @@ for (const scope of ['', 'BOX-DEMO-0001000003']) {
     await page.locator('#theme').click();
     await expectCanvasBehindCards(page);
     await page.screenshot({ path: info.outputPath('inspection-desktop-dark.png') });
-    await expect(page.locator('#cartonResultsCount')).toContainText('1 / 3');
+    await expect(page.locator('#cartonInspectionCount')).toContainText('1 / 3');
     await page.locator('#cartonUndo').click();
-    await expect(page.locator('#cartonResultsCount')).toContainText('0 / 3');
+    await expect(page.locator('#cartonInspectionCount')).toContainText('0 / 3');
     await expect(card.getByText('아직 스캔한 상품이 없어요.',{exact:true})).toBeVisible();
   });
 }
@@ -129,7 +129,7 @@ test('Location badges and SKU pack counter stay correct when products are scanne
   await expect(catalog.getByRole('combobox',{name:'박스당 수량 (선택)',exact:true})).toHaveValue('3');
   await mapConfirm(catalog).click();
   await expectImported(page);
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Inventory');
   await chooseInventoryScope(page, 'MIXED-A');
   const pack = page.locator('#inventoryPackReadout');

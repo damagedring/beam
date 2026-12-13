@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { openScopeReceipt, closeScopeReceipt, chooseOutboundCarton, enterScan, openCartons, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
+import { goBeamHome, openScopeReceipt, closeScopeReceipt, chooseOutboundCarton, enterScan, openCartons, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
 import { zip } from '../fixtures/scan-workload.mjs';
 
 const barcode = '0012345678901';
@@ -83,14 +83,13 @@ test('normal reference import resolves a missing piece barcode for Returns and O
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*3/);
   await page.locator('#missingDetails').click();
   await printRemaining(page, '[data-return-label]');
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page, 'Outbound');
   await chooseOutboundCarton(page, 'OUT-DEMO', 'DEMO-A');
   await enterScan(page.locator('#cartonScan'), barcode);
   await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 3');
-  await openScopeReceipt(page,'outbound');
+  await expect(page.locator('#outboundScopePopover')).toBeHidden();
   await printRemaining(page, '#cartonLabelTrigger');
-  await closeScopeReceipt(page,'outbound');
   await page.locator('#cartonBack').click();
   await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="DEMO-B"]').click();
@@ -126,7 +125,7 @@ test('order demand labels incomplete picking across cartons, not carton inspecti
   await expect(reference.locator('[data-reference-kind=profile] strong')).toHaveText('Catalog fixture');
   await upload(picking(0));
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Outbound');
   await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
   const orderDetails=page.locator('#cartonOrderDetails');
@@ -151,7 +150,7 @@ test('order demand labels incomplete picking across cartons, not carton inspecti
   await page.locator('#dataLauncher').click();
   await upload(picking(60));
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Outbound');
   await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
   await expect(orderDetails).not.toContainText('피킹 미완료 자료');
@@ -166,7 +165,7 @@ test('order demand labels incomplete picking across cartons, not carton inspecti
   await page.locator('#dataLauncher').click();
   await upload(picking(20,true));
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Outbound');
   await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
   await expect(orderDetails).toContainText('피킹 미완료 자료');
@@ -196,7 +195,7 @@ test('a saved carton stays off the search screen and resumes with refreshed pick
   await expect(ref.locator('[data-reference-kind=profile] strong')).toHaveText('Catalog fixture');
   await upload(ref,source(3));
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Outbound');
   await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
   const count=page.locator('#cartonCount');
@@ -214,11 +213,11 @@ test('a saved carton stays off the search screen and resumes with refreshed pick
     const {createIndexedRecoveryStore}=await import(new URL('platform/indexed-recovery.js',document.baseURI));
     return createIndexedRecoveryStore(undefined,'beam-outbound-drafts').hasDraft();
   })).toBe(true);
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   ref=await openReference();
   await upload(ref,source(5));
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Outbound');
   await chooseOutboundCarton(page,'OUT-DEMO','DEMO-A');
   await expect(count).toContainText('정상 1 / 전체 예정 5');

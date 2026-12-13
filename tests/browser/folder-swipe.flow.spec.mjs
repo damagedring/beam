@@ -1,5 +1,5 @@
 import { expect, devices } from '@playwright/test';
-import { enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
 
 async function touchReel(page, card, dx, dy, cancel = false) {
   await card.scrollIntoViewIfNeeded();
@@ -165,7 +165,7 @@ test.describe('UX-24 phone folder reel', () => {
 
   test('Outbound opens the detachable flyer only when a store is selected', async ({ beam: page }) => {
     await loadDemo(page);
-    await page.locator('#beamHomeBack').click();
+    await goBeamHome(page);
     await openCartons(page, 'Outbound');
     const host=page.locator('#outboundReceiptHost');
     const card=host.locator('.outbound-reel-card[data-center=true]');

@@ -96,6 +96,24 @@ for (const mode of ['returns', 'cartons']) {
       checkpoints.push(await memory(cdp));
     }
     await cdp.detach();
+    // Keep the existing 400-node growth guard outside the intentionally visible
+    // Returns rows added by this layout. Count actual attached nodes, never detached
+    // work or the original five-row allowance; also guard the populated plateau.
+    const recentExpansion = carts ? {rows:0,nodes:0} : await page.evaluate(() => {
+      const rows=[...document.querySelectorAll('#scanActivity tr[data-sequence-row]')];
+      const extras=rows.slice(0,-5);
+      let nodes=0;
+      for(const row of extras){
+        const lane=document.querySelector('#returnScanSequence button[aria-controls="'+row.id+'"]')?.parentElement;
+        for(const root of [row,lane]){
+          if(!root)continue;
+          const cursor=document.createTreeWalker(root,NodeFilter.SHOW_ALL);
+          nodes++;
+          while(cursor.nextNode())nodes++;
+        }
+      }
+      return {rows:rows.length,nodes};
+    });
     const longTasks = await page.evaluate(() => window.finishPerfTasks());
     const navigationMs = +(await navigateReceipt(page, carts)).toFixed(2);
     const windows = ['first', 'middle', 'late'].map((name, index) => {
@@ -105,7 +123,7 @@ for (const mode of ['returns', 'cartons']) {
     const budget = budgets[mode];
     const retainedMiB = +(checkpoints.at(-1).heapMiB - checkpoints[0].heapMiB).toFixed(2);
     const summary = { mode, scans: samples.length, coldSubmitMs: samples[0].submitMs, windows, checkpoints,
-      retainedMiB, navigationMs, longTaskCount: longTasks.length };
+      retainedMiB, navigationMs, recentExpansion, longTaskCount: longTasks.length };
     console.log(JSON.stringify(summary));
     await info.attach('scan-timings.json', { body: JSON.stringify({ ...summary, samples, longTasks }), contentType: 'application/json' });
     expect(samples).toHaveLength(600);
@@ -114,7 +132,12 @@ for (const mode of ['returns', 'cartons']) {
       expect(frame.p95, `${mode} ${name} frame p95`).toBeLessThan(budget.frameP95);
     }
     expect(retainedMiB).toBeLessThan(10);
-    expect(checkpoints.at(-1).nodes - checkpoints[0].nodes).toBeLessThan(400);
+    if(!carts){
+      expect(recentExpansion.rows).toBe(18);
+      const steadyNodes=checkpoints.slice(1).map(reading=>reading.nodes);
+      expect(Math.max(...steadyNodes)-Math.min(...steadyNodes)).toBeLessThan(100);
+    }
+    expect(checkpoints.at(-1).nodes - checkpoints[0].nodes - recentExpansion.nodes).toBeLessThan(400);
     expect(checkpoints.at(-1).listeners - checkpoints[0].listeners).toBeLessThan(25);
     expect(navigationMs).toBeLessThan(budget.navigationMs);
   });

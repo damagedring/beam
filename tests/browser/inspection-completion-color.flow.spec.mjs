@@ -19,7 +19,7 @@ for (const {width, dark} of [{width:1440,dark:false},{width:390,dark:true}]) {
     await expect(paper).not.toHaveAttribute('data-inspection-complete','');
     await expect(paper).toHaveAttribute('data-match-ready','');
     await expect(scan).toBeEnabled();
-    await expect(paper.locator('button.inspection-sheet-tab')).toHaveAttribute('aria-description',/수량 일치 · 완료 대기/);
+    await expect(paper.locator('#returnActiveAsn')).toHaveAttribute('aria-description',/수량 일치 · 완료 대기/);
     await expect(paper.locator('[data-outcome=matched]')).toHaveCount(0);
     const pending=await surface(paper);
     await paper.screenshot({path:info.outputPath('awaiting-finish.png')});
@@ -44,16 +44,24 @@ for (const {width, dark} of [{width:1440,dark:false},{width:390,dark:true}]) {
     await expect(paper).not.toHaveAttribute('data-inspection-complete','');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    await expect(page.locator('.inspection-completion-feedback')).toHaveCount(0);
     await expect(page.locator('#confirmInspection')).toBeFocused();
     await clickReceiptAction(page,'#confirmInspection');
     await page.locator('#confirmDifferenceAccept').click();
+    const feedback=page.locator('.inspection-completion-feedback:popover-open');
+    await expect(feedback).toContainText('3 / 3 EA');
+    await expect(feedback).toHaveCSS('background-color','rgb(203, 252, 161)');
+    await expect.poll(()=>feedback.evaluate(el=>getComputedStyle(el,'::backdrop').backdropFilter),
+      {intervals:[16,32,50],timeout:500}).toBe('blur(8px)');
+    await page.screenshot({path:info.outputPath('completion-focus.png')});
+    await expect(feedback).toHaveCount(0);
     await expect(page.locator('#confirmInspection')).toBeHidden();
     await expect(paper.locator('[data-outcome=matched]')).toBeVisible();
     await expect(paper.locator('[data-outcome=matched]')).toHaveCSS('background-color','rgb(203, 252, 161)');
     await expect(paper.locator('.sheet-progress-percent')).toHaveText('100%');
     await expect(paper).toHaveAttribute('data-inspection-complete','');
     await expect(scan).toBeDisabled();
-    await expect(paper.locator('button.inspection-sheet-tab')).toHaveAttribute('aria-description',/검수 완료 · 읽기 전용/);
+    await expect(paper.locator('#returnActiveAsn')).toHaveAttribute('aria-description',/검수 완료 · 읽기 전용/);
     await expect(paper).not.toHaveAttribute('data-match-ready','');
     expect(await surface(paper)).not.toBe(pending);
     expect(await surface(paper)).toMatch(/linear-gradient.*100%/);
@@ -67,6 +75,9 @@ test('Returns physical count with a shortage uses locked paper without a green m
   const paper=page.locator('.return-scope-progress'),before=await surface(paper,false);
   await clickReceiptAction(page,'#confirmInspection');
   await page.locator('#confirmDifferenceAccept').click();
+  const feedback=page.locator('.inspection-completion-feedback:popover-open');
+  await expect(feedback).toContainText('차이 있음');
+  await expect(feedback).toHaveCSS('background-color','rgb(247, 252, 161)');
   await expect(page.locator('#confirmInspection')).toBeHidden();
   await expect(paper.locator('[data-outcome=difference]')).toBeVisible();
   await expect(paper).toHaveAttribute('data-inspection-complete','');
@@ -96,11 +107,14 @@ for (const kind of ['Outbound','Inventory']) {
     for(let i=0;i<3;i++)await enterScan(scan,'0001234567890');
     await expect(paper.locator('.sheet-progress-percent')).toHaveText('100%');
     await expect(paper).not.toHaveAttribute('data-inspection-complete','');
-    const before=await surface(paper,false);
+    const feedback=page.locator('.inspection-completion-feedback:popover-open');
+    await expect(feedback).toHaveCount(0);
     await clickReceiptAction(page,'#cartonFinish');
+    await expect(feedback).toContainText('BOX-1');
+    await expect(feedback).toHaveCSS('background-color','rgb(203, 252, 161)');
     await expect(scan).toBeDisabled();
     await expect(paper).toHaveAttribute('data-inspection-complete','');
-    expect(await surface(paper,false)).not.toBe(before);
+    await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
     await paper.screenshot({path:info.outputPath('saved-scope.png')});
   });
 }

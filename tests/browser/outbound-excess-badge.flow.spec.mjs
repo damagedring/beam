@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseOutboundCarton, enterScan, openCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, chooseOutboundCarton, enterScan, openCartons, test } from './beam-fixture.mjs';
 
 test('UX-52/53 Outbound highlights excess and retains its scoped notice', async ({ beam: page }) => {
   await page.setViewportSize({ width: 1152, height: 860 });
@@ -9,7 +9,7 @@ test('UX-52/53 Outbound highlights excess and retains its scoped notice', async 
   await help.getByRole('button', { name: 'Cry Later 예제 체험' }).click();
   await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
   await help.getByRole('button', { name: '닫기', exact: true }).click();
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page, 'Outbound');
   await chooseOutboundCarton(page, 'CL-OB-DEMO-TRY', 'TRY-02');
 

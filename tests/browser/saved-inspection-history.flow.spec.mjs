@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
 
 import { zip } from '../fixtures/scan-workload.mjs';
 
@@ -34,17 +34,22 @@ for(const {kind,scope,count} of [
    await chooseOutboundCarton(page,'OUT-NEW','BOX-NEW');
    await expect(page.locator('#cartonRows')).toContainText('New catalog name');
    await page.locator('#cartonBack').click();
-   await page.locator('#beamHomeBack').click();
+   await goBeamHome(page);
   }
   if(kind==='Inventory'&&count===5)await page.setViewportSize({width:390,height:844});
   await page.locator('#beamWorkFolder').press('Enter');
   const screen=page.locator('#workFolderDialog');
   await screen.getByRole('button',{name:/출고 · 재고 완료 기록/}).click();
   const search=screen.getByRole('textbox',{name:'오더 · 박스 · 위치 검색'});
+  const row=screen.locator('.work-folder-row').filter({hasText:scope.split(' · ')[1]});
   await search.fill('no record');
-  await expect(screen.getByRole('button',{name:new RegExp(scope)})).toHaveCount(0);
+  await expect(row).toHaveCount(0);
   await search.fill(kind==='Outbound'?'OUT-1':'LOC-1');
-  await screen.getByRole('button',{name:new RegExp(scope)}).click();
+  await expect(row).toContainText(kind==='Outbound'?'출고검수':'재고검수');
+  await expect(row).toContainText('실물 수량 '+count+' EA');
+  await expect(row).toContainText(/\d{4}/);
+  await expect(row).toContainText('수량 일치');
+  await row.click();
   await expect(screen.getByRole('heading',{name:scope,exact:true})).toBeVisible();
   await expect(screen.getByText('읽기 전용 기록')).toBeVisible();
   await expect(screen.getByText('예정 '+count+' · 실물 '+count,{exact:true})).toBeVisible();
@@ -57,3 +62,21 @@ for(const {kind,scope,count} of [
   await expect(search).toHaveValue(kind==='Outbound'?'OUT-1':'LOC-1');
  });
 }
+
+test('saved Inventory history row displays exact shortage without calling it a match',async({beam:page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await loadCartons(page,'Inventory');
+ await chooseInventoryScope(page,'LOC-1','BOX-1');
+ await enterScan(page.locator('#cartonScan'),'0001234567890');
+ await clickReceiptAction(page,'#cartonFinish');
+ await expect(page.locator('#cartonFeedback')).toContainText(/실물 확인|검수를 완료/);
+ await page.reload();
+ await page.locator('#beamWorkFolder').press('Enter');
+ const screen=page.locator('#workFolderDialog');
+ await screen.getByRole('button',{name:/출고 · 재고 완료 기록/}).click();
+ const row=screen.locator('.work-folder-row').filter({hasText:'LOC-1'});
+ await expect(row).toContainText('실물 수량 1 EA');
+ await expect(row).toContainText('부족 2 EA');
+ await expect(row).not.toContainText('수량 일치');
+ expect(await row.evaluate(node=>node.scrollWidth)).toBeLessThanOrEqual(await row.evaluate(node=>node.clientWidth));
+});

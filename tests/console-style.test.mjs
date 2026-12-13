@@ -72,14 +72,17 @@ test('folder captions wrap long store names without trimming them',()=>{
 });
 
 
-test('party identity is above the sheet and order actions and ledgers stay inside',async()=>{
+test('one party identity leads the shared sheet, its actions and ledgers',async()=>{
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const sheet=html.slice(html.indexOf('<section id="inspectionOrderSurface"'),html.indexOf('<div id="orderSummarySource"'));
  for(const id of ['orderWorkspace','currentAsnActions','scanActivitySection','results']){
   assert.match(sheet,new RegExp('id="'+id+'"'));
  }
- assert.doesNotMatch(sheet,/id="(?:beamWorkName|overviewTracking|receiptToggle)"/);
- assert.match(html,/class="beam-inspect-identity inspection-party-head"[\s\S]+?id="beamWorkName"[\s\S]+?id="overviewTracking"[\s\S]+?id="inspectionOrderSurface"/);
+ for(const id of ['beamWorkName','overviewTracking','receiptToggle']){
+  assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+  assert.ok(sheet.indexOf('id="'+id+'"')>=0&&sheet.indexOf('id="'+id+'"')<sheet.indexOf('id="scanActivitySection"'));
+ }
+ assert.match(sheet,/class="beam-inspect-identity inspection-party-head"[\s\S]+?id="beamWorkName"[\s\S]+?id="overviewTracking"[\s\S]+?id="scanActivitySection"/);
  assert.match(sheet,/<\/main>\s*<\/div>\s*<\/section>\s*<\/div>/);
  const rail=await readFile(new URL('../src/styles/inspection-rail.css',import.meta.url),'utf8');
  assert.match(html,/<section id="inspectionOrderSurface"[^>]*inspection-sheet/);
@@ -90,13 +93,13 @@ test('switching inspection orders never regenerates a second action header',()=>
  const orders=new Map([['i-1',[{seller:'Test store'}]],['i-2',[{seller:'Test store'}]]]);
  const nodes=new Map(),scope={append(el){this.coverage=el;}},selected={querySelector:()=>scope};
  const $=id=>{
-  if(!nodes.has(id))nodes.set(id,{dataset:{},classList:{toggle(){}},setAttribute(k,v){this[k]=v},removeAttribute(){},append(){},focus(){this.focused=true},querySelector(selector){return selector==='.return-active-sheet'&&this.innerHTML.includes('return-active-sheet')?selected:null;}});
+  if(!nodes.has(id))nodes.set(id,{dataset:{},addEventListener(){},classList:{toggle(){}},setAttribute(k,v){this[k]=v},removeAttribute(){},append(){},focus(){this.focused=true},querySelector(selector){if(id==='returnInspectorIdentity')return {};return selector==='.return-active-sheet'&&this.innerHTML.includes('return-active-sheet')?selected:null;}});
   return nodes.get(id);
  };
  const stableTools=$('returnSheetTools');
  const state={data:{},orderTabs:['i-1','i-2'],currentBatch:'b',scans:[{batch:'b',receipt:'i-1'}],pending:[],receipt:'i-1'};
  let api;
- api=attachReturnsAllocation({$,document:{},getState:()=>state,getLanguage:()=> 'en',setLastBarcode(){},
+ api=attachReturnsAllocation({$,document:{addEventListener(){}},getState:()=>state,getLanguage:()=> 'en',setLastBarcode(){},
   beamL:(_ko,en)=>en,Engine:{getIndex:()=>({rawByReceipt:orders,receiptStoreKey:new Map([['i-1','s'],['i-2','s']])})},
   workReceiptGate:()=>id=>orders.has(id),workAllowsReceipt:id=>orders.has(id),isB2C:()=>false,
   uiIndex:()=>({orderSearch:new Map()}),receiptDisplay:id=>'Ext-'+id,completionMark:()=>'',esc:String,
@@ -104,10 +107,10 @@ test('switching inspection orders never regenerates a second action header',()=>
  const originalScan=state.scans[0];
  for(const [id,other] of [['i-1','i-2'],['i-2','i-1'],['i-1','i-2']]){
   assert.equal(api.switchOrderTab(id),true);
-  assert.match($('orderTabs').innerHTML,new RegExp('id="activeOrderInfo"[^>]*data-order-info="'+id+'"'));
-  assert.equal(($('orderTabs').innerHTML.match(/data-order-info=/g)||[]).length,1);
+  assert.equal($('activeOrderInfo').dataset.resultsReceipt,id);
+  assert.doesNotMatch($('orderTabs').innerHTML,/data-results-receipt=|id="activeOrderInfo"/);
   assert.equal($('returnSheetTools').hidden,false);
-  assert.equal(($('orderTabs').innerHTML.match(/<button/g)||[]).length,2);
+  assert.equal(($('orderTabs').innerHTML.match(/<button/g)||[]).length,1);
   assert.match($('orderTabs').innerHTML,new RegExp('data-order-tab="'+id+'"[^>]*aria-current="true"'));
   assert.match($('orderTabs').innerHTML,new RegExp('data-order-tab="'+other+'"'));
   assert.doesNotMatch($('orderTabs').innerHTML,/data-order-open|data-order-barcode|type="text"/);
@@ -135,17 +138,18 @@ test('folder and paper positions use the same eased transition after keyboard in
 
 test('overall progress cannot trade extra units of one SKU for missing units of another',async()=>{
  const app=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
- const source=app.slice(app.indexOf('function drawAsnProgress()'),app.indexOf('const $=id=>',app.indexOf('function drawAsnProgress()')));
- const map=new Map(),$=id=>{if(!map.has(id))map.set(id,{dataset:{},setAttribute(k,v){this[k]=v;},getAttribute(k){return this[k];},querySelector(){return null;}});return map.get(id);};
+ const source=app.slice(app.indexOf('function drawAsnProgress(rows)'),app.indexOf('const $=id=>',app.indexOf('function drawAsnProgress(rows)')));
+ const map=new Map(),$=id=>{if(!map.has(id))map.set(id,{dataset:{},style:{setProperty(k,v){this[k]=v;}},setAttribute(k,v){this[k]=v;},getAttribute(k){return this[k];},querySelector(){return null;}});return map.get(id);};
  const data={expected:6,actual:8,covered:5,percent:116,excess:2,phase:'excess',batch:8,unassigned:0,complete:false};
- runInNewContext(source+'\ndrawAsnProgress()',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,paintInspectionCapsule,paintInspectionCount,isInspectionConfirmed:()=>false,savedReturnConfirmation:()=>null});
+ runInNewContext(source+'\ndrawAsnProgress([])',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},otherAsnMix:()=>({units:0}),coverageReadout,paintInspectionCapsule,paintInspectionCount,isInspectionConfirmed:()=>false,savedReturnConfirmation:()=>null});
  assert.ok($('asnProgressBar')['aria-valuetext'].startsWith('정상 5 + 초과 2 + 확인 필요 1 / 전체 예정 6 EA'));
  assert.equal($('asnCoverage').textContent,'116%');
  assert.equal($('returnInspectionCount').textContent,'5 / 6 EA');
+ assert.ok(parseFloat($('returnPrimaryActions').style['--action-widget-coverage'])<100);
  assert.equal($('asnCoverageDetails').textContent,'1개 남음 · 2개 초과');
  assert.ok($('asnProgressBar').value<100);
  Object.assign(data,{expected:4,actual:3,covered:2,percent:50,excess:1});
- runInNewContext(source+'\ndrawAsnProgress()',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},coverageReadout,paintInspectionCapsule,paintInspectionCount,isInspectionConfirmed:()=>false,savedReturnConfirmation:()=>null});
+ runInNewContext(source+'\ndrawAsnProgress([])',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},otherAsnMix:()=>({units:0}),coverageReadout,paintInspectionCapsule,paintInspectionCount,isInspectionConfirmed:()=>false,savedReturnConfirmation:()=>null});
  assert.ok($('asnProgressBar')['aria-valuetext'].startsWith('정상 2 + 초과 1 / 전체 예정 4 EA'));
  assert.equal($('asnProgressBar').value,50);
 });
@@ -153,7 +157,7 @@ test('overall progress cannot trade extra units of one SKU for missing units of 
 test('the selected Returns sheet owns one progress meter and its labeled summary',async()=>{
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const rail=html.slice(html.indexOf('id="returnSheetRail"'),html.indexOf('class="activity-heading-text"'));
- assert.match(html,/id="returnLedgerActions"[^>]*>\s*<div id="returnSheetTools"[\s\S]*?id="asnCoverage"/);
+ assert.match(html,/id="returnPrimaryActions"[^>]*>[\s\S]*?<div id="returnSheetTools"[\s\S]*?id="asnCoverage"/);
  assert.match(rail,/<section id="orderCoverage"[^>]*aria-labelledby="orderCoverageTitle"[\s\S]*?<progress id="asnProgressBar"[\s\S]*?id="asnCoverageDetails"/);
  assert.equal(html.match(/id="asnProgressBar"/g).length,1);
 });
@@ -175,10 +179,11 @@ test('Return sheet rail keeps order tools while the ASN list sits above the rece
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const rail=html.slice(html.indexOf('id="returnSheetRail"'),html.indexOf('class="activity-heading-text"'));
  assert.match(rail,/id="orderTabs"/);
- assert.match(html,/id="returnLedgerActions"[^>]*>\s*<div id="returnSheetTools"[\s\S]+?id="receiptBarcode"/);
+ assert.match(html,/id="returnPrimaryActions"[^>]*>[\s\S]*?<div id="returnSheetTools"[\s\S]+?id="receiptBarcode"/);
  assert.doesNotMatch(rail,/id="(?:receipt|receiptToggle)"/);
  assert.match(html,/<div class="beam-inspect-party inspection-party-pair">\s*<h1 id="beamWorkName"[\s\S]+?id="receiptToggle"[^>]*aria-controls="receiptList"[^>]*>[\s\S]+?href="#beam-glyph-info"\/>[\s\S]+?<input id="receipt"[\s\S]+?id="receiptList"/);
  assert.match(html,/id="scanActivitySection"[^>]*>\s*<div class="scan-activity-head[^"]*">\s*<div id="returnSheetRail"/);
+ assert.match(html,/id="scanActivityViewport"[^>]*>[\s\S]*?id="returnLedgerFooter"[^>]*>[\s\S]*?id="returnInspectionCount"[\s\S]*?id="activeOrderInfo"[\s\S]*?id="receiptBarcode"[\s\S]*?id="asnShare"[\s\S]*?id="confirmInspection"/);
  for(const id of ['receiptToggle','receiptBarcode'])assert.equal(html.split('id="'+id+'"').length,2);
 });
 

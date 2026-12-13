@@ -123,7 +123,7 @@
  #scanActivitySection .compact-activity .compact-col-2{width:12%}
  #scanActivitySection .compact-activity .compact-col-3{width:23%}
  #scanActivitySection .compact-activity .compact-col-4{width:13%;text-align:left}
- #scanActivitySection .compact-activity tbody tr>td{background:transparent!important;vertical-align:top;border-bottom:var(--tui-row-divider,1px solid var(--tui-rule))!important;padding:8px 9px!important;box-shadow:none!important}
+ #scanActivitySection .compact-activity tbody tr>td{background:transparent!important;vertical-align:top;border-bottom:var(--tui-row-divider,1px solid var(--tui-rule))!important;padding:var(--return-ledger-cell-padding,8px 9px)!important;box-shadow:none!important}
  #scanActivitySection .compact-activity tbody tr:hover>td{background:var(--tui-selected)!important}
  #scanActivitySection .activity-code-pair{font-size:12px}
  #scanActivitySection .activity-code-pair span{display:block;overflow-wrap:anywhere;line-height:1.5}
@@ -317,5 +317,25 @@
 @media screen and (forced-colors:none){
  html[data-theme] #sheetWorkspace #scanActivitySection .compact-activity td.sheet-status[data-cell-state=complete]{
   background:var(--complete-bg)!important;color:var(--complete-ink)!important;
+ }
+}
+
+/* Keep the desktop Returns history inside the ledger and above the scan dock. */
+@media screen and (min-width:1061px){
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivitySection #scanActivityViewport{
+  --return-recent-available:calc(100dvh - 236px);
+  max-block-size:var(--return-recent-available);
+  min-block-size:0;
+  overflow-anchor:none;
+ }
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivitySection #scanActivity{
+  --return-ledger-block-padding:1px;
+  --ledger-cell-padding:var(--return-ledger-block-padding) var(--inspection-u);
+  --return-ledger-cell-padding:var(--ledger-cell-padding);
+ }
+ html[data-theme] #beamTerminal #scanActivity tr[data-sequence-row]{min-block-size:38px}
+ html[data-theme] #beamTerminal #scanActivity tr[data-sequence-row] .inspection-product-identity{gap:1px}
+ @media(pointer:fine){
+  html[data-theme] #beamTerminal #returnScanSequence .inspection-scan-ordinal{min-block-size:36px}
  }
 }

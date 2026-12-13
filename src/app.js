@@ -1,4 +1,5 @@
-import { paintInspectionCount } from './components/inspection-console/status-summary.js';
+import { attachInspectionSignalPlacement, clearInspectionUndo, paintInspectionCount } from './components/inspection-console/status-summary.js';
+import { showInspectionCompletion } from './components/inspection-console/completion-feedback.js';
 import { bindProductCodeCopy } from './components/product-identity/copy.js';
 import { isInnerBoxCommand } from './domain/scanner-input.js';
 import { attachMobileCamera } from './platform/camera-scan.js';
@@ -18,7 +19,9 @@ import { attachSettingsMenu } from './app/chrome.js';
 import { attachReturnsAllocation } from './features/returns/allocation.js';
 import { activityCellState as classifyActivity } from './features/returns/activity-view.js';
 import { attachReturnsActivityPanel } from './features/returns/activity-panel.js';
-import {bindReturnCompletionDialog,paintReturnCompletion} from './features/returns/completion-view.js';
+import {bindReturnCompletionDialog,paintReturnCompletion,paintReturnReasonCodes} from './features/returns/completion-view.js';
+import { attachReturnReinspection } from './features/returns/reinspection-controller.js';
+import { localReturnsRecoveryKey } from './features/returns/recovery.js';
 import {attachDiscrepancyReview} from './features/returns/discrepancy-review.js';
 import { attachReturnsDiscrepancy } from './features/returns/discrepancy-view.js';
 import { parseDelimited, identifierValue, quantityValue, excelDateValue, orderDateText } from './import/cell-values.js';
@@ -34,6 +37,7 @@ import { createReturnTracking } from './features/returns/tracking.js';
 import { attachReturnsSearch } from './features/returns/search.js';
 import { createReturnsView } from './features/returns/view-navigation.js';
 import { attachHome } from './app/home.js';
+import { attachCommandBar } from './app/command-bar.js';
 import { createMappingUI } from './import/mapping/ui.js';
 import { createInspectionHistoryView } from './features/cartons/history-view.js';
 import { createLocalInspectionExport } from './app/local-inspection-export.js';
@@ -166,32 +170,38 @@ function syncStoreDisplay(){
  input.value=state.store||resolvedStoreName();
 }
 function matchesStore(r){const selected=state.storeSelection;if(selected&&state.store===selected.name)return (r.seller||r.company||'')===selected.name&&(r.company||'')===selected.company&&(r.address||'')===selected.address;return Engine.storeMatches(r,state.store);}
-function drawAsnProgress(){
- const p=Engine.asnProgress(state.data,state.receipt,state.scans,state.pending||[],state.currentBatch||''),english=language==='en';
- paintInspectionCount($('returnInspectionCount'),state.receipt&&p.expected?p.covered:null,p.expected,english);
+function drawAsnProgress(rows,scans,correcting){
+ const p=Engine.asnProgress(state.data,state.receipt,scans,state.pending||[],state.currentBatch||''),english=language==='en';
+ const pendingExcess=!correcting&&state.receipt&&p.expected?otherAsnMix(state.receipt,rows).pendingUnits:0;
+ const excess=p.excess+pendingExcess;
+ paintInspectionCount($('returnInspectionCount'),state.receipt&&p.expected?p.covered:null,p.expected,english,{excess,widget:$('returnPrimaryActions')});
+ paintInspectionCount($('returnResultsUnits'),p.covered,p.expected,english,{excess,results:true});
+ paintReturnReasonCodes($,state.receipt?rawRows(state.receipt):null);
  $('asnProgress').dataset.phase=p.phase;
  $('orderCoverage').dataset.phase=p.phase;
- setUI('asnProgressStatus',p.phase==='waiting'?(state.receipt?'ASN 기준 데이터 없음':'ASN 선택 필요'):isInspectionConfirmed()?'✓ ASN 검수 완료':p.complete?'ASN 수량 일치 · 완료 대기':p.phase==='excess'?'! ASN 수량 초과':p.phase==='warning'?'! ASN 확인 필요':'… ASN 검수 진행',false,false);
+ setUI('asnProgressStatus',p.phase==='waiting'?(state.receipt?'ASN 기준 데이터 없음':'ASN 선택 필요'):!correcting&&isInspectionConfirmed()?'✓ ASN 검수 완료':p.complete?'ASN 수량 일치 · 완료 대기':p.phase==='excess'?'! ASN 수량 초과':p.phase==='warning'?'! ASN 확인 필요':'… ASN 검수 진행',false,false);
  $('asnProgressCount').textContent=state.receipt?tr('실물')+' '+p.actual.toLocaleString()+' / '+tr('예정')+' '+p.expected.toLocaleString()+' EA':'— / —';
  setUI('asnProgressScope',(state.receipt?'ASN '+state.receipt+' · ':'')+'현재 ASN 전체 · 실물 / Expected quantity',false,true);
  const coverage=$('asnCoverage'),bar=$('asnProgressBar'),details=$('asnCoverageDetails');
  const readout=coverageReadout({...p,remaining:Math.max(0,p.expected-p.covered)},english,{
-  unverified:Math.max(0,p.actual-p.covered-p.excess),locked:isInspectionConfirmed(),
+  unverified:Math.max(0,p.actual-p.covered-p.excess),locked:!correcting&&isInspectionConfirmed(),
  });
  coverage.textContent=readout.percent;
  details.textContent=p.percent===null?(english?'Waiting for order data':'오더 기준 대기'):readout.details;
  bar.value=readout.fill;
- const saved=savedReturnConfirmation(state,state.receipt);
- const decision=!saved&&p.complete?completionState():null;
+ const saved=!correcting&&savedReturnConfirmation(state,state.receipt);
+ const decision=!correcting&&!saved&&p.complete?completionState():null;
  const matchReady=decision?.mode==='matched'&&!decision.blocked;
  const capsule=$('orderTabs').querySelector('[aria-current=true]');
  paintInspectionCapsule(capsule,readout,p.phase,{grouped:true,completed:!!saved,matchReady});
+ $('returnPrimaryActions').style.setProperty('--action-widget-coverage',readout.fill+'%');
  if(capsule)capsule.setAttribute('aria-description',returnCapsuleDescription(readout,english,{saved,matchReady,covered:p.complete}));
  bar.setAttribute('aria-valuetext',[readout.quantity,coverage.textContent,details.textContent].filter(Boolean).join(' · '));
  $('asnBatchCount').textContent=tr('현재 묶음')+' '+p.batch.toLocaleString()+' · '+tr('미배정 입력')+' '+p.unassigned.toLocaleString();
 }
 
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+attachInspectionSignalPlacement(document,window);
 const returnProgressMarkers=attachProgressMarkers(document,() => language==='en',() => beamIcon('warning'),{track:'returnProgressTrack',markers:'returnProgressMarkers',note:'returnProgressNote',capsule:true});
 // Keep phone keyboards tied to deliberate input taps, not navigation.
 function beamPhoneUI(){return globalThis.matchMedia?.('(max-width: 760px) and (any-pointer: coarse)').matches===true;}
@@ -215,12 +225,7 @@ function audit(action,events=[],receipt='',note=''){
   action,receipt,events:Object.freeze(snapshot),note}));
 }
 const noticeStrips=createNoticeStrips(document,$('beamNoticeStrip'));
-bindProductCodeCopy(document, (button, kind, copied) => {
- const isSku = kind === 'sku';
- const ko = copied ? (isSku ? 'SKU를 복사했어요.' : '상품 바코드를 복사했어요.') : '복사하지 못했어요. 클립보드 권한을 확인해 주세요.';
- const en = copied ? (isSku ? 'SKU copied.' : 'Product barcode copied.') : 'Could not copy. Check your clipboard permission.';
- noticeStrips.show(language === 'en' ? en : ko, { origin:button, announce:true, key:'product-code-copy', tone:copied?'info':'warning' });
-});
+bindProductCodeCopy(document, () => language === 'en');
 const actionable=/확인|필요|선택|오류|없|불가|경고|다시|verify|warning|cannot|not found|select|required|unavailable|try again/i;
 for(const [id,options] of Object.entries({
  feedback:{transient:true,scope:'inspection',tone:node=>/ · (?:초과|Excess)(?:[ ·]|$)/i.test(node.textContent)?'overage':inspectionNoticeTone(node),accept:text=>!text.includes('개 등록')||/ASN 변경/.test(text)},
@@ -253,9 +258,9 @@ function notice(msg,severity='info',reason=''){
   noticeStrips.show(message.textContent,{tone:severity,scope:!activeDialog&&document.body.dataset.beamView==='inspection'?'inspection':'ui',announce:activeDialog?activeDialog.id!=='dataDialog':!!message.closest('[hidden],[inert]')});
  }
 }
-const {allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey, currentOrderComparison,
+const {collection:returnBox, allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey, currentOrderComparison,
  drawAsnNavigation, drawOrderWorkspace, drawReturnMixHint, drawWorkUnverified, eventInCurrentMode, returnMixCovers,
- excessAllocationSource, openAllocation, routeUniqueOrder, selectedWorkStoreKey,
+ excessAllocationSource, openAllocation, otherAsnMix, routeUniqueOrder, selectedWorkStoreKey,
  stageOutsideScans, storeUnregistered, switchOrderTab, wmsUnverifiedEntries}=attachReturnsAllocation({
  $, document, Engine, audit, beamL:(ko,en)=>beamL(ko,en), candidateReceipts, changed,
  completionMark:id=>completionMark(id), draw, entryOutcome, esc, excessEntrySet, focusBeamInput,
@@ -266,10 +271,14 @@ const {allocationEvent, allocationOptions, allocationReviewEntries, asnStoreKey,
  getReadCache:()=>renderReadCache, startNewWork:(...args)=>startNewWork(...args),
  getState:()=>state, setState:value=>{state=value;}, storeReceiptCandidates,
  tr, uiIndex, workAllowsReceipt:id=>workAllowsReceipt(id), workReceiptGate:()=>workReceiptGate(),
- returnReadOnly:id=>returnReadOnly(id),
+ returnReadOnly:id=>returnReadOnly(id),collectionDecision:()=>currentReturnDecision(),
+ collectionFlash:active=>flashScanFormat($('returnBoxScan'),active),
 });
-const closeDiscrepancyPreview=attachReturnsDiscrepancy({element:$,window,comparison:()=>reconcileView(state.data,state.receipt,state.scans),
- unverified:wmsUnverifiedEntries,isEnglish:()=>language==='en',tr,esc,uiData});
+const {close:closeDiscrepancyPreview,refresh:refreshDiscrepancyPreview}=attachReturnsDiscrepancy({
+ element:$,comparison:()=>reconcileView(state.data,state.receipt,visibleInspectionScans()),
+ unverified:rows=>correctionEvents()?rows.filter(row=>row.unregistered).map(row=>({...row,qty:row.actual})):wmsUnverifiedEntries(),
+ isEnglish:()=>language==='en',tr,esc,uiData,
+});
 const {closeReceiptList, closeStoreList, receiptDisplay, receiptIdentityLabel, renderReceiptList, resetReceiptIndex}=attachReturnsSelection({
  $, document, window, Engine, assignReceipt, audit, changed, customerLookupKey, draw, esc, focusBeamInput,
  isB2C, getLanguage:()=>language, setLastBarcode:value=>{lastBarcode=value;}, looksLikeTracking,
@@ -300,7 +309,11 @@ const {inspectionReportState, referenceFingerprintState, awaitReferenceFingerpri
  getState:()=>state, setState:value=>{state=value;}, getLanguage:()=>language, getReadCache:()=>renderReadCache,
  selectedWorkStoreKey, readScanIndex, rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport,
  MappingUI, ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
- confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, delivery:completionDelivery.returns(Engine),
+ confirmationFingerprintGuard, audit, changed, draw, focusBeamInput,
+ completionFeedback:record=>showInspectionCompletion($('returnPrimaryActions'),{
+  scope:receiptDisplay(record.receipt),quantity:$('returnInspectionCount').textContent,label:completionLabel(record),
+  matched:record.outcome==='matched',
+ }),delivery:completionDelivery.returns(Engine),
 });
 
 const inspectionView=createInspectionView({
@@ -310,25 +323,28 @@ const inspectionView=createInspectionView({
  receiptDisplay, closeReceiptList, syncStoreDisplay, drawWorkTabs, setMarkup, tr, setUI,
  receiptIdentityLabel, receiptBarcodeValue, drawOverviewTracking:rows=>drawOverviewTracking(rows), rawRows,
  drawWorkUnverified, currentOrderComparison, sortProductRows, esc, productIdentityMarkup, uiData,
- pickingLocationLine:row=>pickingLocationLine(row),
+ pickingLocationLine:row=>pickingLocationLine(row), correctionEvents,
 });
 const {drawWorkspaceContext,drawInspectionTotals,drawComparison}=inspectionView;
-const {latestSheetEvent,scanActivityRows,sheetEvents,syncSheetView,undoSheetEvent,legacyScanOutcomes}=createActivityProjection({
+const {latestSheetEvent,scanActivityRows,projectActivityRows,sheetEvents,syncSheetView,undoSheetEvent,legacyScanOutcomes}=createActivityProjection({
  $, Engine, allocationOptions, candidateReceipts, entryOutcome, eventInCurrentMode, excessAllocationSource,
  focusBeamInput, getHistoryPage:()=>activity.page(), setHistoryPage:value=>activity.setPage(value), inspectEntry,
  resetComparisonPage:()=>inspectionView.resetPage(), getLanguage:()=>language, setLastBarcode:value=>{lastBarcode=value;},
  lastKey, latestScanEvent, matchesReference, matchesStore, mergeProductBrands, receiptDisplay, recentScanEvents,
  reconcileView, getReadCache:()=>renderReadCache, undoScan:event=>returnsScan.undo(event), scanHistoryPage,
  selectedWorkStoreKey, storeUnregistered, setUI, getState:()=>state, tr, getViewedSheetKey:()=>viewedSheetKey,
- setViewedSheetKey:value=>{viewedSheetKey=value;},
+ setViewedSheetKey:value=>{viewedSheetKey=value;},correctionEvents,
 });
 const activity=attachReturnsActivityPanel({element:$,getState:()=>state,getLanguage:()=>language,tr,esc,beamIcon,units:Engine.units,
- scanActivityRows,sheetEvents,latestSheetEvent,undoSheetEvent,receiptDisplay,
- comparison:()=>reconcileView(state.data,state.receipt,state.scans),openUtilityDialog,onSequencePreview:drawLastScanned,
+ scanActivityRows,projectActivityRows,sheetEvents,latestSheetEvent,undoSheetEvent,receiptDisplay,
+ lastKey,legacyScanOutcomes,storeUnregistered,
+ comparison:()=>reconcileView(state.data,state.receipt,visibleInspectionScans()),openUtilityDialog,onSequencePreview:drawLastScanned,
 });
 var browserRecovery;
 let workbenchReady=false;
-let workMutation=0;
+let workMutation=0,returnReinspection;
+function correctionEvents(){return returnReinspection?.events()??null;}
+function visibleInspectionScans(){return correctionEvents()??state.scans;}
 function currentReturnDecision(){
  const original=state,{receipt,currentBatch,data}=state,revision=workMutation,organization=isOrganizationInspection();
  return ()=>state===original&&state.receipt===receipt&&state.currentBatch===currentBatch&&state.data===data&&
@@ -381,11 +397,16 @@ function draw(scanOnly=false){
  try{
   invalidateConfirmations();
   if(!scanOnly){drawWorkspaceContext();if(workbenchReady)recoverDelivery();}
-  const rows=reconcileView(state.data,state.receipt,state.scans);
-  drawInspectionTotals(rows);
+  returnReinspection?.sync();
+  const draft=correctionEvents(),scans=draft??state.scans;
+  const rows=reconcileView(state.data,state.receipt,scans);
+  drawInspectionTotals(rows);refreshDiscrepancyPreview(rows);
   if(!scanOnly)drawOrderWorkspace();
-  drawComparison(rows);syncSheetView();drawLast(rows);activity.drawRecent(rows);drawSkuQuest(rows);drawLastScanned(rows);
-  drawAsnProgress();returnProgressMarkers.update(state.receipt,inspectionOverages(state.data,state.receipt,state.scans));updateConfirmButton();drawReturnMixHint(rows);drawAsnNavigation();
+  const projected=drawComparison(rows);syncSheetView();drawLast(rows);activity.drawRecent(rows,projected);drawSkuQuest(rows);drawLastScanned(rows);
+  drawAsnProgress(rows,scans,!!draft);
+  returnProgressMarkers.update(state.receipt,inspectionOverages(state.data,state.receipt,scans));
+  updateConfirmButton();if(!draft)drawReturnMixHint(rows);else $('returnMixNotice').hidden=true;
+  drawAsnNavigation();
   if(!scanOnly){drawSuggestions();drawTargetLock();updateDataRows();PhoneOrderUI.sync();}
  }finally{renderReadCache=null;}
  if(workbenchReady){
@@ -444,6 +465,7 @@ function canRegisterScan(){
  }
  return true;
 }
+$('barcode').addEventListener('input',()=>clearInspectionUndo($('beamTerminal')));
 const returnsScan = createReturnsScanCommands({
  current:()=>state,
  identity:{id:makeId,now:()=>new Date().toISOString()},
@@ -471,10 +493,25 @@ const returnsScan = createReturnsScanCommands({
   },
  },
 });
-$('scanform').onsubmit=e=>{e.preventDefault();if(confirmationOpen(document))return;const barcode=$('barcode').value.trim();if(!barcode)return;if(isInnerBoxCommand(barcode)||returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'})){$('barcode').value='';focusBeamInput('barcode');}};
-$('undo').onclick=()=>undoSheetEvent();
-$('reset').onclick=async()=>{if(returnReadOnly())return;const current=currentReturnDecision();if(await uiConfirm(`ASN ${state.receipt}의 스캔 기록만 초기화할까요? 저장된 작업파일은 바뀌지 않습니다.`)&&current()&&!returnReadOnly()){if(!returnsScan.reset())return;closeOrderInfo();setUI('feedback','이 ASN의 스캔 기록을 초기화했습니다.',false,true);focusBeamInput('barcode');}};
-const refreshResults=()=>drawComparison(reconcileView(state.data,state.receipt,state.scans));$('filter').onchange=refreshResults;$('results').ontoggle=refreshResults;
+function registerReturnInput(barcode){
+ if(returnBox.active()||confirmationOpen(document)||dataImportBusy)return false;
+ return correctionEvents()?returnReinspection.scan(barcode):returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'});
+}
+$('scanform').onsubmit=async e=>{
+ e.preventDefault();if(returnBox.active()||confirmationOpen(document))return;
+ const field=$('barcode'),value=field.value,barcode=value.trim();if(!barcode)return;
+ if(correctionEvents()){
+  if(returnReinspection.isBusy())return;
+  const still=currentReturnDecision();
+  field.value='';const saved=await registerReturnInput(barcode);
+  if(!saved&&still()&&correctionEvents()&&!field.value)field.value=value;
+  return;
+ }
+ if(isInnerBoxCommand(barcode)||registerReturnInput(barcode)){field.value='';focusBeamInput('barcode');}
+};
+$('undo').onclick=()=>{if(!returnBox.active()){if(correctionEvents())void returnReinspection.undo();else undoSheetEvent();}};
+$('reset').onclick=async()=>{if(returnBox.active()||returnReadOnly())return;const current=currentReturnDecision();if(await uiConfirm(`ASN ${state.receipt}의 스캔 기록만 초기화할까요? 저장된 작업파일은 바뀌지 않습니다.`)&&current()&&!returnReadOnly()){if(!returnsScan.reset())return;closeOrderInfo();setUI('feedback','이 ASN의 스캔 기록을 초기화했습니다.',false,true);focusBeamInput('barcode');}};
+const refreshResults=()=>drawComparison(reconcileView(state.data,state.receipt,visibleInspectionScans()));$('filter').onchange=refreshResults;$('results').ontoggle=refreshResults;
 function download(name,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 const date=()=>new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
 function checkedWorkJSONSize(value,limit){return checkWorkJSONSize(value,limit,language==='en');}
@@ -537,18 +574,19 @@ const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingL
  getIndex:Engine.getIndex,masterInfo:Engine.masterInfo,isEnglish:()=>language==='en',tr,esc,
 });
 const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,askToConfirm,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',openLabels:printing.openLabels,
- openReport:printing.openReport,openDispatch:printing.openDispatch,delivery:completionDelivery.cartons,
+ openReport:printing.openReport,openDispatch:printing.openDispatch,delivery:completionDelivery.cartons,openScanHistory:activity.openExternalHistory,
+ canReinspectLocal:()=>!isOrganizationInspection()&&completionDelivery.personal(),
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,organizationCartonProfile:MappingUI.organizationCartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
  showHome:()=>beamShowHome(),notice:showImportNotice,
- renderActivity:entries=>activity.markup(entries,true),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,unlockAudio:scanAudio.unlock,
+ renderActivity:(entries,recentSize)=>activity.markup(entries,true,recentSize),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,unlockAudio:scanAudio.unlock,
  locationFor:outboundLocation,drawCartonPickingLocation,getProductCatalog:()=>state.data.sku, syncLocation:syncAvailabilitySetting,progressIcon:()=>beamIcon('warning')});
 inspectionInput.bindCartons(cartonWorkspace.input);
 const navigation = createNavigation(document, cartonWorkspace);
 attachMobileCamera({
  field:$('barcode'),l:beamL,unlockAudio:scanAudio.unlock,focusFrame:()=>true,
  scope:()=>navigation.isInspection()&&!dataImportBusy&&$('fileMenuPanel').hidden&&state.receipt
-  ?JSON.stringify([viewedSheetKey,state.currentBatch,state.receipt]):null,
- submit:barcode=>!confirmationOpen(document)&&returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'}),
+  ?JSON.stringify([viewedSheetKey,state.currentBatch,state.receipt,!!correctionEvents()]):null,
+ submit:registerReturnInput,
 });
 
 exampleWorkbook=attachExampleWorkbook({
@@ -568,11 +606,40 @@ const peeks=createReturnsPeeks({
 function closeOrderInfo(restore){peeks.closeOrderInfo(restore);}
 function endQuestPeek(){peeks.endQuestPeek();}
 function drawSkuQuest(rows){peeks.drawSkuQuest(rows);}
-const {refresh:paintDiscrepancyReview}=attachDiscrepancyReview({
- $,document,beamL,getState:()=>state,isOrganizationInspection,openUtilityDialog,switchWorkTab,assignReceipt,
- focusBeamInput,audit,changed,draw,
+const returnsRecoveryStore=createIndexedRecoveryStore();
+returnReinspection=attachReturnReinspection({
+ $,document,l:beamL,store:returnsRecoveryStore,workspace:defaultInspectionWorkspace,
+ recoveryKey:localReturnsRecoveryKey,getState:()=>state,
+ getReference:()=>referenceFingerprintState().status==='ready'?referenceFingerprintState().root:null,readyReference:awaitReferenceFingerprint,
+ authorized:()=>!isOrganizationInspection()&&!driveExport?.authority()&&!oneDriveExport?.authority(),
+ capture:currentReturnDecision,unchanged:still=>still(),flush:()=>browserRecovery.flush(),
+ restore:entry=>browserRecovery.restoreCorrection(entry),
+ adopt:(entry,previous)=>browserRecovery.adoptCorrection(entry,previous),
+ label:receiptDisplay,eventCode:Engine.eventCode,makeId,validate:envelope=>WorkDelta.validateEnvelope(envelope),
+ saved:()=>inspectionCompletion(),savedEvidence:()=>savedReturnConfirmation(state,state.receipt),
+ render:()=>draw(true),syncLocation:syncAvailabilitySetting,closeResults:()=>closeOrderInfo(),scanSaved:scanAudio.play,
+ focusScan:()=>{if(navigation.isInspection())focusBeamInput('barcode','returnRecheckClose');},
+ completed:record=>showInspectionCompletion($('returnPrimaryActions'),{
+  scope:receiptDisplay(record.receipt),quantity:$('returnInspectionCount').textContent,label:completionLabel(record),
+  matched:record.outcome==='matched',
+ }),
+ scan(scope,barcode,events){
+  const event={id:makeId(),barcode,kind:'code',qty:1,inputSource:'unified',at:new Date().toISOString(),
+   sequence:1+[state.scans,events].reduce((max,list)=>list.reduce((n,item)=>Math.max(n,item.sequence||0),max),0),
+   batch:scope.batch,receipt:scope.receipt};
+  return {...event,scanOutcome:entryOutcome(state.data,scope.receipt,events,event)};
+ },
+ outcome(scope,events){
+  const rows=reconcileView(state.data,scope.receipt,events);
+  if(!rows.some(row=>row.expected>0)||rows.some(row=>row.unresolved||row.status==='정보 충돌'))return null;
+  return rows.some(row=>row.unregistered||row.actual!==row.expected)?'difference':'matched';
+ },
 });
-window.addEventListener('beforeunload',e=>{if(dirty || !physicalReturns.readiness().mayReload){e.preventDefault();e.returnValue='';}});draw();
+const {refresh:paintDiscrepancyReview}=attachDiscrepancyReview({
+ $,document,beamL,getState:()=>state,isOrganizationInspection,openUtilityDialog,
+ loadReinspection:returnReinspection.open,audit,changed,draw,
+});
+window.addEventListener('beforeunload',e=>{if(dirty || returnReinspection.isBusy() || !physicalReturns.readiness().mayReload){e.preventDefault();e.returnValue='';}});draw();
 
 let theme='light';try{const pref=localStorage.getItem('returns-app-theme');theme=pref==='dark'||pref==='light'?pref:(window.matchMedia?.('(prefers-color-scheme: dark)').matches?'dark':'light');}catch{}
 function applyTheme(value){theme=value;document.documentElement?.setAttribute('data-theme',theme);$('theme').ariaPressed=String(theme==='dark');$('theme').setAttribute?.('aria-label',tr(theme==='dark'?'라이트 모드로 전환':'다크 모드로 전환'));$('theme').setAttribute?.('title',tr(theme==='dark'?'라이트 모드로 전환':'다크 모드로 전환'));try{localStorage.setItem('returns-app-theme',theme);}catch{}}
@@ -621,7 +688,7 @@ function closeUtilityDialog(dialog){
  dialog.close();
 }
 function openUtilityDialog(id,launcher,focusId){const d=$(id);d.returnFocus=launcher;if(typeof d.showModal==='function')d.showModal();else{notice('이 브라우저는 대화상자를 지원하지 않습니다. 최신 Chrome 또는 Edge에서 열어 주세요.','error');return;}if(id==='dataDialog')MappingUI.refresh();$(focusId).focus();}
-for(const [id,launcher,close,focusId]of [['dataDialog','dataLauncher','dataClose','openWorkbook'],['helpDialog','helpLauncher','helpClose','helpClose'],['activityDialog',null,'activityClose','activityClose'],['reportDialog',null,'reportClose','confirmationText'],['confirmDifferenceDialog',null,'confirmDifferenceClose','confirmDifferenceClose'],['allocationDialog',null,'allocationClose','allocationClose'],['mixAsnDialog',null,'mixAsnClose','mixAsnClose'],['discrepancyReviewDialog',null,'discrepancyReviewClose','discrepancyReviewClose'],['returnRecheckDialog',null,'returnRecheckClose','returnRecheckClose'],['newWorkDialog',null,'newWorkClose','newWorkClose'],['clearCompletionsDialog','clearCompletionsLauncher','clearCompletionsCancel','clearCompletionsCancel']]){const d=$(id);if(launcher)$(launcher).onclick=()=>openUtilityDialog(id,launcher,focusId);$(close).onclick=()=>closeUtilityDialog(d);d.onclose=()=>{
+for(const [id,launcher,close,focusId]of [['dataDialog','dataLauncher','dataClose','openWorkbook'],['helpDialog','helpLauncher','helpClose','helpClose'],['activityDialog',null,'activityClose','activityClose'],['reportDialog',null,'reportClose','confirmationText'],['confirmDifferenceDialog',null,'confirmDifferenceClose','confirmDifferenceClose'],['allocationDialog',null,'allocationClose','allocationClose'],['mixAsnDialog',null,'mixAsnClose','mixAsnClose'],['discrepancyReviewDialog',null,'discrepancyReviewClose','discrepancyReviewClose'],['newWorkDialog',null,'newWorkClose','newWorkClose'],['clearCompletionsDialog','clearCompletionsLauncher','clearCompletionsCancel','clearCompletionsCancel']]){const d=$(id);if(launcher)$(launcher).onclick=()=>openUtilityDialog(id,launcher,focusId);$(close).onclick=()=>closeUtilityDialog(d);d.onclose=()=>{
  if(id==='dataDialog'&&skipWorkbookDataDialogFocusRestore){skipWorkbookDataDialogFocusRestore=false;return;}
  if(id==='dataDialog'&&dataImportBusy)return;
  const target=$(d.returnFocus||launcher);
@@ -637,7 +704,18 @@ function updateConfirmButton(){paintReturnCompletion({
  $,state,completionState,savedReturnConfirmation,inspectionCompletion,returnReadOnly,receiptIds,latestSheetEvent,
  isOrganizationInspection,beamL,completionMark,inspectionReportState,referenceFingerprintState,
  fingerprintReadinessMessage,language,allocationReviewEntries,refreshReportDialog,paintDiscrepancyReview,
-});}
+});
+ const draft=correctionEvents();
+ $('asnShare').disabled=!!draft;
+ $('orderTabs').toggleAttribute('data-reinspection-draft',!!draft);
+ if(!draft)return;
+ $('activeAsnMark').replaceChildren();
+ $('barcode').disabled=false;
+ $('scanbutton').disabled=returnReinspection.isBusy();
+ $('undo').disabled=returnReinspection.isBusy()||!draft.length;
+ $('returnReview').hidden=$('returnRecheck').hidden=$('orderMixReview').hidden=true;
+ $('confirmHint').textContent=beamL('재검수 중 · 이전 완료본 유지','Reinspection in progress · previous completion kept');
+}
 
 
 function isOrganizationInspection(){
@@ -648,9 +726,9 @@ function activityCellState(e,ledger=false){return classifyActivity(e,ledger,lang
 
 function syncAvailabilitySetting(){const on=cartonWorkspace.locationMode()??(state.availabilityEnabled===true);$('availabilityToggle').setAttribute('aria-checked',String(on));$('availabilityState').textContent=on?'ON':'OFF';}
 // Display-only picking projection; reference rows and all original Loc values remain intact.
-function drawLastScanned(rows){
+function drawLastScanned(rows,preview){
  return renderLastScanned(rows,{element:$,getState:()=>state,getLanguage:()=>language,scanActivityRows,
-  drawPickingLocation,activityCellState});
+  drawPickingLocation,activityCellState,preview});
 }
 
 
@@ -678,7 +756,14 @@ $('receiptToggle').onkeydown=e=>{
  else if(e.key==='Escape'){e.preventDefault();closeReceiptList();}
 };
 
-$('availabilityToggle').onclick=()=>{if(cartonWorkspace.toggleLocation())return;state.availabilityEnabled=state.availabilityEnabled!==true;changed();draw();};
+$('availabilityToggle').onclick=()=>{
+ if(cartonWorkspace.toggleLocation())return;
+ state.availabilityEnabled=state.availabilityEnabled!==true;
+ // Location is a view preference, not a mutation of the evidence being revised.
+ // Do not change the shared recovery revision underneath an active draft.
+ if(!returnReinspection.rememberLocation(state.availabilityEnabled))changed();
+ draw();
+};
 
 function receiptBarcodeValue(id=state.receipt){return typeof id==='string'&&/^[\x20-\x7e]{1,80}$/.test(id)&&rawRows(id).length>0?id:'';}
 
@@ -700,7 +785,7 @@ $('results').append($('resultPager'));
 $('resultPrev').onclick=()=>{inspectionView.previousPage();refreshResults();$('results').querySelector('.tablewrap').scrollTop=0;};
 $('resultNext').onclick=()=>{inspectionView.nextPage();refreshResults();$('results').querySelector('.tablewrap').scrollTop=0;};
 $('orderTabs').onclick=e=>{const tab=e.target.closest?.('[data-order-tab]');if(tab&&!tab.disabled&&tab.dataset.orderTab!==state.receipt)switchOrderTab(tab.dataset.orderTab);};
-$('orderTabs').onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const list=[...$('orderTabs').querySelectorAll('[data-order-tab]:not(:disabled)')],at=list.indexOf(e.target);if(at<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?list.length-1:(at+(e.key==='ArrowRight'?1:-1)+list.length)%list.length;list[n].focus();};
+$('orderTabs').onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const list=[...$('orderTabs').querySelectorAll('button[data-order-tab]:not(:disabled)')],at=list.indexOf(e.target);if(at<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?list.length-1:(at+(e.key==='ArrowRight'?1:-1)+list.length)%list.length;list[n].focus();};
 const referenceImport=attachReferenceImport({
  $,document,isEnglish:()=>language==='en',getState:()=>state,isBusy:()=>dataImportBusy,setBusy:value=>{dataImportBusy=value;},
  closeSettings(){
@@ -725,7 +810,7 @@ const beam={mode:isB2C()?'b2c':'b2b',query:'',sku:'',picked:'',candidate:'',phas
 const returnIntake=attachReturnIntake({store:createIntakeStore({workspaceId:defaultInspectionWorkspace}),document,isEnglish:()=>language==='en',scope:()=>({raw:state.data.raw,catalog:state.data.sku,profile:MappingUI.cartonProfile().id}),findWaybills:value=>trackingMatches(value,()=>true,true),lookupRows:rawRows,customerFor:id=>uiIndex().orderSearch.get(id)?.names?.join(' / ')||rawRows(id)[0]?.seller,historyCustomerFor:id=>uiIndex().orderSearch.get(id)?.names?.join(' / '),orderFacts:PhoneOrderUI.intakeDetails,
  notifyComplete:(text,origin)=>noticeStrips.show(text,{tone:'complete',key:'return-intake-complete',origin}),focus:focusBeamInput,refreshLookup:()=>beamRender(),setIntakeNavigation:navigation.setReturnsIntake,allowed:id=>uiIndex().modeSets.b2c.has(id),isVisible:()=>!$('beamSearch').hidden});
 const physicalReturns=attachPhysicalReturns({$,document,window,l:beamL,getState:()=>state,Engine,trackingMatches,
- openUtilityDialog,navigation,audio:scanAudio,drawPhysicalPickingLocation,workspaceId:defaultInspectionWorkspace,
+ openUtilityDialog,askToConfirm,navigation,audio:scanAudio,drawPhysicalPickingLocation,workspaceId:defaultInspectionWorkspace,openScanHistory:activity.openExternalHistory,
  capturePublication(){
   const admitted=MappingUI.referenceAdmission(state.data.raw);
   return completionDelivery.physicalCapture(admitted??MappingUI.organizationCartonProfile()?.admission,
@@ -738,7 +823,7 @@ const returnAddDialog=$('returnAddDialog');
 $('physicalReturnsLaunch').onclick=()=>openUtilityDialog('returnAddDialog','physicalReturnsLaunch','returnAddTitle');
 $('physicalReturnsChoose').onclick=()=>{returnAddDialog.close();physicalReturns.open();};
 $('returnIntakeMode').onclick=()=>{returnAddDialog.close();$('physicalReturnsLaunch').hidden=true;returnIntake.open();};
-const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWorkStoreReceipts}=attachReturnsSearch({
+const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWorkStoreReceipts, quickReturnMatches}=attachReturnsSearch({
  $, document, window, performance, beam, beamL, getState:()=>state, getLanguage:()=>language, isImportBusy:()=>dataImportBusy,
  asnStoreKey, beamEnter, beamInitialKey, beamPhoneUI, customerLookupKey,
  encodeReceiptCode128, Engine, esc, focusBeamInput, folderShellMarkup,
@@ -751,10 +836,10 @@ const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWork
 function beamView(search,animate=false){return returnsView(search,animate);}
 const returnsView=createReturnsView({$, navigation, returnIntake, beamRender, window, matchMedia, focusBeamInput});
 
-const {beamKnownJobs,beamKnownAsns,beamNewSearch,beamInspectionEscape,enterInspection}=createReturnsNavigation({
+const {beamKnownJobs,beamKnownAsns,beamNewSearch,beamInspectionEscape,enterInspection,openReturnScope}=createReturnsNavigation({
  $, document, navigation, beam, beamL, beamResetSelection, beamView, getState:()=>state,
  isImportBusy:()=>dataImportBusy, rawRows, uiIndex, returnProgressMarkers, closeFileMenu, endQuestPeek,
- closeOrderInfo, closeDiscrepancyPreview, closeReceiptList, closeStoreList, workHasEntries,
+ closeOrderInfo, closeDiscrepancyPreview, closeReceiptList, closeStoreList, workHasEntries, pauseReinspection:returnReinspection.pause,
  switchWorkTab, switchOrderTab, setSearchMode, assignReceipt, notice, focusBeamInput,
 });
 function beamEnter(){return enterInspection();}
@@ -765,8 +850,33 @@ const beamHome=attachHome({$, document, window, performance, matchMedia, ResizeO
   else beamNewSearch();
  }, onReturns:()=>beamView(true)});
 function beamShowHome(focus=true){return beamHome.showHome(focus);}
+const quickNotFound=()=>beamL('일치하는 대상을 찾지 못했어요. 검색어를 다시 확인해 주세요.','No match. Check your search and try again.');
+const quickAmbiguous=()=>beamL('같은 번호가 여러 대상에 있어요. 해당 작업의 검색 화면에서 선택해 주세요.','Several scopes share that identifier. Choose one in the work search.');
+attachCommandBar({$,document,window,l:beamL,showHome:beamShowHome,
+ canLeave:()=>!dataImportBusy&&!returnReinspection.isBusy()&&!returnIntake.hasActiveProduct()&&navigation.canQuickLeave()&&cartonWorkspace.canQuickLeave(),
+ blocked:()=>beamL('진행 중인 입력이나 저장을 마친 뒤 이동해 주세요.','Finish the current input or save before switching work.'),
+ resolve(kind,value,boxLabel,chosenId){
+  const noReference=()=>({message:beamL('설정에서 이 작업의 기준 자료를 연결해 주세요.','Connect reference data for this work in Settings.')});
+  if(kind==='returns'){
+   if(!state.data.raw.length)return noReference();
+   const {matches,directId}=quickReturnMatches(value);
+   const match=matches.find(item=>item.id===(chosenId||directId));
+   if(match)return {open:()=>{if(returnIntake.current())returnIntake.leave();return openReturnScope(match.id,match.mode);}};
+   if(!matches.length||chosenId)return {message:quickNotFound()};
+   return {choices:matches};
+  }
+  const target=cartonWorkspace.resolveQuickScope(kind,value,boxLabel);
+  if(target.kind==='missing'&&boxLabel)return {message:beamL('이 로케이션에서 해당 박스라벨을 찾지 못했어요.','This carton label was not found at that location.'),field:'box'};
+  if(target.kind==='no-reference')return noReference();
+  if(target.kind==='missing')return {message:quickNotFound()};
+  if(target.kind==='ambiguous')return {message:quickAmbiguous()};
+  return {atLocation:kind==='inventory'&&!target.box,open:()=>cartonWorkspace.openQuickScope(kind,target,()=>navigation.show('carton',kind))};
+ },
+});
+
 
 document.addEventListener('keydown',beamInspectionEscape,true);
+navigation.watchView(view=>{if(view!=='inspection'){returnBox.stop();returnReinspection.pause(false);}});
 inspectionInput.bindReturns({
  canScan:()=>navigation.isInspection()&&!dataImportBusy&&!!state.receipt&&!$('barcode').disabled&&!$('barcode').value&&$('fileMenuPanel').hidden,
  scan:value=>{
@@ -781,6 +891,11 @@ $('beamStart').onclick=beamAdvance;
 const workList=attachWorkList({
  $,window,getState:()=>state,isImportBusy:()=>dataImportBusy,isDirty:()=>dirty,beamKnownJobs,beamKnownAsns,workLabel,saveWorkDetails,splitWork,workRevision:()=>workMutation,
  navigation,receiptDisplay,beamL,beamView,switchWorkTab,switchOrderTab,notice,focusBeamInput,
+ historyParty:work=>{
+  if(work.searchMode==='b2c')return !isOrganizationInspection()&&uiIndex().modeSets.b2c.has(work.receipt)
+   ? uiIndex().orderSearch.get(work.receipt)?.names?.[0]||'' : '';
+  return work.storeSelection?.name||work.store||rawRows(work.receipt)[0]?.seller||'';
+ },
 });
 attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download,workList,confirmSplit:uiConfirm,
  navigation,showHome:()=>beamShowHome(false),physicalWorkspace:physicalReturns.currentScope,localExport:createLocalInspectionExport({workspaceId:defaultInspectionWorkspace,getState:()=>state,validateEnvelope:WorkDelta.validateEnvelope}),canLocalExport:()=>!isOrganizationInspection(),printWorkTotals:printing.printReturnWorkTotals,historyView:createInspectionHistoryView,beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
@@ -798,9 +913,9 @@ function finishBrowserRecovery(next,clearLookup=true){
  lastBarcode='';dirty=false;draw();setUI('saved','작업 복구 완료',false,false);openRestoredWork();
 }
 browserRecovery=attachReturnsRecovery({
- $,document,window,beamL,isEnglish:()=>language==='en',getState:()=>state,noticeStrips,store:createIndexedRecoveryStore(),
+ $,document,window,beamL,isEnglish:()=>language==='en',getState:()=>state,noticeStrips,store:returnsRecoveryStore,
  workspaceId:defaultInspectionWorkspace,WorkDelta,validateSession:Engine.validateSession,index:data=>Engine.getIndex(data).rawByReceipt,finishBrowserRecovery,
- uiConfirm,makeId,openUtilityDialog,
+ uiConfirm,makeId,openUtilityDialog,resumeCorrection:returnReinspection.resume,
 });
 const driveExport=attachDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave, importReference:referenceImport.importReferenceFiles,delivery:completionDelivery.store,personal:completionDelivery.personal});
 const oneDriveExport=attachOneDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave,delivery:completionDelivery.store,personal:completionDelivery.personal});

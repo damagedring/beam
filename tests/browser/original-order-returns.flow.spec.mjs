@@ -161,3 +161,20 @@ test('the linked Cry Later original order is shown first; other candidates are o
  await expect(dialog.locator('#phoneOrderResults li')).toHaveCount(1);
  await expect(dialog.locator('#phoneOrderResults li')).toContainText('CL-OC-0070');
 });
+
+test('launcher finds original orders in the mapped workbook and lets workers choose the ASN',async({beam:page})=>{
+ await load(page,[returns,orders]);
+ await page.locator('#beamHomeBack').click();
+ await page.locator('#beamCommandChoose').click();
+ await page.locator('[data-command-mode=returns]').click();
+ const field=page.locator('#beamCommandValue'),choices=page.locator('#beamCommandMatches button');
+ await field.fill('00007');await field.press('Enter');
+ await expect(choices).toHaveCount(2);
+ await expect(page.locator('#barcode')).toBeHidden();
+ await field.fill('00008');await field.press('Enter');
+ await expect(choices).toHaveCount(1);
+ await expect(choices.first()).toContainText('ASN-F · RET-F');
+ await choices.first().click();
+ await expect(page.locator('#barcode')).toBeEnabled();
+ await expect(page.locator('#beamCommand')).toBeHidden();
+});

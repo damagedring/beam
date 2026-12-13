@@ -25,6 +25,10 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
   await expect(page.locator('.return-active-sheet .return-scope-progress #returnProgressMarkers button')).toBeVisible();
   await expect(page.locator('#scanActivitySection #returnProgressMarkers')).toHaveCount(1);
   await expect(page.locator('#returnProgressMarkers')).toHaveCount(1);
+  await marker.click();
+  await expect(detail).toBeVisible();
+  await expect(page.locator('#orderInfoPopover')).toBeHidden();
+  await marker.press('Escape');
  }else{
   await expect(page.locator('#cartonScopeCapsule #cartonProgressMarkers button')).toBeVisible();
   await expect(page.locator('#cartonProgressTrack button')).toHaveCount(0);

@@ -280,18 +280,18 @@
  .discrepancy-actions,.discrepancy-product-head{display:flex;align-items:center;gap:6px}
  .discrepancy-product-head{display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:start}
  .discrepancy-product-head>span{min-inline-size:0}
- #discrepancyPopover .discrepancy-label{display:inline-grid;place-items:center;flex:none;inline-size:36px;min-block-size:36px;padding:0}
- #discrepancyPopover .discrepancy-label .beam-ui-icon{inline-size:17px;block-size:17px}
- @media(pointer:coarse){#discrepancyPopover .discrepancy-label{inline-size:44px;min-block-size:44px}}
+ :is(#discrepancyPopover,.inspection-discrepancy-pane) .discrepancy-label{display:inline-grid;place-items:center;flex:none;inline-size:36px;min-block-size:36px;padding:0}
+ :is(#discrepancyPopover,.inspection-discrepancy-pane) .discrepancy-label .beam-ui-icon{inline-size:17px;block-size:17px}
+ @media(pointer:coarse){:is(#discrepancyPopover,.inspection-discrepancy-pane) .discrepancy-label{inline-size:44px;min-block-size:44px}}
 }
 
 /* Quantity and discrepancy signal ink is owned by the status tokens. */
 @media screen{
  .counts #missing:not(.quiet),.scan-activity-row[data-status="부족"] .activity-status,
- #discrepancyPopover[data-mode="missing"] .discrepancy-product b{color:var(--shortage-ink)!important}
+ :is(#discrepancyPopover,.inspection-discrepancy-pane)[data-mode="missing"] .discrepancy-product b{color:var(--shortage-ink)!important}
  .scan-activity-row[data-status="초과"] .activity-status,.scan-activity-row[data-status="예정 외"] .activity-status,
- #discrepancyPopover[data-mode="excess"] .discrepancy-product b{color:var(--excess-ink)!important}
- #discrepancyPopover .discrepancy-product[data-store-unregistered] b{background:var(--return-variance-bg);color:var(--return-variance-ink);padding:2px 5px;border-radius:5px}
+ :is(#discrepancyPopover,.inspection-discrepancy-pane)[data-mode="excess"] .discrepancy-product b{color:var(--excess-ink)!important}
+ :is(#discrepancyPopover,.inspection-discrepancy-pane) .discrepancy-product[data-store-unregistered] b{background:var(--return-variance-bg);color:var(--return-variance-ink);padding:2px 5px;border-radius:5px}
  body #message.notice-error{background:var(--shortage-bg);color:var(--shortage-ink);border-left-color:var(--shortage-ink)}
 }
 

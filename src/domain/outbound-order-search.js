@@ -38,6 +38,15 @@ export function cartonSearch(index,query){
  return selected;
 }
 
+export function exactOutboundCarton(index,query){
+ const key=referenceKey(query);
+ if(!index||!key)return {kind:'missing'};
+ const {cartons,labels}=searchProjection(index),hits=cartons.get(key);
+ if(!hits?.size)return {kind:'missing'};
+ const box=labels.get(key);
+ return hits.size===1&&box?{kind:'match',group:[...hits][0],box}:{kind:'ambiguous'};
+}
+
 export function outboundCandidates(index,query){
  const key=referenceKey(query);
  if(!key)return {groups:[],exact:null,carton:'',openOrder:false};
@@ -47,7 +56,7 @@ export function outboundCandidates(index,query){
  if(hits.size){
   const exact=hits.size===1&&!batch?[...hits][0]:null;
   const carton=box?labels.get(key):'';
-  return {groups:batch&&!order&&!box&&!product?[...hits]:[...hits].slice(0,50),exact,carton:order||product||batch?'':carton,openOrder:!!(exact&&order&&!box)};
+  return {groups:batch&&!order&&!box&&!product?[...hits]:[...hits].slice(0,50),exact,carton:order||product||batch?'':carton,openOrder:!!(exact&&order&&!box),exactBatch:!!(batch&&!order&&!box&&!product)};
  }
  const groups=cartonSearch(index,key);
  return {groups,exact:groups.length===1?groups[0]:null,carton:'',openOrder:false};

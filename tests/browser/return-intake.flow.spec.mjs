@@ -124,6 +124,7 @@ test('normal B2C import records only expected product scans, resumes after reloa
   await enterScan(field, '0000001');
   await expect(target).toHaveText('반송장번호 스캔');
   await expect(state).toContainText('입고 기록 완료');
+  await expect(page.locator('.inspection-completion-feedback:popover-open')).toContainText('2 / 2 EA');
   await expect(field).toBeFocused();
   await enterScan(field, '001234');
   await expect(state).toContainText('이미 입고 기록을 완료');
@@ -397,6 +398,8 @@ test('intake uses a compact party header, actual progress and a readable receipt
   await expect(scope).toHaveCSS('--scope-fill', '50%');
   await expect(page.locator('#returnIntakeProduct .inspection-product-code')).toHaveCount(2);
   const receipt = page.locator('.return-intake-receipt');
+  await page.locator('#intakeResultsTrigger').click();
+  await expect(page.locator('#intakeResultsPopover')).toBeVisible();
   for (const name of ['예정', '기록', '남음']) {
     const column = receipt.getByRole('columnheader', { name, exact: true });
     await expect(column).toBeVisible();
@@ -405,6 +408,8 @@ test('intake uses a compact party header, actual progress and a readable receipt
   await receipt.locator('summary').click();
   await expect(receipt.locator('.intake-product-ledger')).toBeHidden();
   await expect(receipt.locator('footer button')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#intakeResultsTrigger')).toBeFocused();
   const back = page.getByRole('button', { name: '반송장 스캔으로 돌아가기' });
   expect((await back.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await page.locator('#theme').click();
@@ -534,4 +539,32 @@ test('tied-time B2C receipts keep A-B-A versus A-A-B and original names without 
   await expect(history).not.toContainText('PKG002');
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:info.outputPath('intake-original-sequence-phone.png'),animations:'disabled'});
+});
+
+test.describe('fixed intake dock on a short screen',()=>{
+ test.use({viewport:{width:390,height:680},isMobile:true,hasTouch:true});
+ test('completion notice keeps the next-waybill dock above the visual viewport edge',async({beam:page})=>{
+  await attachReference(page,...workbook());
+  await openIntake(page);
+  const dock=page.locator('#returnIntakeForm'),field=page.locator('#returnIntakeScan');
+  await enterScan(field,'001234');
+  await enterScan(field,'0000001');
+  const setViewportHeight=(height,top=0)=>page.evaluate(([height,top])=>{
+   Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>height});
+   Object.defineProperty(visualViewport,'offsetTop',{configurable:true,get:()=>top});
+   visualViewport.dispatchEvent(new Event('resize'));
+  },[height,top]);
+  const dockBottom=async()=>{const box=await dock.boundingBox();return box.y+box.height;};
+  await setViewportHeight(425,25);
+  await expect.poll(dockBottom).toBeCloseTo(443,0);
+  const before=await dock.boundingBox();
+  await enterScan(field,'0000001');
+  await expect(page.locator('#beamNoticeStrip')).toContainText('입고 기록 완료 · 2 / 2 EA');
+  await expect(page.locator('#returnIntakeTarget')).toHaveText('반송장번호 스캔');
+  await expect.poll(()=>dock.boundingBox()).toEqual(before);
+  await field.blur();
+  await expect.poll(dockBottom).toBeCloseTo(443,0);
+  await setViewportHeight(680);
+  await expect.poll(dockBottom).toBeCloseTo(673,0);
+ });
 });

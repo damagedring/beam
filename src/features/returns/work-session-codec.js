@@ -1,3 +1,4 @@
+import {validReturnBoxCollections} from './box-collection-record.js';
 import { eventCode, getIndex, invalidate, reconcile, units } from '../../domain/reconcile.js';
 import { MappingCore } from '../../import/mapping/profiles.js';
 
@@ -55,6 +56,7 @@ export function validateReturnsWorkSession(session, { preserveIndex = false } = 
       throw Error('기준 데이터가 올바르지 않습니다.');
     }
   }
+  if (!validReturnBoxCollections(session.boxCollections,session.currentBatch)) throw Error('박스 모으기 기록이 올바르지 않습니다.');
   if (!session.scans.every(assignedEvent)) throw Error('검수 기록이 올바르지 않습니다.');
   if (!optionalList(session.confirmations, validConfirmation)) throw Error('검수 확인 기록이 올바르지 않습니다.');
   if (session.pending !== undefined && !Array.isArray(session.pending)) throw Error('보류 스캔 형식이 올바르지 않습니다.');

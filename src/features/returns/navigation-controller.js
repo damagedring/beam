@@ -2,7 +2,7 @@ import {MAX_RETURN_WORK_SHEETS,returnWorkCapacityMessage,returnsSheetScope,saved
 
 export function createReturnsNavigation({ $, document, navigation, beam, beamL, beamResetSelection, beamView, getState, isImportBusy,
  rawRows, uiIndex, returnProgressMarkers, closeFileMenu, endQuestPeek, closeOrderInfo,
- closeDiscrepancyPreview, closeReceiptList, closeStoreList, workHasEntries, switchWorkTab,
+ closeDiscrepancyPreview, closeReceiptList, closeStoreList, workHasEntries, pauseReinspection=()=>false, switchWorkTab,
  switchOrderTab, setSearchMode, assignReceipt, notice, focusBeamInput }) {
 function beamKnownJobs(){return [...(getState().workSheets||[]),getState()].sort((a,b)=>a.workNumber-b.workNumber);}
 function beamKnownAsns(work){
@@ -28,34 +28,43 @@ function beamInspectionEscape(e){
  if(!$('discrepancyPopover').classList.contains('hidden')){closeDiscrepancyPreview(true);return;}
  if(!$('receiptList').classList.contains('hidden')){closeReceiptList();return;}
  if(!$('storeList').classList.contains('hidden')){closeStoreList();return;}
+ if(pauseReinspection())return;
  beamNewSearch();
 }
 
 function beamEnter(){
- const id=beam.candidate,mode=beam.mode,rows=rawRows(id);
- if($('beamStart').disabled||isImportBusy()||!rows.length||!uiIndex().modeSets[mode].has(id))return;
+ if($('beamStart').disabled)return false;
+ return openReturnScope(beam.candidate,beam.mode);
+}
+
+function openReturnScope(id,mode){
+ const rows=rawRows(id);
+ if(isImportBusy()||!rows.length||!uiIndex().modeSets[mode]?.has(id))return false;
  const matching=beamKnownJobs().filter(w=>(w.searchMode||'b2b')===mode&&beamKnownAsns(w).includes(id));
  // A browsed tab with no work is not a newer inspection.
  const containsWork=w=>savedReturnConfirmation(w,id)||w.scans?.some(event=>event.receipt===id)||
   w.pending?.some(event=>event.holdOrigin===id);
  const job=matching.filter(containsWork).at(-1)||matching.find(w=>w===getState())||matching.at(-1);
  const blank=!workHasEntries()&&!getState().receipt&&!getState().receiptLocked&&!(getState().orderTabs||[]).length;
- if(!job&&!blank&&(getState().workSheets||[]).length+1>=MAX_RETURN_WORK_SHEETS){$('beamSearchStatus').textContent=beamL(returnWorkCapacityMessage(MAX_RETURN_WORK_SHEETS,false),returnWorkCapacityMessage(MAX_RETURN_WORK_SHEETS,true));return;}
- beamView(false,true);
+ if(!job&&!blank&&(getState().workSheets||[]).length+1>=MAX_RETURN_WORK_SHEETS){$('beamSearchStatus').textContent=beamL(returnWorkCapacityMessage(MAX_RETURN_WORK_SHEETS,false),returnWorkCapacityMessage(MAX_RETURN_WORK_SHEETS,true));
+  notice($('beamSearchStatus').textContent,'warning');return false;
+ }
+ if(beamView(false,true)===false)return false;
  if(job){
-  if(job!==getState()&&!switchWorkTab(job.currentBatch)){beamView(true);return;}
-  if(getState().receipt!==id&&!switchOrderTab(id)){notice(beamL('검수 대상 고정을 먼저 해제해 주세요.','Unlock the current order first.'),'warning');return;}
+  if(job!==getState()&&!switchWorkTab(job.currentBatch)){beamView(true);return false;}
+  if(getState().receipt!==id&&!switchOrderTab(id)){notice(beamL('검수 대상 고정을 먼저 해제해 주세요.','Unlock the current order first.'),'warning');return false;}
  }else{
-  if(!blank&&!switchWorkTab('',true)){beamView(true);return;}
-  if(!setSearchMode(mode)){beamView(true);return;}
+  if(!blank&&!switchWorkTab('',true)){beamView(true);return false;}
+  if(!setSearchMode(mode)){beamView(true);return false;}
   if(mode==='b2b'){
    const r=rows[0],name=r.seller||r.company||'';
    getState().store=name;getState().storeSelection={name,company:r.company||'',address:r.address||''};
   }
-  if(!assignReceipt(id)){beamView(true);return;}
+  if(!assignReceipt(id)){beamView(true);return false;}
  }
  focusBeamInput('barcode','overviewStatus');
+ return true;
 }
 
-return {beamKnownJobs,beamKnownAsns,beamNewSearch,beamInspectionEscape,enterInspection:beamEnter};
+return {beamKnownJobs,beamKnownAsns,beamNewSearch,beamInspectionEscape,enterInspection:beamEnter,openReturnScope};
 }

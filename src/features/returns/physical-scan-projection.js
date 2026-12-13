@@ -1,6 +1,6 @@
 // The active record owns its events. The projection is disposable and follows
 // accepted appends only; replaced/edited input creates a fresh projection.
-const displayScope = () => ({ length: 0, tail: [], units: new Map() });
+const displayScope = () => ({ length: 0, tail: [], unknown: [], units: new Map() });
 const unitKey = event => event.sku ? 'sku:' + event.sku : 'input:' + event.code;
 const groupKey = event => JSON.stringify([event.sku, event.grade, event.sku ? '' : event.code]);
 
@@ -18,6 +18,7 @@ export function createPhysicalScanProjection(events, historyLimit) {
     grades.set(event.grade, grade);
     for (const ledger of [all, grade]) {
       ledger.length++;
+      if(!event.sku)ledger.unknown.push({event,kind:'unknown',number:ledger.length});
       ledger.tail.push(event);
       if (ledger.tail.length > historyLimit) ledger.tail.shift();
       const key = unitKey(event);
@@ -39,7 +40,7 @@ export function createPhysicalScanProjection(events, historyLimit) {
     rows: grade => [...groups.values()].filter(row => !grade || row.grade === grade),
     history(grade) {
       const selected = grade ? grades.get(grade) ?? displayScope() : all;
-      return { length: selected.length, tail: [...selected.tail], units: event => selected.units.get(unitKey(event)) || 0 };
+      return { length: selected.length, tail: [...selected.tail],unknown:selected.unknown, units: event => selected.units.get(unitKey(event)) || 0 };
     },
   };
 }

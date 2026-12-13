@@ -1,32 +1,65 @@
 @media screen {
- html[data-theme] .inspection-party-head :is(.inspection-signals,#returnExceptionStack){
-  display:inline-flex;align-items:center;gap:clamp(4px,1vw,12px);margin:0;padding:0;
+ /* One material and one set of hit targets for all reference-based inspections. */
+ html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) :is(#returnExceptionStack,#inventoryExceptions){
+  --signals-fill:var(--inspection-widget-fill);
+  --signals-ink:var(--beam-type);
+  display:inline-flex;align-items:center;flex:none;gap:0;
+  padding:0 var(--beam-pill-inset,12px);margin:0;
+  border-radius:var(--beam-radius-pill,999px);
+  background:var(--signals-fill);color:var(--signals-ink);
+  backdrop-filter:blur(14px) saturate(.72);
+  box-shadow:0 12px 30px -17px color-mix(in srgb,var(--beam-type) 35%,transparent);
  }
- html[data-theme] .inspection-party-head .inspection-signals[hidden]{display:none}
- html[data-theme] .inspection-party-head .inspection-signals > [data-kind]{
-  display:grid;justify-items:center;align-content:center;gap:1px;flex:none;
-  inline-size:clamp(40px,3.3vw,48px);min-block-size:44px;padding:0;margin:0;
-  border:0;border-radius:9px;background:none!important;color:var(--beam-type)!important;box-shadow:none!important;
-  text-align:center;font:750 var(--inspection-decision-size,13px)/1.15 var(--font-ui);
+ html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) .inspection-signals{display:inline-flex;align-items:center}
+ html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) .inspection-signals[hidden]{display:none}
+ html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) :is(#returnExceptionStack,#inventoryExceptions):has(
+  [data-kind][data-active]:not([data-kind=short]),
+  [data-kind]:not([data-kind=short]) .metric-quantity>b:not(.quiet)
+ ),
+ html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) :is(#returnExceptionStack,#inventoryExceptions)[data-scan-started]:has([data-kind=short][data-active],[data-kind=short] .metric-quantity>b:not(.quiet)){
+  --signals-fill:var(--inspection-notice-ink);--signals-ink:white;
  }
- html[data-theme] #sheetWorkspace>.inspection-party-head .inspection-signals>button[data-kind]{
-  min-inline-size:var(--touch-target-size);min-block-size:var(--touch-target-size);
+ html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) .inspection-signals>[data-kind]{
+  box-sizing:border-box;display:grid;justify-items:center;align-content:center;
+  gap:1px;flex:none;inline-size:var(--touch-target-size);min-block-size:var(--touch-target-size);
+  padding:0;margin:0;border:0;border-radius:0;background:none!important;color:var(--signals-ink)!important;
+  box-shadow:none!important;text-align:center;font:750 13px/1.05 var(--font-ui);font-variant-numeric:tabular-nums;
+  --inspection-signal-disc:transparent;
+  --inspection-signal-ring:var(--signal-glyph,var(--signals-ink));
+  --inspection-signal-mark:var(--signal-glyph,var(--signals-ink));
  }
- html[data-theme] .inspection-signals > button:focus-visible{
-  outline:0;text-decoration:underline;text-underline-offset:4px;
+ html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) .inspection-signals > button:focus-visible{
+  outline:0;text-decoration:underline;text-underline-offset:3px;
  }
- html[data-theme] .inspection-party-head .inspection-signals > [data-kind]::before,
- html[data-theme] .inspection-party-head .inspection-signals > [data-kind]::after{content:none}
- .inspection-signals .inspection-signal-icon{display:block;inline-size:100%;block-size:auto}
- .inspection-signals :is([data-active],[data-kind]:has(.metric-quantity>b:not(.quiet)))[data-kind=short]{--inspection-signal-ring:var(--lemon-alert)}
- .inspection-signals :is([data-active],[data-kind]:has(.metric-quantity>b:not(.quiet)))[data-kind=excess]{--inspection-signal-ring:var(--status-over)}
- .inspection-signals :is([data-active],[data-kind]:has(.metric-quantity>b:not(.quiet)))[data-kind=unknown]{--inspection-signal-disc:var(--inspection-unknown-ink)}
- .inspection-signals :is([data-active],[data-kind]:has(.metric-quantity>b:not(.quiet)))[data-kind=unknown]{--inspection-signal-mark:var(--inspection-unknown-fill)}
- html[data-theme] .inspection-party-head .inspection-signals > [data-kind] :is(b,.metric-quantity){font:inherit}
- html[data-theme] .inspection-party-head .inspection-signals > [data-kind] b.quiet{opacity:.72}
+ html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) .inspection-signals>[data-kind]::before,
+ html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) .inspection-signals>[data-kind]::after{content:none}
+ .inspection-signals .inspection-signal-icon{display:block;inline-size:23px;block-size:23px}
+ [data-scan-started] .inspection-signals [data-kind=short]:has(.metric-quantity>b:not(.quiet)),
+ .inspection-signals[data-scan-started] [data-kind=short][data-active]{--signal-glyph:var(--lemon-alert)}
+ .inspection-signals :is([data-active],:has(.metric-quantity>b:not(.quiet)))[data-kind=excess]{--signal-glyph:var(--status-over)}
+ .inspection-signals :is([data-active],:has(.metric-quantity>b:not(.quiet)))[data-kind=unknown]{--signal-glyph:var(--inspection-unknown-fill)}
+ html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) .inspection-signals > [data-kind] :is(b,.metric-quantity){font:inherit;color:inherit}
  .inspection-signals .metric-unit,.inspection-signals .exception-short,.inspection-signals .sheet-scope-note{display:none!important}
  .inspection-signals :is(.exception-label,[data-kind]>span[data-ko]){
   position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;
+ }
+ #inspectionSignalSlot{display:none}
+ #beamWorkNav{anchor-name:--inspection-nav}
+ @media(min-width:1061px){
+  /* Header controls are outside their screen's hidden subtree at this width. */
+  #inspectionSignalSlot{
+   position:absolute;inset:50% auto auto 50%;
+   top:anchor(--inspection-nav center,50%);translate:-50% -50%;
+  }
+  html[data-theme] #inspectionSignalSlot :is(#returnExceptionStack,#inventoryExceptions){display:none}
+  body[data-beam-view=inspection]:has(#sheetWorkspace:not([hidden])) #inspectionSignalSlot,
+  body[data-beam-view=carton]:has(#cartonWorkspace[data-stage=inspection]:not([hidden]) #cartonInspection:not([hidden])) #inspectionSignalSlot{
+   display:flex;
+  }
+  html[data-theme] body[data-beam-view=inspection] #inspectionSignalSlot #returnExceptionStack,
+  html[data-theme] body[data-beam-view=carton] #inspectionSignalSlot #inventoryExceptions:not([hidden]){
+   display:inline-flex;
+  }
  }
  .inspection-count-pill:not([hidden]){
   display:inline-flex;align-items:center;justify-self:start;white-space:nowrap;
@@ -35,22 +68,44 @@
   font-variant-numeric:tabular-nums;
  }
  @media(max-width:760px){
-  html[data-theme] .inspection-party-head .inspection-signals > [data-kind]{inline-size:30px;min-block-size:44px;}
-  .inspection-signals .inspection-signal-icon{inline-size:22px}
   .inspection-count-pill:not([hidden]){min-block-size:30px}
-  html[data-theme] body #sheetWorkspace>.inspection-party-head .inspection-party-pair{
-   display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;justify-content:start;
-   row-gap:4px;column-gap:8px;
+  html[data-theme] body #sheetWorkspace .inspection-party-head .inspection-party-pair{
+   display:grid;grid-template-columns:minmax(0,max-content) max-content minmax(40px,1fr);align-items:center;
+   gap:6px;
   }
-  #sheetWorkspace .inspection-party-pair #beamWorkName{grid-column:1}
-  #sheetWorkspace .inspection-party-pair #receiptToggle{grid-column:2;justify-self:end}
-  #sheetWorkspace .inspection-party-pair #returnExceptionStack{grid-column:1;justify-self:start}
-  #sheetWorkspace .inspection-party-pair #returnInspectionCount:not([hidden]){grid-column:2;justify-self:end}
+  #sheetWorkspace .inspection-party-pair #beamWorkName{grid-area:1/1;white-space:normal;overflow-wrap:anywhere}
+  #sheetWorkspace .inspection-party-pair #returnExceptionStack{grid-area:1/2}
+  #sheetWorkspace .inspection-party-pair #receiptToggle{grid-area:1/3;justify-self:end}
+  html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) :is(#returnExceptionStack,#inventoryExceptions){padding-inline:6px;}
+  html[data-theme] #cartonInspection .inspection-party-pair{
+   display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+  }
+  .inspection-signals .inspection-signal-icon{inline-size:20px;block-size:20px}
  }
  @media(forced-colors:active){
-  .inspection-signals {--inspection-signal-ring:CanvasText!important;--inspection-signal-mark:CanvasText!important}
-  .inspection-signals{--inspection-signal-disc:Canvas!important}
+  html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) :is(#returnExceptionStack,#inventoryExceptions){--signals-ink:CanvasText;--signals-fill:Canvas}
+  .inspection-signals>[data-kind]{--signal-glyph:CanvasText!important}
   html[data-theme] .inspection-signals > button:focus-visible{outline:2px solid Highlight}
   .inspection-count-pill:not([hidden]){background:ButtonFace;color:ButtonText;border:1px solid ButtonText}
+ }
+
+ .inspection-undo-announcement{
+  position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;
+ }
+ #physicalActive[data-undo-spotlight] #physicalUndo{color:var(--beam-type);background:var(--inspection-widget-fill);}
+ #physicalActive[data-undo-spotlight] #physicalUndo svg{opacity:1}
+ /* Dim only independent content, never a viewport-anchored control or its container. */
+ @media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+  :is(#beamTerminal[data-undo-spotlight],#cartonWorkspace[data-undo-spotlight]) :is(
+   .inspection-party-pair>h1,.inspection-party-pair>h2,.inspection-count-pill,
+   #receiptToggle,#overviewTracking,#outboundShipment,
+   .inspection-location-readout,.inspection-ledger-deck,.carton-coverage
+  ){opacity:.58;filter:blur(1.25px)}
+ }
+ @media(prefers-reduced-motion:reduce) and (forced-colors:none){
+  :is(#beamTerminal[data-undo-spotlight],#cartonWorkspace[data-undo-spotlight]) :is(
+   .inspection-party-pair>h1,.inspection-party-pair>h2,.inspection-count-pill,
+   #overviewTracking,#outboundShipment,.inspection-location-readout,.inspection-ledger-deck
+  ){opacity:.72}
  }
 }

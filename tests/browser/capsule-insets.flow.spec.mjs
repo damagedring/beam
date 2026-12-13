@@ -11,9 +11,9 @@ for (const width of [320,390,1440]) test('long ASN keeps balanced capsule insets
  await openReturnsFixtureOrder(page);
  const scan=page.locator('#barcode'),capsule=page.locator('.return-scope-progress');
  const marker=capsule.locator('#returnProgressMarkers button');
- const ink=marker.locator('svg'),label=capsule.locator('.order-key'),info=capsule.locator('.scope-info-glyph');
+ const ink=marker.locator('svg'),label=capsule.locator('.order-key'),percent=capsule.locator('.sheet-progress-percent');
  const edges=async()=>{const box=await capsule.boundingBox(),text=await label.boundingBox();
-  const end=await(await marker.isVisible()?ink:info).boundingBox();
+  const end=await(await marker.isVisible()?ink:percent).boundingBox();
   return {start:text.x-box.x,end:box.x+box.width-end.x-end.width,right:box.x+box.width,
    shownLabel:text.width};
  };

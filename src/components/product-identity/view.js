@@ -26,6 +26,7 @@ export function paintScanIdentity({name,badge,sku,barcode}, item, {barcodeLabel,
 
 export function paintScanCodes({sku,barcode},item,barcodeLabel='Barcode'){
  for(const [node,label,value] of [[sku,'SKU',item?.sku],[barcode,barcodeLabel,item?.barcode]]){
+  if(node.dataset.copyValue !== String(value ?? '')) delete node.dataset.copyFeedback;
   node.textContent=value||'';
   if(value){
    node.title=label+': '+value;node.setAttribute('aria-label',node.title);

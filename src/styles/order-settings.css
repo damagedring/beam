@@ -128,7 +128,7 @@
    App-specific status colors and all dark-mode tokens are intentionally unchanged. */
 @media screen{
 html:not([data-theme="dark"]){--paper:#f6f8fa;--surface-canvas:#f6f8fa;--surface-panel:#ffffff;--surface-raised:#f6f8fa;--surface-input:#ffffff;--ink:#1f2328;--muted:#57606a;--line:#d0d7de;}
-html:not([data-theme="dark"]) :is(input,select,textarea){border:1px solid var(--line)!important}
+html:not([data-theme="dark"]) :is(input,select,textarea):not(:where(#beamCommandValue,#beamCommandBox)){border:1px solid var(--line)!important}
 html:not([data-theme="dark"]) #orderWorkspace :is(#activeOrderSheet,.order-sheet){border:1px solid var(--line)!important;background:#ffffff}
 html:not([data-theme="dark"]) #orderWorkspace #activeOrderSheet.is-order-active{border-color:var(--signature)!important}
 html:not([data-theme="dark"]) #orderWorkspace #receipt{border:0!important;background:transparent!important}
@@ -142,12 +142,12 @@ header .header-availability #availabilityNote{position:absolute;width:1px;height
 
 /* v1.10: order summaries belong to their sheet, not a repeated Overview block. */
 #orderSummarySource[hidden],#orderInfoPopover[hidden]{display:none!important}
-#orderInfoPopover[data-preview=true]{pointer-events:none}
-#orderInfoPopover[data-preview=true] #orderInfoClose{visibility:hidden}
+.scope-receipt-popover[data-preview=true]{pointer-events:none}
+.scope-receipt-popover[data-preview=true] .scope-results-close{visibility:hidden}
 .order-info-veil{display:none;z-index:179}
 @media screen and (forced-colors:none) and (not (prefers-reduced-transparency:reduce)){
  @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
-  :is(#orderInfoPopover,#outboundScopePopover):not([hidden]):not([popover])+.order-info-veil,
+  .scope-receipt-popover:not([hidden]):not([popover])+.order-info-veil,
   .scope-receipt-popover:popover-open::backdrop{
    display:block;position:fixed;inset:0;pointer-events:none;
    background:color-mix(in srgb,var(--surface-panel) 10%,transparent);
@@ -156,7 +156,6 @@ header .header-availability #availabilityNote{position:absolute;width:1px;height
  }
 }
 
-#orderInfoPopover{position:fixed;z-index:180;background:var(--surface-panel);color:var(--ink);border:1px solid var(--line)!important;border-radius:7px;padding:14px;overflow:auto;overscroll-behavior:contain;box-shadow:0 6px 22px #0002!important}
 #orderInfoTitle{font-size:14px;overflow-wrap:anywhere}
 #orderInfoClose{flex:none;min-width:36px;min-height:36px;padding:4px;font-size:20px}
 #orderInfoCounts{font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums;margin:8px 0 4px}
@@ -167,7 +166,7 @@ header .header-availability #availabilityNote{position:absolute;width:1px;height
 #orderInfoList .quest-product strong{font-family:var(--font-reading);overflow-wrap:anywhere}
 #orderInfoList .quest-count{font-family:var(--font-ui);font-variant-numeric:tabular-nums}
 #orderWorkspace .order-info-button{flex:0 0 32px;width:32px;min-width:32px;padding:6px}
-@media(max-width:700px){#orderInfoPopover{padding:12px}#orderInfoList .quest-item{grid-template-columns:24px minmax(0,1fr) auto}}
+@media(max-width:700px){#orderInfoList .quest-item{grid-template-columns:24px minmax(0,1fr) auto}}
 @media(pointer:coarse){#orderWorkspace .order-info-button{flex-basis:44px;width:44px;min-width:44px;min-height:44px}#orderInfoClose{min-width:44px;min-height:44px}}
 .workbook-import{margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--line)!important}
 .workbook-import button{width:100%;min-height:44px;font-weight:600}

@@ -1,19 +1,21 @@
+import { acknowledgeInspectionUndo } from '../../components/inspection-console/status-summary.js';
 import { readScanIndex } from '../../domain/reconcile.js';
 import { createAppendOnlyRecent } from '../../domain/scan-history.js';
-import { scanSequenceSize } from '../../components/inspection-console/sequence.js';
+import { desktopRecentSize } from '../../components/inspection-console/sequence.js';
 
 export function createActivityProjection({ $, Engine, allocationOptions, candidateReceipts, entryOutcome, eventInCurrentMode,
  excessAllocationSource, focusBeamInput, getHistoryPage, setHistoryPage, inspectEntry,
  resetComparisonPage, getLanguage, setLastBarcode, lastKey, latestScanEvent, matchesReference,
  matchesStore, mergeProductBrands, receiptDisplay, recentScanEvents, reconcileView,
  getReadCache, undoScan, scanHistoryPage, selectedWorkStoreKey, storeUnregistered, setUI, getState, tr,
- getViewedSheetKey, setViewedSheetKey }) {
-const scanTail=createAppendOnlyRecent(scanSequenceSize),empty=Object.freeze([]);
+ getViewedSheetKey, setViewedSheetKey, correctionEvents=()=>null }) {
+const scanTail=createAppendOnlyRecent(desktopRecentSize),empty=Object.freeze([]);
 function sheetEvents(_all=false,scope='order'){
  const cache=getReadCache(),key='sheet-events:'+scope;
  if(cache?.has(key))return cache.get(key);
  const {scans,pending,currentBatch,receipt}=getState();
  if(scope==='order'&&receipt){
+  const draft=!_all&&correctionEvents();if(draft)return draft;
   const index=readScanIndex(scans), holds=readScanIndex(pending||empty);
   const assigned=index.byBatch.get(currentBatch)?.get(receipt)||empty, other=holds.byBatch.get(currentBatch)?.get(receipt);
   const selected=other?.length?[...assigned,...other]:assigned;
@@ -60,7 +62,9 @@ function syncSheetView(){
 }
 function undoSheetEvent(scope='order'){
  const latest=latestSheetEvent(scope);if(!undoScan(latest))return false;
- setUI('feedback',Engine.eventCode(latest)+(getLanguage()==='en'?' · ':' 입력 ')+Engine.units(latest)+(getLanguage()==='en'?' cancelled · ':'개를 취소했습니다. · ')+(latest.receipt?(receiptDisplay(latest.receipt)||latest.receipt):(getLanguage()==='en'?'Store unassigned':'매장 미배정')),false,true);if(!$('activityDialog').open)focusBeamInput('barcode');return true;
+ const english=getLanguage()==='en',quantity=Engine.units(latest);
+ acknowledgeInspectionUndo($('beamTerminal'),english?'Scan undone · '+quantity+' EA':'입력 취소 · '+quantity+' EA');
+ if(!$('activityDialog').open)focusBeamInput('barcode');return true;
 }
 function legacyScanOutcomes(events){
  const outcomes=new Map(),prefix=[];
@@ -73,13 +77,17 @@ function legacyScanOutcomes(events){
 function scanActivityRows(rows,all=false,limit=5){
  const cacheKey=all?'activity-history':'activity-recent:'+limit;
  if(getReadCache()?.has(cacheKey))return getReadCache().get(cacheKey);
- const window=getReadCache()?.get('activity-recent:'+scanSequenceSize);
+ const window=getReadCache()?.get('activity-recent:'+desktopRecentSize);
  if(!all&&limit===5&&window)return window.slice(-5);
  const events=sheetEvents(all,all?$('historyScope').value:'order');
- let historical;
  const page=all?scanHistoryPage(events,getHistoryPage()*200,(getHistoryPage()+1)*200):
   getState().receipt?scanTail.get(events).recent.slice(-limit):recentScanEvents(events,limit);
- const values=page.map(e=>{
+ const values=projectActivityRows(page,rows,events);
+ getReadCache()?.set(cacheKey,values);return values;
+}
+function projectActivityRows(page,rows,events=sheetEvents()){
+ let historical;
+ return page.map(e=>{
   const pending=!e.receipt,master=Engine.masterInfo(getState().data,e);const eventRows=e.receipt&&e.receipt!==getState().receipt?reconcileView(getState().data,e.receipt,getState().scans):rows;
   const inAsn=pending?[...candidateReceipts(getState().data,e)].flatMap(id=>{const {row}=inspectEntry(getState().data,id,getState().scans,e);return row&&matchesStore(row)?[row]:[];}):eventRows.filter(r=>!r.unregistered&&matchesReference(r,e));
   const outsideKey=(e.kind==='sku'?'M:':'X:')+Engine.eventCode(e);
@@ -92,12 +100,10 @@ function scanActivityRows(rows,all=false,limit=5){
   const status=conflict?'정보 충돌':pending?'입력 기록 유지':matched.length===1?matched[0].status:matched.length>1?'정보 충돌':'확인 필요';
   const scanOutcome=e.scanOutcome??(historical??=legacyScanOutcomes(events)).get(e);
   const held=pending&&!!e.holdForStore;
-  const reallocatable=scanOutcome==='excess'&&!pending&&excessAllocationSource(e)&&allocationOptions(e).some(o=>o.fits);
+  const reallocatable=!correctionEvents()&&scanOutcome==='excess'&&!pending&&excessAllocationSource(e)&&allocationOptions(e).some(o=>o.fits);
   return {catalogIdentified:master.found&&!conflict,outsideStore:external&&!conflict&&storeUnregistered?.(e),sku:!conflict&&matched.length===1?(matched[0].sku||master.sku||''):(!conflict?master.sku||'':''),barcode:!conflict&&matched.length===1?(matched[0].barcode||''):(!conflict&&e.kind!=='sku'?e.barcode||'':''),expected:matched.length===1?matched[0].expected:null,actual:matched.length===1?matched[0].actual:null,id:e.id,name,brand,code:Engine.eventCode(e),qty:Engine.units(e),at:e.at,pending,status,scanOutcome,priorWork:e.batch!==getState().currentBatch,assignedReceipt:e.receipt||'',held,reallocatable,canAssign:!getState().receiptLocked&&(reallocatable||held&&allocationOptions(e).some(o=>o.fits))};
  });
- getReadCache()?.set(cacheKey,values);return values;
 }
 
-
-return {latestSheetEvent, scanActivityRows, sheetEvents, syncSheetView, undoSheetEvent, legacyScanOutcomes};
+return {latestSheetEvent, scanActivityRows, projectActivityRows, sheetEvents, syncSheetView, undoSheetEvent, legacyScanOutcomes};
 }

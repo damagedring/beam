@@ -57,19 +57,34 @@ test('Returns reset stays in fullscreen and scanner Enter and Space cannot confi
   await expect(barcode).toBeFocused();
 });
 
-test('Inventory difference completion requires deliberate confirmation after scanning', async ({ beam: page }) => {
+test('Inventory difference completion offers scoped PDF without completing', async ({ beam: page }) => {
   await loadCartons(page, 'Inventory');
   await chooseInventoryScope(page, 'LOC-1');
-  await enterScan(page.locator('#cartonScan'), '0001234567890');
-  await clickReceiptAction(page,'#cartonFinish');
-  const dialog = dialogOf(page);
+  const input=page.locator('#cartonScan'),finish=page.locator('#cartonFinish'),dialog=dialogOf(page);
+  await enterScan(input, '0001234567890');
+  await expect(finish).toHaveText('실물 확인 완료');
+  await page.evaluate(()=>{window.print=()=>{window.printCalls=(window.printCalls||0)+1;};});
+  await finish.click();
   await expect(cancel(dialog)).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(accept(dialog)).toBeFocused();
+  const complete=dialog.getByRole('button',{name:'실물 확인 완료',exact:true}),share=dialog.getByRole('button',{name:'공유',exact:true});
+  await complete.focus();
   await wedge(page, '0001234567890');
   await expect(dialog).toBeVisible();
   await expect(page.locator('#cartonHistory [data-result]')).toHaveCount(1);
-  await accept(dialog).click();
+  await share.click();
+  const print=dialog.getByRole('button',{name:'PDF 저장 / 출력',exact:true});
+  await expect(print).toBeFocused();
+  await print.press('Enter');
+  expect(await page.evaluate(()=>window.printCalls||0)).toBe(0);
+  await print.press('Control+Enter');
+  await expect.poll(()=>page.evaluate(()=>window.printCalls||0)).toBe(1);
+  await expect(page.locator('#printReport .pr-label-work')).toHaveText('Whole location');
+  await expect(page.locator('#printReport .pr-checked dd')).toHaveText('1 / 5');
+  await expect(dialog).toBeVisible();
+  await expect(input).toBeEnabled();
+  await expect(page.locator('#outboundNextDialog')).toBeHidden();
+  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  await complete.click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('#cartonFeedback')).toHaveText('실물 확인 완료 · 차이 처리 필요');
 });

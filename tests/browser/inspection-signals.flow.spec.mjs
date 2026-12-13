@@ -19,9 +19,13 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   await expect(mix).toBeHidden();
   for (let i=0;i<3;i++) await enterScan(scanner,'0012345678901');
   await expect(mix).toBeHidden(); // The SKU exists in another ASN, but this one is not over.
+  const quantity=page.locator('#returnInspectionCount');
+  await expect(quantity).toHaveText('3 / 3 EA');
   await enterScan(scanner,'0012345678901');
   await expect(mix).toBeVisible();
   await expect(mix).toHaveAttribute('data-tone','warning');
+  await expect(quantity).toHaveText('3 + 초과 1 / 3 EA');
+  await expect(quantity).toHaveAttribute('aria-label','정상 확인 3 EA, 초과 1 EA, 예정 3 EA');
   const transient=page.locator('#beamNoticeStrip');
   await expect(transient).toBeHidden();
   const assertTopRail=async()=>{
@@ -67,6 +71,7 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   await expect(page.locator('#excess')).toHaveText('1');
   await expect(page.locator('#orderTabs [aria-current=true]')).toHaveAttribute('data-order-tab','DEMO-001');
   await enterScan(scanner,'0012345678901');
+  await expect(quantity).toHaveText('3 + 초과 2 / 3 EA');
   const noticeText=await mix.textContent();
   expect(noticeText.match(/EX-02 입고 예정 2 EA/g)).toHaveLength(1);
   expect(noticeText.match(/EX-03 입고 예정 5 EA/g)).toHaveLength(1);
@@ -74,6 +79,7 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
   await expect(mix).toBeVisible();
   await page.locator('#undo').click();
   await expect(mix).toBeHidden();
+  await expect(quantity).toHaveText('3 / 3 EA');
   await expect(recent).toHaveCount(0);
   await expect(page.locator('#excess')).toHaveText('0');
 });
@@ -116,16 +122,16 @@ test('lemon information fill and soft coral Returns overage triangle render in t
   await expect(warning).toBeHidden();
 });
 
-test('phone ASN puts progress inside the capsule while Results still shows completion',async({beam:page},info)=>{
+test('phone ASN shows completion outside the Results capsule',async({beam:page},info)=>{
  await page.setViewportSize({width:390,height:844});
  await returnsInspection(page);
  const count=page.locator('#orderInfoPopover summary #returnResultsUnits'),finish=page.locator('#confirmInspection');
  await expect(page.locator('#beamNoticeSlot #returnResultsUnits')).toHaveCount(0);
  await enterScan(page.locator('#barcode'),'0012345678901');
  await expect(count).toBeHidden();
- await expect(finish).toBeHidden();
- await openScopeReceipt(page);
  await expect(finish).toBeInViewport();
+ await expect(page.locator('#orderInfoPopover #confirmInspection')).toHaveCount(0);
+ await openScopeReceipt(page);
  await expect(count).toBeInViewport();
  await expect(count).toHaveText('1 / 5 EA');
  await page.screenshot({path:info.outputPath('returns-capsule-count-mobile.png')});
@@ -146,4 +152,52 @@ test('reference errors use the common red top notice in both themes',async({beam
   await expect(face).toHaveCSS('background-color','rgb(224, 29, 47)');
   await expect(face).toHaveCSS('color','rgb(255, 255, 255)');
  }
+});
+
+test('moving a possible other-ASN scan removes exactly its units from the source pill', async ({beam:page}) => {
+  const item={seller:'Fictional store',sku:'A',barcode:'0012345678901',name:'Jacket',returnChannel:'b2b'};
+  const raw=[
+    {...item,receipt:'DEMO-001',external:'EX-01',returnTracking:'1111-2222-3333',qty:8},
+    {...item,receipt:'DEMO-002',external:'EX-02',qty:2},
+  ];
+  await page.locator('#backup').setInputFiles({name:'fictional-transfer.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[]}))});
+  await openReturnsFixtureOrder(page);
+  const scanner=page.locator('#barcode'),quantity=page.locator('#returnInspectionCount');
+  for(let i=0;i<9;i++)await enterScan(scanner,item.barcode);
+  await expect(quantity).toHaveText('8 + 초과 1 / 8 EA');
+  await page.locator('#scanActivity tr[data-mix-candidate] button[data-assign-event]').click();
+  await page.locator('#allocationCandidates [data-allocate-asn="DEMO-002"]').click();
+  await expect(quantity).toHaveText('1 / 2 EA');
+  const source=page.locator('#orderTabs [data-order-tab="DEMO-001"]');
+  await source.click();
+  await expect(quantity).toHaveText('8 / 8 EA');
+  await expect(page.locator('#actual')).toHaveText('8');
+});
+
+for(const [width,known] of [[1440,false],[390,false],[1440,true]])test('returning from an undone automatic ASN route '+width+(known?' preserves a pre-existing sheet':' closes the empty temporary sheet'),async({beam:page})=>{
+ await page.setViewportSize({width,height:860});
+ const item={seller:'Fictional store',returnChannel:'b2b',qty:3};
+ const raw=[
+  {...item,receipt:'DEMO-001',external:'EX-01',returnTracking:'1111-2222-3333',sku:'A',barcode:'0012345678901',name:'First'},
+  {...item,receipt:'DEMO-002',external:'EX-02',sku:'B',barcode:'0098765432105',name:'Second'},
+ ];
+ await page.locator('#backup').setInputFiles({name:'automatic-route.json',mimeType:'application/json',
+  buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[],...(known?{currentBatch:'existing-job',searchMode:'b2b',receipt:'DEMO-001',store:'Fictional store',orderTabs:['DEMO-001','DEMO-002']}:{})}))});
+ if(known)await expect(page.locator('#barcode')).toBeEnabled();
+ else await openReturnsFixtureOrder(page);
+ const original=page.locator('#orderTabs [data-order-tab=DEMO-001]');
+ const target=page.locator('#orderTabs [data-order-tab=DEMO-002]');
+ await expect(target).toHaveCount(known?1:0);
+ await enterScan(page.locator('#barcode'),'0012345678901');
+ await enterScan(page.locator('#barcode'),'0098765432105');
+ await expect(target).toHaveAttribute('aria-current','true');
+ await expect(page.locator('#actual')).toHaveText('1');
+ await page.locator('#undo').click();
+ await expect(target).toHaveAttribute('aria-current','true');
+ await expect(page.locator('#actual')).toHaveText('0');
+ await original.click();
+ await expect(original).toHaveAttribute('aria-current','true');
+ await expect(page.locator('#actual')).toHaveText('1');
+ await expect(target).toHaveCount(known?1:0);
 });

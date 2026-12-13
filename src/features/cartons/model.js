@@ -241,6 +241,17 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     rememberJob('inventory', group, current);
     return true;
   }
+  function activateInventoryCorrection(group, box, events) {
+    const mode='inventory',current=job(mode,group);
+    if (!current?.done.has(box)||current.reviewed.has(box)||current.method!==methodFor(box)) return false;
+    const replay=events.length?replayCompletion(mode,group,box,events,true):emptyJob(box);
+    if(!replay)return false;
+    evictCompletion(mode,group,box);
+    current.done.delete(box);
+    current.scopes.set(box,replay.scopes.get(box)??emptyScope());
+    for(const event of replay.events){current.events.push(event);tally(current.totals,event,1);}
+    return true;
+  }
   function snapshotDraft(active) {
     return {innerOpen:active.innerOpen,innerNext:active.innerNext, actionCapture:ledger.checkpoint(actionsFor(active)), events:active.events.map(e=>({
       id:e.id,value:e.value,at:e.at,unit:e.unit,...(e.unit==='case'?{caseUnitsOverride:e.qty}:{}),
@@ -271,8 +282,9 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     current.events=current.events.filter(event=>event.box!==box);
     current.scopes.delete(box);
   }
-  function restoreDraft(group,box,draft) {
-    if(locked('outbound',group,box)||!group.boxes.has(box))return false;
+  function restoreDraft(group,box,draft,correction=false) {
+    const completed=job('outbound',group);
+    if(!group.boxes.has(box)||(correction?(!completed?.done.has(box)||completed.reviewed.has(box)):locked('outbound',group,box)))return false;
     const captured = ledger.restore(draft);
     if (!captured) return false;
     const replay=draft.events.length ? replayCompletion('outbound',group,box,draft.events,true) : emptyJob(box);
@@ -281,6 +293,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     const old=scope('outbound',group,box);
     if(!Number.isSafeInteger(totalProgress(current.progress)-totalProgress(old?.progress||emptyProgress())+totalProgress(replay.progress)))return false;
     removeScope(group,box);
+    if(correction)current.done.delete(box);
     const active=replay.scopes.get(box) ?? emptyScope();
     active.actions = captured;
     active.innerOpen=validInnerBox(draft.innerOpen)?draft.innerOpen:0;
@@ -402,7 +415,8 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return progress;
   }
   return {
-    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, completionSnapshot, inventoryCheckpoint, restoreInventoryCheckpoint, draftSnapshot, draftCheckpoint, outboundDrafts, restoreDraft, moveDraft, matchesCompletion, restoreCompletion, evictCompletion, completionDetailBytes, clearSavedCompletions, outboundOrderProgress,
+    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, completionSnapshot, inventoryCheckpoint, restoreInventoryCheckpoint, activateInventoryCorrection, draftSnapshot, draftCheckpoint, outboundDrafts, restoreDraft, moveDraft, matchesCompletion, restoreCompletion, evictCompletion, completionDetailBytes, clearSavedCompletions, outboundOrderProgress,
+    activateOutboundCorrection:(group,box,draft)=>restoreDraft(group,box,draft,true),
     reference: mode => sources.get(mode)?.reference,
     hasUnfinishedWork: () => [...sources.values()].some(source => [...source.jobs.values()].some(job =>
       [...job.scopes].some(([box, scope]) => !job.done.has(box) && (scope.events.length || scope.innerOpen)))),
@@ -426,6 +440,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
       const list = mode === 'inventory' && box === null ? job(mode, group)?.events : scope(mode, group, box)?.events;
       return list?.slice(-limit).reverse() || [];
     },
+    activityEvents:(mode,group,box)=>(mode==='inventory'&&box===null?job(mode,group)?.events:scope(mode,group,box)?.events)??noMarkers,
     scanCount: (mode, group, box) => (mode==='inventory'&&box===null ? job(mode,group)?.events : scope(mode,group,box)?.events)?.length || 0,
     rows: (mode, group, box) => cartonRows(group, box, box === null ? job(mode, group)?.totals : scope(mode, group, box)),
   };

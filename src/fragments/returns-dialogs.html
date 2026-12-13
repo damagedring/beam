@@ -48,13 +48,13 @@
 <h2 id="confirmDifferenceTitle">수량 또는 SKU 차이를 확인하고 검수를 완료할까요?</h2>
 </div>
 <div class="confirm-difference-actions">
-<button id="confirmInspectionShare" type="button" aria-controls="confirmInspectionPrintMenu" aria-expanded="false" aria-label="공유" data-ko-label="공유" data-en-label="Share">
+<button id="confirmInspectionShare" class="inspection-confirm-share" type="button" aria-controls="confirmInspectionPrintMenu" aria-expanded="false" aria-label="공유" data-ko-label="공유" data-en-label="Share">
 <svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-share"/></svg>
 </button>
 <button id="confirmDifferenceClose" type="button" autofocus>취소</button>
 <button id="confirmDifferenceAccept" type="button">검수 완료</button>
 </div>
-<div id="confirmInspectionPrintMenu" hidden>
+<div id="confirmInspectionPrintMenu" class="inspection-confirm-print-menu" hidden>
 <button id="confirmInspectionPrint" type="button" data-ko="PDF 저장 / 출력" data-en="Save PDF / Print">PDF 저장 / 출력</button>
 </div>
 </dialog>
@@ -163,9 +163,9 @@
     <aside id="physicalPutaway" class="inspection-location-guide" hidden><section id="physicalLastPicking" class="last-scanned-picking inspection-location-list" data-ko-label="피킹 위치 안내" data-en-label="Picking location guidance" aria-label="피킹 위치 안내"></section></aside>
    </div>
   </div>
-  <div class="inspection-workbench physical-workbench inspection-ledger-deck" tabindex="0" role="region" aria-label="입력 기록과 기록한 제품" data-ko-label="입력 기록과 기록한 제품" data-en-label="Recent scans and counted products">
-   <section class="inspection-glass-ledger inspection-recent-panel"><details id="physicalRecentPanel" class="inspection-ledger-panel" aria-labelledby="physicalRecentTitle" open>
-    <summary class="inspection-ledger-heading" id="physicalRecentTitle" aria-labelledby="recentScanLabelPhysical"><span id="recentScanLabelPhysical" data-ko="최근 입력 5건" data-en="Last 5 scans" hidden>최근 입력 5건</span><svg class="inspection-recent-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
+  <div class="inspection-workbench physical-workbench inspection-ledger-deck" data-results-in-scope tabindex="0" role="region" aria-label="입력 기록과 기록한 제품" data-ko-label="입력 기록과 기록한 제품" data-en-label="Recent scans and counted products">
+   <section class="inspection-glass-ledger inspection-recent-panel"><button id="physicalActivityExpand" type="button" class="inspection-inline-icon inspection-history-expand" aria-expanded="false" aria-controls="activityDialog" aria-haspopup="dialog" aria-label="입력 기록 펼치기" data-ko-label="입력 기록 펼치기" data-en-label="Open scan history" title="입력 기록 펼치기" data-ko-title="입력 기록 펼치기" data-en-title="Open scan history"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-expand"/></svg></button><div class="inspection-ledger-scope" id="physicalRecentScope"><div class="inspection-scope-capsule"><span id="physicalRecentScopeName"></span><button id="physicalResultsTrigger" aria-label="검수 결과" data-ko-label="검수 결과" data-en-label="Results" class="inspection-action-results" type="button" aria-controls="physicalResultsPopover" aria-expanded="false" aria-haspopup="dialog" aria-describedby="physicalRecentScopeName physicalTotal"></button></div></div><details id="physicalRecentPanel" class="inspection-ledger-panel" aria-labelledby="physicalRecentTitle" open>
+    <summary class="inspection-ledger-heading inspection-recent-header" id="physicalRecentTitle" aria-labelledby="recentScanLabelPhysical"><span id="recentScanLabelPhysical" data-ko="최근 입력 5건" data-en="Last 5 scans" hidden>최근 입력 5건</span><svg class="inspection-recent-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
     <div class="inspection-ledger-scroll tablewrap inspection-recent-ledger" id="physicalRecentViewport"><table id="physicalRecentLedger" class="activity-sheet compact-activity inspection-ledger-table inspection-recent-table"><colgroup><col><col><col><col></colgroup><thead><tr>
      <th scope="col" data-ko="제품명" data-en="Product">제품명</th>
      <th scope="col" data-ko="수량" data-en="Units">수량</th>
@@ -173,21 +173,32 @@
      <th scope="col" data-ko="등급" data-en="Grade">등급</th>
     </tr></thead><tbody id="physicalRecent"></tbody></table></div>
     </details><span id="physicalScanSequence" hidden></span></section>
+  <section class="scope-receipt-popover" id="physicalResultsPopover" role="dialog" aria-modal="false" aria-labelledby="physicalResultsTitle" hidden inert>
+   <button id="physicalResultsClose" class="scope-results-close" type="button" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button>
+   <div class="scope-receipt-slot">
   <section class="inspection-glass-ledger inspection-results-card" aria-label="Results">
   <details id="physicalReview" class="inspection-ledger-panel inspection-results-body" open>
-   <summary><span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small data-ko="기록한 제품" data-en="Counted products">기록한 제품</small></span><strong id="physicalResultsUnits" class="inspection-results-units"></strong><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
+   <summary><span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small class="scope-results-context" id="physicalResultsTitle" data-ko="기록한 제품" data-en="Counted products">기록한 제품</small></span><strong id="physicalResultsUnits" class="inspection-results-units"></strong><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
    <div id="physicalRows" class="inspection-results-scroll" tabindex="0" role="region" data-ko-label="기록한 제품" data-en-label="Counted products" aria-label="기록한 제품"></div>
   </details>
-  <footer class="inspection-results-actions">
-    <div class="inspection-results-progress" role="status" aria-atomic="true"><strong id="physicalTotal"></strong></div>
-    <div class="inspection-sheet-actions" role="group" aria-label="검수 작업" data-ko-label="검수 작업" data-en-label="Inspection actions">
-     <button id="physicalFinish" type="button" data-ko="검수 완료" data-en="Finish inspection">검수 완료</button>
-     <button id="physicalReopen" type="button" data-ko="완료 기록 수정" data-en="Edit completed count" hidden>완료 기록 수정</button>
-     <button id="physicalPause" type="button" data-ko="다른 반송장" data-en="Another waybill">다른 반송장</button>
-     <button id="physicalExportCurrent" class="inspection-results-icon" type="button" disabled aria-label="이 검수 XLSX 저장" data-ko-label="이 검수 XLSX 저장" data-en-label="Download this count as XLSX" title="이 검수 XLSX 저장" data-ko-title="이 검수 XLSX 저장" data-en-title="Download this count as XLSX"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-share"/></svg></button>
-    </div>
-  </footer>
+  <details id="physicalRevisionHistory" hidden>
+   <summary data-ko="이전 완료본" data-en="Earlier completions">이전 완료본</summary>
+   <div id="physicalRevisionList"></div>
+  </details>
   </section>
+   </div>
+  </section>
+  <div class="order-info-veil" aria-hidden="true"></div>
+  </div>
+  <div class="inspection-results-actions inspection-action-widget">
+    <div class="inspection-results-progress inspection-action-progress"><strong id="physicalTotal" role="status" aria-atomic="true"></strong></div>
+    <div class="inspection-sheet-actions" role="group" aria-label="검수 작업" data-ko-label="검수 작업" data-en-label="Inspection actions">
+     <button id="physicalRecount" type="button" data-ko="0개부터 다시 세기" data-en="Recount from zero" hidden>0개부터 다시 세기</button>
+     <button id="physicalPause" type="button" data-ko="다른 반송장" data-en="Another waybill">다른 반송장</button>
+     <button id="physicalExportCurrent" class="inspection-results-icon inspection-action-icon" type="button" disabled aria-label="이 검수 공유" data-ko-label="이 검수 공유" data-en-label="Share this inspection" title="공유" data-ko-title="공유" data-en-title="Share" aria-haspopup="dialog" aria-controls="physicalShareDialog"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-share"/></svg></button>
+     <button id="physicalReopen" class="inspection-action-primary" type="button" hidden>재검수 시작</button>
+     <button id="physicalFinish" class="inspection-action-primary" type="button" aria-haspopup="dialog" data-ko="검수 완료" data-en="Finish inspection">검수 완료</button>
+    </div>
   </div>
   <details id="physicalImport" hidden>
    <summary data-ko="이미 찍은 검수 가져오기" data-en="Bring in earlier scans">이미 찍은 검수 가져오기</summary>
@@ -208,3 +219,17 @@
   </form>
   </div>
  </main>
+
+
+<dialog class="inspection-share-dialog" id="physicalShareDialog" data-beam-confirmation aria-labelledby="physicalShareTitle" aria-describedby="physicalShareScope">
+ <div class="dialog-heading">
+  <h2 id="physicalShareTitle" data-ko="공유" data-en="Share">공유</h2>
+  <button id="physicalShareClose" type="button" aria-label="닫기" data-ko-label="닫기" data-en-label="Close" autofocus><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+ </div>
+ <div class="beam-share-actions">
+  <button id="physicalShareDownload" type="button">
+   <span data-ko="이 검수 XLSX 저장" data-en="Download this count as XLSX">이 검수 XLSX 저장</span>
+   <small id="physicalShareScope"></small>
+  </button>
+ </div>
+</dialog>

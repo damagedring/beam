@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, openCartons, openScopeReceipt, closeScopeReceipt, enterScan, test } from './beam-fixture.mjs';
+import { goBeamHome, chooseInventoryScope, openCartons, openScopeReceipt, closeScopeReceipt, enterScan, test } from './beam-fixture.mjs';
 
 test('Returns leaves width for the Location code without side navigation',async({beam:page},info)=>{
  await page.getByRole('button',{name:'Settings'}).click();
@@ -52,7 +52,7 @@ test('Inventory Location display is the same readout and is not the inspection s
  await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
  await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
  await help.getByRole('button',{name:'닫기',exact:true}).click();
- await page.locator('#beamHomeBack').click();
+ await goBeamHome(page);
  await openCartons(page,'Inventory');
  const code='27 105 C';
  await chooseInventoryScope(page,code,'');

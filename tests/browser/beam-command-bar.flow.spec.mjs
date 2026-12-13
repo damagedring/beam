@@ -1,0 +1,150 @@
+import {expect} from '@playwright/test';
+import {enterScan,returnsInspection,test,loadCartons,goBeamHome} from './beam-fixture.mjs';
+import {combinedWorkbook} from './reference-fixture.mjs';
+
+const workbook=combinedWorkbook({pickingName:'Outbound Carton',picking:[
+ ['Order ID','Carton Label ID','Product Barcode','SKU','Product Name','Picked Units','Destination Store'],
+ ['O1','000-BOX','0001234567890','S1','Shell jacket','3','North shop'],
+ ['O2','DUP','0002222222222','S2','Shell vest','1','South shop'],
+ ['O3','DUP','0003333333333','S3','Shell cap','1','West shop'],
+],inventory:[
+ ['Location','Carton ID','Product Barcode','SKU','Product Name','Quantity'],
+ ['A-01','0007','0001234567890','S1','Shell jacket','5'],
+ ['A-01','0009','0003333333333','S3','Shell cap','2'],
+ ['A-02','0008','0002222222222','S2','Shell vest','4'],
+ ['A-03','0008','0002222222222','S2','Shell vest','4'],
+]});
+
+async function open(page,kind){
+ await page.locator('#beamHomeBack').click();
+ const dialog=page.locator('#beamCommand');
+ await expect(dialog).toBeVisible();
+ await dialog.locator('#beamCommandChoose').click();
+ await dialog.locator('[data-command-mode='+kind+']').click();
+ return dialog.locator('#beamCommandValue');
+}
+
+for(const [width,theme,on,off] of [[1440,'light','rgb(255, 255, 255)','rgb(21, 21, 21)'],[390,'dark','rgb(18, 18, 18)','rgb(249, 249, 246)'],[320,'light','rgb(255, 255, 255)','rgb(21, 21, 21)']]){
+ test('UX-07a centered inverse capsule, exact Home menu and keyboard behavior at '+width,async({beam:page},info)=>{
+  await page.setViewportSize({width,height:790});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.evaluate(value=>localStorage.setItem('returns-app-theme',value),theme);
+  await page.reload();
+  await page.locator('#beamHomeCommand').click();
+  const dialog=page.locator('#beamCommand'), choose=dialog.locator('#beamCommandChoose'),bar=dialog.locator('.beam-command-bar');
+  await expect(choose).toBeFocused();
+  await expect(bar).toHaveCSS('background-color',off);
+  await expect(bar).toHaveCSS('border-top-left-radius','999px');
+  await expect(bar).toHaveCSS('animation-name','none');
+  await expect(dialog.locator('#beamCommandGo')).toHaveCSS('background-color',on);
+  await expect(dialog.locator('#beamCommandValue')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(dialog).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(bar.locator('.beam-command-mark')).toBeVisible();
+  await expect(bar).not.toContainText(/\bBEAM\b/);
+  const bounds=await bar.boundingBox();expect(Math.abs(bounds.x+bounds.width/2-width/2)).toBeLessThan(2);
+  expect(Math.abs(bounds.y+bounds.height/2-395)).toBeLessThan(4);
+  await choose.press('ArrowDown');
+  await expect(bar).toHaveCSS('border-top-left-radius','28px');
+  await expect(bar).toHaveCSS('border-bottom-left-radius','0px');
+  const options=dialog.locator('[data-command-mode]');
+  expect(await options.evaluateAll(nodes=>nodes.map(node=>[node.querySelector('strong').textContent,node.querySelector('small').textContent]))).toEqual(
+   await page.locator('.beam-home-choices .beam-home-word').evaluateAll(nodes=>nodes.map(node=>[...node.querySelectorAll('[lang]')].map(part=>part.textContent)))
+  );
+  await expect(options.first()).toBeDisabled();
+  await expect(options.nth(1)).toBeFocused();
+  await page.screenshot({path:info.outputPath('command-menu.png')});
+  await page.keyboard.press('Escape');await expect(choose).toBeFocused();
+  await expect(dialog).toBeVisible();await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();await expect(page.locator('#beamHomeCommand')).toBeFocused();
+ });
+}
+
+test('UX-07a carton and Inventory routes refuse ambiguity and preserve accepted scans',async({beam:page})=>{
+ await loadCartons(page,'Inventory',workbook,'Inventory Cartons');
+ await goBeamHome(page);
+ await loadCartons(page,'Outbound',workbook);
+ let field=await open(page,'outbound');
+ await enterScan(field,'DUP');
+ await expect(page.locator('#beamCommandFeedback')).toContainText('여러 대상');
+ await enterScan(field,'0001234567890');
+ await expect(page.locator('#beamCommandFeedback')).toContainText('일치하는 대상');
+ await enterScan(field,'000-BOX');
+ await expect(page.locator('#beamCommand')).toBeHidden();
+ await expect(page.locator('#cartonCurrent')).toHaveText('000-BOX');
+ const scan=page.locator('#cartonScan');
+ await expect(scan).toBeEnabled();
+ await enterScan(scan,'0001234567890');
+ await expect(page.locator('#cartonScanSequence [aria-current=true]')).toHaveText('1');
+ field=await open(page,'inventory');
+ await enterScan(field,'0008');
+ await expect(page.locator('#beamCommandFeedback')).toContainText('여러 대상');
+ await enterScan(field,'0007');
+ await expect(page.locator('#cartonCurrent')).toHaveText('0007');
+ field=await open(page,'inventory');
+ await enterScan(field,'A-01');
+ const box=page.locator('#beamCommandBox');
+ await expect(box).toBeFocused();
+ await box.press('Enter');
+ await expect(page.locator('#cartonCurrent')).toHaveText('Location 전체');
+ field=await open(page,'outbound');
+ await enterScan(field,'000-BOX');
+ await expect(page.locator('#cartonScanSequence [aria-current=true]')).toHaveText('1');
+});
+
+test('UX-07a Returns waybill resumes the same work and is never treated as a product scan',async({beam:page})=>{
+ await returnsInspection(page,{singleOrder:true});
+ const scanner=page.locator('#barcode');
+ await enterScan(scanner,'0012345678901');
+ const ord=page.locator('#returnScanSequence [aria-current=true]');
+ await expect(ord).toHaveText('1');
+ const field=await open(page,'returns');
+ await enterScan(field,'0012345678901');
+ await expect(page.locator('#beamCommandFeedback')).toContainText('일치하는 대상');
+ await expect(ord).toHaveText('1');
+ await enterScan(field,'1111-2222-3333');
+ await expect(page.locator('#beamCommand')).toBeHidden();
+ await expect(ord).toHaveText('1');
+});
+
+for(const width of [320,1440])test('launcher can scope a carton label to a Location at '+width,async({beam:page},info)=>{
+ await page.setViewportSize({width,height:700});
+ await loadCartons(page,'Inventory',workbook,'Inventory Cartons');
+ const location=await open(page,'inventory'),box=page.locator('#beamCommandBox');
+ await enterScan(location,'A-01');
+ await expect(box).toBeFocused();
+ await enterScan(box,'0008');
+ await expect(page.locator('#beamCommandFeedback')).toContainText('이 로케이션에서');
+ await expect(page.locator('#beamCommandFeedback')).toHaveCSS('color','rgb(250, 250, 247)');
+ await expect(box).toHaveAttribute('aria-invalid','true');
+ await expect(location).toHaveValue('A-01');
+ await expect(box).toBeInViewport();
+ await page.screenshot({path:info.outputPath('inventory-command.png')});
+ await enterScan(box,'0009');
+ await expect(page.locator('#cartonInspectionTitle')).toHaveText('A-01');
+ await expect(page.locator('#cartonCurrent')).toHaveText('0009');
+ const anotherLocation=await open(page,'inventory');
+ await enterScan(anotherLocation,'A-03');
+ await enterScan(box,'0008');
+ await expect(page.locator('#cartonInspectionTitle')).toHaveText('A-03');
+ await expect(page.locator('#cartonCurrent')).toHaveText('0008');
+});
+
+test('Returns launcher searches store and external identifiers without submitting product scans',async({beam:page})=>{
+ await returnsInspection(page,{singleOrder:true});
+ await enterScan(page.locator('#barcode'),'0012345678901');
+ let field=await open(page,'returns');
+ await enterScan(field,'Fictional');
+ const choices=page.locator('#beamCommandMatches button');
+ await expect(choices).toHaveCount(1);
+ await expect(choices.first()).toContainText('Fictional store');
+ await field.press('ArrowDown');
+ await expect(choices.first()).toBeFocused();
+ await choices.first().press('Enter');
+ await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
+ field=await open(page,'returns');
+ await enterScan(field,'ref-1');
+ await expect(choices).toHaveCount(1);
+ await choices.first().click();
+ await expect(page.locator('#beamCommand')).toBeHidden();
+ await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
+});

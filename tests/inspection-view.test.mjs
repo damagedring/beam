@@ -5,7 +5,7 @@ import {createInspectionView} from '../src/features/returns/inspection-view.js';
 test('inspection totals and page changes retain the selected order and quantities',()=>{
  const nodes=new Map();
  const $=id=>{
-  if(!nodes.has(id))nodes.set(id,{value:'',style:{},classList:{toggle(){}},open:true,textContent:''});
+  if(!nodes.has(id))nodes.set(id,{value:'',style:{},classList:{toggle(){}},toggleAttribute(name,value){this[name]=value;},open:true,textContent:''});
   return nodes.get(id);
  };
  $('filter').value='all';
@@ -20,6 +20,7 @@ test('inspection totals and page changes retain the selected order and quantitie
  view.drawInspectionTotals(rows);
  assert.equal($('expected').textContent,'201');
  assert.equal($('actual').textContent,'1');
+ assert.equal($('returnExceptionStack')['data-scan-started'],true);
  assert.equal($('missing').textContent,'200');
  view.drawComparison(rows);
  assert.equal($('resultPageLabel').textContent,'1–200 / 201');

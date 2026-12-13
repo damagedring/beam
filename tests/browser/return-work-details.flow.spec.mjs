@@ -1,19 +1,24 @@
 import {expect} from '@playwright/test';
 import {buffer} from 'node:stream/consumers';
-import {enterScan,openWorkFolderManager,returnsInspection,test} from './beam-fixture.mjs';
+import { goBeamHome, enterScan,openWorkFolderManager,returnsInspection,test} from './beam-fixture.mjs';
 
 for(const phone of [false,true])test.describe(phone?'compact':'desktop',()=>{
 if(phone)test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
 test(`work details round-trip without changing ASN tracking or counts (${phone?'compact':'desktop'})`,async({beam:page})=>{
   await returnsInspection(page,{singleOrder:true});
   await enterScan(page.locator('#barcode'),'0012345678901');
-  await page.locator('#beamHomeBack').click();
-  if(!await page.locator('#beamHome').isVisible())await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
+  if(!await page.locator('#beamHome').isVisible())await goBeamHome(page);
   await openWorkFolderManager(page);
   const folder=page.locator('#workFolderDialog');
   const button=name=>folder.getByRole('button',{name,exact:typeof name==='string'});
   await button(/미분류 작업/).click();
-  await button(/작업 1/).click();
+  const summary=button(/작업 1/);
+  await expect(summary).toContainText(/반품검수 B2B/);
+  await expect(summary).toContainText(/기록 수량 1 EA/);
+  await expect(summary).toContainText(/확정 차이 정보 없음/);
+  await expect(summary).toContainText(/\d{4}/);
+  await summary.click();
   await button('작업 정보 편집').click();
   await folder.getByRole('textbox',{name:'작업 이름',exact:true}).fill('12월 실물 대조');
   const waybill=folder.getByRole('textbox',{name:'실물 반송장번호',exact:true});

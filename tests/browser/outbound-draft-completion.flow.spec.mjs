@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
 
 async function draftExists(page) {
   return page.evaluate(async () => {
@@ -15,7 +15,7 @@ async function openCaseFixture(page) {
   await help.getByRole('button', {name: 'Cry Later 예제 체험'}).click();
   await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
   await help.getByRole('button', {name: '닫기', exact: true}).click();
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page, 'Outbound');
 }
 
@@ -70,7 +70,6 @@ test('only the newest tab may Finish an edited FULL draft of the same work', asy
   await expect(second.locator('#cartonCount')).toContainText('4 / 전체 예정 10');
   expect(await draftExists(second)).toBe(true);
   await clickReceiptAction(second,'#cartonFinish');
-  await second.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
   await expect(second.locator('#cartonFeedback')).toContainText('실물 확인 완료');
   await expect.poll(() => draftExists(second)).toBe(false);
   await second.reload();

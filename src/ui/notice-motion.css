@@ -24,29 +24,34 @@
  }
 
  /* Keep the ASN action in the same notice face instead of adding a row above the dock. */
- #returnMixNotice:has(>#reviewMixAsns:not([hidden])){
+ #returnMixNotice:has(.return-mix-actions > button:not([hidden])){
   display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
   background:var(--notice-surface);
  }
- #returnMixNotice:has(>#reviewMixAsns:not([hidden]))>#returnMixHint{
+ #returnMixNotice:has(.return-mix-actions > button:not([hidden]))>#returnMixHint{
   min-inline-size:0;padding-inline:12px;transform:none;
  }
- #returnMixNotice:has(>#reviewMixAsns:not([hidden]))>#returnMixHint::after{display:none}
- #reviewMixAsns:not([hidden]){
+ #returnMixNotice:has(.return-mix-actions > button:not([hidden]))>#returnMixHint::after{display:none}
+ .return-mix-actions > button:not([hidden]){
   pointer-events:auto;min-block-size:32px;margin-inline-end:8px;padding-inline:var(--beam-pill-inset);
   color:var(--ink);background:var(--surface);border-radius:999px;
   font:inherit;font-size:.8125rem;white-space:nowrap;
  }
+ .return-mix-actions{display:flex;flex-wrap:wrap;justify-content:end;gap:4px;pointer-events:auto;padding-block:2px}
+ .return-mix-actions:not(:has(>button:not([hidden]))){display:none}
  /* Equal side rails center the message on desktop without moving the action. */
  @media(min-width:761px){
-  #returnMixNotice:has(>#reviewMixAsns:not([hidden])){
-   grid-template-columns:minmax(9rem,1fr) minmax(0,max-content) minmax(9rem,1fr);
+  #returnMixNotice:has(.return-mix-actions > button:not([hidden])){
+   grid-template-columns:minmax(10rem,1fr) minmax(0,max-content) minmax(10rem,1fr);
   }
-  #returnMixNotice:has(>#reviewMixAsns:not([hidden]))>#returnMixHint{grid-column:2}
-  #reviewMixAsns:not([hidden]){grid-column:3;justify-self:end}
+  #returnMixNotice:has(.return-mix-actions > button:not([hidden]))>#returnMixHint{grid-column:2}
+  .return-mix-actions{grid-column:3;justify-self:end;max-inline-size:100%}
+ }
+ @media(max-width:600px){
+  .return-mix-actions:has(>button:nth-child(2):not([hidden])){display:grid}
  }
  @media(max-width:1060px){
-  #reviewMixAsns:not([hidden]){min-block-size:44px}
+  .return-mix-actions > button:not([hidden]){min-block-size:44px}
  }
  .beam-notice-prism{position:relative;transform-style:preserve-3d;transform:translateZ(calc(var(--notice-depth) * -1))}
  .beam-notice-face{

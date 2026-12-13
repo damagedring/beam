@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { test, enterScan, openReturnsFixtureOrder, seedOtherPhysicalCounts } from './beam-fixture.mjs';
+import {clickReceiptAction, goBeamHome, test, enterScan, openReturnsFixtureOrder, seedOtherPhysicalCounts } from './beam-fixture.mjs';
 
 const waybill = '00012345678901234567';
 const sku = '0000456';
@@ -106,7 +106,8 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await expect(page.locator('#physicalSheets [aria-pressed=true]')).toHaveAttribute('data-grade','001-A');
   await page.setViewportSize({ width:1440, height:900 });
   await page.screenshot({path:testInfo.outputPath('desktop.png')});
-  await page.locator('#physicalFinish').click();
+  await clickReceiptAction(page,'#physicalFinish');
+  await expect(page.locator('.inspection-completion-feedback:popover-open')).toContainText('4 EA');
   await expect(inspection).toBeHidden();
   await expect(dialog).toBeVisible();
   await expect(page.locator('#physicalWaybill')).toBeFocused();
@@ -132,9 +133,19 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await page.locator('#physicalSaved').getByRole('button',{name:new RegExp(waybill)}).click();
   await expect(inspection).toBeVisible();
   await expect(dialog).toBeHidden();
-  await expect(page.locator('#physicalReopen')).toBeFocused();
+  await expect(page.locator('#physicalRows')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#physicalFinish')).toBeHidden();
+  const share=page.locator('#physicalShareDialog');
+  await page.locator('#physicalExportCurrent').click();
+  await expect(share).toContainText(waybill);
+  await share.getByRole('button',{name:/이 검수 XLSX 저장/}).press('Enter');
+  await expect(share).toBeVisible();
+  await share.getByRole('button',{name:'닫기'}).click();
+  await expect(page.locator('#physicalExportCurrent')).toBeFocused();
+  await page.locator('#physicalExportCurrent').click();
   const [single] = await Promise.all([
-    page.waitForEvent('download'), page.locator('#physicalExportCurrent').click(),
+    page.waitForEvent('download'), share.getByRole('button',{name:/이 검수 XLSX 저장/}).click(),
   ]);
   expect([...await readFile(await single.path())]).toEqual(bytes);
   await expect(page.locator('#physicalTotal')).toHaveText('실물 4개');
@@ -148,7 +159,7 @@ test('imports only a deliberately chosen matching inspection, dedupes retries an
   await openReturnsFixtureOrder(page);
   for (let n=0;n<2;n++) await enterScan(page.locator('#barcode'),'ITEM-1');
   await expect(page.locator('#scanActivity')).toContainText(sku);
-  await page.locator('#beamHomeBack').press('Space');
+  await goBeamHome(page, 'keyboard');
   await page.getByRole('button',{name:/Returns/}).press('Space');
   const query = page.locator('#beamQuery');
   await expect(query).toBeVisible();
@@ -177,6 +188,7 @@ test('imports only a deliberately chosen matching inspection, dedupes retries an
   await expect(page.locator('#physicalNotice')).toContainText('SKU와 등급');
   await addGrade(page, '002-D', 'NON_SELLABLE');
   await page.locator('#physicalSheets button[data-grade=""]').click();
+  await page.locator('#physicalResultsTrigger').click();
   const row = page.locator('#physicalRows .physical-row');
   await row.locator('summary').click();
   await row.getByLabel('제품 등급').selectOption('002-D');
@@ -329,12 +341,13 @@ for (const mobile of [false, true]) {
       await expect(page.locator('#physicalNotice')).toContainText('등급');
       await addGrade(page,'001-A','SELLABLE');
       await page.locator('#physicalSheets button[data-grade=""]').click();
+      await page.locator('#physicalResultsTrigger').click();
       const row=page.locator('#physicalRows .physical-row');
       await row.locator('summary').click();
       await row.locator('select').selectOption('001-A');
       await row.getByRole('button',{name:'수정 저장'}).click();
       await expect(row).toContainText('001-A · × 1');
-      await page.locator('#physicalFinish').click();
+      await clickReceiptAction(page,'#physicalFinish');
       await expect(page.locator('#physicalActive')).toBeHidden();
     });
   });

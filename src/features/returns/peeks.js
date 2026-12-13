@@ -1,11 +1,11 @@
-import { bindScopeInfo,positionScopeInfo,setScopePaneOpen } from '../../components/inspection-console/scope-info.js';
+import { bindResultsDisclosure,setScopePaneOpen } from '../../components/inspection-console/scope-info.js';
 import { productIdentityMarkup } from '../../components/product-identity/view.js';
 
 export function createReturnsPeeks({
  $,document,window,esc,tr,isEnglish,getState,
  receiptDisplay,activityCellState,beamIcon,
 }){
- let questRows=[],questHotkeyHeld=false,questReturnFocus=null,orderInfoAnchor=null,orderInfoPinned=false;
+ let questRows=[],questHotkeyHeld=false,questReturnFocus=null,results=null;
  const virtualLists=new Map();
 function syncQuestPeek(){$('questPeekTitle').textContent=$('questTitle').textContent+' · '+$('questSummary').textContent;setVirtualList('questPeekList',questRows);}
 function endQuestPeek(){questHotkeyHeld=false;const pane=$('questPeek'),restore=typeof document!=='undefined'&&pane.contains?.(document.activeElement);setScopePaneOpen(pane,false);virtualLists.delete('questPeekList');$('questPeekList').replaceChildren();if(restore&&questReturnFocus?.isConnected)questReturnFocus.focus({preventScroll:true});questReturnFocus=null;}
@@ -22,27 +22,7 @@ function setVirtualList(id,rows){const el=$(id);virtualLists.set(id,{rows,start:
 function renderVirtualList(id){const el=$(id),model=virtualLists.get(id);if(!model)return;const height=64,start=Math.max(0,Math.floor(el.scrollTop/height)-6),end=Math.min(model.rows.length,start+Math.ceil((el.clientHeight||600)/height)+18);if(model.start===start&&model.end===end)return;model.start=start;model.end=end;const spacer=n=>n?`<li class="virtual-spacer" aria-hidden="true" style="height:${n*height}px"></li>`:'';el.innerHTML=spacer(start)+model.rows.slice(start,end).map((r,i)=>questItemMarkup(r).replace('<li ',`<li aria-posinset="${start+i+1}" aria-setsize="${model.rows.length}" `)).join('')+spacer(model.rows.length-end);if(!model.rows.length)el.innerHTML='<li class="quest-empty">'+(isEnglish()?'No expected items':'예정 상품 없음')+'</li>';}
 function drawSkuQuest(rows){const expected=rows.filter(r=>!r.unregistered),done=expected.filter(r=>r.status==='일치').length;questRows=expected;$('skuQuest').hidden=!getState().receipt;$('questTitle').textContent=isEnglish()?'Expected return receipts':'반품 입고 예정 수량';$('questSummary').textContent=isEnglish()?`${done} / ${expected.length} SKU complete`:`${done} / ${expected.length} SKU 완료`;$('questNote').textContent=isEnglish()?'Inspected / expected · EA':'검수 / 예정 · EA';$('questAlerts').textContent='';$('questList').replaceChildren();}
 
-function closeOrderInfo(restore=false){
- const pane=$('orderInfoPopover');if(!pane||pane.hidden)return;
- const inside=pane.contains(document.activeElement),anchor=orderInfoAnchor,pinned=orderInfoPinned;
- setScopePaneOpen(pane,false);pane.inert=false;delete pane.dataset.preview;pane.removeAttribute('data-receipt');orderInfoPinned=false;orderInfoAnchor=null;
- for(const b of document.querySelectorAll('[data-order-info]'))b.setAttribute('aria-expanded','false');
- if(restore&&pinned&&anchor?.isConnected)anchor.focus({preventScroll:true});
- else if(inside)$('barcode').focus({preventScroll:true});
-}
-function showOrderInfo(id,anchor,pinned=false){
- if(!id||id!==getState().receipt)return;
- if(document.querySelector('dialog[open]')||!$('questPeek').hidden)return;
- if(orderInfoPinned&&!pinned)return;
- const pane=$('orderInfoPopover');orderInfoAnchor=anchor;orderInfoPinned=pinned;pane.dataset.receipt=id;
- const title=$('orderInfoTitle');title.textContent=receiptDisplay(id)||id;title.title=title.textContent;
- pane.dataset.preview=String(!pinned);
- pane.inert=!pinned;
- setScopePaneOpen(pane,true);
- positionScopeInfo(pane,anchor,window,680);
- for(const b of document.querySelectorAll('[data-order-info]'))b.setAttribute('aria-expanded',String(b.dataset.orderInfo===id));
- if(pinned)$('orderInfoClose').focus({preventScroll:true});
-}
+function closeOrderInfo(restore=false){results?.close(restore);}
 function bindQuest(){
 document.addEventListener('keydown',startQuestPeek);
 document.addEventListener('keyup',e=>{if(e.key==='F2')endQuestPeek();});
@@ -51,19 +31,17 @@ window.addEventListener('blur',endQuestPeek);document.addEventListener('visibili
 
 }
 function bindOrder(){
-bindScopeInfo($('orderTabs'),{selector:'#activeOrderInfo',
- open:button=>showOrderInfo(button.dataset.orderInfo,button),
- leave:()=>{if(!orderInfoPinned)closeOrderInfo();},
- activate:button=>{if(orderInfoPinned)closeOrderInfo(true);else showOrderInfo(button.dataset.orderInfo,button,true);},
-});
-document.querySelector('.order-workspace-top').addEventListener('scroll',()=>closeOrderInfo());
-$('orderInfoClose').onclick=()=>closeOrderInfo(true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!document.querySelector('dialog[open]')&&!$('orderInfoPopover').hidden){e.preventDefault();closeOrderInfo(true);}});
-document.addEventListener('pointerdown',e=>{if(!document.querySelector('dialog[open]')&&!$('orderInfoPopover').hidden&&!$('orderInfoPopover').contains(e.target)&&!$('activeOrderInfo')?.contains(e.target))closeOrderInfo();});
-window.addEventListener('scroll',e=>{if(!$('orderInfoPopover').contains(e.target))closeOrderInfo();},true);
-window.addEventListener('resize',()=>{const pane=$('orderInfoPopover');if(orderInfoPinned&&orderInfoAnchor?.getClientRects().length)positionScopeInfo(pane,orderInfoAnchor,window,680);else closeOrderInfo();});window.addEventListener('blur',()=>closeOrderInfo());document.addEventListener('visibilitychange',()=>{if(document.hidden)closeOrderInfo();});
-
-
+ const button=$('activeOrderInfo'),pane=$('orderInfoPopover');
+ results=bindResultsDisclosure({button,pane,closeButton:$('orderInfoClose'),scanner:$('barcode'),
+  beforeOpen(){
+   const id=button.dataset.resultsReceipt;
+   if(!id||id!==getState().receipt||!$('questPeek').hidden)return false;
+   pane.dataset.receipt=id;
+   const title=$('orderInfoTitle');title.textContent=title.title=receiptDisplay(id)||id;
+   return true;
+  },
+  onClose:()=>pane.removeAttribute('data-receipt'),
+ });
  for(const id of ['questPeekList'])$(id).addEventListener('scroll',()=>renderVirtualList(id));
 }
 return {

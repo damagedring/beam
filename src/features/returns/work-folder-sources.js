@@ -1,7 +1,7 @@
 import { getIndex } from '../../domain/reconcile.js';
 import { defaultInspectionWorkspace } from '../../platform/inspection-completion-record.js';
-import { physicalGradeSheets } from './physical-count-model.js';
-import { createPhysicalCountStore } from './physical-count-store.js';
+import { physicalGradeSheets, physicalWaybill } from './physical-count-model.js';
+import { createPhysicalCountStore, scopedPhysicalCountKey } from './physical-count-store.js';
 
 export function finishedCountParts(data, records, workspaceId=defaultInspectionWorkspace) {
   const index=getIndex(data), codes=new Map(), reasons=new Map();
@@ -32,4 +32,29 @@ export function finishedCountParts(data, records, workspaceId=defaultInspectionW
 
 export async function readFinishedCounts(data, workspaceId=defaultInspectionWorkspace) {
   return finishedCountParts(data, await createPhysicalCountStore(workspaceId).list(record => !!record.finishedAt), workspaceId);
+}
+
+function blindBatchWaybill(batch, workspace) {
+  if (workspace===defaultInspectionWorkspace)
+    return batch.startsWith('physical-return:')?batch.slice('physical-return:'.length):null;
+  if(!batch.startsWith('physical-return-scoped:'))return null;
+  try{
+    const pair=JSON.parse(batch.slice('physical-return-scoped:'.length));
+    return pair.length===2&&pair[0]===workspace&&typeof pair[1]==='string'?pair[1]:null;
+  }catch{return null;}
+}
+
+// Resolve only selected Blind batches. Keep the filed evidence unchanged, and
+// bind all current reports to the exact immutable effective correction.
+export async function currentBlindFolderParts(data, workspace, batches) {
+  const source=createPhysicalCountStore(workspace), records=[], versions=[];
+  for(const batch of batches){
+    const waybill=blindBatchWaybill(batch,workspace);
+    if(!waybill||physicalWaybill(waybill)!==waybill)continue;
+    const key=scopedPhysicalCountKey(waybill,workspace), record=await source.read(key);
+    if(!record?.finishedAt||record.key===key)continue;
+    records.push(record);
+    versions.push([batch,record.key,record.revision]);
+  }
+  return {parts:finishedCountParts(data,records,workspace),revision:JSON.stringify(versions)};
 }

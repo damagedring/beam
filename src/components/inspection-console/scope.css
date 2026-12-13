@@ -40,10 +40,44 @@
  .return-active-sheet::before,.return-active-sheet::after,.inspection-sheet-tabs .inspection-sheet-tab::before,.inspection-sheet-tabs .inspection-sheet-tab::after{content:none}
  #returnSheetRail{display:flex;align-items:center;gap:6px}
  html[data-theme] body .inspection-sheet-tabs .return-active-sheet .return-scope-progress>button.inspection-sheet-tab{background:none}
- .inspection-sheet-tabs .return-active-sheet{align-items:center;gap:4px;background:none;border-radius:0;max-inline-size:none}
- .inspection-sheet-tabs .return-scope-progress{
-  display:flex;align-items:center;border-radius:999px;
-  background:linear-gradient(90deg,var(--scope-progress) var(--scope-fill),var(--scope-idle) var(--scope-fill))
+ #returnSheetRail #orderTabs{column-gap:4px}
+ #returnSheetRail .return-active-sheet{
+  align-items:center;max-inline-size:100%;background:none;border-radius:0;
+ }
+ #returnSheetRail .return-scope-progress{
+  display:flex;flex:0 1 auto;align-items:center;
+  min-inline-size:0;max-inline-size:100%;min-block-size:34px;
+  border-radius:var(--beam-radius-pill);
+  background:linear-gradient(90deg,var(--scope-progress) var(--scope-fill),var(--scope-idle) var(--scope-fill));
+ }
+ #returnSheetRail #returnActiveAsn{
+  display:inline-flex;flex:0 1 auto;align-items:center;min-inline-size:0;
+  min-block-size:34px;gap:var(--ui-space-1);
+  padding-inline:var(--scope-content-inset,var(--beam-pill-inset));
+ }
+ #returnSheetRail #returnActiveAsn .order-key{white-space:nowrap}
+ #returnSheetRail #returnActiveAsn :is(.sheet-progress-percent,.asn-tab-mark){flex:none}
+ #returnSheetRail .return-scope-progress:has(#returnProgressMarkers:not([hidden]))>#returnActiveAsn{padding-inline-end:0}
+ #returnSheetRail .return-scope-progress #orderCoverage:has(#returnProgressMarkers:not([hidden])){
+  flex:none;inline-size:auto;min-inline-size:0;
+ }
+ /* Inactive ASN tabs carry just the ID and any saved-state mark. The visible
+    label is small; the button still keeps the usual phone-sized hit area. */
+ html[data-theme] body #returnSheetRail #orderTabs>button.inspection-sheet-tab{
+  min-block-size:var(--touch-target-size);min-height:var(--touch-target-size);
+  max-inline-size:min(13ch,34vw);gap:3px;padding:0 3px;border:none;
+  font-weight:630;color:var(--beam-muted);
+ }
+ html[data-theme] body #returnSheetRail #orderTabs>button.inspection-sheet-tab .order-key{
+  display:block;padding:5px 7px;border-radius:var(--beam-radius-pill);
+  background:var(--surface-raised);white-space:nowrap;
+ }
+ #returnSheetRail #orderTabs>button.inspection-sheet-tab .asn-tab-mark{flex:none}
+ @media(max-width:760px){
+  /* Leave part of the next sheet visible as a scroll cue on a phone. */
+  #returnSheetRail #orderTabs:has(>button.inspection-sheet-tab) .return-active-sheet{
+   max-inline-size:max(120px,calc(100% - 58px));
+  }
  }
  .return-scope-progress[data-phase=excess]{--scope-progress:var(--scope-excess)}
  #orderCoverage:not(:has(#returnProgressMarkers:not([hidden]))){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0;padding:0;border:0}
@@ -66,7 +100,7 @@
   .beam-capsule-note,.beam-capsule-note::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
   .beam-capsule-note::backdrop{background:none}
  }
- @media(forced-colors:active){.inspection-sheet-tabs .return-scope-progress{outline:1px solid Highlight;outline-offset:-1px}}
+ @media(forced-colors:active){#returnSheetRail .return-scope-progress{outline:1px solid Highlight;outline-offset:-1px}}
  #returnSheetRail #orderTabs{padding-block:4px}
  .sheet-progress-percent{font:700 var(--inspection-decision-size)/1.2 var(--font-terminal);white-space:nowrap}
  .sheet-progress-percent:empty{display:none}
@@ -141,8 +175,6 @@
  .inspection-party-pair #returnSheetRail #orderTabs{padding-inline:0;min-inline-size:0}
  .inspection-party-pair #returnSheetTools{padding-inline:0}
  .inspection-party-head .inspection-waybill-values{font-variant-numeric:tabular-nums}
- #cartonWorkspace[data-stage=inspection]>.carton-sheet-head{display:block}
- #cartonWorkspace[data-stage=inspection]>.carton-sheet-head #cartonCurrent{margin:0;font:700 14px/1.15 var(--font-terminal)}
  #returnIntake .return-intake-identity{margin-block:0 12px}
  #returnIntake .return-intake-identity h1{font:740 clamp(22px,3vw,34px)/1.1 var(--font-ui)}
 }
@@ -151,19 +183,36 @@
  .scope-info-glyph{display:inline-block;flex:none;width:17px;height:17px}
  #activeOrderInfo .scope-info-glyph{margin-inline-start:2px}
  #outboundScopePopover[hidden]{display:none}
- #inventoryRecentScope:empty{display:none}
- .inspection-recent-panel:has(>#inventoryRecentScope:not(:empty)){position:relative}
- #inventoryRecentScope:not(:empty){
+ .inspection-ledger-scope:empty{display:none}
+ .inspection-recent-panel:has(>.inspection-ledger-scope:not(:empty)){
+  position:relative;--inspection-ledger-top-lane:calc(var(--touch-target-size) + 4px)
+ }
+ @media(min-width:1201px){
+  .inspection-recent-panel:has(>.inspection-ledger-scope:not(:empty)){--inspection-ledger-top-lane:56px}
+ }
+ .inspection-ledger-scope:not(:empty){
   position:absolute;z-index:1;display:flex;align-items:center;pointer-events:none;
-  inset-block-start:2px;inset-inline:var(--inspection-heading-inset,12px) calc(var(--touch-target-size) + 12px);
+  inset-block-start:calc((var(--inspection-ledger-top-lane) - var(--touch-target-size)) / 2);
+  inset-inline:var(--inspection-heading-inset,12px) calc(2 * var(--touch-target-size) + 8px);
   min-block-size:var(--touch-target-size);min-inline-size:0;
  }
- #cartonInspection:has(#inventoryRecentScope:not(:empty)) #cartonHistoryPanel>summary{
-  min-block-size:calc(var(--touch-target-size) + 4px);
-  box-sizing:border-box;inline-size:var(--touch-target-size);margin-inline-start:auto;
+ html[data-theme] .inspection-console .inspection-recent-panel:has(>.inspection-ledger-scope)
+ :is(#cartonHistoryPanel,#physicalRecentPanel)>summary.inspection-recent-header{
+  box-sizing:border-box;inline-size:var(--touch-target-size);min-block-size:var(--inspection-ledger-top-lane);
+  display:grid;place-items:center;margin-inline:auto 0;padding:0;
  }
- #inventoryRecentScope #cartonScopeCapsule{
+ .inspection-recent-panel:has(>.inspection-ledger-scope) >.inspection-history-expand{
+  inset-block-start:calc((var(--inspection-ledger-top-lane) - var(--touch-target-size)) / 2);
+ }
+ .inspection-recent-panel:has(>.inspection-ledger-scope) summary .inspection-recent-chevron{margin-inline-start:0}
+ .inspection-ledger-scope :is(#cartonCurrent,#physicalRecentScopeName){margin:0;font:700 14px/1.15 var(--font-terminal)}
+ .inspection-ledger-scope .inspection-scope-capsule{
   pointer-events:auto;max-inline-size:100%;min-block-size:var(--touch-target-size);padding-block:0;margin:0;
+ }
+ .inspection-ledger-scope .sheet-progress-percent{margin-inline-start:2px}
+ .inspection-ledger-scope .inspection-scope-capsule{inline-size:max-content}
+ .inspection-ledger-scope :is(#cartonCurrent,#physicalRecentScopeName){
+  min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
  }
  #outboundScopeInfo.scope-info-hit{position:static;flex:none;align-self:stretch}
  #cartonWorkspace[data-mode=outbound] #cartonCurrent{overflow-wrap:anywhere}
@@ -172,30 +221,19 @@
    padding-block:0;gap:6px;min-block-size:var(--touch-target-size);
   }
  }
- #cartonScopeCapsule{cursor:pointer}
- #cartonScopeCapsule:has(#outboundScopeInfo[aria-expanded=true]),#activeOrderInfo[aria-expanded=true]{filter:brightness(.95)}
- html[data-theme=dark] :is(#cartonScopeCapsule:has(#outboundScopeInfo[aria-expanded=true]),#activeOrderInfo[aria-expanded=true]){filter:brightness(1.16)}
- #cartonScopeCapsule:has(#outboundScopeInfo:focus-visible),#activeOrderInfo:focus-visible{box-shadow:inset 0 0 0 2px var(--beam-focus)}
- #outboundScopePopover{
-  position:fixed;z-index:180;overflow:auto;padding:12px 14px;border-radius:15px;white-space:normal;background:var(--beam-float-fill,var(--beam-float-solid));
-  color:var(--beam-type);backdrop-filter:blur(18px);box-shadow:0 12px 34px var(--console-cast);font:520 13px/1.35 var(--font-ui)
- }
- #outboundScopePopover[data-preview=true]{pointer-events:none}
- #outboundScopePopover header{position:static;display:flex;align-items:center;justify-content:space-between;gap:7px;margin:0 0 5px;padding:0;min-block-size:0;background:none}
- #outboundScopeTitle{margin:0;font:720 18px/1.2 var(--font-ui)}
- #outboundScopeClose{display:grid;place-items:center;inline-size:36px;block-size:36px;padding:0;border-radius:50%}
- #outboundScopePopover[data-preview=true] #outboundScopeClose{visibility:hidden}
- #outboundScopePopover :is(small,p){display:block;margin:4px 0 0;color:var(--beam-muted)}
- #outboundScopePopover [hidden]{display:none}
+ .scope-results-meta{padding:8px 0 0;color:var(--beam-muted);font-size:13px}
+ .scope-results-meta:has(>:not([hidden])){display:flex;flex-wrap:wrap;gap:6px 14px}
+ .scope-results-meta:not(:has(>:not([hidden]))){display:none}
+ .scope-results-meta :is(small,p){margin:0;font-size:inherit}
  #cartonWorkspace[data-mode=outbound] .inventory-results-progress{display:none}
 }
 
 @media screen and (min-width:761px){
  /* Keep the site identity together, then leave a clear break before the readout. */
- html[data-theme] #sheetWorkspace>.inspection-party-head{margin-block-end:14px}
- #sheetWorkspace>.inspection-party-head .return-waybill-row{margin-block-start:4px}
+ html[data-theme] #sheetWorkspace .inspection-party-head{margin-block-end:14px}
+ #sheetWorkspace .inspection-party-head .return-waybill-row{margin-block-start:4px}
  @media(max-height:800px),(max-width:1060px){
-  html[data-theme] #sheetWorkspace>.inspection-party-head{margin-block-end:10px}
+  html[data-theme] #sheetWorkspace .inspection-party-head{margin-block-end:10px}
  }
  :is(.inspection-scope-capsule,.inspection-sheet-tabs){
   --scope-content-gap:var(--beam-pill-gap);
@@ -225,4 +263,15 @@
  .inspection-count-badge[data-active]:is([data-kind=short],[data-kind=unknown]){background:var(--warning-bg);color:var(--warning-ink)}
  .inspection-count-badge[data-active][data-kind=excess]{background:var(--excess-bg);color:var(--excess-ink)}
  @media(forced-colors:active){.inspection-count-badge{border:1px solid CanvasText}}
+}
+
+@media screen{
+ #physicalActive .inspection-ledger-scope .inspection-scope-capsule{
+  display:flex;align-items:center;gap:6px;background:var(--beam-field);
+  padding-inline:var(--beam-pill-inset);border-radius:var(--beam-radius-pill);
+ }
+ #physicalActive .inspection-ledger-deck[data-results-in-scope]{display:block;overflow:clip;scroll-snap-type:none}
+ @media(max-width:360px){
+  #physicalActive .inspection-results-actions .inspection-sheet-actions{max-inline-size:100%}
+ }
 }

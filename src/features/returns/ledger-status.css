@@ -82,7 +82,7 @@
  @media(min-width:1061px) and (max-height:800px){
   #returnExceptionStack{display:flex;align-items:center;gap:8px}
   #beamTerminal #scanActivity .compact-activity :is(.sheet-time small,.activity-code-pair span){line-height:1.05;margin-block:0}
-  #beamTerminal #scanActivity .compact-activity tbody tr{height:35px}
+  #beamTerminal #scanActivity .compact-activity tbody tr{min-block-size:35px}
  }
 }
 

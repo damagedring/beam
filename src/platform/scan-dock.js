@@ -19,9 +19,11 @@ export function watchScanDock(form,space,signal){
   }else if(!focused){
    restHeight=Math.max(restHeight,window.innerHeight,viewport?.height||0);
   }
-  const inset=focused&&unzoomed ? Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop) : 0;
+  // Browser chrome can resize or pan the visual viewport with no focused field.
+  // Only the keyboard affordance is focus-dependent; dock geometry never is.
+  const inset=unzoomed ? Math.max(0,document.documentElement.clientHeight-viewport.height-viewport.offsetTop) : 0;
   const open=compact.matches&&(activeField()||(focused&&wasOpen))&&unzoomed&&Math.max(restHeight,window.innerHeight)-viewport.height>80;
-  space.style.setProperty('--scan-keyboard-inset',Math.round(inset)+'px');
+  space.style.setProperty('--scan-viewport-inset',Math.round(inset)+'px');
   space.toggleAttribute('data-scan-keyboard',open);
   return open;
  }
@@ -138,7 +140,7 @@ export function watchScanDock(form,space,signal){
   clearTimeout(timer);
   cancelAnimationFrame(frame);
   space.removeAttribute('data-scan-keyboard');
-  space.style.removeProperty('--scan-keyboard-inset');
+  space.style.removeProperty('--scan-viewport-inset');
   space.style.removeProperty('--scan-dock-height');
  },{once:true});
  queueDock();

@@ -77,7 +77,6 @@ if(typeof ResizeObserver==='function'){
  beamHomeResize.observe($('beamHome').querySelector('.beam-home-choices'));
 }
 $('beamBack').onclick=()=>onBack();
-$('beamHomeBack').onclick=()=>beamShowHome();
 for(const [i,name] of beamHomeModes.entries())$('beamHome'+name).onclick=()=>{
  if(beamHomeIgnoreClick&&performance.now()<beamHomeIgnoreClick)return;
  if(name==='Returns'&&i===beamHomeAt){onReturns();return;}

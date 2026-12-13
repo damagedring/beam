@@ -1,3 +1,4 @@
+import {historyRowText} from '../../components/inspection-console/history-row.js';
 import { createInspectionHistory } from '../../platform/inspection-history.js';
 import { actionsPerPage, isInspectionEvidence } from '../../platform/inspection-action-history.js';
 
@@ -6,6 +7,7 @@ export function createInspectionHistoryView({view,l,workspaceId,run,page,isOpen,
  const {body,input,row,el,button}=view;
  const history=createInspectionHistory(workspaceId);
  const title=()=>l('출고 · 재고 완료 기록','Saved Outbound · Inventory');
+ const workflow=entry=>entry.kind==='outbound'?l('출고검수','Outbound inspection'):l('재고검수','Inventory inspection');
  const caption=entry=>[entry.kind==='outbound'?l('출고','Outbound'):l('재고','Inventory'),
   entry.group,entry.box??l('Location 전체','Whole location')].join(' · ');
  const dates=new Map();
@@ -41,14 +43,62 @@ export function createInspectionHistoryView({view,l,workspaceId,run,page,isOpen,
   page(title(),back);
   const search=input(l('오더 · 박스 · 위치 검색','Search order, carton, or location'));
   const region=el('section');search.value=query;
+  const scope=entry=>[...new Set([entry.external,entry.group,entry.box??l('Location 전체','Whole location')].filter(Boolean))].join(' · ');
+  const rowText=(entry,summary)=>historyRowText({
+   at:entry.completedAt,workflow:workflow(entry),quantity:summary?.actual??null,
+   quantityLabel:l('실물 수량','Counted'),difference:summary?discrepancy(summary):l('차이 정보 없음','Discrepancies unavailable'),
+   scope:scope(entry),
+  },l);
+  const discrepancy=summary=>{
+   const values=[
+    [summary.short,l('부족','Short')], [summary.excess,l('초과','Excess')], [summary.unverified,l('미확인','Unverified')],
+   ].filter(([qty])=>qty>0).map(([qty,label])=>label+' '+qty+' EA');
+   return values.join(' · ')||(summary.difference||summary.identityConflict
+    ?l('차이 있음 · 세부 수량 정보 없음','Difference recorded · quantities unavailable')
+    :l('수량 일치','Quantities matched'));
+  };
+  const snapshots=new Map();
+  const snapshotFor=entry=>{
+   if(snapshots.has(entry.key))return snapshots.get(entry.key);
+   const snapshot=history.readResult(entry).then(result=>{
+    const items=result.record?.snapshot?.items;
+    if(!items)return null;
+    const totals={actual:0,short:0,excess:0,unverified:0,difference:result.record.outcome==='difference',identityConflict:false};
+    for(const [,,,expected,actual,status] of items){
+     totals.actual+=actual;
+     if(status)totals.unverified+=actual;
+     if(status==='conflict')totals.identityConflict=true;
+     if(!status)totals.excess+=Math.max(0,actual-expected);
+     if(status!=='conflict')totals.short+=Math.max(0,expected-actual);
+    }
+    return totals;
+   });
+   snapshots.set(entry.key,snapshot);return snapshot;
+  };
   const paint=()=>{
-   const choices=entries.filter(entry=>matchFolderText([caption(entry),entry.external].join(' '),search.value));
+   const choices=entries.filter(entry=>matchFolderText([caption(entry),scope(entry),workflow(entry),rowText(entry).title].join(' '),search.value));
    const list=el('div','','work-folder-list');region.replaceChildren(list);
    if(!choices.length){
     list.append(el('p',l('확인할 완료 기록이 없어요.','No saved completions to show.')));return;
    }
-   paged(region,(start,end)=>list.replaceChildren(...choices.slice(start,end).map(entry=>
-    row(caption(entry),date(entry.completedAt),()=>void run(()=>detail(entry,()=>void run(()=>directory(back,search.value))))))),choices.length);
+   paged(region,(start,end)=>{
+    const page=choices.slice(start,end).map(entry=>{
+     const {title:titleText,detail:meta}=rowText(entry);
+     return {entry,node:row(titleText,meta,()=>void run(()=>detail(entry,()=>void run(()=>directory(back,search.value)))))};
+    });
+    list.replaceChildren(...page.map(item=>item.node));
+    let index=0;
+    async function readPage(){
+     while(index<page.length){
+      const {entry,node}=page[index++];
+      if(!node.isConnected)return;
+      const summary=await snapshotFor(entry);
+      if(!node.isConnected)return;
+      node.querySelector('small').textContent=rowText(entry,summary).detail;
+     }
+    }
+    for(let worker=0;worker<3;worker++)void readPage();
+   },choices.length);
   };
   search.oninput=paint;body.append(search,region);paint();
  }

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { enterScan, openCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, enterScan, openCartons, test } from './beam-fixture.mjs';
 
 test('Cry Later parcel shows a waybill and dedicated dispatch does not retain one',async({beam:page},info)=>{
  await page.getByRole('button',{name:'Settings'}).click();
@@ -8,7 +8,7 @@ test('Cry Later parcel shows a waybill and dedicated dispatch does not retain on
  await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
  await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
  await help.getByRole('button',{name:'닫기',exact:true}).click();
- await page.locator('#beamHomeBack').click();
+ await goBeamHome(page);
  await openCartons(page,'Outbound');
  const open=async id=>{
   await enterScan(page.locator('#cartonQuery'),id);

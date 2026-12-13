@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { buffer } from 'node:stream/consumers';
-import { openWorkFolderManager,test } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction,openWorkFolderManager,test } from './beam-fixture.mjs';
 
 const at='2026-04-20T02:30:00Z';
 const raw=['A','B'].map(receipt=>({receipt:'ASN-'+receipt,external:'REF-'+receipt,seller:'Fixture store',
@@ -19,8 +19,8 @@ for(const phone of [false,true])test.describe(phone?'phone':'desktop',()=>{
     await page.evaluate(()=>{window.print=()=>{document.body.dataset.printRequested='yes';};});
     await page.locator('#backup').setInputFiles({name:'fictional-work.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
     await expect(page.locator('#barcode')).toBeEnabled();
-    await page.locator('#beamHomeBack').click();
-    if(!await page.locator('#beamHome').isVisible())await page.locator('#beamHomeBack').click();
+    await goBeamHome(page);
+    if(!await page.locator('#beamHome').isVisible())await goBeamHome(page);
     await openWorkFolderManager(page);
     const folder=page.locator('#workFolderDialog');
     const action=(name)=>folder.getByRole('button',{name,exact:typeof name==='string'});
@@ -56,8 +56,8 @@ for(const phone of [false,true])test.describe(phone?'phone':'desktop',()=>{
 test('work PDF rechecks the persisted selected folder after fonts are ready',async({beam:page,context})=>{
   await page.locator('#backup').setInputFiles({name:'fictional-work.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
   await expect(page.locator('#barcode')).toBeEnabled();
-  await page.locator('#beamHomeBack').click();
-  if(!await page.locator('#beamHome').isVisible())await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
+  if(!await page.locator('#beamHome').isVisible())await goBeamHome(page);
   await openWorkFolderManager(page);
   const folder=page.locator('#workFolderDialog');
   const action=(name)=>folder.getByRole('button',{name,exact:typeof name==='string'});
@@ -98,4 +98,88 @@ test('work PDF rechecks the persisted selected folder after fonts are ready',asy
     await expect(page.locator('body')).not.toHaveAttribute('data-print-requested','yes');
     await expect(page.locator('#printReport .pr-work-return')).toHaveCount(0);
   } finally { await other.close(); }
+});
+
+test('reinspection never exports a pending correction or changes the sibling ASN in the same work', async ({beam:page}) => {
+  const batch='same-job', scans=[
+    {id:'a-1',receipt:'ASN-A',barcode:'0001',qty:1,at,batch},
+    {id:'b-1',receipt:'ASN-B',barcode:'0001',qty:1,at,batch},
+    {id:'a-2',receipt:'ASN-A',barcode:'0001',qty:1,at,batch},
+  ];
+  await page.locator('#backup').setInputFiles({name:'correction-fixture.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({ ...fixture, currentBatch:batch, scans, audit:[], pending:[] }))});
+  await expect(page.locator('#actual')).toHaveText('2');
+  await clickReceiptAction(page,'#confirmInspection');
+  await page.locator('#confirmDifferenceAccept').click();
+  await expect(page.locator('#barcode')).toBeDisabled();
+  await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+  await clickReceiptAction(page,'#returnRecheck');
+  await page.locator('#returnRecheckStart').click();
+  await page.locator('#undo').click();
+  await expect(page.locator('#returnCorrectionTotal')).toHaveText('1 EA');
+  await page.locator('#returnRecheckClose').click();
+
+  const folder=page.locator('#workFolderDialog');
+  const action=(name)=>folder.getByRole('button',{name,exact:typeof name==='string'});
+  const openFolders=async()=>{
+    await goBeamHome(page);
+    if(!await page.locator('#beamHome').isVisible())await goBeamHome(page);
+    await openWorkFolderManager(page);
+  };
+  const verifyExports=async quantity=>{
+    await page.evaluate(()=>{window.print=()=>{document.body.dataset.printRequested='yes';};});
+    await action('합산 확인').click();
+    const pending=page.waitForEvent('download');
+    await action('스캔 합산 XLSX 저장').click();
+    const workbook=(await buffer(await (await pending).createReadStream())).toString('utf8');
+    const sheet=workbook.split('xl/worksheets/sheet1.xml').find(part=>part.startsWith('<?xml'));
+    expect(sheet).toContain('<c r="H2" t="n"><v>'+quantity+'</v></c>');
+    await action('작업 합산 PDF 저장·인쇄').click();
+    const paper=page.locator('#printReport .pr-work-return');
+    await expect(paper.locator('[data-return-work-total]')).toHaveText(quantity+' EA');
+    await expect(paper.locator('tbody tr').filter({hasText:'REF-B'}).locator('td').last()).toHaveText('1');
+    await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  };
+
+  await openFolders();
+  await action(/미분류 작업/).click();
+  await folder.getByRole('checkbox',{name:/Shelf recount/}).check();
+  await action('폴더에 담기').click();
+  await action(/새 작업폴더/).click();
+  await folder.getByRole('textbox',{name:'폴더 이름'}).fill('One linked work');
+  await action('폴더 만들기').click();
+  await verifyExports(3);
+  await action('홈으로 돌아가기').click();
+  await page.locator('#beamHomeReturns').click();
+  await page.locator('#beamQuery').fill('ASN-TRACK-A');
+  await page.locator('#beamQuery').press('Enter');
+  await expect(page.locator('#actual')).toHaveText('2');
+  await clickReceiptAction(page,'#returnRecheck');
+  await expect(page.locator('#returnCorrectionTotal')).toHaveText('1 EA');
+  await page.locator('#returnCorrectionFinish').click();
+  await expect(page.locator('#actual')).toHaveText('1');
+  await expect(page.locator('#workTabs button')).toHaveCount(1);
+  await openFolders();
+  await action(/One linked work/).click();
+  await verifyExports(2);
+});
+
+
+test('a work with held pending scans explicitly refuses correction instead of creating a new work', async ({beam:page}) => {
+  const batch='pending-job';
+  const held={id:'held-item',barcode:'0003',qty:1,at,batch,holdOrigin:'ASN-A',
+    holdForStore:JSON.stringify(['Fixture store','','']),scanOutcome:'held'};
+  const assigned={id:'assigned-item',receipt:'ASN-A',barcode:'0001',qty:1,at,batch};
+  await page.locator('#backup').setInputFiles({name:'pending-correction-fixture.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({...fixture,currentBatch:batch,scans:[assigned],audit:[],pending:[held]}))});
+  await expect(page.locator('#actual')).toHaveText('1');
+  await clickReceiptAction(page,'#confirmInspection');
+  await page.locator('#confirmDifferenceAccept').click();
+  await expect(page.locator('#barcode')).toBeDisabled();
+  await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+  await clickReceiptAction(page,'#returnRecheck');
+  await expect(page.locator('#returnCorrectionNotice')).toContainText('보류된 스캔');
+  await expect(page.locator('#returnRecheckStart')).toBeHidden();
+  await expect(page.locator('#returnRecountStart')).toBeHidden();
+  await expect(page.locator('#workTabs button')).toHaveCount(1);
 });

@@ -6,11 +6,11 @@ for(const kind of ['Outbound','Inventory'])test(kind+' shares Results controls w
  if(kind==='Outbound')await chooseOutboundCarton(page,'OUT-1','BOX-1');
  else await chooseInventoryScope(page,'LOC-1');
  const scope=page.locator('#cartonInspection'), scan=scope.locator('#cartonScan'),body=scope.locator('#cartonRows');
- const filter=scope.locator('#cartonFilter'),count=scope.locator('.inspection-results-progress #cartonResultsCount');
+ const filter=scope.locator('#cartonFilter'),count=scope.locator('#cartonPrimaryActions #cartonInspectionCount');
  await openScopeReceipt(page,kind.toLowerCase());
  await expect(filter).toBeVisible();
- if(kind==='Inventory')await expect(count).toBeVisible();else await expect(count).toBeHidden();
- await expect(page.locator('body>header #cartonResultsCount')).toHaveCount(0);
+ await expect(count).toBeVisible();
+ await expect(scope.locator('#cartonResultsReceipt #cartonInspectionCount')).toHaveCount(0);
  const barcode=await body.locator('tr .primary-code').first().textContent();
  const expected=Number(await body.locator('tr').first().locator('td').nth(2).textContent());
  const before=await body.locator('tr').count();
@@ -35,20 +35,45 @@ for(const kind of ['Outbound','Inventory'])test(kind+' shares Results controls w
    expect((await scope.locator('#cartonUndo').boundingBox()).width).toBeGreaterThanOrEqual(44);
   }
   await openScopeReceipt(page,kind.toLowerCase());
-  const finish=scope.locator('#cartonFinish');
-  await expect(finish).toBeInViewport();
-  if(kind==='Inventory'){
-   await expect(count).toBeInViewport();
-   const [a,b]=await Promise.all([count.boundingBox(),finish.boundingBox()]);
-   if(width<761)expect(b.x+b.width).toBeLessThanOrEqual(a.x);
-   else expect(a.x+a.width).toBeLessThanOrEqual(b.x);
-  }else{
-   await expect(count).toBeHidden();
-   await expect(page.locator('#outboundScopePopover summary #cartonResultsUnits')).toHaveText(new RegExp('^'+expected+' / [0-9]+ EA$'));
-  }
+  const finish=scope.locator('#cartonPrimaryActions #cartonFinish');
+  await expect(finish).toBeVisible();
+  await expect(count).toBeVisible();
+  const [a,b]=await Promise.all([count.boundingBox(),finish.boundingBox()]);
+  expect(a.y+a.height).toBeLessThanOrEqual(b.y+1);
+  await expect(scope.locator('#cartonResultsReceipt #cartonFinish')).toHaveCount(0);
   await page.screenshot({path:info.outputPath(kind.toLowerCase()+'-'+width+'.png'),animations:'disabled'});
  }
  await closeScopeReceipt(page,kind.toLowerCase());
+ const unknown=page.locator('#inventoryExceptions button[data-kind=unknown]');
+ await enterScan(scan,'UNVERIFIED-DEMO-999');
+ const preview=page.locator('#cartonDiscrepancyPopover'),full=page.locator('#cartonDiscrepancyResults');
+ await page.setViewportSize({width:1440,height:900});
+ await unknown.hover();
+ await expect(preview).toBeVisible();
+ await expect(preview).toContainText('UNVERIFIED-DEMO-999');
+ await expect(preview).toContainText('1 EA');
+ await expect(page.locator('#outboundScopePopover')).toBeHidden();
+ await page.setViewportSize({width:390,height:844});
+ await expect(preview).toBeHidden();
+ await unknown.focus();
+ await expect(preview).toBeVisible();
+ await unknown.press('Enter');
+ await expect(full).toBeFocused();
+ await full.press('Enter');
+ await expect(filter).toBeFocused();
+ await expect(filter).toHaveValue('unknown');
+ await expect(body.locator('tr')).toHaveCount(1);
+ await expect(body.locator('tr')).toContainText('UNVERIFIED-DEMO-999');
+ await filter.press('Escape');
+ await expect(unknown).toBeFocused();
+ await expect(count).toHaveText(total);
+ await unknown.press('Enter');
+ await expect(preview).toContainText('UNVERIFIED-DEMO-999');
+ await scope.locator('#cartonUndo').click();
+ await expect(preview.locator('.discrepancy-empty')).toBeVisible();
+ await expect(preview.locator('.discrepancy-product')).toHaveCount(0);
+ await expect(page.locator('#cartonWorkspace .inspection-undo-announcement')).toContainText('1 EA');
+ await expect(page.locator('#inventoryUnknownCount')).toHaveText('0');
  await scope.locator('#cartonUndo').click();
  await expect(count).not.toHaveText(total);
 });
@@ -68,9 +93,10 @@ test('blind Results shows the actual count, never an invented denominator',async
  await expect(active.locator('progress')).toHaveCount(0);
  await expect(page.locator('#beamNoticeSlot #physicalTotal')).toHaveCount(0);
  await page.setViewportSize({width:390,height:844});
- await active.getByRole('button',{name:'Results',exact:true}).click();
+ await active.getByRole('button',{name:'검수 결과',exact:true}).click();
  await expect(count).toBeInViewport();
  await page.screenshot({path:info.outputPath('blind-390.png'),animations:'disabled'});
  await active.locator('#physicalUndo').click();
  await expect(count).toHaveText('실물 0개');
+ await expect(active.locator('.inspection-undo-announcement')).toHaveText('입력 취소 · 1 EA');
 });

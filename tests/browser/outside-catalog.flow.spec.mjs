@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { openScopeReceipt, closeScopeReceipt, chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, openScopeReceipt, closeScopeReceipt, chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
 
 test('catalog identity is kept separate from being on the current plan', async ({ beam: page }) => {
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -20,7 +20,7 @@ test('catalog identity is kept separate from being on the current plan', async (
   await expect(returnRow.locator('.comparison-status')).toHaveAttribute('aria-label','매장 전체 ASN에 없음');
   await closeScopeReceipt(page);
   await page.locator('#beamBack').click();
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
 
   for (const kind of ['Outbound','Inventory']) {
     await openCartons(page, kind);
@@ -45,7 +45,7 @@ test('catalog identity is kept separate from being on the current plan', async (
     await expect(row).toHaveCount(0);
     if (kind === 'Outbound') {
       await page.locator('#cartonBack').click();
-      await page.locator('#beamHomeBack').click();
+      await goBeamHome(page);
     }
   }
 });

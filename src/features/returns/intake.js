@@ -1,3 +1,4 @@
+import { showInspectionCompletion } from '../../components/inspection-console/completion-feedback.js';
 import { watchScanDock } from '../../platform/scan-dock.js';
 import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { updateInspectionContext } from '../../app/inspection-context.js';
@@ -179,7 +180,12 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     try {
       const response = await scan(value, capture, source);
       if (response !== undefined) status = status === 'busy' ? response === 'done' ? 'doneBusy' : status : response;
-      if (response === 'done' && current()) notifyComplete(l('입고 기록 완료', 'Intake recorded') + ' · ' + completed + ' / ' + completed + ' EA', panel);
+      if (response === 'done' && current()) {
+        const quantity=completed.toLocaleString()+' / '+completed.toLocaleString()+' EA';
+        const label=l('입고 기록 완료', 'Intake recorded');
+        notifyComplete(label+' · '+quantity,panel);
+        void showInspectionCompletion(form,{scope:previous?.waybill,quantity,label});
+      }
     } catch { if (matchesContext(capture)) status = 'storage'; }
     finally {
       busy = false;
@@ -214,6 +220,6 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
     // Storage is asynchronous. Only the accepted record updates the shared readout.
     return false;
   }
-  return { update, current, open, back, paintStamps: stamps.paint, leave: () => select(false),
+  return { update, current, open, back, hasActiveProduct:()=>current()&&!!active, paintStamps: stamps.paint, leave: () => select(false),
     submitCamera, cameraScope: () => current() ? active ? 'intake:' + active.waybill : 'intake:waybill' : null };
 }

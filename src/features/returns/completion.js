@@ -4,7 +4,7 @@ import {savedReturnConfirmation} from './work-session.js';
 export function createReturnsCompletion({getState, setState, getLanguage, getReadCache, selectedWorkStoreKey, readScanIndex,
  rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport, MappingUI,
  ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
- confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, delivery}) {
+ confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, completionFeedback, delivery}) {
 const finishing = new Set();
 let recoveryProbe = null;
 function inspectionReportState(summaryOnly=false){
@@ -143,7 +143,7 @@ function applyConfirmation(record,recovered=false){
  setState({...getState(),confirmations:[...(getState().confirmations||[]).filter(c=>!(c.receipt===record.receipt&&c.batch===record.batch)),record]});
  if(!recovered)audit(record.outcome==='difference'?'ASN 검수 완료 · 차이 기록':'ASN 정상 검수 확인',[],record.receipt);
  changed();draw();
- if(!recovered)focusBeamInput('barcode','receiptBarcode');
+ if(!recovered){focusBeamInput('barcode','receiptBarcode');completionFeedback?.(record);}
 }
 function recoverDelivery(){
  const active=getState(),receipt=active.receipt;

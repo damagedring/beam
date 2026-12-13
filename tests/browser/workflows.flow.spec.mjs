@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 test('UX-05/06/08/09/10/11 Returns tracking, scanner routing, frozen verdicts and undo', async ({ beam: page }) => {
   await returnsInspection(page, { singleOrder: true });
@@ -63,7 +63,7 @@ test('UX-17/18/19/21/22 Outbound tracks each carton and uses mapped identity for
   await expect(page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]')).toBeFocused();
   await chooseOutboundCarton(page, 'OUT-1', 'BOX-2');
   await expect(page.locator('#cartonCount')).toContainText('정상 0 / 전체 예정 2');
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page, 'Outbound');
   await chooseOutboundCarton(page,'OUT-1','BOX-1');
   await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 3');

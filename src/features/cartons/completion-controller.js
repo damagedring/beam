@@ -4,7 +4,7 @@ import { captureInspectionHistory, captureOutboundInspection } from '../../platf
 import { projectCartonCompletion } from './model.js';
 
 export function createCartonCompletionController({
- completions, referenceIdentity, workspaceId, work, drafts, inventoryDrafts, matchesSelection,
+ completions, referenceIdentity, workspaceId, work, drafts, inventoryDrafts, matchesSelection, usesCorrection=()=>false,
  onSummaries, onRun, onRead, onChange, warn, l, delivery,
 }){
  const cache=createCompletedDetailCache({work,readHistorical:scope=>completions.readHistorical(scope)});
@@ -66,8 +66,9 @@ export function createCartonCompletionController({
    const result=await readSelection(s);
    if(!result||statusCheck!==s||!matchesSelection(s))return;
    const {scope,record,summaries,issue}=result;
-   loadedStatus={selection:s,scope,issue};
+   loadedStatus={selection:s,scope,issue,record};
    const method=s.mode==='inventory'?savedInventoryMethod(summaries):null;
+   if(usesCorrection()){applySummaries(s.source,s.group.id,summaries);return;}
    if (s.mode === 'inventory' && scope && !issue && !record && (!method || method === (s.box === null ? 'whole' : 'box')) &&
        !work.locked(s.mode,s.group,s.box) && work.canScan(s.mode,s.group,s.box) && !work.latest(s.mode,s.group,s.box)) {
     const draft = await inventoryDrafts.read(scope);
@@ -76,6 +77,8 @@ export function createCartonCompletionController({
     if (otherMethod) loadedStatus.issue = 'draft-method-conflict';
     else if (draft && !work.restoreInventoryCheckpoint(s.group, s.box, draft.events)) loadedStatus.issue = 'draft-invalid';
    }
+   if(record?.predecessor&&work.locked(s.mode,s.group,s.box)&&work.completionDetailBytes?.(s.mode,s.group,s.box)&&
+      !work.matchesCompletion(s.mode,s.group,s.box,record.events))loadedStatus.issue='completion-conflict';
    const evicted=cache.find(s);
    if(evicted){
     const sameScope=scope&&scope.runId===evicted.scope.runId&&scope.referenceId===evicted.scope.referenceId;
@@ -210,9 +213,12 @@ export function createCartonCompletionController({
     else onLocalOnly?.();
     if(s.mode==='outbound')drafts.finishCommitted(s.group,s.box,completion.drafts);
     else inventoryDrafts.committed(s,scope);
+    let applied=false;
     if(s.clearGeneration===clearGeneration&&s.source===work.reference(s.mode)&&runsBySource.get(s.source)?.generation===scope.generation){
      if(work.matchesCompletion(s.mode,s.group,s.box,events)){
       work.finish(s.mode,s.group,s.box);
+      applied=true;
+      loadedStatus={selection:s,scope,record:capture?{...completion,evidence:capture.evidence}:completion,issue:null};
       // A durable save may settle after the worker has reopened a different inspection.
       // Keep the viewed record (and its pending print) pinned, not the save's old selection.
       if(work.completionDetailBytes)cache.remember(s,scope,completion,completionRetentionMs,currentSelection()??(matchesSelection(s)?s:null));
@@ -224,7 +230,7 @@ export function createCartonCompletionController({
       completionSummary('',scope,completion,progress),
      ],matchesSelection(s));
     }
-    return;
+    return applied&&matchesSelection(s);
    }
    if(!matchesSelection(s))return;
    if(committed==='draft-stale'){
@@ -270,6 +276,7 @@ export function createCartonCompletionController({
  }
  return {
   associate, clear, advancedRun, invalidate, verify, finish, savedFor, isSaved,
+  selectedCompletion:()=>loadedStatus&&matchesSelection(loadedStatus.selection)&&!loadedStatus.issue?loadedStatus.record:null,
   checkpointScope:s=>loadedStatus?.scope&&matchesSelection(loadedStatus.selection)?loadedStatus.scope:
    runsBySource.has(s.source)?{...runsBySource.get(s.source),groupId:s.group.id,box:s.box}:null,
   run:source=>runsBySource.get(source), generation:()=>clearGeneration,

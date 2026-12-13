@@ -1,4 +1,3 @@
-import { inspectionResultsUnits } from '../../components/inspection-progress/view.js';
 import { filterComparisonRows } from '../../components/inspection-console/ledger-deck.js';
 
 export function createInspectionView({ $, getState, getLanguage, setReceiptIds, enforceActiveMode, syncSearchMode, referenceFingerprintState,
@@ -6,7 +5,7 @@ export function createInspectionView({ $, getState, getLanguage, setReceiptIds, 
  storeReceiptCandidates, workReceiptGate, receiptDisplay, closeReceiptList, syncStoreDisplay, drawWorkTabs,
  setMarkup, tr, setUI, receiptIdentityLabel, receiptBarcodeValue, drawOverviewTracking, rawRows,
  drawWorkUnverified, currentOrderComparison, sortProductRows, esc, productIdentityMarkup, uiData,
- pickingLocationLine }) {
+ pickingLocationLine, correctionEvents=()=>null }) {
 let resultPage=0,resultPageKey='';
 function drawWorkspaceContext(){
  enforceActiveMode();syncSearchMode();referenceFingerprintState();
@@ -46,28 +45,33 @@ function drawWorkspaceContext(){
  drawOverviewTracking(rawRows(getState().receipt));
 }
 function drawInspectionTotals(rows){
- const totals={expected:0,actual:0,missing:0,excess:0,matched:0,matchedTypes:0,types:0,covered:0};
+ const totals={expected:0,actual:0,missing:0,excess:0,matched:0,matchedTypes:0,types:0};
  for(const r of rows){
   totals.expected+=r.expected;totals.actual+=r.actual;totals.missing+=r.missing;
   if(r.unregistered)continue;
   totals.excess+=r.excess;
   if(r.expected<=0)continue;
   totals.types++;
-  if(!r.unresolved&&!r.conflict)totals.covered+=Math.min(r.actual,r.expected);
   if(r.status==='일치'&&!r.unresolved){totals.matched+=r.actual;totals.matchedTypes++;}
  }
  for(const key of ['expected','actual','missing','excess'])$(key).textContent=totals[key].toLocaleString();
- $('returnResultsUnits').textContent=inspectionResultsUnits(totals.covered,totals.expected);
+ $('returnExceptionStack').toggleAttribute('data-scan-started',totals.actual>0);
  $('normal').textContent=totals.matched.toLocaleString();
  $('normalTypes').textContent=tr('정상 확인')+' '+totals.matchedTypes.toLocaleString()+' SKU';
  $('normalTypes').title=totals.matchedTypes+' / '+totals.types+' SKU';
  $('normalUnit').textContent='EA';
- drawWorkUnverified();
+ if(correctionEvents()){
+  const unknown=rows.filter(row=>row.unregistered).reduce((sum,row)=>sum+row.actual,0);
+  $('unregistered').textContent=unknown.toLocaleString();
+  $('outsideDetails').removeAttribute('data-store-unregistered');
+  const info=(getLanguage()==='en'?'Unverified barcode ':'미확인 바코드 ')+unknown+' EA';
+  $('outsideDetails').setAttribute('aria-label',info);
+ }else drawWorkUnverified();
  for(const id of ['normal','unregistered','expected','actual','missing','excess'])$(id).classList.toggle('quiet',$(id).textContent==='0');
 }
 function drawComparison(rows){
  const filter=$('filter').value;
- const comparison=currentOrderComparison(rows);
+ const comparison=correctionEvents()?rows:currentOrderComparison(rows);
  const filtered=filterComparisonRows(comparison,filter,row=>row.status==='일치');
  const pageKey=getState().receipt+'|'+filter;
  if(resultPageKey!==pageKey){resultPage=0;resultPageKey=pageKey;}
@@ -86,6 +90,7 @@ function drawComparison(rows){
  }).join(''));
  $('empty').style.display=filtered.length?'none':'block';
  setUI('empty',getState().receipt?'<strong>이 조건에 해당하는 항목이 없습니다.</strong>전체 필터에서 다시 확인하세요.':'<strong>검수할 ASN을 기다리고 있어요.</strong>설정에서 기준 데이터를 불러와 주세요.',true,false);
+ return comparison;
 }
 
 return {drawWorkspaceContext, drawInspectionTotals, drawComparison,

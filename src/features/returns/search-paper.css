@@ -130,8 +130,8 @@
   .beam-inspect-identity #overviewTracking{margin:6px 0 0;gap:6px 10px;font-size:clamp(12px,1.5vw,15px);font-weight:630}
   .beam-inspect-identity #overviewTrackingValues{font:675 clamp(13px,2vw,19px)/1.25 var(--font-terminal);color:var(--beam-type);user-select:text}
   @supports (backdrop-filter:blur(12px)) {
-    html[data-theme] body dialog[open]{background:var(--beam-glass)!important;backdrop-filter:blur(24px) saturate(115%);border:1px solid var(--beam-glass-edge)!important;color:var(--beam-type);box-shadow:var(--beam-glass-depth)}
-    html[data-theme] body dialog::backdrop{background:#1615144f;backdrop-filter:blur(3px)}
+    html[data-theme] body dialog[open]:not(:where(#returnBoxCollection,#beamCommand)){background:var(--beam-glass)!important;backdrop-filter:blur(24px) saturate(115%);border:1px solid var(--beam-glass-edge)!important;color:var(--beam-type);box-shadow:var(--beam-glass-depth)}
+    html[data-theme] body dialog:not(:where(#beamCommand))::backdrop{background:#1615144f;backdrop-filter:blur(3px)}
   }
   .beam-ticket{
     --ticket-ink:#1c1c1b;--ticket-muted:#555450;--ticket-rule:#bab8b0;
@@ -230,7 +230,7 @@
   html[data-theme] .quest-item[data-phase="progress"] .quest-name{color:var(--progress-ink)}
   html[data-theme] .quest-item[data-phase="complete"] :is(.quest-name,.quest-symbol,.quest-count small){color:var(--complete-ink)}
 }
-@media (prefers-reduced-transparency:reduce){#beamSearch .beam-stage::after,html[data-theme] body dialog[open],.beam-empty{backdrop-filter:none!important}html[data-theme] body dialog[open]{background:var(--beam-paper)!important}}
+@media (prefers-reduced-transparency:reduce){#beamSearch .beam-stage::after,html[data-theme] body dialog[open]:not(:where(#returnBoxCollection,#beamCommand)),.beam-empty{backdrop-filter:none!important}html[data-theme] body dialog[open]:not(:where(#returnBoxCollection,#beamCommand)){background:var(--beam-paper)!important}}
 @media print{.beam-inspect-identity{display:none!important}}
 @media screen {
   #receiptBarcodeDialog{inset:0;margin:auto;height:max-content}
@@ -247,24 +247,22 @@
   @media(forced-colors:none){html[data-theme] :is(#beamSearch #beamQuery,#beamSearch #beamSku,#cartonWorkspace #cartonQuery,#cartonWorkspace #cartonBoxQuery){background:var(--beam-search-surface,var(--beam-field))!important;border-color:transparent!important}}
   .beam-return-search-icon{position:absolute;z-index:1;display:grid;place-items:center;inset-block:0;inset-inline-start:12px;pointer-events:none}
   .beam-return-search-icon svg{width:17px;height:17px}
-  :is(#beamReturnChannels,#outboundSearchModes){display:flex;align-items:center;min-width:0;min-height:50px;padding:3px;border-radius:999px;background:var(--beam-field)}
-  html[data-theme] :is(#beamReturnChannels,#outboundSearchModes) button{
+  #beamReturnChannels{display:flex;align-items:center;min-width:0;min-height:50px;padding:3px;border-radius:999px;background:var(--beam-field)}
+  html[data-theme] #beamReturnChannels button{
    all:unset!important;box-sizing:border-box!important;flex:1!important;text-align:center!important;
    min-height:44px!important;border-radius:999px!important;cursor:pointer!important;color:inherit!important;
    padding-inline:var(--beam-pill-inset-compact)!important;
    font:650 11px/1 var(--font-display)!important;
   }
-  html[data-theme] :is(#beamReturnChannels,#outboundSearchModes) button[aria-pressed=true]{background:var(--beam-level)!important}
-  html[data-theme] #outboundSearchModes button[data-outbound-kind=single]{white-space:nowrap!important}
-  html[data-theme] #outboundSearchModes button[data-outbound-kind=das]{min-width:38px!important}
+  html[data-theme] #beamReturnChannels button[aria-pressed=true]{background:var(--beam-level)!important}
   html[data-theme] :is(#beamSearch #beamQuery,#cartonWorkspace #cartonQuery){min-width:0;padding-block:0;padding-inline:calc(var(--beam-pill-inset) + 24px) var(--beam-pill-inset);text-overflow:ellipsis;text-align:start!important}
-  html[data-theme] :is(#beamReturnChannels,#outboundSearchModes) button:focus-visible{outline:2px solid currentColor!important;outline-offset:-3px}
+  html[data-theme] #beamReturnChannels button:focus-visible{outline:2px solid currentColor!important;outline-offset:-3px}
   html[data-theme] :is(#beamSearch #beamQuery,#cartonWorkspace #cartonQuery,#cartonWorkspace #cartonBoxQuery):focus-visible{--beam-search-surface:color-mix(in srgb,currentColor 8%,var(--beam-field));outline:var(--beam-search-focus,none)!important}
   #beamFindFold[data-intake=true] :is(.beam-return-search-field,#beamNarrow){display:none}
   #beamFindFold[data-intake=true] .beam-return-search-bar{grid-template-columns:94px;justify-content:center}
   @media(forced-colors:active){
-   .beam-search-join{display:none} :is(#beamQuery,#cartonQuery,#cartonBoxQuery){--beam-search-focus:2px solid Highlight} :is(#beamReturnChannels,#outboundSearchModes){border:1px solid CanvasText}
-   html[data-theme] :is(#beamReturnChannels,#outboundSearchModes) button[aria-pressed=true]{forced-color-adjust:none;color:HighlightText!important;background:Highlight!important}
+   .beam-search-join{display:none} :is(#beamQuery,#cartonQuery,#cartonBoxQuery){--beam-search-focus:2px solid Highlight} #beamReturnChannels{border:1px solid CanvasText}
+   html[data-theme] #beamReturnChannels button[aria-pressed=true]{forced-color-adjust:none;color:HighlightText!important;background:Highlight!important}
   }
  }
 }

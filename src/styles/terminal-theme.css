@@ -1,7 +1,8 @@
 /* v1.11: framed terminal workbench, based on inspected terminal references.
    The reading face stays proportional; codes, counts and times use monospace. */
 @media screen{
- #fileMenuPanel{--settings-pane:var(--surface-panel);--settings-ink:var(--ink);--button-ink:var(--settings-ink);text-shadow:none;padding:13px 18px 14px!important;border-radius:26px}
+ :is(#fileMenuPanel,:is(#discrepancyPopover,.inspection-discrepancy-pane)){--settings-pane:var(--surface-panel);--settings-ink:var(--ink);--button-ink:var(--settings-ink);text-shadow:none;background:var(--settings-pane)!important;color:var(--settings-ink);border-radius:26px}
+ #fileMenuPanel{padding:13px 18px 14px!important}
  #fileMenuPanel>button{width:100%;text-align:left;min-height:44px;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--settings-ink)!important;border-radius:0;padding:4px 2px;font-weight:540;text-shadow:none}
  #fileMenuPanel>button:hover{background:color-mix(in srgb,var(--settings-ink) 10%,transparent)!important}
  .settings-section-label{display:block;margin:7px 0 2px;padding:9px 2px 0;font-size:11px;font-weight:650;color:inherit;letter-spacing:.025em}
@@ -61,12 +62,27 @@
  header .toolbar #fileMenuButton{display:grid;place-items:center;border:1px solid var(--line)!important;background:var(--surface-panel)!important;color:var(--ink)!important;width:40px;min-width:40px;height:40px;min-height:40px;border-radius:8px;padding:0}
  header .toolbar #fileMenuButton:hover,header .toolbar #fileMenuButton[aria-expanded="true"]{background:var(--surface-raised)!important}
  #fileMenuButton svg{width:19px;height:19px;stroke-width:1.6}
- #fileMenuPanel{left:auto!important;right:0;top:calc(100% + 8px);width:min(354px,calc(100vw - 24px));min-width:0;max-height:min(650px,calc(100dvh - 90px));overflow:auto;overscroll-behavior:contain;border:1px solid transparent!important;box-shadow:0 16px 40px #0004!important;background:var(--settings-pane)!important;color:var(--settings-ink);border-radius:26px;z-index:150}
+ #fileMenuPanel{left:auto!important;right:0;top:calc(100% + 8px);width:min(354px,calc(100vw - 24px));min-width:0;max-height:min(650px,calc(100dvh - 90px));overflow:auto;overscroll-behavior:contain;border:1px solid transparent!important;box-shadow:0 16px 40px #0004!important;z-index:150}
  #fileMenuPanel:not([hidden]){display:flex;flex-direction:column;gap:2px}
  #fileMenuPanel>.settings-section-label{position:relative}#fileMenuPanel>.settings-section-label::before{content:"";position:absolute;inset:0 0 auto;height:1px;background:color-mix(in srgb,var(--settings-ink) 18%,transparent)}
- #fileMenuPanel .settings-menu-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
- #fileMenuPanel .settings-menu-heading h2{margin:0;font-size:19px;font-weight:670}
- #fileMenuPanel #settingsClose{display:grid;place-items:center;width:44px;padding:0;color:inherit;border-radius:50%;background:color-mix(in srgb,var(--settings-ink) 10%,transparent)}
+ :is(#fileMenuPanel,:is(#discrepancyPopover,.inspection-discrepancy-pane)) .settings-menu-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ :is(#fileMenuPanel,:is(#discrepancyPopover,.inspection-discrepancy-pane)) .settings-menu-heading h2{margin:0;font-size:19px;font-weight:670}
+ :is(#fileMenuPanel,:is(#discrepancyPopover,.inspection-discrepancy-pane)) .settings-pane-close{display:grid;place-items:center;width:44px;padding:0;color:inherit;border-radius:50%;background:color-mix(in srgb,var(--settings-ink) 10%,transparent)}
+ :is(#discrepancyPopover,.inspection-discrepancy-pane){padding:13px 18px 14px;border-radius:26px}
+ .inspection-discrepancy-pane{inset:auto;margin:0;border:0}
+ #cartonDiscrepancyResults{display:block;margin-block-start:8px;margin-inline-start:auto;font-size:var(--ui-text-label,13px)}
+
+ :is(#discrepancyPopover,.inspection-discrepancy-pane) .settings-pane-close{
+  min-block-size:var(--touch-target-size);inline-size:var(--touch-target-size);
+  border:0;box-shadow:none;background:color-mix(in srgb,var(--ink) 10%,transparent)
+ }
+ :is(#discrepancyPopover,.inspection-discrepancy-pane) .settings-pane-close:focus-visible{background:color-mix(in srgb,var(--ink) 20%,transparent)}
+ :is(#discrepancyPopover,.inspection-discrepancy-pane) .discrepancy-product+.discrepancy-product{
+  border-block-start:1px solid color-mix(in srgb,currentColor 15%,transparent)
+ }
+ :is(#discrepancyPopover,.inspection-discrepancy-pane) .discrepancy-product small,:is(#discrepancyPopover,.inspection-discrepancy-pane) .discrepancy-empty{
+  font-size:var(--ui-text-label,13px);line-height:var(--ui-line,1.4)
+ }
  #fileMenuPanel .settings-data-caption{display:grid;gap:1px;padding-block:6px}#fileMenuPanel .settings-data-caption small{color:inherit;opacity:.84;font-size:11px;font-weight:460}
  #fileMenuPanel #beamLanguageLabel{margin-inline-start:auto;font-size:12px} #fileMenuPanel>button:not([hidden]){display:flex;align-items:center;gap:10px}
  #fileMenuPanel>button>svg,#fileMenuPanel .beam-scan-sound>svg{width:19px;height:19px;flex:none;color:inherit}
@@ -177,9 +193,9 @@
  :is(#confirmDifferenceDialog,#beamActionConfirmation)>p{font-size:13px;line-height:1.6;color:var(--muted)}
  #confirmDifferenceDialog::backdrop{--beam-modal-scene-blur:blur(18px)}
  #confirmDifferenceDialog .confirm-difference-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:16px}
- #confirmInspectionShare{inline-size:44px;block-size:44px;display:grid;place-items:center;padding:0;margin-inline-end:auto;border-radius:50%}
- #confirmInspectionShare .beam-ui-icon{inline-size:17px;block-size:17px}
- #confirmInspectionPrintMenu:not([hidden]){display:flex;margin-block-start:8px}
+ :is(#confirmInspectionShare,.inspection-confirm-share){inline-size:44px;block-size:44px;display:grid;place-items:center;padding:0;margin-inline-end:auto;border-radius:50%}
+ :is(#confirmInspectionShare,.inspection-confirm-share) .beam-ui-icon{inline-size:17px;block-size:17px}
+ .inspection-confirm-print-menu:not([hidden]){display:flex;margin-block-start:8px}
  @media(max-width:760px){
   #workTopbar{flex-wrap:wrap;padding:6px 8px;gap:5px}
   #workTopbar .work-deck{flex:1 1 100%}
@@ -252,10 +268,10 @@ body>header>.toolbar{position:static;grid-area:1/3;justify-self:end;gap:5px!impo
 #beamSearch:has(.beam-empty:not([hidden])) .beam-stage{height:0;min-height:0}
 
 #asnShare svg{width:16px;height:16px}
-#asnShareDialog{max-width:min(340px,calc(100% - 24px));padding:16px}
-#asnShareDialog .beam-share-actions{display:grid;gap:8px;margin-top:14px}
-#asnShareDialog .beam-share-actions button{text-align:left;padding:8px 12px!important}
-#asnShareDialog .beam-share-actions small{display:block;color:var(--beam-muted);font-size:10px;margin-top:2px}
+.inspection-share-dialog{max-width:min(340px,calc(100% - 24px));padding:16px}
+.inspection-share-dialog .beam-share-actions{display:grid;gap:8px;margin-top:14px}
+.inspection-share-dialog .beam-share-actions button{text-align:left;padding:8px 12px!important}
+.inspection-share-dialog .beam-share-actions small{display:block;color:var(--beam-muted);font-size:10px;margin-top:2px}
 @media(max-width:650px){
 body>header{padding-inline:9px!important;gap:4px!important}
 #beamSearch{width:calc(100% - 12px);min-height:calc(100svh - 63px);padding-inline:12px;padding-top:25px}

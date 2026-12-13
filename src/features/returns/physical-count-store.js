@@ -3,6 +3,7 @@ import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
 import { defaultInspectionWorkspace } from '../../platform/inspection-completion-record.js';
 import { completionDatabase, writeCompletionDeliveries } from '../../platform/completion-deliveries.js';
 import { validPhysicalPublication } from './physical-publication.js';
+import { createPhysicalAttempts, physicalAttemptBase } from './physical-attempts.js';
 import { physicalCountKey, physicalGrade, physicalWaybill } from './physical-count-model.js';
 
 const bounded = (value, size) => typeof value === 'string' && value.length > 0 && value.length <= size;
@@ -19,10 +20,14 @@ export function validPhysicalCount(record, workspaceId = defaultInspectionWorksp
   if (!record || !(record.version === 2 && record.workspaceId === workspaceId ||
       record.version === 1 && workspaceId === defaultInspectionWorkspace && record.workspaceId === undefined)) return false;
   if (!record.waybill || record.waybill !== physicalWaybill(record.waybill) ||
-      record.key !== scopedPhysicalCountKey(record.waybill, workspaceId) || !bounded(record.store, 512) ||
+      !bounded(record.store, 512) ||
       !Number.isSafeInteger(record.revision) || record.revision < 1 ||
       !(record.finishedAt === null || date(record.finishedAt)) ||
       !Array.isArray(record.events) || record.events.length > 100000) return false;
+  const base=scopedPhysicalCountKey(record.waybill,workspaceId);
+  if(record.key!==base&&!(record.version===2&&physicalAttemptBase(record.key)===base&&record.predecessor!==record.key&&
+    (record.predecessor===base||physicalAttemptBase(record.predecessor)===base)))return false;
+  if(record.key===base&&record.predecessor!==undefined)return false;
   if (record.version === 2 && record.kind !== 'physical-return-count') return false;
   if (record.publication !== undefined && (record.version !== 2 || !validPhysicalPublication(record.publication))) return false;
   const sheets = record.gradeSheets ?? [];
@@ -60,6 +65,8 @@ export function createPhysicalCountStore(workspaceId = defaultInspectionWorkspac
     validate:r=>validPhysicalCount(r,workspaceId),
   });
   const directory = directoryOf(db), legacyDirectory = directoryOf(legacy);
+  const attempts=createPhysicalAttempts({db,legacy,local,workspace:workspaceId,baseKey:scopedPhysicalCountKey,
+    valid:r=>validPhysicalCount(r,workspaceId),putOriginal:directory.put,deliver:writeCompletionDeliveries});
   async function* metadata(port, after, matches) {
     do {
       const result=await port.page({after,limit:40,matches});
@@ -96,10 +103,10 @@ export function createPhysicalCountStore(workspaceId = defaultInspectionWorkspac
     return rows;
   }
   async function read(key,expectedRevision) {
-    const current=await db.read(key),record=current??(local?await legacy.read(key):null);
+    const attempt=physicalAttemptBase(key),record=attempt?await db.read(key):await attempts.read(key);
     if(record&&!validPhysicalCount(record,workspaceId))throw Error('Unsupported physical return record');
-    if(record&&expectedRevision!==undefined&&expectedRevision!==record.revision)
-      await (current?directory:legacyDirectory).repair(key);
+    if(record?.key===key&&!attempt&&expectedRevision!==undefined&&expectedRevision!==record.revision)
+      await (await db.read(key)?directory:legacyDirectory).repair(key);
     return record;
   }
   async function list(matches=()=>true,isCurrent=()=>true){
@@ -118,17 +125,18 @@ export function createPhysicalCountStore(workspaceId = defaultInspectionWorkspac
     return output;
   }
   return {
-    read, summaries, list, page,
+    read, summaries, list, page, openCorrection:attempts.open, resumeCorrection:attempts.resume, history:attempts.history, hasCorrection:attempts.hasDraft,
     async save(record, expected, entries = []) {
       if (record.workspaceId !== undefined && record.workspaceId !== workspaceId) throw Error('Invalid physical count workspace');
       const entry = {...record, kind:'physical-return-count', version:2, workspaceId, revision:(expected ?? 0) + 1};
       if (!validPhysicalCount(entry, workspaceId)) throw Error('Invalid physical return record');
+      if(physicalAttemptBase(entry.key))return attempts.save(entry,expected,entries);
       const previous = local && expected !== null ? await legacy.read(entry.key) : null;
       const baseline = validPhysicalCount(previous,workspaceId) ? previous : null;
       return db.transact('readwrite',(store,finish)=>{
         const request=store.get(entry.key);
         request.onsuccess=()=>{
-          if ((request.result?.revision ?? baseline?.revision ?? null) !== expected) {finish('conflict');return;}
+          if ((request.result??baseline)?.finishedAt || (request.result?.revision ?? baseline?.revision ?? null) !== expected) {finish('conflict');return;}
           writeCompletionDeliveries(store,entries,enrolled=>{
             if (!enrolled) {finish('capacity');return;}
             try {

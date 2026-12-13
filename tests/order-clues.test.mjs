@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createCartonIndex,outboundCandidates,outboundSearchScope} from '../src/domain/carton-verification.js';
+import {createCartonIndex,outboundCandidates} from '../src/domain/carton-verification.js';
 import {matchingReturnCodes,matchingReturnDescriptions,returnOrderClues} from '../src/domain/return-order-search.js';
 
 test('Returns clues preserve coded distinctions and find all matching references',()=>{
@@ -30,6 +30,6 @@ test('Outbound combines identifier types and opens only an unambiguous order or 
  assert.equal(outboundCandidates(index,'BOX-1').exact,null);
  assert.equal(outboundCandidates(index,'ＲＥＦ-１').openOrder,true);
  assert.equal(outboundCandidates(index,'box-2').carton,'BOX-2');
- assert.deepEqual(outboundCandidates(outboundSearchScope(index,'single'),'CASE-2').groups,[]);
- assert.deepEqual(outboundCandidates(outboundSearchScope(index,'das'),'RUN-1').groups.map(x=>x.id),['OUT-2']);
+ assert.deepEqual(ids('RUN-1'),['OUT-2']);
+ assert.equal(outboundCandidates(index,'RUN-1').exactBatch,true);
 });

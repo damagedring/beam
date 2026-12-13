@@ -56,7 +56,17 @@ test('Outbound prints the selected carton on paper even in dark mode', async ({ 
   await page.locator('#theme').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await interceptPrint(page);
-  await clickReceiptAction(page,'#cartonReport');
+  await page.locator('#cartonReport').click();
+  const share=page.locator('#cartonShareDialog');
+  await expect(share).toHaveAccessibleName('공유');
+  await expect(share).toContainText('OUT-1 · BOX-1');
+  await share.getByRole('button',{name:/대조 결과 PDF/}).press('Enter');
+  await expect(share).toBeVisible();
+  expect(await page.evaluate(() => window.printRequested)).toBeFalsy();
+  await share.getByRole('button',{name:'닫기'}).click();
+  await expect(page.locator('#cartonReport')).toBeFocused();
+  await page.locator('#cartonReport').click();
+  await share.getByRole('button',{name:/대조 결과 PDF/}).click();
   await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
 
   const report = page.locator('#printReport');
@@ -233,7 +243,7 @@ for (const { carton, scope, expected } of [
     await expect(button).toBeHidden();
     await chooseInventoryScope(page, 'LOC-1', carton);
     await enterScan(page.locator('#cartonScan'), '0001234567890');
-    await expect(page.locator('#cartonResultsCount')).toContainText('1 / ' + expected);
+    await expect(page.locator('#cartonInspectionCount')).toContainText('1 / ' + expected);
     await interceptPrint(page);
     await clickReceiptAction(page,'#cartonReport');
     await expect.poll(() => page.evaluate(() => window.printRequested)).toBe(true);
@@ -284,10 +294,8 @@ test('Inventory uses the shared inspection surfaces at phone and desktop widths'
   await page.locator('#theme').click();
   await expect(panel).not.toHaveClass(/carton-scan-first/);
   await expect(workbench).toHaveCSS('color-scheme','dark');
-  await expect(panel.locator('#cartonReport')).toBeHidden();
-  await openScopeReceipt(page,'inventory');
+  await expect(page.locator('#outboundScopePopover')).toBeHidden();
   await expect(panel.locator('#cartonReport')).toBeInViewport();
-  await closeScopeReceipt(page,'inventory');
   await expect(panel.locator('#cartonScanCase')).toBeHidden();
   const history = panel.locator('#cartonHistory tbody tr');
   await expect(history).toHaveCount(5);

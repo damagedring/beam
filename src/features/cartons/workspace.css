@@ -71,7 +71,7 @@
  #cartonWorkspace .carton-search-control[hidden]{display:none}
  #cartonWorkspace[data-mode=inventory] :is(.beam-search-join,.carton-search-icon),#cartonWorkspace[data-mode=outbound] .beam-return-search-icon,#cartonSource:empty{display:none}
  @media(max-width:680px){#cartonWorkspace[data-mode=inventory][data-lookup=carton] #cartonSearchForm{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
- #cartonWorkspace[data-mode=outbound] #cartonSearchForm{grid-template-columns:max-content minmax(0,1fr);align-items:center;width:min(100%,350px)}
+ #cartonWorkspace[data-mode=outbound] #cartonSearchForm{grid-template-columns:minmax(0,1fr);align-items:center;width:min(100%,350px)}
  #cartonWorkspace .carton-search-control input{
   width:100%;min-height:50px;padding-inline:var(--beam-pill-inset);border:0;border-radius:999px;
   background:var(--satin-body,var(--surface-panel));box-shadow:0 5px 16px -9px var(--satin-depth,transparent)
@@ -212,4 +212,63 @@
  #inventoryScanPasteInput{box-sizing:border-box;width:100%;font:inherit;font-size:16px;line-height:1.45;resize:vertical}
  #inventoryScanPasteInput:focus-visible{outline:2px solid var(--beam-focus);outline-offset:2px}
  #inventoryScanPasteDialog #inventoryScanPasteStatus{min-height:1.5em;margin-top:6px;font-weight:650}
+}
+
+/* Carton work uses the same left readout and live right ledger as Returns.
+   Keep the dock outside those tracks; compact consoles stack in source order. */
+@media screen{
+ html[data-theme] #cartonWorkspace #cartonInspection .carton-console[data-results-in-scope]{
+  margin:0;min-inline-size:0;border:0;border-radius:0;overflow:visible;
+ }
+ html[data-theme] #cartonWorkspace #cartonInspection .inspection-recent-panel{
+  padding:0;background:transparent;box-shadow:none;backdrop-filter:none;
+ }
+ html[data-theme] #cartonWorkspace #cartonInspection #cartonHistoryPanel{
+  margin:0;border:0;background:none;
+ }
+ html[data-theme] #cartonWorkspace #cartonInspection #cartonHistoryPanel>summary{
+  display:grid;place-items:center;inline-size:var(--touch-target-size);padding:0;
+  outline-offset:-3px;
+ }
+ #cartonHistoryPanel>summary .inspection-recent-chevron{margin-inline:0}
+ html[data-theme] #cartonWorkspace #cartonInspection #cartonHistory .activity-sheet{min-inline-size:0}
+ html[data-theme] #cartonWorkspace #cartonInspection #cartonHistory .activity-sheet tr[data-sequence-row]>td{
+  border-block:0;
+ }
+ @media(min-width:1201px){
+  html[data-theme] #cartonWorkspace #cartonInspection:not([hidden]){
+   grid-template-columns:minmax(0,1.56fr) minmax(384px,1fr);
+   grid-template-rows:auto;
+   align-items:start;
+   column-gap:16px;
+  }
+  html[data-theme] #cartonWorkspace #cartonInspection .carton-console[data-results-in-scope]{
+   grid-area:1/2;align-self:start;
+   margin-block-start:-12px;
+  }
+  html[data-theme] #cartonWorkspace #cartonInspection .carton-sheet-head{margin-block-start:0}
+  #cartonInspection .inspection-party-pair{align-items:start}
+ }
+}
+
+
+@media screen{
+ #outboundNextDialog .dialog-heading{margin-block-end:14px}
+ #outboundNextPrevious{margin:0 0 14px;color:var(--beam-muted);overflow-wrap:anywhere}
+ #outboundNextForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ @media(max-width:760px){
+  #outboundNextDialog[open]{
+   --next-visible-center:50dvh;--next-visible-height:100dvh;
+   position:fixed;inset-block:auto;top:var(--next-visible-center,50dvh);margin-block:0;
+   transform:translateY(-50%);max-block-size:calc(var(--next-visible-height,100dvh) - 24px);overflow:auto;
+  }
+  #outboundNextForm #outboundNextLabel{font-size:16px}
+ }
+ #outboundNextForm>*{font-size:13px;min-block-size:44px;border-radius:var(--beam-radius-pill);padding-inline:var(--beam-pill-inset)}
+ #outboundNextLabel{min-inline-size:0;background:var(--beam-field);color:var(--beam-type);border:0}
+ #outboundNextLabel:focus-visible{outline:none;box-shadow:inset 0 -2px var(--beam-focus)}
+ #outboundNextSubmit{background:var(--beam-action);color:var(--beam-action-ink);border:0}
+ #outboundNextFeedback{margin:8px 0;color:var(--warning-ink);min-block-size:1.35em;font-size:13px}
+ #outboundNextSearch{min-block-size:44px;background:none;border:0;padding-inline:6px;text-decoration:underline;text-underline-offset:.22em}
+ @media(forced-colors:active){#outboundNextLabel:focus-visible{outline:2px solid Highlight}}
 }

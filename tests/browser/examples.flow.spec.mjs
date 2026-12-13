@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { buffer } from 'node:stream/consumers';
-import { chooseOutboundCarton, enterScan, openCartons, returnsInspection, seedOtherPhysicalCounts, test } from './beam-fixture.mjs';
+import {clickReceiptAction, goBeamHome, chooseOutboundCarton, enterScan, openCartons, returnsInspection, seedOtherPhysicalCounts, test } from './beam-fixture.mjs';
 
 import { demoButtonName, openHelp, openReference, chooseReference, profileImportDialog, confirmProfileImport, installFixtureProfile, scanCryLaterOrder, savedProfile } from './examples-fixture.mjs';
 
@@ -113,7 +113,7 @@ test('Cry Later mapped return reason codes support the documented ASN-free grade
     await expect(page.locator('#physicalRows .inspection-product-meta')).toContainText('IM006-CBN-3');
     await expect(page.locator('#physicalRows .physical-row > strong')).toHaveText(code+' · × '+count);
   }
-  await page.locator('#physicalFinish').click();
+  await clickReceiptAction(page,'#physicalFinish');
   const saved = page.waitForEvent('download');
   await page.locator('#physicalExport').click();
   const bytes = [...await readFile(await (await saved).path())];
@@ -220,7 +220,7 @@ test('explicit Settings reconnect accepts new case mapping while retaining Outbo
     return message;
   }
   async function openOrderCarton(box) {
-    await page.locator('#beamHomeBack').click();
+    await goBeamHome(page);
     await openCartons(page, 'Outbound');
     await chooseOutboundCarton(page, order, box);
   }
@@ -282,7 +282,7 @@ test('Cry Later Help guides piece scans, case labels, and catalog SKU packs', as
   await help.getByRole('button', { name: demoButtonName }).click();
   await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
   await help.getByRole('button', { name: '닫기', exact: true }).click();
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page, 'Outbound');
 
   const field = page.locator('#cartonScan');
@@ -404,7 +404,7 @@ test('UX-35/36 DAS groups assigned orders, restores its selected receipt, and ke
   await help.getByRole('button',{name:demoButtonName}).click();
   await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
   await help.getByRole('button',{name:'닫기',exact:true}).click();
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Outbound');
   await expect(page.getByRole('button',{name:'단일 오더',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('#availabilityToggle')).toHaveAttribute('aria-checked','true');
@@ -455,7 +455,7 @@ test('UX-35/36 DAS groups assigned orders, restores its selected receipt, and ke
   await center.press('Enter');
   await expect(slip).toBeVisible();
   await dialog.getByRole('button',{name:'닫기'}).click();
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await expect(page.locator('#availabilityToggle')).toHaveAttribute('aria-checked','false');
 });
 

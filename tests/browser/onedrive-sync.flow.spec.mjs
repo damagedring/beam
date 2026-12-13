@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
-import { clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, returnsInspection } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, returnsInspection } from './beam-fixture.mjs';
 
 const app='https://beam.example.test',one='https://one.example.test';
 const graph='https://graph.microsoft.com/v1.0',storage='https://sample.files.1drv.com/fixture';
@@ -77,7 +77,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  await expect.poll(()=>puts.length).toBe(1);
  expect(history.inspections[0].log).toMatchObject({workflow:'return',order:'TEST-1',outcome:'matched'});
  expect(JSON.stringify(history)).not.toContain('Fictional store');
- await page.locator('#beamHomeBack').click();
+ await goBeamHome(page);
  await loadCartons(page,'Outbound');
  await chooseOutboundCarton(page,'OUT-1','BOX-1');
  await settings();
@@ -104,7 +104,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  await page.locator('#beamOneDriveAuto').click();
  await page.locator('#beamOneDriveDismiss').click();
  await page.locator('#dataClose').click();
- await page.locator('#beamHomeBack').click();
+ await goBeamHome(page);
  await loadCartons(page,'Inventory');
  await chooseInventoryScope(page, 'LOC-1', 'BOX-1');
  for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');

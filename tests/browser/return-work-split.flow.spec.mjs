@@ -1,6 +1,6 @@
 import {expect} from '@playwright/test';
 import {buffer} from 'node:stream/consumers';
-import {clickReceiptAction,openWorkFolderManager,test} from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction,openWorkFolderManager,test} from './beam-fixture.mjs';
 
 const at='2026-04-20T02:30:00Z';
 const raw=['A','B'].map(receipt=>({receipt,external:'REF-'+receipt,seller:'Store '+receipt,
@@ -19,8 +19,8 @@ async function start(page,work=fixture,prepare){
   await page.locator('#backup').setInputFiles(asFile(work));
   await expect(page.locator('#barcode')).toBeEnabled();
   if(prepare)await prepare();
-  await page.locator('#beamHomeBack').click();
-  if(!await page.locator('#beamHome').isVisible())await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
+  if(!await page.locator('#beamHome').isVisible())await goBeamHome(page);
   await openWorkFolderManager(page);
   await buttons(page,/미분류 작업/).click();
   await buttons(page,/Original work/).click();
@@ -60,11 +60,11 @@ for(const phone of [false,true])test.describe(phone?'phone':'desktop',()=>{
     await page.reload();
     await page.locator('#backup').setInputFiles(asFile(work));
     await expect(page.locator('#barcode')).toBeEnabled();
-    await page.locator('#beamHomeBack').click();
-    if(!await page.locator('#beamHome').isVisible())await page.locator('#beamHomeBack').click();
+    await goBeamHome(page);
+    if(!await page.locator('#beamHome').isVisible())await goBeamHome(page);
     await openWorkFolderManager(page);
     await buttons(page,/미분류 작업/).click();
-    await buttons(page,/작업 2 · Store B/).click();
+    await buttons(page,/Store B.*작업 2/).click();
     await buttons(page,/REF-B/).click();
     await expect(page.locator('#barcode')).toBeEnabled();
     await expect(page.locator('#lastScannedProgress')).toHaveText(/3\s*\/\s*5/);
@@ -95,11 +95,11 @@ test('a finished ASN stays locked and keeps the reported discrepancy after split
   await page.reload();
   await page.locator('#backup').setInputFiles(asFile(work));
   await expect(page.locator('#barcode')).toBeEnabled();
-  await page.locator('#beamHomeBack').click();
-  if(!await page.locator('#beamHome').isVisible())await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
+  if(!await page.locator('#beamHome').isVisible())await goBeamHome(page);
   await openWorkFolderManager(page);
   await buttons(page,/미분류 작업/).click();
-  await buttons(page,/작업 2 · Store B/).click();
+  await buttons(page,/Store B.*작업 2/).click();
   await buttons(page,/REF-B.*고객사 답변 대기/).click();
   await expect(page.locator('#barcode')).toBeDisabled();
   await expect(page.locator('#activeAsnMark .asn-tab-mark')).toHaveAttribute('data-outcome','difference');

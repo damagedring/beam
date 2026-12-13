@@ -8,11 +8,11 @@ export function lastScannedCountLabel(actual,expected,english){
 }
 
 export function drawLastScanned(rows, {element:$, getState, getLanguage, scanActivityRows,
- drawPickingLocation, activityCellState}){
+ drawPickingLocation, activityCellState, preview:fixedPreview}){
  const state=getState(), language=getLanguage();
- const preview=scanSequencePreview($('returnScanSequence'));
+ const preview=fixedPreview??scanSequencePreview($('returnScanSequence'));
  const last=preview?.entry??scanActivityRows(rows).at(-1),box=$('lastScanned');
- paintSequenceHeading(box,preview,language==='en',scanSequenceOrdinal($('returnScanSequence')));
+ paintSequenceHeading(box,preview,language==='en',preview?.number??scanSequenceOrdinal($('returnScanSequence')));
  box.toggleAttribute('data-scan-empty',!last);
  const outside=!!last?.outsideStore;box.classList.toggle('store-unregistered',outside);$('lastScannedStoreWarning').hidden=!outside;$('lastScannedStoreWarning').textContent=outside?(language==='en'?'Not registered in any order for this store':'선택 매장 전체 ASN에 미등록'):'';
  drawPickingLocation(last);

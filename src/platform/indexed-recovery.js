@@ -1,15 +1,18 @@
 /* Local work-only checkpoints with optimistic revision checks. */
 const storeName='drafts';
-// Version 2 fences older completion writers before Outbound action capture.
+// Completion version 3 fences older writers that cannot resolve Blind or carton corrections.
+// Returns recovery version 2 fences writers that cannot preserve linked ASN corrections.
 // The existing object store and all record keys are preserved in place.
 const completionStore='beam-inspection-completions';
-export function createIndexedRecoveryStore(getIndexedDB=()=>globalThis.indexedDB,databaseName='beam-work-recovery'){
+const returnsStore='beam-work-recovery';
+const correctionKind='return-reinspection-lineage';
+export function createIndexedRecoveryStore(getIndexedDB=()=>globalThis.indexedDB,databaseName=returnsStore){
  let opening;
  function open(){
   if(opening)return opening;
   opening=new Promise((resolve,reject)=>{
    const idb=getIndexedDB();if(!idb)throw Error('IndexedDB unavailable');
-   const request=idb.open(databaseName,databaseName===completionStore?2:1);
+   const request=idb.open(databaseName,databaseName===completionStore?3:databaseName===returnsStore?2:1);
    let blocked=false;
    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains(storeName))request.result.createObjectStore(storeName,{keyPath:'key'});};
    request.onerror=()=>reject(request.error||Error('IndexedDB open failed'));
@@ -34,7 +37,21 @@ export function createIndexedRecoveryStore(getIndexedDB=()=>globalThis.indexedDB
  }
  return {
   transact:operate,
-  read:key=>operate('readonly',(s,finish)=>{const req=s.get(key);req.onsuccess=()=>finish(req.result??null);}),
+  read:key=>operate('readonly',(s,finish)=>{
+   const req=s.get(key);
+   req.onsuccess=()=>{
+    const entry=req.result??null;
+    if(databaseName!==returnsStore||!entry?.correction){finish(entry);return;}
+    const pointer=entry.correction,source=s.get(pointer.key);
+    source.onsuccess=()=>{
+     if(source.result?.kind!==correctionKind||source.result.lineage?.revision!==pointer.revision){
+      // Fail closed: do not pass an orphaned correction body to restore.
+      s.transaction.abort();return;
+     }
+     finish(entry);
+    };
+   };
+  }),
   readCurrent:(key,expired)=>operate('readwrite',(s,finish)=>{
    const req=s.get(key);req.onsuccess=()=>{
     const entry=req.result;
@@ -71,12 +88,12 @@ export function createIndexedRecoveryStore(getIndexedDB=()=>globalThis.indexedDB
   }),
   discard:(key,revision)=>operate('readwrite',(s,finish)=>{
    const req=s.get(key);req.onsuccess=()=>{
-    if(!req.result||req.result.revision!==revision){finish(false);return;}
+    if(!req.result||req.result.revision!==revision||databaseName===returnsStore&&req.result.correction){finish(false);return;}
     s.delete(key);finish(true);
    };
   }),
   write:(entry,expected)=>operate('readwrite',(s,finish)=>{
-   const req=s.get(entry.key);req.onsuccess=()=>{if((req.result?.revision??null)!==expected){finish(false);return;}s.put(entry);finish(true);};
+   const req=s.get(entry.key);req.onsuccess=()=>{if((req.result?.revision??null)!==expected||databaseName===returnsStore&&req.result?.correction){finish(false);return;}s.put(entry);finish(true);};
   }),
  };
 }

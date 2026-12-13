@@ -2,6 +2,7 @@ export const markupFragments = Object.freeze([
   'icons',
   'chrome',
   'home',
+  'command-bar',
   'carton-workspace',
   'returns-search',
   'returns-inspection',
@@ -32,6 +33,7 @@ export const workspaceStyles = Object.freeze([
   'styles/workspace-notices.css',
   'styles/home.css',
   'styles/header-navigation.css',
+  'styles/command-bar.css',
   'components/folder-reel/peek.css',
   'features/returns/order-surface.css',
   'styles/mobile-controls.css',
@@ -44,6 +46,7 @@ export const workspaceStyles = Object.freeze([
 export const consoleStyles = Object.freeze([
   'components/inspection-console/ledger.css',
   'features/returns/scan-workbench.css',
+  'features/returns/box-collection.css',
   'features/returns/ledger-grid.css',
   'features/returns/terminal-surface.css',
   'components/inspection-console/terminal-bar.css',

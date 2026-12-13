@@ -26,14 +26,14 @@
    radial-gradient(ellipse 42% 55% at 66% 66%, #000a 0 18%, #0006 52%, transparent 98%),
    radial-gradient(ellipse 45% 44% at 24% 62%, #0009 0 23%, #0004 58%, transparent 100%);
  }
- #orderInfoPopover,#questPeek{
+ .scope-receipt-popover,#questPeek{
   background:var(--beam-float-solid)!important;color:var(--beam-type);border-radius:17px;
   border:1px solid var(--beam-float-edge)!important;box-shadow:var(--beam-float-shadow)!important;
  }
- #orderInfoPopover{padding:14px}
+ .scope-receipt-popover{padding:14px}
  #orderInfoList .quest-item{border-top-color:var(--beam-rail-divider)!important}
  @supports (backdrop-filter:blur(12px)){
-  #orderInfoPopover,#questPeek,body>header .toolbar #fileMenuPanel{background:var(--beam-float-fill)!important;backdrop-filter:blur(22px) saturate(1.13)}
+  .scope-receipt-popover,#questPeek,body>header .toolbar #fileMenuPanel{background:var(--beam-float-fill)!important;backdrop-filter:blur(22px) saturate(1.13)}
  }
  header .header-availability{position:relative}
  header .header-availability:has(#availabilityToggle:focus-visible) #availabilityNote{
@@ -51,7 +51,7 @@
  }
  @media(prefers-reduced-transparency:reduce){
   #beamSearch .beam-stage::after{display:none!important}
-  #orderInfoPopover,#questPeek,header .header-availability:has(#availabilityToggle:focus-visible) #availabilityNote{
+  .scope-receipt-popover,#questPeek,header .header-availability:has(#availabilityToggle:focus-visible) #availabilityNote{
    background:var(--beam-float-solid)!important;backdrop-filter:none!important
   }
  }

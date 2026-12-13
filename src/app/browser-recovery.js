@@ -1,8 +1,9 @@
+import { createReturnReinspectionStorage } from '../features/returns/reinspection-storage.js';
 import { createBrowserRecovery, createReturnsRecoveryScope, hasRecoveryRecords, localReturnsRecoveryKey, offerRecoveryDraft } from '../features/returns/recovery.js';
 
 export function attachReturnsRecovery({
  $,document,window,beamL,isEnglish,getState,noticeStrips,store,workspaceId,WorkDelta,validateSession,index,
- finishBrowserRecovery,uiConfirm,makeId,openUtilityDialog,
+ finishBrowserRecovery,resumeCorrection,uiConfirm,makeId,openUtilityDialog,
 }){
 function hasBrowserRecoveryWork(){return hasRecoveryRecords(getState());}
 let lastRecoveryNotice='';
@@ -23,13 +24,13 @@ function paintBrowserRecovery({kind,draft}){
  };
  const text=notes[kind]||'',needsRaw=kind==='needs-raw'||(kind==='discard-error'&&!getState().data.raw.length&&draft?.key!==localReturnsRecoveryKey);
  const canRecover=!!draft&&!needsRaw&&['offer','restore-error','discard-error'].includes(kind);
- const canDiscard=typeof draft?.revision==='string';
- const persistent=needsRaw||canDiscard;
+ const canDiscard=!draft?.correction&&typeof draft?.revision==='string';
+ const persistent=needsRaw||canDiscard||canRecover;
  const result=!persistent&&text&&lastRecoveryNotice!==kind?{text,tone:kind==='discarded'||kind==='restored'?'info':'warning'}:null;
  noticeStrips.syncRecovery(panel,persistent,result);
  const turning=panel.classList.contains('is-handing-off');
  if(!turning&&message.textContent!==(persistent?text:''))message.textContent=persistent?text:'';
- if(!turning){connect.hidden=!needsRaw;restore.hidden=!canRecover;keep.hidden=!canRecover||!hasBrowserRecoveryWork();discard.hidden=!canDiscard;}
+ if(!turning){connect.hidden=!needsRaw;restore.hidden=!canRecover;keep.hidden=!!draft?.correction||!canRecover||!hasBrowserRecoveryWork();discard.hidden=!canDiscard;}
  connect.textContent=beamL('기준 자료 연결','Connect reference data');
  restore.textContent=beamL('작업 복구','Recover work');
  keep.textContent=beamL('현재 작업으로 대체','Replace with current work');
@@ -55,8 +56,9 @@ function confirmBrowserRecoveryDiscard(){
   catch{dialog.removeEventListener('close',settle);resolve(false);}
  });
 }
+const reinspection=createReturnReinspectionStorage(store);
 const browserRecovery=createBrowserRecovery({
- store,
+ store:{...store,write:reinspection.writePublishedCheckpoint},
  context:()=>{
   const {data,customerNames}=getState();
   return {reference:data,names:customerNames};
@@ -73,6 +75,7 @@ const browserRecovery=createBrowserRecovery({
  confirmDiscard:confirmBrowserRecoveryDiscard,
  confirmReplace:()=>uiConfirm(beamL('이 기준 자료의 이전 복구본을 현재 검수 기록으로 바꿀까요?','Replace the previous recovery for this reference data with the current inspection records?')),
  finishRestore:plan=>finishBrowserRecovery(WorkDelta.finalizeRestore(plan)),
+ resumeCorrection,
  id:makeId,now:()=>new Date().toISOString(),paint:paintBrowserRecovery,
 });
 $('beamRecoverDraft').onclick=()=>browserRecovery.recover();

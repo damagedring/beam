@@ -2,7 +2,7 @@ import { bindFolderSwipes, bindReceiptPaging, phoneFolderReel } from '../../comp
 import { returnTrackingDisplayValues } from '../../domain/search-keys.js';
 import { isPostedReturnReceipt } from '../../domain/return-receipt-status.js';
 import { referenceKey as beamCode } from '../../domain/reference-search.js';
-import { matchingReturnCodes, matchingReturnDescriptions, returnOrderClues } from '../../domain/return-order-search.js';
+import { matchingOriginalWaybills, matchingReturnCodes, matchingReturnDescriptions, returnOrderClues } from '../../domain/return-order-search.js';
 
 export function attachReturnsSearch({
  $, document, window, performance, beam, beamL, getState, getLanguage, isImportBusy,
@@ -89,23 +89,44 @@ function beamQueryMatches(){
   if(!originalCandidates?.size&&!phone?.ids?.size&&codeMatches.length===1&&tracking.length===1)uniqueTrackingId=tracking[0];
   if(codeMatches.length)base=codeMatches.sort((a,b)=>bi.positions[mode].get(a)-bi.positions[mode].get(b));
   else if(looksLikeTracking(q))base=[];
-  else if(initialQuery)base=bi.timeline[mode].filter(id=>(bi.names[mode].get(id)||[]).some(([, , initials])=>initials.startsWith(initialQuery)));
-  else {
-   const ranked=[],compact=k.replace(/\s+/gu,''),tokens=k.split(/\s+/u);
-   const descriptions=matchingReturnDescriptions(clues,q);
-   for(const id of bi.timeline[mode]){
-    let rank=0;
-    for(const [name,joined] of bi.names[mode].get(id)||[]){
-     const h=joined;
-     rank=Math.max(rank,name===k?4:name.startsWith(k)?3:h.includes(compact)?2:tokens.every(t=>h.includes(t))?1:0);
-     if(rank===4)break;
-    }
-    if(rank||descriptions.has(id))ranked.push([id,rank]);
-   }
-   base=ranked.sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
-  }
+  else base=matchReturnParties(bi,mode,q,k,initialQuery,matchingReturnDescriptions(clues,q));
  }
  return beam.lookup={bi,mode,q,base,uniqueTrackingId,originalCandidates,reverse,phone};
+}
+function matchReturnParties(bi,mode,q,key=customerLookupKey(q),initials=beamInitialKey(q,true),descriptions){
+ if(initials)return bi.timeline[mode].filter(id=>(bi.names[mode].get(id)||[]).some(([, , label])=>label.startsWith(initials)));
+ const ranked=[],compact=key.replace(/\s+/gu,''),tokens=key.split(/\s+/u);
+ for(const id of bi.timeline[mode]){
+  let rank=0;
+  for(const [name,joined] of bi.names[mode].get(id)||[]){
+   rank=Math.max(rank,name===key?4:name.startsWith(key)?3:joined.includes(compact)?2:tokens.every(t=>joined.includes(t))?1:0);
+   if(rank===4)break;
+  }
+  if(rank||descriptions?.has(id))ranked.push([id,rank]);
+ }
+ return ranked.sort((a,b)=>b[1]-a[1]).map(([id])=>id);
+}
+function quickReturnMatches(q){
+ const bi=beamIndex(),{ix}=bi,key=beamCode(q);
+ const tracking=trackingMatches(q,()=>true,true);
+ const direct=new Set([...tracking,...(bi.externalByKey.get(key)||[]),...(ix.orderExact.get(q)||[])]);
+ const reverse=PhoneOrderUI.originalReturnSearch();
+ const original=reverse?.candidates(q,ix.modeSets.b2c,rawRows);
+ const clues=returnOrderClues(ix.core);
+ for(const id of matchingOriginalWaybills(clues,q))direct.add(id);
+ for(const id of original??[])direct.add(id);
+ const matches=direct.size?[...direct]:looksLikeTracking(q)?[]:
+  ['b2b','b2c'].flatMap(mode=>matchReturnParties(bi,mode,q));
+ const ids=[...new Set(matches)].filter(id=>ix.modeSets.b2c.has(id)||ix.modeSets.b2b.has(id));
+ return {
+  directId:ids.length===1&&tracking.includes(ids[0])&&!original?.size?ids[0]:null,
+  matches:ids.map(id=>{
+   const mode=ix.modeSets.b2c.has(id)?'b2c':'b2b';
+   const external=receiptDisplay(id),party=beamPartyLabel(id,mode);
+   const title=party==='—'?beamL(mode.toUpperCase()+' 반품',mode.toUpperCase()+' return'):party;
+   return {id,mode,title,detail:external&&external!==id?external+' · '+id:id};
+  }),
+ };
 }
 function beamFilterClue(ids,q){
  const scope=new Set(ids), tracking=new Set(trackingMatches(q,id=>scope.has(id)));
@@ -702,5 +723,5 @@ $('beamSearch').addEventListener('keydown',e=>{
   beamAdvance();
  }
 });
- return {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamFolderItems, beamOpenFolderReceipt, beamOpenWorkStoreReceipts};
+ return {beamRender, beamResetSelection, beamAdvance, quickReturnMatches, beamTicketFace, beamFolderItems, beamOpenFolderReceipt, beamOpenWorkStoreReceipts};
 }

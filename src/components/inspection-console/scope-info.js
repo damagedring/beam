@@ -1,38 +1,72 @@
-// The same capsule works as a passive mouse preview and a deliberate tap/key action.
-export function bindScopeInfo(host,{selector,open,leave,activate,ignore}){
- const excluded=node=>!!(ignore&&node?.closest?.(ignore));
- const trigger=event=>excluded(event.target)?null:event.target.closest?.(selector);
- host.addEventListener('pointerover',event=>{
-  const button=trigger(event);
-  if(event.pointerType==='mouse'&&button&&!button.disabled&&(!button.contains(event.relatedTarget)||excluded(event.relatedTarget)))open(button);
+// Results alone opens the passive preview. Click, tap and keyboard pin the same receipt.
+export function bindResultsDisclosure({button,pane,closeButton,scanner,beforeOpen=()=>true,onClose=()=>{}}){
+ const document=button.ownerDocument,browser=document.defaultView,viewport=browser.visualViewport;
+ let timer=0,pinned=false,key=null,hoverSuppressed=false,returnFocus=button;
+ const visible=()=>button.getClientRects().length>0;
+ const cancelLeave=()=>{if(timer)browser.clearTimeout(timer);timer=0;};
+ function position(){
+  if(pane.hidden)return;
+  if(!visible()){close();return;}
+  const height=viewport?.height||browser.innerHeight,width=viewport?.width||browser.innerWidth;
+  pane.style.setProperty('--results-view-height',height+'px');
+  pane.style.setProperty('--results-view-width',width+'px');
+  pane.style.setProperty('--results-view-x',((viewport?.offsetLeft||0)+width/2)+'px');
+  pane.style.setProperty('--results-view-y',((viewport?.offsetTop||0)+height/2)+'px');
+ }
+ function close(restore=false){
+  cancelLeave();
+  if(pane.hidden)return;
+  const restoreTrigger=restore&&pinned;
+  if(restore)hoverSuppressed=true;
+  const inside=pane.contains(document.activeElement);
+  setScopePaneOpen(pane,false);
+  pane.inert=true;pinned=false;delete pane.dataset.preview;
+  button.setAttribute('aria-expanded','false');onClose();
+  if(restoreTrigger&&returnFocus?.getClientRects().length)returnFocus.focus({preventScroll:true});
+  else if(inside&&scanner?.getClientRects().length&&!scanner.disabled)scanner.focus({preventScroll:true});
+ }
+ function open(pin,focus=closeButton,source=button){
+  cancelLeave();
+  if((!pin&&hoverSuppressed)||!visible()||button.disabled||(pinned&&!pin)||document.querySelector('dialog[open]')||!beforeOpen())return;
+  pinned=pin;returnFocus=source;pane.inert=!pin;pane.dataset.preview=String(!pin);
+  setScopePaneOpen(pane,true);position();
+  button.setAttribute('aria-expanded','true');
+  if(pin)focus?.focus({preventScroll:true});
+ }
+ function leave(){
+  if(!pinned&&!pane.hidden&&!timer)timer=browser.setTimeout(()=>close(),240);
+ }
+ button.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')open(false);});
+ button.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse')leave();});
+ button.addEventListener('click',()=>{if(pinned)close(true);else open(true);});
+ closeButton.addEventListener('click',()=>close(true));
+ document.addEventListener('pointermove',event=>{
+  if(event.pointerType!=='mouse'||(pane.hidden&&!hoverSuppressed)||pinned)return;
+  const inside=node=>{const r=node.getBoundingClientRect();return event.clientX>=r.left&&event.clientX<=r.right&&event.clientY>=r.top&&event.clientY<=r.bottom;};
+  const overButton=inside(button);
+  if(!overButton)hoverSuppressed=false;
+  if(overButton||!pane.hidden&&inside(pane))cancelLeave();else leave();
+ },{passive:true});
+ document.addEventListener('pointerdown',event=>{
+  if(!pane.hidden&&!document.querySelector('dialog[open]')&&!button.contains(event.target)&&!pane.contains(event.target))close();
  });
- host.addEventListener('pointerout',event=>{
-  const button=trigger(event);
-  if(event.pointerType==='mouse'&&button&&(!button.contains(event.relatedTarget)||excluded(event.relatedTarget)))leave(button);
- });
- host.addEventListener('click',event=>{
-  const button=trigger(event);
-  if(button&&!button.disabled)activate(button);
- });
-}
-
-export function positionScopeInfo(pane,anchor,window,maxWidth=520,{clearAnchor=false}={}){
- const rect=anchor.getBoundingClientRect();
- const width=`min(${maxWidth}px, calc(100vw - 24px))`;
- const reserve=pane.classList.contains('scope-receipt-popover')?Math.min(420,window.innerHeight*.76):180;
- const below=window.innerHeight-rect.bottom-20;
- const separated=clearAnchor&&below>=260;
- const top=separated?rect.bottom+8:Math.min(rect.bottom+8,Math.max(12,window.innerHeight-reserve));
- const height=Math.max(140,Math.min(window.innerHeight-top-12,window.innerHeight*.7))+'px';
- if(clearAnchor)pane.style.setProperty('--inventory-receipt-height',height);
- Object.assign(pane.style,{
-  left:`clamp(12px, ${rect.left}px, calc(100vw - ${width} - 12px))`,top:top+'px',
-  width,maxHeight:height
- });
+ document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||pane.hidden||event.defaultPrevented||document.querySelector('dialog[open]'))return;
+  event.preventDefault();event.stopImmediatePropagation();close(true);
+ },true);
+ const reflow=()=>{if(pinned)position();else close();};
+ browser.addEventListener('resize',reflow);
+ browser.addEventListener('scroll',event=>{if(!pane.contains(event.target))reflow();},true);
+ for(const type of ['resize','scroll'])viewport?.addEventListener(type,reflow);
+ const size=new browser.ResizeObserver(()=>{if(!pane.hidden)position();});
+ size.observe(button);
+ browser.addEventListener('blur',()=>close());
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)close();});
+ return {close,openPinned:(target,source)=>open(true,target,source),setScope(next){if(key!==next){close();key=next;}}};
 }
 
 // Keep the receipt and backdrop above sticky navigation and order readouts.
-export function setScopePaneOpen(pane, open) {
+export function setScopePaneOpen(pane,open){
  const topLayer=typeof pane.showPopover==='function';
  if(!open&&topLayer&&pane.matches(':popover-open'))pane.hidePopover();
  pane.hidden=!open;

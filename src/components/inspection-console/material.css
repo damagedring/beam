@@ -91,3 +91,161 @@
  }
  html[data-theme] .inspection-inline-scan>button{border-radius:var(--beam-radius-pill);white-space:nowrap}
 }
+
+/* Settings-like material shared by actionable inspection summaries. */
+@media screen {
+ :root {
+  --inspection-widget-fill:color-mix(in srgb,var(--surface-panel) 94%,var(--surface-raised));
+  --action-widget-coverage:0%;
+  --inspection-widget-ink:var(--beam-type);
+  --inspection-widget-shadow:0 22px 52px -17px color-mix(in srgb,var(--beam-type) 24%,transparent);
+ }
+ html[data-theme=dark] {
+  --inspection-widget-shadow:0 22px 52px -17px rgb(0 0 0 / .65);
+ }
+ html[data-theme] .inspection-console .inspection-action-widget:not([hidden]){
+  display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;
+  gap:4px;padding:8px 12px;border:0;border-radius:var(--beam-radius-panel,20px);
+  color:var(--inspection-widget-ink);background:var(--inspection-widget-fill);
+  backdrop-filter:blur(14px) saturate(.72);
+  box-shadow:var(--inspection-widget-shadow);
+ }
+ html[data-theme=light] .inspection-action-widget[data-quantity-excess]{
+  --inspection-widget-fill:color-mix(in srgb,var(--status-over) 46%,var(--surface-panel));
+ }
+ html[data-theme=dark] .inspection-action-widget[data-quantity-excess]{
+  --inspection-widget-fill:color-mix(in srgb,var(--status-over) 27%,var(--surface-panel));
+ }
+ @media(forced-colors:active){
+  html[data-theme] .inspection-action-widget[data-quantity-excess]{--inspection-widget-fill:Canvas}
+ }
+ html[data-theme] .inspection-console .inspection-action-widget .inspection-action-icon{
+  min-inline-size:var(--touch-target-size);min-block-size:var(--touch-target-size);
+  padding:0;border:0;color:inherit;background:none;box-shadow:none;
+ }
+ html[data-theme] .inspection-console .inspection-action-widget .inspection-action-icon{
+  inline-size:var(--touch-target-size);display:inline-grid;place-items:center;
+ }
+ html[data-theme] .inspection-console .inspection-action-widget .inspection-action-icon[hidden]{display:none}
+ html[data-theme] .inspection-console .inspection-action-widget .inspection-action-icon:is(:hover,:focus-visible):not(:disabled) svg{
+  color:var(--beam-focus,var(--beam-type));scale:1.1;
+ }
+ html[data-theme] .inspection-console .inspection-action-widget .inspection-action-icon svg{inline-size:18px;block-size:18px}
+ html[data-theme] .inspection-console .inspection-action-widget .inspection-action-primary:not([hidden]){
+  min-block-size:var(--touch-target-size);padding-inline:var(--beam-pill-inset,12px);
+  border:0;border-radius:var(--beam-radius-pill,999px);font:700 13px/1.2 var(--font-ui);
+  color:var(--beam-action-ink);background:var(--beam-action);box-shadow:none;
+ }
+ html[data-theme] .inspection-console .inspection-action-widget .inspection-action-primary:disabled{
+  color:var(--muted);background:var(--surface-raised);
+ }
+ html[data-theme] .inspection-console .inspection-action-widget .inspection-count-pill:not([hidden]){
+  min-block-size:0;padding:0;background:none;color:inherit;border-radius:0;font-size:clamp(15px,1.65vw,22px);
+ }
+ html[data-theme] .inspection-console .inspection-action-widget .inspection-action-progress{
+  flex:1 0 100%;min-inline-size:0;display:flex;justify-content:space-between;align-items:center;gap:8px;
+  position:relative;padding:0 0 6px;width:100%;text-align:start;
+ }
+ html[data-theme] .inspection-console .inspection-action-widget .inspection-action-progress:not(.inspection-results-progress)::after{
+  content:'';position:absolute;inset:auto 0 0;height:3px;border-radius:999px;pointer-events:none;
+  background:linear-gradient(to right,var(--muted) 0 var(--action-widget-coverage,0%),var(--line) var(--action-widget-coverage,0%) 100%);
+ }
+ html[data-theme] body :is(.return-scope-progress,.inspection-scope-capsule):has(>.inspection-action-results){position:relative}
+ html[data-theme] body .inspection-action-results:not([hidden]){
+  position:absolute;z-index:1;inset:0;display:block;width:100%;height:100%;
+  min-inline-size:0;min-block-size:0;margin:0;padding:0;border:0;
+  color:inherit;background:none;border-radius:inherit;box-shadow:none;cursor:pointer;
+ }
+ html[data-theme] body .inspection-action-results:is(:hover,:focus-visible,[aria-expanded=true]){
+  background:color-mix(in srgb,currentColor 6%,transparent);
+ }
+ html[data-theme] body .inspection-action-results:focus-visible{
+  outline:0;border-block-end:2px solid color-mix(in srgb,currentColor 62%,transparent);
+ }
+ @media(forced-colors:active){
+  html[data-theme] body .inspection-action-results:focus-visible{outline:2px solid Highlight;outline-offset:-2px;}
+ }
+ :is(.return-scope-progress,.inspection-scope-capsule) .beam-capsule-markers:not([hidden]){
+  position:relative;z-index:2;
+ }
+ @media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  html[data-theme] .inspection-console .inspection-action-widget:not([hidden]){backdrop-filter:none;box-shadow:none}
+ }
+}
+
+
+@layer beam-console {
+ @media screen and (forced-colors:none) {
+  html[data-theme] .inspection-console .inspection-action-widget .inspection-action-icon{
+   background:none!important;box-shadow:none!important;
+  }
+  .inspection-action-widget .inspection-action-icon::before,
+  .inspection-action-widget .inspection-action-icon::after{content:none}
+ }
+}
+
+/* A separate action dock on wide workstations; compact screens keep it in reading order. */
+@media screen and (min-width:1201px) and (min-height:760px){
+ html[data-theme] .inspection-console :is(#returnLedgerFooter,#cartonPrimaryActions){
+  position:fixed;z-index:4;inset:auto clamp(24px,4.8vw,75px) calc(22px + env(safe-area-inset-bottom)) auto;
+  box-sizing:border-box;inline-size:clamp(262px,25vw,368px);
+ }
+ #returnLedgerFooter:has(#returnPrimaryActions[hidden]){display:none}
+ html[data-theme] #cartonInspection #cartonHistory{
+  --carton-ledger-available: min(55dvh, calc(100dvh - 360px));
+  max-block-size:var(--carton-ledger-available);
+ }
+}
+
+.inspection-identity-widget{display:none}
+@media screen and (min-width:1201px) and (min-height:760px){
+ html[data-theme] .inspection-console .inspection-identity-widget:not([hidden]){
+  position:fixed;z-index:4;inset:auto auto calc(22px + env(safe-area-inset-bottom)) clamp(24px,4.8vw,75px);
+  display:flex;align-items:center;gap:10px;
+  max-inline-size:clamp(180px,24vw,300px);box-sizing:border-box;min-block-size:52px;
+  padding:7px 16px 7px 9px;border-radius:var(--beam-radius-pill,999px);
+  background:var(--inspection-widget-fill);color:var(--inspection-widget-ink);box-shadow:var(--inspection-widget-shadow);
+ }
+ .inspection-identity-widget .beam-ui-icon{flex:none;width:28px;height:28px;padding:5px;box-sizing:border-box;border-radius:50%;background:var(--surface-raised);}
+ .inspection-identity-widget>div{display:grid;gap:3px;min-inline-size:0}
+ .inspection-identity-widget :is(strong,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .inspection-identity-widget strong{font:720 13px/1.15 var(--font-ui)}
+ .inspection-identity-widget small{font:650 10px/1.25 var(--font-terminal);color:var(--muted)}
+}
+
+/* A successful finish uses the same paper silhouette, with color across the whole
+   surface. The top-layer backdrop leaves the scan dock and screen layout untouched. */
+@media screen {
+ .inspection-completion-feedback {
+  --completion-y:40vh;--completion-x:12px;--completion-width:260px;
+  position:fixed;inset:var(--completion-y,40vh) auto auto var(--completion-x,12px);
+  box-sizing:border-box;inline-size:var(--completion-width,260px);margin:0;
+  padding:13px 16px;border:0;border-radius:var(--beam-radius-panel,20px);
+  background:var(--status-info);color:var(--alert-ink);box-shadow:var(--inspection-widget-shadow);
+  pointer-events:none;font:700 13px/1.25 var(--font-ui);
+ }
+ .inspection-completion-feedback[data-matched] {background:var(--status-match)}
+ .inspection-completion-feedback::backdrop {
+  pointer-events:none;backdrop-filter:blur(8px);background:rgb(60 60 60 / .11);
+ }
+ .inspection-completion-heading {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 8px}
+ .inspection-completion-heading span {min-inline-size:0;overflow-wrap:anywhere;font-family:var(--font-terminal)}
+ .inspection-completion-heading strong {font-size:clamp(19px,3vw,25px);font-variant-numeric:tabular-nums}
+ .inspection-completion-label {margin-block-start:6px;text-align:end}
+ @media(prefers-reduced-transparency:reduce),(forced-colors:active) {
+  .inspection-completion-feedback::backdrop {backdrop-filter:none}
+ }
+}
+
+@media screen {
+ #returnRecheckPanel:not([hidden]) {
+  margin-block-start:6px;padding:10px 12px;border-radius:var(--beam-radius-panel);
+  background:var(--inspection-widget-fill);font:600 13px/1.35 var(--font-ui);
+ }
+ #returnRecheckPanel .reinspection-tools:not([hidden]) {display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px}
+ #returnRecheckClose {margin-inline-start:auto}
+ #returnRecheckPanel button,#returnCorrectionHistory summary {min-block-size:var(--touch-target-size)}
+ #returnCorrectionNotice:empty {display:none}
+ #returnCorrectionHistory[open] {max-block-size:24dvh;overflow:auto}
+}
+#orderTabs[data-reinspection-draft] #returnActiveAsn .asn-tab-mark {display:none}

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { test, returnsInspection } from './beam-fixture.mjs';
+import { goBeamHome, test, returnsInspection } from './beam-fixture.mjs';
 
 for (const width of [320, 390, 1200]) {
   test(`Returns channel controls stay inside the search line at ${width}px`, async ({ beam: page }) => {
@@ -109,7 +109,7 @@ for (const width of [320, 390, 1440]) {
   });
 }
 
-test('the Beam logo still opens Home and the Intake back capsule restores the same query', async ({ beam: page }, info) => {
+test('Home remains available from the Beam logo and the Intake back capsule restores the same query', async ({ beam: page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#beamHomeReturns').click();
   await page.locator('#fileMenuButton').click();
@@ -126,7 +126,7 @@ test('the Beam logo still opens Home and the Intake back capsule restores the sa
   await page.locator('#physicalReturnsLaunch').click();
   await page.locator('#returnIntakeMode').click();
   await expect(back).toBeVisible();
-  await nav.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await expect(page.locator('#beamHome')).toBeVisible();
   await expect(back).toBeHidden();
   await page.locator('#beamHomeReturns').click();

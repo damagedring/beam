@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { clickReceiptAction, chooseOutboundCarton, enterScan, openCartons, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, chooseOutboundCarton, enterScan, openCartons, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
 
 test('Returns prints only the remaining copies of identified product barcodes', async ({ beam: page }, info) => {
   const line = { receipt: 'TEST-1', external: 'REF-1', seller: 'Fictional store', returnTracking: '1111-2222-3333' };
@@ -157,7 +157,7 @@ test('Cry Later reference import prints piece barcodes even on a full-case outbo
   await page.evaluate(() => { window.printRequested = false; window.dispatchEvent(new Event('afterprint')); });
   await page.locator('#productLabelClose').click();
 
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page, 'Outbound');
   await chooseOutboundCarton(page, 'CL-OB-DEMO-TRY', 'TRY-02');
   await enterScan(page.locator('#cartonScan'), 'CLB00101');

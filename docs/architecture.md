@@ -1,6 +1,6 @@
 # Beam architecture
 
-`src/app.js` assembles the native modules and remains the owner of the active Returns work envelope and reference import lifecycle. `app/navigation.js` owns the active screen and applies the corresponding `hidden` and `inert` state. Search selection, dialogs and animation state live with their views. Navigation never creates or moves an inspection event.
+`src/app.js` assembles the native modules and remains the owner of the active Returns work envelope and reference import lifecycle. `app/navigation.js` owns the active screen and applies the corresponding `hidden` and `inert` state. Search selection, dialogs and animation state live with their views. Navigation never creates or moves an inspection event. `app/command-bar.js` owns the logo’s quick-navigation dialog, reads the home menu labels and dispatches identifiers to the normal workflow entry points. It does not route product scans.
 
 | Change | Owner |
 | --- | --- |
@@ -33,7 +33,7 @@ Inventory checkpoints contain only accepted scan events and are scoped to worksp
 
 The current Outbound reference fingerprint includes the effective case input and catalog pack. An older completion can migrate when its events replay with the same product and quantity. The migration preserves the creation time and original event identifiers. If an earlier interpretation cannot be verified, the original completion is retained and operators can start a new run. Independent order demand has a separate lifetime.
 
-Scoped Returns checkpoints retain the working ASN baseline, work envelope and workspace. The default workspace can read the prior format with the same saved revision and timestamp. B2C Intake has its own workspace and profile scope, receipt attempt and event timestamps. Its default workspace reads existing Intake history in place.
+Scoped Returns checkpoints retain the working ASN baseline, work envelope and workspace. The default workspace can read the prior format with the same saved revision and timestamp. B2C Intake has its own workspace and profile scope, receipt attempt and event timestamps. Its default workspace reads existing Intake history in place. A Returns box-collection acknowledgment is optional per-work metadata scoped to the exact ASN, product, scan IDs and comparison evidence. It travels through the same validated work envelope; it neither changes scans nor grants inspection completion.
 
 ## Scoped delivery and the camera
 

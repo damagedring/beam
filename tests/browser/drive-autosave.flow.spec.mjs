@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
-import { clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, returnsInspection } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, returnsInspection } from './beam-fixture.mjs';
 
 const app='https://beam.example.test',drive='https://drive.example.test',api='https://www.googleapis.com/upload/drive/v3/files';
 const fixture = (dir,file)=>readFile(new URL('../../'+dir+'/'+file,import.meta.url));
@@ -163,12 +163,13 @@ for(const shared of [false,true])test('inspection sync retains pending work and 
  await expect(timestamp).toHaveAttribute('datetime',firstSync);
  await page.locator('#beamDriveDismiss').click();
  await page.locator('#dataClose').click();
- await page.locator('#beamHomeBack').click();
+ await goBeamHome(page);
  await loadCartons(page,'Outbound');
  await chooseOutboundCarton(page,'OUT-1','BOX-1');
  for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
  await clickReceiptAction(page,'#cartonFinish');
  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
+ await page.locator('#outboundNextClose').click();
  await settings();
  await expect(page.locator('#beamDriveSyncNote')).toContainText('갱신할 수 없어');
  await expect.poll(getPending).toHaveLength(1);
@@ -193,7 +194,7 @@ for(const shared of [false,true])test('inspection sync retains pending work and 
   }
   await page.locator('#dataClose').click();
   if(!await page.locator('#beamQuery').isVisible()){
-   if(!await page.locator('#beamHome').isVisible())await page.locator('#beamHomeBack').click();
+   if(!await page.locator('#beamHome').isVisible())await goBeamHome(page);
    await page.getByRole('button',{name:/^Returns/}).click();
   }
   await enterScan(page.locator('#beamQuery'),'000-0018-718');

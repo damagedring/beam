@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { test } from './beam-fixture.mjs';
+import {clickReceiptAction, test } from './beam-fixture.mjs';
 
 const products=30,grades=5,perGrade=120,store='Fictional intake store',waybill='000123450000000001';
 const code=i=>'WORKLOAD-'+String(i).padStart(3,'0');
@@ -69,7 +69,7 @@ test('one 600-unit blind count stays exact while 42 completed waybills are retai
   await expect(page.locator('#physicalRetry')).toBeHidden();
   await expect(page.locator('#physicalNotice')).not.toContainText('기록하지 않았어요');
  }
- await page.locator('#physicalFinish').click();
+ await clickReceiptAction(page,'#physicalFinish');
  await expect(page.locator('#physicalReturns')).toBeVisible();
  const timing=await page.evaluate(()=>window.blindMetrics);
  await page.reload();

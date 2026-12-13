@@ -110,7 +110,7 @@ test('long ASN scope stays in place during a late viewport pan',async({beam:page
   barcode:'CLB01301',sku:'US013-MNG-PRO63',brand:'Urban Slophistication',name:'Cloudshell Case / Midnight Grid / Pro 6.3-inch',qty:1}];
  await page.locator('#backup').setInputFiles({name:'compact-scope.json',mimeType:'application/json',
   buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[],receipt:'HANNAM-1'}))});
- const field=page.locator('#barcode'),scope=page.locator('#activeOrderInfo'),party=page.locator('#beamWorkName'),band=page.locator('#lastScannedProgressGroup');
+ const field=page.locator('#barcode'),scope=page.locator('#returnActiveAsn'),party=page.locator('#beamWorkName'),band=page.locator('#lastScannedProgressGroup');
  await expect(field).toBeEnabled();
  await enterScan(field,raw[0].barcode);
  await enterScan(field,raw[0].barcode);

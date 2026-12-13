@@ -1,16 +1,17 @@
+import {returnHistorySummary} from '../components/inspection-console/history-row.js';
 import {discrepancyReview,discrepancyReviewLabel} from '../features/returns/discrepancy-review.js';
 import {savedReturnConfirmation} from '../features/returns/work-session.js';
 
 export function attachWorkList({
  $,window,getState,isImportBusy,isDirty,beamKnownJobs,beamKnownAsns,workLabel,saveWorkDetails,splitWork,workRevision,
- navigation,receiptDisplay,beamL,beamView,switchWorkTab,switchOrderTab,notice,focusBeamInput,
+ navigation,receiptDisplay,historyParty,beamL,beamView,switchWorkTab,switchOrderTab,notice,focusBeamInput,
 }){
  const save=$('beamSaveHint');
  function list(){
   const state=getState();
   return beamKnownJobs().filter(w=>w.currentBatch&&(w.workNumber>1||w.workName||w.workWaybill||w.receipt||w.store||w.scans?.length||w.pending?.length||w.audit?.length)).map(w=>({
    batch:w.currentBatch,number:w.workNumber||1,label:workLabel(w),mode:w.searchMode==='b2c'?'B2C':'B2B',
-   workName:w.workName||'',workWaybill:w.workWaybill||'',
+   workName:w.workName||'',workWaybill:w.workWaybill||'',history:returnHistorySummary(w,historyParty(w)),
    active:w===state&&navigation.isInspection(),
    orders:beamKnownAsns(w).map(id=>{
     const saved=savedReturnConfirmation(w,id),review=discrepancyReview(saved,w.audit);

@@ -9,7 +9,7 @@
   html[data-theme] #sheetWorkspace #beamTerminal #scanbutton:not(:disabled){
    background:var(--console-go)!important;color:var(--console-go-ink)!important;
   }
-  html[data-theme] #sheetWorkspace #beamTerminal :is(#undo,#activityMinimize,#activityExpand):hover{
+  html[data-theme] #sheetWorkspace #beamTerminal #undo:hover{
    background:var(--term-select)!important;
   }
  }

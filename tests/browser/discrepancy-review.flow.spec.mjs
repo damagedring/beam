@@ -1,11 +1,11 @@
 import {expect} from '@playwright/test';
-import { openScopeReceipt, clickReceiptAction, test, enterScan, returnsInspection } from './beam-fixture.mjs';
+import { clickReceiptAction, test, enterScan, returnsInspection } from './beam-fixture.mjs';
 
 test('a discrepant physical count stays read-only while customer and adjustment steps are recorded', async ({beam: page}, info) => {
   await returnsInspection(page, {singleOrder: true});
   await enterScan(page.locator('#barcode'), '0012345678901');
   const finish = page.locator('#confirmInspection');
-  await openScopeReceipt(page);
+  await expect(page.locator('#orderInfoPopover')).toBeHidden();
   await expect(finish).toHaveText('실물 확인 완료');
   await finish.click();
   await page.locator('#confirmDifferenceAccept').click();
@@ -31,21 +31,22 @@ test('a discrepant physical count stays read-only while customer and adjustment 
   await page.locator('#discrepancyReviewClose').click();
   await expect(page.locator('#actual')).toHaveText('1');
   await clickReceiptAction(page,'#returnRecheck');
-  await page.locator('#returnRecheckStart').focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#returnRecheckDialog')).toBeVisible();
+  await expect(page.locator('#returnRecheckStart')).toBeVisible();
+  await expect(page.locator('#returnRecheckPanel')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#actual')).toHaveText('1');
   await clickReceiptAction(page,'#returnRecheck');
-  await page.locator('#returnRecheckStart').click();
-  await expect(page.locator('#barcode')).toBeEnabled();
+  await page.locator('#returnRecountStart').click();
+  await expect(page.locator('#returnCorrectionTotal')).toHaveText('0 EA');
+  const correctionCode=page.locator('#barcode');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.locator('#actual')).toHaveText('0');
-  await expect(page.locator('#workTabs button')).toHaveCount(2);
+  await correctionCode.fill('0012345678901');
+  await correctionCode.press('Enter');
+  await expect(page.locator('#returnCorrectionTotal')).toHaveText('1 EA');
+  await expect(page.locator('#actual')).toHaveText('1');
+  await expect(page.locator('#workTabs button')).toHaveCount(1);
   await page.keyboard.press('Escape');
-  const query=page.locator('#beamQuery');
-  await expect(query).toBeVisible();
-  await query.fill('1111-2222-3333');
-  await query.press('Enter');
   await expect(page.locator('#actual')).toHaveText('1');
   await expect(page.locator('#barcode')).toBeDisabled();
   await expect(page.locator('#confirmHint')).toContainText('최종 완료');
@@ -78,7 +79,7 @@ test('viewing another ASN from the mix-up notice does not switch the active scan
   const dialog=page.locator('#mixAsnDialog');
   await expect(dialog).toHaveText(/REF-FIRST.*SKU-A.*예정 1 EA · 실물 1 EA.*완료 기록/);
   await dialog.locator('#mixAsnClose').click();
-  await expect(page.locator('#activeOrderInfo')).toContainText('REF-SECOND');
+  await expect(page.locator('#returnActiveAsn')).toContainText('REF-SECOND');
   await expect(page.locator('#actual')).toHaveText('2');
   await expect(scan).toHaveValue('SCAN-DRAFT');
 });

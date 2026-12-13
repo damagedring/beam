@@ -63,7 +63,7 @@ export function createBrowserRecovery(api){
   return current;
  }
  async function save(active,allowReplace=false){
-  if(active.draft&&!allowReplace)return;
+  if(active.draft?.correction||active.draft&&!allowReplace)return;
   if(!api.hasWork()||savedVersion===version)return;
   const started=version;
   const prepared=await (active.key===scoped?.key?scoped.prepare():api.prepare());
@@ -130,13 +130,19 @@ export function createBrowserRecovery(api){
    if(stopped||current!==active||version!==started||!still(active.context))return false;
    if(accepted?.revision!==draft.revision){current=null;await load(active.context);return false;}
    (active.key===scoped?.key?scoped.finishRestore:api.finishRestore)(plan);
-   active.draft=null;savedVersion=version;tell('restored');return true;
+   // Scoped restore can replace the data object with its saved ASN subset.
+   // The restored checkpoint is already current; do not autosave it as a
+   // different reference just because the in-memory context identity changed.
+   if(scoped)active.context=api.context();
+   active.draft=null;savedVersion=version;tell('restored');
+   if(accepted.correction)api.resumeCorrection?.(accepted);
+   return true;
   }catch(error){if(still(active.context))tell('restore-error',draft);return false;}
   finally{acting=false;if(rerun){rerun=false;void flush();}}
  }
  async function replace(){
   const active=current,started=version;
-  if(inflight||acting||!active?.draft||!still(active.context)||!api.hasWork())return false;
+  if(inflight||acting||active?.draft?.correction||!active?.draft||!still(active.context)||!api.hasWork())return false;
   acting=true;
   try{
    if(!await api.confirmReplace()||stopped||current!==active||version!==started||!still(active.context))return false;
@@ -148,7 +154,7 @@ export function createBrowserRecovery(api){
  async function discard(){
   const active=current,offered=display.draft;
   const key=active?.draft===offered?active?.key:['needs-raw','discard-error'].includes(display.kind)&&(!api.context()||scoped&&!scoped.hasReference())?offered?.key:null;
-  if(inflight||acting||!key||!offered||typeof offered.revision!=='string')return false;
+  if(inflight||acting||offered?.correction||!key||!offered||typeof offered.revision!=='string')return false;
   const context=api.context();
   acting=true;
   try{
@@ -165,7 +171,22 @@ export function createBrowserRecovery(api){
    return false;
   }finally{acting=false;if(rerun){rerun=false;void flush();}}
  }
- return {schedule,flush,recover,replace,discard,refresh:()=>api.paint(display),stop(){stopped=true;clearTimeout(timer);}};
+ async function restoreCorrection(entry){
+  if(!scoped||!validity(entry)||entry.key!==scoped.key)throw Error('Unsupported correction checkpoint');
+  const context=api.context();
+  const plan=scoped.prepareRestore(JSON.parse(entry.text));
+  const persisted=await api.store.read(entry.key);
+  if(!still(context)||persisted?.revision!==entry.revision)throw Error('Correction checkpoint changed');
+  scoped.finishRestore(plan);
+  current={context:api.context(),key:entry.key,revision:entry.revision,draft:null};
+  savedVersion=version;
+  tell('restored');
+ }
+ function adoptCorrection(entry, previousRevision){
+  if(!scoped||entry?.key!==scoped.key||current?.revision!==previousRevision||current.draft||!still(current.context))return;
+  current.revision=entry.revision;
+ }
+ return {schedule,flush,recover,replace,discard,restoreCorrection,adoptCorrection,refresh:()=>api.paint(display),stop(){stopped=true;clearTimeout(timer);}};
 }
 
 const scopesOf=work=>{
@@ -248,6 +269,25 @@ function withScopedRows(data,rows,work,byReceipt){
 
 export const localReturnsRecoveryKey = 'v2:returns';
 
+// A checked browser recovery can supply a frozen ASN baseline, not a verified
+// replacement for the full RAW. Keep that distinction outside saved work and
+// the app-wide fingerprint used by exports and provider admission.
+const frozenReferences = new WeakMap();
+export const frozenReturnReference = data => frozenReferences.get(data) ?? null;
+
+export function matchesFrozenReturnScope(data, snapshot, scope) {
+ const reference=frozenReturnReference(data);
+ if(!reference||snapshot?.format!=='beam-return-recovery'||snapshot.version!==2||
+    snapshot.workspaceId!==scope.workspace||snapshot.source!=='asn-baseline'||
+    snapshot.envelope?.reference?.root!==reference.root||scope.reference!==reference.root||
+    !Array.isArray(snapshot.rows))return false;
+ const local=reference.byReceipt.get(scope.receipt);
+ const stored=snapshot.rows.filter(row=>row.receipt===scope.receipt);
+ if(!local?.length||JSON.stringify(local)!==JSON.stringify(stored))return false;
+ const rendered=readScope(data.raw,new Set([scope.receipt])).get(scope.receipt);
+ return JSON.stringify(rendered)===JSON.stringify(local);
+}
+
 export function createReturnsRecoveryScope({
  workspaceId=defaultInspectionWorkspace,state,preparePayload,validateEnvelope,validateSession,index,finish,
 }){
@@ -262,7 +302,11 @@ export function createReturnsRecoveryScope({
    return preparePayload(envelope=>{
     const source=state();
     const rows=minimizedRows(source.data.raw,envelope.work,index?.(source.data));
-    const text=JSON.stringify({format:'beam-return-recovery',version:2,workspaceId,source:'asn-baseline',envelope,rows});
+    const frozen=frozenReturnReference(source.data);
+    const keepsOriginal=frozen&&[envelope.work,...(envelope.work.workSheets||[])].some(sheet=>
+     sheet.confirmations?.some(record=>record.signature.startsWith('v2:sha256-chunks:["'+frozen.root+'",')));
+    const checkpoint=keepsOriginal?{...envelope,reference:frozen.reference}:envelope;
+    const text=JSON.stringify({format:'beam-return-recovery',version:2,workspaceId,source:'asn-baseline',envelope:checkpoint,rows});
     if(text.length>50e6||utf8ByteLength(text)>50e6)throw Error('Return recovery exceeds local limit');
     return text;
    },{compact:true});
@@ -278,6 +322,17 @@ export function createReturnsRecoveryScope({
    const data=withScopedRows(current.data,rows,envelope.work,index?.(current.data));
    const candidate={...envelope.work,data,customerNames:current.customerNames,sources:current.sources||{}};
    validateSession(candidate,{preserveIndex:true});
+   const old=frozenReturnReference(current.data);
+   const noLiveSource=!current.data.raw.length&&!current.data.sku?.length&&!current.data.loc?.length;
+   if(currentVersion&&(noLiveSource||old)){
+    const captured=minimizedRows(data.raw,envelope.work,index?.(data));
+    // Repeated restoration keeps the provenance only when the exact saved
+    // product/quantity projection is still in use (never a refreshed RAW).
+    if(JSON.stringify(captured)===JSON.stringify(rows)){
+     frozenReferences.set(data,{root:envelope.reference.root,reference:{...envelope.reference},
+      byReceipt:readScope(rows,scopesOf(envelope.work))});
+    }
+   }
    return {current,candidate};
   },
   finishRestore({current,candidate}){

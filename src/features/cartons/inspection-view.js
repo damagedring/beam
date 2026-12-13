@@ -17,12 +17,24 @@ function inventoryResultPage(rows,planned,start,end){
  return page.concat(rows.slice(Math.max(start,planned.size),Math.max(end,planned.size)));
 }
 
+const unverifiedRow = row => !!(row.unregistered || row.conflict || row.unresolved);
+
+export const cartonExceptionFilter = {
+ short: row=>row.expected>(unverifiedRow(row)?0:row.actual),
+ excess: row=>!unverifiedRow(row)&&row.actual>row.expected,
+ unknown: row=>unverifiedRow(row)&&row.actual>0,
+};
+export const cartonExceptionQuantity = (row,kind)=>kind==='short'
+ ?-(row.expected-(unverifiedRow(row)?0:row.actual))
+ :kind==='unknown'?row.actual:row.actual-row.expected;
+
 export function paintInventoryExceptions($, coverage, rows) {
   const badges = $('inventoryExceptions');
   badges.hidden = !coverage;
   if (!coverage) return;
+  badges.toggleAttribute('data-scan-started', rows.some(row=>row.actual>0));
   const unverified = rows.reduce((qty, row) => qty +
-    (row.unregistered || row.conflict || row.unresolved ? row.actual : 0), 0);
+    (unverifiedRow(row) ? row.actual : 0), 0);
   for (const [id, qty] of [['inventoryShortCount', coverage.remaining], ['inventoryOverCount', coverage.excess], ['inventoryUnknownCount', unverified]]) {
     const count = $(id), text = qty.toLocaleString();
     if (count.textContent !== text) count.textContent = text;
@@ -71,8 +83,11 @@ export function renderCartonResults({$,l,make,rows,page,planned,box,productReado
   const body=$('cartonRows');body.replaceChildren();
   const filter=$('cartonFilter').value;
   // View-only filter: progress, completion, labels and reports use the unfiltered rows.
-  const shown=filter==='all'?rows:filterComparisonRows(inventoryResultPage(rows,planned,0,rows.length),filter,
-   row=>!row.unregistered&&!row.conflict&&row.actual===row.expected);
+  const exceptionFilter=cartonExceptionFilter[filter];
+  const shown=filter==='all'?rows:exceptionFilter
+   ?inventoryResultPage(rows,planned,0,rows.length).filter(exceptionFilter)
+   :filterComparisonRows(inventoryResultPage(rows,planned,0,rows.length),filter,
+     row=>!unverifiedRow(row)&&row.actual===row.expected);
   const pages=Math.max(1,Math.ceil(shown.length/60));
   page=Math.min(page,pages-1);
   $('cartonPager').hidden=pages===1;
@@ -84,7 +99,7 @@ export function renderCartonResults({$,l,make,rows,page,planned,box,productReado
    const row=make('tr');row.append(make('td',l('조건에 맞는 상품이 없어요.','No products match this filter.'),{colSpan:6,className:'sheet-empty'}));body.append(row);
   }
   for(const sourceRow of resultPage){
-   const r=productReadout(sourceRow),tr=make('tr'), state=r.unregistered||r.conflict?'warning':r.actual>r.expected?'excess':r.actual===r.expected?'ok':'progress';
+   const r=productReadout(sourceRow),tr=make('tr'), state=unverifiedRow(r)?'warning':r.actual>r.expected?'excess':r.actual===r.expected?'ok':'progress';
    const status=make('td',l(...({ok:['일치','Match'],excess:['초과','Excess'],warning:r.conflict?['정보 충돌','Conflict']:r.sku?(box?['현재 박스에 없음','Not in this carton']:['현재 로케이션에 없음','Not at this location']):['미확인','Unknown'],progress:['부족','Short']}[state])));
    status.className='carton-row-status';
    const identifiers=make('td',null,{className:'sheet-code activity-code-pair'});
@@ -110,15 +125,19 @@ export function renderCartonResults({$,l,make,rows,page,planned,box,productReado
   return page;
 }
 
-export function renderCartonHistory({$,l,make,events,renderActivity,outbound,editable,pendingCase,innerNumber,onCaseEdit}){
-  const recent=events.map(e=>({
+export function cartonActivityEntry(e,l){
+  return {
    ...e,scope:'carton',qty:e.qty,at:new Date(e.at).toISOString(),code:e.value,
    name:e.name||l('미확인 바코드','Unverified barcode'),
    barcode:e.barcode||(!e.sku?e.value:''),scanOutcome:e.result==='unexpected'?'unknown':e.result,
    status:e.result==='unexpected'?'예정 외':e.result==='excess'?'초과':'정상',
-  }));
-  const history=$('cartonHistory');
-  history.innerHTML=renderActivity(recent);
+  };
+}
+
+export function renderCartonHistory({$,l,make,events,renderActivity,recentSize,outbound,editable,pendingCase,innerNumber,onCaseEdit,target}){
+  const recent=events.map(e=>cartonActivityEntry(e,l));
+  const history=target??$('cartonHistory');
+  history.innerHTML=renderActivity(recent,recentSize);
   if(!outbound)return;
   const rows=history.querySelectorAll('tbody tr.sheet-row');
   for(const [i,event] of recent.entries()){

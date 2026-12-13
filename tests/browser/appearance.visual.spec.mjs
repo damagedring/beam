@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { expectDesktopAppearance } from './observed-raster.mjs';
-import { clickReceiptAction, closeScopeReceipt, enterScan, loadCartons, loadReturnsFixture, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, closeScopeReceipt, enterScan, loadCartons, loadReturnsFixture, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
 
 async function loadReturnsAppearance(page) {
   await loadReturnsFixture(page);
@@ -8,7 +8,7 @@ async function loadReturnsAppearance(page) {
   const availability = page.locator('#availabilityToggle');
   await availability.press('Space');
   await availability.press('Space');
-  await page.locator('#beamHomeBack').press('Space');
+  await goBeamHome(page, 'keyboard');
   await page.getByRole('button', { name: /Returns/ }).press('Space');
 }
 

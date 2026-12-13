@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, chooseOutboundCarton, enterScan, openCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, chooseInventoryScope, chooseOutboundCarton, enterScan, openCartons, test } from './beam-fixture.mjs';
 import { annexMapping, chooseReferenceFile, combinedWorkbook, expectImported, mapConfirm, mapWorkbook, referenceSettings } from './reference-fixture.mjs';
 
 const operationWorkbook=combinedWorkbook({
@@ -43,7 +43,7 @@ test('UX-02 RAW name is present in Reference Data and absent at operational dept
   await expect(page.locator('#barcode')).toBeEnabled();
   await noFilename();
 
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Outbound');
   await expect(page.locator('#cartonSource')).toBeEmpty();
   await noFilename();
@@ -57,7 +57,7 @@ test('UX-02 RAW name is present in Reference Data and absent at operational dept
   await expect(page.locator('#cartonCurrent')).toBeVisible();
   await noFilename();
 
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Inventory');
   await expect(page.locator('#cartonSource')).toBeEmpty();
   await noFilename();
@@ -71,7 +71,7 @@ test('UX-02 RAW name is present in Reference Data and absent at operational dept
   await expect(page.locator('#cartonCurrent')).toBeVisible();
   await noFilename();
 
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   const homeChoice=page.locator('.beam-home-word[aria-current=true]');
   await homeChoice.press('ArrowRight');
   await homeChoice.press('ArrowRight');
@@ -85,7 +85,7 @@ test('UX-02 RAW name is present in Reference Data and absent at operational dept
 test('UX-05/06/07/17/18/20 Inventory selects exact scopes and keeps separate count work', async ({beam:page},info) => {
   await page.setViewportSize({width:1120,height:760});
   await importOperationWorkbook(page);
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Inventory');
   const query=page.getByRole('searchbox',{name:'Location',exact:true});
   const carton=page.getByRole('searchbox',{name:'박스 라벨',exact:true});
@@ -193,7 +193,7 @@ test.describe('Inventory touch layout', () => {
 
   test('UX-26/28 Inventory search and inspection show the same scope in both themes', async ({beam:page},info) => {
     await importOperationWorkbook(page);
-    await page.locator('#beamHomeBack').tap();
+    await goBeamHome(page, 'tap');
     await openCartons(page,'Inventory');
     const query=page.getByRole('searchbox',{name:'Location',exact:true});
     const carton=page.getByRole('searchbox',{name:'박스 라벨',exact:true});
@@ -259,7 +259,7 @@ test('single RAW location shows its whole-location slip before any typing',async
   ['RACK-ONE','0008','0001234567891','SKU-B','Fictional scarf','3'],
  ]});
  await importOperationWorkbook(page,oneLocation);
- await page.locator('#beamHomeBack').click();
+ await goBeamHome(page);
  await openCartons(page,'Inventory');
  const paper=page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]');
  await expect(paper).toHaveAccessibleName(/RACK-ONE.*Location 전체/);
@@ -276,7 +276,7 @@ for (const mobile of [false,true]) {
   test.use(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true}:{});
   test('opens an exact carton from the current Location folder',async({beam:page},info)=>{
    await importOperationWorkbook(page);
-   await page.locator('#beamHomeBack').click();
+   await goBeamHome(page);
    await openCartons(page,'Inventory');
    await expect(page.getByRole('button',{name:'기준 파일 연결',exact:true})).toHaveCount(0);
    await expect(page.locator('#fileMenuButton')).toBeVisible();

@@ -203,7 +203,7 @@ test('paste control and dialog have English labels, do not apply on Escape, and 
   await page.locator('#language').click();
   if (await page.locator('#fileMenuPanel').isVisible()) await page.locator('#fileMenuButton').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await openScopeReceipt(page,'inventory');
+  await expect(page.locator('#outboundScopePopover')).toBeHidden();
   const button = page.getByRole('button', { name: 'Paste Excel scans' });
   await expect(button).toHaveAttribute('title', 'Paste Excel scans');
   await button.click();

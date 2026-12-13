@@ -1,3 +1,4 @@
+import { bindResultsDisclosure } from '../../components/inspection-console/scope-info.js';
 import { paintInspectionCount } from '../../components/inspection-console/status-summary.js';
 import { productIdentityMarkup } from '../../components/product-identity/view.js';
 
@@ -9,6 +10,8 @@ export function createIntakeView(document, l) {
     return element;
   };
   let shown = null, factsLanguage = '';
+  const results=bindResultsDisclosure({button:$('intakeResultsTrigger'),pane:$('intakeResultsPopover'),
+    closeButton:$('intakeResultsClose'),scanner:$('returnIntakeScan'),beforeOpen:()=>!!shown});
   let rowCells = new Map(), remainingProducts = null;
   $('returnIntakeMore').onclick = () => appendRows(shown);
 
@@ -17,6 +20,7 @@ export function createIntakeView(document, l) {
     $('returnIntake').toggleAttribute('data-intake-active', !!active);
     const details = $('returnIntakeCustomer');
     if (shown !== active) {
+      results.close();
       details.open = false;
       $('returnIntakeCustomerFacts').replaceChildren();
       rowCells = new Map();

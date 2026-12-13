@@ -43,7 +43,7 @@ export function discrepancyReviewLabel(stage, l) {
 }
 
 export function attachDiscrepancyReview({$,document,beamL,getState,isOrganizationInspection,openUtilityDialog,
- switchWorkTab,assignReceipt,focusBeamInput,audit,changed,draw}) {
+ loadReinspection,audit,changed,draw}) {
  function sameReturnRecheckScope(){
   const state=getState(),saved=savedReturnConfirmation(state,state.receipt);
   return saved?JSON.stringify([state.currentBatch,state.receipt,saved.at]):'';
@@ -51,24 +51,8 @@ export function attachDiscrepancyReview({$,document,beamL,getState,isOrganizatio
  $('returnRecheck').onclick=()=>{
   const scope=sameReturnRecheckScope();
   if(!scope||isOrganizationInspection())return;
-  const dialog=$('returnRecheckDialog');
-  dialog.dataset.scope=scope;
-  openUtilityDialog('returnRecheckDialog','returnRecheck','returnRecheckClose');
+  loadReinspection();
  };
- $('returnRecheckStart').onclick=()=>{
-  const dialog=$('returnRecheckDialog');
-  if(!dialog.open||dialog.dataset.scope!==sameReturnRecheckScope()||!sameReturnRecheckScope()||isOrganizationInspection())return;
-  const {receipt,store,storeSelection}=getState();
-  if(!switchWorkTab('',true))return;
-  const state=getState();state.store=store;
-  if(storeSelection)state.storeSelection=storeSelection;
-  $('store').value=store;
-  dialog.close();
-  assignReceipt(receipt);
-  focusBeamInput('barcode','overviewStatus');
- };
-
-
  function paintDiscrepancyReview(){
   const state=getState(),dialog=$('discrepancyReviewDialog'),record=savedReturnConfirmation(state,state.receipt);
   const review=discrepancyReview(record,state.audit);

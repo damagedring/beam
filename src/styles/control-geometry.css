@@ -10,7 +10,7 @@
       #beamPrev,#beamNext,#undo,#discrepancyClose,#activityExpand,
       #activityMinimize,#orderInfoClose,#receiptBarcodeClose,#reportClose,#activityClose,
       #dataClose,#dataEditorClose,#allocationClose,#newWorkClose,#helpClose,
-      #asnShareClose,#addPhoneOrders,#addRaw,#addSku,#addLoc,
+      #asnShareClose,#cartonShareClose,#physicalShareClose,#addPhoneOrders,#addRaw,#addSku,#addLoc,
       [data-order-info]:not(.inspection-sheet-tab),[data-order-open],[data-order-barcode]){
    --beam-icon-size:34px;
    box-sizing:border-box!important;inline-size:var(--beam-icon-size)!important;
@@ -30,7 +30,7 @@
   @media(pointer:coarse){
    :is(#beamPrev,#beamNext,#discrepancyClose,#activityExpand,#activityMinimize,
        #orderInfoClose,#receiptBarcodeClose,#reportClose,#activityClose,#dataClose,
-       #dataEditorClose,#allocationClose,#newWorkClose,#helpClose,#asnShareClose){
+       #dataEditorClose,#allocationClose,#newWorkClose,#helpClose,#asnShareClose,#cartonShareClose,#physicalShareClose){
      --beam-icon-size:44px;
    }
   }

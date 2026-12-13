@@ -25,7 +25,7 @@
    --glass-scrim:#0000001d;
   }
   @supports (backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px)){
-   body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect),input[type=button],input[type=submit],#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]):not(:where(#fileMenuPanel *,#workFolderDialog *,#beamWorkFolder)){
+   body :is(button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect),input[type=button],input[type=submit],#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]):not(:where(#beamCommand *,#fileMenuPanel *,#workFolderDialog *,#beamWorkFolder)){
     background:var(--glass-rest,var(--glass-control))!important;
     color:var(--glass-ink)!important;
     border-color:transparent!important;
@@ -38,7 +38,7 @@
    body :is(button,input[type=button],input[type=submit]):not(:disabled):hover{--glass-rest:var(--glass-hover)}
    body :is(button,input[type=button],input[type=submit]):not(:disabled):active{--glass-rest:var(--glass-selected)}
 
-   body :is(dialog[open]:not(#workFolderDialog),#fileMenuPanel,#receiptList,#storeList,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){
+   body :is(dialog[open]:not(:where(#beamCommand)):not(#workFolderDialog,:where(#returnBoxCollection)),#fileMenuPanel,#receiptList,#storeList,:is(#discrepancyPopover,.inspection-discrepancy-pane),.scope-receipt-popover,#questPeek,#availabilityNote,.beam-empty){
     background:var(--glass-pane)!important;
     color:var(--glass-ink)!important;
     -webkit-backdrop-filter:var(--glass-lens)!important;
@@ -46,7 +46,7 @@
     border-color:var(--glass-edge)!important;
     box-shadow:inset 0 1px 1px var(--glass-rim),inset 0 -9px 25px var(--glass-falloff),0 16px 43px var(--glass-drop)!important;
    }
-   body dialog::backdrop{background:var(--glass-scrim)!important}
+   body dialog:not(:where(#beamCommand))::backdrop{background:var(--glass-scrim)!important}
    /* Open menu is a single pane, not a pile of gray pills. */
    body #fileMenuPanel>button:not([hidden]){
     background:transparent!important;box-shadow:none!important;
@@ -54,7 +54,7 @@
    }
    body #fileMenuPanel>button:not([hidden]):hover{background:var(--glass-hover)!important}
 
-   body dialog[open] :is(select,input:not([type]),input[type=text],input[type=search],input[type=number],textarea){
+   body dialog[open]:not(:where(#beamCommand)) :is(select,input:not([type]),input[type=text],input[type=search],input[type=number],textarea){
     color:var(--glass-ink)!important;background:var(--glass-hover)!important;border-color:var(--glass-edge)!important;
    }
    @media(prefers-reduced-transparency:reduce){
@@ -104,7 +104,7 @@
    --signature-edge:#c6bfb7!important;--signature:#bfb9b1!important;--term-focus:#c4bdb6!important;
   }
   /* No solid brand tint on any action. Receipts remain paper; quantities remain readouts. */
-  body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen),input[type=button],input[type=submit]):not([hidden]):not(:where(#fileMenuPanel *,#workFolderDialog *,#beamWorkFolder)){
+  body :is(button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamFolderReceiptOpen),input[type=button],input[type=submit]):not([hidden]):not(:where(#beamCommand *,#fileMenuPanel *,#workFolderDialog *,#beamWorkFolder)){
    background:var(--frost-surface-grain) var(--control-frost,var(--frost-control))!important;
    color:var(--frost-ink)!important;
    border-color:var(--frost-control-edge)!important;
@@ -112,21 +112,21 @@
    backdrop-filter:blur(16px) saturate(.73)!important;
    box-shadow:inset 0 1px 0 var(--frost-hilite),inset 0 0 0 1px var(--frost-control-edge),0 2px 8px var(--frost-depth)!important;
   }
-  body :is(button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen),input[type=button],input[type=submit]):not(:disabled):hover{
+  body :is(button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamFolderReceiptOpen),input[type=button],input[type=submit]):not(:disabled):hover{
    --control-frost:var(--frost-hover);
   }
   body button:is(.primary,#beamStart,#beamConnect,#confirmInspection,#confirmDifferenceAccept,#print,#openWorkbook):not(:disabled){
    --control-frost:var(--frost-primary);font-weight:720;
   }
-  body button:is([aria-pressed=true],[aria-checked=true],[aria-current=true],.active,.selected):not(.beam-receipt,.metric,#workSidebarToggle,#beamHomeBack,.inspection-sheet-tab,.intake-calendar-day):not(:disabled){
+  body button:is([aria-pressed=true],[aria-checked=true],[aria-current=true],.active,.selected):not(.beam-receipt,.metric,#workSidebarToggle,#beamHomeBack,#beamHomeCommand,.inspection-sheet-tab,.intake-calendar-day):not(:disabled){
    --control-frost:var(--frost-selected);
    box-shadow:inset 0 1px 4px var(--frost-depth),inset 0 0 0 1px var(--frost-control-edge)!important;
   }
   body button:is(.order-switch-tab,.receipt-option,.store-option):is([aria-selected=true],[aria-current=true],[aria-current=page]){
    --control-frost:var(--frost-selected);
   }
-  body button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen):not(:disabled):active{--control-frost:var(--frost-selected)}
-  body button:not(.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamFolderReceiptOpen):disabled{opacity:var(--disabled-control-opacity,.53)!important}
+  body button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamFolderReceiptOpen):not(:disabled):active{--control-frost:var(--frost-selected)}
+  body button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamFolderReceiptOpen):disabled:not(:where(#beamCommand *)){opacity:var(--disabled-control-opacity,.53)!important}
   body :is(#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery){
    background:var(--frost-surface-grain) var(--frost-control)!important;
    backdrop-filter:blur(20px) saturate(.8)!important;
@@ -141,8 +141,8 @@
   body #beamRawProgress::-moz-progress-bar{background:var(--info-ink)!important}
   /* Fallback material keeps the scrim and leaves strong diffusion to the pane.
      The satin layer adds a lighter scene blur when supported. */
-  body dialog::backdrop{background:var(--frost-scrim)!important;backdrop-filter:none!important}
-  body :is(dialog[open]:not(#workFolderDialog),#fileMenuPanel,#receiptList,#storeList,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){
+  body dialog:not(:where(#beamCommand))::backdrop{background:var(--frost-scrim)!important;backdrop-filter:none!important}
+  body :is(dialog[open]:not(:where(#beamCommand)):not(#workFolderDialog,:where(#returnBoxCollection)),#fileMenuPanel,#receiptList,#storeList,:is(#discrepancyPopover,.inspection-discrepancy-pane),.scope-receipt-popover,#questPeek,#availabilityNote,.beam-empty){
    color:var(--frost-ink)!important;
    background:var(--frost-surface-grain) var(--frost-pane)!important;
    -webkit-backdrop-filter:blur(38px) saturate(.76)!important;
@@ -150,20 +150,20 @@
    border:1px solid var(--frost-edge)!important;
    box-shadow:inset 0 1px 0 var(--frost-hilite),0 19px 62px var(--frost-lift),0 3px 12px var(--frost-depth)!important;
   }
-  body dialog[open]{
+  body dialog[open]:not(:where(#beamCommand)):not(:where(#returnBoxCollection)){
    border-radius:22px!important;scrollbar-width:thin;
    scrollbar-color:color-mix(in srgb,var(--frost-ink) 28%,transparent) transparent;
   }
-  body dialog[open] :is(select,input:not([type]),input[type=text],input[type=search],input[type=number],textarea){
+  body dialog[open]:not(:where(#beamCommand)) :is(select,input:not([type]),input[type=text],input[type=search],input[type=number],textarea){
    color:var(--frost-ink)!important;
    background:var(--frost-control)!important;
    border-color:var(--frost-control-edge)!important;
   }
-  body dialog[open] option{background:var(--frost-solid);color:var(--frost-ink)}
+  body dialog[open]:not(:where(#beamCommand)) option{background:var(--frost-solid);color:var(--frost-ink)}
   body button:is(.primary,#beamStart,#beamConnect,#confirmInspection,#confirmDifferenceAccept,#print,#openWorkbook):hover:not(:disabled){
    --control-frost:color-mix(in srgb,var(--frost-primary) 80%,var(--frost-ink) 8%);
   }
-  body dialog[open] :is(.mapping-controls,.workbook-import,.data-groups>section,.report-actions){
+  body dialog[open]:not(:where(#beamCommand)) :is(.mapping-controls,.workbook-import,.data-groups>section,.report-actions){
    background-color:transparent!important;
   }
   /* Outlined controls in the terminal keep their square silhouettes. Data, paper,
@@ -173,7 +173,7 @@
   }
   @media(prefers-reduced-transparency:reduce){
    html[data-theme]{--frost-pane:var(--frost-solid);--frost-control:var(--frost-solid);--frost-primary:var(--frost-solid-selected);--frost-hover:var(--frost-solid-selected);--frost-selected:var(--frost-solid-selected);--frost-surface-grain:none}
-   body :is(button,input,dialog[open],#fileMenuPanel,#receiptList,#discrepancyPopover,#orderInfoPopover,#questPeek,#availabilityNote,.beam-empty){backdrop-filter:none!important}
+   body :is(button,input,dialog[open]:not(:where(#beamCommand)),#fileMenuPanel,#receiptList,:is(#discrepancyPopover,.inspection-discrepancy-pane),.scope-receipt-popover,#questPeek,#availabilityNote,.beam-empty){backdrop-filter:none!important}
   }
  }
 }
@@ -278,7 +278,7 @@ body *{border:0!important}
 html[data-theme="dark"]{--surface-canvas:#101010;--surface-panel:#181818;--surface-raised:#242424;--surface-input:#252525;}
 body{background:var(--surface-canvas)}
 header,aside,.scan,.scanresult,.tablepanel,.counts,.counts .metric,.asn-progress,.scan-suggestions,.remaining,.inspected-product,.location,.target-actions,.target-fields,.receipt-title,.panel,.help,.source,.tablebar,.toolbar,.log,footer{border:0!important;box-shadow:none!important}
-button,input,select,textarea,summary,.store-list,.asn-list,.receipt-list,.badge,#undo,#theme,#language{border:0!important;box-shadow:none!important}
+button:not(:where(#beamCommand *)),input:not(:where(#beamCommand *)),select,textarea,summary,.store-list,.asn-list,.receipt-list,.badge,#undo,#theme,#language{border:0!important;box-shadow:none!important}
 header{background:var(--surface-canvas)}aside{background:var(--surface-panel)}
 .scan,.scanresult,.tablepanel{background:var(--surface-panel)!important}
 .scan{border-radius:12px;padding:18px}
@@ -295,7 +295,7 @@ header{background:var(--surface-canvas)}aside{background:var(--surface-panel)}
 button,summary{background:var(--surface-raised);color:var(--ink);border-radius:7px}
 button:hover,summary:hover{filter:brightness(.96);box-shadow:none!important}
 html[data-theme="dark"] button:hover,html[data-theme="dark"] summary:hover{filter:brightness(1.12)}
-input,select,textarea,.target-field input,.scan input{background:var(--surface-input)!important;color:var(--ink)!important;border-radius:7px}
+input:not(:where(#beamCommandValue,#beamCommandBox)),select,textarea,.target-field input,.scan input{background:var(--surface-input)!important;color:var(--ink)!important;border-radius:7px}
 .store-list,.asn-list,.receipt-list{background:var(--surface-raised)!important;border-radius:8px}
 .store-option[aria-selected="true"],.store-option:hover{background:var(--status-neutral-bg)!important;color:var(--ink)!important}
 body #message.notice-warning,body #message.notice-error{background:var(--surface-raised);border:0;box-shadow:none;border-radius:7px}
@@ -320,10 +320,10 @@ body #message.notice-warning,body #message.notice-error{background:var(--surface
 }
 @media screen{.asn-progress{flex-wrap:wrap}.asn-coverage{flex:0 0 100%;display:flex;align-items:center;gap:12px}.asn-coverage progress{appearance:none;display:block;flex:1;min-width:0;height:5px;overflow:hidden;border-radius:4px;background:var(--surface-raised);accent-color:var(--info-ink)}.asn-coverage progress::-webkit-progress-bar{background:var(--surface-raised);border-radius:4px}.asn-coverage progress::-webkit-progress-value{background:var(--info-ink);border-radius:4px}.asn-coverage progress::-moz-progress-bar{background:var(--info-ink);border-radius:4px}.asn-coverage span{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}@media(max-width:480px){.asn-coverage{align-items:flex-start;flex-direction:column;gap:6px}.asn-coverage progress{flex:auto;width:100%}}}
 @media screen{.inspection-confirm{margin-top:16px;margin-bottom:16px}#confirmInspection{font-weight:600;background:var(--surface-raised)}#confirmationPanel{margin-top:10px}#confirmationText{width:100%;min-height:80px;resize:vertical;font-size:14px;line-height:1.6;padding:12px}#copyConfirmation{margin-top:6px}}
-@media screen{header .header-icon{display:inline-flex;align-items:center;justify-content:center;width:36px;min-width:36px;height:36px;padding:0;font-size:19px;font-weight:500}dialog{color:var(--ink);background:var(--surface-panel);border:0;border-radius:20px;padding:20px;width:min(540px,calc(100vw - 28px));max-height:calc(100dvh - 36px);overflow:auto}dialog::backdrop{background:#00000088}.dialog-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px}.dialog-heading h2{font-size:17px;margin:0}.dialog-heading button{width:36px;height:36px;padding:0;font-size:23px}dialog .panel{margin:0;padding:0}dialog textarea{min-height:170px;width:100%}dialog .help{max-height:none}#dialogNotice:empty{display:none}#dialogNotice{font-size:13px;margin-bottom:12px;line-height:1.5;overflow-wrap:anywhere}@media(pointer:coarse){header .header-icon,.dialog-heading button{width:44px;min-width:44px;height:44px}}@media(max-width:480px){dialog{padding:16px}.dialog-heading{margin-bottom:12px}}}
+@media screen{header .header-icon{display:inline-flex;align-items:center;justify-content:center;width:36px;min-width:36px;height:36px;padding:0;font-size:19px;font-weight:500}dialog{color:var(--ink);background:var(--surface-panel);border:0;border-radius:20px;padding:20px;width:min(540px,calc(100vw - 28px));max-height:calc(100dvh - 36px);overflow:auto}dialog:not(:where(#beamCommand))::backdrop{background:#00000088}.dialog-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px}.dialog-heading h2{font-size:17px;margin:0}.dialog-heading button{width:36px;height:36px;padding:0;font-size:23px}dialog .panel{margin:0;padding:0}dialog textarea{min-height:170px;width:100%}dialog .help{max-height:none}#dialogNotice:empty{display:none}#dialogNotice{font-size:13px;margin-bottom:12px;line-height:1.5;overflow-wrap:anywhere}@media(pointer:coarse){header .header-icon,.dialog-heading button{width:44px;min-width:44px;height:44px}}@media(max-width:480px){dialog{padding:16px}.dialog-heading{margin-bottom:12px}}}
 @media screen{.inspection-confirm{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}#confirmInspection{margin-left:auto}#confirmInspection:disabled{background:var(--surface-raised)!important;color:var(--muted)!important;opacity:1;cursor:not-allowed}#confirmationPanel{flex:0 0 100%;width:100%;margin-top:0}}
 @media screen{.counts .normal-metric{flex-wrap:wrap}.normal-value{display:flex;align-items:baseline;gap:3px;white-space:nowrap;margin-left:auto}.counts .normal-value #normalTypes,.counts .normal-value #normalUnit{font-size:11px!important;line-height:1.3}.counts .normal-value #normal{font-size:18px!important}}
-@media screen{.counts .discrepancy-trigger{font:inherit;text-align:left;cursor:pointer;white-space:normal}.counts .discrepancy-trigger[aria-expanded="true"]{filter:brightness(1.08)}#discrepancyPopover{position:fixed;z-index:80;width:min(400px,calc(100vw - 24px));max-height:min(340px,calc(100dvh - 24px));overflow:auto;background:var(--surface-raised);color:var(--ink);border-radius:10px;padding:12px;box-shadow:0 10px 28px #00000030!important}.discrepancy-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}.discrepancy-top strong{font-size:13px}.discrepancy-top button{width:36px;min-height:36px;padding:0;font-size:22px}.discrepancy-product{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:9px 2px;font-size:13px;overflow-wrap:anywhere}.discrepancy-product small{color:var(--muted);font-size:11px}.discrepancy-product b{grid-column:2;grid-row:1/3;font-variant-numeric:tabular-nums;align-self:center}.discrepancy-empty{font-size:13px;padding:10px 2px;color:var(--muted)}@media(pointer:coarse){.discrepancy-top button{width:44px;min-height:44px}}}
+@media screen{.counts .discrepancy-trigger{font:inherit;text-align:left;cursor:pointer;white-space:normal}.counts .discrepancy-trigger[aria-expanded="true"]{filter:brightness(1.08)}:is(#discrepancyPopover,.inspection-discrepancy-pane){position:fixed;z-index:80;width:min(400px,calc(100vw - 24px));max-height:min(340px,calc(100dvh - 24px));overflow:auto;background:var(--surface-raised);color:var(--ink);border-radius:10px;padding:12px;box-shadow:0 10px 28px #00000030!important}.discrepancy-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}.discrepancy-top strong{font-size:13px}.discrepancy-top button{width:36px;min-height:36px;padding:0;font-size:22px}.discrepancy-product{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:9px 2px;font-size:13px;overflow-wrap:anywhere}.discrepancy-product small{color:var(--muted);font-size:11px}.discrepancy-product b{grid-column:2;grid-row:1/3;font-variant-numeric:tabular-nums;align-self:center}.discrepancy-empty{font-size:13px;padding:10px 2px;color:var(--muted)}@media(pointer:coarse){.discrepancy-top button{width:44px;min-height:44px}}}
 @media screen{.counts{grid-template-columns:repeat(5,minmax(0,1fr))!important}.counts>#expected{display:none!important}@media(max-width:1100px){.counts{grid-template-columns:repeat(3,minmax(0,1fr))!important}}}
 /* Summary first, then the related shortage/excess pair and WMS exceptions. */
 @media screen{.counts{grid-template-columns:minmax(230px,1fr) minmax(330px,1.35fr)!important;gap:16px!important;align-items:stretch}.count-summary{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:6px}.count-exceptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.counts .metric{min-width:0;min-height:54px!important;align-content:center}.counts .normal-metric{display:flex!important;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px}.normal-value{margin-left:0}.counts .normal-value #normal{font-size:22px!important}.counts .normal-value #normalTypes{font-size:12px!important}.counts #normal:not(.quiet){color:var(--complete-ink)!important}.counts #missing:not(.quiet),.counts #unregistered:not(.quiet){color:var(--warning-ink)!important}.counts #excess:not(.quiet){color:var(--excess-ink)!important}.count-exceptions .metric{flex-wrap:wrap;gap:4px 8px}.count-exceptions .metric b{margin-left:auto!important}@media(max-width:1100px){.counts{grid-template-columns:1fr!important;gap:8px!important}.count-summary{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.counts .metric{min-height:48px!important}}@media(max-width:480px){.count-exceptions{grid-template-columns:repeat(2,minmax(0,1fr))}.count-exceptions>.metric:last-child{grid-column:1/-1;min-height:38px!important}.counts .normal-value #normalTypes{font-size:11px!important}.counts .normal-value #normal{font-size:20px!important}}}

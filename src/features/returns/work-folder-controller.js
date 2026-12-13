@@ -1,8 +1,9 @@
+import {historyRowText,returnHistoryRow,returnHistorySummary} from '../../components/inspection-console/history-row.js';
 import { createReturnWorkSplitPanel } from './work-folder-split.js';
 import { getIndex } from '../../domain/reconcile.js';
 import { exportWorkFolderScans, projectWorkFolderScans, summarizeWorkOrderIds } from './work-folder-scan-export.js';
 import { bindReceiptPaging } from '../../components/folder-reel/touch.js';
-import { readFinishedCounts } from './work-folder-sources.js';
+import { currentBlindFolderParts, readFinishedCounts } from './work-folder-sources.js';
 import { createReturnWorkReader } from './work-management-source.js';
 import { createReturnWorkStore, selectReturnWork, reviewReturnWork, exportReturnWork, overlappingReturnScan } from './work-management.js';
 import { unfiledReturnWorkId } from './work-folder-move.js';
@@ -13,6 +14,15 @@ import { bindWorkFolderSurface, createWorkFolderView, matchFolderText } from './
 
 const labelFor=(p,l)=>p.link?.label || p.stores.join(' · ') || l('매장 미기재','Store not recorded');
 const recordMeta=p=>[p.retainedLabel,p.link?.mode,p.link?.workWaybill,...p.waybills,...p.asns,p.scanUnits?p.scanUnits+' Units':''].filter(Boolean).join(' · ');
+function folderRecordRow(part,l){
+ const {at,quantity}=returnHistorySummary({currentBatch:part.batch,scans:part.observations});
+ return historyRowText({at,quantity,name:part.link?.workName,
+  workflow:l('반품 기록','Returns record'),party:part.stores.join(' · '),
+  quantityLabel:l('기록 수량','Recorded'),
+  scope:[part.retainedLabel,part.link?.mode,part.link?.workWaybill,...part.waybills,...part.asns].filter(Boolean).join(' · '),
+  reference:part.link?.workName?'':part.link?.label,
+ },l);
+}
 const normalizeCode=value=>/^[\p{L}\p{N}_.-]{1,40}$/u.test(value.trim()) ? value.trim() : '';
 
 export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,confirmSplit,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId,historyView,localExport,canLocalExport,printWorkTotals}) {
@@ -26,7 +36,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
   const reader=createReturnWorkReader({workDelta});
   const repo=createReturnWorkStore(workspaceId);
   let active=null, imported=[], parts=[], index=0, busy=false;
-  let selectedBatches=new Set();
+  let selectedBatches=new Set(), blindProjection=null;
   const selectFolder=()=>{selectedBatches=new Set(active?.selection.batches);};
   const surface=bindWorkFolderSurface({$,document,window,navigation,showHome,dialog,launcher,l,isBusy:()=>busy,
     loadDirectory:(focusSearch=false)=>void run(()=>directory(null,focusSearch)),onClose:()=>{
@@ -120,13 +130,14 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     const list=el('div','','work-folder-list');
     const file=button(l('폴더에 담기','Add to folder'),()=>void run(()=>directory(selected)),'work-folder-primary');
     const paint=()=>{
-      const jobsShown=jobs.filter(job=>matchFolderText([job.label,job.mode,job.workWaybill,...job.orders.map(order=>order.label)].join(' '),search.value));
-      list.replaceChildren(...jobsShown.map(job=>{
+      const jobsShown=jobs.map(job=>({job,...returnHistoryRow(job,l)})).filter(({job,title,detail})=>
+        matchFolderText([title,detail,job.workWaybill,...job.orders.map(order=>order.label)].join(' '),search.value));
+      list.replaceChildren(...jobsShown.map(({job,title,detail})=>{
         const group=el('div','','work-folder-select-row'),label=el('label'),check=el('input');
         check.type='checkbox';check.checked=selected.has(job.batch);check.setAttribute('aria-label',job.label);
         check.onchange=()=>{if(check.checked)selected.add(job.batch);else selected.delete(job.batch);file.disabled=!selected.size;};
         label.append(check);
-        group.append(label,row(job.label,job.mode,()=>liveDetail(job,()=>void run(()=>inbox(selected)))));
+        group.append(label,row(title,detail,()=>liveDetail(job,()=>void run(()=>inbox(selected)))));
         return group;
       }));
       const showMoved=moved?.batches.length&&matchFolderText(movedRecordsName(),search.value);
@@ -290,7 +301,8 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       check.type='checkbox';check.setAttribute('aria-label',[labelFor(p,l),recordMeta(p)].join(' · '));
       hit.append(check);
       const recordAction=()=>{if(moving){check.checked=!check.checked;check.onchange();}else{index=i;peek();}};
-      group.append(hit,row(labelFor(p,l),recordMeta(p),recordAction));
+      const summary=folderRecordRow(p,l);
+      group.append(hit,row(summary.title,summary.detail,recordAction));
       check.onchange=()=>{if(check.checked)chosen.add(p.batch);else chosen.delete(p.batch);sync();};
       return {group,check,batch:p.batch};
     });
@@ -398,7 +410,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     }
     if(live)liveActions(live,()=>peek(part.batch));
   }
-  async function refresh() {
+  async function refreshLinked() {
     if(!active.selection.workLinks?.length)return 'unchanged';
     const update=refreshLinkedReturnWork(active,currentParts(),selectedBatches);
     if(!update)return 'unchanged';
@@ -409,21 +421,61 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     }
     return await persist(update.draft,active.revision) ? 'updated' : 'blocked';
   }
+  async function readBlindProjection() {
+    const folder=active,data=getState().data,workspace=physicalWorkspace(),batches=[...selectedBatches];
+    const current=await currentBlindFolderParts(data,workspace,batches);
+    if (active!==folder||data!==getState().data||workspace!==physicalWorkspace()||
+        batches.length!==selectedBatches.size||batches.some(batch=>!selectedBatches.has(batch)))throw Error('Work changed');
+    return {folder,data,...current};
+  }
+  async function refresh() {
+    const linked=await refreshLinked();
+    if(linked==='blocked')return linked;
+    const current=await readBlindProjection();
+    const changed=current.revision!==(blindProjection?.folder===active?blindProjection.revision:'[]');
+    blindProjection=current;
+    return changed?'updated':linked;
+  }
   async function review() {
     if(await refresh()!=='blocked')renderTotals();
   }
   function selectedTotals() {
-    const {selection:stored,decisions}=active, layout=getState().data.raw.returnOrderLayout;
-    const selection=selectFolderSubset(stored,selectedBatches);
+    const {selection:stored,decisions:originalDecisions}=active, layout=getState().data.raw.returnOrderLayout;
+    let selection=selectFolderSubset(stored,selectedBatches),decisions=originalDecisions;
+    const filedIds=new Set(selection.observations.map(event=>event.id));
+    const corrected=new Map((blindProjection?.folder===active?blindProjection.parts:[]).map(part=>[part.batch,part]));
+    if(corrected.size){
+      const filed=new Map(),byBatch=new Map();
+      for(const event of selection.observations){
+        filed.set(event.id,event);
+        if(!corrected.has(event.batch)){
+          const group=byBatch.get(event.batch)??[];
+          group.push(event);byBatch.set(event.batch,group);
+        }
+      }
+      const observations=selectReturnWork(selection.batches.map(batch=>corrected.get(batch)??
+        {batch,observations:byBatch.get(batch)??[]}),selection.batches).observations;
+      decisions=new Map();
+      for(const event of observations){
+        const saved=filed.get(event.id);
+        if(saved&&JSON.stringify(saved)===JSON.stringify(event)&&originalDecisions.has(event.id))
+          decisions.set(event.id,originalDecisions.get(event.id));
+        else if(event.physicalGrade)decisions.set(event.id,{waybill:event.physicalWaybill,grades:[event.physicalGrade]});
+      }
+      selection={...selection,observations};
+    }
     const selectedById=new Map(selection.observations.map(event=>[event.id,event]));
     const innerCartons=pinInnerCartonReferences(active.innerCartons??[],stored.reference)
-      .filter(carton=>carton.entries.some(e=>selectedById.has(e.id)));
-    const splitCarton=innerCartons.some(carton=>carton.entries.some(e=>!selectedById.has(e.id)));
-    return {selection,decisions,layout,selectedById,innerCartons,splitCarton};
+      .filter(carton=>carton.entries.some(e=>filedIds.has(e.id)));
+    const splitCarton=innerCartons.some(carton=>carton.entries.some(e=>!selectedById.has(e.id)||
+      corrected.has(selectedById.get(e.id).batch)));
+    return {selection,decisions,layout,selectedById,innerCartons,splitCarton,corrected};
   }
   function renderTotals() {
     page(l('합산 확인','Review totals'),detail);
-    const {selection,decisions,layout,innerCartons,splitCarton}=selectedTotals();
+    const {selection,decisions,layout,innerCartons,splitCarton,corrected}=selectedTotals();
+    if(corrected.size)body.append(el('p',l('재검수 최신본 · 폴더에 담은 원본 기록은 그대로 보관돼요.',
+      'Latest correction · The original filed record is retained.')));
     const scope=summarizeWorkOrderIds(selection,getIndex(getState().data).rawByReceipt);
     const list=el('div','','work-folder-list');
     list.setAttribute('role','list');
@@ -449,6 +501,9 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       if(stored?.revision!==folder.revision){
         error(l('다른 창에서 이 폴더를 변경했어요. 닫고 다시 열어 주세요.','This folder changed in another tab. Close and reopen it.'));return false;
       }
+      const checked=await readBlindProjection();
+      if(!stillCurrent())return false;
+      if(checked.revision!==blindProjection.revision){blindProjection=checked;renderTotals();return false;}
       return true;
     };
     const save=button(l('스캔 합산 XLSX 저장','Save scan totals XLSX'),()=>void run(async()=>{
@@ -482,7 +537,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
   }
   function renderReview(offset=0) {
     page(l('ASN 작성용 상세 검토','Review for ASN preparation'),renderTotals);
-    const {selection,decisions,layout,selectedById,innerCartons,splitCarton}=selectedTotals();
+    const {selection,decisions,layout,selectedById,innerCartons,splitCarton,corrected}=selectedTotals();
     const result=reviewReturnWork(selection,decisions,{requireStoreCode:Number.isInteger(layout?.columns?.storeCode)});
     const readyLayout=layout&&['sku','qty','returnReasonCode'].every(role=>Number.isInteger(layout.columns[role]));
     body.append(el('p',l('확정 수량','Reviewed units')+' · '+result.included+' / '+result.observed+' Units'));
@@ -496,6 +551,11 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     }
     for(const pending of result.unresolved.slice(position,position+1)) {
       const e=selectedById.get(pending.id);
+      if(corrected.has(e.batch)){
+        body.append(el('p',l('재검수에 연결된 항목은 원본 검수에서 수정해 주세요.',
+          'Resolve any missing information on this item in its inspection correction.')));
+        continue;
+      }
       const form=el('form','','work-folder-review');
       const title=el('strong',[e.sku||e.code,e.store,e.qty+' Units'].filter(Boolean).join(' · '));
       const previous=decisions.get(e.id), sku=input('SKU'), code=input(l('내부 등급 코드','Internal grade code'));
@@ -521,7 +581,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
         if(!grade||(!store.value.trim()&&!storeCode.value.trim())||(Number.isInteger(layout?.columns?.storeCode)&&!storeCode.value.trim())){
           error(l('매장 정보와 등급 코드를 확인해 주세요.','Check the store information and grade code.'));return;
         }
-        const updated=new Map(decisions);
+        const updated=new Map(active.decisions);
         updated.set(e.id,{include:true,sku:sku.value.trim(),store:store.value.trim(),storeCode:storeCode.value.trim(),
           waybill:waybill.value.trim(),grades:[{qty:e.qty,code:grade,condition:condition.value}]});
         if(await persist({...active,decisions:updated},active.revision))renderReview(position);

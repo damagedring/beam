@@ -30,7 +30,7 @@ test('Cry Later Centum keeps status glyphs bare, actions separate and the select
   }));
   expect(bare).toBe(true);
   const boxes=await actions.evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length).map(n=>n.getBoundingClientRect().toJSON()));
-  expect(boxes.length).toBe(3);
+  expect(boxes.length).toBe(2);
   expect(boxes.every((b,i)=>b.width>=43.9&&b.height>=43.9&&b.right<=width+.5&&(!i||b.left>=boxes[i-1].right-.5)),JSON.stringify({width,boxes})).toBe(true);
   const looks=await row.evaluate(n=>{
    const cellStyles=[...n.cells].map(c=>getComputedStyle(c).backgroundColor);
@@ -55,4 +55,136 @@ test('Cry Later Centum keeps status glyphs bare, actions separate and the select
  await page.keyboard.press('Escape');
  await expect(code).toBeFocused();
  await expect(page.locator('#returnInspectionCount')).toHaveText('2 / 36 EA');
+});
+
+test('Hannam Results and confirmation actions stay grouped below Recent Input on desktop and mobile',async({beam:page},info)=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.getByRole('button',{name:'Settings'}).click();
+ await page.locator('#helpLauncher').click();
+ const help=page.getByRole('dialog',{name:'도움말 · 예제'});
+ await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
+ await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+ await help.getByRole('button',{name:'닫기',exact:true}).click();
+ await enterScan(page.locator('#beamQuery'),'0003-0099-7099');
+ const scanner=page.locator('#barcode'), count=page.locator('#returnInspectionCount');
+ const finish=page.locator('#confirmInspection'),share=page.locator('#asnShare');
+ const progress=page.locator('#returnActiveAsn'),recent=page.locator('#scanActivityViewport');
+ for(const [code,quantity] of [['CLB01301',1],['CLB00201',3],['CLB01504',2],['CLB00603',3]])
+  for(let n=0;n<quantity;n++)await enterScan(scanner,code);
+ await expect(count).toHaveText('8 + 초과 1 / 8 EA');
+ await expect(finish).toHaveText('실물 확인 완료');
+ await expect(finish).toHaveCount(1);
+ await expect(share).toHaveCount(1);
+ await expect(count).toHaveCount(1);
+ for(const width of [1440,390,320]){
+  await page.setViewportSize({width,height:900});
+  for(const theme of ['light','dark']){
+   if((await page.locator('html').getAttribute('data-theme'))!==theme)await page.locator('#theme').click();
+   await scanner.blur();
+   const [qty,done,icon,sheet,entries]=await Promise.all([count,finish,share,progress,recent].map(el=>el.boundingBox()));
+   const center=box=>box.y+box.height/2;
+   expect(center(done)).toBeCloseTo(center(icon),0);
+   expect(center(qty)).toBeLessThan(center(icon));
+   expect(icon.x+icon.width).toBeLessThanOrEqual(done.x);
+   expect(sheet.y+sheet.height).toBeLessThanOrEqual(entries.y+1);
+   expect(Math.min(...[qty,done,icon].map(b=>b.y))).toBeGreaterThanOrEqual(entries.y+entries.height);
+   expect(icon.x+icon.width).toBeLessThanOrEqual(width);
+   expect(done.height).toBeGreaterThanOrEqual(44);
+   expect(icon.width).toBeCloseTo(44,0);expect(icon.height).toBeCloseTo(44,0);
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+   await page.locator('#scanActivitySection').screenshot({path:info.outputPath('hannam-actions-'+width+'-'+theme+'.png')});
+  }
+ }
+ const fold=page.locator('#activityMinimize');
+ await fold.click();
+ await expect(page.locator('#scanActivityViewport')).toBeHidden();
+ await expect(count).toBeVisible();await expect(finish).toBeEnabled();await expect(share).toBeEnabled();
+ await finish.press('Space');
+ await expect(page.locator('#confirmDifferenceDialog')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(finish).toBeFocused();
+ await share.press('Space');
+ await expect(page.locator('#asnShareDialog')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(share).toBeFocused();
+});
+
+test('Recent Input expand and fold have only glyphs with full targets and a keyboard cue',async({beam:page},info)=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.getByRole('button',{name:'Settings'}).click();
+ await page.locator('#helpLauncher').click();
+ const help=page.getByRole('dialog',{name:'도움말 · 예제'});
+ await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
+ await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+ await help.getByRole('button',{name:'닫기',exact:true}).click();
+ await enterScan(page.locator('#beamQuery'),'RT0003000500KR');
+ await enterScan(page.locator('#barcode'),'CLB01001');
+ const expand=page.locator('#activityExpand'),fold=page.locator('#activityMinimize');
+ const expectBare=async(control)=>{
+  await expect(control).toHaveCSS('background-image','none');
+  await expect(control).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(control).toHaveCSS('box-shadow','none');
+  const box=await control.boundingBox();
+  expect(box.width).toBe(44);expect(box.height).toBe(44);
+ };
+ for(const theme of ['light','dark']){
+  if(theme==='dark')await page.locator('#theme').click();
+  for(const control of [expand,fold]){
+   await page.mouse.move(0,0);await expectBare(control);
+   await control.hover();await expectBare(control);
+   try{await page.mouse.down();await expectBare(control);}
+   finally{await page.mouse.move(0,0);await page.mouse.up();}
+  }
+  await fold.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(expand).toBeFocused();
+  await expect(expand).toHaveCSS('outline-style','none');
+  await expect(expand.locator('svg')).toHaveCSS('scale','1.14');
+  await expectBare(expand);
+  await page.locator('#scanActivitySection').screenshot({path:info.outputPath('centum-bare-glyphs-'+theme+'.png')});
+ }
+ await page.emulateMedia({forcedColors:'active'});
+ await expect(expand).toHaveCSS('outline-width','2px');
+});
+
+test('desktop return ledger starts at the Last Scanned card, not at its own toolbar',async({beam:page},info)=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.getByRole('button',{name:'Settings'}).click();
+ await page.locator('#helpLauncher').click();
+ const help=page.getByRole('dialog',{name:'도움말 · 예제'});
+ await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
+ await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+ await help.getByRole('button',{name:'닫기',exact:true}).click();
+ await enterScan(page.locator('#beamQuery'),'0003-0099-7099');
+ const scan=page.locator('#barcode');
+ const card=page.locator('#lastScanned'),recent=page.locator('#scanActivityViewport'),dock=page.locator('#scanform');
+ const gap=async()=>Math.abs((await card.boundingBox()).y-(await recent.boundingBox()).y);
+ const dockBefore=await dock.boundingBox();
+ await expect.poll(gap).toBeLessThanOrEqual(1);
+ for(const [code,quantity] of [['CLB01301',1],['CLB00201',2],['CLB00603',4],['CLB01504',2]])
+  for(let n=0;n<quantity;n++)await enterScan(scan,code);
+ await expect(page.locator('#returnMixNotice')).toBeVisible();
+ const rows=page.locator('#scanActivity tr[data-return-scan-event]');
+ await expect(rows).toHaveCount(9);
+ for(const width of [1440,1280]){
+  await page.setViewportSize({width,height:900});
+  await expect.poll(gap).toBeLessThanOrEqual(1);
+  const [first,number,ledger]=await Promise.all([rows.first(),page.locator('#returnScanSequence button').first(),recent].map(e=>e.boundingBox()));
+  expect(Math.abs(first.y-ledger.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(first.y+first.height/2-number.y-number.height/2)).toBeLessThanOrEqual(1);
+  expect((await dock.boundingBox()).y).toBe(dockBefore.y);
+ }
+ await page.locator('#activityMinimize').click();
+ await expect(recent).toBeHidden();
+ await page.locator('#activityMinimize').click();
+ await expect.poll(gap).toBeLessThanOrEqual(1);
+ await expect.poll(async()=>{
+  const [view,latest]=await Promise.all([recent,rows.last()].map(e=>e.boundingBox()));
+  return latest.y+latest.height<=view.y+view.height+1;
+ }).toBe(true);
+ await page.screenshot({path:info.outputPath('last-scanned-ledger.png')});
+ await page.setViewportSize({width:390,height:844});
+ await expect(rows).toHaveCount(5);
+ expect((await card.boundingBox()).y).toBeLessThan((await recent.boundingBox()).y);
+ await expect(scan).toBeInViewport();
 });

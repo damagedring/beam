@@ -51,6 +51,11 @@
 
 @media screen{
  .product-copy-code:not(:empty){cursor:copy}
- .product-copy-code:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+ .product-copy-code:focus-visible{text-decoration:underline;text-underline-offset:2px}
+ .product-copy-code[data-copy-feedback]{position:relative}
+ .product-copy-code[data-copy-feedback]::after{
+  position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;
+  content:attr(data-copy-feedback);background:Canvas;color:CanvasText;white-space:nowrap;
+ }
  .product-copy-code:hover{text-decoration:underline;text-underline-offset:2px}
 }

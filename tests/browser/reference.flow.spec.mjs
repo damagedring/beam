@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { buffer } from 'node:stream/consumers';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
 import { annexMapping, chooseReferenceFile, combinedWorkbook, expectImported, mapConfirm, mapWorkbook, referenceSettings } from './reference-fixture.mjs';
 
 const originalMapping = {
@@ -75,7 +75,7 @@ test('UX-19 Outbound without reference data shows one temporary top notice', asy
   await expect(page.locator('#cartonWorkspace #outboundDemandButton')).toHaveCount(0);
   await page.clock.fastForward(8000);
   await expect(strip).toBeHidden();
-  await page.locator('#outboundSearchModes [data-outbound-kind=das]').click();
+  await expect(page.locator('#outboundSearchModes')).toHaveCount(0);
   await expect(strip).toBeHidden();
   await expect(page.locator('#cartonSource')).toBeEmpty();
 });
@@ -419,7 +419,7 @@ test('combined import reports an invalid picking refresh without losing the prev
   await chooseOutboundCarton(page,'OUT-1','BOX-1');
   await enterScan(page.locator('#cartonScan'),'0001234567890');
   await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 3');
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   const current=page.locator('.beam-home-word[aria-current=true]');
   for(let i=0;i<4&&(await current.getAttribute('id'))!=='beamHomeReturns';i++)await current.press('ArrowRight');
   await expect(current).toHaveAttribute('id','beamHomeReturns');
@@ -433,7 +433,7 @@ test('combined import reports an invalid picking refresh without losing the prev
   await page.locator('#beamQuery').fill('Gamma Annex');
   await expect(page.getByRole('button',{name:/Gamma Annex · 주문 1/})).toBeVisible();
 
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Outbound');
   await expect(page.locator('#cartonSource')).toHaveText('이 작업의 시트에서 읽을 수 없는 값이 있어요. · 이전 기준 파일 사용 중');
   await expect(page.locator('#cartonMapButton')).toBeVisible();
@@ -447,7 +447,7 @@ test('the same invalid picking sheet without a previous source never enables out
   await mapConfirm(await mapWorkbook(page,'Fictional Annex',annexMapping)).click();
   await expectImported(page);
 
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Outbound');
   await expect(page.locator('#cartonSource')).toHaveText('이 작업의 시트에서 읽을 수 없는 값이 있어요.');
   await expect(page.locator('#cartonQuery')).toBeDisabled();
@@ -484,7 +484,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await mapConfirm(catalog).click();
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
 
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Outbound');
   await page.locator('#cartonMapButton').click();
   const dialog=page.locator('#cartonImportDialog');
@@ -523,6 +523,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await expect(count).toContainText('정상 10 / 전체 예정 10');
   await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
+  await page.locator('#outboundNextClose').click();
   await page.setViewportSize({width:1440,height:900});
   await page.locator('#cartonBack').click();
   await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
@@ -546,7 +547,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await page.reload();
   await connect();
   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Outbound');
   await expect(page.locator('#cartonMapButton')).toBeHidden();
   await chooseOutboundCarton(page,'CASE-ORDER','CASE-CARTON');

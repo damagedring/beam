@@ -1,5 +1,22 @@
 import {discrepancyReview, discrepancyReviewLabel} from './discrepancy-review.js';
 
+const receiptReasonCodes = new WeakMap();
+
+export function paintReturnReasonCodes($, rows) {
+ const container = $('returnReasonCodes'), value = $('returnReasonCodesValue');
+ let text = '';
+ if (rows?.length) {
+  text = receiptReasonCodes.get(rows);
+  if (text === undefined) {
+   const codes = new Set(rows.map(row => String(row.returnReasonCode ?? '').trim()).filter(Boolean));
+   text = [...codes].join(' · ');
+   receiptReasonCodes.set(rows, text);
+  }
+ }
+ if (value.textContent !== text) value.textContent = text;
+ container.hidden = !text;
+}
+
 export function paintReturnCompletion({$,state,completionState,savedReturnConfirmation,inspectionCompletion,
  returnReadOnly,receiptIds,latestSheetEvent,isOrganizationInspection,beamL,completionMark,
  inspectionReportState,referenceFingerprintState,fingerprintReadinessMessage,language,
@@ -13,7 +30,7 @@ export function paintReturnCompletion({$,state,completionState,savedReturnConfir
  $('returnReview').hidden=!review||isOrganizationInspection();
  $('returnRecheck').hidden=!saved||isOrganizationInspection();
  $('returnRecheck').textContent=beamL('재검수 시작','Start reinspection');
- $('currentAsnActions').hidden=!state.receipt;
+ $('currentAsnActions').hidden=$('returnPrimaryActions').hidden=!state.receipt;
  $('activeAsnMark').innerHTML=record?completionMark(state.receipt):'';
  const isReport=inspectionReportState(true).mode==='report',reference=referenceFingerprintState();
  report.hidden=!isReport||!!saved&&!record;

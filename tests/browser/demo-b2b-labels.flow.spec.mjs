@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { openCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, openCartons, test } from './beam-fixture.mjs';
 
 test('Cry Later B2B labels target a single carton directly across different orders', async ({beam:page})=>{
   await page.getByRole('button',{name:'Settings'}).click();
@@ -8,7 +8,7 @@ test('Cry Later B2B labels target a single carton directly across different orde
   await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
   await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
   await help.getByRole('button',{name:'닫기',exact:true}).click();
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page,'Outbound');
   const query=page.locator('#cartonQuery');
   for(const label of ['CL-OB-0001-C01','CL-OB-0005-C01']){

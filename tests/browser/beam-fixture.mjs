@@ -57,13 +57,13 @@ export async function openCartons(page, workflow) {
   await expect(page.locator('#cartonWorkspace')).toBeVisible();
 }
 
-export async function loadCartons(page, workflow, workbook) {
+export async function loadCartons(page, workflow, workbook, sheet) {
   await openCartons(page, workflow);
   const fixture = fileURLToPath(new URL('../fixtures/cartons.xlsx', import.meta.url));
   await page.locator('#cartonFile').setInputFiles(workbook || fixture);
   const dialog = page.locator('#cartonImportDialog');
   await expect(dialog).toBeVisible();
-  await dialog.locator('select').selectOption({ label: workflow === 'Outbound' ? 'Outbound Carton' : 'Inventory Carton' });
+  await dialog.locator('select').selectOption({ label: sheet ?? (workflow === 'Outbound' ? 'Outbound Carton' : 'Inventory Carton') });
   await page.locator('#cartonImportApply').click();
   await expect(dialog.locator('.mapping-fields')).toBeVisible();
   await page.locator('#cartonImportApply').click();
@@ -123,8 +123,12 @@ export async function openScopeReceipt(page, workflow = 'returns') {
 }
 
 export async function clickReceiptAction(page, id, input = 'click') {
-  await openScopeReceipt(page,id.startsWith('#carton')?'outbound':'returns');
+  if (id === '#confirmInspection' || id === '#asnShare') await closeScopeReceipt(page);
+  else if (id.startsWith('#carton') || id === '#inventoryReinspect') await closeScopeReceipt(page,'outbound');
+  else if (id !== '#physicalFinish') await openScopeReceipt(page);
   await page.locator(id)[input]();
+  if (id === '#cartonReport') await page.locator('#cartonSharePrint').click();
+  if (id === '#cartonFinish'||id === '#physicalFinish') await page.locator('#beamActionConfirmation').getByRole('button', {name:/^(검수 완료|실물 확인 완료|Finish inspection|Confirm physical count)$/}).click();
 }
 
 export async function closeScopeReceipt(page, workflow = 'returns') {
@@ -135,3 +139,13 @@ export async function closeScopeReceipt(page, workflow = 'returns') {
 }
 
 export const scopeBackdrop = el => el.evaluate(node => getComputedStyle(node,'::backdrop').backdropFilter);
+
+// The mark opens Quick Nav; Home is now an explicit destination.
+export async function goBeamHome(page, method='click'){
+ const mark=page.locator('#beamHomeBack'),choose=page.locator('#beamCommandChoose'),home=page.locator('#beamCommandHome');
+ if(method==='keyboard')await mark.press('Space');
+ else if(method==='tap')await mark.tap();
+ else await mark.click();
+ await choose.click();
+ await home.click();
+}

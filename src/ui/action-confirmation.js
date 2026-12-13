@@ -42,7 +42,7 @@ export function createActionConfirmation(document, label) {
   };
   let pending = false;
 
-  return function ask(message) {
+  return function ask(message, options = null) {
     if (pending) return Promise.resolve(false);
     const dialog = make('dialog');
     if (typeof dialog.showModal !== 'function') return Promise.resolve(false);
@@ -50,11 +50,15 @@ export function createActionConfirmation(document, label) {
     // Native modal layering is independent of browser fullscreen. Keep the
     // overlay inside the fullscreen subtree when the page uses that API.
     const host = document.fullscreenElement ?? document.body;
-    const heading = make('h2', label('작업 확인', 'Confirm action'));
+    const heading = make('h2', options?.title || label('작업 확인', 'Confirm action'));
     const description = make('p', message);
     const actions = make('div');
     const cancel = make('button', label('취소', 'Cancel'));
-    const confirm = make('button', label('확인', 'Confirm'));
+    const confirm = make('button', options?.accept || label('확인', 'Confirm'));
+    const alternate = options?.alternate ? make('button',options.alternate) : null;
+    const share = options?.print ? make('button') : null;
+    const print = share ? make('button',label('PDF 저장 / 출력','Save PDF / Print')) : null;
+    const printMenu = share ? make('div') : null;
 
     dialog.id = 'beamActionConfirmation';
     dialog.dataset.beamConfirmation = '';
@@ -64,13 +68,33 @@ export function createActionConfirmation(document, label) {
     dialog.setAttribute('aria-describedby', description.id);
     actions.className = 'beam-recovery-dialog-actions';
     cancel.type = confirm.type = 'button';
-    for (const button of [cancel, confirm]) {
+    for (const button of [cancel, confirm,alternate,share,print].filter(Boolean)) {
+      button.type='button';
       registerConfirmationAction(button);
       button.title = label('키보드: Ctrl+Enter', 'Keyboard: Ctrl+Enter');
     }
     cancel.autofocus = true;
+    if(share){
+      printMenu.id='beamActionPrintMenu';printMenu.hidden=true;
+      printMenu.className='inspection-confirm-print-menu';
+      share.className='inspection-confirm-share';
+      share.setAttribute('aria-label',label('공유','Share'));
+      share.setAttribute('aria-controls',printMenu.id);
+      share.setAttribute('aria-expanded','false');
+      share.innerHTML='<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-share"/></svg>';
+      actions.append(share);printMenu.append(print);
+      share.onclick=()=>{
+        printMenu.hidden=!printMenu.hidden;
+        share.setAttribute('aria-expanded',String(!printMenu.hidden));
+        if(!printMenu.hidden)print.focus({preventScroll:true});
+      };
+      const current=()=>dialog.open&&!printMenu.hidden;
+      print.onclick=()=>{if(current())void options.print(current);};
+    }
     actions.append(cancel, confirm);
+    if(alternate)actions.append(alternate);
     dialog.append(heading, description, actions);
+    if(printMenu)dialog.append(printMenu);
 
     pending = true;
     return new Promise(resolve => {
@@ -84,6 +108,7 @@ export function createActionConfirmation(document, label) {
       };
       cancel.onclick = () => finish(false);
       confirm.onclick = () => finish(true);
+      if(alternate)alternate.onclick=()=>finish('alternate');
       dialog.addEventListener('cancel', event => {
         event.preventDefault();
         finish(false);

@@ -45,7 +45,7 @@
       </details>
      </div>
      <div id="returnIntakeScope" class="inspection-scope-capsule">
-      <span class="beam-sr">ASN</span><span id="returnIntakeAsn"></span><span id="returnIntakePercent" class="sheet-progress-percent"></span>
+      <span class="beam-sr">ASN</span><span id="returnIntakeAsn"></span><span id="returnIntakePercent" class="sheet-progress-percent"></span><button id="intakeResultsTrigger" aria-describedby="returnIntakeAsn returnIntakePercent" aria-label="검수 결과" data-ko-label="검수 결과" data-en-label="Results" class="inspection-action-results" type="button" aria-controls="intakeResultsPopover" aria-expanded="false" aria-haspopup="dialog"></button>
      </div>
     </div>
     <div class="inspection-waybill return-intake-waybill">
@@ -62,10 +62,13 @@
      </div>
     </div>
    </div>
+   <section class="scope-receipt-popover" id="intakeResultsPopover" role="dialog" aria-modal="false" aria-labelledby="intakeResultsTitle" hidden inert>
+    <button id="intakeResultsClose" class="scope-results-close" type="button" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button>
+    <div class="scope-receipt-slot">
    <section class="inspection-results-card inspection-intake-results return-intake-receipt" aria-label="Results">
     <details class="inspection-results-body" open>
      <summary>
-      <span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small data-ko="전체 입고 영수증" data-en="Intake receipt">전체 입고 영수증</small></span>
+      <span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small id="intakeResultsTitle" class="scope-results-context" data-ko="전체 입고 영수증" data-en="Intake receipt">전체 입고 영수증</small></span>
       <strong id="returnIntakeTotal" class="inspection-results-units"></strong>
       <svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg>
      </summary>
@@ -80,10 +83,13 @@
       <button id="returnIntakeMore" type="button" hidden data-ko="상품 더 보기" data-en="Show more products">상품 더 보기</button>
      </div>
     </details>
-    <footer class="inspection-results-actions">
+    <div class="inspection-results-actions inspection-action-widget">
      <small data-ko="포장재·부자재 제외" data-en="Excludes packaging and supplies">포장재·부자재 제외</small>
-    </footer>
+    </div>
    </section>
+    </div>
+   </section>
+   <div class="order-info-veil" aria-hidden="true"></div>
   </div>
   <form id="returnIntakeForm" class="inspection-scan-dock">
    <label id="returnIntakeTarget" for="returnIntakeScan">반송장번호 스캔</label>

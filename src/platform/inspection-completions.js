@@ -1,5 +1,6 @@
 // @ts-check
 
+import { correctionDraftKind, correctionHeadKind, readEffectiveHead, correctionRecordKey, correctionScope, originalSummaryKey, validCorrectionHead } from './carton-completion-lineage.js';
 import { createIndexedRecoveryStore } from './indexed-recovery.js';
 import { completionDatabase, expiredReturnJournal, isDeliveryState, requiresDeliveryAdmission, writeCompletionDeliveries } from './completion-deliveries.js';
 import { completionRetentionMs, completionSummary, decodeInspectionCompletion, defaultInspectionWorkspace, encodeInspectionCompletion, isCompletionSummary, savedInventoryMethod } from './inspection-completion-record.js';
@@ -24,6 +25,15 @@ export { completionRetentionMs };
 /** @typedef {import('./inspection-completion-record.js').CompletionSummary} CompletionSummary */
 /** @typedef {import('./inspection-completion-record.js').LegacyScope} LegacyScope */
 /** @typedef {Record<string, unknown>} StoredValue */
+/** @param {StoredValue} entry */
+function isBlindReturnState(entry) {
+  if (entry.kind === 'physical-return-count' || entry.kind === 'blind-return-lineage') return true;
+  if (typeof entry.key !== 'string') return false;
+  if (entry.version === 1 && entry.key.startsWith('physical-return-v1:')) return true;
+  return ['beam-history-summary-v1','beam-history-summary-cursor-v1','beam-history-summary-pointer-v1']
+    .some(type => String(entry.key).startsWith(JSON.stringify([type,'physical-returns']).slice(0,-1)+','));
+}
+
 /** @typedef {(value: StoredValue) => boolean} ExpirationCheck */
 /**
  * @typedef {{
@@ -69,6 +79,9 @@ export function createInspectionCompletionStore({
     return entry => {
       const timestamp = typeof entry.completedAt === 'string' ? Date.parse(entry.completedAt) : NaN;
       if (Number.isFinite(timestamp)) return timestamp <= cutoff;
+      // A migrated legacy Blind completion retains its exact original v1
+      // payload at the waybill key; it is evidence, not an orphaned carton.
+      if (isBlindReturnState(entry)) return false;
       return !entry.kind && entry.schemaVersion === undefined && !(typeof entry.key === 'string' && entry.key.startsWith('["v1",'));
     };
   }
@@ -113,8 +126,14 @@ export function createInspectionCompletionStore({
         if (existing?.run?.generation !== previous.generation) { finish(null); return; }
         const run = createRun(previous, false);
         const legacyGeneration = previous.legacy ? previous.generation : existing.legacyGeneration;
-        records.put({ key, kind: 'run', run, legacyGeneration });
-        finish(run);
+        const range = prefix(ownedByRun(correctionDraftKind, previous));
+        apply(records.getAll(range), drafts => {
+          if(drafts.some(row=>row.kind===correctionDraftKind&&row.generation===previous.generation&&row.savedAt>now()-completionRetentionMs)){
+            finish(null);return;
+          }
+          records.put({ key, kind: 'run', run, legacyGeneration });
+          finish(run);
+        });
       });
     });
   }
@@ -131,7 +150,26 @@ export function createInspectionCompletionStore({
   function listSummaries(records, run, expired, accept, groupId) {
     const parts = ownedByRun('inspection-summary', run);
     if (groupId !== undefined) parts.push(groupId);
-    apply(records.getAll(prefix(parts)), rows => accept(rows.filter(isCompletionSummary).filter(row => !expired(row))));
+    const heads = ownedByRun(correctionHeadKind, run);
+    if (groupId !== undefined) heads.push(groupId);
+    apply(records.getAll(prefix(parts)), rows => {
+      const original = new Map(rows.filter(isCompletionSummary).filter(row => !expired(row)).map(row => [row.key,row]));
+      apply(records.getAll(prefix(heads)), corrections => {
+        let count = corrections.length;
+        if (!count) { accept([...original.values()]); return; }
+        for (const head of corrections) {
+          const scoped=correctionScope(head);
+          if(scoped)original.delete(originalSummaryKey(scoped));
+          const done = () => { if (--count === 0) accept([...original.values()]); };
+          if (!scoped || !validCorrectionHead(head,scoped) || head.generation !== run.generation || expired(head)) { done(); continue; }
+          apply(records.get(head.effectiveSummary), summary => {
+            if (isCompletionSummary(summary) && summary.key === head.effectiveSummary && summary.groupId === scoped.groupId &&
+                summary.box === scoped.box && summary.revision === head.revision && !expired(summary)) original.set(summary.key,summary);
+            done();
+          });
+        }
+      });
+    });
   }
 
   /** @param {InspectionRun} run @returns {Promise<CompletionSummary[]>} */
@@ -152,13 +190,26 @@ export function createInspectionCompletionStore({
     }
   }
 
+  /** @param {IDBObjectStore} records @param {InspectionScope} scope @param {(entry: any, invalid?: boolean) => void} accept */
+  function effectiveRecord(records, scope, accept) {
+    readEffectiveHead(records, scope, (/** @type {any} */ head) => {
+      if (head === undefined) { accept(null,true); return; }
+      const key = head ? correctionRecordKey(scope,head.attempt) : scopeKey('inspection-record',scope);
+      apply(records.get(key), entry => {
+        if (head && (!entry || entry.revision !== head.revision)) { accept(null,true); return; }
+        accept(entry);
+      });
+    });
+  }
+
   /** @param {InspectionScope} scope @param {LegacyScope[]} [candidates] @returns {ReturnType<InspectionCompletionRepository['readHistorical']>} */
   function readHistorical(scope, candidates = []) {
     const expired = expirationCheck();
     const key = scopeKey('inspection-record', scope);
     return store.transact('readonly', (records, finish) => {
       function readRecord() {
-        apply(records.get(key), record => {
+        effectiveRecord(records, scope, (record, invalid) => {
+          if (invalid) { finish(null); return; }
           if (record) {
             finish(!expired(record) && decodeInspectionCompletion(record, scope.workflow).status === 'ready' ? record : null);
             return;
@@ -211,7 +262,6 @@ export function createInspectionCompletionStore({
           return;
         }
         let invalid = false, incompatible = false;
-        const selectedKey = scopeKey('inspection-record', scope);
         // Re-read the legacy source here. A list of keys from before a clear is
         // only a set of candidates and cannot re-create missing records.
         /** @type {{ key: string, box: string | null, eventPrefix?: string }[]} */
@@ -219,7 +269,8 @@ export function createInspectionCompletionStore({
         /** @param {number} index */
         function migrate(index) {
           if (index >= candidates.length) {
-            apply(records.get(selectedKey), entry => {
+            effectiveRecord(records, scope, (entry, headInvalid) => {
+              if (headInvalid) invalid = true;
               const record = entry && !expired(entry) ? entry : null;
               if (record && decodeInspectionCompletion(record, scope.workflow).status !== 'ready') invalid = true;
               listSummaries(records, scope, expired, summaries => finish({
@@ -306,8 +357,8 @@ export function createInspectionCompletionStore({
           const live = entry && !inventoryCheckpointExpired(entry, at);
           if ((live ? entry.revision : null) !== expected) { finish(false); return; }
           if (!checkpoint) { if (live) records.delete(key); finish(true); return; }
-          apply(records.get(scopeKey('inspection-record', scope)), completed => {
-            if (completed && !expired(completed)) { finish(false); return; }
+          effectiveRecord(records, scope, (completed, invalid) => {
+            if (invalid || (completed && !expired(completed))) { finish(false); return; }
             listSummaries(records, scope, expired, entries => {
               const method = savedInventoryMethod(entries);
               if (method && method !== (scope.box === null ? 'whole' : 'box')) { finish(false); return; }
@@ -333,8 +384,8 @@ export function createInspectionCompletionStore({
       const expired = expirationCheck();
       apply(records.get(runKey(scope)), current => {
         if (current?.run?.generation !== scope.generation) { finish('stale'); return; }
-        apply(records.get(scopeKey('inspection-record', scope)), existing => {
-          if (existing && !expired(existing)) { finish('scope-conflict'); return; }
+        effectiveRecord(records, scope, (existing, invalid) => {
+          if (invalid || (existing && !expired(existing))) { finish('scope-conflict'); return; }
           listSummaries(records, scope, expired, entries => {
             const method = scope.workflow === 'inventory' ? savedInventoryMethod(entries) : null;
             if (method && method !== (scope.box === null ? 'whole' : 'box')) { finish('method-conflict'); return; }
@@ -436,12 +487,19 @@ export function createInspectionCompletionStore({
   function clear() {
     return store.transact('readwrite', (records, finish) => {
       const at = now();
-      const request = records.openCursor();
-      request.onsuccess = () => {
+      apply(records.getAll(prefix([correctionDraftKind])), drafts => {
+       if(drafts.some(row=>row.kind===correctionDraftKind&&row.savedAt>at-completionRetentionMs)){
+        records.transaction.abort();return;
+       }
+       clearCompletions();
+      });
+      function clearCompletions(){
+       const request = records.openCursor();
+       request.onsuccess = () => {
         const cursor = request.result;
         if (!cursor) { finish(undefined); return; }
         const entry = cursor.value;
-        if (entry.kind === 'draft-receipt' || entry.kind === inventoryCheckpointKind || isDeliveryState(entry)) {
+        if (entry.kind === 'draft-receipt' || entry.kind === inventoryCheckpointKind || isDeliveryState(entry) || isBlindReturnState(entry)) {
           cursor.continue(); return;
         }
         const run = entry.kind === 'run' ? entry.run : null;
@@ -455,7 +513,8 @@ export function createInspectionCompletionStore({
           else cursor.delete();
           cursor.continue();
         };
-      };
+       };
+      }
     });
   }
 
@@ -467,7 +526,7 @@ export function createInspectionCompletionStore({
     read: key => store.readCurrent(key, expirationCheck()),
     prune: () => {
       const expired=expirationCheck(),at=now();
-      return store.prune(entry=>expiredReturnJournal(entry,at)||inventoryCheckpointExpired(entry,at)||expired(entry));
+      return store.prune(entry=>expiredReturnJournal(entry,at)||inventoryCheckpointExpired(entry,at)||(entry.kind===correctionDraftKind&&typeof entry.savedAt==='number'&&entry.savedAt<=at-completionRetentionMs)||expired(entry));
     },
     clear,
   };

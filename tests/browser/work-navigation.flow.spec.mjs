@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { enterScan, loadCartons, openCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { goBeamHome, enterScan, loadCartons, openCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 test('the work capsule returns to Outbound search, preserving the query and carton scans', async ({beam: page}) => {
   await loadCartons(page, 'Outbound');
@@ -21,7 +21,7 @@ test('the work capsule returns to Outbound search, preserving the query and cart
   await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="BOX-1"]').click();
   await expect(page.locator('#cartonCount')).toContainText('정상 1');
-  await nav.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await expect(page.locator('#beamHome')).toBeVisible();
 });
 
@@ -32,7 +32,7 @@ test('Returns uses the same navigation and bilingual order, while narrow Invento
   await nav.locator('#beamBack').click();
   await expect(page.locator('#beamQuery')).toBeVisible();
   await expect(nav.locator('#beamWorkStatus')).toContainText('반품');
-  await nav.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await openCartons(page, 'Inventory');
   await page.setViewportSize({width:320,height:800});
   await expect(nav.locator('small:visible')).toHaveText('재고관리');

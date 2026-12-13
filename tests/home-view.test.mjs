@@ -60,7 +60,7 @@ test('home ↔ returns toggles inert regions and does not write inspection or re
  assert.equal($('beamBack')['aria-disabled'],undefined);
  assert.equal($('beamBack')['aria-label'],'Back to return order search');
  navigation.setReturnsIntake(false);
- $('beamHomeBack').onclick();assert.equal(document.body.dataset.beamView,'home');assert.equal(mark.focus,'beamHomeReturns');
+ home.showHome();assert.equal(document.body.dataset.beamView,'home');assert.equal(mark.focus,'beamHomeReturns');
  $('beamHomeOutbound').onclick();$('beamHomeOutbound').onclick();assert.equal(mark.mode,'outbound');assert.equal(document.body.dataset.beamView,'carton');
 });
 test('home labels avoid the global glass finish and have independently padded, understated capsules',async()=>{
@@ -84,7 +84,8 @@ test('home labels avoid the global glass finish and have independently padded, u
 test('workspace chrome uses the reusable Beam symbol and separate search actions', async()=>{
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  assert.match(html,/id="beamWorkNav"/);
- assert.match(html,/id="beamHomeBack"[^>]*aria-controls="beamHome"[^>]*><svg[^>]*><use href="#beam-symbol-shape"/);
+ assert.match(html,/id="beamHomeBack"[^>]*aria-controls="beamCommand"[^>]*><svg[^>]*><use href="#beam-symbol-shape"/);
+ assert.match(html,/id="beamHomeCommand"[^>]*aria-haspopup="dialog"[^>]*aria-controls="beamCommand"/);
  assert.match(html,/id="cartonBack"[^>]*aria-controls="cartonFind"/);
  assert.match(html,/id="beamBack"[^>]*aria-controls="beamSearch"/);
 });

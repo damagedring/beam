@@ -128,18 +128,21 @@ export function attachMobileCamera({field,scope,submit,unlockAudio,focusFrame=()
    if(oneShot)message(['반송장 바코드를 가이드 안에 맞춰 주세요.','Align the return waybill barcode inside the guide.']);
    else if(focusFrame())message(['같은 바코드는 잠깐 뗐다가 다시 비춰 주세요.','Move the same barcode away briefly before scanning again.']);
    else message(['바코드를 가이드 안에 맞춰 주세요. 같은 상품은 바코드를 잠깐 뗐다가 다시 비춰 주세요.','Align the barcode inside the guide. Move it away briefly before scanning the same code again.']);
-   const tick=()=>{
+   const tick=async()=>{
     if(!owns(run))return;
     try{
      if(oneShot||!field.value){
       const code=run.select(run.read(video).trim(),performance.now());
-      if(code&&code.length<=256&&!/[\x00-\x1f\x7f]/.test(code)&&submit(code)){
-       confirm(run);
-       if(oneShot){closeCamera();return;}
+      if(code&&code.length<=256&&!/[\x00-\x1f\x7f]/.test(code)){
+       const accepted=submit(code);
+       if((accepted?.then?await accepted:accepted)&&owns(run)){
+        confirm(run);
+        if(oneShot){closeCamera();return;}
+       }
       }
      }
     }catch(error){fail(run,error);return;}
-    run.schedule('frame',tick,160);
+    if(owns(run))run.schedule('frame',tick,160);
    };
    tick();
   }catch(error){fail(run,error);}

@@ -287,34 +287,34 @@ export function inventoryCandidates(index,locationQuery,boxQuery){
  return {groups,cartons,selection};
 }
 
-export { cartonSearch, outboundCandidates } from './outbound-order-search.js';
-
-// Search projections share the original orders and carton scopes; changing search
-// mode never creates a new inspection identity or combines item quantities.
-const outboundScopes=new WeakMap();
-export function outboundSearchScope(index, kind){
- if(!index)return null;
- let scopes=outboundScopes.get(index);
- if(!scopes){
-  const create=()=>({groups:new Map(),boxes:new Map()});
-  const single=create(),das={...create(),dasBatches:new Map()};
-  for(const order of index.groups.values()){
-   const scope=order.das?das:single;
-   scope.groups.set(order.id,order);
-   for(const key of order.boxes.keys()){
-    if(!key)continue;
-    if(!scope.boxes.has(key))scope.boxes.set(key,new Set());
-    scope.boxes.get(key).add(order.id);
-   }
-   if(order.das){
-    if(!das.dasBatches.has(order.das))das.dasBatches.set(order.das,[]);
-    das.dasBatches.get(order.das).push(order);
-   }
-  }
-  scopes={single,das};outboundScopes.set(index,scopes);
+// Quick navigation requires an exact scope, never a substring or an inferred carton.
+export function exactInventoryScope(index,query,boxQuery){
+ const key=codeKey(query).normalize('NFKC').toLowerCase();
+ if(!key||!index)return {kind:'missing'};
+ const normalized=value=>codeKey(value).normalize('NFKC').toLowerCase();
+ const boxKey=normalized(boxQuery??'');
+ if(boxKey){
+  const locations=[...index.groups.values()].filter(group=>normalized(group.id)===key);
+  if(locations.length!==1)return {kind:locations.length?'ambiguous':'missing'};
+  const group=locations[0],labels=[...group.boxes.keys()].filter(label=>normalized(label)===boxKey);
+  return labels.length===1?{kind:'match',group,box:labels[0]}:{kind:labels.length?'ambiguous':'missing'};
  }
- return scopes[kind];
+ const exact=value=>value&&normalized(value)===key;
+ let match;
+ for(const group of index.groups.values()){
+  if(exact(group.id)){
+   if(match)return {kind:'ambiguous'};
+   match={kind:'match',group,box:null};
+  }
+  for(const box of group.boxes.keys())if(exact(box)){
+   if(match)return {kind:'ambiguous'};
+   match={kind:'match',group,box};
+  }
+ }
+ return match??{kind:'missing'};
 }
+
+export { cartonSearch, outboundCandidates } from './outbound-order-search.js';
 
 export function outboundDispatch(group){
  return {orderId:group.id,externalId:group.external,stores:[...group.stores],countries:[...group.countries],cartons:[...group.boxes.keys()].filter(Boolean)};

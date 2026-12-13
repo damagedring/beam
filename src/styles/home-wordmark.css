@@ -1,5 +1,12 @@
 /* The home mark takes the work navigation button's place. */
-.beam-masthead-mark{display:none}
+#beamHomeCommand{display:none}
+@media screen{
+ html[data-theme] body[data-beam-view=home]>header #beamHomeCommand{
+  display:grid;place-items:center;min-inline-size:44px;min-block-size:44px;
+  padding:0;background:none;border:0;box-shadow:none;
+ }
+ #beamHomeCommand:focus-visible svg{transform:scale(.83)}
+}
 @media screen{
  body>#beamNoticeSlot{position:relative;z-index:21;min-inline-size:0}
  body[data-beam-view=home]>header .beam-masthead-mark{

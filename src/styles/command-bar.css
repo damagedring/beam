@@ -1,0 +1,132 @@
+ @media screen {
+  html[data-theme] body #beamCommand {
+   --command-surface:rgb(21 21 21);--command-ink:rgb(250 250 247);--command-caption:rgb(187 187 181);
+   --command-field:rgb(46 46 43);--command-hover:rgb(59 59 55);
+   --command-action:rgb(255 255 255);--command-action-ink:rgb(18 18 18);
+   position:fixed;inset:var(--command-top,0px) 0 auto;
+   width:100%;max-width:none;height:var(--command-height,100dvh);
+   max-height:none;margin:0;padding:12px;border:0;
+   border-radius:0;background:transparent;box-shadow:none;color:var(--command-ink);
+   box-sizing:border-box;overflow:auto;
+  }
+  html[data-theme=dark] body #beamCommand {
+   --command-surface:rgb(249 249 246);--command-ink:rgb(21 21 21);--command-caption:rgb(83 83 79);
+   --command-field:rgb(232 232 226);--command-hover:rgb(225 225 217);
+   --command-action:rgb(18 18 18);--command-action-ink:rgb(255 255 255);
+  }
+  html[data-theme] body #beamCommand[open]{display:grid;place-items:center}
+  #beamCommand:not([open]){display:none}
+  html[data-theme] body #beamCommand::backdrop{background:rgb(11 11 10/.36);backdrop-filter:blur(4px)}
+  @media(prefers-reduced-transparency:reduce){html[data-theme] body #beamCommand::backdrop{backdrop-filter:none}}
+  .beam-command-panel{width:min(100%,43.5rem);position:relative;margin:auto;color:var(--command-ink)}
+  .beam-command-bar{
+   display:grid;grid-template-columns:28px minmax(9em,auto) minmax(0,1fr) 44px;
+   align-items:center;gap:8px;margin:0;padding:14px 20px;border-radius:999px;
+   background:var(--command-surface);box-shadow:0 20px 50px rgb(0 0 0/.26);color:inherit;
+   isolation:isolate;
+  }
+  .beam-command-panel:has(.beam-command-choices:not([hidden])) .beam-command-bar{border-radius:28px 28px 0 0;box-shadow:none}
+  #beamCommand[open] .beam-command-bar{animation:beam-command-open .36s cubic-bezier(.17,.8,.25,1) both}
+  #beamCommand[open] .beam-command-bar>:not(.beam-command-mark){animation:beam-command-reveal .28s ease-out both}
+  @keyframes beam-command-open{
+   0%{clip-path:inset(29% calc(50% - 23px) round 999px);transform:scale(.94);opacity:.65}
+   56%{clip-path:inset(17% 0 round 999px);transform:scale(1)}
+   100%{clip-path:inset(-60px round 0px);transform:scale(1);opacity:1}
+  }
+  @keyframes beam-command-reveal{0%,35%{opacity:0;transform:translateY(3px)}100%{opacity:1;transform:none}}
+  #beamCommand svg{width:19px;height:19px;flex:none;pointer-events:none}
+  #beamCommand .beam-command-mark{width:25px;height:24px;justify-self:center}
+  html[data-theme] body #beamCommand button{
+   all:unset;box-sizing:border-box;cursor:pointer;
+   color:inherit;font:600 14px/1.2 var(--font-ui);border-radius:18px;
+   min-height:44px;background:transparent;
+  }
+  html[data-theme] body #beamCommand button:disabled{cursor:default;opacity:.62}
+  html[data-theme] body #beamCommand button:focus-visible:not(#beamCommandGo){background:var(--command-hover)}
+  #beamCommand button::before,#beamCommand button::after{display:none}
+  html[data-theme] body #beamCommand #beamCommandChoose{
+   display:flex;align-items:center;justify-content:space-between;
+   gap:5px;padding:0 12px;background:var(--command-field);height:52px;
+  }
+  html[data-theme] body #beamCommand #beamCommandChoose:focus-visible{background:var(--command-hover)}
+  #beamCommandChoose[aria-expanded=true]>svg{transform:rotate(180deg)}
+  #beamCommandSelection{white-space:nowrap}
+  #beamCommand small{margin-inline-start:5px;color:var(--command-caption);font:550 11px/1 var(--font-ui)}
+  html:not([lang=ko]) #beamCommand small{display:none}
+  .beam-command-input{
+   display:flex;align-items:center;min-width:0;gap:7px;min-height:52px;
+   padding:4px 4px 4px 12px;background:var(--command-field);color:inherit;border-radius:21px;
+  }
+  .beam-command-input:focus-within{background:var(--command-hover)}
+  html[data-theme] body #beamCommand :is(#beamCommandValue,#beamCommandBox){
+   all:unset;box-sizing:border-box;flex:1;color:inherit;
+   min-width:0;font:600 16px/1.3 var(--font-ui);height:44px;
+  }
+  #beamCommand :is(#beamCommandValue,#beamCommandBox)::placeholder{color:var(--command-caption);opacity:1}
+  html[data-theme] body #beamCommand :is(#beamCommandGo,#beamCommandClose){
+   display:grid;place-items:center;width:44px;height:44px;border-radius:50%;
+  }
+  html[data-theme] body #beamCommand #beamCommandGo{
+   background:var(--command-action);color:var(--command-action-ink);
+  }
+  html[data-theme] body #beamCommand #beamCommandGo:disabled{opacity:1}
+  #beamCommandGo:disabled svg{opacity:.45}
+  #beamCommandGo:focus-visible svg{transform:scale(1.25)}
+  html[data-theme] body #beamCommand .beam-command-choices button:hover:not(:disabled),
+  html[data-theme] body #beamCommand #beamCommandClose:hover{background:var(--command-hover)}
+  .beam-command-choices{position:absolute;z-index:1;inset:100% 0 auto;display:grid;gap:2px;padding:3px 16px 12px;
+   background:var(--command-surface);border-radius:0 0 28px 28px;box-shadow:0 18px 25px -15px rgb(0 0 0/.3);
+   max-height:max(86px,calc(var(--command-height,100dvh) / 2 - 65px));overflow:auto}
+  .beam-command-choices[hidden],#beamCommandFeedback:empty{display:none}
+  html[data-theme] body #beamCommand .beam-command-choices button{
+   display:flex;align-items:center;gap:3px;padding:0 12px;
+  }
+  .beam-command-choices button strong{font-size:16px}
+  .beam-command-choices button span{margin-inline-start:auto;font-size:12px;color:var(--command-caption)}
+  html[data-theme] body #beamCommand #beamCommandHome{width:max-content;color:var(--command-caption)}
+  .beam-command-box{display:flex;flex:1;min-width:0;padding-inline:7px;
+   background:var(--command-hover);border-radius:999px}
+  .beam-command-box[hidden]{display:none}
+  .beam-command-box:focus-within{background:color-mix(in srgb,var(--command-hover) 84%,var(--command-ink))}
+  .beam-command-output{position:absolute;inset:calc(100% + 7px) 12px auto;
+   color:var(--command-ink);background:var(--command-surface);border-radius:24px;overflow:hidden}
+  .beam-command-output:has(#beamCommandFeedback:empty):has(#beamCommandMatches[hidden]){display:none}
+  html[data-theme] body #beamCommand #beamCommandFeedback{margin:0;padding:8px 14px;color:var(--command-ink);font:550 13px/1.5 var(--font-ui)}
+  #beamCommandMatches:not([hidden]){display:grid;gap:2px;padding:0 6px 6px;max-height:min(33dvh,17rem);overflow:auto}
+  html[data-theme] body #beamCommand #beamCommandMatches button{
+   display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+   gap:3px 12px;width:100%;text-align:start;padding:7px 10px;overflow-wrap:anywhere
+  }
+  #beamCommandMatches button span{color:var(--command-caption);font-size:13px}
+  html[data-theme] body #beamCommand #beamCommandMatches button:hover{background:var(--command-hover)}
+  @media(max-width:600px){
+   .beam-command-bar{grid-template-columns:auto minmax(0,1fr) 44px;gap:6px;padding:8px 25px 13px;border-radius:999px}
+   #beamCommand .beam-command-mark{grid-row:1;grid-column:1;justify-self:start;margin-inline-start:7px}
+   html[data-theme] body #beamCommand #beamCommandClose{grid-row:1;grid-column:3}
+   html[data-theme] body #beamCommand #beamCommandChoose{grid-row:2;grid-column:1;padding:0 9px}
+   .beam-command-input{grid-row:2;grid-column:2/-1;padding-inline-start:8px;gap:4px}
+   .beam-command-input>svg{display:none}
+   .beam-command-bar:has(.beam-command-box:not([hidden])){
+    grid-template-columns:32px minmax(0,1fr) 44px;border-radius:40px
+   }
+   html[data-theme] body #beamCommand .beam-command-bar:has(.beam-command-box:not([hidden])) #beamCommandChoose{
+    grid-row:1;grid-column:2;justify-self:start;min-height:44px;height:auto
+   }
+   .beam-command-bar:has(.beam-command-box:not([hidden])) .beam-command-input{grid-column:1/-1}
+   .beam-command-input:has(.beam-command-box:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) 44px}
+   .beam-command-input:has(.beam-command-box:not([hidden])) #beamCommandGo{grid-column:2;grid-row:1/3}
+   .beam-command-box:not([hidden]){grid-column:1;grid-row:2}
+   #beamCommandSelection small{display:none}
+  }
+  @media(prefers-reduced-motion:reduce){
+   #beamCommand[open] .beam-command-bar,#beamCommand[open] .beam-command-bar>*{animation:none}
+  }
+  @media(forced-colors:active){
+   html[data-theme] body #beamCommand{
+    --command-surface:Canvas;--command-ink:CanvasText;--command-caption:CanvasText;
+    --command-field:Canvas;--command-hover:Canvas;--command-action:ButtonFace;--command-action-ink:ButtonText;
+   }
+   .beam-command-bar{border:1px solid CanvasText}
+  }
+ }
+@media print{#beamCommand{display:none}}

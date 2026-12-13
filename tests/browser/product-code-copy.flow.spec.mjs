@@ -19,7 +19,9 @@ for (const mobile of [false, true]) {
    if(mobile) await code.tap(); else await code.click();
    await expect.poll(read).toBe(barcode);
    if(!mobile) await expect(scan).toBeFocused();
-   await expect(page.locator('#beamNoticeAnnounce')).toHaveText('상품 바코드를 복사했어요.');
+   await expect(code).toHaveAttribute('data-copy-feedback','복사됨');
+   await expect(page.locator('#beamProductCopyStatus')).toHaveText('복사됨');
+   await expect(page.locator('#beamNoticeAnnounce')).not.toContainText('복사');
    await sku.press('Space');
    await expect.poll(read).toBe(await sku.textContent());
    await expect(page.locator('#scanActivity [data-sequence-row]')).toHaveCount(1);
@@ -39,7 +41,9 @@ test('denied clipboard gives feedback and retains the scan',async ({beam:page})=
  await returnsInspection(page,{singleOrder:true});
  await enterScan(page.locator('#barcode'),barcode);
  await page.locator('#lastScannedSku').click();
- await expect(page.locator('#beamNoticeAnnounce')).toContainText('복사하지 못했어요');
+ await expect(page.locator('#lastScannedSku')).toHaveAttribute('data-copy-feedback','복사 실패');
+ await expect(page.locator('#beamProductCopyStatus')).toContainText('복사하지 못했어요');
+ await expect(page.locator('#beamNoticeAnnounce')).not.toContainText('복사');
  await expect(page.locator('#scanActivity [data-sequence-row]')).toHaveCount(1);
 });
 
@@ -54,4 +58,20 @@ test('scanner suffix on a focused badge records a scan, not a copy',async ({beam
  await page.keyboard.press('Enter');
  await expect(page.locator('#scanActivity [data-sequence-row]')).toHaveCount(2);
  expect(await page.evaluate(()=>window.copyCount||0)).toBe(0);
+});
+
+test('scan dock focus uses a surface cue while preserving forced-color focus',async ({beam:page})=>{
+ await returnsInspection(page,{singleOrder:true});
+ const field=page.locator('#barcode');
+ await field.focus();
+ await expect(field).toBeFocused();
+ const readFocus=()=>field.evaluate(el=>{
+  const styles=getComputedStyle(el);
+  return {outline:styles.outlineStyle,filter:styles.filter};
+ });
+ await expect.poll(readFocus).toMatchObject({outline:'none',filter:'brightness(0.91)'});
+ await page.emulateMedia({forcedColors:'active'});
+ await expect.poll(async()=>(await readFocus()).outline).toBe('solid');
+ await enterScan(field,barcode);
+ await expect(page.locator('#scanActivity [data-sequence-row]')).toHaveCount(1);
 });

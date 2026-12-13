@@ -160,7 +160,8 @@
   background-color:transparent;
  }
  .inspection-ledger-deck .inspection-sequence-layout{
-  --sequence-lane-width:37px;--sequence-number-width:31px;--tui-row-divider:0;
+  --sequence-digits:2;--sequence-glyph-width:11px;--sequence-gap:5px;--sequence-digit-width:12px;--tui-row-divider:0;
+  --sequence-lane-width:calc(var(--sequence-glyph-width) + var(--sequence-gap) + var(--sequence-digits,2)*var(--sequence-digit-width) + 7px);
   position:relative;box-sizing:border-box;
  }
  .inspection-sequence-layout:has(>.inspection-sequence-rail:not([hidden])){padding-inline-start:var(--sequence-lane-width)}
@@ -170,10 +171,11 @@
  }
  .inspection-sequence-entry{
   position:absolute;inset-inline:0;transform:translateY(-50%);
-  display:grid;grid-template-columns:var(--sequence-number-width);align-items:center;gap:4px;
+  display:grid;grid-template-columns:minmax(0,1fr);align-items:center;
  }
  html[data-theme] .inspection-console button.inspection-scan-ordinal{
-  display:inline-grid;place-items:center;position:relative;
+  display:inline-grid;grid-template-columns:var(--sequence-glyph-width) minmax(0,1fr);
+  place-items:center;column-gap:var(--sequence-gap);position:relative;
   inline-size:100%;min-block-size:44px;pointer-events:auto;
   padding:0;border:0;border-radius:0;background:none;box-shadow:none;
   font:620 13px/1 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--term-dim);
@@ -196,9 +198,12 @@
   border-inline-start:1px solid currentColor;font:650 13px/1 var(--font-ui);
   font-variant-numeric:tabular-nums;white-space:nowrap;
  }
- .inspection-sequence-rail .inspection-scan-ordinal[aria-current=true]::before{
-  content:'→';position:absolute;inset-inline-start:0;font:650 13px/1 var(--font-ui);
+ .inspection-sequence-rail .inspection-ordinal-marker{
+  visibility:hidden;inline-size:var(--sequence-glyph-width);text-align:center;
+  font:650 13px/1 var(--font-ui);
  }
+ .inspection-sequence-rail .inspection-ordinal-marker::before{content:'→'}
+ .inspection-sequence-rail [aria-current=true]>.inspection-ordinal-marker{visibility:visible}
  /* Retain column semantics, not the visual table header or row grid. */
  html[data-theme] .inspection-sequence-layout:has(>.inspection-sequence-rail:not([hidden])) table>thead{
   position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);
@@ -216,7 +221,7 @@
   .inspection-sequence-layout .sheet-time time .inspection-scan-date{order:-1}
  }
  @media(max-width:760px){
-  .inspection-ledger-deck .inspection-sequence-layout{--sequence-lane-width:31px;--sequence-number-width:27px}
+  .inspection-ledger-deck .inspection-sequence-layout{--sequence-glyph-width:10px;--sequence-gap:5px;--sequence-digit-width:12px}
   html[data-theme] .inspection-sequence-layout [data-sequence-row] .sheet-time time{flex-direction:column;align-items:flex-end;gap:2px}
   html[data-theme] .inspection-sequence-layout tr[data-sequence-row]>:is(.sheet-qty,.sheet-status){width:auto}
  }
@@ -225,6 +230,7 @@
 /* Inspection history is flat; the selected order capsule stays with its ledger. */
 @media screen {
  html[data-theme] body #sheetWorkspace #beamTerminal #scanActivitySection .scan-activity-head{
+  --ledger-heading-rule:0;
   border:0!important;background:transparent!important;box-shadow:none;
  }
  #scanActivitySection .scan-activity-head #returnSheetRail{
@@ -247,6 +253,14 @@
  html[data-theme] #scanActivitySection #returnSheetTools:not([hidden]){display:flex;flex:none;align-items:center;padding:0;margin:0}
  #scanActivitySection #returnSheetTools[hidden]{display:none}
  #scanActivitySection .inspection-ledger-actions button::before{pointer-events:none}
+ html[data-theme] #returnLedgerActions .inspection-inline-icon{
+  --ledger-control-fill:transparent;
+ }
+ @media(forced-colors:none){
+  html[data-theme] #returnLedgerActions .inspection-inline-icon:focus-visible{outline:none}
+  #returnLedgerActions .inspection-inline-icon:is(:hover,:focus-visible) svg{scale:1.14}
+  #returnLedgerActions .inspection-inline-icon:focus-visible svg{color:var(--beam-focus)}
+ }
  .inspection-sequence-layout .sheet-qty{white-space:nowrap}
   html[data-theme] .inspection-console .inspection-sequence-layout tr[data-sequence-row]:has(.sheet-qty.case-editable){
    --ledger-qty-track:calc(var(--touch-target-size) + 28px);
@@ -261,7 +275,7 @@
  #physicalRecentViewport.inspection-sequence-layout{--ledger-verdict-track:clamp(52px,17vw,82px)}
 
  html[data-theme] .inspection-sequence-layout .sheet-time time{font:550 var(--inspection-decision-size,13px)/1.2 var(--font-ui)}
- html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tr[data-sequence-row]>:is(.sheet-time,.sheet-qty,.sheet-status),
+ html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport,.inspection-pinned-ledger) .compact-activity tr[data-sequence-row]>:is(.sheet-time,.sheet-qty,.sheet-status),
  .inspection-sequence-layout .sheet-time time>:is(span:not(.beam-sr),.inspection-scan-date){white-space:nowrap;overflow-wrap:normal}
  html[data-theme] #physicalRecentViewport .compact-activity tr[data-sequence-row]>td.sheet-status{
   white-space:normal;overflow-wrap:anywhere;
@@ -276,10 +290,10 @@
  html[data-theme] .inspection-console .inspection-sequence-layout .compact-activity tr[data-sequence-row] > .sheet-qty{grid-area:1/2}
  html[data-theme] .inspection-console .inspection-sequence-layout .compact-activity tr[data-sequence-row] > .sheet-time{grid-area:1/3}
  html[data-theme] .inspection-console .inspection-sequence-layout .compact-activity tr[data-sequence-row] > .sheet-status{grid-area:1/4}
- html[data-theme] .inspection-console .inspection-sequence-layout tr[data-sequence-row]:has(>.sheet-status>.excess-move-trigger){
+ html[data-theme] .inspection-console .inspection-sequence-layout:has(.excess-move-trigger){
   --ledger-verdict-track:var(--touch-target-size);
  }
- html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport) .compact-activity tr[data-sequence-row]>td.sheet-status{
+ html[data-theme] :is(#scanActivity,#cartonHistory,#physicalRecentViewport,.inspection-pinned-ledger) .compact-activity tr[data-sequence-row]>td.sheet-status{
   padding-inline:0;text-align:center;
  }
  html[data-theme] .inspection-sequence-layout tr[data-sequence-row]>.sheet-status:has(>.excess-move-trigger){
@@ -290,12 +304,20 @@
  }
  @media(min-width:1201px){
   html[data-theme] body #sheetWorkspace #beamTerminal{
+   --return-readout-inset:clamp(12px,2.1vw,30px);
    display:grid;grid-template-columns:minmax(0,1.56fr) minmax(384px,1fr);align-items:start;gap:16px;
   }
   html[data-theme] body #sheetWorkspace #beamTerminal .inspection-workbench[data-results-in-scope]{
    grid-column:2;grid-row:1;grid-template-columns:minmax(0,1fr);min-inline-size:0;
   }
-  html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus #scanReadout{padding-inline-start:clamp(12px,2.1vw,30px);border:0}
+  #beamTerminal :is(#scanReadout,#scanActivityViewport){--return-scan-start-offset:0px}
+  html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus #scanReadout{
+   padding-inline-start:var(--return-readout-inset);border:0;
+   margin-block-start:var(--return-scan-start-offset,0px);
+  }
+  html[data-theme] #sheetWorkspace #beamTerminal #scanActivitySection #scanActivityViewport{
+   margin-block-start:var(--return-scan-start-offset,0px);
+  }
   html[data-theme] body #sheetWorkspace #beamTerminal> :not(.inspection-glass-head,.inspection-workbench,.inspection-scan-dock){grid-column:1/-1}
  }
  @media(max-width:760px){
@@ -310,4 +332,48 @@
    display:block;margin-inline-start:0;
   }
  }
+}
+
+@layer beam-console{
+ @media screen{
+  html[data-theme] .inspection-ledger-deck .inspection-recent-ledger .compact-activity tbody tr[data-sequence-row]>td{
+   border-block-end:0!important;
+  }
+ }
+}
+@media screen{
+ html[data-theme] .inspection-ledger-deck .inspection-recent-ledger .compact-activity tbody tr[data-sequence-row]:not(:last-child){
+  border-block-end:1px solid var(--term-rule);
+ }
+ .inspection-recent-scope{
+  display:inline-flex;min-inline-size:0;max-inline-size:100%;align-items:center;
+  min-block-size:34px;padding-inline:var(--beam-pill-inset);border-radius:var(--beam-radius-pill);
+  background:var(--beam-field);color:var(--beam-type);
+  font:700 13px/1.15 var(--font-terminal);letter-spacing:.005em;overflow:hidden;
+ }
+ .inspection-recent-scope>span{min-inline-size:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+ html[data-theme] :is(#cartonHistoryPanel,#physicalRecentPanel)>summary.inspection-recent-header{
+  display:flex;align-items:center;justify-content:space-between;width:100%;min-block-size:48px;
+  margin:0;padding:0 var(--inspection-row-inset,8px);border:0;background:transparent;box-shadow:none;
+ }
+ .inspection-recent-header>.inspection-recent-chevron{flex:none;margin-inline-start:auto}
+ html[data-theme] .inspection-recent-header:focus-visible{text-decoration:underline;text-underline-offset:4px}
+}
+
+@media screen {
+ .inspection-pinned-exceptions:not([hidden]) {margin-block:3px 7px;color:var(--beam-type)}
+ .inspection-pinned-pager:not([hidden]) {display:flex;justify-content:flex-end;align-items:center;gap:3px;font:600 13px/1.2 var(--font-ui);font-variant-numeric:tabular-nums}
+ .inspection-pinned-pager button {min-inline-size:var(--touch-target-size);min-block-size:var(--touch-target-size);padding:0;border:0;border-radius:var(--beam-radius-pill)}
+ .inspection-recent-ledger[data-pinned-only] table {display:none}
+}
+
+@media screen {
+ .inspection-recent-panel:has(>.inspection-history-expand){position:relative}
+ html[data-theme] .inspection-console .inspection-recent-panel>.inspection-history-expand{
+  position:absolute;z-index:2;inset:0 calc(var(--touch-target-size) + 3px) auto auto;
+  display:grid;place-items:center;inline-size:var(--touch-target-size);block-size:var(--touch-target-size);
+  padding:0;border:0;border-radius:var(--beam-radius-pill);background:none;box-shadow:none;
+ }
+ .inspection-history-expand .beam-ui-icon{inline-size:15px;block-size:15px}
+ #activityDialog .sheet-history-controls[hidden]{display:none}
 }

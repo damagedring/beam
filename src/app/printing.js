@@ -94,7 +94,7 @@ const productLabels=attachProductLabels({
  },
  getPapers,print:printProductLabelDocument,isEnglish,escape:esc
 });
-function openCartonPrint(target,orderId,stillCurrent){ printSession.open(target,{stillCurrent,title:'Beam · '+target.title+' · '+orderId,onError:error=>notice(error.message,'error')});
+function openCartonPrint(target,orderId,stillCurrent,options){ printSession.open(target,{...options,stillCurrent,title:'Beam · '+target.title+' · '+orderId,onError:error=>notice(error.message,'error')});
 }
 $('asnShare').onclick=()=>{
  const state=getState();
@@ -136,7 +136,7 @@ for(const [id,kind] of [['print','comparison'],['evidence','history']]){
    });
   },
   printReturnsComparison:()=>openPrintDocument('comparison'),
-  openReport:(context,stillCurrent)=>openCartonPrint(renderInspectionReport(context),context.orderId,stillCurrent),
+  openReport:(context,stillCurrent,options)=>openCartonPrint(renderInspectionReport(context),context.orderId,stillCurrent,options),
   openDispatch:(context,stillCurrent)=>openCartonPrint(renderOutboundDispatch(context),context.orderId,stillCurrent),
  };
 }

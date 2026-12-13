@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { enterScan, test } from './beam-fixture.mjs';
+import { enterScan, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
 
 test('Returns scan rail aligns with recent rows, reviews by event on phone and desktop, and preserves Results',async({beam:page},info)=>{
  await page.getByRole('button',{name:'Settings'}).click();
@@ -17,7 +17,7 @@ test('Returns scan rail aligns with recent rows, reviews by event on phone and d
  const numbers=rail.locator('.inspection-scan-ordinal'), current=rail.locator('[aria-current=true]');
  const heading=page.locator('#lastScanned .last-scanned-label'), counts=page.locator('#returnResultsUnits');
  await expect(counts).toHaveText('7 / 145 EA');
- await expect(numbers).toHaveText(['12','13','14','15','16']);
+ await expect(numbers).toHaveText(Array.from({length:16},(_,index)=>String(index+1)));
  await expect(list.locator('thead th')).toHaveCount(4);
  await expect(list.locator('thead th').first()).toHaveText('제품명');
  await expect(list.locator('.inspection-scan-ordinal')).toHaveCount(0);
@@ -28,8 +28,9 @@ test('Returns scan rail aligns with recent rows, reviews by event on phone and d
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:844});
   await expect(page.locator('#scanActivityTitle')).toBeHidden();
-  await expect(page.getByRole('region',{name:'최근 입력 5건',exact:true})).toBeVisible();
-  await expect(list.locator('td.sheet-time time')).toHaveCount(5);
+  const desktop=width===1440;
+  await expect(page.getByRole('region',{name:desktop?'최근 입력 18건':'최근 입력 5건',exact:true})).toBeVisible();
+  await expect(list.locator('td.sheet-time time')).toHaveCount(desktop?16:5);
   const time=final.locator('.sheet-time time');
   expect((await time.boundingBox()).x).toBeGreaterThan((await final.locator('.product-name-inline').boundingBox()).x);
   await expect(time).toHaveAttribute('datetime',/^\d{4}-\d{2}-\d{2}/);
@@ -64,4 +65,63 @@ test('Returns scan rail aligns with recent rows, reviews by event on phone and d
  await enterScan(input,'CLB01502');
  await expect(current).toHaveText('17');
  await expect(heading).toHaveText('Last Scanned#17');
+});
+
+test('desktop Returns shows 18 distinct recent scans and scrolls inside the ledger while the phone stays compact',async({beam:page},info)=>{
+ await page.setViewportSize({width:1440,height:1000});
+ const item={receipt:'DENSE-1',seller:'Fictional store',returnChannel:'b2b',returnTracking:'1111-2222-3333',qty:40};
+ const raw=[
+  {...item,sku:'FIELD-BLK',barcode:'0012345678901',name:'Field Jacket / Black / 2',brand:'Cry Later'},
+  {...item,sku:'FAN-CBN',barcode:'0087654321098',name:'Fan Pleated Top / Carbon / 4',brand:'Cry Later'},
+ ];
+ await page.locator('#backup').setInputFiles({name:'fictional-long-work.json',mimeType:'application/json',
+  buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[]}))});
+ await openReturnsFixtureOrder(page);
+ const input=page.locator('#barcode'),rail=page.locator('#returnScanSequence'),current=rail.locator('[aria-current=true]');
+ const dock=page.locator('#scanform'),readout=page.locator('#lastScanned'),ledger=page.locator('#scanActivityViewport');
+ const [readoutBefore,dockBefore]=await Promise.all([readout.boundingBox(),dock.boundingBox()]);
+ for(let i=0;i<24;i++)await enterScan(input,raw[i%2].barcode);
+ const rows=ledger.locator('tbody [data-return-scan-event]');
+ await expect(rows).toHaveCount(18);
+ expect(await rows.evaluateAll(items=>new Set(items.map(row=>row.dataset.returnScanEvent)).size)).toBe(18);
+ await expect(rail.locator('button').first()).toHaveText('7');
+ await expect(rail.locator('button').last()).toHaveText('24');
+ await expect(current).toHaveText('24');
+ const fullyVisible=()=>ledger.evaluate(view=>{
+  const zone=view.getBoundingClientRect();
+  return [...view.querySelectorAll('[data-return-scan-event]')].filter(node=>{
+   const row=node.getBoundingClientRect();
+   return row.top>=zone.top-1&&row.bottom<=Math.min(zone.bottom,window.innerHeight)+1;
+  }).length;
+ });
+ await expect.poll(fullyVisible).toBeGreaterThanOrEqual(15);
+ expect((await readout.boundingBox()).y).toBeCloseTo(readoutBefore.y,0);
+ expect((await dock.boundingBox()).y).toBeCloseTo(dockBefore.y,0);
+ await page.screenshot({path:info.outputPath('returns-desktop-dense.png')});
+ await page.setViewportSize({width:1440,height:900});
+ await expect.poll(fullyVisible).toBeGreaterThanOrEqual(15);
+ await page.setViewportSize({width:1440,height:650});
+ await expect.poll(()=>ledger.evaluate(node=>node.scrollHeight-node.clientHeight)).toBeGreaterThan(0);
+ await expect(rail.locator('button').last()).toBeInViewport();
+ const actionRow=page.locator('#returnPrimaryActions');
+ await expect.poll(async()=>{
+  const [list,actions,scanDock]=await Promise.all([ledger,actionRow,dock].map(e=>e.boundingBox()));
+  return actions.y>=list.y+list.height&&actions.y+actions.height<=scanDock.y+1;
+ }).toBe(true);
+ await current.press('Home');
+ await expect(current).toHaveText('7');
+ await expect(current).toBeFocused();
+ await expect.poll(()=>ledger.evaluate(node=>node.scrollTop)).toBeLessThanOrEqual(2);
+ await expect(page.locator('#lastScanned .last-scanned-ordinal')).toHaveText('#7');
+ await current.press('End');
+ await expect(current).toHaveText('24');
+ await expect.poll(()=>ledger.evaluate(node=>node.scrollHeight-node.clientHeight-node.scrollTop)).toBeLessThanOrEqual(2);
+ await page.setViewportSize({width:390,height:844});
+ await expect(rows).toHaveCount(5);
+ await expect(current).toHaveText('24');
+ await current.press('ArrowUp');
+ await expect(current).toHaveText('23');
+ await expect(page.locator('#lastScanned .last-scanned-ordinal')).toHaveText('#23');
+ await expect(input).toBeInViewport();
+ await page.screenshot({path:info.outputPath('returns-phone-compact.png')});
 });

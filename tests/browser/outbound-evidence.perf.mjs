@@ -1,9 +1,11 @@
 import { expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { cartonEvidenceWorkbook } from '../fixtures/carton-evidence-workbook.mjs';
-import { clickReceiptAction, closeScopeReceipt, chooseOutboundCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, closeScopeReceipt, chooseOutboundCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
 
 const cartons=4, perCarton=300, units=6, pauseMs=12;
-const appVersion=process.env.BEAM_PERF_BASELINE==='1'?'0.16a':'0.161';
+const isBaseline=process.env.BEAM_PERF_BASELINE==='1';
+const appVersion=isBaseline?'0.16a':JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),'utf8')).beamReleaseLabel;
 const p95=values=>+[...values].sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1].toFixed(2);
 
 test('paced Outbound evidence keeps only new action writes and reopens the original completed scope',async({beam:page},info)=>{
@@ -85,7 +87,7 @@ test('paced Outbound evidence keeps only new action writes and reopens the origi
  }
  // Age the earliest completion without altering the underlying retention.
  await page.clock.setFixedTime(new Date('2026-05-04T02:30:00Z'));
- await page.locator('#beamHomeBack').click();
+ await goBeamHome(page);
  await page.locator('#beamWorkFolder').press('Enter');
  const history=page.locator('#workFolderDialog');
  await history.getByRole('button',{name:/출고 · 재고 완료 기록/}).click();
@@ -94,7 +96,7 @@ test('paced Outbound evidence keeps only new action writes and reopens the origi
   await page.evaluate(carton=>window.beamEvidencePhase('comparison-'+carton),carton);
   await history.getByRole('button',{name:new RegExp('CARTON-'+carton)}).click();
   await expect(history.getByText('예정 1800 · 실물 1800',{exact:true})).toBeVisible();
-  if(appVersion==='0.161'){
+  if(!isBaseline){
    await page.evaluate(carton=>window.beamEvidencePhase('actions-'+carton),carton);
    await history.getByRole('button',{name:'작업 이력'}).click();
    await expect(history.locator('article')).toHaveCount(25);
@@ -129,7 +131,7 @@ test('paced Outbound evidence keeps only new action writes and reopens the origi
  expect(summary.p95Last).toBeLessThan(18);
  expect(summary.maxStallMs).toBeLessThan(300);
  expect(metrics.reads['inspection-record']).toBeGreaterThanOrEqual(2);
- if(appVersion==='0.161'){
+ if(!isBaseline){
   // Only the accepted scan and explicit corrections/undo append a draft row.
   expect(metrics.writes['outbound-actions'].records).toBe(cartons*perCarton+4);
   expect(metrics.writes['inspection-action-page'].records).toBe(49);

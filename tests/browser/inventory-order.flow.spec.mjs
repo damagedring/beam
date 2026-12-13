@@ -29,11 +29,9 @@ test('UX-20 Inventory orders displayed product names across pages and keeps scan
       await expect(products.last()).toHaveText('Alpha 60');
       await openScopeReceipt(page,'inventory');
       const pager = page.locator('#cartonPager');
-      const footer = page.locator('#cartonResultsReceipt > .inspection-results-actions');
       await expect(pager).toBeInViewport();
-      await expect(footer).toBeInViewport();
-      const [pagerBox, footerBox] = await Promise.all([pager.boundingBox(), footer.boundingBox()]);
-      expect(pagerBox.y + pagerBox.height).toBeLessThanOrEqual(footerBox.y + 1);
+      await expect(page.locator('#cartonResultsReceipt #cartonFinish')).toHaveCount(0);
+      await expect(page.locator('#cartonPrimaryActions #cartonFinish')).toBeVisible();
       await page.locator('#cartonNext').click();
       await expect(products).toHaveText(['Zebra', '가방', '나무', '하늘']);
       await page.locator('#cartonPrev').click();

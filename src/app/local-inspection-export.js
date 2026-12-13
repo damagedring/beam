@@ -57,7 +57,7 @@ export function createLocalInspectionExport({workspaceId,getState,validateEnvelo
  }
  async function readCartons(){
   const result=[];
-  for(const entry of await history.list()){
+  for(const entry of await history.list({effectiveOnly:true})){
    const record=await history.read(entry);
    if(!record)throw Error('Saved completion changed');
    result.push({entry,record});

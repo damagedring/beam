@@ -9,7 +9,7 @@ for(const workflow of ['Returns','Outbound']){
   else{await loadCartons(page,workflow);await chooseOutboundCarton(page,'OUT-1','BOX-1');}
   const field=page.locator(returns?'#barcode':'#cartonScan');
   await enterScan(field,returns?'0012345678901':'0001234567890');
-  const count=page.locator(returns?'#returnResultsUnits':'#cartonResultsCount');
+  const count=page.locator(returns?'#returnResultsUnits':'#cartonInspectionCount');
   const last=page.locator(returns?'#lastScanned':'#cartonLastItem');
   const ledger=page.locator(returns?'#beamTerminal .inspection-workbench':'#cartonInspection .inspection-workbench');
   const tools=page.locator(returns?'#currentAsnActions':'.carton-sheet-tools');
@@ -18,7 +18,7 @@ for(const workflow of ['Returns','Outbound']){
   for(const theme of ['light','dark']){
    if(theme==='dark')await page.locator('#theme').click();
    await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
-   await expect(count).toBeHidden();
+   if(returns)await expect(count).toBeHidden();else await expect(count).toBeVisible();
    await expect(last).toBeVisible();
    await expect(ledger).toBeVisible();
    await openScopeReceipt(page,workflow.toLowerCase());
@@ -31,8 +31,9 @@ for(const workflow of ['Returns','Outbound']){
    await closeScopeReceipt(page,workflow.toLowerCase());
    if(returns){
     expect(ledgerBox.x).toBeGreaterThanOrEqual(lastBox.x+lastBox.width);
-    expect(Math.abs(ledgerBox.y-lastBox.y)).toBeLessThan(84);
-   }else expect(ledgerBox.y).toBeGreaterThanOrEqual(lastBox.y+lastBox.height-1);
+    const [viewport,actions]=await Promise.all(['#scanActivityViewport','#returnPrimaryActions'].map(s=>page.locator(s).boundingBox()));
+    expect(actions.y).toBeGreaterThanOrEqual(viewport.y+viewport.height);
+   }else expect(ledgerBox.x).toBeGreaterThanOrEqual(lastBox.x+lastBox.width);
    if(returns){
     if(theme==='dark'){
      await expect(page.locator('#inspectionOrderSurface')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
@@ -41,13 +42,13 @@ for(const workflow of ['Returns','Outbound']){
     }
     const sheet=page.locator('#orderTabs .return-active-sheet');
     await expect(sheet.locator('[aria-current=true]')).toBeVisible();
-    const sheetTools=page.locator('#returnLedgerActions #returnSheetTools');
-    await expect(sheet.locator('#activeOrderInfo .scope-info-glyph use')).toHaveAttribute('href','#beam-glyph-info');
+    const sheetTools=page.locator('#returnPrimaryActions #returnSheetTools');
+    await expect(page.locator('#returnPrimaryActions #activeOrderInfo .inspection-action-label')).toContainText('Results');
     await expect(sheetTools.locator('#receiptBarcode')).toHaveCount(1);
     await expect(sheet.locator('.sheet-progress-percent')).toHaveText('20%');
     await expect(sheet.locator('[aria-current=true]')).toHaveCSS('border-top-width','0px');
     const [tab,buttons]=await Promise.all([sheet.locator('.return-scope-progress').boundingBox(),sheetTools.boundingBox()]);
-    expect(tab.x+tab.width).toBeLessThanOrEqual(buttons.x);
+    expect(tab.y+tab.height).toBeLessThanOrEqual(buttons.y);
     await expect(page.locator('#overviewTrackingLabel')).toHaveText('Tracking no.');
     await expect(page.locator('#overviewTracking')).toBeVisible();
     await expect(page.locator('#orderCoverageTitle')).toHaveClass('beam-sr');
@@ -77,7 +78,7 @@ for(const workflow of ['Returns','Outbound']){
  });
 }
 
-test('all five Cry Later scans remain above the bottom dock in the compact desktop console',async({beam:page})=>{
+test('all six Cry Later scans remain above the bottom dock in the compact desktop console',async({beam:page})=>{
  await page.setViewportSize({width:1440,height:760});
  await page.getByRole('button',{name:'Settings'}).click();
  await page.locator('#helpLauncher').click();
@@ -90,7 +91,7 @@ test('all five Cry Later scans remain above the bottom dock in the compact deskt
  const location=page.locator('#availabilityToggle');if(await location.getAttribute('aria-checked')!=='true')await location.click();
  await page.mouse.move(800,500);
  const row=page.locator('#scanActivity tbody tr').last(),dock=page.locator('#scanform');
- await expect(page.locator('#scanActivity tbody tr')).toHaveCount(5);
+ await expect(page.locator('#scanActivity tbody tr')).toHaveCount(6);
  for(const theme of ['light','dark']){
   if(theme==='dark')await page.locator('#theme').click();
   await page.evaluate(()=>window.scrollTo(0,0));
@@ -100,7 +101,7 @@ test('all five Cry Later scans remain above the bottom dock in the compact deskt
   const [folder,rack]=await Promise.all([
    page.locator('#lastScanned').boundingBox(),page.locator('#lastScannedPicking .picking-zone-single').boundingBox(),
   ]);
-  const party=await page.locator('#sheetWorkspace>.inspection-party-head').boundingBox();
+  const party=await page.locator('#sheetWorkspace .inspection-party-head').boundingBox();
   expect(folder.y-party.y-party.height).toBeGreaterThanOrEqual(10);
   const shoulder=await page.locator('#lastScanned').evaluate(el=>parseFloat(getComputedStyle(el,'::before').top));
   expect(rack.y).toBeCloseTo(folder.y+shoulder,0);
@@ -204,20 +205,24 @@ test('Returns scan dock stays at the viewport bottom during animated entry and w
  await expectDock();
 });
 
-for(const width of [320,390,1440])test('Returns header actions follow the selected ASN at '+width,async({beam:page},info)=>{
+for(const width of [320,390,1440])test('Returns footer actions follow the selected ASN at '+width,async({beam:page},info)=>{
  await page.setViewportSize({width,height:850});
  const item={seller:'Fictional store',sku:'A',barcode:'0012345678901',name:'Field jacket',qty:3,returnChannel:'b2b'};
  const raw=['FIRST','SECOND','THIRD'].map((receipt,i)=>({...item,receipt,external:'ASN-0'+(i+1),returnTracking:'0000-'+(i+1)+'-0101'}));
  await page.locator('#backup').setInputFiles({name:'sheet-tools.json',mimeType:'application/json',
   buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[],receipt:'FIRST',orderTabs:raw.map(r=>r.receipt)}))});
  const sheet=page.locator('#orderTabs .return-active-sheet');
- const barcode=page.locator('#returnLedgerActions #receiptBarcode'),exceptions=page.locator('#returnExceptionStack .inspection-signals');
+ const barcode=page.locator('#returnPrimaryActions #receiptBarcode');
  await expect(barcode).toHaveCount(1);
  const stableBarcode=await barcode.elementHandle();
+ const results=page.locator('#returnPrimaryActions #activeOrderInfo');
+ await expect(page.locator('[data-results-receipt]')).toHaveCount(1);
  await expect(page.locator('#orderTabs [data-order-tab]')).toHaveCount(3);
  for(const id of ['FIRST','SECOND','FIRST']){
   if((await sheet.locator('[aria-current=true]').getAttribute('data-order-tab'))!==id)await page.locator('[data-order-tab='+id+']').click();
-  const [ledgerActions,tool]=await Promise.all([page.locator('#returnLedgerActions').boundingBox(),barcode.boundingBox()]);
+  const [ledgerActions,tool,share,finish]=await Promise.all(['#returnPrimaryActions','#receiptBarcode','#asnShare','#confirmInspection'].map(selector=>page.locator(selector).boundingBox()));
+  expect(tool.x+tool.width).toBeLessThanOrEqual(share.x+1);
+  expect(share.x+share.width).toBeLessThanOrEqual(finish.x+1);
   expect(tool.x).toBeGreaterThanOrEqual(ledgerActions.x);
   expect(tool.x+tool.width).toBeLessThanOrEqual(width+1);
   expect(await barcode.evaluate((node,original)=>node===original,stableBarcode)).toBe(true);
@@ -225,17 +230,13 @@ for(const width of [320,390,1440])test('Returns header actions follow the select
   await expect(page.locator('#receiptBarcodeTicket .beam-ticket-pda')).toContainText(id);
   await page.locator('#receiptBarcodeClose').click();
   await expect(barcode).toBeFocused();
+  await results.press('Enter');
+  await expect(page.locator('#orderInfoPopover')).toHaveAttribute('data-receipt',id);
+  await page.keyboard.press('Escape');
+  await expect(results).toBeFocused();
  }
- const [identity,flags]=await Promise.all([page.locator('#beamWorkName').boundingBox(),exceptions.boundingBox()]);
- if(width===1440)expect(flags.x).toBeGreaterThanOrEqual(identity.x+identity.width);
- else expect(flags.y).toBeGreaterThanOrEqual(identity.y+identity.height);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
- await page.locator('#excessDetails').click();
- await expect(page.locator('#productLabelTrigger')).toBeHidden();
- await page.locator('#discrepancyClose').click();
- await page.locator('#missingDetails').click();
- await expect(page.locator('[data-return-label]').first()).toBeVisible();
- await page.screenshot({path:info.outputPath('returns-shortage-actions.png')});
+ await page.locator('#returnPrimaryActions').screenshot({path:info.outputPath('returns-footer-actions.png')});
 });
 
 test('expanding a long Results list does not shift the scan or recent panels',async({beam:page})=>{
@@ -256,7 +257,8 @@ test('expanding a long Results list does not shift the scan or recent panels',as
  expect(scan.x+scan.width).toBeLessThanOrEqual(ledger.x);
  expect(result.width).toBeGreaterThan(0);
  await expect(page.locator('#orderInfoPopover #results')).toBeVisible();
- expect(Math.abs(ledger.y-scan.y)).toBeLessThan(84);
+ const [entries,actions]=await Promise.all(['#scanActivityViewport','#returnPrimaryActions'].map(s=>page.locator(s).boundingBox()));
+ expect(actions.y).toBeGreaterThanOrEqual(entries.y+entries.height);
  await expect(recent).toBeInViewport();
  await heading.click();
  await expect(panel).not.toHaveAttribute('open','');
@@ -266,4 +268,35 @@ test('expanding a long Results list does not shift the scan or recent panels',as
  expect((await recent.boundingBox()).y).toBeCloseTo(ledger.y,0);
  await expect(page.locator('#lastScannedProgress')).toContainText('1 / 2');
  expect(await readout.boundingBox()).toEqual(scan);
+});
+
+test('Hannam mixed-ASN notice preserves the selected product, aligned header and scan dock', async ({beam:page})=>{
+ await page.setViewportSize({width:1440,height:760});
+ await page.getByRole('button',{name:'Settings'}).click();
+ await page.locator('#helpLauncher').click();
+ const help=page.getByRole('dialog',{name:'도움말 · 예제'});
+ await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
+ await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+ await help.getByRole('button',{name:'닫기',exact:true}).click();
+ await enterScan(page.locator('#beamQuery'),'0003-0099-7099');
+ const field=page.locator('#barcode'),dock=page.locator('#scanform');
+ await expect(field).toBeVisible();
+ const before=await dock.boundingBox();
+ await enterScan(field,'CLB01301');
+ for(let i=0;i<3;i++)await enterScan(field,'CLB00201');
+ await expect(page.locator('#returnMixNotice')).toBeVisible();
+ const product=page.locator('#scanActivity tbody tr').last().locator('.sheet-name');
+ await expect(product).toBeVisible();
+ const title=product.locator('.product-name-inline');
+ await expect(title).toHaveText('Ink Garden Open Collar Shirt / Blue / 2');
+ await expect(title).toBeInViewport({ratio:1});
+ expect(await title.evaluate(el=>{
+  const row=el.closest('tr').getBoundingClientRect();
+  const range=document.createRange();
+  range.selectNodeContents(el);
+  return [...range.getClientRects()].every(rect=>rect.top>=row.top&&rect.bottom<=row.bottom+.5);
+ })).toBe(true);
+ const [entries,actions]=await Promise.all(['#scanActivityViewport','#returnPrimaryActions'].map(s=>page.locator(s).boundingBox()));
+ expect(actions.y).toBeGreaterThanOrEqual(entries.y+entries.height);
+ expect(await dock.boundingBox()).toEqual(before);
 });

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { enterScan, loadReturnsFixture, test } from './beam-fixture.mjs';
+import { goBeamHome, enterScan, loadReturnsFixture, test } from './beam-fixture.mjs';
 
 test('blind Returns uses the shared sheet composition without an ASN target', async ({beam:page}, info) => {
   await loadReturnsFixture(page);
@@ -43,24 +43,21 @@ test('blind Returns uses the shared sheet composition without an ASN target', as
     expect(submitBox.y).toBeCloseTo(undoBox.y,0);
     expect(undoBox.x+undoBox.width).toBeLessThan(width);
     expect(fieldBox.y+fieldBox.height).toBeLessThan(height);
-    const panels=sheet.locator('.inspection-ledger-panel');
-    const recent=await panels.nth(0).boundingBox(), counted=await panels.nth(1).boundingBox();
-    if(name==='desktop'){
-      const scan=await sheet.locator('.inspection-glass-head').boundingBox();
-      expect(counted.y).toBeCloseTo(scan.y,0);
-      expect(counted.x).toBeGreaterThan(recent.x+recent.width);
-    }else expect(recent.y).toBeCloseTo(counted.y,0);
+    const deck=sheet.locator('.inspection-ledger-deck');
+    await expect(deck.locator('#physicalRecentPanel')).toBeInViewport();
+    await page.mouse.move(1,1);
+    await expect(sheet.locator('#physicalResultsPopover')).toBeHidden();
     const table=sheet.locator('#physicalRecentLedger');
     const ledger=sheet.locator('#physicalRecentViewport');
     expect((await table.boundingBox()).width).toBeLessThanOrEqual((await ledger.boundingBox()).width+1);
-    if (name==='narrow'){
-      const deck=sheet.locator('.inspection-ledger-deck');
-      expect(counted.x).toBeGreaterThan(recent.x+recent.width);
-      expect(await deck.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeGreaterThan(100);
-      await deck.evaluate(el=>el.scrollTo({left:el.scrollWidth,behavior:'instant'}));
-      await expect(sheet.locator('#physicalReview')).toBeInViewport();
-      await deck.evaluate(el=>el.scrollTo({left:0,behavior:'instant'}));
-    }
+    await sheet.locator('#physicalResultsTrigger').click();
+    const pane=sheet.locator('#physicalResultsPopover');
+    await expect(pane).toHaveAttribute('data-preview','false');
+    const box=await pane.boundingBox();
+    expect(box.x+box.width/2).toBeCloseTo(width/2,0);
+    expect(box.y+box.height/2).toBeCloseTo(height/2,0);
+    await page.keyboard.press('Escape');
+    await expect(pane).toBeHidden();
     expect(await active.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await active.evaluate(el=>el.clientWidth));
     const screenshot=info.outputPath('blind-'+name+'.png');
     await page.screenshot({path:screenshot,animations:'disabled'});
@@ -70,7 +67,7 @@ test('blind Returns uses the shared sheet composition without an ASN target', as
 
 test.describe('blind Returns ledger on touch',()=>{
  test.use({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
- test('swipes between live panels and keeps the count and scan dock stable',async({beam:page})=>{
+ test('opens a centered receipt and keeps the count and scan dock stable',async({beam:page})=>{
   await loadReturnsFixture(page);
   await page.locator('#physicalReturnsLaunch').tap();
   await page.locator('#physicalReturnsChoose').tap();
@@ -83,19 +80,15 @@ test.describe('blind Returns ledger on touch',()=>{
   await enterScan(scan,'0012345678901');
   await expect(page.locator('#physicalTotal')).toHaveText('실물 1개');
   await deck.scrollIntoViewIfNeeded();
-  const bounds=await deck.boundingBox(),before=await scan.boundingBox();
-  const touch=await page.context().newCDPSession(page);
-  const swipe=(from,direction)=>touch.send('Input.synthesizeScrollGesture',{
-   x:Math.round(bounds.x+from*bounds.width),y:Math.round(bounds.y+56),xDistance:direction*Math.round(bounds.width*.68),
-   yDistance:0,gestureSourceType:'touch',speed:500,preventFling:true
-  });
-  await swipe(.8,-1);
-  await expect.poll(()=>deck.evaluate(el=>el.scrollLeft)).toBeGreaterThan(200);
-  await expect(active.locator('[data-recent-drawer-open]')).toHaveCount(0);
+  const before=await scan.boundingBox();
+  const trigger=active.locator('#physicalResultsTrigger'),pane=active.locator('#physicalResultsPopover');
+  await expect(pane).toBeHidden();
+  await trigger.tap();
+  await expect(pane).toHaveAttribute('data-preview','false');
   await expect(active.locator('#physicalRows .physical-row')).toHaveCount(1);
   await expect(active.locator('#physicalRows .product-name-inline')).toBeVisible();
-  await swipe(.2,1);
-  await expect.poll(()=>deck.evaluate(el=>el.scrollLeft)).toBe(0);
+  await active.locator('#physicalResultsClose').tap();
+  await expect(pane).toBeHidden();
   await expect(active.locator('#physicalRecent .sheet-row')).toHaveCount(1);
   expect((await scan.boundingBox()).y).toBeCloseTo(before.y,0);
   await expect(active.getByRole('button',{name:'최근 입력 사이드바 열기'})).toHaveCount(0);
@@ -146,7 +139,7 @@ test('home folder mouse hover previews without leaving Home; click enters the fo
   await expect(home).toBeHidden();
   await expect(screen.getByRole('heading')).toBeFocused();
   await page.screenshot({path:info.outputPath('folder-screen.png'),animations:'disabled'});
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await expect(home).toBeVisible();
   await expect(panel).toBeHidden();
 });

@@ -1,4 +1,4 @@
-import { createBrowserRecovery, createReturnsRecoveryScope, hasRecoveryRecords, protectReturnRefresh, offerRecoveryDraft } from '../src/features/returns/recovery.js';
+import { createBrowserRecovery, createReturnsRecoveryScope, hasRecoveryRecords, protectReturnRefresh, offerRecoveryDraft, frozenReturnReference, matchesFrozenReturnScope } from '../src/features/returns/recovery.js';
 import { createReferenceFingerprint } from '../src/platform/reference-fingerprint.js';
 import { createWorkDelta } from '../src/features/returns/work-delta.js';
 import assert from 'node:assert/strict';
@@ -201,9 +201,19 @@ test('Returns checkpoints retain only working ASN baselines and reject mismatche
  assert.equal(b.read().scans[0].id,entry.id);
  assert.equal(b.read().data,latest.data);
  assert.equal(b.read().data.raw[0].qty,7);
+ assert.equal(frozenReturnReference(b.read().data),null);
  assert.equal(b.read().customerNames,latest.customerNames);
  const offline={...initial,data:{raw:[],sku:[],loc:[]},customerNames:{}},c=setup(db,offline,undefined,true);
  await c.flush();assert.equal(await c.recovery.recover(),true);
  assert.equal(c.read().data.raw[0].qty,3);
  assert.equal('address' in c.read().data.raw[0],false);
+ const snapshot=JSON.parse(saved.text),scope={workspace:snapshot.workspaceId,reference:snapshot.envelope.reference.root,receipt:'EX-A'};
+ assert.equal(frozenReturnReference(c.read().data).root,scope.reference);
+ assert.equal(matchesFrozenReturnScope(c.read().data,snapshot,scope),true);
+ assert.equal(matchesFrozenReturnScope(c.read().data,snapshot,{...scope,receipt:'OTHER-ASN'}),false);
+ const altered=structuredClone(snapshot);altered.rows[0].qty=12;
+ assert.equal(matchesFrozenReturnScope(c.read().data,altered,scope),false);
+ assert.equal(matchesFrozenReturnScope(b.read().data,snapshot,scope),false);
+ await c.recovery.flush();
+ assert.deepEqual(await db.read('v2:returns'),saved);
 });

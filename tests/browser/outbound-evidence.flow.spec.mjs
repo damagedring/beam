@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { cartonEvidenceWorkbook } from '../fixtures/carton-evidence-workbook.mjs';
-import { clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
 
 const group='EVIDENCE-ORDER', caseCode='CASE-0006';
 const first='CARTON-1', second='CARTON-2';
@@ -17,7 +17,6 @@ async function full(page){
 }
 async function finish(page, difference=false){
  await clickReceiptAction(page,'#cartonFinish');
- if(difference)await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
  await expect(page.locator('#cartonFeedback')).toHaveText(difference?'실물 확인 완료 · 차이 처리 필요':'검수를 완료했어요.');
 }
 async function getDraft(page){
@@ -56,7 +55,7 @@ test('two recorded FULL sixes and original comparison survive a replacement with
  await expect(page.locator('#cartonRows')).toContainText('Current jacket');
  await expect(page.locator('#cartonCount')).toContainText('8 / 전체 예정 16 EA');
  await page.locator('#cartonBack').click();
- await page.locator('#beamHomeBack').click();
+ await goBeamHome(page);
  archive=await openHistory(page,first);
  await expect(archive.getByText('예정 12 · 실물 12',{exact:true})).toBeVisible();
  await archive.getByRole('button',{name:'작업 이력'}).click();
@@ -108,8 +107,8 @@ test('correction, undo and failed Finish retain one attempt and exact durable ch
   };
  });
  await clickReceiptAction(page,'#cartonFinish');
- await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
  await expect(page.locator('#cartonFeedback')).toContainText('기기 저장 공간이 부족해 완료하지 못했어요');
+ await expect(page.locator('#outboundNextDialog')).toBeHidden();
  expect((await getDraft(page)).jobId).toBe(before.jobId);
  await finish(page,true);
  await page.reload();

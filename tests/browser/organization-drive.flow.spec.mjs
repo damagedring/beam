@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {createOrganizationDriveRouter} from '../../server/organization-drive.mjs';
 import {digest, organizationDriveError} from '../../server/organization-drive-provider.mjs';
 import {beamContentPolicy} from '../../tools/browser-policy.mjs';
-import { clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, openCartons } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, openCartons } from './beam-fixture.mjs';
 import {binding, config, denied, event, organization, origin, profile, sibling, syntheticProvider, workerA, workerB} from '../fixtures/organization-drive.mjs';
 
 import {historyBytes, historyStream} from '../../src/platform/organization-history.js';
@@ -319,7 +319,7 @@ test('provider full keeps the finished record; queue full blocks a different Fin
   expect(before.current).not.toBeNull();
   expect(before.other).not.toBeNull();
   await page.locator('#dataClose').click();
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await cartons(page,'Outbound');
   await chooseOutboundCarton(page,'OUT-1','BOX-2');
   const scan=page.locator('#cartonScan');
@@ -390,7 +390,7 @@ test('expired organization connection can reload clean references while unfinish
   expect(consents).toHaveLength(2);
 
   await loadRaw();
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
   await cartons(page, 'Inventory');
   await chooseInventoryScope(page, 'LOC-1');
   await enterScan(page.locator('#cartonScan'), '0001234567890');
@@ -516,12 +516,13 @@ for (const [label, ownerId] of [['Shared Drive', undefined], ['personal shared f
       await page.locator('#physicalGradeForm button').click();
       await expect(page.locator('#physicalSheets [aria-pressed=true]')).toContainText('A');
       await enterScan(page.locator('#physicalScan'),'PRIVATE-CODE');
+      await page.locator('#physicalResultsTrigger').click();
       const row = page.locator('#physicalRows .physical-row');
       await row.locator('summary').click();
       await row.getByRole('textbox',{name:'SKU'}).fill('PRIVATE-SKU');
       await row.getByRole('button',{name:'수정 저장'}).click();
       await expect(row).toContainText('PRIVATE-SKU');
-      await page.locator('#physicalFinish').click();
+      await clickReceiptAction(page,'#physicalFinish');
       await expect.poll(()=>fixture.rows(workerA).length).toBe(1);
       const record = fixture.rows(workerA)[0];
       expect(record).toMatchObject({version:2,workflow:'blind-return',outcome:'recorded',scanCount:1,reference:null,

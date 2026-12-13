@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { buffer } from 'node:stream/consumers';
-import { openWorkFolderManager, test } from './beam-fixture.mjs';
+import { goBeamHome, openWorkFolderManager, test } from './beam-fixture.mjs';
 
 async function seedLegacyFolders(page) {
   return page.evaluate(async()=>{
@@ -41,7 +41,7 @@ test('moving older carton evidence preserves its comparison in a downloaded fold
   if (await page.locator('#beamActionConfirmation').isVisible()) await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
   await expect(help.getByRole('status')).toContainText('예제를 불러왔습니다');
   await help.getByRole('button',{name:'닫기',exact:true}).click();
-  await page.locator('#beamHomeBack').click();
+  await goBeamHome(page);
 
   expect(await seedLegacyFolders(page)).toEqual([true,true]);
   await openWorkFolderManager(page);
