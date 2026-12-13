@@ -7,6 +7,7 @@ import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { paintScanIdentity } from '../../components/product-identity/view.js';
 import { attachMobileCamera } from '../../platform/camera-scan.js';
 import { watchScanDock } from '../../platform/scan-dock.js';
+import { portableSelection as portableBlindSelection } from '../../inspection-archive/blind-returns.js';
 import { downloadPhysicalCounts } from './physical-count-export.js';
 import { appendPhysicalEvents, correctPhysicalAllocations, newPhysicalCount, physicalGrade, physicalGradeSheets, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
 import { createPhysicalCountStore, scopedPhysicalCountKey } from './physical-count-store.js';
@@ -18,7 +19,7 @@ import {physicalAdmission, physicalRevision, physicalWorkspaceFor} from './physi
 import {createInspectionExceptionShelf} from '../../components/inspection-console/exception-shelf.js';
 import { showInspectionCompletion } from '../../components/inspection-console/completion-feedback.js';
 
-export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, capturePublication, publicationQueued }) {
+export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, archives, capturePublication, publicationQueued }) {
   const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
   if (!dialog || !launch) return { update: () => {}, readiness: () => ({ mayReload: true }) };
   const screen = $('physicalActive');
@@ -349,6 +350,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     $('physicalUndo').disabled = !currentProjection.canUndo;
     paintCorrectionAction();
     $('physicalExportCurrent').disabled = !finished;
+    $('physicalPortableExport').hidden=!finished||!archives?.enabled();
     const imports = finished ? new Map() : candidates();
     const old = choice.value;
     choice.replaceChildren(node('option', l('기존 검수 선택', 'Select earlier inspection')), ...[...imports].map(([id, entries]) => {
@@ -691,6 +693,14 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
         :l('이 검수만 저장했어요.','Downloaded this count only.'));
     }),
   });
+  $('physicalPortableExport').onclick=()=>{
+    const record=active,source=records,pane=$('physicalShareDialog'),earlier=historical;
+    if(!pane.open||!record?.finishedAt||!archives?.enabled())return;
+    const isSelected=()=>active===record&&records===source&&historical===earlier&&!screen.hidden&&navigation.isPhysical();
+    pane.close();
+    archives.exportSelected($('physicalExportCurrent'),options=>portableBlindSelection({repository:source,key:record.key,
+      waybill:record.waybill,revision:record.revision,historical:earlier,isSelected},options),isSelected);
+  };
   screen.addEventListener('keydown',event=>{
     if(event.key!=='Escape'||event.isComposing||event.defaultPrevented||event.target.tagName==='SELECT'||document.querySelector('dialog[open]'))return;
     event.preventDefault(); if(navigation.show('search')!==false)launch.focus({preventScroll:true});

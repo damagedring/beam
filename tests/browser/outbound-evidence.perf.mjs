@@ -82,8 +82,15 @@ test('paced Outbound evidence keeps only new action writes and reopens the origi
   await page.evaluate(()=>window.beamEvidencePhase('finish'));
   await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
-  await closeScopeReceipt(page,'outbound');
-  await page.locator('#cartonBack').click();
+  if(isBaseline){
+   await closeScopeReceipt(page,'outbound');
+   await page.locator('#cartonBack').click();
+  }else{
+   const next=page.getByRole('dialog',{name:'다음 박스'});
+   await expect(next).toContainText('CARTON-'+carton);
+   await next.getByRole('button',{name:'출고 검색으로'}).click();
+   await expect(page.locator('#cartonQuery')).toBeVisible();
+  }
  }
  // Age the earliest completion without altering the underlying retention.
  await page.clock.setFixedTime(new Date('2026-05-04T02:30:00Z'));

@@ -1,6 +1,6 @@
 import { createCompletedDetailCache } from './completed-detail-cache.js';
 import { completionRetentionMs, completionSummary, maxCompletionEvents, savedInventoryMethod } from '../../platform/inspection-completion-record.js';
-import { captureInspectionHistory, captureOutboundInspection } from '../../platform/inspection-history.js';
+import { captureInventoryInspection, captureOutboundInspection } from '../../platform/inspection-history.js';
 import { projectCartonCompletion } from './model.js';
 
 export function createCartonCompletionController({
@@ -146,10 +146,7 @@ export function createCartonCompletionController({
   const {routes,onLocalOnly}=delivery?.capture(s.source?.organizationAdmission)??{routes:[]};
   const requiresAdmission=routes.some(route=>route.provider==='organization-drive');
   if(s.mode==='outbound') Object.assign(completion,captureOutboundInspection({group:s.group,box:s.box,rows}));
-  else {
-   const archive=captureInspectionHistory({group:s.group,rows});
-   if(archive)completion.archive=archive;
-  }
+  else Object.assign(completion,captureInventoryInspection({group:s.group,box:s.box,rows}));
   savesInFlight++;statusSave=s;onChange();
   try{
    let scope=loadedStatus&&matchesSelection(loadedStatus.selection)?loadedStatus.scope:null;
@@ -218,7 +215,7 @@ export function createCartonCompletionController({
      if(work.matchesCompletion(s.mode,s.group,s.box,events)){
       work.finish(s.mode,s.group,s.box);
       applied=true;
-      loadedStatus={selection:s,scope,record:capture?{...completion,evidence:capture.evidence}:completion,issue:null};
+      if(matchesSelection(s))loadedStatus={selection:s,scope,record:capture?{...completion,evidence:capture.evidence}:completion,issue:null};
       // A durable save may settle after the worker has reopened a different inspection.
       // Keep the viewed record (and its pending print) pinned, not the save's old selection.
       if(work.completionDetailBytes)cache.remember(s,scope,completion,completionRetentionMs,currentSelection()??(matchesSelection(s)?s:null));

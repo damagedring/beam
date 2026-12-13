@@ -138,18 +138,28 @@ test('folder and paper positions use the same eased transition after keyboard in
 
 test('overall progress cannot trade extra units of one SKU for missing units of another',async()=>{
  const app=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
- const source=app.slice(app.indexOf('function drawAsnProgress(rows)'),app.indexOf('const $=id=>',app.indexOf('function drawAsnProgress(rows)')));
- const map=new Map(),$=id=>{if(!map.has(id))map.set(id,{dataset:{},style:{setProperty(k,v){this[k]=v;}},setAttribute(k,v){this[k]=v;},getAttribute(k){return this[k];},querySelector(){return null;}});return map.get(id);};
+ const source=app.slice(app.indexOf('function drawAsnProgress('),app.indexOf('const $=id=>',app.indexOf('function drawAsnProgress(')));
+ const ownerDocument={createElement(){return {textContent:''};}};
+ const map=new Map(),$=id=>{
+  if(!map.has(id))map.set(id,{
+   ownerDocument,dataset:{},style:{setProperty(k,v){this[k]=v;}},
+   setAttribute(k,v){this[k]=v;},getAttribute(k){return this[k];},
+   toggleAttribute(k,on){if(on)this[k]='';else delete this[k];},
+   querySelector(){return null;},replaceChildren(...nodes){this.textContent=nodes.map(node=>node.textContent??node).join('');},
+  });
+  return map.get(id);
+ };
  const data={expected:6,actual:8,covered:5,percent:116,excess:2,phase:'excess',batch:8,unassigned:0,complete:false};
- runInNewContext(source+'\ndrawAsnProgress([])',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},otherAsnMix:()=>({units:0}),coverageReadout,paintInspectionCapsule,paintInspectionCount,isInspectionConfirmed:()=>false,savedReturnConfirmation:()=>null});
+ runInNewContext(source+'\ndrawAsnProgress([])',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},otherAsnMix:()=>({pendingUnits:0}),rawRows:()=>[],paintReturnReasonCodes:()=>{},coverageReadout,paintInspectionCapsule,paintInspectionCount,isInspectionConfirmed:()=>false,savedReturnConfirmation:()=>null});
  assert.ok($('asnProgressBar')['aria-valuetext'].startsWith('정상 5 + 초과 2 + 확인 필요 1 / 전체 예정 6 EA'));
  assert.equal($('asnCoverage').textContent,'116%');
- assert.equal($('returnInspectionCount').textContent,'5 / 6 EA');
+ assert.equal($('returnInspectionCount').textContent,'5 + 초과 2 / 6 EA');
+ assert.equal($('returnResultsUnits').textContent,'5 + 초과 2 / 6 EA');
  assert.ok(parseFloat($('returnPrimaryActions').style['--action-widget-coverage'])<100);
  assert.equal($('asnCoverageDetails').textContent,'1개 남음 · 2개 초과');
  assert.ok($('asnProgressBar').value<100);
  Object.assign(data,{expected:4,actual:3,covered:2,percent:50,excess:1});
- runInNewContext(source+'\ndrawAsnProgress([])',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},otherAsnMix:()=>({units:0}),coverageReadout,paintInspectionCapsule,paintInspectionCount,isInspectionConfirmed:()=>false,savedReturnConfirmation:()=>null});
+ runInNewContext(source+'\ndrawAsnProgress([])',{$,document:{body:{dataset:{}}},state:{receipt:'ORD',scans:[]},language:'ko',tr:x=>x,setUI(){},Engine:{asnProgress:()=>data},otherAsnMix:()=>({pendingUnits:0}),rawRows:()=>[],paintReturnReasonCodes:()=>{},coverageReadout,paintInspectionCapsule,paintInspectionCount,isInspectionConfirmed:()=>false,savedReturnConfirmation:()=>null});
  assert.ok($('asnProgressBar')['aria-valuetext'].startsWith('정상 2 + 초과 1 / 전체 예정 4 EA'));
  assert.equal($('asnProgressBar').value,50);
 });
@@ -183,7 +193,8 @@ test('Return sheet rail keeps order tools while the ASN list sits above the rece
  assert.doesNotMatch(rail,/id="(?:receipt|receiptToggle)"/);
  assert.match(html,/<div class="beam-inspect-party inspection-party-pair">\s*<h1 id="beamWorkName"[\s\S]+?id="receiptToggle"[^>]*aria-controls="receiptList"[^>]*>[\s\S]+?href="#beam-glyph-info"\/>[\s\S]+?<input id="receipt"[\s\S]+?id="receiptList"/);
  assert.match(html,/id="scanActivitySection"[^>]*>\s*<div class="scan-activity-head[^"]*">\s*<div id="returnSheetRail"/);
- assert.match(html,/id="scanActivityViewport"[^>]*>[\s\S]*?id="returnLedgerFooter"[^>]*>[\s\S]*?id="returnInspectionCount"[\s\S]*?id="activeOrderInfo"[\s\S]*?id="receiptBarcode"[\s\S]*?id="asnShare"[\s\S]*?id="confirmInspection"/);
+ assert.match(html,/id="scanActivityViewport"[^>]*>[\s\S]*?id="returnLedgerFooter"[^>]*>[\s\S]*?id="returnInspectionCount"[\s\S]*?id="receiptBarcode"[\s\S]*?id="asnShare"[\s\S]*?id="confirmInspection"/);
+ assert.match(rail,/<button id="activeOrderInfo"[^>]*data-results-receipt/);
  for(const id of ['receiptToggle','receiptBarcode'])assert.equal(html.split('id="'+id+'"').length,2);
 });
 
@@ -192,11 +203,11 @@ test('the Returns action separates physical confirmation from matched finish and
  const button=src.slice(src.indexOf('function updateConfirmButton('),src.indexOf('function activityCellState('));
  const nodes=new Map(),calls=[],state={currentBatch:'one',receipt:'return-1'};
  const $=id=>{
-  if(!nodes.has(id))nodes.set(id,{dataset:{},open:true,close(){calls.push('closed')},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}});
+  if(!nodes.has(id))nodes.set(id,{dataset:{},open:false,close(){this.open=false;calls.push('closed')},setAttribute(k,v){this[k]=v},toggleAttribute(k,on){if(on)this[k]='';else delete this[k];},removeAttribute(k){delete this[k]}});
   return nodes.get(id);
  };
  let mode='report',signature='snapshot';
- const ctx={$,state,paintReturnCompletion,completionMark:()=>'',refreshReportDialog:()=>{},paintDiscrepancyReview:()=>{},fingerprintReadinessMessage:()=>'',language:'ko',receiptIds:['return-1'],URLSearchParams,organizationDriveAvailable:false,MappingUI:{},latestSheetEvent:()=>null,savedReturnConfirmation:()=>null,returnReadOnly:()=>false,confirmMatchedInspection:()=>calls.push('matched'),discrepancyReview:()=>null,beamL:(ko,en)=>ctx.language==='ko'?ko:en,inspectionReportState:()=>({mode}),completionState:()=>({mode}),inspectionCompletion:()=>null,allocationReviewEntries:()=>[],referenceFingerprintState:()=>({status:'ready'}),confirmationSignature:()=>signature,confirmationFingerprintGuard:()=>true,openUtilityDialog:(...args)=>calls.push(args),completeLocalInspection:outcome=>calls.push(outcome),notice:()=>calls.push('warning')};
+ const ctx={$,state,paintReturnCompletion,completionMark:()=>'',refreshReportDialog:()=>{},paintDiscrepancyReview:()=>{},fingerprintReadinessMessage:()=>'',language:'ko',receiptIds:['return-1'],URLSearchParams,correctionEvents:()=>null,organizationDriveAvailable:false,MappingUI:{},latestSheetEvent:()=>null,savedReturnConfirmation:()=>null,returnReadOnly:()=>false,confirmMatchedInspection:()=>calls.push('matched'),discrepancyReview:()=>null,beamL:(ko,en)=>ctx.language==='ko'?ko:en,inspectionReportState:()=>({mode}),completionState:()=>({mode}),inspectionCompletion:()=>null,allocationReviewEntries:()=>[],referenceFingerprintState:()=>({status:'ready'}),confirmationSignature:()=>signature,confirmationFingerprintGuard:()=>true,openUtilityDialog:(...args)=>{$(args[0]).open=true;calls.push(args);},completeLocalInspection:outcome=>calls.push(outcome),notice:()=>calls.push('warning')};
  const api=runInNewContext(button+'\n({updateConfirmButton})',ctx);
  api.openInspectionConfirm=bindReturnCompletionDialog({...ctx,getState:()=>state,printComparison:()=>calls.push('print')});
  api.updateConfirmButton();

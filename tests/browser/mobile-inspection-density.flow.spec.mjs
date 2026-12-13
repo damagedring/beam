@@ -78,12 +78,24 @@ for(const workflow of ['returns','blind','outbound','inventory','inventory carto
   await expect.poll(async()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.screenshot({path:info.outputPath('recent.png')});
+  const blindResults=root.locator('#physicalResultsPopover');
   if(workflow!=='blind')await openScopeReceipt(page,workflow.startsWith('inventory')?'inventory':workflow);
-  else await root.getByRole('button',{name:'Results',exact:true}).click();
+  else{
+   const trigger=root.locator('#physicalResultsTrigger');
+   await expect(trigger).toHaveAttribute('aria-controls','physicalResultsPopover');
+   await trigger.tap();
+   await expect(blindResults).toBeVisible();
+   await expect(blindResults).toHaveAttribute('data-preview','false');
+  }
   const finish=page.locator(scope.finish);
   await expect(finish).toBeInViewport();
   await page.screenshot({path:info.outputPath('results.png')});
   if(workflow!=='blind')await closeScopeReceipt(page,workflow.startsWith('inventory')?'inventory':workflow);
+  else{
+   await root.locator('#physicalResultsClose').tap();
+   await expect(blindResults).toBeHidden();
+   await expect(root.locator('#physicalResultsTrigger')).toBeFocused();
+  }
   await expect(field).toBeInViewport();
   const anchor=await scan.boundingBox();
   const scrollBefore=await page.evaluate(()=>scrollY);

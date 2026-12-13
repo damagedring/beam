@@ -1,5 +1,23 @@
 import { expect } from '@playwright/test';
-import { chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
+import { chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
+
+import { combinedWorkbook } from './reference-fixture.mjs';
+
+async function loadOrdinaryReturns(page) {
+ const raw=[{receipt:'LOTS',external:'LOTS-1',seller:'Fictional store',returnTracking:'1111-2222-3333',
+  barcode:'0012345678901',sku:'SKU-A',name:'Field jacket',qty:24}];
+ await page.locator('#backup').setInputFiles({name:'ordinary-ledger.json',mimeType:'application/json',
+  buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[]}))});
+ await openReturnsFixtureOrder(page);
+}
+
+const ordinaryCartons=combinedWorkbook({pickingName:'Outbound Carton',picking:[
+ ['Order ID','Carton Label ID','Product Barcode','SKU','Product Name','Picked Units','Destination Store'],
+ ['OUT-1','BOX-1','0001234567890','SKU-A','Field jacket',30,'Fictional store'],
+],inventory:[
+ ['Location','Carton ID','Barcode','SKU','Product Name','Brand','Quantity'],
+ ['LOC-1','BOX-1','0001234567890','SKU-A','Field jacket','Synthetic',30],
+]});
 
 async function checkSelection(current) {
  await expect(current.locator('.inspection-ordinal-marker')).toBeVisible();
@@ -14,10 +32,11 @@ async function checkSelection(current) {
 for (const width of [390,1440]) {
  test('Returns ledger has a flat header and spaced selection marker at '+width,async({beam:page},info)=>{
   await page.setViewportSize({width,height:900});
-  await returnsInspection(page,{singleOrder:true});
+  await loadOrdinaryReturns(page);
   for(let i=0;i<18;i++)await enterScan(page.locator('#barcode'),'0012345678901');
   const current=page.locator('#returnScanSequence [aria-current=true]');
   await expect(current).toHaveText('18');
+  await expect(page.getByRole('region',{name:'고정된 스캔',exact:true})).toHaveCount(0);
   const heading=page.locator('#scanActivitySection .scan-activity-head');
   for(const theme of ['light','dark']){
    if(theme==='dark')await page.locator('#theme').click();
@@ -31,7 +50,7 @@ for (const width of [390,1440]) {
 for(const mode of ['Inventory','Outbound']){
  test(mode+' keeps 18 desktop rows, newest in view, then adapts to five on mobile',async({beam:page},info)=>{
   await page.setViewportSize({width:1440,height:900});
-  await loadCartons(page,mode);
+  await loadCartons(page,mode,ordinaryCartons,mode==='Inventory'?'Inventory Cartons':'Outbound Carton');
   if(mode==='Inventory')await chooseInventoryScope(page,'LOC-1','BOX-1');
   else await chooseOutboundCarton(page,'OUT-1','BOX-1');
   const input=page.locator('#cartonScan'),rail=page.locator('#cartonScanSequence');
@@ -39,6 +58,7 @@ for(const mode of ['Inventory','Outbound']){
   for(let i=0;i<24;i++)await enterScan(input,'0001234567890');
   const rows=history.locator('[data-sequence-row]');
   await expect(rows).toHaveCount(18);
+  await expect(page.getByRole('region',{name:'고정된 스캔',exact:true})).toHaveCount(0);
   await expect(page.locator('#cartonHistoryPanel summary')).toHaveAccessibleName('최근 입력 18건');
   await expect(current).toHaveText('24');
   await expect.poll(()=>rows.last().evaluate(row=>{

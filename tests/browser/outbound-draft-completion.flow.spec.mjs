@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
-import { goBeamHome, clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
+import { combinedWorkbook } from './reference-fixture.mjs';
 
 async function draftExists(page) {
   return page.evaluate(async () => {
@@ -8,15 +9,17 @@ async function draftExists(page) {
   });
 }
 
+// Keep this cross-tab storage test scoped to one real FULL scan. Repeatedly
+// installing the full demo on both tabs and after reload competes for its
+// test timeout without adding any evidence to the Finish race.
+const caseWorkbook = combinedWorkbook({ pickingName: 'Outbound Carton', picking: [
+  ['Order ID', 'Carton Label ID', 'Product Barcode', 'SKU', 'Product Name', 'Picked Units', 'Destination Store', 'Verification Unit', 'Units per Case', 'Case Barcode'],
+  ['OUT-FULL', 'BOX-FULL', '0001234567890', 'SKU-A', 'Fictional article', '10', 'Fixture store', 'CASE', '10', 'CASE-TEN'],
+] });
+
 async function openCaseFixture(page) {
-  await page.getByRole('button', {name: 'Settings'}).click();
-  await page.locator('#helpLauncher').click();
-  const help = page.getByRole('dialog', {name: '도움말 · 예제'});
-  await help.getByRole('button', {name: 'Cry Later 예제 체험'}).click();
-  await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
-  await help.getByRole('button', {name: '닫기', exact: true}).click();
-  await goBeamHome(page);
-  await openCartons(page, 'Outbound');
+  await loadCartons(page, 'Outbound', caseWorkbook);
+  await chooseOutboundCarton(page, 'OUT-FULL', 'BOX-FULL');
 }
 
 test('a durable Finish never reopens the exact checkpoint left by interrupted cleanup', async ({ beam: page }) => {
@@ -42,9 +45,8 @@ test('a durable Finish never reopens the exact checkpoint left by interrupted cl
 
 test('only the newest tab may Finish an edited FULL draft of the same work', async ({ beam: first, context }) => {
   await openCaseFixture(first);
-  await chooseOutboundCarton(first, 'CL-OB-DEMO-TRY', 'TRY-02');
   await first.locator('#cartonScanCase').click();
-  await enterScan(first.locator('#cartonScan'), 'CLCASE00110');
+  await enterScan(first.locator('#cartonScan'), 'CASE-TEN');
   await expect.poll(() => draftExists(first)).toBe(true);
 
   const second = await context.newPage();
@@ -52,7 +54,6 @@ test('only the newest tab may Finish an edited FULL draft of the same work', asy
   await second.goto(first.url());
   await openCaseFixture(second);
   await expect(second.locator('#outboundDrafts')).toHaveCount(0);
-  await chooseOutboundCarton(second, 'CL-OB-DEMO-TRY', 'TRY-02');
   const history = second.locator('#cartonHistory');
   await history.getByRole('button', {name: /박스당 수량 수정/}).click();
   const units = history.getByRole('textbox', {name: '박스당 수량'});
@@ -67,16 +68,33 @@ test('only the newest tab may Finish an edited FULL draft of the same work', asy
   await clickReceiptAction(first,'#cartonFinish');
   await expect(first.locator('#cartonFeedback')).toContainText('다른 창에서 이 작업을 변경했어요');
   await expect(first.locator('#cartonScan')).toBeEnabled();
+  await expect(first.locator('#cartonLastDetail')).toContainText('FULL +10 EA');
   await expect(second.locator('#cartonCount')).toContainText('4 / 전체 예정 10');
   expect(await draftExists(second)).toBe(true);
   await clickReceiptAction(second,'#cartonFinish');
   await expect(second.locator('#cartonFeedback')).toContainText('실물 확인 완료');
   await expect.poll(() => draftExists(second)).toBe(false);
-  await second.reload();
-  await openCaseFixture(second);
-  await chooseOutboundCarton(second, 'CL-OB-DEMO-TRY', 'TRY-02');
   await expect(second.locator('#cartonCount')).toContainText('4 / 전체 예정 10');
   await expect(second.locator('#cartonScan')).toBeDisabled();
+  await second.reload();
+  // Verify the durable result without reconnecting a RAW that could supply
+  // quantities: both the original FULL observation and the edit must survive.
+  const saved = await second.evaluate(async () => {
+    const load = path => import(new URL(path, document.baseURI));
+    const { createInspectionHistory } = await load('platform/inspection-history.js');
+    const { defaultInspectionWorkspace } = await load('platform/inspection-completion-record.js');
+    const repo = createInspectionHistory(defaultInspectionWorkspace);
+    const entries = (await repo.list()).filter(entry => entry.group === 'OUT-FULL' && entry.box === 'BOX-FULL');
+    return Promise.all(entries.map(async entry => {
+      const record = await repo.read(entry);
+      const actions = await repo.readActions(entry, record.evidence, 0);
+      return {
+        quantities: record.snapshot.items.map(row => row.slice(3, 5)),
+        actions: actions.actions.map(({ kind, quantity }) => [kind, quantity]),
+      };
+    }));
+  });
+  expect(saved).toEqual([{ quantities: [[10, 4]], actions: [['scan', 10], ['adjust', 4]] }]);
 });
 
 test('a second writer waits between the Finish revision read and commit, even if cleanup is interrupted', async ({ beam: first, context }) => {

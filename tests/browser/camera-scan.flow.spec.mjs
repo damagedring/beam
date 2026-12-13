@@ -20,11 +20,15 @@ async function mockCamera(page, code, deny = false) {
     };
     let on = true;
     const mock = window.cameraMock = { calls: [], stops: 0, stopped: false, show(value) { on = value;paint(on); } };
-    const create = AudioContext.prototype.createOscillator;
+    const start = AudioBufferSourceNode.prototype.start;
     const motor = [];
     Object.defineProperty(navigator, 'vibrate', { configurable:true, value:ms=>motor.push(ms) });
-    mock.feedback = { tones:0, motor };
-    AudioContext.prototype.createOscillator = function(){ mock.feedback.tones++; return create.call(this); };
+    mock.feedback = { cues:[], motor };
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const result=start.apply(this,args), buffer=this.buffer;
+      mock.feedback.cues.push([buffer.sampleRate,buffer.length,buffer.numberOfChannels]);
+      return result;
+    };
     navigator.mediaDevices.getUserMedia = async constraints => {
       mock.calls.push(constraints);
       if (deny) throw new DOMException('Denied for test', 'NotAllowedError');
@@ -55,10 +59,10 @@ test('inline camera decodes a real Code 128 image on the current outbound carton
   const count=page.locator('#cartonCount');
   await expect(count).toContainText('정상 1 / 전체 예정 3');
   await expect(region.locator('.beam-camera-recorded')).toHaveText('스캔 기록됨');
-  await expect.poll(() => page.evaluate(() => window.cameraMock.feedback)).toEqual({tones:1,motor:[24]});
+  await expect.poll(() => page.evaluate(() => window.cameraMock.feedback)).toEqual({cues:[[48000,5568,2]],motor:[24]});
   await expect(region.locator('.beam-camera-recorded')).toBeEmpty();
   await page.waitForTimeout(500);
-  expect(await page.evaluate(() => window.cameraMock.feedback)).toEqual({tones:1,motor:[24]});
+  expect(await page.evaluate(() => window.cameraMock.feedback)).toEqual({cues:[[48000,5568,2]],motor:[24]});
   await expect(count).toContainText('정상 1 / 전체 예정 3');
   expect(await page.evaluate(() => window.cameraMock.calls[0])).toMatchObject({ audio:false,video:{facingMode:{ideal:'environment'}} });
   await page.evaluate(() => window.cameraMock.show(false));
@@ -66,6 +70,9 @@ test('inline camera decodes a real Code 128 image on the current outbound carton
   await page.waitForTimeout(2600);
   await page.evaluate(() => window.cameraMock.show(true));
   await expect(count).toContainText('정상 2 / 전체 예정 3');
+  await expect.poll(()=>page.evaluate(()=>window.cameraMock.feedback)).toEqual({
+    cues:[[48000,5568,2],[48000,5568,2]],motor:[24,24],
+  });
   await page.keyboard.press('Escape');
   await expect(region.locator('video')).toBeHidden();
   await expect.poll(() => page.evaluate(() => window.cameraMock.stopped)).toBe(true);
@@ -216,7 +223,7 @@ test('camera switch releases the rear stream and keeps the held-label gate', asy
   expect(await page.evaluate(() => window.cameraMock.stops)).toBe(1);
   await page.waitForTimeout(800);
   await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 3');
-  expect(await page.evaluate(() => window.cameraMock.feedback)).toEqual({tones:0,motor:[24]});
+  expect(await page.evaluate(() => window.cameraMock.feedback)).toEqual({cues:[],motor:[24]});
   await region.getByRole('button', {name:'후면 카메라로 전환'}).click();
   await expect(region.getByRole('button', {name:'전면 카메라로 전환'})).toBeVisible();
   expect(await page.evaluate(() => window.cameraMock.calls.map(call => call.video.facingMode.ideal))).toEqual(['environment','user','environment']);
@@ -298,8 +305,11 @@ test('physical Returns scans the waybill after store selection without starting 
   await mockCamera(page,'ITEM-1');
   await productCamera.click();
   await expect(page.locator('.inspection-results-progress #physicalTotal')).toHaveText('실물 1개');
-  await expect(console.locator('#physicalRecent tr')).toHaveCount(1);
-  await expect(console.locator('#physicalRecent tr')).toContainText('ITEM-1');
+  const pinned=console.getByRole('region',{name:'고정된 스캔',exact:true});
+  await expect(pinned.getByRole('button',{name:'스캔 1 · 미확인',exact:true})).toBeVisible();
+  await expect(pinned.locator('tbody tr')).toHaveCount(1);
+  await expect(pinned.locator('tbody tr')).toContainText('ITEM-1');
+  await expect(console.locator('#physicalRecent tr')).toHaveCount(0);
   await expect(console.locator('#physicalReview')).toContainText('A · × 1');
   await page.locator('#beamBack').click();
   await expect(console).toBeHidden();

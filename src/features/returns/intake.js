@@ -7,7 +7,7 @@ import { createIntakeHistory } from './intake-history.js';
 import { createIntakeStamps } from './intake-stamps.js';
 import { intakeWaybill, makeIntakeCatalog, makeIntakePlan, resolveIntakeScan, intakeRecordMatches } from './intake-model.js';
 
-export function attachReturnIntake({ store, document, isEnglish, scope, findWaybills, lookupRows, focus, refreshLookup, setIntakeNavigation = () => {}, allowed, isVisible, customerFor, historyCustomerFor = () => '', orderFacts, notifyComplete }) {
+export function attachReturnIntake({ store, document, isEnglish, scope, archives, findWaybills, lookupRows, focus, refreshLookup, setIntakeNavigation = () => {}, allowed, isVisible, customerFor, historyCustomerFor = () => '', orderFacts, notifyComplete }) {
   const $ = id => document.getElementById(id);
   const search = $('returnAsnLookup'), finder = $('beamFindFold'), panel = $('returnIntake'), form = $('returnIntakeForm'), field = $('returnIntakeScan');
   const title = $('returnIntakeTarget'), notice = $('returnIntakeNotice');
@@ -40,7 +40,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, findWayb
   }
   const stamps = createIntakeStamps({ store, scope, planFor, current, document });
 
-  const history = createIntakeHistory({ document, store, l, matchesContext, customerName(record) {
+  const history = createIntakeHistory({ document, store, l, matchesContext, archives, customerName(record) {
     if (!allowed(record.receipt)) return '';
     const matches = findWaybills(record.waybill);
     return matches.length === 1 && matches[0] === record.receipt ? historyCustomerFor(record.receipt) : '';

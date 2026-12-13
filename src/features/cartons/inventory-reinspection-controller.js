@@ -1,5 +1,5 @@
 import { createCartonReinspectionDrafts } from '../../platform/carton-reinspection.js';
-import { captureInspectionHistory, captureOutboundInspection } from '../../platform/inspection-history.js';
+import { captureInventoryInspection, captureOutboundInspection } from '../../platform/inspection-history.js';
 
 export function createInventoryReinspection({allowed,scopeEligible=()=>true,work,selection,matches,scope,record,confirm,warn,render,verify,readEffective,l}){
  const storage=createCartonReinspectionDrafts({isLocal:allowed});
@@ -113,9 +113,8 @@ export function createInventoryReinspection({allowed,scopeEligible=()=>true,work
    const rows=work.rows(s.mode,s.group,s.box);
    const result=await storage.publish(state.scope,{attempt:state.draft.attempt,revision:state.draft.revision,
     build:()=>{
-     const archive=s.mode==='outbound'?captureOutboundInspection({group:s.group,box:s.box,rows}).archive:
-      captureInspectionHistory({group:s.group,rows});
-     return {archive,outcome:rows.some(row=>row.conflict||row.expected!==row.actual)?'difference':'matched'};
+     const capture=s.mode==='outbound'?captureOutboundInspection:captureInventoryInspection;
+     return {...capture({group:s.group,box:s.box,rows}),outcome:rows.some(row=>row.conflict||row.expected!==row.actual)?'difference':'matched'};
     }});
    if(result.status!=='published'){warn(result.status==='stale'?changed():unsaved());return false;}
    edits.delete(key(s));

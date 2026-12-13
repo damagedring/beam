@@ -11,14 +11,25 @@ for(const width of [1440,390]){
   const scan=page.locator('#barcode'),panel=page.locator('#scanActivity');
   await enterScan(scan,'0012345678901');
   await enterScan(scan,'unverified-example');
-  await expect(panel.locator('.sheet-time time')).toHaveCount(2);
-  await panel.locator('[data-scan-ordinal="2"]').press('ArrowUp');
+  const pinned=page.getByRole('region',{name:'고정된 스캔',exact:true});
+  const pinnedRow=pinned.locator('[data-return-scan-event]');
+  const unknownOrdinal=pinned.getByRole('button',{name:'스캔 2 · 미확인'});
+  await expect(panel.locator('.sheet-time time')).toHaveCount(1);
+  await expect(pinnedRow.locator('.sheet-time time')).toHaveCount(1);
+  const unknownId=await pinnedRow.getAttribute('data-return-scan-event');
+  await expect(page.locator('[data-return-scan-event]').filter({hasText:'unverified-example'})).toHaveCount(1);
+  await expect(pinnedRow).toHaveAttribute('id',await unknownOrdinal.getAttribute('aria-controls'));
+  await panel.locator('[data-scan-ordinal="1"]').click();
   await expect(panel.locator('[data-scan-ordinal="1"]')).toBeFocused();
   await expect(page.locator('.last-scanned-ordinal')).toHaveText('#1');
   await page.locator('#activityMinimize').click();await expect(panel).toBeHidden();
   await page.locator('#activityMinimize').click();await expect(panel).toBeVisible();
   await enterScan(scan,'0012345678901');
-  await expect(panel.locator('[data-sequence-row]')).toHaveCount(3);
+  await expect(panel.locator('[data-sequence-row]')).toHaveCount(2);
+  await expect(pinnedRow).toHaveAttribute('data-return-scan-event',unknownId);
+  await expect(pinnedRow).toHaveCount(1);
+  await panel.locator('[data-scan-ordinal="3"]').press('ArrowUp');
+  await expect(panel.locator('[data-scan-ordinal="1"]')).toBeFocused();
  });
 }
 for(const workflow of ['Outbound','Inventory']){

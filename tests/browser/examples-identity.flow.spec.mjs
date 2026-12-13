@@ -176,7 +176,12 @@ test('blind Returns displays catalog identity for both Cry Later scan codes and 
   await enterScan(scan,'CLB1101');
   await expect(page.locator('#physicalLastProduct')).toHaveText('상품 정보 확인 필요');
   await expect(page.locator('#physicalLastBrand')).toBeHidden();
-  await expect(page.locator('#physicalRecent tr').last()).toContainText('CLB1101');
+  const pinned=page.getByRole('region',{name:'고정된 스캔',exact:true});
+  await expect(pinned.getByRole('button',{name:'스캔 4 · 미확인',exact:true})).toBeVisible();
+  await expect(pinned.locator('tbody tr')).toHaveCount(1);
+  await expect(pinned.locator('tbody tr')).toContainText('CLB1101');
+  await expect(page.locator('#physicalRecent tr')).toHaveCount(3);
+  await expect(page.locator('#physicalRecent')).not.toContainText('CLB1101');
 });
 
 test('a catalog brand stays legible inside the store-wide Returns warning', async ({beam:page},info)=>{
@@ -196,7 +201,13 @@ test('a catalog brand stays legible inside the store-wide Returns warning', asyn
   await enterScan(input,'0012345678999');
   const card=page.locator('#lastScanned'),warning=page.locator('#lastScannedStoreWarning');
   await expect(warning).toHaveText('선택 매장 전체 ASN에 미등록');
-  const row=page.locator('#rows tr[data-store-unregistered]'),recent=page.locator('#scanActivity tr[data-store-unregistered]');
+  const row=page.locator('#rows tr[data-store-unregistered]');
+  const pins=page.getByRole('region',{name:'고정된 스캔',exact:true});
+  const recent=pins.locator('tr[data-store-unregistered]');
+  await expect(pins.getByRole('button',{name:'스캔 1 · 미확인',exact:true})).toBeVisible();
+  await expect(recent).toHaveCount(1);
+  await expect(recent).toContainText('Sample Studio');
+  await expect(page.locator('#scanActivity tr[data-store-unregistered]')).toHaveCount(0);
   const rack=page.locator('#overviewPutaway');
   await expect(rack).toBeHidden();
   await page.locator('#availabilityToggle').click();

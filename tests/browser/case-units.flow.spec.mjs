@@ -18,6 +18,8 @@ test('UX-56/57 Outbound shows FULL units and corrects one scan in Recent Input',
   const history = page.locator('#cartonHistory');
   const amounts = history.locator('.sheet-qty b');
   const count = page.locator('#cartonCount');
+  const pinned = page.getByRole('region', {name: '고정된 스캔',exact:true});
+  const pinnedAmounts=pinned.locator('.sheet-qty b');
   const last = page.locator('#cartonLastDetail');
   const mode = page.locator('#cartonScanModes');
   const each = mode.getByRole('button', {name: '1EA',exact:true});
@@ -69,9 +71,16 @@ test('UX-56/57 Outbound shows FULL units and corrects one scan in Recent Input',
   await expect(page.locator('#cartonRows tr').first().locator('.sheet-qty')).toHaveText(['10', '4', '-6']);
 
   await enterScan(scan, 'CLCASE00110');
-  await expect(amounts).toHaveText(['4', '10']);
+  // The excess is the same second event, now visible only in the fixed band.
+  await expect(amounts).toHaveText(['4']);
+  await expect(pinnedAmounts).toHaveText(['10']);
+  const excess=pinned.getByRole('button',{name:'스캔 2 · 초과'});
+  const excessId=await excess.getAttribute('aria-controls');
+  await expect(pinned.locator('[data-sequence-row]').first()).toHaveAttribute('id',excessId);
+  await expect(page.locator('#cartonInspectionCount')).toHaveText('10 + 초과 4 / 10 EA');
   await expect(last).toContainText('FULL +10 EA');
   await page.locator('#cartonUndo').click();
+  await expect(pinned).toBeHidden();
   await expect(amounts).toHaveText(['4']);
   await expect(count).toContainText('정상 4 / 전체 예정 10');
 });

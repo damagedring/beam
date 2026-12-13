@@ -1,7 +1,27 @@
 import { expect } from '@playwright/test';
 import { enterScan, openScopeReceipt, returnsInspection, test } from './beam-fixture.mjs';
 
+// The Playwright clock replaces Event.timeStamp. Keep actual input stamps here.
+test.use({fixedInspectionClock:false});
+
 const barcode = '0012345678901';
+
+async function sendScannerKeys(session,code){
+ const send=(type,key)=>session.send('Input.dispatchKeyEvent',{
+  type,key,code:key==='Enter'?'Enter':`Digit${key}`,
+  text:type==='keyDown'&&key!=='Enter'?key:undefined,
+  windowsVirtualKeyCode:key==='Enter'?13:key.charCodeAt(0),
+ });
+ await Promise.all([...code].flatMap(key=>[send('keyDown',key),send('keyUp',key)]));
+}
+
+async function watchCopies(page){
+ await page.evaluate(()=>{
+  window.copyCount=0;
+  Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{window.copyCount++;}}});
+ });
+ return ()=>page.evaluate(()=>window.copyCount);
+}
 
 for (const mobile of [false, true]) {
  test.describe(mobile ? 'phone' : 'desktop', () => {
@@ -35,7 +55,7 @@ for (const mobile of [false, true]) {
 }
 
 test('denied clipboard gives feedback and retains the scan',async ({beam:page})=>{
- await page.addInitScript(()=>{
+ await page.evaluate(()=>{
   Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(new DOMException('Denied','NotAllowedError'))}});
  });
  await returnsInspection(page,{singleOrder:true});
@@ -47,17 +67,58 @@ test('denied clipboard gives feedback and retains the scan',async ({beam:page})=
  await expect(page.locator('#scanActivity [data-sequence-row]')).toHaveCount(1);
 });
 
-test('scanner suffix on a focused badge records a scan, not a copy',async ({beam:page})=>{
- await page.addInitScript(()=>{
-  Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>{ window.copyCount=(window.copyCount||0)+1; }}});
- });
+test('trusted rapid scanner suffix on a focused badge records exactly one scan, not a copy',async ({beam:page})=>{
+ const copies=await watchCopies(page);
  await returnsInspection(page,{singleOrder:true});
  await enterScan(page.locator('#barcode'),barcode);
- await page.locator('#lastScannedSku').focus();
- await page.keyboard.type(barcode);
- await page.keyboard.press('Enter');
+ const badge=page.locator('#lastScannedSku');await badge.focus();
+ const session=await page.context().newCDPSession(page);
+ try {await sendScannerKeys(session,[...barcode,'Enter']);}
+ finally {await session.detach();}
  await expect(page.locator('#scanActivity [data-sequence-row]')).toHaveCount(2);
- expect(await page.evaluate(()=>window.copyCount||0)).toBe(0);
+ await expect(page.locator('#lastScannedProgress')).toHaveText('2 / 3 EA');
+ await expect(page.locator('#lastScannedBarcode')).toHaveText(barcode);
+ await expect(badge).not.toHaveAttribute('data-copy-feedback',/.+/);
+ expect(await copies()).toBe(0);
+});
+
+test('interrupted scanner input on a focused badge neither copies nor scans a suffix; deliberate shortcuts still work',async ({beam:page})=>{
+ const copies=await watchCopies(page);
+ await returnsInspection(page,{singleOrder:true});
+ await enterScan(page.locator('#barcode'),barcode);
+ const badge=page.locator('#lastScannedSku');await badge.focus();
+ const session=await page.context().newCDPSession(page);
+ try {
+  await sendScannerKeys(session,barcode.slice(0,6));
+  // Deliberate pause across the actual browser input stream, not a fake event.
+  await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,80)));
+  await sendScannerKeys(session,[...barcode.slice(6),'Enter']);
+ } finally {await session.detach();}
+ await expect(page.locator('#feedback')).toHaveText('스캔 입력란에서 다시 찍어 주세요.');
+ await expect(page.locator('#lastScannedProgress')).toHaveText('1 / 3 EA');
+ await expect(page.locator('#scanActivity [data-sequence-row]')).toHaveCount(1);
+ await expect(badge).not.toHaveAttribute('data-copy-feedback',/.+/);
+ expect(await copies()).toBe(0);
+ await badge.press('Enter');await expect.poll(copies).toBe(1);
+ await badge.press('Space');await expect.poll(copies).toBe(2);
+ await expect(page.locator('#scanActivity [data-sequence-row]')).toHaveCount(1);
+});
+
+test('an already-started badge burst cannot copy when scan admission closes before its Enter',async ({beam:page})=>{
+ const copies=await watchCopies(page);
+ await returnsInspection(page,{singleOrder:true});
+ const input=page.locator('#barcode');await enterScan(input,barcode);
+ const badge=page.locator('#lastScannedSku');await badge.focus();
+ const session=await page.context().newCDPSession(page);
+ try {
+  await sendScannerKeys(session,barcode);
+  await input.evaluate(field=>{field.disabled=true;});
+  await sendScannerKeys(session,['Enter']);
+ } finally {await session.detach();}
+ await expect(page.locator('#feedback')).toHaveText('스캔 입력란에서 다시 찍어 주세요.');
+ await expect(page.locator('#lastScannedProgress')).toHaveText('1 / 3 EA');
+ expect(await copies()).toBe(0);
+ await badge.press('Enter');await expect.poll(copies).toBe(1);
 });
 
 test('scan dock focus uses a surface cue while preserving forced-color focus',async ({beam:page})=>{

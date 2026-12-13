@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {asnProgress, candidateReceipts, entryOutcome, excessEntrySet, inspectEntry, inspectionEntryKey, inspectionOverages, reconcile, readScanIndex} from '../src/domain/reconcile.js';
 import {createReturnsScanCommands} from '../src/features/returns/scan-commands.js';
-import {createScannerBurst} from '../src/domain/scanner-input.js';
+import {createBadgeScanIntent,createScannerBurst} from '../src/domain/scanner-input.js';
 
 import {groupOverageMarkers} from '../src/components/inspection-progress/view.js';
 
@@ -72,6 +72,29 @@ test('fallback only captures complete, fast scanner-like bursts',()=>{
  assert.equal(run('1234',5000,5),'');
  input.consume('1',6000);input.clear();
  assert.equal(input.consume('Enter',6002),'');
+});
+
+test('a rejected or split badge scan is a distinct one-shot intent, not a copy or an accepted suffix',()=>{
+ const badge={},other={},scanner=createScannerBurst(),intents=createBadgeScanIntent();
+ const chars=(text,target,times)=>[...text].forEach((key,i)=>{
+  scanner.consume(key,times[i]);assert.equal(intents.consume(target,key,times[i]),null);
+ });
+ chars('0012345678901',badge,[0,9,18,27,36,45,120,129,138,147,156,165,174]);
+ assert.equal(scanner.consume('Enter',180),'5678901');
+ assert.deepEqual(intents.consume(badge,'Enter',180),{value:'0012345678901',overflow:false});
+ assert.equal(intents.consume(badge,'Enter',181),null);
+ chars('001234',badge,[500,510,520,530,540,550]);
+ assert.equal(intents.consume(other,'Enter',560),null);
+ chars('001234',badge,[700,710,720,730,740,750]);
+ assert.equal(intents.consume(badge,' ',755),null);
+ assert.equal(intents.consume(badge,'Enter',756),null);
+ chars('001234',badge,[900,910,920,930,940,950]);
+ assert.equal(intents.consume(badge,'Enter',1201),null);
+ scanner.clear();
+ const oversized='a'.repeat(128)+'123456';
+ chars(oversized,badge,[...oversized].map((_,index)=>2000+index*4));
+ assert.equal(scanner.consume('Enter',2540),'123456');
+ assert.deepEqual(intents.consume(badge,'Enter',2540),{value:'a'.repeat(128),overflow:true});
 });
 
 test('large reference data and long scans read only the appended entries when aggregating',()=>{

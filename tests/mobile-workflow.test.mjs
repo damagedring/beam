@@ -1,21 +1,36 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bindScopeInfo } from '../src/components/inspection-console/scope-info.js';
+import { bindResultsDisclosure } from '../src/components/inspection-console/scope-info.js';
 
-test('the shared scope info binding previews on a mouse but opens touch or keyboard only on activation',()=>{
- const listeners=new Map(),calls=[];
- const child={},button={disabled:false,contains:node=>node===child};
- const host={addEventListener:(type,fn)=>listeners.set(type,fn)};
- const target={closest:()=>button};
- bindScopeInfo(host,{selector:'button',
-  open:value=>calls.push(['preview',value]),leave:value=>calls.push(['leave',value]),activate:value=>calls.push(['activate',value]),
+test('scope results preview on mouse only; activation pins and close restores focus',()=>{
+ const browser={
+  addEventListener(){},innerHeight:720,innerWidth:390,ResizeObserver:class{observe(){}},
+ };
+ const document={defaultView:browser,activeElement:null,addEventListener(){},querySelector(){return null;}};
+ const node=()=>({
+  ownerDocument:document,handlers:new Map(),attributes:new Map(),
+  addEventListener(type,fn){this.handlers.set(type,fn);},
+  emit(type,event={}){this.handlers.get(type)(event);},
+  setAttribute(key,value){this.attributes.set(key,value);},
+  getClientRects(){return [1];},focus(){document.activeElement=this;},
  });
- const event=(type,options)=>listeners.get(type)({target,...options});
- event('pointerover',{pointerType:'touch'});
- event('pointerover',{pointerType:'mouse',relatedTarget:child});
- event('pointerover',{pointerType:'mouse',relatedTarget:null});
- event('pointerout',{pointerType:'mouse',relatedTarget:null});
- event('click',{detail:1});event('click',{detail:0});
- button.disabled=true;event('click',{detail:1});
- assert.deepEqual(calls,[['preview',button],['leave',button],['activate',button],['activate',button]]);
+ const button=node(),closeButton=node(),pane={
+  ...node(),hidden:true,dataset:{},style:{setProperty(){}},contains(candidate){return candidate===closeButton;},
+ };
+ bindResultsDisclosure({button,pane,closeButton});
+ button.emit('pointerenter',{pointerType:'touch'});
+ assert.equal(pane.hidden,true);
+ button.emit('pointerenter',{pointerType:'mouse'});
+ assert.equal(pane.hidden,false);
+ assert.equal(pane.inert,true);
+ assert.equal(pane.dataset.preview,'true');
+ assert.equal(document.activeElement,null);
+ button.emit('click',{detail:0});
+ assert.equal(pane.inert,false);
+ assert.equal(pane.dataset.preview,'false');
+ assert.equal(document.activeElement,closeButton);
+ closeButton.emit('click');
+ assert.equal(pane.hidden,true);
+ assert.equal(document.activeElement,button);
+ assert.equal(button.attributes.get('aria-expanded'),'false');
 });

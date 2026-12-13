@@ -7,12 +7,30 @@ test('Returns feedback does not prevent inspecting an off-plan item',async({beam
  await page.setViewportSize({width:390,height:844});
  await returnsInspection(page,{singleOrder:true});
  const field=page.locator('#barcode');
- const normal=await field.evaluate(node=>getComputedStyle(node).backgroundColor);
+ const normal=await field.evaluate((node,attribute)=>{
+  const nativeAnimate=node.animate;
+  window.beamScanFormatAnimations=[];
+  node.animate=function(...args){
+   const animation=nativeAnimate.apply(this,args);
+   const frames=animation.effect.getKeyframes().map(frame=>frame.transform);
+   if(frames.some(transform=>transform?.includes('translateX'))){
+    // The effect lasts 280 ms. Sample the real animation and styles at its
+    // start, rather than polling after several cross-process assertions.
+    const style=getComputedStyle(this);
+    window.beamScanFormatAnimations.push({warning:this.hasAttribute(attribute),
+     fill:style.backgroundColor,outline:style.outlineColor,frames,duration:animation.effect.getTiming().duration});
+   }
+   return animation;
+  };
+  return getComputedStyle(node).backgroundColor;
+ },warning);
  await enterScan(field,'###');
- await expect(field).toHaveAttribute(warning,'');
- await expect(field).toHaveCSS('background-color','rgb(185, 18, 32)');
- await expect(field).not.toHaveCSS('outline-color','rgb(230, 25, 35)');
- expect(await field.evaluate(node=>node.getAnimations().some(anim=>anim.effect.getKeyframes().some(frame=>frame.transform?.includes('translateX'))))).toBe(true);
+ const effects=await page.evaluate(()=>window.beamScanFormatAnimations);
+ expect(effects).toHaveLength(1);
+ expect(effects[0]).toMatchObject({warning:true,fill:'rgb(185, 18, 32)',duration:280,
+  frames:['translateX(0px)','translateX(-5px)','translateX(5px)','translateX(-3px)','translateX(3px)','translateX(-1px)','translateX(0px)']});
+ expect(effects[0].outline).not.toBe('rgb(230, 25, 35)');
+ await expect(page.locator('#feedback')).toContainText('###');
  await expect(field).not.toHaveAttribute(warning,'');
  await expect(field).toHaveCSS('background-color',normal);
  await enterScan(field,'OUTSIDE-42');

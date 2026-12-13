@@ -28,7 +28,7 @@ export function appendInventoryScanRows(rows, scan) {
   const result = { added: 0, unexpected: 0, excess: 0, declined: 0, lines: [], stoppedAt: null };
   for (const { code, line } of rows) {
     let status;
-    try { status = scan(code); }
+    try { status = scan(code,line); }
     catch { result.stoppedAt = line; break; }
     if (!status) { result.stoppedAt = line; break; }
     if (['conflict', 'wrong-unit', 'case-size'].includes(status)) {

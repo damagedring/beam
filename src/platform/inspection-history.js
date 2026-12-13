@@ -1,3 +1,5 @@
+import { loadPortableInventory } from '../inspection-archive/inventory.js';
+import { loadPortableOutbound } from '../inspection-archive/outbound.js';
 import { correctionHeadKind, correctionScope, originalSummaryKey, validCorrectionHead, isCorrectionSlot } from './carton-completion-lineage.js';
 import { createIndexedRecoveryStore } from './indexed-recovery.js';
 import { completionDatabase } from './completion-deliveries.js';
@@ -58,8 +60,15 @@ function validRule(rule) {
     rule.slice(1).every(value => value === null || validCaseQuantity(value));
 }
 
+export function captureInventoryInspection({group,box,rows}) {
+  if([group?.id,group?.external,box].some(value=>typeof value==='string'&&value.length>200)||
+    rows?.some(row=>row.sku?.length>200||row.barcode?.length>200||row.name?.length>1000))return {snapshotStatus:'clipped'};
+  const snapshot=captureInspectionHistory({group,rows});
+  return snapshot?{archive:{...snapshot,version:3}}:{snapshotStatus:'omitted'};
+}
+
 export function readInspectionSnapshot(value){
-  if(![1,2].includes(value?.version)||typeof value.external!=='string'||value.external.length>200||
+  if(![1,2,3].includes(value?.version)||typeof value.external!=='string'||value.external.length>200||
     !Array.isArray(value.items)||!value.items.length||value.items.length>maxRows)return null;
   let budget=1_500_000;
   for(const row of value.items){
@@ -142,6 +151,56 @@ export function createInspectionHistory(workspaceId,{
       };
     }).catch(()=>({status:'unavailable'}));
   }
+  async function readOriginalLineage(scope,initial,signal) {
+    // Follow immutable predecessor keys without resolving a current reference
+    // or using the action-attempt owner as a logical work ID.
+    const keyFor = body => typeof body?.key==='string'&&body.key.startsWith('["inspection-record",') ?
+      scopeOf(body.key.replace('"inspection-record"','"inspection-summary"'),workspaceId) : null;
+    const sameOwner = owner => owner&&owner.every((item,i)=>i===4||item===scope[i]);
+    let body=initial;
+    const seen=new Set([initial.key]),parent=initial.predecessor?.revision??null;
+    for(let depth=0;depth<64;depth++){
+      signal?.throwIfAborted();
+      const owner=keyFor(body);
+      if(!sameOwner(owner)||!current(body))return null;
+      if(!isCorrectionSlot(owner[4])){
+        if(body.predecessor!==undefined)return null;
+        return {root:owner.slice(1),parent,originalCompletedAt:body.completedAt};
+      }
+      const predecessor=body.predecessor;
+      if(!predecessor||seen.has(predecessor.key)||!sameOwner(keyFor(predecessor))||typeof predecessor.revision!=='string')return null;
+      seen.add(predecessor.key);
+      body=await store.read(predecessor.key);
+      if(!body||body.key!==predecessor.key||body.revision!==predecessor.revision||
+          decodeInspectionCompletion(body,scope[2]).status!=='ready')return null;
+    }
+    return null;
+  }
+
+  async function portableSelection(entry,{signal}={}){
+    const scope=scopeOf(entry?.key,workspaceId);
+    if(!scope||scope[2]==='outbound'&&!scope[6])return {status:'unsupported'};
+    signal?.throwIfAborted();
+    const isCurrent=()=>store.transact('readonly',(records,finish)=>{
+      const request=records.get(entry.key);
+      request.onsuccess=()=>finish(isCompletionSummary(request.result)&&request.result.key===entry.key&&
+        request.result.revision===entry.revision&&current(request.result));
+    }).catch(()=>false);
+    if(!await isCurrent())return {status:'changed'};
+    const {status,record}=await readResult(entry);
+    if(status!=='ready')return {status};
+    if(record.snapshotStatus!=='ready')return {status:'unsupported'};
+    const raw=await store.read(bodyKey(scope));
+    if(!raw||raw.revision!==entry.revision||raw.key!==bodyKey(scope))return {status:'changed'};
+    const lineage=await readOriginalLineage(scope,raw,signal);
+    if(!lineage)return {status:'missing-lineage'};
+    const source={...record,lineage,revision:entry.revision};
+    return scope[2]==='inventory'?loadPortableInventory({source,isCurrent},{signal}):
+      loadPortableOutbound({source,readActions:(evidence,page)=>readActions(entry,evidence,page),isCurrent},{signal});
+  }
+  function portableOutboundSelection(entry,options){
+    return entry?.kind==='outbound'?portableSelection(entry,options):Promise.resolve({status:'unsupported'});
+  }
   return {
     list({effectiveOnly=false}={}){
       const prefix=JSON.stringify(['inspection-summary',workspaceId]).slice(0,-1)+',';
@@ -176,6 +235,6 @@ export function createInspectionHistory(workspaceId,{
       });
     },
     async read(entry){ return (await readResult(entry)).record ?? null; },
-    readResult, readActions,
+    readResult, readActions, portableOutboundSelection, portableSelection,
   };
 }

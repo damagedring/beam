@@ -1,7 +1,7 @@
 import { intakeLocalDay, intakeWaybill } from './intake-model.js';
 import { createIntakeCalendar } from './intake-calendar.js';
 
-export function createIntakeHistory({ document, store, l, customerName, matchesContext }) {
+export function createIntakeHistory({ document, store, l, customerName, matchesContext, archives }) {
   const $ = id => document.getElementById(id);
   const panel = $('returnIntakeHistory'), filter = $('returnIntakeFilter'), log = $('returnIntakeLog');
   const count = $('returnIntakeCount'), tip = $('returnIntakeReference');
@@ -103,6 +103,12 @@ export function createIntakeHistory({ document, store, l, customerName, matchesC
       more.onclick = load;
       list.reversed = true;
       detail.append(planNote, list, eventNote, more);
+      if(record.recorded===record.expected&&archives?.enabled()){
+        const exportButton=node('button',l('이 검수만 내보내기','Export this inspection'),'work-folder-tertiary');
+        exportButton.type='button';exportButton.onclick=()=>archives.exportSelected(exportButton,
+          options=>store.portableSelection(owner.profile,record,options),()=>relevant()&&detail.open);
+        detail.append(exportButton);
+      }
       await load();
     });
     return detail;

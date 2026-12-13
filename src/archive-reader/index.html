@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; worker-src 'self'; connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="beam-offline-build" content="__ARCHIVE_BUILD__">
+<title>Beam __BEAM_LABEL__ · 검수 보관 파일</title>
+<link rel="icon" href="../assets/beam-app.svg">
+<link rel="stylesheet" href="../app.css">
+<link rel="stylesheet" href="./reader.css">
+<script type="module" src="./start.js?v=__MODULE_REVISION__"></script>
+</head>
+<body class="portable-reader">
+<main class="portable-reader-main">
+ <p class="portable-reader-brand"><img src="../assets/beam-app.svg" width="34" height="34" alt=""> Beam __BEAM_LABEL__</p>
+ <h1>검수 보관 파일</h1>
+ <p>기준데이터 없이 완료 당시 기록을 읽어요. 현재 검수와 작업 기록을 바꾸지 않아요.</p>
+ <div class="portable-reader-actions">
+  <button type="button" id="portableReaderOpen" class="work-folder-primary">.beam 검수 기록 열기</button>
+  <button type="button" id="portableReaderSettings" class="work-folder-tertiary">열람 · 복구 키 설정</button>
+ </div>
+ <section class="portable-reader-offline" aria-labelledby="portableReaderOfflineTitle">
+  <h2 id="portableReaderOfflineTitle">오프라인으로 열기</h2>
+  <p>연결이 있을 때 이 기기에 읽기 화면을 준비하세요. 작업 파일이나 키는 저장하지 않아요.</p>
+  <button type="button" id="portableReaderPrepare" class="work-folder-tertiary">이 기기에 오프라인 읽기 준비</button>
+  <p id="portableReaderStatus" role="status"></p>
+ </section>
+</main>
+</body>
+</html>

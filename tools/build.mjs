@@ -7,6 +7,8 @@ import { checkStyleReferences } from './style-metrics.mjs';
 import { copyBeamLicense } from './copy-license.mjs';
 import { applyBeamContentPolicy } from './browser-policy.mjs';
 import { installIconAssets } from './install-assets.mjs';
+import { archiveReaderModules,buildArchiveReader } from './archive-reader-assets.mjs';
+import { archiveBuildAssets,archiveLibrary,archiveLicense } from './archive-assets.mjs';
 import { assembleMarkup, consoleStyles, readStyleGroup, workspaceStyles } from './source-assets.mjs';
 
 const root = resolve(fileURLToPath(new URL('../', import.meta.url)));
@@ -21,6 +23,7 @@ const releaseLabel = beamReleaseLabel ?? version.split('.').slice(0, 2).join('.'
 const source = join(root, 'src');
 const destination = join(root, 'dist');
 const exampleModule = 'features/examples/cry-later-assets.js';
+const scanCueModule = 'platform/scan-cues.js';
 const organizationModule = 'app/organization.js';
 const organizationDriveModule = 'app/organization-drive.js';
 const organizationDriveEnabled = process.env.BEAM_ORGANIZATION_DRIVE === '1';
@@ -38,11 +41,14 @@ const files = Object.freeze([
   'index.html', 'manifest.webmanifest', 'app.js', exampleModule, 'app/navigation.js','app/command-bar.js', 'app/inspection-context.js', 'components/inspection-console/ledger-deck.js',  'components/inspection-console/sequence.js', 'components/inspection-console/scope-info.js','components/inspection-console/discrepancy-disclosure.js','components/inspection-console/share-menu.js','components/inspection-console/exception-shelf.js','components/inspection-console/completion-feedback.js', 'features/cartons/scope-info.js', 'features/cartons/discrepancy-preview.js', 'app/chrome.js', 'app/work-list.js', 'app/printing.js', 'app/browser-recovery.js', 'app/reference-import.js', 'app/reference-panel.js', 'app/drive-export.js', driveSessionModule, 'app/drive-completion-log.js', 'app/completion-delivery.js', 'app/cloud-sync-status.js', 'app/onedrive-export.js', organizationModule, organizationDriveModule, 'app/organization-history-view.js', 'platform/organization-history.js', 'features/returns/original-order-ui.js', 'import/workbook.js', 'import/original-order-inference.js', 'import/cell-values.js', 'import/delimited.js', 'import/return-reference-rows.js', 'import/mapping/profiles.js', 'domain/code128.js', 'domain/product-identity.js', 'domain/product-labels.js', 'components/product-labels/view.js', 'features/cartons/workspace.js', 'features/cartons/next-carton.js', 'features/cartons/inventory-scan-paste.js','features/cartons/inspection-view.js', 'features/cartons/inventory-checkpoints.js', 'features/cartons/inventory-reinspection-controller.js', 'features/cartons/model.js', 'features/cartons/drafts.js', 'features/cartons/draft-record.js', 'features/cartons/draft-evidence.js', 'features/cartons/action-ledger.js', 'features/cartons/completion-controller.js','features/cartons/completed-detail-cache.js', 'features/cartons/outbound-receipts.js', 'domain/carton-verification.js', 'domain/expected-inventory-status.js', 'domain/original-order-lookup.js', 'domain/original-order-return-candidates.js', 'features/cartons/outbound-cartons.js', 'features/cartons/reference.js', 'features/cartons/reference-import.js', 'ui/notice-strip.js','components/folder-reel/view.js','components/folder-reel/touch.js',
   'features/returns/picking-location.js', 'features/returns/last-scan.js', 'features/returns/tracking.js', 'features/returns/activity-view.js', 'features/returns/activity-panel.js', 'features/returns/discrepancy-view.js', 'features/returns/activity-projection.js', 'features/returns/allocation.js', 'features/returns/box-collection.js', 'features/returns/box-collection-record.js', 'features/returns/inspection-view.js', 'features/returns/selection.js', 'features/returns/navigation-controller.js',
   'components/print/return-work-report.js',
-  'components/product-identity/view.js', 'components/product-identity/copy.js', 'components/print/barcode.js', 'components/print/inspection-report.js','components/print/print-identity.js', 'features/returns/work-delta.js', 'features/returns/work-size.js', 'features/returns/work-session-codec.js', 'features/returns/reference-suggestions.js', 'features/returns/work-session.js', 'features/returns/work-split.js', 'features/returns/split-completion.js', 'features/returns/reinspection-lineage.js', 'features/returns/reinspection-storage.js', 'features/returns/reinspection-controller.js', 'features/returns/work-folder-split.js', 'features/returns/work-details.js', 'features/returns/completion.js', 'features/returns/intake-record.js', 'features/returns/intake-evidence.js',
+  'components/product-identity/view.js', 'components/product-identity/copy.js', 'components/print/barcode.js', 'components/print/inspection-report.js','components/print/print-identity.js', 'features/returns/work-delta.js', 'features/returns/work-size.js', 'features/returns/work-session-codec.js', 'features/returns/reference-suggestions.js', 'features/returns/work-session.js', 'features/returns/work-split.js', 'features/returns/split-completion.js', 'features/returns/reinspection-lineage.js', 'features/returns/reinspection-storage.js', 'features/returns/reinspection-controller.js', 'features/returns/work-folder-split.js', 'features/returns/work-details.js', 'features/returns/completion.js', 'features/returns/intake-record.js', 'features/returns/intake-evidence.js', 'features/returns/intake-portable.js',
   'import/workbook-archive.js', 'import/workbook-source.js', 'import/workbook-xml.js', 'import/mapping/ui.js', 'import/mapping/dialog.js', 'import/mapping/profile-preferences.js', 'import/mapping/profile-shelf.js', 'app/home.js', 'app/example-workbook.js', 'features/returns/view-navigation.js', 'features/returns/search.js',
   'features/returns/peeks.js', 'features/returns/intake.js', 'features/returns/intake-model.js', 'features/returns/intake-view.js', 'features/returns/intake-history.js', 'features/returns/intake-calendar.js', 'features/returns/intake-stamps.js', 'features/returns/physical-count.js','features/returns/physical-count-export.js', 'features/returns/physical-count-model.js', 'features/returns/physical-count-store.js','features/returns/physical-attempts.js', 'features/returns/physical-scan-queue.js', 'features/returns/physical-scan-projection.js', 'features/returns/physical-publication.js', 'features/returns/physical-review-view.js', 'assets/work-folders/folder.svg', 'assets/work-folders/receipt.svg', 'features/returns/work-folder-controller.js', 'features/returns/work-folder-live.js', 'features/returns/work-folder-reference.js', 'features/returns/work-folder-scan-export.js', 'features/returns/work-folder-move.js', 'features/returns/work-folder-view.js', 'features/returns/work-folder-sources.js', 'features/returns/work-management-source.js', 'features/returns/work-management.js', 'features/returns/scoped-history-directory.js','features/returns/inner-carton-mix.js', 'export/physical-returns-xlsx.js', 'features/returns/intake-store.js', 'components/inspection-progress/view.js', 'features/returns/recovery.js', 'features/returns/scan-commands.js', 'platform/indexed-recovery.js', 'platform/inspection-completion-record.js', 'platform/inspection-completions.js', 'platform/carton-completion-lineage.js', 'platform/carton-reinspection.js', 'platform/inventory-checkpoint-record.js', 'platform/completion-deliveries.js', 'platform/inspection-input.js', 'platform/print.js', 'platform/scan-audio.js', 'platform/reference-fingerprint.js', 'domain/search-keys.js', 'domain/reconcile.js', 'domain/return-report.js', 'domain/scan-history.js', 'domain/scanner-input.js', 'ui/translations.js', 'ui/localization.js', 'vendor/xml-parser.js', 'platform/camera-scan.js','platform/scan-dock.js', 'platform/inspection-reading-anchor.js', 'platform/camera-decoder.js', 'platform/camera-session.js',
   'domain/reference-search.js', 'domain/return-order-search.js', 'domain/return-receipt-status.js', 'domain/outbound-order-search.js',
-  'import/mapping/column-recognition.js', 'ui/action-confirmation.js', 'app/local-inspection-export.js', 'export/local-inspection-json.js', 'features/cartons/history-view.js', 'features/returns/discrepancy-review.js', 'features/returns/completion-view.js', 'platform/inspection-history.js', 'platform/inspection-action-history.js',
+  'import/mapping/column-recognition.js', 'ui/action-confirmation.js', 'app/local-inspection-export.js', 'export/local-inspection-json.js', 'features/cartons/history-view.js', 'features/returns/discrepancy-review.js','features/returns/discrepancy-steps.js', 'features/returns/completion-view.js', 'platform/inspection-history.js', 'platform/inspection-action-history.js',
+  scanCueModule, archiveLibrary, archiveLicense, ...archiveReaderModules,
+  'inspection-archive/age-suite.js', 'inspection-archive/audience.js', 'inspection-archive/canonical-json.js',
+  'platform/inventory-observation.js', 'inspection-archive/inventory.js','inspection-archive/blind-returns.js','inspection-archive/returns.js','inspection-archive/outbound.js', 'inspection-archive/local-exchange.js','app/portable-inspections.js','components/inspection-console/portable-view.js', 'inspection-archive/deflate.js', 'inspection-archive/frame.js', 'inspection-archive/passkey-vault.js', 'inspection-archive/protected-file.js',
   'assets/pretendard-variable.woff2', 'assets/OFL-Pretendard.txt',
   'assets/geist-variable.woff2', 'assets/OFL-Geist.txt',
   'assets/source-code-pro.woff2', 'assets/OFL-SourceCodePro.txt',
@@ -71,8 +77,15 @@ const exampleBytes = Buffer.from(
   'export const workbookBase64 = ' + JSON.stringify(exampleWorkbook.toString('base64')) + ';\n' +
   'export const profileText = ' + JSON.stringify(exampleProfile.toString('utf8')) + ';\n',
 );
+// Embed first-party PCM as a local module; playing it never needs a media fetch.
+const scanCueBytes = Buffer.from('export default ' + JSON.stringify(Object.fromEntries(
+  await Promise.all(['accepted', 'excess'].map(async cue => [
+    cue, (await readSource(`assets/scan/${cue}.pcm`)).toString('base64'),
+  ])),
+)) + ';\n');
+const archiveAssets=await archiveBuildAssets(root);
 const jsSources=new Map(await Promise.all(files.filter(name=>name.endsWith('.js')).map(async name=>[
-  name, name===exampleModule ? exampleBytes : name===organizationModule&&!organizationEnabled ?
+  name, name===archiveLibrary ? archiveAssets.module : name===scanCueModule ? scanCueBytes : name===exampleModule ? exampleBytes : name===organizationModule&&!organizationEnabled ?
     Buffer.from('export const attachOrganization = () => ({ inOrganization: () => false, authority: () => null, flush() {}, pausedNotice: () => () => {} });\n') : name===organizationDriveModule&&!organizationDriveEnabled ?
     Buffer.from('export const organizationDriveAvailable = false; export const attachOrganizationDrive = () => null;\n') : name===driveSessionModule&&!driveSessionEnabled ?
     Buffer.from('export const driveSessionAvailable = false; export const beginServerSync = () => {};\n') : await readSource(name),
@@ -94,7 +107,7 @@ try {
     const file = join(stage, relative);
     await mkdir(dirname(file), { recursive: true });
     const modules = jsSources.get(relative);
-    await writeFile(file, modules ? versionModule(relative, modules.toString('utf8'), jsSources, moduleRevision) : await readSource(relative));
+    await writeFile(file, modules ? versionModule(relative, modules.toString('utf8'), jsSources, moduleRevision) : relative===archiveLicense ? archiveAssets.license : await readSource(relative));
   }
   await writeFile(join(stage,'vendor/camera-zxing.js'),cameraDecoder.replace(/\n?\/\/#[^\n]*sourceMappingURL[^\n]*$/,''));
   await writeFile(join(stage,'vendor/LICENSE-camera-zxing.txt'),await readFile(join(decoderRoot,'LICENSE')));
@@ -182,9 +195,10 @@ try {
   const installAssets=installIconAssets(markup);
   for(const [path,bytes] of installAssets)await writeFile(join(stage,path),bytes);
   await copyBeamLicense(stage);
+  const readers=await buildArchiveReader({stage,readSource,jsSources,moduleRevision,styleRevision:revision,releaseLabel});
   await rm(destination, { recursive: true, force: true });
   await rename(stage, destination);
-  console.log(`Built ${files.length + landingFiles.length + installAssets.length + 5} allowlisted files in dist/.`);
+  console.log(`Built ${files.length + landingFiles.length + installAssets.length + readers + 5} allowlisted files in dist/.`);
 } finally {
   await rm(stage, { recursive: true, force: true });
 }

@@ -1,3 +1,4 @@
+import { attachReturnArchive,capturePortableReturns,returnArchiveMatchesConfirmation } from '../../inspection-archive/returns.js';
 import {splitCompletionMatches} from './split-completion.js';
 import {savedReturnConfirmation} from './work-session.js';
 
@@ -78,7 +79,7 @@ function invalidateConfirmations(){
  getState().confirmations=getState().confirmations.map(c=>{
   if(c.batch!==context.batch)return c;
   const signature=matchingConfirmation(c,context);
-  return signature&&c.signature!==signature?{...c,signature}:c;
+  return signature&&c.signature!==signature&&!c.archive?{...c,signature}:c;
  });
 }
 function inspectionCompletion(id=getState().receipt){
@@ -117,7 +118,24 @@ function completeLocalInspection(outcome){
  const active=getState(),reference=confirmationContext().reference.root;
  const {routes,onLocalOnly}=delivery?.capture(MappingUI.referenceAdmission?.(active.data.raw))??{routes:[]};
  const requiresAdmission=routes.some(route=>route.provider==='organization-drive');
- if(!routes.length){applyConfirmation(record);onLocalOnly?.();return true;}
+ if(!routes.length){
+  // Organization fallback and provider payloads keep their existing fields.
+  if(!onLocalOnly){
+   try{
+    const receipt=record.receipt, storeKey=selectedWorkStoreKey(), assigned=readScanIndex(active.scans).byReceipt.get(receipt)||[];
+    const pending=(active.pending||[]).filter(event=>event.batch===record.batch&&event.holdOrigin===receipt&&event.holdForStore===storeKey);
+    const plan=rawRows(receipt), stores=new Set(plan.map(row=>row.seller||row.company).filter(Boolean));
+    const asnWaybills=new Set(plan.map(row=>row.returnTracking).filter(Boolean));
+    const waybills=active.searchMode==='b2c'?null:{physical:active.workWaybill,asn:asnWaybills.size===1?[...asnWaybills][0]:null};
+    const archive=capturePortableReturns({confirmation:record,reference,
+     rows:reconcileView(active.data,receipt,active.scans),assigned,pending,audit:active.audit??[],
+     store:active.searchMode!=='b2c'&&stores.size===1?[...stores][0]:'',
+     waybills,revisionId:crypto.randomUUID()});
+    if(returnArchiveMatchesConfirmation(record,archive))attachReturnArchive(record,archive);
+   }catch{/* Existing completion survives optional archive coverage gaps. */}
+  }
+  applyConfirmation(record);onLocalOnly?.();return true;
+ }
  const store=selectedWorkStoreKey();
  const events=[...(readScanIndex(active.scans).byReceipt.get(record.receipt)||[]),
   ...(active.pending||[]).filter(event=>store&&event.holdForStore===store&&event.holdOrigin===record.receipt&&event.batch===active.currentBatch)];

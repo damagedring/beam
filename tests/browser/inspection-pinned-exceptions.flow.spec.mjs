@@ -28,7 +28,8 @@ test('Returns pins unresolved quantities above chronological scans and clears th
  await expect(pins.locator('[data-sequence-row]').first()).toContainText('Field jacket');
  await expect(pins.locator('[data-sequence-row]').first().locator('time')).toHaveAttribute('datetime',/T/);
  await expect(page.locator('#scanActivity [data-sequence-row]')).toHaveCount(1);
- const pinTop=(await pins.boundingBox()).y;
+ const pinToCard=async()=>Math.abs((await pins.boundingBox()).y-(await page.locator('#lastScanned').boundingBox()).y);
+ await expect.poll(pinToCard).toBeLessThanOrEqual(1);
  for(let i=0;i<20;i++)await enterScan(input,'0012345678902');
  await expect(page.locator('#lastScanned .last-scanned-ordinal')).toHaveText('#23');
  await expect(page.locator('#scanActivity tbody')).not.toContainText('UNKNOWN-A');
@@ -39,6 +40,8 @@ test('Returns pins unresolved quantities above chronological scans and clears th
  expect(await page.evaluate(()=>window.scanRoll)).toContain('scanActivity');
  expect(await page.evaluate(()=>window.scanRoll)).not.toContain('');
  const viewport=page.locator('#scanActivityViewport');
+ await expect.poll(pinToCard).toBeLessThanOrEqual(1);
+ const pinTop=(await pins.boundingBox()).y;
  await viewport.evaluate(el=>el.scrollTop=0);
  expect((await pins.boundingBox()).y).toBeCloseTo(pinTop,0);
  await page.screenshot({path:info.outputPath('desktop-pins.png')});

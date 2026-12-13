@@ -11,7 +11,7 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  const expand=element('activityExpand');
  const minimize=element('activityMinimize');
  const unassigned=element('unassignedActivity');
- const viewport=element('activityHistoryViewport'),recentViewport=element('scanActivityViewport');
+ const viewport=element('activityHistoryViewport'),recentViewport=element('scanActivityViewport'),ledger=element('scanActivitySection');
  const browser=recentViewport.ownerDocument.defaultView,wide=browser.matchMedia(desktopRecentQuery);
  const pins=createInspectionExceptionShelf(recentViewport,(ko,en)=>getLanguage()==='en'?en:ko);
  const indexExceptions=createExceptionIndex({chronological:true});
@@ -23,16 +23,17 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  const startOffset='--return-scan-start-offset';
  let lastRows,lastComparison,resizeFrame=0,wideRows=null,revealOnOpen=false;
  function sizeRecentViewport(){
-  if(!wide.matches||recentViewport.hidden||!recentViewport.getClientRects().length)return;
-  const scannerBox=scanner.getBoundingClientRect(),viewportTop=recentViewport.getBoundingClientRect().top;
+  const firstLedger=pins.root.hidden?recentViewport:pins.root;
+  if(!wide.matches||firstLedger.hidden||!firstLedger.getClientRects().length)return;
+  const scannerBox=scanner.getBoundingClientRect(),firstTop=firstLedger.getBoundingClientRect().top;
   if(!scannerBox.height)return;
-  const offset=parseFloat(recentViewport.style.getPropertyValue(startOffset))||0;
-  const pinHeight=pins.root.hidden?0:Math.max(0,viewportTop-offset-pins.root.getBoundingClientRect().top);
+  const viewportTop=recentViewport.getBoundingClientRect().top;
+  const pinHeight=recentViewport.hidden?0:Math.max(0,viewportTop-firstTop);
   let sharedTop=viewportTop;
   if(paired.matches&&card.getClientRects().length){
    const cardBox=card.getBoundingClientRect();
    const readoutBase=cardBox.top-(parseFloat(readout.style.getPropertyValue(startOffset))||0);
-   const ledgerBase=viewportTop-pinHeight-(parseFloat(recentViewport.style.getPropertyValue(startOffset))||0);
+   const ledgerBase=firstTop-(parseFloat(ledger.style.getPropertyValue(startOffset))||0);
    // Share a start line without reserving space for the old action row.
    // Header details and visible scanner aids always keep their own room.
    const scannerAid=status.querySelector('.beam-camera-window:not([hidden]),.beam-camera-state:not([hidden]),#scanSuggestions:not(.hidden)');
@@ -42,11 +43,12 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
    }));
    const rowAnchor=Math.max(ledgerBase,leftFloor);
    sharedTop=rowAnchor+pinHeight;
-   for(const [node,base] of [[readout,readoutBase],[recentViewport,ledgerBase]]){
+   for(const [node,base] of [[readout,readoutBase],[ledger,ledgerBase]]){
     const offset=Math.round(rowAnchor-base)+'px';
     if(node.style.getPropertyValue(startOffset)!==offset)node.style.setProperty(startOffset,offset);
    }
   }
+  if(recentViewport.hidden)return;
   const space=Math.max(120,Math.floor(scannerBox.top-sharedTop-footer.getBoundingClientRect().height-browser.scrollY-10))+'px';
   if(recentViewport.style.getPropertyValue('--return-recent-available')!==space){
    const following=recentViewport.scrollHeight-recentViewport.clientHeight-recentViewport.scrollTop<2;

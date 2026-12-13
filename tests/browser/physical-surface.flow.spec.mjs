@@ -27,8 +27,21 @@ test('blind Returns uses the shared sheet composition without an ASN target', as
   await expect(sheet.locator('#physicalLastQuantity')).toHaveText('2 EA');
   await expect(page.locator('.inspection-results-progress #physicalTotal')).toHaveText('실물 6개');
   await expect(identity.locator('#physicalReviewStatus')).toContainText('6');
-  await expect(sheet.locator('#physicalRecent tr')).toHaveCount(5);
-  await expect(sheet.locator('#physicalRecent tr .sheet-status')).toHaveText(Array(5).fill('?'));
+  const pinned=sheet.getByRole('region',{name:'고정된 스캔',exact:true});
+  const ordinals=pinned.locator('button[data-scan-ordinal]');
+  const rows=pinned.locator('tr[data-sequence-row]');
+  await expect(sheet.locator('#physicalRecent tr')).toHaveCount(0);
+  for(const pageNumber of [0,1]){
+    await expect(ordinals).toHaveText(Array.from({length:3},(_,i)=>String(i+1+pageNumber*3)));
+    await expect(rows.locator('.sheet-status')).toHaveText(Array(3).fill('?'));
+    for (let index=0;index<3;index++){
+      const row=rows.nth(index),ordinal=pageNumber*3+index+1,code='ITEM-REVIEW-'+Math.min(4,ordinal-1);
+      await expect(row).toContainText(code);
+      await expect(ordinals.nth(index)).toHaveAttribute('aria-controls',await row.getAttribute('id'));
+      await expect(row.locator('time')).toHaveAttribute('datetime',/T/);
+    }
+    await pinned.getByRole('button',{name:pageNumber?'이전 고정 스캔':'다음 고정 스캔'}).click();
+  }
   await expect(active.locator('#physicalDockStatus')).not.toContainText('기록했어요');
   await expect(sheet.locator('#physicalFinish')).toBeInViewport();
   for (const [name,width,height,theme] of [['desktop',1440,900,'light'],['narrow',390,844,'dark']]) {

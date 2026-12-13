@@ -5,17 +5,24 @@ test('intake keeps deferred saves with their original context across navigation 
   const result = await page.evaluate(async () => {
     const { attachReturnIntake } = await import(new URL('features/returns/intake.js', document.baseURI));
     function createHarness() {
-      const doc = document.implementation.createHTMLDocument('Intake fixture');
+      // The Results disclosure needs a browsing context (viewport and resize
+      // observation). Give the isolated DOM that context without loading Beam
+      // twice or changing the deferred storage adapter below.
+      const frame = document.createElement('iframe');
+      frame.hidden = true;
+      document.body.append(frame);
+      const doc = frame.contentDocument;
       for (const id of ['returnIntake', 'returnAsnLookup', 'beamFindFold']) {
         doc.body.append(doc.importNode(document.getElementById(id), true));
       }
       const $ = id => doc.getElementById(id);
       const raw = [{ receipt: 'ASN-1', sku: 'SKU', barcode: 'CODE', qty: 1, returnTracking: '1234' }];
       const catalog = [{ sku: 'SKU', barcode: 'CODE', intakeItemType: 'PRODUCT' }];
-      let context = { raw, catalog, profile: 'profile' }, finish, fail, savedPlan;
+      let context = { raw, catalog, profile: 'profile' }, finish, fail, savedPlan, savedProfile;
       const store = {
         read: async () => null,
-        append(_profile, plan) {
+        append(profile, plan) {
+          savedProfile = profile;
           savedPlan = plan;
           return new Promise((resolve, reject) => { finish = resolve; fail = reject; });
         },
@@ -26,7 +33,7 @@ test('intake keeps deferred saves with their original context across navigation 
         focus() {}, refreshLookup() {}, customerFor: () => 'Test', orderFacts: () => ({}), notifyComplete() {}, allowed: () => true, isVisible: () => true });
       intake.update();
       intake.open();
-      return { $, intake, savedPlan: () => savedPlan,
+      return { $, intake, savedPlan: () => savedPlan, savedProfile: () => savedProfile,
         changeReference() { context = { raw: [...raw], catalog, profile: 'new-profile' }; intake.update(); },
         finish() { finish({ status: 'recorded', record: { recorded: 1 } }); },
         fail() { fail(Error('Storage failed')); } };
@@ -66,6 +73,7 @@ test('intake keeps deferred saves with their original context across navigation 
       changedTarget: changed.$('returnIntakeTarget').textContent,
       changedNotice: changed.$('returnIntakeNotice').textContent,
       capturedReceipt: changed.savedPlan().receipt,
+      capturedProfile: changed.savedProfile(),
       failedNotice: failed.$('returnIntakeNotice').textContent,
     };
   });
@@ -74,5 +82,6 @@ test('intake keeps deferred saves with their original context across navigation 
   expect(result.changedTarget).toBe('Scan return waybill');
   expect(result.changedNotice).toContain('Reference data changed');
   expect(result.capturedReceipt).toBe('ASN-1');
+  expect(result.capturedProfile).toBe('profile');
   expect(result.failedNotice).toContain('Could not save');
 });

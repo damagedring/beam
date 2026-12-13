@@ -40,6 +40,8 @@ import { attachHome } from './app/home.js';
 import { attachCommandBar } from './app/command-bar.js';
 import { createMappingUI } from './import/mapping/ui.js';
 import { createInspectionHistoryView } from './features/cartons/history-view.js';
+import { createReturnPortableSource } from './inspection-archive/returns.js';
+import { attachPortableInspections } from './app/portable-inspections.js';
 import { createLocalInspectionExport } from './app/local-inspection-export.js';
 import { attachReturnWorkFolders } from './features/returns/work-folder-controller.js';
 import { createWorkDelta } from './features/returns/work-delta.js';
@@ -562,7 +564,11 @@ const printing=attachPrinting({
  $,document,window,esc,getState:()=>state,rawRows,isB2C,isEnglish:()=>language==='en',
  checkedCustomerNames:MappingCore.checkedCustomerNames,sortProductRows,currentOrderComparison,inspectionCompletion,
  latestSheetEvent,sheetEvents,activeWorkAudit,legacyScanOutcomes,cartonWorkspace:()=>cartonWorkspace,notice,date,reconcileView,
- getPapers:MappingUI.labelPapers,receiptDisplay,openAsnReport,
+ getPapers:MappingUI.labelPapers,receiptDisplay,openAsnReport,archiveScope:currentAsnArchiveScope,isArchiveOpen:()=>archives.isOpen(),
+ openAsnArchive(source,selected){
+  const isSelected=()=>navigation.isInspection()&&JSON.stringify(currentAsnArchiveScope())===JSON.stringify(selected);
+  archives.exportSelected(source,options=>asnArchive.portableSelection(selected,options),isSelected);
+ },
 });
 const inspectionInput = createInspectionInput(document, window);
 const { drawOverviewTracking, trackingMatches, trackingOrders, trackingNotFound } = createReturnTracking({
@@ -578,7 +584,7 @@ const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraft
  canReinspectLocal:()=>!isOrganizationInspection()&&completionDelivery.personal(),
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,organizationCartonProfile:MappingUI.organizationCartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
  showHome:()=>beamShowHome(),notice:showImportNotice,
- renderActivity:(entries,recentSize)=>activity.markup(entries,true,recentSize),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,unlockAudio:scanAudio.unlock,
+ renderActivity:(entries,recentSize,rowsOnly)=>activity.markup(entries,true,recentSize,rowsOnly),quantityLabel:lastScannedCountLabel,audio:scanAudio.play,unlockAudio:scanAudio.unlock,
  locationFor:outboundLocation,drawCartonPickingLocation,getProductCatalog:()=>state.data.sku, syncLocation:syncAvailabilitySetting,progressIcon:()=>beamIcon('warning')});
 inspectionInput.bindCartons(cartonWorkspace.input);
 const navigation = createNavigation(document, cartonWorkspace);
@@ -734,7 +740,9 @@ function drawLastScanned(rows,preview){
 
 peeks.bindQuest();
 
-const settingsMenu=attachSettingsMenu({$,document,window});
+const settingsMenu=attachSettingsMenu({$,document,window,afterOpen(){
+ $('beamOpenPortableArchive').hidden=$('beamPreparePortableReader').hidden=!archives.enabled();
+}});
 function closeFileMenu(returnFocus){settingsMenu.close(returnFocus);}
 
 document.querySelector('.order-workspace-top').addEventListener('scroll',()=>closeReceiptList());window.addEventListener('resize',()=>closeReceiptList());
@@ -807,9 +815,28 @@ $('workTabs').onclick=e=>{const b=e.target.closest?.('[data-work-tab]');if(b)swi
 syncSearchMode();
 /* Separate search state: nothing viewed or typed here is an inspection event. */
 const beam={mode:isB2C()?'b2c':'b2b',query:'',sku:'',picked:'',candidate:'',phase:'search',party:'',nodes:new Map(),motion:null,index:null,lookup:null,composing:false,skuComposing:false};
-const returnIntake=attachReturnIntake({store:createIntakeStore({workspaceId:defaultInspectionWorkspace}),document,isEnglish:()=>language==='en',scope:()=>({raw:state.data.raw,catalog:state.data.sku,profile:MappingUI.cartonProfile().id}),findWaybills:value=>trackingMatches(value,()=>true,true),lookupRows:rawRows,customerFor:id=>uiIndex().orderSearch.get(id)?.names?.join(' / ')||rawRows(id)[0]?.seller,historyCustomerFor:id=>uiIndex().orderSearch.get(id)?.names?.join(' / '),orderFacts:PhoneOrderUI.intakeDetails,
+const archives=attachPortableInspections({document,window,l:beamL,download,
+ canUse:()=>!isOrganizationInspection()&&completionDelivery.personal()&&!driveExport?.authority()&&!oneDriveExport?.authority()});
+const asnArchive=createReturnPortableSource({workspace:defaultInspectionWorkspace,
+ readCheckpoint:()=>returnsRecoveryStore.read(localReturnsRecoveryKey),allowed:archives.enabled});
+function currentAsnArchiveScope(){
+ if(!navigation.isInspection()||!archives.enabled()||correctionEvents())return null;
+ const record=savedReturnConfirmation(state,state.receipt);
+ if(!record?.archive)return null;
+ return {batch:record.batch,receipt:record.receipt,completedAt:record.at,revisionId:record.archive.revisionId};
+}
+$('beamPreparePortableReader').onclick=()=>{
+ if(!archives.enabled())return;
+ closeFileMenu(true);
+ window.open(new URL('archive-reader/',document.baseURI),'_blank','noopener,noreferrer');
+};
+$('beamOpenPortableArchive').onclick=()=>{
+ closeFileMenu(true);
+ archives.open($('fileMenuButton'));
+};
+const returnIntake=attachReturnIntake({archives,store:createIntakeStore({workspaceId:defaultInspectionWorkspace}),document,isEnglish:()=>language==='en',scope:()=>({raw:state.data.raw,catalog:state.data.sku,profile:MappingUI.cartonProfile().id}),findWaybills:value=>trackingMatches(value,()=>true,true),lookupRows:rawRows,customerFor:id=>uiIndex().orderSearch.get(id)?.names?.join(' / ')||rawRows(id)[0]?.seller,historyCustomerFor:id=>uiIndex().orderSearch.get(id)?.names?.join(' / '),orderFacts:PhoneOrderUI.intakeDetails,
  notifyComplete:(text,origin)=>noticeStrips.show(text,{tone:'complete',key:'return-intake-complete',origin}),focus:focusBeamInput,refreshLookup:()=>beamRender(),setIntakeNavigation:navigation.setReturnsIntake,allowed:id=>uiIndex().modeSets.b2c.has(id),isVisible:()=>!$('beamSearch').hidden});
-const physicalReturns=attachPhysicalReturns({$,document,window,l:beamL,getState:()=>state,Engine,trackingMatches,
+const physicalReturns=attachPhysicalReturns({$,document,window,archives,l:beamL,getState:()=>state,Engine,trackingMatches,
  openUtilityDialog,askToConfirm,navigation,audio:scanAudio,drawPhysicalPickingLocation,workspaceId:defaultInspectionWorkspace,openScanHistory:activity.openExternalHistory,
  capturePublication(){
   const admitted=MappingUI.referenceAdmission(state.data.raw);
@@ -878,7 +905,12 @@ attachCommandBar({$,document,window,l:beamL,showHome:beamShowHome,
 document.addEventListener('keydown',beamInspectionEscape,true);
 navigation.watchView(view=>{if(view!=='inspection'){returnBox.stop();returnReinspection.pause(false);}});
 inspectionInput.bindReturns({
+ field:()=>$('barcode'),scope:()=>JSON.stringify([state.currentBatch,state.receipt,!!correctionEvents()]),
  canScan:()=>navigation.isInspection()&&!dataImportBusy&&!!state.receipt&&!$('barcode').disabled&&!$('barcode').value&&$('fileMenuPanel').hidden,
+ rejectedScan:()=>{
+  flashScanFormat($('barcode'),true);
+  setUI('feedback',beamL('스캔 입력란에서 다시 찍어 주세요.','Scan again in the barcode field.'),false,false);
+ },
  scan:value=>{
   const field=$('barcode');field.value=value;field.focus({preventScroll:true});
   $('scanform').requestSubmit();
@@ -898,7 +930,7 @@ const workList=attachWorkList({
  },
 });
 attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download,workList,confirmSplit:uiConfirm,
- navigation,showHome:()=>beamShowHome(false),physicalWorkspace:physicalReturns.currentScope,localExport:createLocalInspectionExport({workspaceId:defaultInspectionWorkspace,getState:()=>state,validateEnvelope:WorkDelta.validateEnvelope}),canLocalExport:()=>!isOrganizationInspection(),printWorkTotals:printing.printReturnWorkTotals,historyView:createInspectionHistoryView,beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
+ navigation,showHome:()=>beamShowHome(false),physicalWorkspace:physicalReturns.currentScope,localExport:createLocalInspectionExport({workspaceId:defaultInspectionWorkspace,getState:()=>state,validateEnvelope:WorkDelta.validateEnvelope}),canLocalExport:()=>!isOrganizationInspection(),printWorkTotals:printing.printReturnWorkTotals,historyView:options=>createInspectionHistoryView({...options,archives}),archives,beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
 function beamSaveState(){workList.updateSave();}
 workbenchReady=true;
 
@@ -932,4 +964,4 @@ const organization=organizationDriveAvailable?attachOrganizationDrive({$,documen
  },
  canDetach:()=>!navigation.isPhysical()&&physicalReturns.readiness().mayReload,
  reloadReference(){dirty=false;window.location.reload();},
- applyProfile:MappingUI.setOrganizationProfile,delivery:completionDelivery.store}):attachOrganization({$,document,window,l:beamL,closeFileMenu,notice,canSwitch:()=>document.body.dataset.beamView==='home',delivery:completionDelivery.store});
+ applyProfile(value,enabled){archives.clear();return MappingUI.setOrganizationProfile(value,enabled);},delivery:completionDelivery.store}):attachOrganization({$,document,window,l:beamL,closeFileMenu,notice,canSwitch:()=>document.body.dataset.beamView==='home',delivery:completionDelivery.store});

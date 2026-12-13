@@ -310,13 +310,17 @@
   html[data-theme] body #sheetWorkspace #beamTerminal .inspection-workbench[data-results-in-scope]{
    grid-column:2;grid-row:1;grid-template-columns:minmax(0,1fr);min-inline-size:0;
   }
-  #beamTerminal :is(#scanReadout,#scanActivityViewport){--return-scan-start-offset:0px}
+  #beamTerminal :is(#scanReadout,#scanActivitySection){--return-scan-start-offset:0px}
   html[data-theme] body #sheetWorkspace #beamTerminal #overviewStatus #scanReadout{
    padding-inline-start:var(--return-readout-inset);border:0;
    margin-block-start:var(--return-scan-start-offset,0px);
   }
-  html[data-theme] #sheetWorkspace #beamTerminal #scanActivitySection #scanActivityViewport{
+  /* Only the first visible ledger receives the offset; rolling rows follow pins. */
+  html[data-theme] #sheetWorkspace #beamTerminal #scanActivitySection:not(:has(>.inspection-pinned-exceptions:not([hidden]))) #scanActivityViewport{
    margin-block-start:var(--return-scan-start-offset,0px);
+  }
+  html[data-theme] #sheetWorkspace #beamTerminal #scanActivitySection>.inspection-pinned-exceptions:not([hidden]){
+   margin-block-start:calc(3px + var(--return-scan-start-offset,0px));
   }
   html[data-theme] body #sheetWorkspace #beamTerminal> :not(.inspection-glass-head,.inspection-workbench,.inspection-scan-dock){grid-column:1/-1}
  }

@@ -62,8 +62,8 @@ test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: pag
   await expect(page.locator('#cartonCount')).toContainText('초과 1 + 확인 필요 1');
   const exposeExcess=async()=>{
     await page.evaluate(()=>window.scrollTo(0,document.scrollingElement.scrollHeight));
-    await expect(page.locator('#cartonHistory td[data-cell-state=excess]')).toBeInViewport({ratio:.9});
-    await expect(page.locator('#cartonHistory td[data-cell-state=unknown]')).toBeInViewport({ratio:.9});
+    await expect(page.getByRole('region',{name:'고정된 스캔'}).locator('td[data-cell-state=excess]')).toBeInViewport({ratio:.9});
+    await expect(page.getByRole('region',{name:'고정된 스캔'}).locator('td[data-cell-state=unknown]')).toBeInViewport({ratio:.9});
   };
   await exposeExcess();
   await expectDesktopAppearance(page, 'outbound-excess.png');

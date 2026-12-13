@@ -186,7 +186,9 @@ test('organization link connects in the same tab, pins profiles, publishes all w
   for (let i = 0; i < 3; i++) await enterScan(b.page.locator('#cartonScan'), '0001234567890');
   await clickReceiptAction(b.page,'#cartonFinish');
   await expect.poll(() => fixture.rows(workerB).length).toBe(1);
-  await b.page.locator('#beamHomeBack').click();
+  await expect(b.page.locator('#outboundNextDialog')).toBeVisible();
+  await b.page.locator('#outboundNextClose').click();
+  await goBeamHome(b.page);
   await cartons(b.page, 'Inventory');
   await chooseInventoryScope(b.page, 'LOC-1');
   for (let i = 0; i < 5; i++) await enterScan(b.page.locator('#cartonScan'), '0001234567890');

@@ -1,4 +1,4 @@
-# Blind Returns reinspection foundation (not enabled)
+# Blind Returns reinspection: local candidate behavior
 
 The physical-count store has one logical case per workspace and normalized
 waybill. The first completed record is preserved at its original key. A sparse,
@@ -12,13 +12,13 @@ does not move while a correction is active.
 The completion database version fence prevents a prior checkout from bypassing
 this logic with its old in-place reopen writer. An old connection can block the
 upgrade until closed; after upgrade an old checkout cannot downgrade the
-database by reloading assets. Keep this change out of any public or shared
-preview until release compatibility is accepted. Drafts and finalized attempts
-are only exercised through the store APIs here; no new UI entry point is wired.
+database by reloading assets. The candidate wires local corrections into the existing console and effective
+folder export as described below. Do not treat this database-version fence as
+reversible by a static-asset rollback.
 
-## What blocks end-to-end release
+## Risk addressed by the effective-folder reader
 
-Saved return work folders currently preserve a snapshot on selection. A Blind
+The earlier folder design preserved a snapshot on selection. A Blind
 record enters the picker through `readFinishedCounts`, but its selected
 `observations` and review decisions are copied into the folder.
 `folderParts()` reads the live projection only for a B2B work-link;
@@ -29,7 +29,7 @@ new correction, even if the picker correctly showed only the latest result.
 Historical snapshots still need to be openable, but cannot be presented as
 the current result without checking their lineage.
 
-Before enabling the action, resolve the same canonical Blind batch identity in
+The follow-on must resolve the same canonical Blind batch identity in
 already-filed folders, record the exact effective attempt, and require review of
 affected decisions when evidence changes. Check at the final Print/XLSX boundary,
 not only when the review screen opens. Never merge predecessor and successor

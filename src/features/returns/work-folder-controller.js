@@ -25,7 +25,7 @@ function folderRecordRow(part,l){
 }
 const normalizeCode=value=>/^[\p{L}\p{N}_.-]{1,40}$/u.test(value.trim()) ? value.trim() : '';
 
-export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,confirmSplit,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId,historyView,localExport,canLocalExport,printWorkTotals}) {
+export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,confirmSplit,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId,historyView,localExport,canLocalExport,printWorkTotals,archives}) {
   const dialog=$('workFolderDialog'), launcher=$('beamWorkFolder');
   const view=createWorkFolderView({document,l,dialog});
   const {body,el,input,row,button,moveRecordsButton,page:showPage,folder,receipt,folderRow,status}=view;
@@ -192,6 +192,10 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     };
     body.append(search,list,button(l('＋ 새 작업폴더','＋ New folder'),()=>picker(true,preset),'work-folder-primary'));
     await load();
+    if(!preset&&archives?.enabled())body.append(
+      button(l('보관 검수 파일 열기','Open .beam inspection'),event=>archives.open(event.currentTarget),'work-folder-tertiary'),
+      button(l('검수 보관 파일 설정','Inspection archive settings'),event=>archives.settings(event.currentTarget),'work-folder-tertiary'),
+    );
     if(!preset&&canLocalExport())body.append(button(l('검수 기록 내보내기','Export inspection records'),()=>void run(async()=>{
       const result=await localExport();
       if(!dialog.open||!canLocalExport())return;

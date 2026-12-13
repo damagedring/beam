@@ -4,6 +4,7 @@ import { applyIntakeScan, intakeLocalDay, intakeRetentionMs } from './intake-mod
 import { createScopedHistoryDirectory } from './scoped-history-directory.js';
 import { decodeIntakeRecord, intakeEvidenceSchemaVersion, intakeKey, intakeSchemaVersion } from './intake-record.js';
 import { captureIntakePlan, intakeEventEvidence, intakeEvidenceVersion, intakePlanKey, readIntakePlan } from './intake-evidence.js';
+import { readPortableIntake } from './intake-portable.js';
 
 export function createIntakeStore({
   storage = createIndexedRecoveryStore(undefined, 'beam-b2c-return-intake'),
@@ -118,8 +119,8 @@ export function createIntakeStore({
     return counts;
   }
 
-  async function historyEvents(profile, summary, { before = null, limit = 100 } = {}) {
-    const result = await storage.transact('readonly', (store, finish) => {
+  function readHistoryPage(profile, summary, { before = null, limit = 100, portable = false } = {}) {
+    return storage.transact('readonly', (store, finish) => {
       // Read the owner and its pages in the same snapshot. Interleaved writes
       // cannot contribute events from another run or a later revision.
       const request = store.get(shipmentKey(profile, summary));
@@ -130,19 +131,38 @@ export function createIntakeStore({
         if (current.revision !== summary.revision || current.runId !== summary.runId) {
           finish({issue:'changed',repair:current.key}); return;
         }
+        if (portable && (current.recorded!==current.expected || current.schemaVersion!==intakeEvidenceSchemaVersion)) {
+          finish({issue:'unsupported'}); return;
+        }
         function page(plan) {
-          scanPage(store, profile, current, before, limit, result => finish({ ...result, plan }));
+          const selected = portable ? {runId:current.runId,revision:current.revision,at:current.at,
+            recorded:current.recorded,expected:current.expected,receipt:current.receipt} : null;
+          scanPage(store, profile, current, before, limit, result => finish({ ...result, plan, ...(selected?{selected}:{}) }));
         }
         if (before !== null) { page(undefined); return; }
         const snapshot = store.get(intakePlanKey(current.key));
         snapshot.onsuccess = () => inTransaction(store, () => page(readIntakePlan(snapshot.result, current)));
       });
     });
+  }
+
+  async function historyEvents(profile, summary, paging) {
+    const result=await readHistoryPage(profile,summary,paging);
     if (result.issue) {
       if (result.repair) await directory(profile).repair(result.repair);
       throw Object.assign(Error('Intake history '+result.issue), {code:result.issue});
     }
     return result;
+  }
+
+  function portableSelection(profile,summary,options) {
+    // This route never repairs the directory, prunes expired pages, or opens a
+    // work in the UI. It reads only a selected completed run and its pages.
+    return readPortableIntake({
+      readPage:before=>readHistoryPage(profile,summary,{before,portable:true}),
+      readSelection:()=>read(profile,summary),
+      summary,
+    },options);
   }
 
   function scanPage(store, profile, current, before, limit, finish) {
@@ -240,5 +260,5 @@ export function createIntakeStore({
     return task;
   }
 
-  return { read, append, historyPage, historyDayCounts, historyEvents, eventPage, events, prune };
+  return { read, append, historyPage, historyDayCounts, historyEvents, portableSelection, eventPage, events, prune };
 }

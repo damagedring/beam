@@ -87,6 +87,8 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  await page.locator('#dataClose').click();
  for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
  await clickReceiptAction(page,'#cartonFinish');
+ await expect(page.locator('#outboundNextPrevious')).toContainText('BOX-1');
+ await page.locator('#outboundNextClose').click();
  await settings();
  await expect(page.locator('#beamCloudOneDriveSync')).toHaveText(/^마지막 동기화 \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
  await expect(page.locator('#beamOneDriveSyncStatus')).toHaveText('동기화 대기 중인 검수 이력이 있어요.');

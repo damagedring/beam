@@ -2,9 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 const platform = ['platform/indexed-recovery.js'];
-const returns = ['reinspection-storage.js', 'reinspection-lineage.js', 'split-completion.js']
+const returns = ['reinspection-storage.js', 'reinspection-lineage.js', 'split-completion.js','discrepancy-steps.js']
   .map(name => 'features/returns/' + name);
-const modules = new Set([...platform, ...returns]);
+const modules = new Set([...platform, ...returns, 'inspection-archive/returns.js','inspection-archive/canonical-json.js']);
 
 test('Returns reinspection writes one durable lineage and checkpoint across competing tabs', async ({ context }) => {
   await context.route('http://beam.test/**', async route => {

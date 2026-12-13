@@ -15,7 +15,7 @@ import { applyOutboundDemand, readOutboundDemand } from './reference.js';
 import { createCartonCompletionController } from './completion-controller.js';
 import { maxCompletionEvents,savedInventoryMethod } from '../../platform/inspection-completion-record.js';
 import { attachProgressMarkers, coverageReadout, paintInspectionCapsule } from '../../components/inspection-progress/view.js';
-import { createScannerBurst, inspectScanShape,isInnerBoxCommand } from '../../domain/scanner-input.js';
+import { createRoutedScannerBurst, createScanEventClock, inspectScanShape,isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { inspectionCoverage, masterInfo } from '../../domain/reconcile.js';
 import { createCartonProductReadout, createCartonWork } from './model.js';
 import { appendInventoryScanRows, attachInventoryScanPaste } from './inventory-scan-paste.js';
@@ -249,7 +249,8 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   apply(s,rows){
    if(!canPasteInventory(s))return {issue:'scope'};
    if(rows.length+work.scanCount(s.mode,s.group,s.box)>maxCompletionEvents)return {issue:'capacity'};
-   const result=appendInventoryScanRows(rows,code=>work.scan(s.mode,s.group,s.box,code));
+   const importedAt=Date.now(),pasteId=crypto.randomUUID();
+   const result=appendInventoryScanRows(rows,(code,line)=>work.scan(s.mode,s.group,s.box,code,importedAt,'each',undefined,{pasteRow:line,pasteId}));
    if(result.added)checkpoint();
    return result;
   },
@@ -461,7 +462,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
     result.groups.length?l('파일을 열어 출고 주문을 선택하세요.','Open the folder and choose an outbound order.'):l('일치하는 출고 주문이 없어요.','No matching outbound orders.');
 
  }
- function render(){
+ function render({liveScan=false}={}){
   localize();
   syncLocation();
   const outbound=mode==='outbound',panel=$('cartonInspection');
@@ -573,23 +574,25 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   else if(issue==='unavailable')warn(l('완료 상태 저장소에 연결할 수 없어요.','Completion storage is unavailable.'));
   $('recentScanLabelCarton').textContent=l('최근 입력 '+recentSize+'건','Last '+recentSize+' scans');
   const drawRows=(recent,target,size=recentSize)=>renderCartonHistory({$,l,make,events:recent.map(productReadout),renderActivity,recentSize:size,target,
-   outbound,editable:!$('cartonScan').disabled,pendingCase:target?null:pendingCase,innerNumber,onCaseEdit:editCaseHistory});
+   outbound,editable:!$('cartonScan').disabled,pendingCase:target?null:pendingCase,innerNumber,onCaseEdit:editCaseHistory,
+   retainKey:!target&&wideRecent.matches?[key,l('ko','en')].join(':'):null});
   const {over,unknown}=activeExceptionKeys(rows),key=scopeKey();
   const candidates=!verifying&&!issue&&allowed&&(over.size||unknown.size)
    ?indexExceptions(work.activityEvents(mode,group,box),e=>e.result==='excess'?'excess':e.result==='unexpected'?'unknown':null):[];
   const pinned=candidates.filter(({event,kind})=>kind==='excess'?over.has(event.key):unknown.has('unknown:'+event.value));
   const omit=pins.update(key,pinned,{project:items=>items,draw:(surface,items,size)=>drawRows(items,surface,size),
    latest:scanTotal,total:scanTotal,onPreview:paintReadout});
-  sizeRecentHistory();
+  if(!liveScan)sizeRecentHistory();
   renderScanSequence(rail,scans.map(e=>e.result==='unexpected'?'unknown':e.result),scanTotal,isEnglish(),
-   {records:scans,scope:key,onPreview:paintReadout,drawRows,recentSize,omit,scrollViewport:wideRecent.matches?history:null,deferRows:false});
+   {records:scans,scope:key,onPreview:paintReadout,drawRows,recentSize,omit,scrollViewport:wideRecent.matches?history:null,deferRows:liveScan});
   paintReadout(scanSequencePreview(rail));
   const planned=outbound?null:box===null?group.totals:group.boxes.get(box);
   page=renderCartonResults({$,l,make,rows,page,planned,box,productReadout,showLocations:locationMode()===true,locationFor});
  }
  function editCaseHistory(cell,event){
   const input=make('input',null,{type:'text',inputMode:'numeric',enterKeyHint:'done',autocomplete:'off',className:'case-edit-input',ariaLabel:l('박스당 수량','Units per case')});
-  const pending=pendingCase,selectionAtOpen=selection(),burst=createScannerBurst();
+  const pending=pendingCase,selectionAtOpen=selection(),burst=createRoutedScannerBurst();
+  const editClock=createScanEventClock(()=>window.performance.now());
   const cancel=event?null:make('button',l('취소','Cancel'),{type:'button',className:'case-edit-cancel'});
   input.value=event?String(event.qty):'';
   input.placeholder=l('수량','Units');
@@ -612,18 +615,27 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    }
    checkpoint();warn('');close(focus);
   }
+  const rejectBarcode=()=>{
+   burst.clear();input.value=event?String(event.qty):'';
+   warn(l('수정란에는 수량만 입력하세요.','Enter the quantity here, not a barcode.'));
+  };
+  input.addEventListener('beam-interrupted-edit-scan',rejectBarcode);
   input.oninput=()=>input.removeAttribute('aria-invalid');
   input.onkeydown=e=>{
-   if(e.isComposing||e.keyCode===229||e.ctrlKey||e.metaKey||e.altKey||e.repeat){burst.clear();return;}
-   const scanned=burst.consume(e.key==='Tab'?'Enter':e.key,performance.now());
-   if((e.key==='Enter'||e.key==='Tab')&&scanned){
-    e.preventDefault();input.value=event?String(event.qty):'';
-    warn(l('수정란에는 수량만 입력하세요.','Enter the quantity here, not a barcode.'));return;
+   if(e.isComposing||e.keyCode===229||e.ctrlKey||e.metaKey||e.altKey||e.repeat){burst.cancel();return;}
+   const tick=editClock.read(e,burst.discontinue);
+   const decision=burst.consume(e.key==='Tab'?'Enter':e.key,tick.now,{reliable:tick.reliable});
+   if((e.key==='Enter'||e.key==='Tab')&&(decision.value||decision.interrupted)){
+    e.preventDefault();rejectBarcode();return;
    }
    if(e.key==='Escape'){e.preventDefault();close(true);}
    if(e.key==='Enter'){e.preventDefault();save(true);}
   };
-  input.onblur=()=>{if(done||!input.isConnected||!event)return;if(input.value!==String(event.qty))save(false);else close(false);};
+  input.onblur=()=>{
+   if(done||!input.isConnected||!event)return;
+   if(burst.plausible()){rejectBarcode();close(false);return;}
+   if(input.value!==String(event.qty))save(false);else close(false);
+  };
   cell.replaceChildren(input);
   if(cancel){cancel.onclick=()=>close(true);cell.append(cancel);}
   $('cartonHistoryPanel').open=true;input.focus();input.select();
@@ -689,7 +701,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   if(!result)return;
   flashScanFormat(field,shape==='symbols'&&result==='unexpected');
   audio(result==='unexpected'?'unknown':result);
-  checkpoint();$('cartonScan').value='';render();
+  checkpoint();$('cartonScan').value='';render({liveScan:wideRecent.matches&&!pendingCase});
   warn(result==='unexpected'?l('이 범위에 예정되지 않은 상품이에요.','Not expected in this scope.'):result==='excess'&&mode!=='outbound'?l('예정 수량 초과','Over expected quantity'):'');
   return true;
  }
@@ -855,10 +867,18 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  window.addEventListener('beforeunload',e=>{if(inventoryDrafts.unsaved()||drafts.unsaved()||reinspection.unsaved()){e.preventDefault();e.returnValue='';}});
  return {
   input:{
-   root,visible:()=>!root.hidden,
+   root,visible:()=>!root.hidden,field:()=>$('cartonScan'),scope:scopeKey,
+   protectsEditable:field=>inspectionActive()&&field?.matches('.case-edit-input')&&history.contains(field),
+   rejectedEditableScan:field=>{
+    if(field===$('cartonScan')){flashScanFormat(field,true);warn(l('스캔 입력란에서 다시 찍어 주세요.','Scan again in the barcode field.'));return;}
+    field.dispatchEvent(new Event('beam-interrupted-edit-scan'));
+   },
    canScan:()=>inspectionActive()&&!$('cartonScan').disabled,
    back:()=>{if(markers.dismiss())return true;if(loading)return false;back();return true;},
    scan:add,
+   rejectedScan:()=>{
+    flashScanFormat($('cartonScan'),true);warn(l('스캔 입력란에서 다시 찍어 주세요.','Scan again in the barcode field.'));
+   },
   },
   reconnectState(){
    if(loading||loadingDemand)return 'busy';

@@ -3,7 +3,7 @@ import { createInspectionHistory } from '../../platform/inspection-history.js';
 import { actionsPerPage, isInspectionEvidence } from '../../platform/inspection-action-history.js';
 
 const perPage=60;
-export function createInspectionHistoryView({view,l,workspaceId,run,page,isOpen,matchFolderText}) {
+export function createInspectionHistoryView({view,l,workspaceId,run,page,isOpen,matchFolderText,archives}) {
  const {body,input,row,el,button}=view;
  const history=createInspectionHistory(workspaceId);
  const title=()=>l('출고 · 재고 완료 기록','Saved Outbound · Inventory');
@@ -205,11 +205,19 @@ export function createInspectionHistoryView({view,l,workspaceId,run,page,isOpen,
   body.append(el('p',l('읽기 전용 기록','Read-only record')));
   if(entry.external&&entry.external!==entry.group)body.append(el('p',entry.external));
   const region=el('section');
+  const exportControl=()=>{
+   if(!archives?.enabled())return null;
+   return button(l('이 검수만 내보내기','Export this inspection'),event=>{
+    const opener=event.currentTarget;
+    archives.exportSelected(opener,options=>history.portableSelection(entry,options),()=>isOpen()&&opener.isConnected);
+   },'work-folder-tertiary');
+  };
   if(entry.kind==='outbound'){
    const actions=el('div','','work-folder-nav');
    const compare=button(l('당시 대조','Original comparison'),()=>draw(false),'work-folder-tertiary');
    const chronology=button(l('작업 이력','Action history'),()=>draw(true),'work-folder-tertiary');
    actions.append(compare,chronology);
+   const portable=exportControl();if(portable)actions.append(portable);
    body.append(actions,region);
    function draw(showActions){
     compare.setAttribute('aria-pressed',String(!showActions));
@@ -219,6 +227,7 @@ export function createInspectionHistoryView({view,l,workspaceId,run,page,isOpen,
    }
    draw(false);
   }else{
+   const portable=exportControl();if(portable&&record.snapshot?.version===3)body.append(portable);
    body.append(region);summary(region,entry,record);
    if(!record.snapshot)effectiveScans(region,record.events);
   }

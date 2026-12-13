@@ -43,7 +43,12 @@ for(const workflow of ['Returns','Outbound']){
     const sheet=page.locator('#orderTabs .return-active-sheet');
     await expect(sheet.locator('[aria-current=true]')).toBeVisible();
     const sheetTools=page.locator('#returnPrimaryActions #returnSheetTools');
-    await expect(page.locator('#returnPrimaryActions #activeOrderInfo .inspection-action-label')).toContainText('Results');
+    const disclosure=sheet.locator('.return-scope-progress #activeOrderInfo');
+    await expect(disclosure).toBeVisible();
+    await expect(disclosure).toHaveText('');
+    await expect(disclosure).toHaveAttribute('aria-controls','orderInfoPopover');
+    await expect(disclosure).toHaveAttribute('aria-expanded','false');
+    await expect(page.locator('#returnPrimaryActions #activeOrderInfo')).toHaveCount(0);
     await expect(sheetTools.locator('#receiptBarcode')).toHaveCount(1);
     await expect(sheet.locator('.sheet-progress-percent')).toHaveText('20%');
     await expect(sheet.locator('[aria-current=true]')).toHaveCSS('border-top-width','0px');
@@ -91,13 +96,19 @@ test('all six Cry Later scans remain above the bottom dock in the compact deskto
  const location=page.locator('#availabilityToggle');if(await location.getAttribute('aria-checked')!=='true')await location.click();
  await page.mouse.move(800,500);
  const row=page.locator('#scanActivity tbody tr').last(),dock=page.locator('#scanform');
- await expect(page.locator('#scanActivity tbody tr')).toHaveCount(6);
+ const pins=page.getByRole('region',{name:'고정된 스캔',exact:true});
+ const exception=pins.locator('tbody tr');
+ await expect(page.locator('#scanActivity tbody tr')).toHaveCount(5);
+ await expect(exception).toHaveCount(1);
+ await expect(exception).toContainText('CLB01704');
+ await expect(pins.getByRole('button',{name:'스캔 6 · 초과',exact:true})).toBeVisible();
  for(const theme of ['light','dark']){
   if(theme==='dark')await page.locator('#theme').click();
   await page.evaluate(()=>window.scrollTo(0,0));
-  const [entry,bar]=await Promise.all([row.boundingBox(),dock.boundingBox()]);
+  const [entry,pinned,bar]=await Promise.all([row.boundingBox(),exception.boundingBox(),dock.boundingBox()]);
   if(process.env.BEAM_LAYOUT_CAPTURE)await page.screenshot({path:process.env.BEAM_LAYOUT_CAPTURE+'-cry-'+theme+'.png'});
   expect(entry.y+entry.height).toBeLessThanOrEqual(bar.y);
+  expect(pinned.y+pinned.height).toBeLessThanOrEqual(entry.y);
   const [folder,rack]=await Promise.all([
    page.locator('#lastScanned').boundingBox(),page.locator('#lastScannedPicking .picking-zone-single').boundingBox(),
   ]);
@@ -126,11 +137,15 @@ test('Outbound recent status cells clear the fixed dock after ordinary scrolling
  for(let scan=0;scan<4;scan++)await enterScan(scanner,'0001234567890');
  await enterScan(scanner,'fictional-unknown');
  const ledger=page.locator('#cartonHistory .compact-activity tbody');
- await expect(ledger.locator('tr')).toHaveCount(5);
+ const pins=page.getByRole('region',{name:'고정된 스캔',exact:true});
+ await expect(ledger.locator('tr')).toHaveCount(3);
+ await expect(pins.locator('tbody tr')).toHaveCount(2);
+ await expect(pins.locator('.inspection-scan-ordinal')).toHaveText(['4','5']);
+ await expect(pins.locator('tbody tr').last()).toContainText('fictional-unknown');
  for(const theme of ['light','dark']){
   if(theme==='dark')await page.locator('#theme').click();
   await page.evaluate(()=>window.scrollTo(0,document.scrollingElement.scrollHeight));
-  const cells=ledger.locator('td:is([data-cell-state=excess],[data-cell-state=unknown])');
+  const cells=pins.locator('td:is([data-cell-state=excess],[data-cell-state=unknown])');
   await expect(cells).toHaveCount(2);
   for(const cell of await cells.all()){
    await expect(cell).toBeInViewport({ratio:.9});
@@ -205,7 +220,7 @@ test('Returns scan dock stays at the viewport bottom during animated entry and w
  await expectDock();
 });
 
-for(const width of [320,390,1440])test('Returns footer actions follow the selected ASN at '+width,async({beam:page},info)=>{
+for(const width of [320,390,1440])test('Returns footer actions and capsule Results follow the selected ASN at '+width,async({beam:page},info)=>{
  await page.setViewportSize({width,height:850});
  const item={seller:'Fictional store',sku:'A',barcode:'0012345678901',name:'Field jacket',qty:3,returnChannel:'b2b'};
  const raw=['FIRST','SECOND','THIRD'].map((receipt,i)=>({...item,receipt,external:'ASN-0'+(i+1),returnTracking:'0000-'+(i+1)+'-0101'}));
@@ -215,7 +230,9 @@ for(const width of [320,390,1440])test('Returns footer actions follow the select
  const barcode=page.locator('#returnPrimaryActions #receiptBarcode');
  await expect(barcode).toHaveCount(1);
  const stableBarcode=await barcode.elementHandle();
- const results=page.locator('#returnPrimaryActions #activeOrderInfo');
+ const results=sheet.locator('.return-scope-progress #activeOrderInfo');
+ await expect(results).toBeVisible();
+ await expect(results).toHaveAttribute('aria-controls','orderInfoPopover');
  await expect(page.locator('[data-results-receipt]')).toHaveCount(1);
  await expect(page.locator('#orderTabs [data-order-tab]')).toHaveCount(3);
  for(const id of ['FIRST','SECOND','FIRST']){

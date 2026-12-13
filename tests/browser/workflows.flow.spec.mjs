@@ -10,15 +10,24 @@ test('UX-05/06/08/09/10/11 Returns tracking, scanner routing, frozen verdicts an
   await page.keyboard.press('Enter');
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*3/);
   for (let i = 0; i < 3; i++) await enterScan(scan, '0012345678901');
-  const activity = page.locator('#scanActivitySection [data-cell-state]');
-  await expect(activity).toHaveCount(4);
-  await expect(activity.last()).toHaveAttribute('data-cell-state', 'excess');
-  for (const item of (await activity.all()).slice(0, 3)) await expect(item).toHaveAttribute('data-cell-state', 'accepted');
+  const rail=page.locator('#returnScanSequence'),rolling=page.locator('#scanActivity');
+  const pins=page.locator('#scanActivitySection').getByRole('region',{name:'고정된 스캔',exact:true});
+  const pinnedOrdinals=pins.locator('[data-scan-ordinal]');
+  const status=container=>container.locator('[data-cell-state]').evaluateAll(nodes=>nodes.map(node=>node.dataset.cellState));
+  await expect(rail.locator('[data-scan-ordinal]')).toHaveText(['1','2','3']);
+  await expect(pinnedOrdinals).toHaveText(['4']);
+  await expect.poll(()=>status(rolling)).toEqual(['accepted','accepted','accepted']);
+  await expect.poll(()=>status(pins)).toEqual(['excess']);
+  const excess=await pins.locator('tr[data-sequence-row]').getAttribute('data-return-scan-event');
+  expect(excess).toBeTruthy();
   await enterScan(scan, 'not-in-reference');
-  await expect(activity.last()).toHaveAttribute('data-cell-state', 'unknown');
+  await expect(pinnedOrdinals).toHaveText(['4','5']);
+  await expect.poll(()=>status(pins)).toEqual(['excess','unknown']);
   await page.locator('#undo').click();
-  await expect(activity).toHaveCount(4);
-  await expect(activity.last()).toHaveAttribute('data-cell-state', 'excess');
+  await expect(pinnedOrdinals).toHaveText(['4']);
+  await expect.poll(()=>status(pins)).toEqual(['excess']);
+  await expect(pins.locator('tr[data-sequence-row]')).toHaveAttribute('data-return-scan-event',excess);
+  await expect.poll(()=>status(rolling)).toEqual(['accepted','accepted','accepted']);
 });
 
 test('UX-15/16 Returns resumes an actual browser checkpoint without reloading RAW', async ({ beam: page }) => {

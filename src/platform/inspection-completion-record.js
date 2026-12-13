@@ -1,11 +1,13 @@
 // @ts-check
+import { validInventoryObservation } from './inventory-observation.js';
 
 /** @typedef {'outbound' | 'inventory'} InspectionWorkflow */
 /** @typedef {{workspaceId: string, workflow: InspectionWorkflow, referenceId: string, workbookId: string, previousReferenceId?: string}} InspectionReference */
 /** @typedef {InspectionReference & {runId: string, generation: string, legacy: boolean}} InspectionRun */
 /** @typedef {InspectionRun & {groupId: string, box: string | null}} InspectionScope */
 /** @typedef {{sku: string, barcode: string, name: string, brand?: string, known: boolean}} CapturedProduct */
-/** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case', caseUnitsOverride?: number, recordedCaseQuantity?: number, innerBox?: number, product?: CapturedProduct}} InspectionEvent */
+/** @typedef {{method:'field'|'camera'|'paste',recordedAt:number,physicalAt:number|null,importId:string|null,importRow:number|null,timeZone:string,result:'accepted'|'excess'|'unexpected',product:{sku:string,barcode:string,name:string}|null}} InventoryObservation */
+/** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case', caseUnitsOverride?: number, recordedCaseQuantity?: number, innerBox?: number, product?: CapturedProduct, observation?: InventoryObservation}} InspectionEvent */
 /** @typedef {{covered: number, excess: number, unverified: number}} InspectionProgress */
 /** @typedef {{key: string, revision: string}} DraftRevision */
 /** @typedef {DraftRevision & {run?: {referenceId: string, runId: string}}} ScopedDraftRevision */
@@ -100,10 +102,12 @@ export function decodeInspectionEvents(entries, workflow, legacyPrefix) {
     const product=entry.product;
     if (product !== undefined && (legacy || workflow !== 'outbound' || !validCapturedProduct(product) ||
         (unit === 'case' && units === undefined))) return null;
+    const observation=entry.observation;
+    if(observation!==undefined&&(legacy||workflow!=='inventory'||!validInventoryObservation(observation,entry.at)))return null;
     // Display evidence is optional and must never change replay interpretation.
     const captured=entry.recordedCaseQuantity;
     const recorded=!legacy && unit==='case' && units===undefined && validCaseQuantity(captured) ? {recordedCaseQuantity:captured} : {};
-    events.push({ id, value: entry.value, at: entry.at, unit, ...recorded, ...(units === undefined ? {} : {caseUnitsOverride:units}), ...(innerBox === undefined ? {} : {innerBox}), ...(product === undefined ? {} : {product}) });
+    events.push({ id, value: entry.value, at: entry.at, unit, ...recorded, ...(units === undefined ? {} : {caseUnitsOverride:units}), ...(innerBox === undefined ? {} : {innerBox}), ...(product === undefined ? {} : {product}), ...(observation===undefined?{}:{observation:/** @type {InventoryObservation} */ (observation)}) });
   }
   return events;
 }

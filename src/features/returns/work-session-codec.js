@@ -19,7 +19,7 @@ function assignedEvent(event) {
 }
 
 function validConfirmation(entry) {
-  return entry && typeof entry.receipt === 'string' && !!entry.receipt &&
+  return entry && !Object.prototype.propertyIsEnumerable.call(entry,'archive') && typeof entry.receipt === 'string' && !!entry.receipt &&
     typeof entry.batch === 'string' && typeof entry.signature === 'string' &&
     (entry.originalBatch === undefined || (typeof entry.originalBatch === 'string' && !!entry.originalBatch &&
       entry.originalBatch !== entry.batch && entry.signature.startsWith('v2:sha256-chunks:'))) &&

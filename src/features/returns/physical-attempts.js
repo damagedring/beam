@@ -110,5 +110,28 @@ export function createPhysicalAttempts({db,legacy,local,workspace,baseKey,valid,
    done(lineage?.latest===source.key&&!!lineage.draft);
   }));
  }
- return {read,open,resume:source=>open(source,'seed',true),save,history,hasDraft};
+ // Snapshot only the selected record, original, and immediate predecessor.
+ async function portable({base,key,revision,historical}){
+  const legacyRoot=local&&base===key?await legacy.read(base):null;
+  return db.transact('readonly',(store,done)=>pointer(store,base,lineage=>{
+   if(!historical&&(lineage?.latest??base)!==key){done({status:'changed'});return;}
+   if(key!==base&&!lineage){done({status:'missing'});return;}
+   readKey(store,key,stored=>{
+    const record=stored??legacyRoot;
+    if(!record){done({status:'missing'});return;}
+    if(!validFor(record,key,base)){done({status:'damaged'});return;}
+    if(record.revision!==revision){done({status:'changed'});return;}
+    if(!record.finishedAt){done({status:'unsupported'});return;}
+    if(key===base){done({status:'ready',record,original:record,parent:null});return;}
+    readKey(store,base,original=>{
+     if(!validFor(original,base,base)||!original.finishedAt){done({status:'damaged'});return;}
+     const parentKey=record.predecessor;
+     const finish=parent=>done(!validFor(parent,parentKey,base)||!parent.finishedAt?
+      {status:'damaged'}:{status:'ready',record,original,parent});
+     if(parentKey===base)finish(original);else readKey(store,parentKey,finish);
+    });
+   });
+  }));
+ }
+ return {read,open,resume:source=>open(source,'seed',true),save,history,hasDraft,portable};
 }

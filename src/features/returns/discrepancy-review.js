@@ -1,35 +1,8 @@
 import {registerConfirmationAction} from '../../ui/action-confirmation.js';
 import {savedReturnConfirmation} from './work-session.js';
 
-// Follow-up is separate from physical evidence and never sends a message or writes WMS.
-const actionPrefix = 'return-discrepancy:';
-const reviewTransitions = Object.freeze({
-  counted: [['reported', '고객사에 전달했어요', 'Report sent to customer']],
-  reported: [
-    ['new-reference', '새 전산을 받았어요', 'Revised order received'],
-    ['confirmed-original', '고객사가 기존 전산을 확정했어요', 'Customer confirmed original order'],
-  ],
-  'new-reference': [],
-  'confirmed-original': [['adjustment-requested', '재고 조정을 요청했어요', 'Inventory adjustment requested']],
-  'adjustment-requested': [['adjusted', '재고 조정을 확인했어요', 'Inventory adjustment verified']],
-  adjusted: [],
-});
-
-export function discrepancyReview(record, audit = []) {
-  if (record?.outcome !== 'difference') return null;
-  const note = JSON.stringify([record.originalBatch || record.batch, record.at]);
-  let stage = 'counted';
-  for (const event of audit) {
-    if (event.receipt !== record.receipt || event.note !== note || !event.action?.startsWith(actionPrefix)) continue;
-    const next = event.action.slice(actionPrefix.length);
-    if (reviewTransitions[stage].some(([id]) => id === next)) stage = next;
-  }
-  return {stage, note, actions: reviewTransitions[stage]};
-}
-
-export function discrepancyReviewAction(review, next) {
-  return review?.actions.some(([id]) => id === next) ? actionPrefix + next : null;
-}
+import {discrepancyReview,discrepancyReviewAction} from './discrepancy-steps.js';
+export {discrepancyReview,discrepancyReviewAction} from './discrepancy-steps.js';
 
 export function discrepancyReviewLabel(stage, l) {
   return l(...({

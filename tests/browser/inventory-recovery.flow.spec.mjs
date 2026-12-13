@@ -61,12 +61,17 @@ test('UX-17a restores pasted and scanned events in carton order, then undo and F
   await expect(sequence(page)).toHaveCount(0);
 
   await chooseInventoryScope(page, location, boxA);
-  await expect(sequence(page)).toHaveCount(3);
+  const pins=page.getByRole('region',{name:'고정된 스캔',exact:true});
+  await expect(sequence(page)).toHaveText(['1','2']);
+  await expect(pins.getByRole('button',{name:'스캔 3 · 미확인',exact:true})).toBeVisible();
+  await expect(pins.locator('tbody tr')).toContainText(unknown);
+  await expect(page.locator('#cartonHistory')).not.toContainText(unknown);
   await expect(input(page)).toBeEnabled();
   await expect(await checkpointEvents(page)).toEqual([before]);
 
   await page.locator('#cartonUndo').click();
   await expect.poll(checkpointEvents.bind(null, page)).toEqual([before.slice(0, 2)]);
+  await expect(pins).toHaveCount(0);
   await clickReceiptAction(page,'#cartonFinish');
   await expect(feedback(page)).toHaveText('검수를 완료했어요.');
   await expect.poll(checkpointEvents.bind(null, page)).toEqual([]);

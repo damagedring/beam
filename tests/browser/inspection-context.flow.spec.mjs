@@ -118,7 +118,15 @@ test.describe('tap the full scope capsule',()=>{
   const {width,height}=await info.boundingBox();
   expect(width).toBeGreaterThanOrEqual(44);
   expect(height).toBeGreaterThanOrEqual(44);
-  await page.locator('#cartonCurrent').tap();
+  await info.scrollIntoViewIfNeeded();
+  const label=page.locator('#cartonCurrent');
+  await expect(label).toHaveText('BOX-1');
+  const hit=await label.evaluate(node=>{
+   const rect=node.getBoundingClientRect(),x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+   return {x,y,id:document.elementFromPoint(x,y)?.id};
+  });
+  expect(hit.id).toBe('outboundScopeInfo');
+  await page.touchscreen.tap(hit.x,hit.y);
   const pane=page.locator('#outboundScopePopover');
   await expect(pane).toHaveAttribute('data-preview','false');
   await expect(page.locator('#beamContextPanel')).toBeHidden();

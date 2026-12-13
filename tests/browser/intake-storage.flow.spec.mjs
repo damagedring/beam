@@ -185,6 +185,16 @@ test('Intake plan is written once, final append failure is atomic, and missing o
     const summary=(await reopened.historyPage(profile)).rows[0];
     const page1=await reopened.historyEvents(profile,summary);
     const page2=await reopened.historyEvents(profile,summary,{before:page1.next});
+    const portable=await reopened.portableSelection(profile,summary);
+    let archiveWrites=0;
+    const originalTransaction=IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction=function(stores,mode,...args){
+      if(this.name===db && mode==='readwrite')archiveWrites++;
+      return originalTransaction.call(this,stores,mode,...args);
+    };
+    let stale;
+    try{stale=(await reopened.portableSelection(profile,{...summary,revision:100})).status;}
+    finally{IDBDatabase.prototype.transaction=originalTransaction;}
     const key = sequence => intakeKey(defaultInspectionWorkspace,'event',profile,plan.waybill,plan.receipt,String(sequence).padStart(16,'0'));
     await raw.transact('readwrite',(records,finish)=>{
       records.delete(key(50));const get=records.get(key(51));get.onsuccess=()=>{
@@ -195,14 +205,58 @@ test('Intake plan is written once, final append failure is atomic, and missing o
       };
     });
     const partial=await reopened.historyEvents(profile,summary);
+    const unexportable=(await reopened.portableSelection(profile,summary)).status;
     const snapshot=await raw.read(intakePlanKey(before.key));
     return {rejected,capturedSchema:before.schemaVersion,afterFailure:afterFailure.recorded,finished:summary.recorded,retry:retry.status,revisionRefused,
       newest:page1.rows[0],middle:page1.rows.at(-1).sequence,oldest:page2.rows.map(e=>e.sequence),
       plan:page1.plan.products.get(code),partial:[partial.integrity,partial.rows.length,partial.next],
+      archive:{status:portable.status,first:portable.record?.events[0][1],last:portable.record?.events.at(-1)[1],stale,
+        archiveWrites,unexportable,privateData:JSON.stringify(portable.record).includes('00045')},
       snapshot,privateData:JSON.stringify(snapshot).includes('never persist')};
   });
   expect(result).toMatchObject({rejected:true,capturedSchema:2,afterFailure:100,finished:101,retry:'advanced',revisionRefused:true,
     newest:{sequence:101,code:'000001',input:'SKU-가',inputSource:'camera',quantity:1,outcome:'accepted'},
-    middle:2,oldest:[1],plan:{name:'Original jacket',brand:'Demo',expected:101},partial:['partial',97,2],privateData:false});
+    middle:2,oldest:[1],plan:{name:'Original jacket',brand:'Demo',expected:101},partial:['partial',97,2],privateData:false,
+    archive:{status:'ready',first:1,last:101,stale:'changed',archiveWrites:0,unexportable:'missing-page',privateData:false}});
   expect(result.snapshot.runId).toBe('original-run');
+});
+
+test('completed Intake distinguishes equal-time order across the 100-entry history page', async ({beam:page}) => {
+ const evidence=await page.evaluate(async()=>{
+  const {createIntakeStore}=await import(new URL('features/returns/intake-store.js',document.baseURI));
+  const at='2026-04-20T02:30:00Z',repository=createIntakeStore({now:()=>new Date(at)});
+  const profile='synthetic-portable-baseline',a='00001',b='00002';
+  const capture=async(waybill,first)=>{
+   const expected=new Map([[a,2],[b,99]]);
+   const plan={receipt:'ASN-'+waybill,waybill,expected:101,scannable:expected,
+    signature:JSON.stringify([[a,'SKU-A',2],[b,'SKU-B',99]]),
+    products:new Map([[a,{sku:'SKU-A',name:'A'}],[b,{sku:'SKU-B',name:'B'}]])};
+   for(const code of [...first,...Array(98).fill(b)])await repository.append(profile,plan,code);
+   const directory=await repository.historyPage(profile);
+   const selected=directory.rows.find(x=>x.waybill===waybill);
+   const firstPage=await repository.historyEvents(profile,selected);
+   const secondPage=await repository.historyEvents(profile,selected,{before:firstPage.next});
+   const ordered=[...firstPage.rows,...secondPage.rows].sort((x,y)=>x.sequence-y.sequence);
+   const archive=await repository.portableSelection(profile,selected);
+   return {
+    recorded:selected.recorded,
+    plan:[...firstPage.plan.products.values()].map(x=>[x.code,x.expected]),
+    pageSizes:[firstPage.rows.length,secondPage.rows.length],
+    integrity:[firstPage.integrity,secondPage.integrity],
+    first:ordered.slice(0,3).map(x=>x.code),
+    archiveFirst:archive.record?.events.slice(0,3).map(event=>event[2]),
+    last:ordered.at(-1).sequence,
+    timestamps:[...new Set(ordered.map(x=>x.at))],
+   };
+  };
+  return [await capture('00017',[a,b,a]), await capture('00018',[a,a,b])];
+ });
+ const expected={
+  recorded:101,plan:[['00001',2],['00002',99]],pageSizes:[100,1],
+  integrity:['complete','complete'],last:101,timestamps:['2026-04-20T02:30:00.000Z'],
+ };
+ expect(evidence).toEqual([
+  {...expected,first:['00001','00002','00001'],archiveFirst:['00001','00002','00001']},
+  {...expected,first:['00001','00001','00002'],archiveFirst:['00001','00001','00002']},
+ ]);
 });

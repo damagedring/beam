@@ -1,5 +1,9 @@
 import { expect } from '@playwright/test';
+import { trustedScanner } from './scanner-fixture.mjs';
 import { clickReceiptAction, chooseInventoryScope, loadCartons, returnsInspection, test } from './beam-fixture.mjs';
+
+// The Playwright clock replaces Event.timeStamp. Keep actual input stamps here.
+test.use({fixedInspectionClock:false});
 
 async function wedge(page, value) {
   await page.keyboard.type(value);
@@ -42,7 +46,7 @@ test('UX-08 Returns scanner ignores ordinary, modified, composing, repeating and
   await expect(dialog).toBeHidden();
   await page.evaluate(() => document.activeElement.blur());
 
-  await wedge(page, code);
+  await trustedScanner(page, code);
   await expect(entries).toHaveCount(1);
   await expect(entries.first()).toHaveAttribute('data-cell-state', 'accepted');
 });
@@ -64,7 +68,7 @@ test('UX-08 Inventory scanner leaves the editable search field and ignored burst
   await field.blur();
   await expectIgnoredBursts(page, code, entries);
 
-  await wedge(page, code);
+  await trustedScanner(page, code);
   await expect(field).toHaveValue('');
   await expect(entries).toHaveCount(1);
   await expect(entries.first()).toHaveAttribute('data-result', 'accepted');

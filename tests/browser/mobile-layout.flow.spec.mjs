@@ -59,6 +59,9 @@ test('coarse-pointer global controls stay reachable in home, search and Returns 
   await expect(page.locator('#barcode')).toBeEnabled();
   await enterScan(page.locator('#barcode'), '0012345678901');
   await checkLayout(page, info, 'returns-inspection');
+  const results=page.locator('#activeOrderInfo');
+  await expect(results).toHaveAttribute('aria-describedby','returnActiveAsn returnInspectionCount');
+  await expect(page.locator('#returnActiveAsn')).toBeVisible();
   const finish = page.locator('#returnPrimaryActions #confirmInspection');
   await expect(finish).toBeInViewport();
   const left = (await finish.boundingBox()).x;

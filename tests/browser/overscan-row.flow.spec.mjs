@@ -9,7 +9,8 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
  if(returns)await returnsInspection(page,{singleOrder:true});
  else{await loadCartons(page,workflow);await chooseOutboundCarton(page,'OUT-1','BOX-1');}
  const scan=page.locator(returns?'#barcode':'#cartonScan'),code=returns?'0012345678901':'0001234567890';
- const ledger=page.locator(returns?'#scanActivitySection':'#cartonHistory');
+ const ledger=page.locator(returns?'#scanActivitySection':'#cartonHistoryPanel');
+ const pins=ledger.getByRole('region',{name:'고정된 스캔',exact:true});
  const marker=page.locator(returns?'#returnProgressMarkers button':'#cartonProgressMarkers button');
  const detail=page.locator(returns?'#returnProgressNote':'#cartonProgressNote');
  const normal=ledger.locator('tr:has([data-cell-state=accepted])'),excess=ledger.locator('tr:has([data-cell-state=excess])');
@@ -18,6 +19,8 @@ for(const workflow of ['Returns','Outbound'])test(workflow+' marks only the rece
  await expect(excess).toHaveCount(0);
  await enterScan(scan,code);
  await expect(excess).toHaveCount(1);
+ await expect(pins.getByRole('button',{name:'스캔 4 · 초과'})).toHaveAttribute('aria-controls',await excess.getAttribute('id'));
+ await expect(ledger.locator(returns?'#scanActivity':'#cartonHistory').locator('[data-cell-state=excess]')).toHaveCount(0);
  if(returns){
   const notice=page.locator('#beamNoticeStrip');
   await expect(notice).toHaveAttribute('data-tone','overage');

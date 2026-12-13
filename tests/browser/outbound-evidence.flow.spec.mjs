@@ -30,6 +30,16 @@ async function getDraft(page){
  });
 }
 
+const portableHistory=(page,label)=>page.evaluate(async({group,label})=>{
+ const {createInspectionHistory}=await import(new URL('platform/inspection-history.js',document.baseURI));
+ const {defaultInspectionWorkspace}=await import(new URL('platform/inspection-completion-record.js',document.baseURI));
+ const history=createInspectionHistory(defaultInspectionWorkspace);
+ const records=await history.list();
+ const source=records.find(row=>row.kind==='outbound'&&row.group===group&&row.box===label);
+ const selected=await history.portableOutboundSelection(source);
+ return {status:selected.status,record:selected.record,current:await selected.isCurrent?.(),revision:source?.revision};
+},{group,label});
+
 test('two recorded FULL sixes and original comparison survive a replacement with pack eight',async({beam:page},info)=>{
  await loadCartons(page,'Outbound',cartonEvidenceWorkbook());
  await chooseOutboundCarton(page,group,first);
@@ -39,6 +49,11 @@ test('two recorded FULL sixes and original comparison survive a replacement with
  await enterScan(field,caseCode);
  await finish(page);
  await page.reload();
+ const portable=await portableHistory(page,first);
+ expect(portable).toMatchObject({status:'ready',current:true,record:{workflow:'outbound',order:group,carton:first,
+   items:[[expect.any(String),expect.any(String),'Original jacket',12,12,'']],
+   actions:[{kind:'scan',unit:'case',quantity:6,sequence:1},{kind:'scan',unit:'case',quantity:6,sequence:2}]}});
+ expect(portable.record.workId).toMatch(/^[0-9a-f]{64}$/);
  let archive=await openHistory(page,first);
  await expect(archive.getByText('예정 12 · 실물 12',{exact:true})).toBeVisible();
  await expect(archive.getByText('Original jacket',{exact:true})).toBeVisible();
@@ -56,6 +71,7 @@ test('two recorded FULL sixes and original comparison survive a replacement with
  await expect(page.locator('#cartonCount')).toContainText('8 / 전체 예정 16 EA');
  await page.locator('#cartonBack').click();
  await goBeamHome(page);
+ expect(await portableHistory(page,first)).toEqual(portable);
  archive=await openHistory(page,first);
  await expect(archive.getByText('예정 12 · 실물 12',{exact:true})).toBeVisible();
  await archive.getByRole('button',{name:'작업 이력'}).click();
@@ -112,6 +128,11 @@ test('correction, undo and failed Finish retain one attempt and exact durable ch
  expect((await getDraft(page)).jobId).toBe(before.jobId);
  await finish(page,true);
  await page.reload();
+ const portable=await portableHistory(page,first);
+ expect(portable).toMatchObject({status:'ready',record:{actions:[
+   {kind:'scan',quantity:6,sequence:1},{kind:'adjust',quantity:4,before:6,scanSequence:1},
+   {kind:'scan',quantity:6,sequence:3},{kind:'undo',before:6,scanSequence:3},
+ ],effective:[{caseUnitsOverride:4}]}});
  const archive=await openHistory(page,first);
  await expect(archive.getByText('예정 12 · 실물 4',{exact:true})).toBeVisible();
  await archive.getByRole('button',{name:'작업 이력'}).click();
@@ -145,16 +166,46 @@ test('a missing draft action keeps valid effective scans and repairs only that r
  await page.locator('#cartonUndo').click();
  await full(page);
  await enterScan(page.locator('#cartonScan'),caseCode);
- await expect.poll(async()=>(await getDraft(page))?.actionManifest.partial).toBe(true);
+ await expect.poll(async()=>{
+  const saved=await getDraft(page);
+  return [saved?.actionManifest.partial,saved?.actionManifest.count,saved?.events.length];
+ }).toEqual([true,3,2]);
  const recovered=await getDraft(page);
  expect(recovered.jobId).toBe(before.jobId);
  expect(recovered.revision).not.toBe(before.revision);
  expect(recovered.events).toHaveLength(2);
  await finish(page);
  await page.reload();
+ expect((await portableHistory(page,first)).status).toBe('unsupported');
  const archive=await openHistory(page,first);
  await expect(archive.getByText('예정 12 · 실물 12',{exact:true})).toBeVisible();
  await archive.getByRole('button',{name:'작업 이력'}).click();
  await expect(archive.getByText(/일부 작업 이력만 저장됐어요/)).toBeVisible();
  await expect(archive.locator('article strong')).toHaveText([/#1 · 스캔/,/#2 · 되돌림/,/#3 · 스캔/]);
+});
+
+
+test('selected portable Outbound reads all action pages and does not treat a missing page as complete',async({beam:page})=>{
+ await loadCartons(page,'Outbound',cartonEvidenceWorkbook({quantity:162}));
+ await chooseOutboundCarton(page,group,first);
+ await full(page);
+ for(let i=0;i<27;i++)await enterScan(page.locator('#cartonScan'),caseCode);
+ await finish(page);
+ const portable=await portableHistory(page,first);
+ expect(portable).toMatchObject({status:'ready',current:true,record:{items:[[expect.any(String),expect.any(String),'Original jacket',162,162,'']]}});
+ expect(portable.record.actions).toHaveLength(27);
+ for(const sequence of [1,25,26,27])expect(portable.record.actions[sequence-1]).toMatchObject({sequence,quantity:6,input:caseCode});
+ await page.evaluate(async revision=>{
+  const {createIndexedRecoveryStore}=await import(new URL('platform/indexed-recovery.js',document.baseURI));
+  const raw=createIndexedRecoveryStore(undefined,'beam-inspection-completions');
+  await raw.transact('readwrite',(records,finish)=>{
+   const req=records.getAll();
+   req.onsuccess=()=>{
+    const page=req.result.find(row=>row.kind==='inspection-action-page'&&row.revision===revision&&row.actions[0].sequence===26);
+    if(!page){records.transaction.abort();return;}
+    records.delete(page.key);finish();
+   };
+  });
+ },portable.revision);
+ expect((await portableHistory(page,first)).status).toBe('missing-page');
 });

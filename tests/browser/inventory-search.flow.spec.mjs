@@ -124,9 +124,25 @@ test('UX-05/06/07/17/18/20 Inventory selects exact scopes and keeps separate cou
   await carton.press('Enter');
   await expect(inspection).toBeHidden();
   await expect(result).toBeFocused();
-  await expect(result).toHaveAccessibleName(/ZONE-01.*0007/);
-  await result.press('ArrowDown');
-  await expect(result).toHaveAccessibleName(/ZONE-01.*0008/);
+  await expect(result).toHaveAccessibleName(/ZONE-01.*일치하는 박스 2개/);
+  await expect(result).toContainText('7 EA');
+  await expect(page.locator('#outboundReceiptHost .outbound-activate')).toHaveText('검수할 박스 선택');
+  await result.press('Enter');
+  const chooser=page.locator('#outboundReceiptHost .outbound-ticket-dialog');
+  const stubs=chooser.locator('.outbound-carton');
+  await expect(chooser).toBeVisible();
+  await expect(stubs).toHaveCount(2);
+  await expect(stubs.nth(0)).toHaveAccessibleName(/0007.*3 EA/);
+  await expect(stubs.nth(1)).toHaveAccessibleName(/0008.*4 EA/);
+  await expect(stubs.nth(0)).toBeFocused();
+  await expect(inspection).toBeHidden();
+  await stubs.nth(0).press('ArrowDown');
+  await expect(stubs.nth(1)).toBeFocused();
+  await stubs.nth(1).press('Enter');
+  await expect(chooser).toBeHidden();
+  await expect(scope).toHaveText('0008');
+  await expect(count).toContainText('0 / 4');
+  await back.click();
 
   await carton.fill('0007');
   expect(await carton.evaluate(node=>node.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true})))).toBe(false);

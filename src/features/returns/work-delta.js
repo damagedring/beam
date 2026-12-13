@@ -1,3 +1,4 @@
+import { returnArchiveMatchesConfirmation } from '../../inspection-archive/returns.js';
 import {validReturnBoxCollections} from './box-collection-record.js';
 import {MAX_RETURN_WORK_SHEETS} from './work-session.js';
 
@@ -9,7 +10,19 @@ export function createWorkDelta({getState, isEnglish, workFields, Engine, Mappin
  const workKeys=new Set([...Object.keys(workDetailLimits),'version','savedAt','archivedPending','archivedScans','assignment','audit','autoPaused','availabilityEnabled','confirmations','currentBatch','orderTabs','pending','receipt','receiptLocked','scans','store','storeSelection','confirmationCommitments','searchMode','workNumber','workSheets','boxCollections']),excludedKeys=new Set(['data','customerNames','sources']);
  function checkedWorkKeys(work,fullState=false){if(!work||typeof work!=='object'||Array.isArray(work)||Object.keys(work).some(k=>!workKeys.has(k)&&!(fullState&&excludedKeys.has(k))))throw fail('지원하지 않는 추가 작업 정보가 있어 기록 전용 저장·복원을 중단합니다. 전체 작업파일 기능은 유지됩니다.','Unsupported additional work fields prevent work-only backup/restore. Full work-file functionality remains available.');}
  function validTimestamp(value){if(typeof value!=='string')return false;const m=value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(?:Z|([+-])(\d{2}):(\d{2}))$/);if(!m)return false;const y=+m[1],month=+m[2],day=+m[3],days=[31,(y%4===0&&(y%100!==0||y%400===0))?29:28,31,30,31,30,31,31,30,31,30,31];return month>=1&&month<=12&&day>=1&&day<=days[month-1]&&+m[4]<24&&+m[5]<60&&+m[6]<60&&(!m[7]||(+m[8]<24&&+m[9]<60))&&Number.isFinite(Date.parse(value));}
- function checkedConfirmations(value){if(value===undefined)return [];if(!Array.isArray(value)||value.some(c=>!c||typeof c!=='object'||Array.isArray(c)||Object.keys(c).some(k=>!['receipt','batch','at','signature','outcome','originalBatch'].includes(k))||typeof c.receipt!=='string'||!c.receipt.trim()||typeof c.batch!=='string'||typeof c.signature!=='string'||(c.originalBatch!==undefined&&(typeof c.originalBatch!=='string'||!c.originalBatch||c.originalBatch===c.batch||!c.signature.startsWith('v2:sha256-chunks:')))||(c.outcome!==undefined&&!['matched','difference'].includes(c.outcome))||!validTimestamp(c.at)))throw fail('확정 기록의 추가 정보 또는 형식을 확인할 수 없습니다. 기록 전용 저장을 중단합니다.','Unsupported confirmation fields or format prevent work-only backup.');return value;}
+ const validatedArchives=new WeakMap();
+ function checkedArchive(record){
+  if(record.archive===undefined)return true;
+  // The capture/restore owner deep-freezes hidden archives. A parsed
+  // checkpoint never skips its first evidence check.
+  const cacheable=!Object.prototype.propertyIsEnumerable.call(record,'archive')&&Object.isFrozen(record.archive);
+  const bound=[record.archive,record.signature,record.batch,record.receipt,record.at,record.outcome,record.originalBatch];
+  if(cacheable&&validatedArchives.get(record)?.every((value,i)=>value===bound[i]))return true;
+  if(!returnArchiveMatchesConfirmation(record))return false;
+  if(cacheable)validatedArchives.set(record,bound);
+  return true;
+ }
+ function checkedConfirmations(value){if(value===undefined)return [];if(!Array.isArray(value)||value.some(c=>!c||typeof c!=='object'||Array.isArray(c)||Object.keys(c).some(k=>!['receipt','batch','at','signature','outcome','originalBatch','archive'].includes(k))||typeof c.receipt!=='string'||!c.receipt.trim()||typeof c.batch!=='string'||typeof c.signature!=='string'||(c.originalBatch!==undefined&&(typeof c.originalBatch!=='string'||!c.originalBatch||c.originalBatch===c.batch||!c.signature.startsWith('v2:sha256-chunks:')))||(c.outcome!==undefined&&!['matched','difference'].includes(c.outcome))||!validTimestamp(c.at)||!checkedArchive(c)))throw fail('확정 기록의 추가 정보 또는 형식을 확인할 수 없습니다. 기록 전용 저장을 중단합니다.','Unsupported confirmation fields or format prevent work-only backup.');return value;}
 
 
  const eventStrings=new Set(['scanOutcome','id','barcode','sku','kind','inputSource','at','batch','receipt','workStoreKey','holdForStore','holdOrigin']);
@@ -112,8 +125,8 @@ export function createWorkDelta({getState, isEnglish, workFields, Engine, Mappin
   const chunks=[];for(let i=0;i<signature.length;i+=65536){chunks.push(await digest(['legacy-confirmation-chunk-v1',i,signature.slice(i,i+65536)]));assertCurrent(c);}
   const root=await digest([legacyScheme,signature.length,65536,chunks]);assertCurrent(c);return {scheme:legacyScheme,root,utf16Length:signature.length};
  }
- function cleanConfirmation(record){return {receipt:record.receipt,batch:record.batch,signature:record.signature,at:record.at,...(record.originalBatch?{originalBatch:record.originalBatch}:{}),...(record.outcome?{outcome:record.outcome}:{})};}
- async function preparePayload(serialize,{compact=false}={}){
+ function cleanConfirmation(record,includePortableArchive){return {receipt:record.receipt,batch:record.batch,signature:record.signature,at:record.at,...(record.originalBatch?{originalBatch:record.originalBatch}:{}),...(record.outcome?{outcome:record.outcome}:{}),...(includePortableArchive&&record.archive?{archive:record.archive}:{})};}
+ async function preparePayload(serialize,{compact=false,includePortableArchive=false}={}){
   checkedWorkShape(getState(),true);if(!compact)Engine.validateSession(getState(),{preserveIndex:true});
   const c=capture(),reference=await verifiedReferences(c),cache=new Map(),safeCache=new Map();
   const isSafe=signature=>{if(!safeCache.has(signature))safeCache.set(signature,safeV2(signature));return safeCache.get(signature);};
@@ -125,7 +138,7 @@ export function createWorkDelta({getState, isEnglish, workFields, Engine, Mappin
    assertCurrent(c);checkedWorkShape(getState(),true);if(!compact)Engine.validateSession(getState(),{preserveIndex:true});const work=Object.fromEntries(Object.entries(getState()).filter(([key])=>workKeys.has(key)));work.savedAt=new Date().toISOString();
    function cleanSheet(dst,src){
     const commitments=checkedCommitments(src.confirmationCommitments),confirmed=[];
-    for(const record of checkedConfirmations(src.confirmations)){if(isSafe(record.signature))confirmed.push(cleanConfirmation(record));else{const commitment=cache.get(record.signature);if(!commitment)throw fail('확정 기록이 바뀌었습니다. 다시 저장하세요.','Confirmation records changed. Save again.');commitments.push({receipt:record.receipt,batch:record.batch,at:record.at,...commitment});}}
+    for(const record of checkedConfirmations(src.confirmations)){if(isSafe(record.signature))confirmed.push(cleanConfirmation(record,includePortableArchive));else{const commitment=cache.get(record.signature);if(!commitment)throw fail('확정 기록이 바뀌었습니다. 다시 저장하세요.','Confirmation records changed. Save again.');commitments.push({receipt:record.receipt,batch:record.batch,at:record.at,...commitment});}}
     dst.confirmations=confirmed;
     const seen=new Set();dst.confirmationCommitments=commitments.filter(item=>{const key=JSON.stringify(item);if(seen.has(key))return false;seen.add(key);return true;});
     return dst;
@@ -152,7 +165,9 @@ export function createWorkDelta({getState, isEnglish, workFields, Engine, Mappin
   // Detach only bounded work data, never the large current reference arrays.
   // A caller mutating its parsed file during asynchronous checks cannot alter
   // what was reviewed. Opaque plans do not expose mutable work arrays.
-  const workText=JSON.stringify(delta.work),expected={...delta.reference},c=capture(),reference=await verifiedReferences(c);assertCurrent(c);
+  // A portable projection belongs to a local storage checkpoint, never
+  // to a user-provided work-only restore or provider payload.
+  const workText=JSON.stringify(delta.work,(key,value)=>key==='archive'?undefined:value),expected={...delta.reference},c=capture(),reference=await verifiedReferences(c);assertCurrent(c);
   if(reference.root!==expected.root)throw fail('현재 기준자료가 저장 당시와 다릅니다. 원본 파일과 열 연결을 확인하세요.','Current reference data differs from this backup. Check the original file and column mapping.');
   if(reference.customerRoot!==expected.customerRoot)throw fail('고객명 조회 자료가 저장 당시와 다릅니다. 고객명 열 연결도 확인하세요.','Customer lookup data differs from this backup. Check its customer-name mapping too.');
   const candidate={...JSON.parse(workText),data:c.data,customerNames:c.names,sources:getState().sources||{}};checkedWorkShape(candidate,true);Engine.validateSession(candidate,{preserveIndex:true});assertCurrent(c);

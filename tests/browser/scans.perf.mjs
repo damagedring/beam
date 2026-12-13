@@ -96,24 +96,29 @@ for (const mode of ['returns', 'cartons']) {
       checkpoints.push(await memory(cdp));
     }
     await cdp.detach();
-    // Keep the existing 400-node growth guard outside the intentionally visible
-    // Returns rows added by this layout. Count actual attached nodes, never detached
-    // work or the original five-row allowance; also guard the populated plateau.
-    const recentExpansion = carts ? {rows:0,nodes:0} : await page.evaluate(() => {
-      const rows=[...document.querySelectorAll('#scanActivity tr[data-sequence-row]')];
-      const extras=rows.slice(0,-5);
-      let nodes=0;
-      for(const row of extras){
-        const lane=document.querySelector('#returnScanSequence button[aria-controls="'+row.id+'"]')?.parentElement;
-        for(const root of [row,lane]){
-          if(!root)continue;
-          const cursor=document.createTreeWalker(root,NodeFilter.SHOW_ALL);
-          nodes++;
-          while(cursor.nextNode())nodes++;
-        }
-      }
-      return {rows:rows.length,nodes};
-    });
+    // Both wide ledgers deliberately mount 18 rows. Subtract only the actual
+    // attached expansion beyond the original five and enforce a separate plateau.
+    const recentExpansion = await page.evaluate(carts => {
+      const ledger=document.getElementById(carts?'cartonHistory':'scanActivity');
+      const rail=document.getElementById(carts?'cartonScanSequence':'returnScanSequence');
+      const rows=[...ledger.querySelectorAll('tr[data-sequence-row]')];
+      const paired=new Map([...rail.querySelectorAll('button[data-scan-ordinal]')]
+        .map(button=>[button.getAttribute('aria-controls'),button]));
+      const amount=node=>{
+        const cursor=document.createTreeWalker(node,NodeFilter.SHOW_ALL);
+        let count=1;
+        while(cursor.nextNode())count++;
+        return count;
+      };
+      return {
+        ordinals:rows.map(row=>Number(paired.get(row.id)?.dataset.scanOrdinal)),
+        linked:paired.size,
+        nodes:rows.slice(0,-5).reduce((count,row)=>{
+          const lane=paired.get(row.id)?.parentElement;
+          return count+(row.isConnected&&lane?.isConnected?amount(row)+amount(lane):0);
+        },0),
+      };
+    },carts);
     const longTasks = await page.evaluate(() => window.finishPerfTasks());
     const navigationMs = +(await navigateReceipt(page, carts)).toFixed(2);
     const windows = ['first', 'middle', 'late'].map((name, index) => {
@@ -132,11 +137,11 @@ for (const mode of ['returns', 'cartons']) {
       expect(frame.p95, `${mode} ${name} frame p95`).toBeLessThan(budget.frameP95);
     }
     expect(retainedMiB).toBeLessThan(10);
-    if(!carts){
-      expect(recentExpansion.rows).toBe(18);
-      const steadyNodes=checkpoints.slice(1).map(reading=>reading.nodes);
-      expect(Math.max(...steadyNodes)-Math.min(...steadyNodes)).toBeLessThan(100);
-    }
+    expect(recentExpansion.linked).toBe(18);
+    expect(recentExpansion.ordinals).toEqual(Array.from({length:18},(_,index)=>samples.length-17+index));
+    expect(recentExpansion.nodes).toBeLessThanOrEqual(13*52);
+    const steadyNodes=checkpoints.slice(1).map(reading=>reading.nodes);
+    expect(Math.max(...steadyNodes)-Math.min(...steadyNodes)).toBeLessThan(100);
     expect(checkpoints.at(-1).nodes - checkpoints[0].nodes - recentExpansion.nodes).toBeLessThan(400);
     expect(checkpoints.at(-1).listeners - checkpoints[0].listeners).toBeLessThan(25);
     expect(navigationMs).toBeLessThan(budget.navigationMs);

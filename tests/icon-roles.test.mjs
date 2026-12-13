@@ -21,7 +21,13 @@ test('the functional icon family is local, complete and keeps control semantics'
  }
  assert.doesNotMatch(html,/id="asn(?:Previous|Next)"/);
  assert.match(button('cartonLabelTrigger'),/href="#beam-glyph-barcode"/);
- assert.match(button('outboundScopeInfo'),/aria-label="[^"]+"[\s\S]*inspection-action-label[^>]*>Results <span aria-hidden="true">/);
+ for(const [id,pane] of [['outboundScopeInfo','outboundScopePopover'],['activeOrderInfo','orderInfoPopover']]){
+  const trigger=button(id);
+  assert.match(trigger,/aria-label="[^"]+"/);
+  assert.match(trigger,/aria-haspopup="dialog"/);
+  assert.ok(trigger.includes('aria-controls="'+pane+'"'));
+  assert.doesNotMatch(trigger,/>\s*Results\s*[<>]/);
+ }
  assert.match(button('availabilityToggle'),/role="switch".*aria-checked="false"/);
  assert.match(button('availabilityToggle'),/<span class="beam-sr" lang="en">Location<\/span>/);
  assert.match(button('availabilityToggle'),/beam-glyph-eye-open.*beam-glyph-eye-closed/);

@@ -40,8 +40,11 @@ test('a possible Returns mix appears in the top bar and clears on undo', async (
    if(page.viewportSize().width>760)expect(box.x+box.width/2).toBeCloseTo(banner.x+banner.width/2,0);
   };
   await assertTopRail();
-  const recent=page.locator('#scanActivity tr[data-mix-candidate]');
+  const pins=page.getByRole('region',{name:'고정된 스캔',exact:true});
+  const recent=pins.locator('tr[data-mix-candidate]');
   await expect(recent).toHaveCount(1);
+  await expect(pins.getByRole('button',{name:'스캔 4 · 초과',exact:true})).toBeVisible();
+  await expect(page.locator('#scanActivity tr[data-mix-candidate]')).toHaveCount(0);
   const high='rgb(247, 252, 161)';
   const status=recent.locator('[data-cell-state=excess]');
   await expect(status).toHaveAttribute('aria-label',/다른 ASN 혼입 가능성/);
@@ -166,13 +169,17 @@ test('moving a possible other-ASN scan removes exactly its units from the source
   const scanner=page.locator('#barcode'),quantity=page.locator('#returnInspectionCount');
   for(let i=0;i<9;i++)await enterScan(scanner,item.barcode);
   await expect(quantity).toHaveText('8 + 초과 1 / 8 EA');
-  await page.locator('#scanActivity tr[data-mix-candidate] button[data-assign-event]').click();
+  const pinned=page.getByRole('region',{name:'고정된 스캔',exact:true});
+  await expect(pinned.getByRole('button',{name:'스캔 9 · 초과',exact:true})).toBeVisible();
+  await expect(page.locator('#scanActivity tr[data-mix-candidate]')).toHaveCount(0);
+  await pinned.locator('tr[data-mix-candidate] button[data-assign-event]').click();
   await page.locator('#allocationCandidates [data-allocate-asn="DEMO-002"]').click();
   await expect(quantity).toHaveText('1 / 2 EA');
   const source=page.locator('#orderTabs [data-order-tab="DEMO-001"]');
   await source.click();
   await expect(quantity).toHaveText('8 / 8 EA');
   await expect(page.locator('#actual')).toHaveText('8');
+  await expect(pinned).toHaveCount(0);
 });
 
 for(const [width,known] of [[1440,false],[390,false],[1440,true]])test('returning from an undone automatic ASN route '+width+(known?' preserves a pre-existing sheet':' closes the empty temporary sheet'),async({beam:page})=>{

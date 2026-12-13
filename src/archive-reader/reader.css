@@ -1,0 +1,13 @@
+.portable-reader{min-height:100dvh;margin:0;padding:clamp(20px,5vw,70px) 18px;display:grid;place-items:center;box-sizing:border-box;color-scheme:light dark}
+.portable-reader .portable-reader-main{max-width:610px;width:100%;margin:0;padding:clamp(20px,4vw,48px);box-sizing:border-box}
+.portable-reader-main h1{font-size:clamp(28px,6vw,48px);line-height:1.07;margin:18px 0 12px;letter-spacing:-.045em}
+.portable-reader-brand{display:flex;align-items:center;gap:8px;font-size:.9rem;font-weight:700;letter-spacing:.02em}
+.portable-reader-main>p,.portable-reader-offline>p{line-height:1.6}
+.portable-reader-actions{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 34px}
+.portable-reader-offline h2{font-size:.95rem;letter-spacing:-.02em}
+.portable-reader #portableReaderStatus{min-height:1.4em;font-size:.85rem}
+.portable-reader .beam-portable-dialog p{line-height:1.5}
+
+.portable-reader .beam-portable-dialog::backdrop{background:rgb(0 0 0/.045);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.portable-reader .beam-portable-dialog .work-folder-tertiary{min-height:44px;padding-inline:12px}
+.portable-reader .beam-portable-dialog [aria-pressed=true]{background:color-mix(in srgb,currentColor 12%,transparent)}

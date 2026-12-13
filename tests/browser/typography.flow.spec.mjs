@@ -18,13 +18,18 @@ test('locally bundled fonts render work selection, inspection and print labels',
 
   await checkFont('#beamHomeSlotInbound .beam-home-en', 'Geist');
   await checkFont('#beamHomeSlotInbound .beam-home-ko', 'Pretendard Variable');
-  const symbol = page.getByRole('img', {name:'Beam',exact:true});
-  await expect(symbol).toBeVisible();
-  const symbolPath = await symbol.locator('path').getAttribute('d');
+  const homeCommand=page.getByRole('button',{name:'Beam 작업 바로 열기'}).and(page.locator('#beamHomeCommand'));
+  const symbol=homeCommand.locator('svg');
+  await expect(homeCommand).toBeVisible();
+  const symbolPath=await symbol.locator('#beam-symbol-shape').getAttribute('d');
   await expect(symbol).toHaveAttribute('viewBox','15 30 130 100');
+  await expect(symbol.locator('use')).toHaveAttribute('href','#beam-symbol-shape');
 
   await returnsInspection(page);
-  await expect(symbol).toBeHidden();
+  await expect(homeCommand).toBeHidden();
+  const navCommand=page.getByRole('button',{name:'Beam 작업 바로 열기'}).and(page.locator('#beamHomeBack'));
+  await expect(navCommand).toBeVisible();
+  await expect(navCommand.locator('svg[viewBox="15 30 130 100"] use')).toHaveAttribute('href','#beam-symbol-shape');
   await enterScan(page.locator('#barcode'), '0012345678901');
   await checkFont('#lastScannedName', 'Geist', 'Pretendard Variable');
 

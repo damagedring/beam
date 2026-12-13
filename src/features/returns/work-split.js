@@ -1,3 +1,4 @@
+import { splitReturnArchive } from '../../inspection-archive/returns.js';
 import {movableCompletion} from './split-completion.js';
 
 // Move local work membership without changing ASN assignment or signing off again.
@@ -66,7 +67,10 @@ export function applyReturnWorkSplit(work, asn, plan, batch, number) {
       assignment: '',
       receiptLocked: work.receipt === asn && !!work.receiptLocked,
       autoPaused: true,
-      confirmations: completed.map(record => ({...record,batch,originalBatch:record.originalBatch || record.batch})),
+      confirmations: completed.map(record => {
+        const movedRecord={...record,batch,originalBatch:record.originalBatch || record.batch};
+        return record.archive?splitReturnArchive(movedRecord,record.archive,crypto.randomUUID()):movedRecord;
+      }),
     },
   };
 }

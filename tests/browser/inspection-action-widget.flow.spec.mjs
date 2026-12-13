@@ -33,9 +33,15 @@ for(const width of [390,1440]){
   expect(await glyph(short)).not.toBe(await glyph(unknown));
   await enterScan(scan,'0012345678901');
   expect(await fill(cap)).toBe(quiet);
+  const quantity=widget.locator('#returnInspectionCount');
+  await expect(quantity).toHaveText('2 / 2 EA');
+  await expect(widget).not.toHaveAttribute('data-quantity-excess');
   await enterScan(scan,'0012345678901');
   expect(await glyph(over)).not.toBe(await glyph(unknown));
-  await expect(widget.locator('#returnInspectionCount')).toHaveText('2 / 2 EA');
+  await expect(quantity).toHaveText('2 + 초과 1 / 2 EA');
+  await expect(quantity).toHaveAttribute('aria-label','정상 확인 2 EA, 초과 1 EA, 예정 2 EA');
+  await expect(widget).toHaveAttribute('data-quantity-excess','');
+  expect(await fill(widget)).not.toBe(quiet);
   const buttons=await Promise.all(['#receiptBarcode','#asnShare','#confirmInspection'].map(id=>widget.locator(id).boundingBox()));
   expect(buttons.every(Boolean)).toBe(true);
   expect(buttons[0].x).toBeLessThan(buttons[1].x);

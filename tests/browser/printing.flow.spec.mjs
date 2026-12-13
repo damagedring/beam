@@ -274,7 +274,9 @@ test('Inventory uses the shared inspection surfaces at phone and desktop widths'
   const panel = page.locator('#cartonInspection');
   const workbench = panel.locator('.inspection-workbench');
   await expect(panel).toHaveClass(/carton-scan-first/);
-  await expect(page.locator('#cartonWorkspace > .inspection-party-head #cartonInspectionTitle')).toHaveText('LOC-1');
+  const title=panel.locator('.inspection-party-head').getByRole('heading',{name:'LOC-1',exact:true});
+  await expect(title).toBeVisible();
+  await expect(title).toHaveAttribute('id','cartonInspectionTitle');
   await expect(panel.locator('.inspection-glass-head')).toBeVisible();
   await expect(panel.locator('.beam-term-bar')).toBeHidden();
   await expect(panel.locator('.inspection-scan-dock')).toHaveCSS('position','fixed');
@@ -297,12 +299,19 @@ test('Inventory uses the shared inspection surfaces at phone and desktop widths'
   await expect(page.locator('#outboundScopePopover')).toBeHidden();
   await expect(panel.locator('#cartonReport')).toBeInViewport();
   await expect(panel.locator('#cartonScanCase')).toBeHidden();
-  const history = panel.locator('#cartonHistory tbody tr');
+  const history=panel.locator('#cartonHistory tbody tr[data-sequence-row]');
+  const pins=panel.getByRole('region',{name:'고정된 스캔',exact:true});
+  const excess=pins.locator('tr[data-sequence-row]:has([data-cell-state=excess])');
   await expect(history).toHaveCount(5);
-  await expect(history.locator('[data-cell-state=excess]')).toHaveCount(1);
+  await expect(history.locator('[data-cell-state=excess]')).toHaveCount(0);
+  await expect(excess).toHaveCount(1);
+  await expect(pins.getByRole('button',{name:'스캔 6 · 초과'})).toHaveAttribute('aria-controls',await excess.getAttribute('id'));
   await page.evaluate(() => window.scrollTo(0,0));
-  const last = await history.last().boundingBox();
-  expect(last.y + last.height).toBeLessThanOrEqual((await dock.boundingBox()).y);
+  const dockTop=(await dock.boundingBox()).y;
+  for(const row of [history.last(),excess]){
+   const box=await row.boundingBox();
+   expect(box.y+box.height).toBeLessThanOrEqual(dockTop);
+  }
   await page.screenshot({ path: info.outputPath('inventory-desktop.png') });
 });
 

@@ -2,6 +2,8 @@
 
 Beam’s public site is static. Default runtime policy denies connections and form submissions. Workbooks and scans stay in the browser unless the operator explicitly saves or shares a file. Do not load real warehouse data into public demos or run browser extensions you do not trust on the same workstation.
 
+The optional [offline archive reader](inspection-archive.md) prepares a separate, explicitly scoped static cache only on request. Its installer verifies the release hashes before caching; it never caches RAW, keys, or opened inspections and does not intercept the live workspace. Opening online or offline still depends on a separately protected, origin-bound credential. There is no live revocation of distributed copies and successful decryption is not a statement of authorship.
+
 ## November 2026 review
 
 - **Chrome and Microsoft Edge:** [Google’s November 9 desktop update](https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_018223192.html) reports in-the-wild exploitation of CVE-2026-125350. See the [Microsoft Edge security release notes](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnotes-security) for Edge. Keep the approved browser channel current, including on shared workstations. A Beam deployment or its content security policy does not apply browser engine security patches.

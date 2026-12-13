@@ -109,7 +109,8 @@
    body button:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],[aria-current=true],[aria-current=page],[aria-expanded=true],.active,.selected):not(:disabled),
    body :is(button,input[type=button],input[type=submit]):not(:disabled):active{--satin-state:var(--satin-selected)}
 
-   body :is(dialog[open]:not(:where(#beamCommand)):not(:where(#returnBoxCollection)),#fileMenuPanel,#receiptList,#storeList,#discrepancyPopover,.scope-receipt-popover,#questPeek,#availabilityNote,.beam-empty){
+   /* The saved Work Folder screen is a full surface, not a floating glass pane. */
+   body :is(dialog[open]:not(:where(#beamCommand,#workFolderDialog[data-surface=screen])):not(:where(#returnBoxCollection)),#fileMenuPanel,#receiptList,#storeList,#discrepancyPopover,.scope-receipt-popover,#questPeek,#availabilityNote,.beam-empty){
     background:
      radial-gradient(ellipse 88% 60% at 24% 0%,var(--satin-spatial-light),transparent 80%),
      linear-gradient(180deg,transparent 43%,var(--satin-lowlight)),

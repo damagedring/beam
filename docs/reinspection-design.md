@@ -1,13 +1,13 @@
 # Inspection corrections: implementation handoff
 
-Status: design only; no application behavior, storage schema, or release change.
-Source baseline: `64c5d068db48144a162144fd8147302179564154`. Rebase any
+Status: historical design with current local candidate notes below. Not a cross-device or release report.
+Historical source baseline: `64c5d068db48144a162144fd8147302179564154`. Rebase any
 implementation onto the accepted release candidate; re-audit storage owners if
 they have changed. This proposal uses the Exitbind Design Pack
 Product Evolution reference: retain working controls, trace the owner of a
 repeated symptom, and require a preservation check beside each behavioral fix.
 
-## Existing behavior
+## Behavior at the historical source baseline
 
 | Flow | Observed in source | Needed |
 | --- | --- | --- |
@@ -173,22 +173,21 @@ of the correction workflow and rollback plan.
 A checkpoint produced by the correction transaction carries its lineage key
 and exact revision outside the JSON payload. Generic recovery reads validate
 that companion revision atomically; generic replacement and discard cannot
-mutate a linked checkpoint. The separate claim/review/export paths are not
-wired yet: the existing app shows a preservation notice and will not restore
-the linked draft as ordinary mutable work or include it in local inspection
-record export. This is a containment stage, not operator support.
+mutate a linked checkpoint. The dedicated restore path reopens the matching
+inline correction. Ordinary checkpoint export cannot use the draft as
+published evidence.
 
 ### Local ASN vertical slice
 
-The modal operates on a scoped draft instead of the normal scanner state.
-It seeds the saved scans, or accepts an explicit zero-based recount. A
-filtered barcoded input and Undo only update the draft, after exact revision
-checks. The ASN used by the regular inspector, reports and the work folder
-stays on the original completion until Finish. Finish stores the new seal,
-observations and canonical recovery checkpoint atomically, then reopens that
-checkpoint as the same work rather than calling the old New Work path.
-Earlier attempts remain in the lineage with their original seal and scan
-history. The modal lists their timestamps, totals and up to 12 latest scans.
+The existing ASN console shows the selected correction's draft in Last Scanned,
+Recent Input, comparisons and the normal scan field. The draft may start from
+saved scans or from an explicit zero-based recount. Scan and Undo update only
+the draft after exact revision checks. Viewing the prior completion pauses the
+correction without discarding it. Reports and effective work-folder output
+remain on the original completion until Finish atomically stores the new seal,
+observations and canonical recovery checkpoint for that same logical work.
+Earlier attempts retain their original seal and evidence. Archive portability
+is a separate contract, not a new meaning for the current draft.
 
 Version-one legacy seals, pending scan commitments and connected provider
 work are outside this local slice. One active correction per checkpoint is

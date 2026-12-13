@@ -33,7 +33,12 @@ test('catalog identity is kept separate from being on the current plan', async (
     await expect(page.locator('#cartonLast')).toHaveText(product);
     await expect(page.locator('#cartonLastSku')).toHaveText(/^(?:CL-VW-18-01|VW018-PLTPRL-ONE)$/);
     await expect(page.locator('#cartonLastBarcode')).toHaveText('CLB01801');
-    await expect(page.locator('#cartonHistory')).toContainText(product);
+    const pin=page.locator('#cartonHistoryPanel').getByRole('region',{name:'고정된 스캔',exact:true});
+    const entry=pin.locator('tr[data-sequence-row]:has([data-cell-state=unknown])');
+    await expect(entry).toHaveCount(1);
+    await expect(entry).toContainText(product);
+    await expect(pin.getByRole('button',{name:'스캔 1 · 미확인'})).toHaveAttribute('aria-controls',await entry.getAttribute('id'));
+    await expect(page.locator('#cartonHistory [data-sequence-row]')).toHaveCount(0);
     await openScopeReceipt(page,'outbound');
     const row = page.locator('#cartonRows tr').filter({ hasText: product });
     await expect(row.locator('[data-comparison-label=예정]')).toHaveText('0');

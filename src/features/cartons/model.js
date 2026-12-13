@@ -1,6 +1,7 @@
 import { cartonRows, codeKey, matchCartonScan, matchCapturedCartonProduct, pieceVerificationEvidence } from '../../domain/carton-verification.js';
 import { getIndex, masterInfo, quantityOutcome } from '../../domain/reconcile.js';
 import { maxCompletionEvents, validCapturedProduct, validInnerBox, validCaseQuantity } from '../../platform/inspection-completion-record.js';
+import { captureInventoryObservation, sameInventoryObservation, validInventoryObservation } from '../../platform/inventory-observation.js';
 import { createOutboundActionLedger } from './action-ledger.js';
 
 const methodFor = box => box === null ? 'whole' : 'box';
@@ -100,6 +101,7 @@ function replayCompletion(mode, group, box, events, draft = false) {
         (event.unit !== undefined && event.unit !== 'each' && (event.unit !== 'case' || mode !== 'outbound')) ||
         (event.id !== undefined && (typeof event.id !== 'string' || !event.id || ids.has(event.id)))) return null;
     if (event.innerBox !== undefined && (mode !== 'outbound' || event.unit !== 'each' || !validInnerBox(event.innerBox))) return null;
+    if(event.observation!==undefined&&(mode!=='inventory'||!validInventoryObservation(event.observation,event.at)))return null;
     if(event.product!==undefined&&(mode!=='outbound'||!validCapturedProduct(event.product)||
       (event.unit==='case'&&(!validCaseQuantity(event.caseUnitsOverride)))))return null;
     const id = event.id ?? 'legacy:' + replay.events.length;
@@ -107,6 +109,7 @@ function replayCompletion(mode, group, box, events, draft = false) {
     ids.add(id);
     const result = recordScan(replay, active, mode, group, box, event.value, event.at, event.unit || 'each', () => id, event.caseUnitsOverride, event.innerBox, event.product);
     if (!result || result === 'conflict' || result === 'wrong-unit' || result === 'case-size') return null;
+    if(event.observation)active.events.at(-1).observation=event.observation;
   }
   replay.scopes.set(box, active);
   if(!draft)replay.done.add(box);
@@ -164,7 +167,9 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     const result = recordScan(current, active, mode, group, box, value, time, mode === 'outbound' ? unit : 'each', newEventId, mode === 'outbound' ? caseUnitsOverride : undefined, innerBox);
     if (result && result !== 'conflict' && result !== 'wrong-unit' && result !== 'case-size') {
       if (current.events.length === 1 && !current.done.size && !current.reviewed.size) current.method = methodFor(box);
-      if (mode === 'outbound') ledger.scan(actionsFor(active), active.events.at(-1), inputSource);
+      const event=active.events.at(-1);
+      if (mode === 'outbound') ledger.scan(actionsFor(active), event, inputSource);
+      else event.observation=captureInventoryObservation(event,inputSource);
       current.scopes.set(box, active);
       rememberJob(mode, group, current);
     }
@@ -223,13 +228,13 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return true;
   }
   function completionSnapshot(mode, group, box, captureQuantity = false) {
-    return scope(mode, group, box)?.events.map(({ id, value, at, unit, qty, caseUnitsOverride, innerBox, product }) => ({ id, value, at, unit,
+    return scope(mode, group, box)?.events.map(({ id, value, at, unit, qty, caseUnitsOverride, innerBox, product, observation }) => ({ id, value, at, unit,
       ...(captureQuantity && unit === 'case' && caseUnitsOverride === undefined ? { recordedCaseQuantity: qty } : {}),
-      ...(caseUnitsOverride === undefined ? {} : {caseUnitsOverride}), ...(innerBox === undefined ? {} : {innerBox}), ...(product ? {product} : {}) })) || [];
+      ...(caseUnitsOverride === undefined ? {} : {caseUnitsOverride}), ...(innerBox === undefined ? {} : {innerBox}), ...(product ? {product} : {}), ...(observation ? {observation} : {}) })) || [];
   }
   function inventoryCheckpoint(group, box) {
     const active = scope('inventory', group, box);
-    return active?.events.length ? () => active.events.map(({ id, value, at, unit }) => ({ id, value, at, unit })) : null;
+    return active?.events.length ? () => active.events.map(({ id, value, at, unit, observation }) => ({ id, value, at, unit, ...(observation?{observation}:{}) })) : null;
   }
   function restoreInventoryCheckpoint(group, box, events) {
     if (scope('inventory', group, box)?.events.length || locked('inventory', group, box) || !canScan('inventory', group, box)) return false;
@@ -328,7 +333,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
         event.unit === saved.unit && event.qty === saved.qty && event.innerBox === saved.innerBox &&
         event.key === saved.key && event.sku === saved.sku && event.barcode === saved.barcode &&
         event.name === saved.name && event.brand === saved.brand && event.coverageEligible === saved.coverageEligible &&
-        sameCapturedProduct(event, saved);
+        sameCapturedProduct(event, saved) && sameInventoryObservation(event.observation,saved.observation);
     });
   }
   function restoreCompletion(mode, group, box, events) {

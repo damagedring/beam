@@ -5,7 +5,9 @@ async function checkLayout(page, info, workflow, width) {
   await page.setViewportSize({width, height: 900});
   await openScopeReceipt(page,workflow);
   const result = await page.evaluate(workflow => {
-    const selector = workflow === 'returns' ? '#currentAsnActions button' : '.carton-sheet-tools button';
+    const selector = workflow === 'returns'
+      ? '#returnPrimaryActions :is(#receiptBarcode,#asnShare,#confirmInspection), .return-scope-progress #activeOrderInfo, #barcode'
+      : '.carton-sheet-tools button, #outboundScopeInfo, #cartonScan';
     const controls = [...document.querySelectorAll(selector)].map(button => {
       const box = button.getBoundingClientRect();
       return {id: button.id, x: box.x, y: box.y, width: box.width, height: box.height};
@@ -13,7 +15,10 @@ async function checkLayout(page, info, workflow, width) {
     return {viewport: innerWidth, document: document.documentElement.scrollWidth, controls};
   }, workflow);
   expect(result.document).toBeLessThanOrEqual(result.viewport);
-  expect(result.controls.length).toBeGreaterThan(0);
+  expect(result.controls.map(box=>box.id)).toEqual(expect.arrayContaining(
+    workflow==='returns'?['activeOrderInfo','receiptBarcode','asnShare','confirmInspection','barcode']:
+      ['outboundScopeInfo','cartonLabelTrigger','cartonReport','cartonFinish','cartonScan']
+  ));
   for (const [index, first] of result.controls.entries()) {
     expect(first.x).toBeGreaterThanOrEqual(0);
     expect(first.x + first.width).toBeLessThanOrEqual(width);

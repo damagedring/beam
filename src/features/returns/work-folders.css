@@ -109,3 +109,24 @@ html[data-theme=dark] #workFolderDialog .work-folder-primary {background:rgb(239
 #workFolderActions button:is(:focus-visible,:active) {background:color-mix(in srgb,currentColor 12%,transparent);}
 #workFolderActions button:focus-visible {outline:2px solid var(--beam-focus,currentColor);outline-offset:-2px;}
 #workFolderActions svg {inline-size:23px;block-size:23px;}
+
+/* Portable records share the current dialog material and receipt typography. */
+.beam-portable-dialog { width:min(610px,calc(100vw - 28px)); }
+.beam-portable-body { display:grid;gap:12px; }
+.beam-portable-body :where(p,h3,.beam-portable-list) { margin:0; }
+.beam-portable-body :where(label,input,textarea,select) { min-width:0;max-width:100%; }
+.beam-portable-body textarea { min-height:72px;resize:vertical; }
+.beam-portable-key-result { display:grid;gap:8px; }
+.beam-portable-key-result:empty,.beam-portable-status:empty { display:none; }
+.beam-portable-list { padding-inline-start:24px;display:grid;gap:10px; }
+.beam-portable-list :where(strong,small) { display:block;overflow-wrap:anywhere; }
+.beam-portable-status { min-height:20px;font-size:13px; }
+
+.beam-portable-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1rem;row-gap:.25rem;align-items:center;margin-bottom:.4rem}
+.beam-portable-summary>small:first-child{grid-column:1/-1;color:var(--muted,currentColor)}
+.beam-portable-summary>strong{font-size:clamp(15px,2vw,19px);line-height:1.22;overflow-wrap:anywhere}
+.beam-portable-total{font-size:clamp(17px,2.2vw,23px);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.beam-portable-meta{grid-column:1/-1;color:var(--muted,currentColor)}
+.beam-portable-list time{font-size:.8em;opacity:.72;font-variant-numeric:tabular-nums}
+.beam-portable-dialog .work-folder-nav{display:flex;gap:.35rem;align-items:center;flex-wrap:wrap}
+.beam-portable-dialog .work-folder-nav[hidden]{display:none}

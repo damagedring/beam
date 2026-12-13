@@ -399,17 +399,18 @@ test('Closing Help during Cry Later loading cancels the pending example', async 
   await expect(page.locator('#demoStatus')).toBeHidden();
 });
 
-test('UX-35/36 DAS groups assigned orders, restores its selected receipt, and keeps eligibility by workflow', async ({beam:page})=>{
+test('UX-35/36 unified Outbound search finds DAS orders, restores its selected receipt, and keeps eligibility by workflow', async ({beam:page})=>{
   const help=await openHelp(page);
   await help.getByRole('button',{name:demoButtonName}).click();
   await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
   await help.getByRole('button',{name:'닫기',exact:true}).click();
   await goBeamHome(page);
   await openCartons(page,'Outbound');
-  await expect(page.getByRole('button',{name:'단일 오더',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'단일 오더',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'DAS',exact:true})).toHaveCount(0);
   await expect(page.locator('#availabilityToggle')).toHaveAttribute('aria-checked','true');
-  await page.getByRole('button',{name:'DAS',exact:true}).click();
-  const query=page.locator('#cartonQuery');
+  const query=page.getByRole('searchbox',{name:'주문 식별자 · 박스 라벨 · 매장명 · DAS'});
+  await expect(query).toHaveCount(1);
   await query.fill('CL-DAS-0001');
   await query.press('Enter');
   const center=page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]');

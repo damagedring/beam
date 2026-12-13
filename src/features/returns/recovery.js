@@ -1,3 +1,4 @@
+import { attachReturnArchive } from '../../inspection-archive/returns.js';
 import { defaultInspectionWorkspace } from '../../platform/inspection-completion-record.js';
 import { utf8ByteLength } from "./work-size.js";
 
@@ -309,7 +310,7 @@ export function createReturnsRecoveryScope({
     const text=JSON.stringify({format:'beam-return-recovery',version:2,workspaceId,source:'asn-baseline',envelope:checkpoint,rows});
     if(text.length>50e6||utf8ByteLength(text)>50e6)throw Error('Return recovery exceeds local limit');
     return text;
-   },{compact:true});
+   },{compact:true,includePortableArchive:true});
   },
   prepareRestore(snapshot){
    const legacy=acceptsLegacy&&snapshot?.version===1;
@@ -321,6 +322,8 @@ export function createReturnsRecoveryScope({
    const current=state();
    const data=withScopedRows(current.data,rows,envelope.work,index?.(current.data));
    const candidate={...envelope.work,data,customerNames:current.customerNames,sources:current.sources||{}};
+   for(const sheet of [candidate,...(candidate.workSheets??[])])
+    for(const confirmation of sheet.confirmations??[])if(confirmation.archive)attachReturnArchive(confirmation,confirmation.archive);
    validateSession(candidate,{preserveIndex:true});
    const old=frozenReturnReference(current.data);
    const noLiveSource=!current.data.raw.length&&!current.data.sku?.length&&!current.data.loc?.length;

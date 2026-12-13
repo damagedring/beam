@@ -126,6 +126,13 @@ export function createPhysicalCountStore(workspaceId = defaultInspectionWorkspac
   }
   return {
     read, summaries, list, page, openCorrection:attempts.open, resumeCorrection:attempts.resume, history:attempts.history, hasCorrection:attempts.hasDraft,
+    async readPortableSelection({key,waybill,revision,historical=false}) {
+      if(!waybill||waybill!==physicalWaybill(waybill)||!Number.isSafeInteger(revision)||revision<1||
+        typeof historical!=='boolean')return {status:'unsupported'};
+      const base=scopedPhysicalCountKey(waybill,workspaceId);
+      if(key!==base&&physicalAttemptBase(key)!==base)return {status:'unsupported'};
+      return attempts.portable({base,key,revision,historical});
+    },
     async save(record, expected, entries = []) {
       if (record.workspaceId !== undefined && record.workspaceId !== workspaceId) throw Error('Invalid physical count workspace');
       const entry = {...record, kind:'physical-return-count', version:2, workspaceId, revision:(expected ?? 0) + 1};

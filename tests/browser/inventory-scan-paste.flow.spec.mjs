@@ -165,15 +165,21 @@ test.describe('touch inventory carton', () => {
     }
     await page.screenshot({ path: info.outputPath('paste-dialog-mobile-light.png') });
     await apply(page).tap();
-    await expect(scans(page)).toHaveCount(3);
-    await expect(scans(page).last()).toHaveAttribute('data-verdict', 'unknown');
+    const pins=page.getByRole('region',{name:'고정된 스캔',exact:true});
+    const pinned=pins.locator('.inspection-scan-ordinal');
+    await expect(scans(page)).toHaveText(['1']);
+    await expect(pinned).toHaveText(['2','3']);
+    await expect(pinned.last()).toHaveAttribute('data-verdict','unknown');
+    await expect(pins.locator('tbody tr').first()).toContainText(altCode);
+    await expect(pins.locator('tbody tr').last()).toContainText(rogue);
     await expect(page.locator('#cartonCount')).toContainText('1 / 4');
     await expect(page.locator('#cartonRows')).toContainText(altCode);
     await expect(page.locator('#cartonRows')).toContainText(rogue);
     await expect(page.locator('#beamNoticeStrip')).toContainText('3개 추가 · 2개 미예정');
     await closeScopeReceipt(page,'inventory');
     await page.locator('#cartonUndo').tap();
-    await expect(scans(page)).toHaveCount(2);
+    await expect(scans(page)).toHaveText(['1']);
+    await expect(pinned).toHaveText(['2']);
     await expect(page.locator('#cartonRows')).not.toContainText(rogue);
     await expect(page.locator('#cartonRows')).toContainText(altCode);
     await page.locator('#theme').tap();
@@ -182,9 +188,11 @@ test.describe('touch inventory carton', () => {
     await clipboard(page, codeB);
     await page.screenshot({ path: info.outputPath('paste-dialog-mobile-dark.png') });
     await page.locator('#inventoryScanPasteCancel').tap();
-    await expect(scans(page)).toHaveCount(2);
+    await expect(scans(page)).toHaveText(['1']);
+    await expect(pinned).toHaveText(['2']);
     await chooseInventoryScope(page, location, cartonB);
     await expect(scans(page)).toHaveCount(0);
+    await expect(pins).toHaveCount(0);
     await expect(launcher(page)).toBeEnabled();
   });
 });

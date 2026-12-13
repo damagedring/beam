@@ -10,6 +10,11 @@ const licensedInputs = new Set([
   'src/assets/OFL-Pretendard.txt',
   'src/assets/OFL-SourceCodePro.txt',
 ]);
+// Raw PCM has no magic header. Pin only the two owned Reel cue files by size and content.
+const exactScanInputs = new Map([
+  ['src/assets/scan/accepted.pcm', [22272, '5fb094a723ed5704d765f3312fe3108af77b45a7dbf868436f4ad042a65eb011']],
+  ['src/assets/scan/excess.pcm', [50880, 'eba859165042a6f01fbcb5a74e6517f3de88af9ee5059a25c587b963d4501bba']],
+]);
 const binaryInputs = [
   [/^src\/assets\/(?:geist-variable|pretendard-variable|source-code-pro)\.woff2$/, 'wOF2'],
   [/^src\/features\/examples\/cry-later-demo\.xlsx$/, 'PK\x03\x04'],
@@ -37,6 +42,14 @@ export async function maintainedFiles(root) {
       const digest = createHash('sha256').update(bytes).digest('hex');
       if (digest !== '0324885fc4c0428e5d941332c9b5e1d2f5f89e0cc25430b182f1a17fc9452803') {
         throw Error('src/vendor/xml-parser.js: upstream bundle differs from the maintenance inventory');
+      }
+      continue;
+    }
+    const scanInput = exactScanInputs.get(name);
+    if (scanInput) {
+      const [length, digest] = scanInput;
+      if (bytes.length !== length || createHash('sha256').update(bytes).digest('hex') !== digest) {
+        throw Error(`${name}: scanner cue differs from the maintenance inventory`);
       }
       continue;
     }

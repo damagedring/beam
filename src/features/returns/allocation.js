@@ -153,6 +153,7 @@ function drawOrderWorkspace(){
   rail.beamMarkup=tabs;rail.innerHTML=tabs;
   const selected=rail.querySelector('.return-active-sheet');tools.hidden=!selected;
   results.hidden=!selected;
+  results.setAttribute('aria-describedby',selected?'returnActiveAsn returnInspectionCount':'returnInspectionCount');
   if(selected)selected.querySelector('.return-scope-progress').append(coverage,results);
   if(selected&&rail.clientWidth&&rail.scrollWidth>rail.clientWidth){
    const r=rail.getBoundingClientRect(),tab=selected.getBoundingClientRect();

@@ -158,24 +158,37 @@ test('desktop return ledger starts at the Last Scanned card, not at its own tool
  await enterScan(page.locator('#beamQuery'),'0003-0099-7099');
  const scan=page.locator('#barcode');
  const card=page.locator('#lastScanned'),recent=page.locator('#scanActivityViewport'),dock=page.locator('#scanform');
- const gap=async()=>Math.abs((await card.boundingBox()).y-(await recent.boundingBox()).y);
+ const pin=page.getByRole('region',{name:'고정된 스캔',exact:true});
+ const gap=async()=>{
+  const firstLedger=await pin.isVisible()?pin:recent;
+  return Math.abs((await card.boundingBox()).y-(await firstLedger.boundingBox()).y);
+ };
  const dockBefore=await dock.boundingBox();
  await expect.poll(gap).toBeLessThanOrEqual(1);
  for(const [code,quantity] of [['CLB01301',1],['CLB00201',2],['CLB00603',4],['CLB01504',2]])
   for(let n=0;n<quantity;n++)await enterScan(scan,code);
  await expect(page.locator('#returnMixNotice')).toBeVisible();
  const rows=page.locator('#scanActivity tr[data-return-scan-event]');
- await expect(rows).toHaveCount(9);
+ await expect(rows).toHaveCount(8);
+ await expect(pin.locator('tbody tr[data-return-scan-event]')).toHaveCount(1);
+ await expect(pin.getByRole('button',{name:'스캔 7 · 초과',exact:true})).toBeVisible();
+ await expect(pin.getByRole('button',{name:'상품 바코드: CLB00603',exact:true})).toBeVisible();
+ await expect(page.locator('#returnScanSequence button.inspection-scan-ordinal')).toHaveText(['1','2','3','4','5','6','8','9']);
  for(const width of [1440,1280]){
   await page.setViewportSize({width,height:900});
   await expect.poll(gap).toBeLessThanOrEqual(1);
   const [first,number,ledger]=await Promise.all([rows.first(),page.locator('#returnScanSequence button').first(),recent].map(e=>e.boundingBox()));
   expect(Math.abs(first.y-ledger.y)).toBeLessThanOrEqual(1);
+  const [pinned,ordinal]=await Promise.all([pin.locator('tbody tr').first().boundingBox(),pin.getByRole('button',{name:'스캔 7 · 초과',exact:true}).boundingBox()]);
+  expect(Math.abs(pinned.y+pinned.height/2-ordinal.y-ordinal.height/2)).toBeLessThanOrEqual(1);
+  expect(pinned.y+pinned.height).toBeLessThanOrEqual(ledger.y+1);
   expect(Math.abs(first.y+first.height/2-number.y-number.height/2)).toBeLessThanOrEqual(1);
   expect((await dock.boundingBox()).y).toBe(dockBefore.y);
  }
  await page.locator('#activityMinimize').click();
  await expect(recent).toBeHidden();
+ await expect(pin).toBeVisible();
+ await expect.poll(gap).toBeLessThanOrEqual(1);
  await page.locator('#activityMinimize').click();
  await expect.poll(gap).toBeLessThanOrEqual(1);
  await expect.poll(async()=>{
@@ -185,6 +198,7 @@ test('desktop return ledger starts at the Last Scanned card, not at its own tool
  await page.screenshot({path:info.outputPath('last-scanned-ledger.png')});
  await page.setViewportSize({width:390,height:844});
  await expect(rows).toHaveCount(5);
+ await expect(pin.getByRole('button',{name:'스캔 7 · 초과',exact:true})).toBeVisible();
  expect((await card.boundingBox()).y).toBeLessThan((await recent.boundingBox()).y);
  await expect(scan).toBeInViewport();
 });

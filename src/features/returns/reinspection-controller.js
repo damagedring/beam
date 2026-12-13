@@ -1,3 +1,5 @@
+import { capturePortableReturns,returnArchiveMatchesConfirmation } from '../../inspection-archive/returns.js';
+import { reconcile } from '../../domain/reconcile.js';
 import { frozenReturnReference, matchesFrozenReturnScope } from './recovery.js';
 import { splitCompletionMatches } from './split-completion.js';
 import { effectiveReturnEvents, returnLineageKey } from './reinspection-lineage.js';
@@ -130,7 +132,7 @@ export function attachReturnReinspection(api) {
     if (frozen && (!matchesFrozenReturnScope(live.data,snapshot,scope) ||
       !splitCompletionMatches({...completion,originalBatch:completion.originalBatch||scope.batch},scope.reference,events,[]) ||
       api.outcome(scope,events)!==completion.outcome)) return originalReferenceNeeded();
-    Object.assign(active, { checkpoint, snapshot: { id: completion.at, completion, events }, lineage: saved?.lineage });
+    Object.assign(active, { checkpoint, snapshot: { id: completion.at, completion: completion.archive?{...completion,archive:completion.archive}:completion, events }, lineage: saved?.lineage });
     $('returnCorrectionFrozen').hidden=!frozenReturnReference(live.data);
     const location=readLocation(active.lineage?.draft?.id);
     if(typeof location==='boolean'){
@@ -229,6 +231,15 @@ export function attachReturnReinspection(api) {
       signature: 'v2:sha256-chunks:' + JSON.stringify([scope.reference, scope.batch, scope.receipt, events, []]),
     };
     const record = value(checkpoint), sheet = owner(record.envelope.work);
+    const prior=sheet?.confirmations?.find(saved=>saved.receipt===scope.receipt)?.archive;
+    // A legacy confirmation cannot gain an invented historical plan from
+    // today's workbook. A known predecessor can keep the exact comparison.
+    if(prior&&prior.reference===scope.reference){
+      const archived=capturePortableReturns({confirmation:spec.completion,reference:scope.reference,
+        rows:reconcile(getState().data,scope.receipt,events),assigned:events,prior,
+        store:prior.store,waybills:{physical:prior.physicalWaybill,asn:prior.asnWaybill},revisionId:makeId()});
+      if(returnArchiveMatchesConfirmation(spec.completion,archived))spec.completion.archive=archived;
+    }
     const {availabilityEnabled}=getState();
     if(typeof availabilityEnabled==='boolean')record.envelope.work.availabilityEnabled=availabilityEnabled;
     const projected = { ...lineage, history: [...lineage.history, {

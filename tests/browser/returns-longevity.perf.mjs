@@ -87,7 +87,9 @@ test('Returns longevity preserves 3,000 scans and autosave without long stalls',
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await cdp.detach();
   const persisted = await page.evaluate(() => new Promise((resolve, reject) => {
-    const open = indexedDB.open('beam-work-recovery', 1);
+    // Observe the app's committed database without requesting a schema change.
+    const open = indexedDB.open('beam-work-recovery');
+    open.onupgradeneeded = () => open.transaction.abort();
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const db = open.result;

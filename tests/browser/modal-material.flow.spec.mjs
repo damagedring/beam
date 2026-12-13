@@ -106,7 +106,7 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' keeps 
   await openScopeReceipt(page,workflow.toLowerCase());
   await expect(results).toBeVisible();
   const [headBox,recentBox]=await Promise.all([consolePane.boundingBox(),glass.boundingBox()]);
-  if(returns&&page.viewportSize().width>=1201)expect(recentBox.x).toBeGreaterThanOrEqual(headBox.x+headBox.width-1);
+  if(page.viewportSize().width>=1201)expect(recentBox.x).toBeGreaterThanOrEqual(headBox.x+headBox.width-1);
   else expect(recentBox.y).toBeGreaterThanOrEqual(headBox.y+headBox.height);
   await expect(results).toBeInViewport();
   await closeScopeReceipt(page,workflow.toLowerCase());

@@ -134,29 +134,76 @@ export function cartonActivityEntry(e,l){
   };
 }
 
-export function renderCartonHistory({$,l,make,events,renderActivity,recentSize,outbound,editable,pendingCase,innerNumber,onCaseEdit,target}){
+const retainedLedgerRows=new WeakMap();
+
+function updateLedgerRows(node,entries,key,renderActivity,recentSize,paintRow) {
+ const codes=new Set(entries.map(entry=>entry.id));
+ const previous=retainedLedgerRows.get(node);
+ if(!key||!entries.length||codes.has(undefined)||codes.has('')||codes.has(null)||codes.size!==entries.length){
+  retainedLedgerRows.delete(node);
+  node.innerHTML=renderActivity(entries,recentSize);
+  for(const [index,row] of [...node.querySelectorAll('tbody .sheet-row')].entries())paintRow(row,entries[index]);
+  return;
+ }
+ const snippets=renderActivity(entries,recentSize,true),desired=new Map();
+ const signatures=entries.map((entry,index)=>JSON.stringify([snippets[index],entry.unit,entry.innerBox,entry.sku]));
+ if(previous?.key!==key||!previous.body.isConnected){
+  node.innerHTML=renderActivity(entries,recentSize);
+  const body=node.querySelector('tbody');
+  entries.forEach((entry,index)=>{
+   const row=body.rows[index];paintRow(row,entry);
+   desired.set(entry.id,{signature:signatures[index],row});
+  });
+  retainedLedgerRows.set(node,{key,body,rows:desired});
+  return;
+ }
+ const {body,rows}=previous;
+ for(const [id,{row}] of rows)if(!codes.has(id))row.remove();
+ let before=body.firstElementChild;
+ entries.forEach((entry,index)=>{
+  const old=rows.get(entry.id),html=snippets[index],signature=signatures[index];
+  let row=old?.row;
+  if(old?.signature!==signature){
+   const template=body.ownerDocument.createElement('template');
+   template.innerHTML='<table><tbody>'+html+'</tbody></table>';
+   row=template.content.querySelector('tr');
+   paintRow(row,entry);
+   if(old?.row){
+    if(before===old.row)before=row;
+    old.row.replaceWith(row);
+   }
+  }
+  if(row!==before)body.insertBefore(row,before);
+  before=row.nextElementSibling;
+  desired.set(entry.id,{signature,row});
+ });
+ previous.rows=desired;
+}
+
+export function renderCartonHistory({$,l,make,events,renderActivity,recentSize,outbound,editable,pendingCase,innerNumber,onCaseEdit,target,retainKey}){
   const recent=events.map(e=>cartonActivityEntry(e,l));
   const history=target??$('cartonHistory');
-  history.innerHTML=renderActivity(recent,recentSize);
-  if(!outbound)return;
-  const rows=history.querySelectorAll('tbody tr.sheet-row');
-  for(const [i,event] of recent.entries()){
-   if(event.innerBox!==undefined)rows[i]?.querySelector('.sheet-name')?.append(make('small',l('작은 박스 ','Inner box ')+innerNumber(event.innerBox),{className:'original-input'}));
-   if(event.unit!=='case'||!editable)continue;
-   const cell=rows[i]?.querySelector('.sheet-qty');
-   if(!cell)continue;
+  const paintRow=(row,event)=>{
+   if(!outbound)return;
+   if(event.innerBox!==undefined)row.querySelector('.sheet-name')?.append(make('small',l('작은 박스 ','Inner box ')+innerNumber(event.innerBox),{className:'original-input'}));
+   if(event.unit!=='case'||!editable)return;
+   const cell=row.querySelector('.sheet-qty');
+   if(!cell)return;
    const editLabel=l('박스당 수량 수정','Edit units per case');
    const button=make('button',null,{type:'button',className:'case-edit inspection-inline-icon',title:editLabel,ariaLabel:editLabel+' · '+event.sku});
    button.innerHTML='<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-edit"/></svg>';
    cell.classList.add('case-editable');
    button.onclick=()=>onCaseEdit(cell,event);
    cell.append(button);
-  }
-  if(pendingCase&&editable){
+  };
+  const key=retainKey&&!pendingCase&&!history.querySelector('.case-edit-input')
+   ?[retainKey,outbound,editable,recentSize].join(':'):null;
+  updateLedgerRows(history,recent,key,renderActivity,recentSize,paintRow);
+  if(outbound&&pendingCase&&editable){
    const row=make('tr',null,{className:'case-pending'});
    const label=make('td',pendingCase.item.name+' · '+(pendingCase.item.sku||pendingCase.value),{colSpan:1});
    const cell=make('td',null,{colSpan:3});
    row.append(label,cell);history.querySelector('tbody').prepend(row);
    onCaseEdit(cell,null);
   }
- }
+}

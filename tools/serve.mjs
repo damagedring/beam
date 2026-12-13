@@ -9,12 +9,12 @@ const port = Number(process.env.PORT || 4173);
 
 createServer(async (request, response) => {
   const path = new URL(request.url, 'http://127.0.0.1').pathname;
-  if (path === '/beam/landing' && ['GET','HEAD'].includes(request.method)) {
-    response.writeHead(308, { location: '/beam/landing/' }).end();
+  if (['/beam/landing','/beam/archive-reader'].includes(path) && ['GET','HEAD'].includes(request.method)) {
+    response.writeHead(308, { location:path+'/' }).end();
     return;
   }
   const relative = path === '/beam/' ? 'index.html' :
-    path === '/beam/landing/' ? 'landing/index.html' : path.slice('/beam/'.length);
+    path === '/beam/landing/' ? 'landing/index.html' : path === '/beam/archive-reader/' ? 'archive-reader/index.html' : path.slice('/beam/'.length);
   const contentType = types.get(extname(relative));
   if (!['GET','HEAD'].includes(request.method) || !path.startsWith('/beam/') || !/^[a-zA-Z0-9_/-]+\.[a-z0-9]+$/.test(relative) || !contentType) {
     response.writeHead(404).end();

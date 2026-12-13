@@ -11,13 +11,14 @@ function locationFolders(groups, cartons) {
   return [...groups].map(group => {
     const cartonCount = group.boxes.size - Number(group.boxes.has(''));
     const matches = cartons?.get(group);
+    const filtered = matches?.length > 1 && matches.every(Boolean);
     const scopes = matches?.length === 1 && matches[0] !== null ? matches : [null];
     let cartonLabels, slips;
     function labels() { return cartonLabels ??= [...group.boxes.keys()].filter(Boolean); }
     return {
       cartonLabels: labels,
       key: JSON.stringify(['location', group.id]), label: group.id, cartonCount, cartonScope: !!scopes[0],
-      tearOff: scopes[0] === null && cartonCount > 1,
+      filtered, tearOff: filtered || (scopes[0] === null && cartonCount > 1),
       stubKeys: () => matches?.[0] ? matches : labels(),
       orders: {
         length: scopes.length,
@@ -26,10 +27,18 @@ function locationFolders(groups, cartons) {
           slips ??= new Map();
           if (slips.has(index)) return slips.get(index);
           const scope = scopes[index];
-          const totals = scope === null ? group.totals : group.boxes.get(scope);
-          let qty = scope === null ? group.qty : 0;
-          if (scope !== null) for (const row of totals.values()) qty += row.expected;
-          const slip = { id: group.id, scope, totals, qty, group };
+          const totals = filtered ? new Map() : scope === null ? group.totals : group.boxes.get(scope);
+          let qty = scope === null && !filtered ? group.qty : 0;
+          if (filtered) {
+            // A display-only aggregate: never replace either exact carton or the whole-location ledger.
+            for (const label of matches) for (const [key,row] of group.boxes.get(label)) {
+              const previous=totals.get(key);
+              if(previous)previous.expected+=row.expected;
+              else totals.set(key,{...row});
+              qty+=row.expected;
+            }
+          } else if (scope !== null) for (const row of totals.values()) qty += row.expected;
+          const slip = { id: group.id, scope, totals, qty, group, matchedCartons:filtered?matches.length:0 };
           slips.set(index, slip);
           return slip;
         },
@@ -62,7 +71,8 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  const current=()=>folders[folderIndex];
  const goFocus=()=>stage.querySelector('[data-center=true]')?.focus({preventScroll:true});
  const labelFor=f=>f.label||f.orders.at(0).external||f.orders.at(0).id;
- const receiptName=o=>inventory?[o.id,o.scope??l('Location 전체','Whole location')].join(' · '):o.external||o.id;
+ const inventoryScopeName=o=>o.matchedCartons?l('일치하는 박스 '+o.matchedCartons+'개',o.matchedCartons+' matching cartons'):o.scope??l('Location 전체','Whole location');
+ const receiptName=o=>inventory?[o.id,inventoryScopeName(o)].join(' · '):o.external||o.id;
  function locationStubs(f,receipt,onPick){
   const view=createOutboundCartons({l,isComplete,location:true,onChoose:(group,key)=>{
    if(current()===f&&!host.closest('[hidden],[inert]'))onPick(group,key);
@@ -81,9 +91,9 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   if(!inventory)ref.append(make('span','',l('출고 주문','OUTBOUND ORDER')));
   ref.append(ext);
   const total=make('span','beam-paper-party');
-  const scope=o.scope??l('Location 전체','Whole location');
+  const scope=inventory?inventoryScopeName(o):'';
   total.append(make('b','',inventory?scope:sharedHeading?l('출고 주문','Outbound order'):[...o.stores].join(' / ')||o.id),make('b','',o.qty.toLocaleString()+' EA'));
-  const meta=inventory?(o.scope?l('박스 단위','Carton scope'):l('Location 단위','Location scope')):
+  const meta=inventory?(o.matchedCartons||o.scope?l('박스 단위','Carton scope'):l('Location 단위','Location scope')):
    [o.das?'DAS · '+o.das:'',o.external&&o.external!==o.id?o.id:'',l(`박스 ${o.boxes.size}개`,`${o.boxes.size} cartons`),[...o.countries].join(' / ')].filter(Boolean).join(' · ');
   if(!sharedHeading)top.append(ref);
   top.append(total,make('span','outbound-paper-meta',meta));
@@ -139,7 +149,9 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   const f=current();if(!f)return false;
   if(!inventory){openReceipt(stage.querySelector('[data-center=true]'));return true;}
   if(phase==='folder'&&!directInventory){phase='order';render(1,'open');goFocus();return true;}
-  const o=f.orders.at(at(f)),paper=stage.querySelector('[data-center=true] .inventory-paper');
+  const card=stage.querySelector('[data-center=true]');
+  if(f.filtered){openReceipt(card,true);return true;}
+  const o=f.orders.at(at(f)),paper=card?.querySelector('.inventory-paper');
   if(inventoryPull?.paper===paper)return true;
   const animation=animateCartonTear(paper);
   if(!animation){onChoose(o.group,o.scope);return true;}
@@ -260,8 +272,9 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
     }else placeFolderOnRibbon(b,slot);
    }
    else b.append(ticket(entry,slot?3:8).card);
-   const aria=inFolder?[labelFor(entry),folderSummary(entry),...(!slot?[receiptName(entry.orders.at(at(entry))),(at(entry)+1)+' / '+entry.orders.length]:[])].join(' · '):inventory?[entry.id,entry.scope??l('Location 전체','Whole location')].join(' · '):[entry.external||entry.id,entry.id,l(`박스 ${entry.boxes.size}개`,`${entry.boxes.size} cartons`)].join(' · ');
+   const aria=inFolder?[labelFor(entry),folderSummary(entry),...(!slot?[receiptName(entry.orders.at(at(entry))),(at(entry)+1)+' / '+entry.orders.length]:[])].join(' · '):inventory?receiptName(entry):[entry.external||entry.id,entry.id,l(`박스 ${entry.boxes.size}개`,`${entry.boxes.size} cartons`)].join(' · ');
    b.setAttribute('aria-label',aria);b.setAttribute('aria-current',String(!slot));b.tabIndex=slot?-1:0;
+   if(inventory&&!slot&&f.filtered)b.setAttribute('aria-haspopup','dialog');
    if(!existing){
     if(inventory&&!inFolder&&f.tearOff){stageCartons=locationStubs(f,b,onChoose);stage.append(stageCartons.root);}
     else stage.append(b);
@@ -274,10 +287,10 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
    const stepper=inFolder?stepFolder:stepOrder;
    controls.append(navButton('‹',inFolder?l('이전 파일','Previous folder'):l('이전 영수증','Previous receipt'),()=>stepper(-1)),status((index+1)+' / '+n),navButton('›',inFolder?l('다음 파일','Next folder'):l('다음 영수증','Next receipt'),()=>stepper(1)));
   }
-  if(inventory)controls.append(button(l('영수증 펼쳐보기','Expand receipt'),e=>openReceipt(e.currentTarget)));
+  if(inventory)controls.append(button(l('영수증 펼쳐보기','Expand receipt'),e=>openReceipt(e.currentTarget,f.filtered)));
   if(!inFolder&&!directInventory)controls.append(button(l('파일 묶음으로','Back to folders'),back));
   if(inventory){
-   const label=inFolder&&!directInventory?l('파일 열기','Open folder'):f.orders.at(at(f)).scope?
+   const label=inFolder&&!directInventory?l('파일 열기','Open folder'):f.filtered?l('검수할 박스 선택','Choose a carton to verify'):f.orders.at(at(f)).scope?
     l('이 박스 검수','Verify this carton'):l('Location 전체 검수','Verify whole location');
    controls.append(button(label,activate,'outbound-activate'));
   }

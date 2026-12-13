@@ -40,9 +40,12 @@ function renderWindow(container,{advance=false,focus=false,reveal=false}={}){
  const state=sessions.get(container);
  const {records,index,total,entries,english,ledger,drawRows,layout,recentSize,scrollViewport,ordinals,omit}=state;
  if(!ledger||!drawRows)return;
- const end=Math.min(records.length,Math.max(index+1,recentSize));
- const start=Math.max(0,end-recentSize),offset=total-records.length+1;
- const visible=records.slice(start,end).map((record,i)=>({record,i:start+i})).filter(x=>!omit?.has(x.record.id));
+ // Pinned exceptions must not consume the rolling list's display slots. Work
+ // only in the bounded records the feature supplied, preserving original ordinals.
+ const rolling=records.flatMap((record,i)=>omit?.has(record.id)?[]:[{record,i}]);
+ const selectedIndex=rolling.findIndex(entry=>entry.i>=index);
+ const end=Math.min(rolling.length,Math.max(selectedIndex<0?rolling.length:selectedIndex+1,recentSize));
+ const visible=rolling.slice(Math.max(0,end-recentSize),end),offset=total-records.length+1;
  const selected=ordinals?.[index]??(index<0?null:offset+index);
  const selectedVisible=visible.some(x=>(ordinals?.[x.i]??offset+x.i)===selected);
  const samples=advance?[...ledger.querySelectorAll('[data-sequence-row]')].slice(-3):[];

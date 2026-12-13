@@ -2,13 +2,14 @@ import { expect, test as base } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 export const test = base.extend({
-  beam: async ({ page, baseURL }, use) => {
+  fixedInspectionClock: [true, {option:true}],
+  beam: async ({ page, baseURL, fixedInspectionClock }, use) => {
     const errors = [], outside = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => {
       if (new URL(request.url()).origin !== new URL(baseURL).origin) outside.push(request.url());
     });
-    await page.clock.setFixedTime(new Date('2026-04-20T02:30:00Z'));
+    if(fixedInspectionClock)await page.clock.setFixedTime(new Date('2026-04-20T02:30:00Z'));
     await page.goto('./');
     await expect(page.locator('#beamHome')).toBeVisible();
     await use(page);
