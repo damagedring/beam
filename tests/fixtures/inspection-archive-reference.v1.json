@@ -1,0 +1,410 @@
+{
+  "about": "Synthetic public protocol examples only; never use either deterministic test identity for any private data.",
+  "format": {
+    "framing": 1,
+    "schema": 1,
+    "kind": 1,
+    "suite": 1
+  },
+  "scope": "2d9c8e79-8952-4dbf-945d-c80ef6e882b3",
+  "examples": [
+    {
+      "fileSHA256": "fdf797deb83f6ed2d83028521adbe65f933569624d4f095aa67e50c372b46998",
+      "contentHash": "360b1fea9719efc6d556591d2bce28114d02a6b9ac12b285cf41353d7ede3179",
+      "expected": {
+        "originalCompletedAt": "2026-04-20T02:30:00.000Z",
+        "completedAt": "2026-04-20T02:30:00.000Z",
+        "parentRevisionIds": [],
+        "workflow": "outbound",
+        "workId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runId": "example-1",
+        "revisionId": "revision-0001",
+        "order": "ORDER-0001",
+        "carton": "CARTON-0001",
+        "outcome": "matched",
+        "omissions": [
+          "contacts",
+          "providerState",
+          "referenceWorkbook",
+          "siblings"
+        ],
+        "items": [
+          [
+            "SYN-01",
+            "0000001",
+            "가상 재킷",
+            12,
+            12,
+            ""
+          ]
+        ],
+        "rules": [
+          [
+            "CASE-0006",
+            null,
+            6,
+            6
+          ]
+        ],
+        "effective": [
+          {
+            "id": "scan-1",
+            "value": "CASE-0006",
+            "at": 1776652200000,
+            "unit": "case",
+            "recordedCaseQuantity": 6,
+            "product": {
+              "sku": "SYN-01",
+              "barcode": "0000001",
+              "name": "가상 재킷",
+              "known": true
+            }
+          },
+          {
+            "id": "scan-2",
+            "value": "CASE-0006",
+            "at": 1776652200000,
+            "unit": "case",
+            "recordedCaseQuantity": 6,
+            "product": {
+              "sku": "SYN-01",
+              "barcode": "0000001",
+              "name": "가상 재킷",
+              "known": true
+            }
+          }
+        ],
+        "actions": [
+          {
+            "id": "action-1",
+            "sequence": 1,
+            "at": 1776652200000,
+            "kind": "scan",
+            "scanId": "scan-1",
+            "input": "CASE-0006",
+            "unit": "case",
+            "quantity": 6,
+            "product": {
+              "sku": "SYN-01",
+              "barcode": "0000001",
+              "name": "가상 재킷",
+              "known": true
+            },
+            "outcome": "accepted"
+          },
+          {
+            "id": "action-2",
+            "sequence": 2,
+            "at": 1776652200000,
+            "kind": "scan",
+            "scanId": "scan-2",
+            "input": "CASE-0006",
+            "unit": "case",
+            "quantity": 6,
+            "product": {
+              "sku": "SYN-01",
+              "barcode": "0000001",
+              "name": "가상 재킷",
+              "known": true
+            },
+            "outcome": "accepted"
+          }
+        ],
+        "actionManifest": {
+          "bytes": 1092,
+          "capped": false,
+          "count": 2,
+          "lastId": "action-2",
+          "partial": false,
+          "version": 1,
+          "workId": "attempt-example-1"
+        }
+      },
+      "wireBase64": "QkVBTQ0KGgoBAQEBOGreU8xdBusdXysnjN974gAAD0dhZ2UtZW5jcnlwdGlvbi5vcmcvdjEKLT4gbWxrZW03Njh4MjU1MTkgaENpdFJ3U2J6eVEycExjemhWY3pMdWlsMStLV2lrdEM0Nkg4aXFRZHRWRlo3RnRrSitEL2p2QkFWVkZMRk1Za0RLS09idnJ0WU9XTFN6clVlWXJhM3RtbGlRRHNYOTMybDJQdEVWZHYvZnhOemVucFdrSmI5MjV1SnVOeDBQL1FUOG90aExFNlpzV3VyRzE1UXJGVk5MU3hIZHc1eHI4NW9tb01NSnR3L0Zydlk4SVVCNHpnSnBCWU5Sc3VXVThTOHpheVhVZjZkejlvaWFnMzh2TlFVR3d0SDg0ZUhDSThneUNjMFhhQUhqN3dzZVFST3NzaHEwRGxqcFZPVEQ1blZjaHZuOFFuVnN4M0xucnd5SnN5NTRBWCtaNkpYc3A3YXJybDlRN1FxeHFJY09IM2xBa20zUWgxQzJhN2hPRnBPNWQvRzQ0bG5tT0VFRjF5elNDd1hFbDc4YWdwdUdSdElyK3VPaithM1hqd1I1ODUxS0Q2S0dxUWV1bFYwY1JXUmVkdXZ1OWtOVVpGUmZqZnRtYnRDVHMvYXM3VjVvWmlFdzJvQmRMRDF3QmU5ZWloOG5OaENLM25YV25LbmVhNVowNGtmbXVneDJrei80bmgvSFNpNnA1eEpaNVRkaTBCcnFCL0Z2bW5BcnpGMWd2Yjk3WjM2eFF4akJocHNSVEI5RDF2OHFTRE8xU3pGUER4cVVHZkZsSFAvTmFrTCtWdFJUTEp1ajk5UFJpcDRidk82OHp5TzMxNS9zaVQ3RWJtNHZGZk9NVUZWejBDaUFDYjZCZkMxTlV2aGxlem5xYzNwdEpQRE0vQ0ZSc3NRK2xmRjc0Z0VwYmFQc0MyUURTSEQzUW1ENlhqWUw3U2loQUF2QmZCQXNFekVJR2NDZG1tVWE5TzM3Smx1VXJkZXJ6a1hNU0QwNEsvZHhaT2QyY2pYWjdiVXlCUlU5c0ZaQnBwVmNqeHRtZ01Ud2piSGxmNmxKWGF1MXlZdmZGRUlDUmtZdG9yVVRRaEprUE9RckdXUnpLbzRCRFhsaFdBWEt4TkdJTDJMZkRGYlc0SDNVTzBrVFQ2STRNVmx4RmNER3ZFUUxCc08rei90cTh3UXlWNkpSMTBBY0o3MVBTemIxcEhtejhIdjBaM1JScDB1SVZyY0xXbVgweStweGJSZTNIU0VKeHJRdjhlNnphb2ViVHB1SkdEVXJCaksyYUFmTk5ta3l3dUFWa1laN1Y1RnRmUDM1dTljcmFnRzdSSzQ2alRQVW11cHdRamNiNlgxNGJxckpua2xTaEZyaXh2dkJnOEdaQnk2QzRIdjE4bVZFMGlvQ1JSMUx4WHJ0eE5qWmk2eU15ODJkb3BEeHFQa3NxRGdDblhRdG9MeXBGYmp0a1FGam9TRDZqazRyOHJ5UjBpM2hCUEE1dDBxVC9SZTMrcUJkNGZ4Q2dCN2FyOGlLVTFCRS9uWUhhdzVzSGFMWnhrNmdBVU4yZFRSTXllV0ZKUGxQK0lCdmNDN1FDbHdBY2FiaWtmOEx2QUhuNkptd2lkaUNTajE5V1VNWEY4T1hUU0VzSGdGTVUxMHZteVAwc1BOMit5S2JDQVk1NzhVK0NvbkZ3NlFDTnRGekRJRDg5bEw2S1JwTWpSZ3Y0eG9vcnVnTFlvMXErTzJPSG11V1huZEt6WnlkZHZmMk5OYmMvQUd2aldsSUVqc2NjV0l4SWhkS2J3OGtNYzRqT0xGbWRMU1g2MWtqNEtuVStaZjc2WWJTbUFRRFVxREVtd0xBejRmV21rSUFQNDRQVlFPazlWZ2Z4bS96Yk9LNEpQdGtzdnZsZ1JWOWFmNWxuT2Y0bzl4VXg5MzdQbnB1c0h1L1JqdkZyYzZPUm1PK1pWUk1GVm5INUhkTVEzU1RnRWFKU0NYVkxBYVRQajFGN2MzN1ZHZ0dYYW0xQzBzRE01WGdYanA5VmU3WHpaVVJ1WERkZmZjM3M5MWw2TVFkaUxndnp0NWhxM0xRCnJsQTIyYTJWQ2IzaVpOS3Y2N0U2TEdVa25jWTZiYmtqd0ZUYngzMEFsQmsKLT4gbWxrZW03Njh4MjU1MTkgekVKT0hJd0FZN0w3MXcrWFlGRUVRTkJkUDVoQmprMVorVGtvb3N5R0hEOGVjbVVNOG03UHhRa0kvRkZaUXAzQ0N1bEQrSzU0MEdYSkV3SEk4Q05tWEswY3pNeTJCTjVoclJ3SllCMEkzaDFyc3pjQ0FURnJnaUdZc04vbFZ4Um4wMVlRNHFNd1RPMnhPS1F1cWRuaGZBdmdPakNzbXVkUkcxRXJ6TlRxS0Q4TlZMa3lnUXFuYS90djROR3h4ZVhPR1YzOU5NWDdqYkZDdVp5d0ZhMmNIRmtLQ3RxU0YrQm5JTnpQM2RJNG1scUNMdmdvUVJsc1lma1BqdWREczRXN2dDUHJqR2lSTkgxRDJMUGJZNzRNMWk2dGRZZ1JBSUlCU1g1aWJyaUJzMmxVYXZ6RElWdzVXOEtva2k2VzQ0NWdKSzVYUmd2QlpVRVQ2Um93bS9hbUtGUGxqakFXa0dmaWFweS9QTlc5UUxMbXBQZDMzM0VnTERuNlhscnZLdlJIRjdocjlmeUJMQnpOamJ5bFBKS21HZHp3cDl3S1oyQ0srZm1UV0NJNkc0U0EyNmx1YXFRSWJNUFJYZTc2c21KMWhFM21yNlF1dXZLUVVyeTNKSm5Ebm5XT2pZeHVyU3dlb0JiM1ZIdjhUY3Y5Y0E1WWpRditKNVBFWUN1S3lhWCtwTnFLaURtbGR3Mmo2NXEvVVRXVFRoamZrZzlkYXkvaHRqSFJrd1J0WkJtUFNkL0lCcFJDK0JiL29lZzc3LzZDcGVJeDhFVjlCbGJlM2JtMlR3eDBId2ZEVUNjRExnRWRCdFp3V3NiVWl6NjV6Nnp6azhVMDdwdDFIb29yWGlwUHFzekwyeFQ2NTZhSnQ2RDJGQW8yNFNTakJJY0l0cU55M3hlQ3dsZGNtcU5uemJrNEFZWmZyeFcrRmVtODZOdE81djdJSGJ2L3hqRE9FN2thS2IvZTNMVVQzaHRoSFM3R3VSSWxBV3dIZTBpZ1ZoR005bGloTXlOZEw4blNxMSt2VUVLWkduUjJxUWdUZCswakNVMWZHK09mMmRvKzRjRWs2M01Ua2pEWE9MNkF1YU9JZUJoaGdOWUx2YWUwUms1aUNwYkxzQWtyOGN4ZHlYamxaRFk4YkY2VWNXbGYraEtMNk91dWNWVXJJbVlTLzUyaGsrTURRME0wWFFmL3NjaEJCcUg4aUpLTHFGOW1FTWwrRC9XVE1LM1loTzF4c1cwYlcrYmZ4QUJxRS8zTExyYzhOcHpaSVNDN29ZSDhwWUtzaENRdW9naWZHNmZXMitUMG9KZUhaZ0lJamtMYmdnWEtiOGNYRVlRT2RrMzRQbkQxbEpQb0tCWHZkOWJUWkNQeTlITFRJdnJxcGwvRlhac1BjZitZbmxSQk5vN1cvVDBzSFhZU1p3YVR1bklYb1BhcG1iblYrNzZtdEFUSjFMYlpaL2xUUUhmY09iaStDZDR3ZFdtNmsyNmpYUGJhTzBTUnZrTXlxKzJUTm9wZmRqOUVvZVhUU1oyZExZQk1QVGxZT2hvY20zUkVEMTlxTUY2N1pxUitqcXFGQkVlUStnZkFRc0crNXBKakJSVElUOWFsckRyWC9kUHZnUE1sSERjL201emhlT1o5b3RyVUxzcVdCY2QrSERmK2RzQkZXRjJJQWtwa1psQ0lCZ08wTUdGUndXc2luWVNHeEp6K1NzNVpGM3dnSDNSeCtOYm1SM1VzaVh6RmdOMEpOSmJhNnYweG82MjlrTW9rNGhuRlQrTHMzTXp3N0hGSE9Id3VIdEkyWnV3VndRbVhiZ3BUWm4wMUYzM2NPejdSZjArbDhvc1dFaXhBZnhVanIyaWVSTGZnQTFGcEMwT0d6Y0E3R2tBeTBqbnpJaUdxMit6MnZPYnByZGxQbEtWazFjVVJZTmpKekg0RitaV2MrRzJRaFIxRnU3UEtNL3Y0c0tRdmR2SUwyK3Y2LzJpWXNabzNHVjROaGlneFNnClRnd1hyem5USkRwa1VucjNyU3NnTUxWYUd3aGhIKzBPVFZQdytZZUVBMDgKLS0tIC9wRSt6OWFwb0JVeHNub2syeGxnQmRhQzVqYVZBNFE2a2ZIN1pTYlVNN00Ke5rD5nUHM96v9X5VjL5vha9+0e8KA2xFXdffE/JGYo8knEtyP3uUq0m+LvJolmww4BqKz9Aw8pV060xYVZJhNwJBt7MROjFCKZe5tu92xCzkI3t9FeYV8/o5+DF10KQSvrA8MtLPFAJxBVkU+Mguh6fikVO8NWvvYT1utWlEYDcKLbG4MTdPgwVoz6TOTnE8YlGpBdJXEQzgFjl8w7+trKsk8Rimf1slUCxL09RgoSXq2AiRwnJQY/Mvjsa2Irxdvt4UjWYG+U0T0fFtQBktSJ8RtDDMpvm/Z15z6qlDVlxKQXQBWXVaQsd4bBMJQrqJNPftIU+NtNc0q+HfF9R4LrcmbN9tgzP0xMEOpOgxHUp1pEkwKPIe5m/PrDQnbKLQq2UNReEzBi4EbU3qaUf7Ub2fgiXSTzoaeIuqaqrJR0DykBOg2hq3B+LgcMbppRFq0ihXEkjHKdZ5IXpLT5SYIBDi76TUIZgolJ5Zo0tPwbxCu5RVms6GnQL1slGMu8jC+KQn6u35F7J8UQ3Iyv7R1/kQJXKK/ez9Xm0UFqBtuzZ8WcS23TwNf4CE/gdpzADBH9CPVTeWiQ36kT8PSrEJGfRgFcecGM1/nNbIffAwzCn20MsbirnOKYD7Zw0++smhNojgCSbhSmHp+uH+Yi0yKlQfaiz3Zf9oq3e5P2V74BcrbuEjeOPal9aFCEnuYocFqEqcFCOtTe30DEYCjrDtuJIKtdt1zGC1EZR0EbyExV9vI0ge9llprgLokwpwUfemxnIushBCznyz+U1QN7Qok5giSO1Gg8PDHZTa1RU/OSKPzRGsjfiz4TyM2THaJPud6zRW7NVO/LtW7S3fBNtRmhSy9Oi93xpHSPBeFD6dVmi/mVffNnBqrZ+zTsrnOn9vk8jHQEUUld8Mmv0L/LPmRQoWT/BzMqDIhWz+3rnP0C30KLexzS9zDpaVJ6Tv7vdyikSVFNWg4Q=="
+    },
+    {
+      "fileSHA256": "febc1d997fd8e635bb409d02d70159b2d0699a9cacc17831b69f2afca0f5d725",
+      "contentHash": "4f1106816f537db6209a106cde8765cb3e3599087a086e598a917afe5aae3f9a",
+      "expected": {
+        "workflow": "inventory",
+        "workId": "7bda644655c27eafae9adcc59af3e94f25aa89a75f83f9707be323cff9ce5f6c",
+        "runId": "example-2",
+        "revisionId": "revision-0002",
+        "parentRevisionIds": [],
+        "originalCompletedAt": "2026-04-20T02:30:00.000Z",
+        "completedAt": "2026-04-20T02:30:00.000Z",
+        "location": "ZONE-0001",
+        "carton": "0007",
+        "method": "carton",
+        "outcome": "difference",
+        "omissions": [
+          "contacts",
+          "providerState",
+          "referenceWorkbook",
+          "siblings",
+          "undoActions",
+          "pastePhysicalTime",
+          "unverifiedInput"
+        ],
+        "items": [
+          [
+            "SYN-01",
+            "0000001",
+            "가상 재킷",
+            1,
+            1,
+            ""
+          ],
+          [
+            "",
+            "",
+            "",
+            0,
+            1,
+            "unknown"
+          ]
+        ],
+        "events": [
+          {
+            "id": "inventory-scan-0",
+            "sequence": 1,
+            "input": "0000001",
+            "quantity": 1,
+            "unit": "EA",
+            "observation": {
+              "method": "paste",
+              "recordedAt": 1776652200000,
+              "physicalAt": null,
+              "importId": "f927683d-6b19-4434-82c4-6b7b0ad592ca",
+              "importRow": 1,
+              "timeZone": "Asia/Seoul",
+              "result": "accepted",
+              "product": {
+                "sku": "SYN-01",
+                "barcode": "0000001",
+                "name": "가상 재킷"
+              }
+            }
+          },
+          {
+            "id": "inventory-scan-1",
+            "sequence": 2,
+            "input": null,
+            "quantity": 1,
+            "unit": "EA",
+            "observation": {
+              "method": "paste",
+              "recordedAt": 1776652200000,
+              "physicalAt": null,
+              "importId": "f927683d-6b19-4434-82c4-6b7b0ad592ca",
+              "importRow": 3,
+              "timeZone": "Asia/Seoul",
+              "result": "unexpected",
+              "product": null
+            }
+          }
+        ]
+      },
+      "wireBase64": "QkVBTQ0KGgoBAQEBgbgpeiYHC7BKWb4OculqUQAAD3hhZ2UtZW5jcnlwdGlvbi5vcmcvdjEKLT4gbWxrZW03Njh4MjU1MTkgVTJJdU4wcW95bXNqRzBPemFsK0FkS3d6aFZZNCtKNVhwa2IrdmZyWTFPUjB6MzZqUHN5bFdMbURoNEVLbXhtYzZkUklKdnB1SGFEM21JWEk0MzdIS2ZncEIvdk9wakxjb25JWFZ3UjRzMHl3cFJ0bWgzUW5sN2dCSWhESFErdTVUUmpNZmcyK3RkN1paaVNDejdDL1RJSm4zaGladVZlL1RMWnJRaWNBdjNYT1R3dXJudG5veGFFZFE0OXNvVjlLQmdzZXdlelBhbkFVbXpEZkVzenRacVF3WUtuUDE3M3BPWkI0OTZaeG5oK1dLZ2hxMTkrak80QjVFRjh4L0VzMDJ3Q3BCQTZlMjA2ZG9zTHZzWGE2NTNYbEhscVZnMC8za3g1c0cyb2lNcUJvbjVQYW1obUZ3Vk1IL3NNVFMvQWtiTnY2bll1TkVuZngxTlZzTyt0dkY4di8yMElGM1FlQ1R0MHlscHZ2VEp1T25GNmtybEVHUGxZK0xsODhUK3lMYUtKTmRPbjJUK084TkhMT2VwL3ZjM3dqZ05NdmVUY0lDQmp1aEt5aXFPODB4alMwQlBmR2o2SnpyWTlURGZ3N0VNcXEzNlBqSFl6SExUd2wwTGVvVFNaRmM4VDBOWjkrTzZ0MERTNzlsMXlYQW9USndJczR0cVJVcXArUUxwM3dMUGdScnoxVVk3dnRBNUJRbk9oa2ZUZ0c0elFmVm53VmFkTHEyKzhPWnRDei9DOXA2emdiNTljNmxMQkJVY2VCcGU4MUhITmxXOVdrWWZkUUZVcll2MFhhZ2s5cTNVbk5pa2JqSmxzYXNUc0VOUzNiay9RYUwrbU5FWnJTN0xybFNZVWV2ZGpNZFVwOHZhQlBNSmt2Sm1VZzVIQUpObE0zcFhXSlNyYnZsejZMdk52TUNDUjRnSnltVGY2WUZjVkNubkN4SEwvYmwwelNkNzRFWVNuWkFhRWFCVzNZRnl0N0hzNHMzU0FPaEF2NVlCaTcxeDJybGtvT2M4WnNLMENXdWVCUzU5K2hiSkNEYm4wVUo3Z2Rja2hqTUtLUXJxTTFKVDFVU2tKRkdjbzNlaTBKZ04xdm1IS2JyN3NBdXFyWkI0UkhIdEVxaXh3WURBM0I1TW95QUhMSFJhb3RtQzFIUkJQOWpwQUM1MUlDTXhlRjNXTHgwT3czTzUzVWF2NmdyeFhyNGNlYldIQUNweU5rSkYxVllMbDE0RGdUZ2VZS3lsT0R0TzErNGgxRWorckxzNXlEQ2tPbzVKR1RuTFc2V3JTd2VyajNVSlZ5VFpEWEVxUWNyb2NLS3l2TnVaRlJVOCtTWXQrZ0hDOGtXdURHcjNLeGRnU1dTL1BrRXFpKzZITmMrOFg0NzFPRm9oRk9mWUZaY3Jzczdrb1IyTXFYclF1Vm10TnM2bXowcUREY0ZZTUtIREp3Yk1zcHBZeFpMUzdjd2l2TGMwd3B1OTJsWFNCRVg1eE5zOWNVd0J2Rjdqc2ExMFh2dGVmUXluV3BsN1BIdGpvYkQxcDN5M3ZDL0hrYjdqTUJYS1dqVXNLVWRFTmI5ejdNSXJPc1RoZG5SYnl0bUcxdGpWUEY5bFJDby9Za2RscXp0dGJpNkxXMnA3N2dSTGRVMWMwUlM2NWdjS241V3NhZStmRW96UkIxc0Z3eWZzU0JFVmM4UjFxWU8zMVIxTHh5MGpESFBhQUhsM01GVlRQMVRZU25pV2Y0Y2lneC9sbzNiZFBVaHJlMk5IWURxcWhrazJFbUlyb0l5eHZYZVoweEpZL2ZMZUNWc3FTcjcvR1M1UWo0KzhZRC9YTEg1c2YrbENsRHdIRHJxRXJITVQvb3cvTkNrZHQvcTRxVDJ2S3pmZHoyYmFVYzAvWHBEOXlMRXdlYnh2R2FCMktteGNQRFp3ZXY1WS9RSkkyejBteVlEUFJTN1Y2aU93Z0pEbXVla25vemxCNUFmKzBqREg5RDV6RVpoQ2R2VFpnellRClZ0VnBUbHZ1eTUzcU5yYkJKa1E5SVRvSm9YRGQwbHJyUzhzQWVrb0swbDQKLT4gbWxrZW03Njh4MjU1MTkgckdXRTh3YkFjSllaSEVEWGlSZ1B1N2IyczV3NWpLQS9JMlFpbEUyNThnTU1oQ3V4eUxpYXZpWFlHd1hvUzNiOGJHNVFUNEQ2SGdVNWhMTVVZMXI5UnpRUnluV0pWS3d0L2UzVXh1c2JEbXpyZnlzamk3Rzlpbk5aVWtqc3lRNnpocHJVVk9yejl1azVHc01Fb3F3eVpITm95eDRxcU9ZeDE4ZXY3eHdtb1llN0JEalBFbE5UYTBOcW1GeGhKQnRJTTg3L1VxdGN4VnFnZVVuZ3d2d01UTnJZR3h1U1lnY000YzBEangxMkg1c3NqL2I0b2xHOWx3Ty81S3dYNktsaGk5NXhQYlpad0ZQeEJ4c2s3d0xWREZRR1p3K3FidWp6NHBvdmFRT1JXQzVKOWR2T0QvOHlnd3k2T1pJNGxKSk9pZmIyY1JJSmUzam5nTDh3cURCditNcmJhNjBGQW5ZejVxeGFIdW53R1lGVUttUUcyQWdNV3FJS3NPaUkzSnp3RW1pYmEzRndoUXg5T1lBWTFsWUdOMWp4ZitUNUlqNngxSUlXMWcrYXI1U0NnSjU1anBCNGorQk83SENRL0lqeWxlUTdKT0xRbmJMVTEvT2pHWVBYc1NsL09hODI0MmNpQTU1bnpWV2xXZkpyb0hwbkcycjJrR3psRXpFWmNOOW5LcDd4Y1BheWp3cGdUU1d1UTBjU0FpQTI5UmdEL1ZkUUt2MURqZkwvTlliMHBUNDRaeWVQalhyQ1lsZTk4b3Q5Mis3eU5MOWVHZW5Ec2huczc0aXJMcGY3bFkxSFhteEJoTlJ4bG13MHpNTk5BM3FZVXV5QnpnbFB2RE9VWUpoLzdEMThiNzhiYU1Ud0drMzkzMkI0aUdFbFFTSDlzSFM0dFlJekRFck92WndSK29FTFJjQUJSSEh5eTJGcW5zM2lUNmUxcW0zVUZLaVBncTFWN1RSNWIwM0p2NWtMcWRLK3VnRGZwdjdjRFdsNW1TaStCcEpyUUJHZTA2UkNDZ25RaGswWXd6TGNHVlBGWXR3YWlOcldhS0RPMVcyNlRPa2IzWGtqL2JqS05IWW4yVGdMSmxmTlJXYk5LbTNTaDZsUG1sQ29pRUUrRS9zaVh5eW1qcHpDNVNicldYeDhJYkZFQ2dvWTNXSmtWQjFTQkNzZjNZS25nRmF4Q05HckcybjBsdFBnQTBXZHpYd1YwNVJUQnFOOVlvU2pzMzg1RXFIMTNpUUV4TU5hWEJhTHdrZ1hpRG8zaUtrMmZoLzhISEo5KzR1aVNNc3ZwR1R3b3JDa01YL0ZtL0RjZERFVkxkNWFuT2RmTkZhRGF6RmoxOEREVkpCNUtnUERlWHJsdU5lU1lCdzgvM3BIb0NwUHNFS0F0aUwvN3NiWGNFVEFBbk5Ea3pXU1Rpb0dKUVZWMDI1NkpXQW00MXMzNlU1dkI3cHYvOFRVVGJyc2UyK3g5aEI4dGlGVzZnZmRGc3MydnlMOEZmWXJHQXFPY0xGYUFHZGZlRGNUZUowYUhjQVJrWlJ4VFlseEFzeWg0NWdYN3BlMmJpMHNPMDd6OXYxQm80V1VCZzUvT29nN0g3cFltUUErN3AyTWd0ZHIwOEcwTXdJdnhhNGVmYTk4SFVkRVFtMjVnTFUrUk9uWFl2UmpaWk1PREc4enpGR1lTTnR5cXpqam5hTEpVNmFQdTUwRzE4MkVoaWpnRzFpTkFzdmVXNmtiS3hTdVNicU0ySWhDMmJZYXdRcWdqdEhqYTZBTzRhbHdhemVrZ0QvYWh5RVRXbDZOYmszaUU5RzFMNWYxaytjaElEcmJ6bk0xUHAvRC8vSHFaTHkwTkc1Z1J2c0dYOEluSW9aRTRNY2RaNlNyd3E0c3ZYZlhKL3dRckgvTkJwSWNTRWYwRTNVcTJ5WThuYzhrSlpRaFNIbjZZb3d3NStNMnJaMGw4TGF6SjduempMZDYycXJ5eG9ySTlZV255OUhyckNCRkpRCm9tZTk0VENoYnZqeVEzNXN1b2JOMEI1VzV0aWpKWktvdFlBTkZiTWVwejAKLS0tIHYyNDNYUE5HUW1yQm1IalNoYTRlMnNSOVNYV3AzcWpPOEVrVG5oMk82dm8KQR9xG8oZqWurN5kHBjVFvpBrDZNCaO4iEINa51owGqXfPIs6I4prsbvQS66z5KaLCfXN5nML2QToQmqw7k/4EIhmmY7V0UsKi6Y8peIEa+wweUvrLsVrJFxr5hSW3AscdVFKwyq8Bo6tV4fdv4wFcR3J1amGnk6LSl+IFOBZ+++pGeUXr/Uu2b+JTie0OZvWzWcDg3+wlzHvbPTsLUhLBX8hI5xLChdt94xEqARzL0EWffEJ3YPiXxEV7SX6TL485gXTwfGxPXoZJMzu/9bgKgct87g1ZCJk7u6Iyn9oiZpIwKLbDU8psbh+VXkWdejJRqBoywFK8cmw1wjzdgLDxU7hgqHTrNQv8p+BxyKKYXAOyTQYSZcW7LLcem1BGmlpo2jFZJV5k63aAyJJvBr4ifMBReP73wWmDoxbBZCjR+tUrz/tmkBEN7duve+Y2wkhIeWtkHIUGRkJn5WvryNxU7XHse/VUN24x7ZOvSxOo55SvxyhVUsNSXElOFsHoguBAc8T6NqYv5od1JFrVnY/qlVYIuYP0bYmDMfKYHK5dH9fFTH6w/l8WxSJBCvBZbTVGOXXoCimb3bu+dTtELiXyzz09dGFAtcnfAZn02O57h04sVdogPObewAYuckpkS+Uy3bhQTAJDXGn/MAUpDa5d6JE1DBsRTcIDHHTQ2cRtNa2BpJJlax/GUo+O0k5Xn6f/BkfAO2OXiwCa0Ti/hDmUPdwd0ccWlzPWMdOhJkopg+C26vr39J5iHIFlTBRQWQ1d41Ba/WoRtpBzam6Aa7ztt8HuF+4MI6RGtycWq8JpJqtUZ1GxecHAVR2E6dOY4k4n9xdeIwfJ5ppSLx0pAblMshMaDCUoEhvRvICErZ3Uwh0RuivnX/Ao8KCCfxQiuctUDytofEQYciz0/TOICdlyKlhscz9Nn0b6U6d3AMyjxG2sqHPirzhoS9VTnfjBpDQi8YUcWPl5+LvktJmcXKsBIhil7ltQ8cVXkVDAGoxIlXK5WIXE94opBHRGAm9VSkTYaRLGeh8k4k="
+    },
+    {
+      "fileSHA256": "60a83d1b8bf96ae221da8fbcbc22acce2f17ee93c5332f643ac7b26df958b09a",
+      "contentHash": "eb3642dc8123c6846b664846d0b7d759e0cec4dbf6f5dc6b95acf135bdea7374",
+      "expected": {
+        "workflow": "returns",
+        "workId": "[\"return\",\"return-example-1\",\"ASN-SYN-0001\"]",
+        "originalCompletedAt": "2026-04-20T02:30:00.000Z",
+        "completedAt": "2026-04-20T02:30:00.000Z",
+        "originalConfirmation": {
+          "batch": "return-example-1",
+          "receipt": "ASN-SYN-0001",
+          "outcome": "difference"
+        },
+        "revisionId": "revision-0003",
+        "parentRevisionIds": [],
+        "batch": "return-example-1",
+        "receipt": "ASN-SYN-0001",
+        "reference": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "store": "가상 반품점",
+        "outcome": "difference",
+        "physicalWaybill": "000123",
+        "asnWaybill": "000456",
+        "events": [
+          {
+            "id": "asn-1",
+            "at": "2026-04-20T02:30:00.000Z",
+            "sequence": 1,
+            "quantity": 1,
+            "result": "assigned",
+            "assignedAsn": "ASN-SYN-0001",
+            "observedAsn": "ASN-SYN-0002",
+            "barcode": "0000001",
+            "sku": "SYN-01",
+            "grade": "A",
+            "carton": "00031",
+            "inputSource": "scanner",
+            "timezone": null,
+            "offsetMinutes": null
+          },
+          {
+            "id": "asn-2",
+            "at": "2026-04-20T02:30:00.000Z",
+            "sequence": 2,
+            "quantity": 1,
+            "result": "pending",
+            "assignedAsn": null,
+            "observedAsn": "ASN-SYN-0001",
+            "barcode": "[unverified input omitted]",
+            "sku": "",
+            "grade": null,
+            "carton": null,
+            "inputSource": "camera",
+            "timezone": null,
+            "offsetMinutes": null
+          }
+        ],
+        "items": [
+          [
+            "SYN-01",
+            "0000001",
+            "가상 재킷",
+            1,
+            1,
+            ""
+          ]
+        ],
+        "omissions": [
+          "contacts",
+          "providerState",
+          "referenceWorkbook",
+          "siblings",
+          "uncapturedActions",
+          "grade",
+          "carton",
+          "clockZone",
+          "unverifiedInput"
+        ]
+      },
+      "wireBase64": "QkVBTQ0KGgoBAQEB2m84WndBXHYk2yD8HtOWlwAAD3VhZ2UtZW5jcnlwdGlvbi5vcmcvdjEKLT4gbWxrZW03Njh4MjU1MTkgcU9pLzd0OUgxRHVoemhTQVlMaFFEdjN2dFVXL3lqVnVkNFVZMDFXTDZsZW0xTTAweDlRR0tpWVJsZW1YS2R1S1hKZ2pqSm5FRHMvazNYTFFHeEx3TWpyWUNYRnhGVi9adW9sS0hvcldJWlJJQVQ2OVZRdFlmVnZIaVhaVjYvbkJaMFFrbVgwaTBHcnM0MllUQytmNGZYcG1VWnRLc09LWWUwa1pkM0YyQSt0MHp2ZkpoS0laanFsQURHSXVLejliR1ZLNFl6L25JTi92NFRHeENDRmJUNG15V3U5R3lOcjdhYXVFVlpTcVQyeEZJVnlIQUF6VWw4dk9XWDFuMDdEbGlXa0ZOVi9zbUN0b25zeG1WNlpBWXk1NWpNL0IxeXFTZDFyU2M3TkpyNFNlT2FlVzlpS09ZeE5jYXgyaUdFNjFHTVgrT25XZFQxbk83VHIrUEVJb3c5NVdkd01NcDRtU2FpanZIN3ROVkRsaVZFNG9mOVNIYUdhSGpsWFdGTW8rT1laN2ozVXRQYU1Pd0ZkdWdmRm9velhMY2NHVjdEbUJCQnllK09pT1BjQzJZMXFYdkg1UkNadXd5cE1vNHZKSGRiVklmbC9aMDJsRmJ2UFdJNE1JekpoKzNxaHVxd0p0MzJNTVh6SjVTTEdCSERtZVlUMXdpVlNtQVhtS2NyNVdic0dER2ZFZ3NlM1E4TUhZZ0huR0pPMzFKRi9oWGhxMnc1RU1wOStFSVVmdTBUQU95SytEQTUvZkxocUMveWp5VU95WUJCK0JBSTFJYzlQYm91dCtnK1lyclNmWFd1ckdPNU5qdUNlZzMyNGtuUGtuU0tnRTd6VTdkaVRrd1hKWjBSTUVtc29aMmFzOC94STEzV0o1YjZGNzlRaCtSVVRaTXJNUGNpVE1ZbWVGa3JORDFqeW5PWXhaWWdvZlBVeUZldlNqdWE5QjkyTTZHcXNkcFBHbjIvMStEVnJtODhBTk1ISm43QWFsaHd6OVZENk1EZXlBbFNmeC9ES2d6ZFpXMDJGY2gzQkF4M1NpaEgxVXFkVGJlbDBOM0h6dzBkTTI3a2QyRHM3WHBjY3RsTVduNlBwbXZpc0YraWh2ZysrR2hiMDlOK2w4c09Nc0FZQm15c1V1ZmlKOGZEOU1YY3Q5U3FLSnc4SG1BNW1OYXpNWXRFbUhEdjgwcTRsRVZiY0Znc1BrTjFpcDhpa0QrWlFUeGpzVzlmRzBxMWJpck1hTUNlNE54TW9FbU4yRUppRS9OMGVmTDNHME9TVU9BQnpONHBKSTN4eXRFREljK2dRdTBTa1dsZlJ3NWhscG5CZTE0dURETXdvbm5RSEgrMmtWS0xscy9RdzRVUzFBMm1SalZkY3NQelJhRTNSK3U0ak5OcXN2S2hPbGVHZG15SXhiMnB6MDRscUsvbGQxeE9BOTIyNzh6N2dDd1dXbVkzdFY4NWNwRTBKQmppcHNKblRSWmh2L2xULytXMUJibjhuRTBNMkhPNWhGUjg3blF0MUZ0eXFBdWpGcjRQUFErT0lXL1FwMXU5Rkx5TldFT29IS0NncndPcGpORDA1UmZSangxMExaOC9IYjRlRjBCSzFjd2kwVnRkMFAxSkxWc0E4QVdTVTFKVUNTZ0xGOFB6SmUxRzRValpPaGpIeDZKZ0pVR3ZoTzRzL1EyT3lCL3NzU0VuRXNRRGlZMW5MN1U5dGFYTlpzQVZRemNXQm50Q2Zib0pIVEliMXhOb0tMK3hUWDRMT0RwcW16b2VGejhvU0RwTXgvWE0wRjhZMlhWLy9RMjZpTU1oc1dOb3hmWlNnM0V6VnczVzBYOE54Z0FFRmsybU5WWFBnMmFjM01TZytxQStuU3NNZEtQKzVlMm9DSmhNb3ZuZ1NaMFFCdUtic3d3aVBFTzNoWVFtMVdIWGtLQWpnMlNOZWIrSGhyMXF6QldpSEdOSmZuV1d5b21Zc09XZFpqQURoWjVac1VIY3VnM1ZtV0lRCkZwRElnTVNLRU5xZm5YY01YWTMxZHBNc3ZBakwvTzY5VWJ5ejVEcVJsOWMKLT4gbWxrZW03Njh4MjU1MTkgL2ZnaklLc1M1VGk0OHNoSlpUZFJRZTFRZXBvRDNHcGxUQmpOeGJmekRZVHBKVUFJYVBvSXlTS2RpdXpWQmhPVjVzOS95UXhGaXV5YmVOMnYrVERmVXpjcnNCakIzai9teERvbUs5ZmtMRzFEK1B1NEhtV2JLY0tqOUYyOWtONEpWY3MyY0NFVENwUHdxYnk0bVNBQ0d0TUF6UGVXSXdsN2FOLytuWE9YeUY2VWxWajMxTTRCRm91Vkhkalo1QlA3MzhIOEpFREpGOExSTVRvOE9OYUhMMGsyeE16NGVXWVJFTCt0WWVhM1lyMmpSUmVhWTQwdFZCaSs4MmF1RXJtQ1IvODBhSTZjSi9GdWlFOXhmRk0vbzdlQ2NCTzhIL1hOdFBOUllVc0VDbFFZUjRrU0d2MWZiczlzTHlLd3RPMjNlT1NoVjVmaUh3d1pkSlNUOTVlVmJtcmc0OHdiandaVForZldOSXo1clhaeU1Lc05pZjYrd3pzMHBDYWQxWERPVGpJM1dCRTFpYWlXODB1dUlqNkZMcGFtQ1ZYcXpUbzB5RDFUeEJGNVZuaUMweWN3QXQwaFlwNWVwaDRnaDdkUW90NVIzM21HNjd0eGovdG9XTUdmbGl4TTI2bmJnOXFBanBNQzQ5SlVoeE9uMS9Bd3l3QWNSK1dKTzg3R0ZVYkppWEJLdXRRQnNoZDBEZUZQS0VBTy9LUUw0aW1EaTJTbGh0clZHWlRTWCt1QXBqUmxVNkJ3L3lmY3NTandubTczbVNsZDBmNUw3QjlSWEx0NWVobTVmWE1wTWhZUjVEWWtBMVQ2REFzUmtZT2ZqT2xhZnZPUkgyT2ZaVFpVbkJCSG8rbHRDV05pYXloemRwM3R1Ynl3enhFb0dQd1pCb09BK2cwT1dDNGIxbCtuYjkxaFBiR0cvaDVFZTZKRG9pQXprWGRuc1ZzUlNlUTFCc2IwY08yYUVHZEpPV3hDNkpYRnlvWjVHeFR1VnZybmxhUnFBOFZBRFBabmg3RkpyNVJZaTBENmFuTFA0bmtlSzFwZ1IzelVycTZIQ2d4TGYrVzkxUTB3L2RzRUNYRjhhZGRhM20ybThoNGNUM09rbDNZdmlEVDVWTXZSMEVBbytOSXphUFhVc0pkTHNhT09GdHNobzZCTHZ1ZmVGMW9FZW5BQVg4bmovdGFjYkM4ZkJLZXgyN2Myc2UvandNOEd1QS9uTUJRK1lPeEMrVEVHSm15L1FGcWVyQ0grMHVMSGhFeFZuUjBaZC9tN2xEYm84NXk1VXZ5UGVwNVZKWFozb2R0dEJOM25NeEh5V1ZwcmdrSjVhR2tSS1B5NzZ3OUhFWFlSNW03ejNkOExISTZ2ZEdmY0E4T0N1M1NTNndaWjIyamJRZWlrTFpuVktORmRMSmZxYkMzdU80blBqTUNlc29TMFFLMnl6MWRlcE44cndpaWxidVkxcDNhQzZKUHFwTk4vTExFTDFCYXNFdVFDanM2RHFQK29Sa0lGSm56YTJEK1N4a25VK0ZhalBBdDRCTU9VaUppTDNjVVU2N3I2bWZBQVlsbGNxcThHQmNVbHI4cUJPSC9mTXg1L1J0OHNleUdkVVZJb0lWcDBxT2ZKZTUrZ1hxK01NMHVTcUY5NmRtZEI4UXZ2R05zbW9HdU04Z1BROXZXeEhvNmJMcDhPdHpZWDBMS0xOaFAvTDdTQXJBVGRTYjFIdmF4ZHl2L3B2NVlKekVOaWRFMGZGeEU0UG1vb2RvUnp0TDlGZEFKSWtFR3hSKzZsTDE0VzJhdmE2NnJKUGlYQjNnOFEwUzVpVzdLOXdXd2ZuRmtDY0p0OHBsek91bWRYbTR1dUFEa3VFZlg1YmkwVm1PZnFSYlpvczJUZVBRRjE1OVovS0UxYnFFVXh3bzJVMTZieEd0UkliWVZUMnBDMFZ1ZEliUTJTYW91YzFKS0l0ckllN3dYZ01xT21XVG1FT1NoalNYWFFHQjNjMThxbmNRCktoQmJLRjFwbEdUT29oV1NYb1Q1cEZuVWFaVEp0UjdPQjNFN2FyRjJ6aWMKLS0tIGNldThPaU9nbHZKcFRxa1NPQzU5MEMyMENqYkNFTEIvQjdvNkhrMWpMdWMKlS4sbSuOswGKzVu1FUlBjqjJroxuMLFk6+nBk8p5Dq6F5er8aQmhU6L5cubMd3DhiI6G8yqnSs73Rwcs+NJ/7uxubI0SSLbLEXN8zsNV1QP7bXAL4FZl1T0a0hI4JFcOgyePF33aiwME6NiqCFmGRSyZfqQoUXEswjUwCYdEIG5rbpcbkQ5qMiS4XUmPQaRs+/F4aKUGOsfYhJuekXRHS4JvmQ4+Psha28FKiQxhbI/0dUa5apRlaGYg9j+DPTYxz7vnTHj5MoaU1QYL818J7+DVy+WxenT59AZzbNAGqsXVxnvGOsKt8480u3xdDHwtRcxyXPNBQiKQ4pW9yWVHf8oMrE6Ygr/yjfXMtLEGYb7ut5XFZ/KA0GiUOI+Fz44whGBdE9gbTfE5LtskasoVEUxcN4/tmX6CPfyJ37sFEFgLu5uIRA5/idUfmC/al0z+cNiOGA0j6kXiFsEnWqPaJEuX2kREgwufda4U9trNbkkXlMwOOTwhNFmMWlS+JIsGRqNGEzJLirmfpDJ0Joe7sGtSFG2ub6nHE1QyAX/PgPX2CHjDTA2edmsfptRl3TVR2xtN2oT4ZdSenr2ZAJnrtxRcnlHWH95P+MGgfIoKaZWjNkOUtMfV1hkAmGFVff6OJv/P1omjWXInFV7v4xAuXHtFykIShjZdLUs25hPe0msMZ6mxY//qVynNPrPtPDHZb+vL/PcgNwAneIn0jg/NAkAEmFESiSc7ezIu5MWJZ04kkF+cAjYGENKKO4DZ5ja8wQAR2m1Um9vvdR1P0kIQToYZeILsJACz6EV063GiTACxQD+YJnBR4ZvG/N90DQGpHbsUcXkk2LEcUX/qBvsiKPkgrtDD1hxNKPJVmQJeU+R37WlX4V00YOt2cCsJbeFDr4wswOLTkJrhp+z7S1iOaB68ohC/H+OaQa6Nokd9LPsc491iuF8fSn+w3Os21Iagk06s6jwt9gY+O0ub7LFLz6k2hyNN0fENxjn38+aQDQXNIxEtnVnbFzwqsNM6YWWV/K2iips="
+    },
+    {
+      "fileSHA256": "9840c2e2ec2b252d14b1a831f3f056d34bef50fb8b39f6452d8be55abb08aae1",
+      "contentHash": "038cfe66b4fc89b8578edb67ef45a7d9634f322183c5360b9661924ebe51d0d2",
+      "expected": {
+        "originalCompletedAt": "2026-04-20T02:30:00.000Z",
+        "completedAt": "2026-04-20T02:30:00.000Z",
+        "parentRevisionIds": [],
+        "workflow": "blind-returns",
+        "workId": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "revisionId": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "store": "가상 블라인드점",
+        "waybill": "000321",
+        "items": [
+          {
+            "sku": "SYN-01",
+            "grade": "양호",
+            "condition": "SELLABLE",
+            "quantity": 1
+          },
+          {
+            "sku": "SYN-01",
+            "grade": "반품",
+            "condition": "NON_SELLABLE",
+            "quantity": 1
+          }
+        ],
+        "events": [
+          {
+            "id": "blind-1",
+            "sequence": 1,
+            "at": "2026-04-20T02:30:00.000Z",
+            "sku": "SYN-01",
+            "grade": "양호",
+            "quantity": 1,
+            "unit": "EA"
+          },
+          {
+            "id": "blind-2",
+            "sequence": 2,
+            "at": "2026-04-20T02:30:00.000Z",
+            "sku": "SYN-01",
+            "grade": "반품",
+            "quantity": 1,
+            "unit": "EA"
+          }
+        ],
+        "omissions": [
+          "actionHistory",
+          "contacts",
+          "localTimeZone",
+          "productLabels",
+          "providerState",
+          "referenceWorkbook",
+          "siblings",
+          "unverifiedInput"
+        ]
+      },
+      "wireBase64": "QkVBTQ0KGgoBAQEBJ9KnOpV+O+3H0BhiXh22XQAADsphZ2UtZW5jcnlwdGlvbi5vcmcvdjEKLT4gbWxrZW03Njh4MjU1MTkgS2VFa0ZPV0xZeDNJMWI1ZjFVNjEyenNVdkhySkNBZGxSMHVqcE5GbCtnbVQxL0p3SzBOYUk3ZVQxOXJQa1BpK3I2UHhQMEFXQ24rSVMzQmxGeUFVMm9PZlM1MU5tRjFOZHBsVW90RDR3MTBJYUJZcFErdVlwK0s4Z01XRjhBNzlRdnhNOXlKYUpHaUlLdHVUL01wOUp5bUNKMlA4Y042UGE3SW82Y0xBYWNpeTBvOXhxRTVpNGZ5SXQyZTVzSDRVTzMray9DWnc4SHB2RGZGK3NBOWV5VG95R1NrYVRrRnppQmlVLzB6SUltQUphZlVKZzhYVFZMR3h4OUpibGh3c0MxcG1jNkRyK1YveUZ0SXJ4OFhaQU5wNE5hNUhRaUtzSlhrR3FVRGFnOUhFUHJLRE5YNTRTbGUxcnlqeXJ1UGYwb21hVngwcmxnUk1hcTVjWURjazZ3SnJYUWdXY3hnTnRTWndrQVZnT0FUZlJ5TmdjZUgyclJKeDBldStCeUdxd2ZFMDNsM1dRMmI2QVNLUUp3VWg4d09iVUxaY28ydWl6Rmw0Y3dTQVVMRWd3UThaUXJYRnc1aE1xZFpoaUZucHpxK052dVlQc21YdWIyck5CWi9zNGFpbWttY3ZoY1pwSmlqZFNsTldoMkw1Uk5FdE1lV01kc3NmSmMrbmc4UmhvajJKUkVuMVE3NVlud1pFbU5KdytCWEl0Y0hzZVhPUUZ1NmdoS0s4dHBrbHg2dWZkYlZUNVJhL2ZxUDUwZTc1eEgvR3lBVXpid3FDSU1VMTVlYXhkcTNWZytlbFhMTGpoSUdYR2EzZ254aXdkeHV4SThRaUNPa3VaVE5xWlJOa1BCWTN0eDQ3aGZkWWxuVFJBVUhCLzR6ZGlMeklyb3lnalpEeFRzR1M2S3ZKRlErSTRLeHVtMERBd1pKQWMvZlIycTlxR0RPcDA0RTZ3ckJyTkdBdkpoRm5jYW0vUE9EaS84L002c3NvSW1WYkJKalM4L0VUczFBcE94ZDVHaitySFRJY3A2RzhyV0pHZzZ5OVZYdUJlbXNidTA1cFJ5N3pIT2J5OG9JODcrWEpzRHJaeWJjZzlPdWk2dmlINFh5VmI0YmJLRFprTDE4cHJweG85NGw1bEUrMHVzRVJlaUdrbnNjNWVGOFVvbitEdEg4Wm82dHVlZmRjd0hpNmp4MzF3NXp3RU00WUVVcFRMTklRbGRoVmlEV0l2RVlpcWVTNmdSdlhyb3g1OEhyZVl0ekhWODZXeUVFUHZjbnBxNUNmVXVsSjhkSm14c2VlSE9oNjcremtlZlB0U3E2d09IN0h2bS9vZ1BTTS94UlVMTzBJRTZwNjA2Z0VaODJzSUVqcGswdndtZkRqT0l2ZG1qY0JFOFpUZnVORXQvV0RwT2w2T09FU3BPU1R2RnljOEhQK3ZSZXc4Y2tOTVdlV0dvbmVzaXFDQzREZmRpbUVyWjM4aks2eGljL1dSR1FxZDhRbzZpNGQ5OHdEbjBFSkVrbE0zbUp6VzNOcnBIc1BFSXNhbWw3dkltaDB0Z1N4YjJCUUxTL2daVUxZZWNaZ2NwTnI1UURhYUg5MkZNY0FZS0F5cWxmdCtLNkJCQUFjUlVtR0RFbmpwRFcwa2R5bCtuRGJBYWNXTzV6K2J2QmxIeGNPT0xIbkhieWNlM3JkNlpVZlg1Sk13bTY5eG1ZRmJrTFZDaWpEdnZTTEJTdzBqOFNUam9VQ0tSMGZVdVBISTRpZllabVkvdVZaOG5Jazg4Q3I0ZjdISFRtNGlLbXFNbHpvb3BPRVovUDlsQnZmaHhuazRpSklxZnczV3BDYnZHTC9pUnNLeG1EWTBLVkE4bHBiNHpPTEpVZDFwOEtXOXNsMTNaTnBES2pEVWFsWHRFVVBmUzhEcFJNTHJzSUVERmo3ekRXV1lCQWhDc0cxelVRdDBRL1FyWGZFSDZscURzUGUzWERYSlJ3YThkWHlaeW9xSUR4SUpRCnFZc04yNk5GcnJHblZSelRPclhkU0lScjZBK0w0WnFWbWtRQ3NuNjBzVkkKLT4gbWxrZW03Njh4MjU1MTkgOHE4cWphVE9RWjkyc3FtUEcvNnRaQzdkL0tkMEVlZ014cDlhMXhPT3BJa2tyeG84c3RhaFEvN2VQam8ycVFyekc1aW0vUFdCL3R4dUpSUjlpK3g3cy8zRElyaElQNG1CaVZGWGcycjRWUTBkUllydGVBOUxnWFJYUWVrMkVoOUQvZ3prK3JQcFI4cy9ObWZ1eHMxbnBTVHA4TTlrTXE0MVI4QnVodkF5T1ZYZ2FOQkFWR2dRS1FSblhGSmhBeW5uOG1JOE1BRXhsM0UwWks3L2plUHdhT1R0MjRDVFBvWUxKVElDV0hFMDRwM09zRHhZS3hBdnZUczEwMjFrOTlES2lOQzY0REFwbGtaYXJ5SlNVRVpFQ3R4T0JSdjB1cTNPZ093OW5kWHc2bWJWdXFZVnFuSU1TaE5zaTV2Q2x3QXhVaXZoZWFud1ZUaFBXMi96ZkxFczBoMjR0UHVMcldqY1dDTnlqUThUTFRvZUxHMnhJaDU3MEl5N0V1UTBLdHVDanVDNHpoZ1hHL3Rqa1VNaktxWHFFalhGS0pqT0pIRDYzcUhzMFpZN2pRYy95NWFQYkQwZDNGbFdwOW42YTBvYlhLa2VnbXhMT2F6ZzVhRE14bUxKaWtQZE4wM1V1RWRBZ0pZV2xaanZnazNqRkZBVS9pZmFhdklDSmc2bWYrMXBJTGtDaWh2cHRQbGZwT1QwMnJnSjRXZzJNcStsS20va29OZnJSZFR4SDRGTVd3WFlsYVc3Q0xmbzdsbk5lemoxL0o4YjJsaFRGNkdrVzZ0NDBWNHdRNnJCVm54aFNCYXlzTEt6NExRY1FpWHc3anMyT1pBbUVDQXNLMDd5eE1CMHhsbys2Z2VDM3grU1gyRFA0VThEL3dOR0NPREduR3pBWTZjTmdReHJ1SWpxK0wybGRBRUVueDEvL2l6SGFuRGF4bmxFbElzUFA4d0JVbmlUaGRiL3ZrWnFUMWVoQ0lVT20ydGMwaHBvQkZoYmN4VDdpdjBHQUtHMEljQkgyK01Ja2xwemxvdU9GUk1vdDZyQSsxOEpoSWJVb2pKKzJPck1lTlFabTg0bTlTRy9ObGJuS3hSaTNhSlFHTlF5a1RLYjJjR2lDUkw0YWpLWFpua09ISDJmNlNrdGs5bERTaVZYSml1Ry9jQTRZNEo0Qmp6ZjVXQWFXazg4ZkxUR3BBU1ZvQlNZRHhwZ2dOSmcxOGFEck9rNFFzSEt1ajVvK2ZoeGpqMUJ0S0F2RkNXa0J1bS82ZFVldGF5OVQ1SkpIaWI1R2Z5cXRsRXYxY3JrU0JpamJocU81elpCNXFyRVFsZzJ0TWhCcmMydnhIcHBOMWpGVDUwR2JpOVNMWFJDSWt1bURXQUhZOXJ3ZUFzMElCTmx3QUdpcFNISXBYSVZ2YWN0NnZhNFphdWxuelYxbGc4NFFRZHk5M05iMW1iMi9KNFRsMnN0Mjc2UnkyNFFsdkUwTm5YZThoYkQ0UVFxcEY5Tk9SL2N1VFk2NUxPSkZuZ3ZjRitiWkU1SDF1TXp1RmZOd2JEL2gvUFZIZkhMM1pPTmpHYUNzazh5Mnp1RVpqL1hHV1VSaFJGaXN2NzNLYWhnNnFKV0lOd1ExSVM5NG05K09XMHlFOTBFWG5mTlV1WHVwbERndHk1OTdYYmppdTZ1Tk9TVDFMVWs4ajA3WlRKTlo5ZzF6OTZMUHlnaXVGTTNkVUVPbFVYK3k0QTlhNUJrdzJ4ZmZuU09lMWE4c0VxRWhVaXoySjgxVWI5eFJpczFhMzB3UlNZR2xYQ1NJc29jN21KZjQ2dmVwOGQ1YUZkS2VtMnZrYnIzU092TWc4QTN0dHk5MDlmTlllM3RCV3RYQ1NxQkUzQWVKaUluamxWWEFWV0puRkdOVUNWMkgxaGtVVjRka1hCcTFXWnVSeXFUQXltbks5SXk4TWpoMTFhdUhJRzduV21iTllXZkltL1J0SjU4RUNseFVQb1NHVE5vZFh6NU1nCm13N3I5NzlEY0R4akZScFhTTGtOQ0V1RGsxNmwrUGNlZzNzaDJlNUorN2MKLS0tIDFEbGoxcE85dEJ0MlNSMitrekdaN3pIWE5lUUczZStMdlRyanMxTUtlTVEK4PbXwMhUvBCFprB3J9+6pUl50uQtGYIrOF6j+P53214NMcgK8g4HAusA1MlFh6LWMmO/PhWyoiPB31zAtj3Lsnpr1btIGBPB82khfN8VVsCEpUXhDqoDBqjQMYsofnqMC9Pv4XeiUawfdu+L7+MLPqq2plgwysbvHlOuSJ4CKf6CWEGErbkE63A0Ufw9/Pa5a39ir3q0pXeOdITwNRWvuwM4n1R6WblSugzkHmxyxHYolcmZ92men4XabFy6DN13Vus26E7rsrEPQ5DLKmT6P+KjB0bENRGmV0+lGf/VliCeoXAPXaedRQhZ2jUjhwRGPLZ7FGn2tOXi0BeiVRig+ZkzYMYUedzD8iHqCNfdHoGG1vWwILH+TjX+Kr33V0N9FL7oZSFM5wwNnsJ+r/EL3kcQDzVzPr5QTxSLJnL6IH5esQ7X3/KNCsG2qUb0xeuVQGCkfBHmoEzBRoiyyc6uAieYr4Cx9SKlT8iQLpt6NTIQXQocpQOYXZw67HNSeKmUhJCUl2A0RVHW/34P+hJfMq1H8X1yInJSb9kAYZh+W8ZcX5u8mfDYlGA/+WRD4/xm+Jcesclm1LlT3AUQpWZZVjKKGZ6qnGIHQoeaJMKyMKKqqe6Zf9zc+bFIjT0NCHHH3OPqDHRm4ofZkuN6pdWmKutwMO9yXvOlGiJYbko4D6qkNkAPT2GdwlC8+EafT50LsxgjVSNNqKLOM+A2lRRI57h1A1ABIX8pwzXOVfiGogtCOIjY9rAA8yFIXZr+YRp4+O4zJWlCUV+PRzMnyYVi4k3QVCG9AaP4F1U="
+    },
+    {
+      "fileSHA256": "5da5c4164f941ba96f162adf328fc42c57fe07ef1f427e2bfd3c29f63b166803",
+      "contentHash": "ed7ac7f74d360ee5d6e0f5b95733e370f6ff41d4cb7b3fbb4453e6ff32cb8517",
+      "expected": {
+        "workflow": "b2c-intake",
+        "runId": "intake-example-1",
+        "workId": "intake-example-1",
+        "revisionId": "intake-example-1:3",
+        "receipt": "ASN-IN-0001",
+        "completedAt": "2026-04-20T02:30:00.000Z",
+        "items": [
+          [
+            "0000001",
+            "SYN-01",
+            "가상 재킷",
+            "Synthetic",
+            2,
+            2
+          ],
+          [
+            "0000003",
+            "SYN-02",
+            "가상 신발",
+            "Synthetic",
+            1,
+            1
+          ]
+        ],
+        "events": [
+          [
+            "[\"intake-example-1\",1]",
+            1,
+            "0000001",
+            "2026-04-20T02:30:00.000Z",
+            "Asia/Seoul",
+            null,
+            null
+          ],
+          [
+            "[\"intake-example-1\",2]",
+            2,
+            "0000003",
+            "2026-04-20T02:30:00.000Z",
+            "Asia/Seoul",
+            null,
+            null
+          ],
+          [
+            "[\"intake-example-1\",3]",
+            3,
+            "0000001",
+            "2026-04-20T02:30:00.000Z",
+            "Asia/Seoul",
+            null,
+            null
+          ]
+        ]
+      },
+      "wireBase64": "QkVBTQ0KGgoBAQEBJs/cMFL6ebpX2bJPt1XSLAAADj9hZ2UtZW5jcnlwdGlvbi5vcmcvdjEKLT4gbWxrZW03Njh4MjU1MTkgQnZGYk93TmZjeFRVZS85ekV6MzZnWGJFWlhUZVAxZFdVaTVyVEhGUnpveUJabm1MalptZ1BRZDdINXpXbm9RTW1LTmZWTHpjRXM2d3hucHRwUE5aZWlVb0x1OWl4L3ZYRHdBUlNKYzdpV3hRakJCa3lEcVVuWVdFK3NIT3RoRVZROGVEaUhKc2FjYTAxdzdMWTZMWkhzWDhFQlhnVitPdVVtbGlMbVNvRjYxWWJZN1lPYkJqRjRiQ3l0OVNiK0lGRG9jQUFCaWJPR1A1eStobHNFVkxTMWhUVzFqeDZUUXo3M2RkM3JrakRkc004Um1RRXFsekRBSmhQM3dYNHlmZGJkWGxqVzAvaEJWR3FKZWpZMEF1Y29tY0RReDY2bzNMczN0NWswU0pqcUJoYklhRkUwWk9ZczYzR1lhbkJMTjFFcTJkcjNZQmEySEV2cHFqUmJleTlFckdzUHJmeEt1ZzVOS0xTR1kxdEhONGg0NTRtY3VVVEM2Y0ltMG9ia3F5UzBEd2d3WForVVN2MWJTdGMvVGkxVFowOG95UlVlZlBDWDJ0c0VKclFValZhV1lTckIrYmhKemtUVzBBNnAvNnNaUktYUXpPellOZWUyMWExZU1ZTjVNWFhtODY1NmdhbWlIWGFBVFlSbmFSOXV4NGJXZDFWMDh0OGUwQzkzdUNhUFpjaXE4YmlWaHFTdEFyNkVEaC9FWUpUdmJvc1I4UEgwWStHUG10Sk5sazJsNkV3ZWxnUktQS0RNL3RlUnZWdjNlandocXJMOFlJY0t0bUhKR3V0dXcvcWRPSm5Uc0RhWUtpN3BxZWdhcWI1UHBDWmdZWVJ5L1M0MGJyTkU1elFwREtNOTVWZ21Reko3OHBhRlJrcWtRcnR0QmcyS1hTUnlYYTR5WnlEZDFLZXg3VXhyWEN5bE9ZaGlBWDJNLzlSSHZQSTVxR3BUUExiWXJ5Y2cxbDNPSElqTXB0Mm5tM3lMRitQTG4zTnRsdmxiNVkvVTFUTUtBSCtOcnlqeVdKSEk1MmplQzlQVVJaSWpnWE5pbUJMVDNCdzlSczNlTGMwY25KWUFVeGI0RzlRQ0s2SzIwL2NVRjFUcGRFY3NCV1BmL1BZamNNMkFxUUROV0dtMTZnYW1zblZVSnlGL3F6MlhldUFMNHBqeVdYY2VhU1Q3OTlMWnJKeWF0Ynk0d1B0em9hN05IOC85NSt2NWZydzNUeEtPeExyZG1oQUd4d2EyRHBCSStaUTY5SjhkZG5laUdjYkplek5xZDdKejJZaHkwNjRqY3ZJcksrZSsvZ2hqbXRaSm9XZ29kSTR2Q25rRmxyczRUYnVySHlGVEtSVE9nNkVraExLT05CbDAxMjg4NTNYeG9YcWhUVFJ2UWZTWGF1NE1RcHBGRC9pNGd1REJWOG1nMmV2Q294RUxibmFIWDdlOWpFZWNZRzliVVc1cmMrVmdsb2dHTTFaMnRIRi93ZU9RUFVsOHZiMFdPSWlVN3FvcTVRTXp4M1hXUDJHdmJKVy9NSEVEcjdzTTFkZWVlR2NzdWkvVFQ3a2xDb003OW1sb0J3bjJ6QnczaWxCRjJaakUzODU0Mlo1Y1pjcmQ5NG53ek4zL0pTdVduV1F0TFJad3BtcDBkZjlzdi9QbmdTZjZCQVlubTNaeU95aU9uQk9YY2c3SVhCY1RpZkxCOWFVMkdvSDUzbTZib1dTTVhlajRuNmdIZ3RaR3pMZ2FsOGZka2x2TWdPN0ZTVlBSdSt0ZUg2V1oyNUdWQWROS0Y3VWFibUlQdzUwVXh3VVAwRFZjdytwK2VZc0E5R1ZuTE1DMXNIVFV4Q1NsV3dMcXhwUW8wS011RFNiVmcrMlZFNDZUZjZtSDhDejNUYlU5a1lSbHVKOHZaVEtMcDBsT2g1Y2ExdjFyWms0TFNucGdERXpPL3hFa3dJRndBQVYycTBLTmkxaVVzalRuOU5FN2Z2bFlBeHgyQjlDSHRMT0ZOZUNBCnFlY2E4ZzRlU1ptVCtXeThXZmFOK3BxYXJIcTlOUm5GS3ZuMFErM1BZVWMKLT4gbWxrZW03Njh4MjU1MTkgaS8wK3dYc1UvVFY1Z3JkUW5HOW5Sa2hyU0dVaXJmbnBNVWkzZTJkV28ybFJwa1NKOFRtZmxTS3Q2aFNTM3Rma053ZFJDM0F1cU95RW9vQkJycCtLMi9rTTJCMndGOXI0NFpzU1duRlNjTllxSjhVdEZleXZ0cE4yY3JMckk3K2lydjhQanhDb2NZMExlTkhmYXpiQWlaa1ppU1V5R2NINHA5ZitvTkx0bUdCaEtoSTU0cGFjVTlnV0RCRFhYc2ZmQUpvSXNVekJPZUg0R1U2V3ZSbTZPVXAwWWVMbncwSUg2WFRKRk9IL3J5T1BHdzF1NVRIaVFWQk9kQTZuNnRETGZVOGhXS0tubHR2em5HejVkZ0ZOWFN2azlUUlJFVzZDY09OQWcxdmJtbkFyL2pZVFlobHR1TTVseW1rQm5ZbmNEYlVxaFlaK1dBSkJhL3hFUXRLYUVPQk5SUjRvb2YvWGl3My92MGo5clhtdk81MFJ6cFo0eTBYblJtN3B3cjFQVkI3MFhPTVI2dDZrNXMvOWdIYnpqUEM3RkNTTGhvYSt0RmRLZFhuZVF5czNDbnJoQlJtQXh2VzJRMHpmbkc3TGM2dEplaUNiZm9rUVhmRlJsOEtqbkJ6bGNWdlBoaVN3M09TYUFtZ2IzbW1EMng5N0t0bWMzYStkZCsyMzZnTFR5TjNuNmc4Znp2SDRUdTBNcytYNlhvbDU3eTJ1Wi9GNGZyQVNJUG11anJXNEdBNnR0L1dMZ3ZFekluREdYbU0xd3I1eDdWZUdWNERKY2MrZmI2WTMxNDlScWhRcExBbk90MUFPeDgrbmxWS1pIQUdOcEtaZE9EdXNtTEdTL2pONXBjallwNk1QMk5HZGwyYWtyeVBwZVZHOWVaaWxHdTc2L0ltc1E4Nno2TGxVZ2VJblBGdVBtUWJndDBSd1dvZFk1dXlvY1RuRVg1R3RhSW9CVTNTWGtDeVBPUzZLUjllZHEwRTBSdDg0SUFUcVQ3ZWd4Mi8xalRKNEl0R0JWVS85ZWpWOXgwNnNPOWEwbHJkckp3TXFVWUVjSVhibG9OckZGR0swcDBTa0RLclJxeHRPelJkMmFoanhOYUNuN3NXQzliTkJKeS91SythSVNHNnZLZitKV0s4VURON0xwSzQ5WXNaWGhLVldDQk0vbmM4bUVZeVF4UmxTRDNObzhpaG9CNXBQUTRBOWRVNG1PVk02b2RnczJ0R3R1clNweVdua0JWa1V5cm1FYlhvcEFPWm1jSXlJcVUzR2kwaVlGOHFjdG04c3N2Wi9TSzNDcEhESHYyeGl3THBRNDlpK3U1blVEYlErMThyaHF6enZDRGpibkNyMzg0N1E3ZzFuSWJOdW5NM3A3VE9mUU8wOTRqdnU2ZGpLK2NvSHVSdGlNVUNML1M0OEZ4SEttSlhvTWE3cTA2VFUrUHdHZDBMcmQ2dEw2b2craE9aWWRaMWUycVlQSWx3RXNVNnlKSk45azNYYjYvRGU3WkFoUzVCZ0YxT3RBaFdTZnRzdW1qUkh5YkpUaXE5d1FBeHBKV2VsUG9oNjhvZlU4K296cUU5eVMvaFhXbTVRdXFKZzNxcXFBdEdVRkpSZmhhNmtkU2hTQVZGcE0xRW5pSE5FYmszSnBBb0tma0QveTRRWE92bmxmRGZRTFNrVkprQVpRL0N1dzhwTFozYlVxYlczYmRvUDBRYnhsK1hKem1BTHRlZHFkclFRSEhiNTNIeURrcmVXR1dKK0Y0WUJrT1JXazExQXE0V0JPWGthb2U1WEszdzRYblFvbWJpSEpQWGRhMmZ1VmpSRnE1S2NFVExoZGxqSEdjYitiS0JHaUNUTlNWWUR1bGZBS0U0ZEx3bElrQ0NFVUlCcHpLOXhXQmxHdUs3S1hkRVgwV2wrdGhYckRaODQzRTRJRTZNalRwS0ZLZ0pXTmg2d3Zmd0VzM2NWREQ1WlVQTkpkS05wZDVlOGhtNjk1WDJnRWoreFNnCkd6aXNnU0wrckxhOFdvWFdVM1pOMWphczVKWGU4eG54UzJRb0QzWE92alkKLS0tIFNhV1Fzak4rMFYvWk9Fa1FoSkp5WWdwbS94VjRDKzd6RlZhVDRJZGZzWDQKLT88BPRHRoPZnSfHHpEki1ObJ/66hSUkJpt+8AP1cXW08rHln8vmC2w0lGaypaHmWatELywjE1cg9CjF/MUvaiLXwKtudBpAa+XyVcYxRkxZJpLkr6uhaqyQ7G2UKArNIx8eiYU2CCxi84dP7aJJaAyRyuaUXTgYnUQusiKlyiqIr30IY69CWLi7Zy7TeZx/eqOY3UqQZml7HwWH22EHyQQOuVoYkAMgyIC3VotsAWnB6wdzATOlssJUBSIozE2aePk94qE8ai67Yt6HEEnujb+nc2PsYRTsW6b5o+3lY5Hxz0RMWW90MiILGE+cZd/J5d8eajG7G/UN0QbmszmtPcC16f7/td9mwc4d4M28b5ML6KbdDzoCOCWXIl6cNBw1a3n8jMAqSBNb6Yzlwe3bv59E2X0g+fOLWL241TyMtee0TrRQacBWY2a6tjH37NHSBlf/XoDWi3zYfwbuN9m4QDX5o4z4jP7UfrAgZ5JCDEik8nIaevjpBb3S21Feyb1G5AFrDzS8Dvh8CRNOKGJJprX1nu1DXOqFYIgSW87Zfqx30wTy770wfXtlMaELOpgWsa7a4M9kP0CgPyQu7/RZEbGjIXamC/KJun2Dbx0sIA=="
+    }
+  ]
+}

@@ -17,7 +17,7 @@ test('built offline archive transport unlocks with independently prepared browse
   }});
   page.on('request',request=>requests.push(request.url()));
   await page.goto(root.href);
-  await expect(page).toHaveTitle('Beam 0.162a');
+  await expect(page).toHaveTitle('Beam 0.162');
   await page.evaluate(async()=>{
    const load=path=>import(new URL(path,document.baseURI));
    const [vault,age,codec]=await Promise.all([

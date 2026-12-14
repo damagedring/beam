@@ -83,13 +83,31 @@ test('all five selected inspection files open in independently prepared offline 
   await dialog.getByRole('button',{name:'닫기',exact:true}).click();
   await device.page.locator('#workFolderClose').click();
  }
+ async function openLiveChooser(page){
+  const opener=page.locator('#fileMenuButton');
+  await opener.click();
+  await page.locator('#beamOpenPortableArchive').click();
+  return opener;
+ }
+ async function observeReadOnlyDatabase(page){
+  return page.evaluate(async()=>{
+   const names=(await indexedDB.databases()).map(entry=>entry.name).sort();
+   if (!Array.isArray(window.writeRequests))for(const operation of ['add','put','delete','clear']){
+    const original=IDBObjectStore.prototype[operation];
+    IDBObjectStore.prototype[operation]=function(...args){writeRequests.push([this.transaction.db.name,this.name,operation]);return original.apply(this,args);};
+   }
+   window.writeRequests=[];
+   return names;
+  });
+ }
+ async function assertReadOnlyDatabase(page,names){
+  await expect.poll(()=>page.evaluate(async()=>[(await indexedDB.databases()).map(entry=>entry.name).sort(),writeRequests])).toEqual([names,[]]);
+ }
  async function openArchive(device,file,key,screenshot,options={}){
   const {context,page,requests}=device;
   let opener;
   if(options.live){
-   opener=page.locator('#fileMenuButton');
-   await opener.click();
-   await page.locator('#beamOpenPortableArchive').click();
+   opener=await openLiveChooser(page);
   }else if(device.standalone){
    opener=page.locator('#portableReaderOpen');
    await opener.click();
@@ -103,15 +121,7 @@ test('all five selected inspection files open in independently prepared offline 
   await page.waitForLoadState('networkidle');
   await context.setOffline(true);
   const initial=requests.length;
-  const writeIsNotExpected=await page.evaluate(async()=>{
-   const names=(await indexedDB.databases()).map(entry=>entry.name).sort();
-   if (!Array.isArray(window.writeRequests))for(const operation of ['add','put','delete','clear']){
-    const original=IDBObjectStore.prototype[operation];
-    IDBObjectStore.prototype[operation]=function(...args){writeRequests.push([this.transaction.db.name,this.name,operation]);return original.apply(this,args);};
-   }
-   window.writeRequests=[];
-   return names;
-  });
+  const writeIsNotExpected=await observeReadOnlyDatabase(page);
   await dialog.getByLabel('검수 파일 (.beam)',{exact:true}).setInputFiles(file.path);
   await dialog.getByLabel('보호된 키 파일 (.beam-key)',{exact:true}).setInputFiles(key.path);
   await dialog.getByRole('button',{name:'잠금 해제하고 보기'}).click();
@@ -145,13 +155,13 @@ test('all five selected inspection files open in independently prepared offline 
    await expect(dialog.locator('.beam-portable-body')).not.toContainText('PRIVATE-UNRECOGNIZED');
   }
   expect(await dialog.locator('ol > li').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(inventory?[1,2,3]:[1,2]);
-  await expect.poll(()=>page.evaluate(async()=>[(await indexedDB.databases()).map(entry=>entry.name).sort(),writeRequests])).toEqual([writeIsNotExpected,[]]);
+  await assertReadOnlyDatabase(page,writeIsNotExpected);
   if(options.live){
    await page.keyboard.type('CASE-0006');await page.keyboard.press('Enter');
    await expect(page.locator('#cartonCount')).toContainText('8 / 전체 예정 16 EA');
   }else await expect(page.locator('#cartonScan')).toBeHidden();
   expect(requests).toHaveLength(initial);
-  await page.screenshot({path:info.outputPath(screenshot),animations:'disabled'});
+  if(screenshot)await page.screenshot({path:info.outputPath(screenshot),animations:'disabled'});
   await page.keyboard.press('Escape');
   await expect(opener).toBeFocused();
  }
@@ -318,11 +328,58 @@ test('all five selected inspection files open in independently prepared offline 
   // Wait for the already admitted scan to commit, then forbid archive writes.
   await expect.poll(async()=>(await activeDraft())?.actionManifest.count).toBe(1);
   const before=await activeDraft();
-  await openArchive(reader,file,a.file,'portable-outbound-while-working.png',{live:true});
-  expect(await activeDraft()).toEqual(before);
-  await expect(reader.page.locator('#cartonCount')).toContainText('8 / 전체 예정 16 EA');
+  const liveView=()=>reader.page.evaluate(()=>({
+   scope:document.getElementById('cartonCurrent').textContent,
+   mode:document.getElementById('cartonScanCase').getAttribute('aria-pressed'),
+   tab:document.body.dataset.beamView,
+   local:Object.keys(localStorage).sort().map(key=>[key,localStorage.getItem(key)]),
+   session:Object.keys(sessionStorage).sort().map(key=>[key,sessionStorage.getItem(key)]),
+  }));
+  const originalLive=await liveView();
+  const unchangedLive=async()=>{
+   expect(await activeDraft()).toEqual(before);
+   expect(await liveView()).toEqual(originalLive);
+   await expect(reader.page.locator('#cartonCount')).toContainText('8 / 전체 예정 16 EA');
+  };
+  await reader.page.waitForLoadState('networkidle');
+  await reader.context.setOffline(true);
+  const liveNetworkStart=reader.requests.length;
+  const names=await observeReadOnlyDatabase(reader.page);
+  // Cancel a populated chooser and fail a tampered file against genuine app
+  // unlock. Neither UI state may render archived evidence or route a scan.
+  const closeTarget=await openLiveChooser(reader.page);
+  let archiveDialog=portable(reader.page);
+  await archiveDialog.getByLabel('검수 파일 (.beam)',{exact:true}).setInputFiles(file.path);
+  await archiveDialog.getByLabel('보호된 키 파일 (.beam-key)',{exact:true}).setInputFiles(a.file.path);
+  await reader.page.keyboard.press('Escape');
+  await expect(closeTarget).toBeFocused();
+  await unchangedLive();
+  await openLiveChooser(reader.page);
+  archiveDialog=portable(reader.page);
+  const tampered=Buffer.from(rawFile);
+  tampered[tampered.length-1]^=1;
+  await archiveDialog.getByLabel('검수 파일 (.beam)',{exact:true}).setInputFiles({name:'modified-fixture.beam',mimeType:'application/octet-stream',buffer:tampered});
+  await archiveDialog.getByLabel('보호된 키 파일 (.beam-key)',{exact:true}).setInputFiles(a.file.path);
+  await archiveDialog.getByRole('button',{name:'잠금 해제하고 보기'}).click();
+  await expect(archiveDialog.getByRole('status')).toHaveText('파일을 확인할 수 없어요. 파일과 키를 다시 확인해 주세요.');
+  await expect(archiveDialog.getByRole('heading',{name:'완료 당시 검수 기록'})).toHaveCount(0);
+  await expect(archiveDialog.locator('.beam-portable-body')).not.toContainText('Original jacket');
+  await reader.page.keyboard.press('Escape');
+  await expect(closeTarget).toBeFocused();
+  await assertReadOnlyDatabase(reader.page,names);
+  await unchangedLive();
+
+  // A live, unrelated carton stays selected while the prepared reader opens
+  // each of the five archive workflows, including a repeated open of Outbound.
+  for(const [selected,opts,screenshot] of [[file,{},'portable-outbound-while-working.png'],
+   [intake,{intake:true}],[inventoryFile,{inventory:true}],[asnFile,{asn:true}],[blindFile,{blind:true}],[file,{}]]){
+   await openArchive(reader,selected,a.file,screenshot,{...opts,live:true});
+   await unchangedLive();
+  }
+  expect(reader.requests).toHaveLength(liveNetworkStart);
   await enterScan(liveField,'CASE-0006');
   await expect(reader.page.locator('#cartonCount')).toContainText('16 / 전체 예정 16 EA');
+  await expect.poll(async()=>(await activeDraft())?.actionManifest.count).toBe(2);
   await writer.context.close();await intakeWriter.context.close();await inventoryWriter.context.close();await asnWriter.context.close();await blindWriter.context.close();await reader.context.close();
   // The distinct recovery profile never opened the workbench and starts a
   // completely new document from its installed static cache with WAN disabled.

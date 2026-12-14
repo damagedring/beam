@@ -10,8 +10,12 @@ concurrency:
   group: beam-pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  verify:
+  checks:
     runs-on: ubuntu-24.04
+    outputs:
+      shard1: ${{ steps.plan.outputs.shard1 }}
+      shard2: ${{ steps.plan.outputs.shard2 }}
+      distribution: ${{ steps.plan.outputs.distribution }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -35,28 +39,30 @@ jobs:
           mkdir -p evidence/default-unit
           npm run test:unit 2>&1 | tee evidence/default-unit/check.log
         timeout-minutes: 10
-      - name: Default browser flows
+      - name: Check the complete default flow partition
+        id: plan
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          set -o pipefail
-          mkdir -p evidence/default-flow
-          npm run test:flow -- --output=evidence/default-flow/results --reporter=list,html 2>&1 | tee evidence/default-flow/check.log
-        env:
-          BEAM_TEST_PORT: '4173'
-          PLAYWRIGHT_HTML_OUTPUT_DIR: evidence/default-flow/report
-          PLAYWRIGHT_HTML_OPEN: never
-        # All flow assertions and their per-test timeouts are unchanged.
-        # The sequential suite has completed in 15.2 min on a hosted runner.
-        timeout-minutes: 20
-      # Use separate servers so an interrupted flow step cannot mask later checks.
+          dir=evidence/default-flow
+          mkdir -p "$dir"
+          PLAYWRIGHT_JSON_OUTPUT_FILE="$dir/plan-0.json" npx playwright test flow.spec.mjs --list --reporter=json > "$dir/plan-0.log"
+          for shard in 1 2; do
+            PLAYWRIGHT_JSON_OUTPUT_FILE="$dir/plan-$shard.json" npm run test:flow -- --list --shard="$shard/2" --reporter=json > "$dir/plan-$shard.log"
+          done
+          node tools/ci-gates.mjs plan "$dir" | tee "$dir/plan.log"
+        shell: bash
+        timeout-minutes: 5
+      # Keep both longevity checks and the strict raster comparator off the flow runners.
       - name: Default visual tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           set -o pipefail
           mkdir -p evidence/default-visual
-          npm run test:visual -- --output=evidence/default-visual/results --reporter=list,html 2>&1 | tee evidence/default-visual/check.log
+          npm run test:visual -- --output=evidence/default-visual/results --reporter=list,html,json 2>&1 | tee evidence/default-visual/check.log
+          node tools/ci-gates.mjs visual evidence/default-visual/results.json
         env:
           BEAM_TEST_PORT: '4174'
+          PLAYWRIGHT_JSON_OUTPUT_FILE: evidence/default-visual/results.json
           PLAYWRIGHT_HTML_OUTPUT_DIR: evidence/default-visual/report
           PLAYWRIGHT_HTML_OPEN: never
         timeout-minutes: 10
@@ -66,6 +72,7 @@ jobs:
           set -o pipefail
           mkdir -p evidence/default-longevity
           npm run test:perf -- returns-longevity --output=evidence/default-longevity/results --reporter=list,json 2>&1 | tee evidence/default-longevity/check.log
+          node tools/ci-gates.mjs returns evidence/default-longevity/results.json
         env:
           BEAM_TEST_PORT: '4175'
           PLAYWRIGHT_JSON_OUTPUT_FILE: evidence/default-longevity/results.json
@@ -76,6 +83,7 @@ jobs:
           set -o pipefail
           mkdir -p evidence/outbound-evidence
           npm run test:perf -- outbound-evidence --output=evidence/outbound-evidence/results --reporter=list,json 2>&1 | tee evidence/outbound-evidence/check.log
+          node tools/ci-gates.mjs outbound evidence/outbound-evidence/results.json
         env:
           BEAM_TEST_PORT: '4176'
           PLAYWRIGHT_JSON_OUTPUT_FILE: evidence/outbound-evidence/results.json
@@ -86,10 +94,12 @@ jobs:
           set -o pipefail
           mkdir -p evidence/configured
           npm run build 2>&1 | tee evidence/configured/build.log
-          npx playwright test organization-drive.flow.spec.mjs --output=evidence/configured/results --reporter=list,html 2>&1 | tee evidence/configured/check.log
+          npx playwright test organization-drive.flow.spec.mjs --output=evidence/configured/results --reporter=list,html,json 2>&1 | tee evidence/configured/check.log
+          node tools/ci-gates.mjs configured evidence/configured/results.json evidence/default-flow/plan-0.json
         env:
           BEAM_TEST_PORT: '4177'
           BEAM_ORGANIZATION_DRIVE: '1'
+          PLAYWRIGHT_JSON_OUTPUT_FILE: evidence/configured/results.json
           PLAYWRIGHT_HTML_OUTPUT_DIR: evidence/configured/report
           PLAYWRIGHT_HTML_OPEN: never
         timeout-minutes: 15
@@ -100,6 +110,9 @@ jobs:
           mkdir -p evidence/default-rebuild
           npm run build 2>&1 | tee evidence/default-rebuild/build.log
           node --test --test-name-pattern='no runtime network submissions|packaged Beam release version' tests/release.test.mjs 2>&1 | tee evidence/default-rebuild/check.log
+          node tools/ci-gates.mjs rebuild
+        env:
+          EXPECTED_DIST: ${{ steps.plan.outputs.distribution }}
         timeout-minutes: 5
       - name: Retain separate verification evidence
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -109,12 +122,87 @@ jobs:
           path: evidence/
           if-no-files-found: error
           retention-days: 7
-      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+  flows:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    # Each child sets only its own output; runner completion order does not matter.
+    outputs:
+      shard1: ${{ steps.proof.outputs.shard1 }}
+      shard2: ${{ steps.proof.outputs.shard2 }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - id: build
+        run: npm run build
+        timeout-minutes: 5
+      - name: Default browser flows
+        id: proof
+        shell: bash
+        run: |
+          mkdir -p evidence/default-flow
+          npm run test:flow -- --shard="$SHARD/2" --output=evidence/default-flow/results --reporter=list,html,json 2>&1 | tee evidence/default-flow/check.log
+          node tools/ci-gates.mjs flow "$SHARD" evidence/default-flow/results.json | tee evidence/default-flow/proof.log
+        env:
+          SHARD: ${{ matrix.shard }}
+          BEAM_TEST_PORT: '4173'
+          PLAYWRIGHT_JSON_OUTPUT_FILE: evidence/default-flow/results.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: evidence/default-flow/report
+          PLAYWRIGHT_HTML_OPEN: never
+        timeout-minutes: 20
+      - name: Retain this shard even if a test fails
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: beam-flow-${{ matrix.shard }}-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 7
+  verify:
+    needs: [checks, flows]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Require both complete shards and every independent check
+        run: node tools/ci-gates.mjs verify
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          FLOWS: ${{ needs.flows.result }}
+          PLAN_1: ${{ needs.checks.outputs.shard1 }}
+          PLAN_2: ${{ needs.checks.outputs.shard2 }}
+          ACTUAL_1: ${{ needs.flows.outputs.shard1 }}
+          ACTUAL_2: ${{ needs.flows.outputs.shard2 }}
+      - name: Build the same unconfigured release from this checkout
+        run: |
+          npm ci
+          npm run build
+          node tools/ci-gates.mjs rebuild
+          node --test --test-name-pattern='no runtime network submissions|packaged Beam release version' tests/release.test.mjs
+        env:
+          EXPECTED_DIST: ${{ needs.checks.outputs.distribution }}
+        timeout-minutes: 5
+      - if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: dist
   publish:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: needs.verify.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-24.04
     permissions:
