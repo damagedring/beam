@@ -25,13 +25,15 @@ const save=async(page,dialog,label,info)=>{
 };
 
 
-test('selected Intake archive retains 101 alternating equal-time scans across source and offline reader pages',async({browser,baseURL},info)=>{
+for(const mode of ['encrypted','plain'])test('selected '+mode+' Intake archive retains 101 equal-time scans across source and cold reader pages',async({browser,baseURL},info)=>{
  test.setTimeout(120_000); // Separate from the existing five-workflow budget; 101 native UI submissions.
  const launch=new URL(baseURL);launch.hostname='localhost';
  const offlineUrl=new URL('archive-reader/',launch).href;
  const contexts=[];
  const at='2026-04-20T02:30:00.000Z';
+ const plain=mode==='plain';
  const codes=Array.from({length:101},(_,n)=>n%2?'0000003':'0000001');
+ if(plain)[codes[1],codes[2]]=[codes[2],codes[1]]; // A-B-A vs A-A-B, identical totals and timestamps.
  async function start(transport,viewport={width:1440,height:900},standalone=false){
   const context=await browser.newContext({locale:'ko-KR',timezoneId:'Asia/Seoul',viewport,reducedMotion:'reduce'});
   contexts.push(context);
@@ -79,15 +81,19 @@ test('selected Intake archive retains 101 alternating equal-time scans across so
  }
 
  try{
-  const writer=await start(),reader=await start('internal'),offline=await start('usb',{width:390,height:844},true);
-  const dialog=await settings(writer.page);
-  await dialog.getByLabel('암호화',{exact:true}).selectOption('encrypted');
-  await dialog.getByRole('button',{name:'새 작업공간 코드'}).click();
-  const scope=await dialog.getByLabel('보관 작업공간 코드').inputValue();
-  const readerKey=await provision(reader,scope,'reader');
-  const recoveryKey=await provision(offline,scope,'recovery');
-  expect(readerKey.recipient).not.toBe(recoveryKey.recipient);
-  await authorize(writer,dialog,readerKey,recoveryKey);
+  const writer=await start(),reader=plain?null:await start('internal');
+  const offline=await start(plain?null:'usb',{width:390,height:844},true);
+  let recoveryKey;
+  if(!plain){
+   const dialog=await settings(writer.page);
+   await dialog.getByLabel('암호화',{exact:true}).selectOption('encrypted');
+   await dialog.getByRole('button',{name:'새 작업공간 코드'}).click();
+   const scope=await dialog.getByLabel('보관 작업공간 코드').inputValue();
+   const readerKey=await provision(reader,scope,'reader');
+   recoveryKey=await provision(offline,scope,'recovery');
+   expect(readerKey.recipient).not.toBe(recoveryKey.recipient);
+   await authorize(writer,dialog,readerKey,recoveryKey);
+  }
   // Only Date is fixed; real input events, DOM, timers, ScopedHistoryDirectory and IndexedDB are used.
   const {page}=writer;
   await page.clock.setFixedTime(new Date(at));
@@ -137,6 +143,7 @@ test('selected Intake archive retains 101 alternating equal-time scans across so
   await matching.getByRole('button',{name:'이 검수만 내보내기'}).click();
   const file=await save(page,portable(page),'.beam 파일 저장',info);
   expect(file.name).toMatch(/^inspection-[a-f0-9]{32}\.beam$/);
+  expect((await readFile(file.path))[11]).toBe(plain?0:1);
   expect(await snapshot()).toEqual(saved);
   expect(await page.evaluate(()=>window.archiveProofIntakeWrites)).toEqual([]);
 
@@ -150,8 +157,10 @@ test('selected Intake archive retains 101 alternating equal-time scans across so
   await offline.page.locator('#portableReaderOpen').click();
   const vault=portable(offline.page);
   await vault.getByLabel('검수 파일 (.beam)',{exact:true}).setInputFiles(file.path);
-  await vault.getByLabel('보호된 키 파일 (.beam-key)',{exact:true}).setInputFiles(recoveryKey.file.path);
-  await vault.getByRole('button',{name:'잠금 해제하고 보기'}).click();
+  const keyField=vault.getByLabel('보호된 키 파일 (.beam-key)',{exact:true});
+  if(plain)await expect(keyField).toBeHidden();
+  else await keyField.setInputFiles(recoveryKey.file.path);
+  await vault.getByRole('button',{name:plain?'검증하고 보기':'잠금 해제하고 보기'}).click();
   await expect(vault.getByRole('heading',{name:'완료 당시 검수 기록'})).toBeVisible();
   await expect(vault.getByText('ORDER-0',{exact:true})).toBeVisible();
   await expect(vault.getByText('101 / 101 EA',{exact:true})).toBeVisible();
@@ -176,7 +185,7 @@ test('selected Intake archive retains 101 alternating equal-time scans across so
   expect(offline.requests).toHaveLength(initial);
   expect(await snapshot()).toEqual(saved);
   expect(await page.evaluate(()=>window.archiveProofIntakeWrites)).toEqual([]);
-  for(const device of [writer,reader,offline])expect(device.errors).toEqual([]);
+  for(const device of [writer,reader,offline].filter(Boolean))expect(device.errors).toEqual([]);
  }finally{
   await Promise.all(contexts.map(context=>context.close().catch(()=>{})));
  }
