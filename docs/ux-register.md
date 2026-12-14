@@ -302,7 +302,7 @@ Reopening the same inspection scope resumes an existing verified correction dire
 
 ### Selected read-only inspection files
 
-A finished inspection optionally exports only its selected revision as a protected `.beam` file. Preparing the separate reader while online permits a cold offline launch with a previously enrolled credential. The protected key file stays separate. Close or cancel without changing RAW, scan scope, draft, quantities, history or delivery. View the original comparison and ordered captured evidence with explicit omissions; never imply a planned quantity for a blind count. See [selected inspection archives](inspection-archive.md).
+A finished inspection optionally exports only its selected revision as a `.beam` file. Encryption Off is the initial local preference. The prepared offline reader follows the file mode: Off requires no key and does not certify origin; On requires an authorized credential and a separate protected key file. On never falls back to Off. Close or cancel without changing RAW, scan scope, draft, quantities, history or delivery. View the original comparison and ordered captured evidence with explicit omissions; never imply a planned quantity for a blind count. See [selected inspection archives](inspection-archive.md).
 
 ### Inspection dock launcher
 

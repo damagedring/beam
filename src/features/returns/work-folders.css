@@ -117,6 +117,11 @@ html[data-theme=dark] #workFolderDialog .work-folder-primary {background:rgb(239
 .beam-portable-body textarea { min-height:72px;resize:vertical; }
 .beam-portable-key-result { display:grid;gap:8px; }
 .beam-portable-key-result:empty,.beam-portable-status:empty { display:none; }
+.beam-portable-body .work-folder-review-field { display:grid;gap:4px; }
+.beam-portable-protection,.beam-portable-origin,.beam-portable-copy p { font-size:13px; }
+.beam-portable-protection { font-weight:650; }
+.beam-portable-protection:empty { display:none; }
+.beam-portable-copy .work-folder-nav { margin-block-start:.4rem; }
 .beam-portable-list { padding-inline-start:24px;display:grid;gap:10px; }
 .beam-portable-list :where(strong,small) { display:block;overflow-wrap:anywhere; }
 .beam-portable-status { min-height:20px;font-size:13px; }

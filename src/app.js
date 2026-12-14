@@ -816,7 +816,7 @@ $('workTabs').onclick=e=>{const b=e.target.closest?.('[data-work-tab]');if(b)swi
 syncSearchMode();
 /* Separate search state: nothing viewed or typed here is an inspection event. */
 const beam={mode:isB2C()?'b2c':'b2b',query:'',sku:'',picked:'',candidate:'',phase:'search',party:'',nodes:new Map(),motion:null,index:null,lookup:null,composing:false,skuComposing:false};
-const archives=attachPortableInspections({document,window,l:beamL,download,
+const archives=attachPortableInspections({document,window,l:beamL,download,exportPreference:true,
  canUse:()=>!isOrganizationInspection()&&completionDelivery.personal()&&!driveExport?.authority()&&!oneDriveExport?.authority()});
 const asnArchive=createReturnPortableSource({workspace:defaultInspectionWorkspace,
  readCheckpoint:()=>returnsRecoveryStore.read(localReturnsRecoveryKey),allowed:archives.enabled});
