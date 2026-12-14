@@ -41,3 +41,24 @@ test('frozen public-example S2 archive bytes independently retain all five proje
     }
   }
 });
+
+test('frozen plain reference files open without keys and match encrypted evidence across all five workflows',async()=>{
+  const plain=JSON.parse(await readFile(new URL('./fixtures/inspection-archive-plain-reference.v1.json',import.meta.url),'utf8'));
+  assert.deepEqual(plain.format,{...archiveFormat,suite:0});
+  assert.deepEqual(plain.examples.map(file=>file.workflow),Object.keys(validators));
+  for(const [index,item] of plain.examples.entries()){
+    const expected=fixtures.examples[index];
+    const bytes=Buffer.from(item.wireBase64,'base64');
+    assert.equal(sha(bytes),item.fileSHA256);
+    assert.notEqual(item.fileSHA256,expected.fileSHA256);
+    const codec=createInspectionFileCodec({validateProjection:validators[item.workflow]});
+    const opened=await codec.open(new Blob([bytes]),{authorize:()=>true,mode:'plain',representation:true});
+    assert.deepEqual(opened.record,expected.expected);
+    assert.equal(opened.contentHash,item.contentHash);
+    assert.equal(opened.contentHash,expected.contentHash);
+    assert.equal(opened.representation.mode,'plain');
+    assert.equal(opened.representation.fileHash,item.fileSHA256);
+    // An unkeyed checksum is a consistency check, not evidence of who created the file.
+    assert.deepEqual(Object.keys(opened.representation).sort(),['fileHash','mode','packageId']);
+  }
+});
