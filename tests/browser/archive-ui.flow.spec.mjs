@@ -26,8 +26,9 @@ const save=async(page,dialog,label,info)=>{
  return {name:download.suggestedFilename(),path};
 };
 
-test('all five selected inspection files open in independently prepared offline browser profiles',async({browser,baseURL},info)=>{
+for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files open in independently prepared offline browser profiles',async({browser,baseURL},info)=>{
  test.setTimeout(120_000); // Seven isolated profiles, two WebAuthn ceremonies and five real app inputs.
+ const plain=mode==='plain';
  const launch=new URL(baseURL);launch.hostname='localhost';
  const offlineUrl=new URL('archive-reader/',launch).href;
  const contexts=[], blindWaybill='00012345678901234567',blindSku='0000456';
@@ -60,6 +61,7 @@ test('all five selected inspection files open in independently prepared offline 
   const {page}=device;
   if(device.standalone)await page.locator('#portableReaderSettings').click();
   const dialog=device.standalone?portable(page):await settings(page);
+  if(!device.standalone)await dialog.getByLabel('암호화',{exact:true}).selectOption('encrypted');
   await dialog.getByLabel('보관 작업공간 코드').fill(scope);
   await dialog.getByLabel('만들 키').selectOption(role);
   await dialog.getByRole('button',{name:'이 기기에서 키 만들기'}).click();
@@ -74,12 +76,14 @@ test('all five selected inspection files open in independently prepared offline 
   return {recipient,fingerprint,file};
  }
  async function authorize(device,dialog,a,b){
-  await dialog.getByLabel('열람 키 공개 정보',{exact:true}).fill(a.recipient);
-  await dialog.getByLabel('복구 키 공개 정보',{exact:true}).fill(b.recipient);
-  await dialog.getByLabel('독립적으로 확인한 열람 지문').fill(a.fingerprint);
-  await dialog.getByLabel('독립적으로 확인한 복구 지문').fill(b.fingerprint);
-  await dialog.getByRole('button',{name:'두 키 확인하고 사용'}).click();
-  await expect(dialog.getByRole('status')).toHaveText('이 탭에서 선택한 완료 기록을 내보낼 수 있어요.');
+  if(!plain){
+   await dialog.getByLabel('열람 키 공개 정보',{exact:true}).fill(a.recipient);
+   await dialog.getByLabel('복구 키 공개 정보',{exact:true}).fill(b.recipient);
+   await dialog.getByLabel('독립적으로 확인한 열람 지문').fill(a.fingerprint);
+   await dialog.getByLabel('독립적으로 확인한 복구 지문').fill(b.fingerprint);
+   await dialog.getByRole('button',{name:'두 키 확인하고 사용'}).click();
+   await expect(dialog.getByRole('status')).toHaveText('이 탭에서 선택한 완료 기록을 내보낼 수 있어요.');
+  }
   await dialog.getByRole('button',{name:'닫기',exact:true}).click();
   await device.page.locator('#workFolderClose').click();
  }
@@ -123,9 +127,15 @@ test('all five selected inspection files open in independently prepared offline 
   const initial=requests.length;
   const writeIsNotExpected=await observeReadOnlyDatabase(page);
   await dialog.getByLabel('검수 파일 (.beam)',{exact:true}).setInputFiles(file.path);
-  await dialog.getByLabel('보호된 키 파일 (.beam-key)',{exact:true}).setInputFiles(key.path);
-  await dialog.getByRole('button',{name:'잠금 해제하고 보기'}).click();
+  const keyInput=dialog.getByLabel('보호된 키 파일 (.beam-key)',{exact:true});
+  if(plain)await expect(keyInput).toBeHidden();
+  else await keyInput.setInputFiles(key.path);
+  await dialog.getByRole('button',{name:plain?'검증하고 보기':'잠금 해제하고 보기'}).click();
   await expect(dialog.getByRole('heading',{name:'완료 당시 검수 기록'})).toBeVisible();
+  if(plain){
+   await expect(dialog.getByText('암호화 꺼짐',{exact:true})).toBeVisible();
+   await expect(dialog.getByText(/작성자|출처/).first()).toBeVisible();
+  }
   const intake=options.intake===true, inventory=options.inventory===true, tandem=options.asn===true, blind=options.blind===true;
   const scope=blind?'Blind Studio · '+blindWaybill:tandem?'Fictional store · TEST-1':intake?'RET-101':
    inventory?'LOC-ARCHIVE · Location 전체':'EVIDENCE-ORDER · CARTON-1';
@@ -161,17 +171,22 @@ test('all five selected inspection files open in independently prepared offline 
    await expect(page.locator('#cartonCount')).toContainText('8 / 전체 예정 16 EA');
   }else await expect(page.locator('#cartonScan')).toBeHidden();
   expect(requests).toHaveLength(initial);
-  if(screenshot)await page.screenshot({path:info.outputPath(screenshot),animations:'disabled'});
+  if(screenshot)await page.screenshot({path:info.outputPath(mode+'-'+screenshot),animations:'disabled'});
   await page.keyboard.press('Escape');
   await expect(opener).toBeFocused();
  }
  try{
-  const writer=await start(),reader=await start('internal'),recovery=await start('usb',{width:390,height:844},true);
+  const writer=await start(),reader=await start(plain?undefined:'internal'),recovery=await start(plain?undefined:'usb',{width:390,height:844},true);
   const incoming=await settings(writer.page);
-  await incoming.getByRole('button',{name:'새 작업공간 코드'}).click();
-  const scope=await incoming.getByLabel('보관 작업공간 코드').inputValue();
-  const a=await provision(reader,scope,'reader'),b=await provision(recovery,scope,'recovery');
-  expect(a.recipient).not.toBe(b.recipient);
+  let scope,a,b;
+  await expect(incoming.getByLabel('암호화',{exact:true})).toHaveValue('plain');
+  if(!plain){
+   await incoming.getByLabel('암호화',{exact:true}).selectOption('encrypted');
+   await incoming.getByRole('button',{name:'새 작업공간 코드'}).click();
+   scope=await incoming.getByLabel('보관 작업공간 코드').inputValue();
+   a=await provision(reader,scope,'reader');b=await provision(recovery,scope,'recovery');
+   expect(a.recipient).not.toBe(b.recipient);
+  }
   await authorize(writer,incoming,a,b);
   await loadCartons(writer.page,'Outbound',cartonEvidenceWorkbook());
   await chooseOutboundCarton(writer.page,'EVIDENCE-ORDER','CARTON-1');
@@ -191,9 +206,12 @@ test('all five selected inspection files open in independently prepared offline 
   const file=await save(writer.page,portable(writer.page),'.beam 파일 저장',info);
   expect(file.name).toMatch(/^inspection-[a-f0-9]{32}\.beam$/);
   const rawFile=await readFile(file.path);
-  for(const forbidden of ['EVIDENCE-ORDER','CARTON-1','Original jacket','CASE-0006',a.recipient,b.recipient])expect(rawFile.includes(forbidden)).toBe(false);
+  for(const forbidden of ['EVIDENCE-ORDER','CARTON-1','Original jacket','CASE-0006',a?.recipient,b?.recipient].filter(Boolean))expect(rawFile.includes(forbidden)).toBe(false);
   const intakeWriter=await start(),intakeSettings=await settings(intakeWriter.page);
-  await intakeSettings.getByLabel('보관 작업공간 코드').fill(scope);
+  if(!plain){
+   await intakeSettings.getByLabel('암호화',{exact:true}).selectOption('encrypted');
+   await intakeSettings.getByLabel('보관 작업공간 코드').fill(scope);
+  }
   await authorize(intakeWriter,intakeSettings,a,b);
   await attachReference(intakeWriter.page,...intakeWorkbook());
   await openIntake(intakeWriter.page);
@@ -216,7 +234,10 @@ test('all five selected inspection files open in independently prepared offline 
   for(const forbidden of ['RET-101','001234','Field jacket','Intake Demo','PKG002'])expect(rawIntake.includes(forbidden)).toBe(false);
 
   const inventoryWriter=await start(),inventorySettings=await settings(inventoryWriter.page);
-  await inventorySettings.getByLabel('보관 작업공간 코드').fill(scope);
+  if(!plain){
+   await inventorySettings.getByLabel('암호화',{exact:true}).selectOption('encrypted');
+   await inventorySettings.getByLabel('보관 작업공간 코드').fill(scope);
+  }
   await authorize(inventoryWriter,inventorySettings,a,b);
   const inventoryWorkbook=combinedWorkbook({inventory:[
    ['Location','Carton ID','Barcode','SKU','Product Name','Brand','Quantity'],
@@ -243,7 +264,10 @@ test('all five selected inspection files open in independently prepared offline 
   for(const forbidden of ['LOC-ARCHIVE','PRIVATE-UNRECOGNIZED','UNSELECTED_CANARY','LOC-UNSELECTED'])expect(rawInventory.includes(forbidden)).toBe(false);
 
   const asnWriter=await start(),asnSettings=await settings(asnWriter.page);
-  await asnSettings.getByLabel('보관 작업공간 코드').fill(scope);
+  if(!plain){
+   await asnSettings.getByLabel('암호화',{exact:true}).selectOption('encrypted');
+   await asnSettings.getByLabel('보관 작업공간 코드').fill(scope);
+  }
   await authorize(asnWriter,asnSettings,a,b);
   await returnsInspection(asnWriter.page,{singleOrder:true});
   for(const code of ['0012345678901','SKU-A'])await enterScan(asnWriter.page.locator('#barcode'),code);
@@ -275,7 +299,10 @@ test('all five selected inspection files open in independently prepared offline 
   const asnFile=await save(asnWriter.page,portable(asnWriter.page),'.beam 파일 저장',info);
 
   const blindWriter=await start(),blindSettings=await settings(blindWriter.page);
-  await blindSettings.getByLabel('보관 작업공간 코드').fill(scope);
+  if(!plain){
+   await blindSettings.getByLabel('암호화',{exact:true}).selectOption('encrypted');
+   await blindSettings.getByLabel('보관 작업공간 코드').fill(scope);
+  }
   await authorize(blindWriter,blindSettings,a,b);
   await blindWriter.page.locator('#backup').setInputFiles({name:'blind-synthetic.json',mimeType:'application/json',
    buffer:Buffer.from(JSON.stringify({version:1,data:{raw:[{receipt:'UNSELECTED-ASN',seller:'Blind Studio',
@@ -307,7 +334,16 @@ test('all five selected inspection files open in independently prepared offline 
    const bytes=await readFile(entry.path);
    for(const forbidden of canaries)expect(bytes.includes(forbidden)).toBe(false);
   }
-  await openArchive(reader,file,a.file,'portable-outbound-desktop.png');
+  // Read by the file's mode even when future exports have the opposite preference.
+  const readerSettings=await settings(reader.page);
+  await readerSettings.getByLabel('암호화',{exact:true}).selectOption(plain?'encrypted':'plain');
+  await readerSettings.getByRole('button',{name:'닫기',exact:true}).click();
+  await reader.page.locator('#workFolderClose').click();
+  for(const selected of [file,intake,inventoryFile,asnFile,blindFile]){
+   const bytes=await readFile(selected.path);
+   expect([...bytes.subarray(8,12)]).toEqual([1,1,1,plain?0:1]);
+  }
+  await openArchive(reader,file,a?.file,'portable-outbound-desktop.png');
   await reader.page.locator('#workFolderClose').click();
   await reader.context.setOffline(false);
   const changedPlan=cartonEvidenceWorkbook({pack:8,quantity:16,name:'Current jacket'});
@@ -350,7 +386,7 @@ test('all five selected inspection files open in independently prepared offline 
   const closeTarget=await openLiveChooser(reader.page);
   let archiveDialog=portable(reader.page);
   await archiveDialog.getByLabel('검수 파일 (.beam)',{exact:true}).setInputFiles(file.path);
-  await archiveDialog.getByLabel('보호된 키 파일 (.beam-key)',{exact:true}).setInputFiles(a.file.path);
+  if(!plain)await archiveDialog.getByLabel('보호된 키 파일 (.beam-key)',{exact:true}).setInputFiles(a.file.path);
   await reader.page.keyboard.press('Escape');
   await expect(closeTarget).toBeFocused();
   await unchangedLive();
@@ -359,8 +395,8 @@ test('all five selected inspection files open in independently prepared offline 
   const tampered=Buffer.from(rawFile);
   tampered[tampered.length-1]^=1;
   await archiveDialog.getByLabel('검수 파일 (.beam)',{exact:true}).setInputFiles({name:'modified-fixture.beam',mimeType:'application/octet-stream',buffer:tampered});
-  await archiveDialog.getByLabel('보호된 키 파일 (.beam-key)',{exact:true}).setInputFiles(a.file.path);
-  await archiveDialog.getByRole('button',{name:'잠금 해제하고 보기'}).click();
+  if(!plain)await archiveDialog.getByLabel('보호된 키 파일 (.beam-key)',{exact:true}).setInputFiles(a.file.path);
+  await archiveDialog.getByRole('button',{name:plain?'검증하고 보기':'잠금 해제하고 보기'}).click();
   await expect(archiveDialog.getByRole('status')).toHaveText('파일을 확인할 수 없어요. 파일과 키를 다시 확인해 주세요.');
   await expect(archiveDialog.getByRole('heading',{name:'완료 당시 검수 기록'})).toHaveCount(0);
   await expect(archiveDialog.locator('.beam-portable-body')).not.toContainText('Original jacket');
@@ -373,7 +409,7 @@ test('all five selected inspection files open in independently prepared offline 
   // each of the five archive workflows, including a repeated open of Outbound.
   for(const [selected,opts,screenshot] of [[file,{},'portable-outbound-while-working.png'],
    [intake,{intake:true}],[inventoryFile,{inventory:true}],[asnFile,{asn:true}],[blindFile,{blind:true}],[file,{}]]){
-   await openArchive(reader,selected,a.file,screenshot,{...opts,live:true});
+   await openArchive(reader,selected,a?.file,screenshot,{...opts,live:true});
    await unchangedLive();
   }
   expect(reader.requests).toHaveLength(liveNetworkStart);
@@ -381,7 +417,7 @@ test('all five selected inspection files open in independently prepared offline 
   await expect(reader.page.locator('#cartonCount')).toContainText('16 / 전체 예정 16 EA');
   await expect.poll(async()=>(await activeDraft())?.actionManifest.count).toBe(2);
   await writer.context.close();await intakeWriter.context.close();await inventoryWriter.context.close();await asnWriter.context.close();await blindWriter.context.close();await reader.context.close();
-  // The distinct recovery profile never opened the workbench and starts a
+  // The distinct cold-reader profile never opened the workbench and starts a
   // completely new document from its installed static cache with WAN disabled.
   await recovery.page.locator('#portableReaderPrepare').click();
   await expect(recovery.page.locator('#portableReaderStatus')).toContainText('이 기기에서 오프라인으로 열 수 있어요.');
@@ -399,11 +435,11 @@ test('all five selected inspection files open in independently prepared offline 
   const cold=await recovery.page.goto(offlineUrl);
   expect(cold.fromServiceWorker()).toBe(true);
   await expect(recovery.page.locator('#portableReaderStatus')).toContainText('이 기기에서 오프라인으로 열 수 있어요.');
-  await openArchive(recovery,file,b.file,'portable-outbound-phone.png');
-  await openArchive(recovery,intake,b.file,'portable-intake-phone.png',{intake:true});
-  await openArchive(recovery,inventoryFile,b.file,'portable-inventory-phone.png',{inventory:true});
-  await openArchive(recovery,asnFile,b.file,'portable-returns-phone.png',{asn:true});
-  await openArchive(recovery,blindFile,b.file,'portable-blind-phone.png',{blind:true});
+  await openArchive(recovery,file,b?.file,'portable-outbound-phone.png');
+  await openArchive(recovery,intake,b?.file,'portable-intake-phone.png',{intake:true});
+  await openArchive(recovery,inventoryFile,b?.file,'portable-inventory-phone.png',{inventory:true});
+  await openArchive(recovery,asnFile,b?.file,'portable-returns-phone.png',{asn:true});
+  await openArchive(recovery,blindFile,b?.file,'portable-blind-phone.png',{blind:true});
   expect(await recovery.page.evaluate(()=>indexedDB.databases())).toEqual([]);
   expect(await recovery.page.evaluate(async()=>Promise.all((await caches.keys()).map(async id=>
    [id,(await (await caches.open(id)).keys()).map(req=>new URL(req.url).pathname).sort()])))).toEqual(cacheBefore);
