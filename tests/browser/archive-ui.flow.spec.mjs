@@ -221,7 +221,12 @@ for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files
   await expect(intakeWriter.page.locator('#returnIntakeProgress')).toContainText('0 / 2 EA');
   await enterScan(field,'PKG002');
   await expect(intakeWriter.page.locator('#returnIntakeNotice')).toContainText('포장재는 건너뛰었어요');
-  for(let n=0;n<2;n++)await enterScan(field,'0000001');
+  await enterScan(field,'0000001');
+  // Intake deliberately refuses scans during a pending save; verify the first
+  // transaction advanced progress before submitting the next physical unit.
+  await expect(intakeWriter.page.locator('#returnIntakeProgress')).toContainText('1 / 2 EA');
+  await expect(intakeWriter.page.locator('#returnIntake')).toHaveAttribute('aria-busy','false');
+  await enterScan(field,'0000001');
   await expect(intakeWriter.page.locator('#returnIntakeNotice')).toContainText('입고 기록 완료');
   await expect(intakeWriter.page.locator('#returnIntakeTarget')).toHaveText('반송장번호 스캔');
   const history=intakeWriter.page.locator('#returnIntakeHistory');
