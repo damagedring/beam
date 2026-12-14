@@ -81,6 +81,7 @@ test('selected Intake archive retains 101 alternating equal-time scans across so
  try{
   const writer=await start(),reader=await start('internal'),offline=await start('usb',{width:390,height:844},true);
   const dialog=await settings(writer.page);
+  await dialog.getByLabel('암호화',{exact:true}).selectOption('encrypted');
   await dialog.getByRole('button',{name:'새 작업공간 코드'}).click();
   const scope=await dialog.getByLabel('보관 작업공간 코드').inputValue();
   const readerKey=await provision(reader,scope,'reader');

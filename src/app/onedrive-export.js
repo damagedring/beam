@@ -2,7 +2,7 @@ import { renderLastSync } from './cloud-sync-status.js';
 
 /* Microsoft authentication is isolated. No payload before the one-shot named
    destination confirmation message from the exact pinned exporter origin. */
-export function attachOneDriveExport({ $, getState, beamL, closeFileMenu, prepareSave, delivery, personal=()=>true, environment=globalThis }) {
+export function attachOneDriveExport({ $, getState, beamL, closeFileMenu, prepareSave, delivery, personal=()=>true, onAuthorityChange=()=>{}, environment=globalThis }) {
  const {window, location, crypto, MessageChannel, setTimeout, clearTimeout, setInterval, clearInterval} = environment;
  const prefix='beam-onedrive/',trigger=$('beamOneDriveExport'),status=$('beamOneDriveExportStatus');
  const disconnected={authority:()=>null,flush(){}};
@@ -15,7 +15,7 @@ export function attachOneDriveExport({ $, getState, beamL, closeFileMenu, prepar
  }catch{return disconnected;}
  trigger.hidden=false;$('beamCloudOneDrive').hidden=false;$('beamCloudDriveSettings').hidden=false;
  const report=(ko,en)=>{status.textContent=beamL(ko,en);status.parentElement.hidden=false;};
- if(trigger.dataset.autosave==='1')return attachSync({$,trigger,origin,beamL,report,closeFileMenu,delivery,personal,environment});
+ if(trigger.dataset.autosave==='1')return attachSync({$,trigger,origin,beamL,report,closeFileMenu,delivery,personal,onAuthorityChange,environment});
  trigger.onclick=()=>{
   closeFileMenu(false);if(trigger.disabled)return;
   if(!getState().data.raw.length){report('기준 자료를 먼저 연결하세요.','Load reference data first.');return;}
@@ -73,7 +73,7 @@ export function attachOneDriveExport({ $, getState, beamL, closeFileMenu, prepar
  return disconnected;
 }
 
-function attachSync({$,trigger,origin,beamL,report,closeFileMenu,delivery,personal,environment}){
+function attachSync({$,trigger,origin,beamL,report,closeFileMenu,delivery,personal,onAuthorityChange,environment}){
  const {window,crypto,MessageChannel,setTimeout,clearTimeout,setInterval,clearInterval}=environment;
  const type='beam-onedrive/',dialog=$('beamOneDriveSyncDialog'),status=$('beamOneDriveSyncStatus');
  const target=$('beamOneDriveTarget'),connect=$('beamOneDriveConnect'),sync=$('beamOneDriveSyncNow'),toggle=$('beamOneDriveAuto');
@@ -101,7 +101,8 @@ function attachSync({$,trigger,origin,beamL,report,closeFileMenu,delivery,person
  function say(ko,en,also=false){status.textContent=beamL(ko,en);if(active)update();if(also)report(ko,en);}
  function finish(job,send=false){
   if(active!==job)return;
-  active=null;clearInterval(job.watch);clearTimeout(job.deadline);clearTimeout(job.writing);
+  active=null;if(job.authority)onAuthorityChange();
+  clearInterval(job.watch);clearTimeout(job.deadline);clearTimeout(job.writing);
   window.removeEventListener('message',job.accept);window.removeEventListener('pagehide',job.unload);
   if(send)try{job.port?.postMessage({type:type+'cancel',nonce:job.nonce});}catch{}
   job.port?.close();if(send&&!job.port)try{job.popup.close();}catch{}
@@ -142,7 +143,7 @@ function attachSync({$,trigger,origin,beamL,report,closeFileMenu,delivery,person
   if(active!==job||data?.nonce!==job.nonce)return;
   if(data.type===type+'sync-ready'&&!job.label&&typeof data.label==='string'&&data.label.length<=400&&/^[a-f0-9]{64}$/.test(data.destination)){
    job.authority=Object.freeze({provider:'onedrive',destination:JSON.stringify([origin,data.destination]),generation:job.nonce});
-   job.label=data.label;clearTimeout(job.deadline);update();report('연결 후 완료한 검수만 자동으로 동기화해요.','Only inspections completed after connecting sync automatically.');
+   onAuthorityChange();job.label=data.label;clearTimeout(job.deadline);update();report('연결 후 완료한 검수만 자동으로 동기화해요.','Only inspections completed after connecting sync automatically.');
   }else if(data.type===type+'synced'&&!job.acknowledging&&job.current?.job===data.job&&typeof data.hasFile==='boolean'){
    const completed=job.current.entry;
    clearTimeout(job.writing);

@@ -9,7 +9,7 @@ function validReferenceFile(file){
 
 /* Export is a separate trusted HTTPS origin; only a one-use MessagePort
    crosses the boundary per connection. The main app never loads GIS or contacts Drive. */
-export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSave, importReference, delivery, personal=()=>true, environment = globalThis }) {
+export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSave, importReference, delivery, personal=()=>true, onAuthorityChange=()=>{}, environment = globalThis }) {
  const {window, location, crypto, MessageChannel, setTimeout, clearTimeout, setInterval, clearInterval} = environment;
  const trigger=$('beamDriveExport'),status=$('beamDriveExportStatus'),link=$('beamDriveResult');
  let origin='';
@@ -29,6 +29,10 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
  const importDrive=$('beamDriveImport');
  const canSync=!!origin&&trigger.dataset.autosave==='1';
  let session=null;
+ const setSession=value=>{
+  const previous=session?.authority;session=value;
+  if(previous!==session?.authority)onAuthorityChange();
+ };
  const consent=$('beamDriveConsent'),dismiss=$('beamDriveDismiss'),proceed=$('beamDriveProceed'),connect=$('beamDriveConnect');
  const setup=$('beamDriveSetupStatus'),target=$('beamDriveTarget'),historyLink=$('beamDriveHistoryLink');
  const syncOptions=$('beamDriveSyncOptions'),manualNote=$('beamDriveManualNote');
@@ -159,7 +163,7 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
  function authorize(active,destination){
   if(session!==active||!/^[a-f0-9]{64}$/.test(destination))return false;
   active.authority=Object.freeze({provider:'google',destination:JSON.stringify([origin,destination]),generation:active.nonce});
-  active.authorized=true;
+  active.authorized=true;onAuthorityChange();
   return true;
  }
  function pause(active,reason){
@@ -195,7 +199,7 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
  function launch(connectOnly,automatic=false){
   if(serverSync){
    consent.close();
-   if(automatic)beginServerSync({window,crypto,setTimeout,clearTimeout,report,reportReady,syncControls,authorize,pause,saved,getSession:()=>session,setSession:value=>{session=value;}});
+   if(automatic)beginServerSync({window,crypto,setTimeout,clearTimeout,report,reportReady,syncControls,authorize,pause,saved,getSession:()=>session,setSession});
    return;
   }
   consent.close();if(!origin||trigger.disabled||(!automatic&&!connectOnly&&!getState().data.raw.length))return;
@@ -219,13 +223,13 @@ export function attachDriveExport({ $, getState, beamL, closeFileMenu, prepareSa
   stop();
   if(!port)try{popup.close();}catch{}
  }}:null;
- if(active)session=active;syncControls();
+ if(active)setSession(active);syncControls();
  const stop=()=>{
    if(ended)return;ended=true;
    window.removeEventListener('message',accept);
    window.removeEventListener('pagehide',unload);
    clearTimeout(timer);clearInterval(watch);
-   port?.close();trigger.disabled=false;if(active){clearTimeout(active.deadline);clearTimeout(active.referenceDeadline);session=null;}syncControls();
+   port?.close();trigger.disabled=false;if(active){clearTimeout(active.deadline);clearTimeout(active.referenceDeadline);setSession(null);}syncControls();
   };
   function unload(){if(active){active.stop(true);return;}if(!sent)port?.postMessage({type:'beam-drive/cancel',nonce});stop();}
   async function accept(event){

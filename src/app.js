@@ -994,8 +994,8 @@ browserRecovery=attachReturnsRecovery({
  workspaceId:defaultInspectionWorkspace,WorkDelta,validateSession:Engine.validateSession,index:data=>Engine.getIndex(data).rawByReceipt,finishBrowserRecovery,
  uiConfirm,makeId,openUtilityDialog,resumeCorrection:returnReinspection.resume,
 });
-const driveExport=attachDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave, importReference:referenceImport.importReferenceFiles,delivery:completionDelivery.store,personal:completionDelivery.personal});
-const oneDriveExport=attachOneDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave,delivery:completionDelivery.store,personal:completionDelivery.personal});
+const driveExport=attachDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave, importReference:referenceImport.importReferenceFiles,delivery:completionDelivery.store,personal:completionDelivery.personal,onAuthorityChange:archives.clear});
+const oneDriveExport=attachOneDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave,delivery:completionDelivery.store,personal:completionDelivery.personal,onAuthorityChange:archives.clear});
 const organization=organizationDriveAvailable?attachOrganizationDrive({$,document,window,l:beamL,closeFileMenu,notice,
  openReference:launcher=>{if(!$('dataDialog').open)openUtilityDialog('dataDialog',launcher,'dataClose');},
  reconnectMode(){

@@ -17,7 +17,9 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
   const control=el('button',label,primary?'work-folder-primary':'work-folder-tertiary');
   control.type='button';control.onclick=action;return control;
  };
- close.onclick=()=>dialog.close();
+ const dismiss=()=>{lifetime?.abort();if(dialog.open)dialog.close();};
+ close.onclick=dismiss;
+ dialog.addEventListener('cancel',event=>{event.preventDefault();dismiss();});
  dialog.addEventListener('close',()=>{
   if(dialog.open)return;
   refreshPreference=null;
@@ -26,7 +28,7 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
   if(opener?.isConnected&&opener.getClientRects().length)opener.focus({preventScroll:true});
   opener=null;
  });
- const clear=()=>{exchange.clearAudience();if(dialog.open)dialog.close();};
+ const clear=()=>{exchange.clearAudience();dismiss();};
  window.addEventListener('pagehide',clear);
  // The non-Drive organization client publishes effective mode through chrome.
  // A transition clears even if authority changes back before another action.
@@ -68,7 +70,7 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
   }
  }
  async function action(signal,work){
-  if(busy||signal.aborted)return;
+  if(busy||signal.aborted||!dialog.open)return;
   busy=true;body.inert=true;status.textContent=l('확인하는 중…','Verifying…');
   try{await work();}
   catch(error){if(!signal.aborted)status.textContent=describe(error);}
@@ -103,7 +105,8 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
  }
  function modePicker(change){
   const wrap=el('label',undefined,'work-folder-review-field'),input=el('select');
-  wrap.append(el('span',l('암호화','Encryption')),input);
+  const labelText=el('span',l('암호화','Encryption'));labelText.id='beamPortableModeLabel';
+  input.setAttribute('aria-labelledby',labelText.id);wrap.append(labelText,input);
   for(const [value,label] of [['plain',l('꺼짐','Off')],['encrypted',l('켜짐','On')]]){
    const option=el('option',label);option.value=value;input.append(option);
   }
@@ -111,7 +114,18 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
   input.onchange=()=>{chooseProtection(input.value);change?.();};
   return {wrap,input};
  }
+ const snapshot=()=>{
+  const current=preference();
+  return {mode:current?.mode??'plain',revision:current?.revision??null};
+ };
+ const sameMode=shown=>{
+  const current=snapshot();
+  return current.mode===shown.mode&&current.revision===shown.revision;
+ };
+ const modeChanged=()=>Object.assign(Error('Archive protection changed'),{code:'mode-changed'});
  const modeLabel=mode=>mode==='plain'?l('암호화 꺼짐','Encryption off'):l('암호화 켜짐','Encryption on');
+ const audienceText=audience=>l('열람 키 ','Reader ')+audience.reader.slice(0,12)+' · '+
+  l('복구 키 ','Recovery ')+audience.recovery.slice(0,12)+' · '+l('키 세대 ','Key generation ')+audience.generation;
  const plainWarning=()=>l('이 파일을 가진 사람은 누구나 읽을 수 있어요.','Anyone with this file can read it.');
  const plainOrigin=()=>l('파일은 검증했지만 작성자나 출처는 확인할 수 없어요.','File structure checked. Author and origin are unverified.');
  function settings(source){
@@ -186,18 +200,19 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
    confirmation.hidden=true;begin.hidden=false;begin.focus();
   });
   const convertAction=()=>void action(signal,async()=>{
-   const selected=preference()?.revision;
-   const current=()=>!signal.aborted&&confirmation.isConnected&&!confirmation.hidden&&
-     preference()?.revision===selected;
+   const selected=snapshot();
+   const current=()=>dialog.open&&!signal.aborted&&confirmation.isConnected&&!confirmation.hidden&&sameMode(selected);
    const result=await exchange.convert({mode,source:representation,isCurrent:current,signal});
    if(!current()||!canUse())return;
    download(result.filename,result.file,'application/octet-stream');
    flash(l('원본을 바꾸지 않고 사본 다운로드를 요청했어요.','Copy download requested. The original file is unchanged.'));
   });
   const confirm=button(l('사본 저장','Save copy'),convertAction,true);
-  const instruction=mode==='plain'?plainWarning():
-   l('이 탭에서 확인한 열람·복구 키로 보호해요. 키를 확인하지 않았다면 설정에서 확인한 뒤 다시 열어 주세요.',
-     'Uses the approved reader and recovery keys for this tab. If needed, approve keys in Settings and reopen the file.');
+  const audience=mode==='encrypted'?exchange.audience():null;
+  const instruction=mode==='plain'?plainWarning():audience?audienceText(audience):
+   l('보관 파일 설정에서 열람·복구 키를 확인한 뒤 이 파일을 다시 열어 주세요.',
+     'Approve reader and recovery keys in Archive settings, then reopen this file.');
+  if(mode==='encrypted'&&!audience)confirm.disabled=true;
   controls.append(cancel,confirm);
   confirmation.append(el('p',instruction),controls);
   convert.append(begin,confirmation);
@@ -215,7 +230,7 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
    const load=button(l('검증하고 보기','Verify and view'),()=>void action(signal,async()=>{
     const file=inspection.input.files[0];
     const {record,representation}=await exchange.open({file,key:key.input.files[0],representation:true,signal});
-    if(signal.aborted||!canUse())return;
+    if(!dialog.open||signal.aborted||!canUse())return;
     title.textContent=l('완료 당시 검수 기록','Archived inspection');
     drawPortableInspection({root:body,record,l});
     const label=el('p',modeLabel(representation.mode),'beam-portable-protection');
@@ -230,7 +245,7 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
     mode=null;load.disabled=true;key.input.value='';key.input.disabled=true;key.wrap.hidden=true;
     protection.textContent='';flash('');
     if(!file)return;
-    const current=()=>!signal.aborted&&inspection.input.files[0]===file;
+    const current=()=>dialog.open&&!signal.aborted&&inspection.input.files[0]===file;
     try{
      const read=await exchange.inspect(file);
      if(!current())return;
@@ -250,25 +265,27 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
    const warning=el('p',l('선택한 완료 검수만 저장해요. 고객 연락처, 기준데이터, 다른 작업은 포함하지 않아요.',
     'Only the selected completion is saved. Contacts, reference workbooks and other work are not included.'));
    const detail=el('p',undefined,'beam-portable-protection');
+   let shown;
    const save=button(l('.beam 파일 저장','Save .beam file'),()=>void action(signal,async()=>{
-    const chosen=preference(),mode=chosen?.mode??'plain';
-    const isModeCurrent=()=>preference()?.revision===chosen?.revision;
+    const chosen=shown,mode=chosen.mode;
+    if(!sameMode(chosen)){refresh();throw modeChanged();}
+    const isModeCurrent=()=>dialog.open&&sameMode(chosen);
     let result;
     try{result=await exchange.save({prepare,stillSelected,mode,isModeCurrent,signal});}
-    catch(error){if(isModeCurrent())throw error;}
-    if(!isModeCurrent())throw Object.assign(Error('Archive protection changed'),{code:'mode-changed'});
-    if(signal.aborted||!canUse()||stillSelected()!==true)return;
+    catch(error){if(sameMode(chosen)||signal.aborted)throw error;}
+    if(!sameMode(chosen))throw modeChanged();
+    if(!dialog.open||signal.aborted||!canUse()||stillSelected()!==true)return;
     download(result.filename,result.file,'application/octet-stream');
     flash(l('검수 파일 다운로드를 요청했어요.','Inspection file download requested.'));
    }),true);
    const setup=button(l('보관 파일 설정','Archive settings'),()=>settings(source));
    const refresh=()=>{
-    choice.input.value=preference()?.mode??'plain';
-    const mode=choice.input.value,audience=mode==='encrypted'?exchange.audience():null;
+    shown=snapshot();choice.input.value=shown.mode;
+    const mode=shown.mode,audience=mode==='encrypted'?exchange.audience():null;
     setup.hidden=mode==='plain'||!!audience;
     save.disabled=!setup.hidden;
     detail.textContent=modeLabel(mode)+' · '+(mode==='plain'?plainWarning():audience
-     ?l('열람 키 ','Reader ')+audience.reader.slice(0,12)+' · '+l('복구 키 ','Recovery ')+audience.recovery.slice(0,12)+' · '+l('키 세대 ','Key generation ')+audience.generation
+     ?audienceText(audience)
      :l('먼저 열람 키와 별도 복구 키를 확인해 주세요.','Approve a reader and separate recovery key first.'));
    };
    const choice=modePicker(()=>{flash('');refresh();});
