@@ -1,5 +1,6 @@
 import { expect,test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { inflateRawSync } from 'node:zlib';
 import { workbook as intakeWorkbook, attachReference, openIntake } from './intake-fixture.mjs';
 import { cartonEvidenceWorkbook } from '../fixtures/carton-evidence-workbook.mjs';
 import { combinedWorkbook } from './reference-fixture.mjs';
@@ -339,9 +340,21 @@ for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files
   await readerSettings.getByLabel('암호화',{exact:true}).selectOption(plain?'encrypted':'plain');
   await readerSettings.getByRole('button',{name:'닫기',exact:true}).click();
   await reader.page.locator('#workFolderClose').click();
-  for(const selected of [file,intake,inventoryFile,asnFile,blindFile]){
+  for(const [selected,visible,excluded] of [
+   [file,'Original jacket',['CARTON-2']],
+   [intake,'RET-101',['Mailer','Intake Demo','77 Fiction Road','010-0000-1234','RET-102']],
+   [inventoryFile,'LOC-ARCHIVE',['PRIVATE-UNRECOGNIZED','UNSELECTED_CANARY','LOC-UNSELECTED']],
+   [asnFile,'TEST-1',[]],
+   [blindFile,blindWaybill,['Current label only','9999-CANARY','UNSELECTED-ASN']],
+  ]){
    const bytes=await readFile(selected.path);
    expect([...bytes.subarray(8,12)]).toEqual([1,1,1,plain?0:1]);
+   if(plain){
+    // Inspect the actual unencrypted bytes, not compressed-string absence.
+    const expanded=inflateRawSync(bytes.subarray(32),{maxOutputLength:1024*1024}).toString('utf8');
+    expect(expanded).toContain(visible);
+    for(const canary of excluded)expect(expanded).not.toContain(canary);
+   }
   }
   await openArchive(reader,file,a?.file,'portable-outbound-desktop.png');
   await reader.page.locator('#workFolderClose').click();
