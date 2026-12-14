@@ -1,6 +1,6 @@
 import { expect,test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { inflateRawSync } from 'node:zlib';
+import { inflateSync } from 'node:zlib';
 import { workbook as intakeWorkbook, attachReference, openIntake } from './intake-fixture.mjs';
 import { cartonEvidenceWorkbook } from '../fixtures/carton-evidence-workbook.mjs';
 import { combinedWorkbook } from './reference-fixture.mjs';
@@ -351,7 +351,7 @@ for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files
    expect([...bytes.subarray(8,12)]).toEqual([1,1,1,plain?0:1]);
    if(plain){
     // Inspect the actual unencrypted bytes, not compressed-string absence.
-    const expanded=inflateRawSync(bytes.subarray(32),{maxOutputLength:1024*1024}).toString('utf8');
+    const expanded=inflateSync(bytes.subarray(32),{maxOutputLength:1024*1024}).toString('utf8');
     expect(expanded).toContain(visible);
     for(const canary of excluded)expect(expanded).not.toContain(canary);
    }
