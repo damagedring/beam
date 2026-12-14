@@ -80,3 +80,79 @@ test('only one operation is in flight and foreign files stop before unlock',asyn
   await assert.rejects(()=>codec.open(new Blob(['foreign']),{scope:'fixture-scope',authorize:()=>{openings++;return true;}}),{code:'not-beam'});
   assert.equal(openings,0);
 });
+
+test('plain and encrypted representations retain canonical evidence but not package identity',async()=>{
+  const plain=createInspectionFileCodec({validateProjection});
+  const off=await plain.seal(record,{mode:'plain',authorize:allow});
+  const on=await harness().seal(record,{scope:'fixture-scope',authorize:allow});
+  const a=await plain.open(new Blob([off.file]),{mode:'plain',authorize:allow,representation:true});
+  const b=await harness().open(new Blob([on.file]),{scope:'fixture-scope',authorize:allow,representation:true});
+  assert.deepEqual(a.record,record);
+  assert.deepEqual(a.record,b.record);
+  assert.equal(a.contentHash,b.contentHash);
+  assert.notEqual(a.representation.packageId,b.representation.packageId);
+  assert.notEqual(a.representation.fileHash,b.representation.fileHash);
+  assert.equal(a.representation.mode,'plain');
+  assert.equal(b.representation.mode,'encrypted');
+  assert.equal(a.representation.fileHash,off.fileHash);
+  assert.equal(b.representation.fileHash,on.fileHash);
+  await assert.rejects(()=>plain.seal(record,{mode:'encrypted',authorize:allow}),{code:'unsupported'});
+});
+
+test('plain mode rejects wrong and contradictory format, late denial and cancellation without invoking a suite',async()=>{
+  const plain=createInspectionFileCodec({validateProjection});
+  const encrypted=harness({open:async()=>{assert.fail('unexpected suite open');}});
+  const {file}=await plain.seal(record,{authorize:allow});
+  const original=file.slice();
+  const framed=await readInspectionFrame(new Blob([file]));
+  assert.equal(framed.mode,'plain');
+  assert.equal(framed.format.suite,0);
+  assert.equal(framed.ciphertext,undefined);
+  await assert.rejects(()=>encrypted.open(new Blob([file]),{scope:'fixture-scope',authorize:allow}),{code:'unsupported'});
+  for(const altered of [file.slice(0,-1),Uint8Array.from(file,(byte,i)=>i===11?1:byte)]){
+    await assert.rejects(()=>plain.open(new Blob([altered]),{authorize:allow}));
+  }
+  const clear=await decompressInspectionBytes(new Uint8Array(await framed.body.arrayBuffer()));
+  const manifestSize=new DataView(clear.buffer,clear.byteOffset,4).getUint32(0);
+  const manifestBytes=clear.subarray(4,4+manifestSize);
+  const manifest=JSON.parse(new TextDecoder().decode(manifestBytes));
+  assert.equal(manifest.scope,null);
+  assert.equal(manifest.generation,null);
+  const badScope=new TextEncoder().encode(JSON.stringify({...manifest,scope:'bad!'}));
+  assert.equal(badScope.length,manifestBytes.length+2);
+  const bad=new Uint8Array(clear.length+2);
+  new DataView(bad.buffer).setUint32(0,badScope.length);
+  bad.set(badScope,4);
+  bad.set(clear.subarray(4+manifestSize),4+badScope.length);
+  const invalid=await compressInspectionBytes(bad);
+  await assert.rejects(()=>plain.open(new Blob([formatInspectionFrame(framed.packageId,invalid,{mode:'plain'})]),{authorize:allow}),{code:'invalid'});
+  let checks=0;
+  await assert.rejects(()=>plain.seal(record,{authorize:()=>++checks===1}),{code:'locked'});
+  checks=0;
+  await assert.rejects(()=>plain.open(new Blob([file]),{authorize:()=>++checks===1}),{code:'locked'});
+  const cancel=new AbortController();
+  await assert.rejects(()=>plain.seal(record,{signal:cancel.signal,authorize:()=>{cancel.abort();return true;}}),{name:'AbortError'});
+  assert.deepEqual(file,original);
+});
+
+test('conversion records the opposite-mode source without changing evidence or source bytes',async()=>{
+  const plain=createInspectionFileCodec({validateProjection});
+  const encrypted=harness();
+  const old=await plain.seal(record,{authorize:allow});
+  const original=old.file.slice();
+  const first=await plain.open(new Blob([old.file]),{authorize:allow,representation:true});
+  const options={scope:'fixture-scope',authorize:allow};
+  const converted=await encrypted.seal(first.record,{...options,sourceRepresentation:first.representation});
+  const result=await encrypted.open(new Blob([converted.file]),{...options,representation:true});
+  assert.deepEqual(result.representation.source,first.representation);
+  assert.equal(result.contentHash,first.contentHash);
+  const {mode,packageId,fileHash}=result.representation;
+  const back=await plain.seal(result.record,{authorize:allow,sourceRepresentation:{mode,packageId,fileHash}});
+  const restored=await plain.open(new Blob([back.file]),{authorize:allow,representation:true});
+  assert.deepEqual(restored.representation.source,{mode,packageId,fileHash});
+  assert.equal(restored.contentHash,result.contentHash);
+  assert.equal(new Set([old.packageId,converted.packageId,back.packageId]).size,3);
+  await assert.rejects(()=>encrypted.seal(record,{...options,sourceRepresentation:{mode,packageId,fileHash}}),{code:'invalid'});
+  await assert.rejects(()=>encrypted.seal(record,{...options,sourceRepresentation:{...first.representation,fileHash:'short'}}),{code:'invalid'});
+  assert.deepEqual(old.file,original);
+});
