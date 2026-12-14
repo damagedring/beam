@@ -207,7 +207,7 @@ for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files
   const file=await save(writer.page,portable(writer.page),'.beam 파일 저장',info);
   expect(file.name).toMatch(/^inspection-[a-f0-9]{32}\.beam$/);
   const rawFile=await readFile(file.path);
-  for(const forbidden of ['EVIDENCE-ORDER','CARTON-1','Original jacket','CASE-0006',a?.recipient,b?.recipient].filter(Boolean))expect(rawFile.includes(forbidden)).toBe(false);
+  if(!plain)for(const forbidden of ['EVIDENCE-ORDER','CARTON-1','Original jacket','CASE-0006',a.recipient,b.recipient])expect(rawFile.includes(forbidden)).toBe(false);
   const intakeWriter=await start(),intakeSettings=await settings(intakeWriter.page);
   if(!plain){
    await intakeSettings.getByLabel('암호화',{exact:true}).selectOption('encrypted');

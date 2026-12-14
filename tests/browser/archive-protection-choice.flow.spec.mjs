@@ -8,14 +8,14 @@ import {createHybridAgeSuite} from '../../src/inspection-archive/age-suite.js';
 import {createInspectionFileCodec} from '../../src/inspection-archive/protected-file.js';
 import {validatePortableOutbound} from '../../src/inspection-archive/outbound.js';
 import {cartonEvidenceWorkbook} from '../fixtures/carton-evidence-workbook.mjs';
-import {chooseOutboundCarton,clickReceiptAction,enterScan,loadCartons,test} from './beam-fixture.mjs';
+import {chooseOutboundCarton,clickReceiptAction,enterScan,goBeamHome,loadCartons,test} from './beam-fixture.mjs';
 
 const scope='2d9c8e79-8952-4dbf-945d-c80ef6e882b3';
 const key='beam-inspection-archive-protection-v1';
 const example=role=>bech32.encodeFromBytes('AGE-SECRET-KEY-PQ-',
  createHash('sha256').update('Beam public wire conformance v1 / '+role).digest()).toUpperCase();
 
-test('displayed Encryption On never silently saves Off, and conversion preserves the original',async({beam:page})=>{
+test('displayed Encryption On never silently saves Off, and conversion preserves the original',async({beam:page},info)=>{
  const [reader,recovery]=await Promise.all([identityToRecipient(example('reader')),identityToRecipient(example('recovery'))]);
  const [first,second]=await Promise.all([
   archiveRecipientFingerprint(reader,{scope,role:'reader',generation:1}),
@@ -43,7 +43,8 @@ test('displayed Encryption On never silently saves Off, and conversion preserves
  for(let i=0;i<2;i++)await enterScan(page.locator('#cartonScan'),'CASE-0006');
  await clickReceiptAction(page,'#cartonFinish');
  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
- await page.locator('#outboundNextClose').click();
+ await page.locator('#outboundNextSearch').click();
+ await goBeamHome(page);
  await page.locator('#beamWorkFolder').press('Enter');
  await folders.getByRole('button',{name:/출고 · 재고 완료 기록/}).click();
  await folders.getByRole('button',{name:/EVIDENCE-ORDER · CARTON-1/}).click();
@@ -53,6 +54,7 @@ test('displayed Encryption On never silently saves Off, and conversion preserves
  page.on('download',file=>downloads.push(file));
  const save=archive.getByRole('button',{name:'.beam 파일 저장',exact:true});
  await expect(save).toBeEnabled();
+ await page.screenshot({path:info.outputPath('archive-on-desktop.png'),animations:'disabled'});
  // Synchronous storage visibility before an event refreshes the rendered mode.
  // This reproduces the same read-before-render timing without timing sleeps.
  await save.evaluate((button,key)=>{
@@ -63,6 +65,7 @@ test('displayed Encryption On never silently saves Off, and conversion preserves
  expect(downloads).toHaveLength(0);
  await expect(mode).toHaveValue('plain');
  await expect(archive.getByText('암호화 꺼짐 · 이 파일을 가진 사람은 누구나 읽을 수 있어요.')).toBeVisible();
+ await page.screenshot({path:info.outputPath('archive-off-desktop.png'),animations:'disabled'});
  const [plainDownload]=await Promise.all([page.waitForEvent('download'),save.click()]);
  const plain=await readFile(await plainDownload.path());
  expect(plain[11]).toBe(0);
