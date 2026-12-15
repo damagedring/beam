@@ -303,9 +303,12 @@ test('R72 desktop opening grows from the dock and leaves quiet header back contr
  await expect(page.locator('#beamBack')).toBeVisible();
  expect(await page.locator('#beamWorkNav').evaluate(el=>getComputedStyle(el,'::after').display)).toBe('none');
  await anchor.hover();
- await expect.poll(()=>anchor.evaluate(el=>el.offsetWidth)).toBe(116);
- await anchor.evaluate(node=>node.click());
- const frames=await dialog.locator('.beam-command-bar').evaluate(el=>el.getAnimations().flatMap(animation=>animation.effect.getKeyframes()).map(frame=>frame.clipPath));
+ await expect.poll(()=>anchor.evaluate(el=>el.offsetWidth)).toBeGreaterThan(145);
+ const frames=await anchor.evaluate(node=>{
+  node.click();
+  return document.querySelector('#beamCommand .beam-command-bar').getAnimations()
+   .flatMap(animation=>animation.effect.getKeyframes()).map(frame=>frame.clipPath);
+ });
  expect(frames[0]).toMatch(/^inset\(0px? /);
  await enterScan(dialog.locator('#beamCommandValue'),'Fictional');
  await expect(dialog.locator('#beamCommandMatches [data-center=true]')).toBeVisible();
@@ -361,4 +364,57 @@ for(const width of [390,1180])test('return folders have a separate, stable pager
  await expect(count).toHaveText(/^1 \/ /);
  await action.click();
  await expect(page.getByRole('group',{name:'영수증 넘기기'}).getByRole('status')).toHaveText(/^1 \/ /);
+});
+
+for(const theme of ['light','dark'])test('UX-07a desktop dock reveals readable context without losing scan focus in '+theme,async({beam:page},info)=>{
+ await page.setViewportSize({width:1280,height:780});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.evaluate(value=>localStorage.setItem('returns-app-theme',value),theme);
+ await page.reload();
+ await returnsInspection(page,{singleOrder:true});
+ const scan=page.locator('#barcode'),dock=page.locator('#scanform'),mark=dock.locator('.beam-dock-launch');
+ await enterScan(scan,'0012345678901');
+ await scan.fill('');await page.evaluate(()=>document.fonts.ready);await page.mouse.move(8,8);await page.waitForTimeout(320);
+ const [markBefore,scanBefore]=await Promise.all([mark.boundingBox(),scan.boundingBox()]);
+ await dock.screenshot({path:info.outputPath('rest.png')});
+ await mark.hover();await page.waitForTimeout(340);
+ await dock.screenshot({path:info.outputPath('hover.png')});
+ const css=await mark.evaluate(el=>[getComputedStyle(el).color,getComputedStyle(el,'::after').backgroundColor]);
+ const [markAfter,scanAfter]=await Promise.all([mark.boundingBox(),scan.boundingBox()]);
+ expect(markAfter.x).toBeCloseTo(markBefore.x);
+ expect(markAfter.width).toBeGreaterThan(markBefore.width+65);
+ expect(scanAfter.width).toBeLessThan(scanBefore.width-65);
+ const tone=color=>Number(color.match(/\d+/)[0]);
+ expect(Math.abs(tone(css[0])-tone(css[1]))).toBeGreaterThan(170);
+ await expect(mark.locator('span')).toHaveCSS('opacity','1');
+ await expect(mark.locator('span')).toContainText('Returns');
+ await expect(scan).toBeFocused();
+ await mark.click();await expect(page.locator('#beamCommandSelection')).toContainText('Returns');
+ await page.keyboard.press('Escape');await expect(scan).toBeFocused();
+ await enterScan(scan,'0012345678901');
+ await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('2');
+});
+
+for(const width of [390,1440])test('UX-07a Workspace opens the existing directory and returns focus at '+width,async({beam:page},info)=>{
+ await page.setViewportSize({width,height:780});
+ if(width===390)await returnsInspection(page,{singleOrder:true});
+ const scan=page.locator('#barcode'),origin=width===390?page.locator('#scanform [data-launch-anchor]'):page.locator('#beamHomeCommand');
+ if(width===390)await enterScan(scan,'0012345678901');
+ await origin.click();
+ const launcher=page.locator('#beamCommand'),choose=launcher.locator('#beamCommandChoose');
+ await choose.press('ArrowUp');
+ const workspace=launcher.getByRole('button',{name:/Workspace/});
+ await expect(workspace).toBeVisible();
+ await page.locator('#beamCommandHome').press('ArrowUp');
+ await expect(workspace).toBeFocused();
+ await launcher.locator("#beamCommandChoices").screenshot({path:info.outputPath("workspace-menu.png")});
+ await page.keyboard.press('Enter');
+ await expect(launcher).toBeHidden();
+ const folders=page.locator('#workFolderDialog');
+ await expect(folders).toBeVisible();
+ await expect(folders.getByRole('button',{name:'＋ 새 작업폴더'})).toBeVisible();
+ await folders.locator('#workFolderClose').click();
+ await expect(folders).toBeHidden();
+ await expect(width===390?scan:origin).toBeFocused();
+ if(width===390)await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
 });

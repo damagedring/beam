@@ -1,7 +1,7 @@
 import {createOutboundReceipts} from '../features/cartons/outbound-receipts.js';
 import {commandReturnReel} from './command-return-reel.js';
 // The command bar sends identifiers to the existing workflows, never to product scan handlers.
-export function attachCommandBar({$,document,window,l,resolve,showHome,canLeave,blocked,active,cartons,openCarton,paintReturns}){
+export function attachCommandBar({$,document,window,l,resolve,showHome,openWorkspace,canLeave,blocked,active,cartons,openCarton,paintReturns}){
  const dialog=$('beamCommand'),form=$('beamCommandForm'),choose=$('beamCommandChoose');
  const input=$('beamCommandValue'),label=$('beamCommandLabel'),go=$('beamCommandGo');
  const selection=$('beamCommandSelection'),menu=$('beamCommandChoices'),feedback=$('beamCommandFeedback');
@@ -84,10 +84,22 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,canLeave,
   };
   menu.append(button);
  }
+ const workspace=document.createElement('button');workspace.type='button';workspace.id='beamCommandWorkspace';
+ workspace.setAttribute('aria-haspopup','dialog');workspace.setAttribute('aria-controls','workFolderDialog');
+ workspace.append(...pair({word:'Workspace',ko:'작업폴더'}));
+ workspace.onclick=()=>{
+  if(!canLeave()){dropdown(false);announce(blocked());return;}
+  const source=scanOrigin()??trigger;
+  leaving=true;dialog.close();openWorkspace(source);
+ };
+ menu.append(workspace);
  const home=document.createElement('button');home.type='button';home.id='beamCommandHome';
  home.dataset.ko='홈으로';home.dataset.en='Go to Home';home.textContent=l(home.dataset.ko,home.dataset.en);
  home.onclick=()=>{if(!canLeave()){dropdown(false);announce(blocked());return;}dialog.close();showHome();};
  menu.append(home);
+ function scanOrigin(){
+  return trigger?.closest('[data-launch-dock]')?.querySelector('input:not(:disabled)');
+ }
  function fit(){
   if(!dialog.open||!viewport||Math.abs(viewport.scale-1)>.02)return;
   dialog.style.setProperty('--command-height',viewport.height+'px');
@@ -99,7 +111,6 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,canLeave,
   epoch++;leaving=false;inventoryLocation='';trigger=event.currentTarget;
   const dock=trigger.closest('[data-launch-dock]'),context=active(dock);
   const mark=dock&&trigger.querySelector('svg').getBoundingClientRect();
-  if(dock)trigger.querySelector('b').textContent=context.kind==='inventory'?'Inventory':context.kind==='outbound'?'Outbound':'Returns';
   selected=dock?modes.find(item=>item.kind===context.kind)??null:null;
   if(dock)dialog.dataset.dock='';else delete dialog.dataset.dock;
   returnMode=context.returnMode;clue.value='';received.checked=context.includeReceived;channels();
@@ -126,8 +137,7 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,canLeave,
   epoch++;clearMatches();
   dialog.style.removeProperty('--command-height');dialog.style.removeProperty('--command-top');
   if(!leaving&&trigger?.closest('[data-launch-dock]')){
-   const field=trigger.closest('form')?.querySelector('input:not(:disabled)');
-   (field??trigger).focus({preventScroll:true});
+   (scanOrigin()??trigger).focus({preventScroll:true});
   }
  });
  dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});

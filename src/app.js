@@ -879,7 +879,7 @@ const beamHome=attachHome({$, document, window, performance, matchMedia, ResizeO
 function beamShowHome(focus=true){return beamHome.showHome(focus);}
 const quickNotFound=()=>beamL('일치하는 대상을 찾지 못했어요. 검색어를 다시 확인해 주세요.','No match. Check your search and try again.');
 const quickAmbiguous=()=>beamL('같은 번호가 여러 대상에 있어요. 해당 작업의 검색 화면에서 선택해 주세요.','Several scopes share that identifier. Choose one in the work search.');
-attachCommandBar({$,document,window,l:beamL,showHome:beamShowHome,
+attachCommandBar({$,document,window,l:beamL,showHome:beamShowHome,openWorkspace:source=>workFolders.openDirectory(source),
  canLeave:()=>!dataImportBusy&&!returnReinspection.isBusy()&&!returnIntake.hasActiveProduct()&&navigation.canQuickLeave()&&cartonWorkspace.canQuickLeave(),
  blocked:()=>beamL('진행 중인 입력이나 저장을 마친 뒤 이동해 주세요.','Finish the current input or save before switching work.'),
  active:dock=>({kind:dock?.id==='cartonScanForm'?$('cartonWorkspace').dataset.mode:'returns',
@@ -946,7 +946,7 @@ const workList=attachWorkList({
   return work.storeSelection?.name||work.store||rawRows(work.receipt)[0]?.seller||'';
  },
 });
-attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download,workList,confirmSplit:uiConfirm,
+const workFolders=attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download,workList,confirmSplit:uiConfirm,
  navigation,showHome:()=>beamShowHome(false),physicalWorkspace:physicalReturns.currentScope,localExport:createLocalInspectionExport({workspaceId:defaultInspectionWorkspace,getState:()=>state,validateEnvelope:WorkDelta.validateEnvelope}),canLocalExport:()=>!isOrganizationInspection(),printWorkTotals:printing.printReturnWorkTotals,historyView:options=>createInspectionHistoryView({...options,archives}),archives,beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
 function beamSaveState(){workList.updateSave();}
 workbenchReady=true;
