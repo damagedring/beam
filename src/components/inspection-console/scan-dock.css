@@ -118,54 +118,88 @@
  }
 }
 
-/* The same anchor becomes the launcher. Product scans retain their original form. */
+/* The Beam mark is the fixed origin: reveal the work name while the scan well yields. */
 @media screen {
  html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#returnIntakeForm,#physicalScanForm)[data-launch-dock]{
-  --dock-nav-space:52px;padding-inline-start:var(--dock-nav-space);
-  transition:padding-inline-start .2s cubic-bezier(.24,.75,.28,1);
+  --dock-nav-space:52px;--dock-nav-width:44px;--dock-nav-duration:240ms;
+  --dock-nav-ease:cubic-bezier(.22,.75,.22,1);
+  --dock-nav-fill:var(--beam-type);--dock-nav-ink:var(--beam-canvas);
+  padding-inline-start:var(--dock-nav-space);
+  transition:padding-inline-start var(--dock-nav-duration) var(--dock-nav-ease);
  }
- html[data-theme] body [data-launch-dock] .beam-dock-launch{
-  position:absolute;inset:5px auto auto 4px;z-index:1;width:44px;height:44px;min-height:44px;
-  padding:0;border:0;display:flex;align-items:center;gap:12px;overflow:hidden;border-radius:999px;
-  background:var(--beam-type);color:var(--beam-canvas);cursor:pointer;white-space:nowrap;
-  transition:width .2s cubic-bezier(.24,.75,.28,1);
+ html[data-theme] body [data-launch-dock] button.beam-dock-launch{
+  position:absolute;inset:5px auto auto 4px;z-index:1;isolation:isolate;box-sizing:border-box;
+  width:var(--dock-nav-width);height:44px;min-height:44px;padding:0;border:0;
+  display:flex;align-items:center;overflow:hidden;border-radius:var(--beam-radius-pill);
+  cursor:pointer;white-space:nowrap;
+  transition:width var(--dock-nav-duration) var(--dock-nav-ease);
  }
- [data-launch-dock] .beam-dock-launch svg{width:23px;height:20px;flex:none;margin-inline-start:10px;fill:currentColor}
- [data-launch-dock] .beam-dock-launch span{font:650 13px var(--font-ui);pointer-events:none;opacity:0}
- @media(hover:hover) and (min-width:761px){
-  html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#returnIntakeForm,#physicalScanForm)[data-launch-dock]:has(.beam-dock-launch:is(:hover,:focus-visible)){--dock-nav-space:124px}
-  html[data-theme] body [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible){width:116px}
-  [data-launch-dock] .beam-dock-launch span{transition:opacity .16s .04s ease-out}
-  [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible) span{opacity:1}
+ html[data-theme] body [data-launch-dock] button.beam-dock-launch::before,
+ html[data-theme] body [data-launch-dock] button.beam-dock-launch::after{
+  content:"";position:absolute;z-index:-1;inset-block:0;inset-inline:0 auto;width:44px;
+  border:0;border-radius:var(--beam-radius-pill);background:var(--dock-nav-fill);pointer-events:none;visibility:hidden;
  }
- @media(prefers-reduced-motion:reduce){
-  html[data-theme] body [data-launch-dock],html[data-theme] body [data-launch-dock] .beam-dock-launch{transition:none}
-  [data-launch-dock] .beam-dock-launch span{transition:none}
+ html[data-theme] body [data-launch-dock] button.beam-dock-launch::after{
+  inset-inline:46px 0;width:auto;
  }
-}
-@media screen {
+ .beam-dock-launch>svg:first-child{width:23px;height:20px;flex:none;margin-inline-start:10px;fill:currentColor}
+ .beam-dock-launch .dock-nav-bridge{
+  position:absolute;inset:0 auto auto 32px;width:34px;height:44px;z-index:-1;
+  fill:var(--dock-nav-fill);pointer-events:none;opacity:0;
+ }
+ .beam-dock-launch>span{
+  position:absolute;inset-inline-start:65px;display:flex;align-items:center;gap:5px;
+  font:630 13px/1 var(--font-display);letter-spacing:-.025em;color:inherit;
+  pointer-events:none;opacity:0;transform:translateX(-4px);
+ }
+ .beam-dock-launch>span::before{
+  content:"";width:5px;height:5px;box-sizing:border-box;border:solid currentColor;
+  border-width:0 0 1px 1px;transform:rotate(45deg);opacity:.66;margin-inline-end:3px;
+ }
+ .beam-dock-launch small{font:550 11px/1 var(--font-ui);opacity:.72}
+ html:not([lang=ko]) .beam-dock-launch small{display:none}
  #cartonWorkspace[data-mode=outbound] .beam-dock-launch b::before{content:'Outbound'}
  #cartonWorkspace[data-mode=inventory] .beam-dock-launch b::before{content:'Inventory'}
- #cartonWorkspace .beam-dock-launch b{font-size:0}
- #cartonWorkspace .beam-dock-launch b::before{font-size:13px}
-}
-@media screen {
- [data-launch-dock] .beam-dock-launch .dock-nav-bridge{display:none}
+ #cartonWorkspace[data-mode=outbound] .beam-dock-launch small::before{content:'출고'}
+ #cartonWorkspace[data-mode=inventory] .beam-dock-launch small::before{content:'재고'}
+
  @media(hover:hover) and (min-width:761px){
-  html[data-theme] body [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible){
-   isolation:isolate;background:transparent;overflow:visible;
+  html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#returnIntakeForm,#physicalScanForm)[data-launch-dock]:has(.beam-dock-launch:is(:hover,:focus-visible)){
+   --dock-nav-space:174px;--dock-nav-width:166px;
   }
-  [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible)::before,
-  [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible)::after{
-   content:"";position:absolute;z-index:-1;inset-block:0;background:var(--beam-type);border-radius:var(--beam-radius-pill);
-  }
-  [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible)::before{inset-inline:0 auto;width:44px}
-  [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible)::after{inset-inline:46px 0}
-  [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible) .dock-nav-bridge{
-   position:absolute;display:block;inset:0 auto auto 32px;margin:0;width:34px;height:44px;z-index:-1;
-   fill:var(--beam-type);pointer-events:none;
-  }
-  [data-launch-dock] .beam-dock-launch span{margin-inline-start:7px}
+  html[data-theme] body [data-launch-dock] button.beam-dock-launch:is(:hover,:focus-visible)::before,
+  html[data-theme] body [data-launch-dock] button.beam-dock-launch:is(:hover,:focus-visible)::after{visibility:visible}
+  .beam-dock-launch .dock-nav-bridge{transition:opacity 110ms ease}
+  .beam-dock-launch:is(:hover,:focus-visible) .dock-nav-bridge{opacity:1}
+  .beam-dock-launch>span{transition:opacity 100ms ease,transform var(--dock-nav-duration) var(--dock-nav-ease)}
+  .beam-dock-launch:is(:hover,:focus-visible)>span{opacity:1;transform:none;transition-delay:85ms,0s}
+ }
+ @media(prefers-reduced-motion:reduce){
+  html[data-theme] body [data-launch-dock],html[data-theme] body [data-launch-dock] .beam-dock-launch,
+  .beam-dock-launch :is(.dock-nav-bridge,span){transition:none}
+ }
+ @media(hover:none),(max-width:760px){
+  .beam-dock-launch::before,.beam-dock-launch::after{display:none}
+ }
+ @media(forced-colors:active){
+  [data-launch-dock]{--dock-nav-fill:ButtonFace;--dock-nav-ink:ButtonText}
+  .beam-dock-launch::before,.beam-dock-launch::after{border:1px solid ButtonText;box-sizing:border-box}
+ }
+}
+
+@media screen and (hover:hover) and (min-width:761px) and (forced-colors:none){
+ html[data-theme] body [data-launch-dock] button.beam-dock-launch:is(:hover,:focus-visible){
+  --satin-control-background:transparent;--satin-control-shadow:none;--satin-control-filter:none;
+  --glass-ink:var(--dock-nav-ink);--frost-ink:var(--dock-nav-ink);--button-ink:var(--dock-nav-ink);
+  background:transparent;color:var(--dock-nav-ink);
+ }
+ html[data-theme] body [data-launch-dock]:has(.beam-dock-launch:hover){
+  --scan-well-shadow:none;
+ }
+ html[data-theme] body [data-launch-dock]:has(.beam-dock-launch:hover) :is(#scanbutton,#cartonAdd,#physicalScanSubmit,#returnIntakeSubmit):not(:disabled){
+  --satin-control-background:var(--dock-nav-fill);--satin-control-shadow:none;
+  --console-go:var(--dock-nav-fill);--console-go-ink:var(--dock-nav-ink);
+  --glass-ink:var(--dock-nav-ink);--frost-ink:var(--dock-nav-ink);--button-ink:var(--dock-nav-ink);
  }
 }
 

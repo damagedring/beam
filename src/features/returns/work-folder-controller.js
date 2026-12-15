@@ -609,4 +609,9 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     }),'work-folder-primary');
     out.disabled=splitCarton||!readyLayout||result.unresolved.length>0||!result.lines.length;body.append(out);
   }
+  return {openDirectory(source){
+    beforeShortcut();
+    surface.showShortcut(()=>void run(directory),source);
+  }};
+
 }
