@@ -120,18 +120,31 @@
 }
 @layer beam-work-navigation {
  @media screen {
-  /* Only the mark moves. The named Back and scope controls keep their routes. */
+  /* The inspection launcher is in the scan dock; the header is only back and scope. */
   body:is([data-beam-view=inspection],
     :has(#cartonWorkspace[data-stage=inspection]:not([hidden])),
     :has(#physicalActive:not([hidden]) #physicalScanForm:not([hidden])),
-    :has(#beamSearch:not([hidden]) #returnIntake:not([hidden]))) #beamWorkNav #beamHomeBack{display:none!important}
+    :has(#beamSearch:not([hidden]) #returnIntake:not([hidden]))) #beamWorkNav{
+   --nav-fill:transparent;--nav-ink:var(--beam-type);--nav-sub:var(--beam-muted);
+   --nav-line:var(--line);--beam-work-pad:8px;--beam-context-pad:8px;
+  }
   body:is([data-beam-view=inspection],
     :has(#cartonWorkspace[data-stage=inspection]:not([hidden])),
     :has(#physicalActive:not([hidden]) #physicalScanForm:not([hidden])),
-    :has(#beamSearch:not([hidden]) #returnIntake:not([hidden]))) #beamWorkNav::before{display:none}
+    :has(#beamSearch:not([hidden]) #returnIntake:not([hidden]))) #beamWorkNav
+    :is(#beamHomeBack,.beam-context-join,.beam-nav-join){display:none!important}
   body:is([data-beam-view=inspection],
     :has(#cartonWorkspace[data-stage=inspection]:not([hidden])),
     :has(#physicalActive:not([hidden]) #physicalScanForm:not([hidden])),
-    :has(#beamSearch:not([hidden]) #returnIntake:not([hidden]))) #beamWorkNav::after{inset-inline-start:0}
+    :has(#beamSearch:not([hidden]) #returnIntake:not([hidden]))) #beamWorkNav::before,
+  body:is([data-beam-view=inspection],
+    :has(#cartonWorkspace[data-stage=inspection]:not([hidden])),
+    :has(#physicalActive:not([hidden]) #physicalScanForm:not([hidden])),
+    :has(#beamSearch:not([hidden]) #returnIntake:not([hidden]))) #beamWorkNav::after{display:none}
+  body:is([data-beam-view=inspection],[data-beam-view=physical],
+    :has(#cartonWorkspace[data-stage=inspection]:not([hidden])),
+    :has(#beamSearch:not([hidden]) #returnIntake:not([hidden]))) #beamContextPanel{
+   --nav-fill:var(--surface-panel);
+  }
  }
 }

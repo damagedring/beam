@@ -1,7 +1,7 @@
 /* Reserve space for the dock in flow; only the fixed dock tracks the visible viewport. */
 @media screen {
  html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection],#physicalActive,#returnIntake){
-  --scan-dock-height:56px;--scan-viewport-inset:0px;--camera-align-space:0px;
+  --scan-dock-height:56px;--scan-action-height:0px;--scan-viewport-inset:0px;--camera-align-space:0px;
   --scan-dock-reserve:calc(var(--scan-dock-height) + 16px + env(safe-area-inset-bottom));
  }
  html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection],#physicalActive,#returnIntake)::after{
@@ -135,10 +135,12 @@
  @media(hover:hover) and (min-width:761px){
   html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#returnIntakeForm,#physicalScanForm)[data-launch-dock]:has(.beam-dock-launch:is(:hover,:focus-visible)){--dock-nav-space:124px}
   html[data-theme] body [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible){width:116px}
+  [data-launch-dock] .beam-dock-launch span{transition:opacity .16s .04s ease-out}
   [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible) span{opacity:1}
  }
  @media(prefers-reduced-motion:reduce){
   html[data-theme] body [data-launch-dock],html[data-theme] body [data-launch-dock] .beam-dock-launch{transition:none}
+  [data-launch-dock] .beam-dock-launch span{transition:none}
  }
 }
 @media screen {
@@ -165,4 +167,31 @@
   }
   [data-launch-dock] .beam-dock-launch span{margin-inline-start:7px}
  }
+}
+
+/* Compact task controls occupy the reserved row above the same scan dock. */
+.inspection-dock-count-label{display:none}
+@media screen and (max-width:760px){
+ html[data-theme] :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection],#physicalActive){
+  --scan-dock-reserve:calc(var(--scan-dock-height) + var(--scan-action-height,0px) + 20px + env(safe-area-inset-bottom))
+ }
+ html[data-theme] body :is(#sheetWorkspace,#cartonWorkspace[data-stage=inspection],#physicalActive:not([data-complete=true]))
+  :is(#scanActivitySection #returnPrimaryActions,#cartonPrimaryActions,#physicalPrimaryActions):not([hidden]){
+  position:fixed;z-index:var(--beam-stack-scan-dock);box-sizing:border-box;
+  inset:auto auto calc(10px + env(safe-area-inset-bottom) + var(--scan-viewport-inset) + var(--scan-dock-height)) 50%;
+  transform:translateX(-50%);width:min(570px,calc(100% - 22px));max-width:none;margin:0;
+  display:flex;justify-content:flex-end;align-items:center;gap:2px 5px;
+  padding:5px 8px;min-height:54px;border-radius:22px
+ }
+ html[data-theme] body :is(#sheetWorkspace,#cartonWorkspace,#physicalActive)
+  :is(#returnPrimaryActions,#cartonPrimaryActions,#physicalPrimaryActions) .inspection-action-progress{
+  flex:1 1 80px;width:auto;justify-content:flex-start;align-content:center;gap:0 5px;padding:0;
+  min-width:0;max-width:100%;font-variant-numeric:tabular-nums;
+ }
+ .inspection-dock-count-label{
+  display:block;flex-basis:100%;font:650 11px/1.2 var(--font-ui);color:var(--beam-muted)
+ }
+ html[data-theme] .inspection-action-widget .inspection-action-progress:not(.inspection-results-progress)::after{display:none}
+ html[data-theme] #returnPrimaryActions #returnReasonCodes{margin-inline-start:0}
+ html[data-theme] #cartonWorkspace[data-stage=inspection] #cartonPrimaryActions .carton-sheet-tools{margin:0;gap:3px}
 }

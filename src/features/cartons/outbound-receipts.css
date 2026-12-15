@@ -15,7 +15,7 @@
  }
  :is(#cartonWorkspace #outboundReceiptHost,#beamCommandCartons) .outbound-reel[data-folders=true] .outbound-reel-card{
   position:absolute;grid-area:auto;left:50%;top:50%;width:clamp(152px,38%,355px);
-  transform:translate(-50%,-50%) translate3d(calc(var(--ribbon-x,0) * var(--ribbon-step)),calc(var(--ribbon-lift,0) * var(--ribbon-rise)),var(--ribbon-z,0px))
+  transform:translate(-50%,-50%) translate3d(calc(var(--ribbon-x,0) * (var(--ribbon-step) + var(--launcher-reel-spacing,0px))),calc(var(--ribbon-lift,0) * var(--ribbon-rise)),var(--ribbon-z,0px))
    rotateX(var(--ribbon-pitch,0deg)) rotateY(var(--ribbon-yaw,0deg)) rotateZ(var(--ribbon-roll,0deg)) scale(var(--ribbon-zoom,1));
   z-index:var(--ribbon-layer,9);backface-visibility:hidden;
  }

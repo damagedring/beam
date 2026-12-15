@@ -41,12 +41,21 @@ test('Return collection window isolates four SKU rescans at '+width,async({beam:
  await expect(recent).toBeVisible();
  await expect(scan).toBeFocused();
  await expect(base).toHaveValue('UNSUBMITTED-MAIN');
+ // Capture the transient desktop flash when the attribute is set, even if
+ // the runner is busy long enough for the effect to finish before assertions.
+ await scan.evaluate(field=>{
+  const observer=new MutationObserver(mutations=>{
+   if(!field.hasAttribute('data-scan-format-warning')&&!mutations.some(m=>m.oldValue===''))return;
+   field.dataset.observedCollectionWarning='true';observer.disconnect();
+  });
+  observer.observe(field,{attributes:true,attributeOldValue:true,attributeFilter:['data-scan-format-warning']});
+ });
  await enterScan(scan,wrong.barcode);
  await expect(page.locator('#returnBoxFeedback')).toHaveText('지금 모으는 상품이 아니에요.');
  await expect(page.locator('#returnBoxCount')).toHaveText('0 / 4');
  await expect(scan).toBeFocused();
  await expect(scan).toHaveAttribute('aria-invalid','true');
- await expect(scan).toHaveAttribute('data-scan-format-warning','');
+ await expect(scan).toHaveAttribute('data-observed-collection-warning','true');
  await expect(base).not.toHaveAttribute('data-scan-format-warning','');
  const animations=await scan.evaluate(node=>node.getAnimations().filter(animation=>animation.effect.target===node).length);
  if(width===390)expect(animations).toBe(0);

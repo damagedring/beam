@@ -21,7 +21,7 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  const footer=element('returnLedgerFooter');
  const status=element('overviewStatus');
  const identity=[element('beamWorkName'),element('returnExceptionStack'),element('overviewTracking'),element('asnPosition'),element('orderWorkspaceHint'),status.querySelector('.receipt-title')];
- const paired=browser.matchMedia('(min-width:1201px)');
+ const paired=browser.matchMedia('(min-width:1061px)');
  const startOffset='--return-scan-start-offset';
  let lastRows,lastComparison,showPinnedTail=false,resizeFrame=0,wideRows=null,revealOnOpen=false;
  function sizeRecentViewport(){
@@ -158,7 +158,7 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
    return kind==='hold'||kind==='waiting'?'held':kind==='progress'||kind==='complete'?'accepted':kind;
   });
   renderScanSequence(element('returnScanSequence'),verdicts,total,language==='en',{
-   records:entries,scope,recentSize,omit,scrollViewport:wide.matches?recentViewport:null,
+   records:entries,scope,recentSize,omit,scrollViewport:wide.matches?recentViewport:null,batchMs:48,
    drawRows:recent=>drawLiveRows(recent,recentSize),onPreview:()=>onSequencePreview(rows)
   });
   element('scanActivityTitle').textContent=label('최근 입력 '+recentSize+'건','Recent '+recentSize);

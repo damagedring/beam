@@ -4,6 +4,7 @@ export function watchScanDock(form,space,signal){
  const viewport=window.visualViewport,compact=window.matchMedia('(max-width: 760px)');
  const card=space.querySelector('.scan-folder'),ledger=space.querySelector('.inspection-ledger-deck');
  const header=document.querySelector('body > header');
+ const actions=space.querySelector('#returnPrimaryActions,#cartonPrimaryActions,#physicalPrimaryActions');
  const scanInput='input:not([readonly]):not(:disabled)';
  const activeField=()=>form.contains(document.activeElement)&&document.activeElement.matches(scanInput);
  let frame=0,timer=0,lastWidth=0,restHeight=0,armed=false,reading,revealFromLedger=false,gestureAt=-Infinity;
@@ -11,6 +12,7 @@ export function watchScanDock(form,space,signal){
  function updateDock(){
   const height=form.offsetHeight;
   if(height)space.style.setProperty('--scan-dock-height',height+'px');
+  if(actions)space.style.setProperty('--scan-action-height',compact.matches&&height?actions.offsetHeight+'px':'0px');
   const focused=form.contains(document.activeElement),wasOpen=space.hasAttribute('data-scan-keyboard');
   const unzoomed=viewport&&Math.abs(viewport.scale-1)<.02;
   if(lastWidth!==window.innerWidth){
@@ -123,6 +125,7 @@ export function watchScanDock(form,space,signal){
  }
  const observer=new ResizeObserver(queueDock);
  observer.observe(form);
+ if(actions)observer.observe(actions);
  viewport?.addEventListener('resize',viewportChanged,{signal});
  viewport?.addEventListener('scroll',viewportChanged,{signal});
  compact.addEventListener('change',()=>{ledgerReached=false;scrollIntent=null;cancel();},{signal});
@@ -142,6 +145,7 @@ export function watchScanDock(form,space,signal){
   space.removeAttribute('data-scan-keyboard');
   space.style.removeProperty('--scan-viewport-inset');
   space.style.removeProperty('--scan-dock-height');
+  space.style.removeProperty('--scan-action-height');
  },{once:true});
  queueDock();
 }

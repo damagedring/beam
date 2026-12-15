@@ -82,11 +82,12 @@ test('desktop carton capsule previews box-only totals, independently of the orde
  await loadCartons(page,'Outbound');await chooseOutboundCarton(page,'OUT-1','BOX-1');
  const capsule=page.locator('#cartonScopeCapsule'),pane=page.locator('#outboundScopePopover');
  const orderContext=page.locator('#beamContextToggle'),bridge=page.locator('.beam-context-join');
- await expect(bridge.locator('use')).toHaveAttribute('href','#beam-nav-context-bridge');
- const [back,context,join]=await Promise.all([page.locator('#cartonBack').boundingBox(),orderContext.boundingBox(),bridge.boundingBox()]);
- expect(join.x+join.width/2).toBeCloseTo((back.x+back.width+context.x)/2,0);
- expect(join.y).toBeCloseTo(context.y,0);
- expect(join.height).toBeCloseTo(context.height,0);
+ await expect(bridge).toBeHidden();
+ const backControl=page.locator('#cartonBack');
+ await expect(backControl).toBeVisible();await expect(orderContext).toBeVisible();
+ const [back,context]=await Promise.all([backControl.boundingBox(),orderContext.boundingBox()]);
+ expect(back.x+back.width).toBeLessThanOrEqual(context.x);
+ expect(Math.abs(back.y+back.height/2-context.y-context.height/2)).toBeLessThanOrEqual(1);
  await expect(capsule.locator('#outboundScopeInfo')).toHaveText('');
  await capsule.hover();await expect(pane).toBeVisible();
  await expect(page.locator('#outboundScopeTitle')).toHaveText('BOX-1');

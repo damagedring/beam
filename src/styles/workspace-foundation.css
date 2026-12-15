@@ -118,7 +118,7 @@
   body button:is(.primary,#beamStart,#beamConnect,#confirmInspection,#confirmDifferenceAccept,#print,#openWorkbook):not(:disabled){
    --control-frost:var(--frost-primary);font-weight:720;
   }
-  body button:is([aria-pressed=true],[aria-checked=true],[aria-current=true],.active,.selected):not(.beam-receipt,.metric,#workSidebarToggle,#beamHomeBack,#beamHomeCommand,.inspection-sheet-tab,.intake-calendar-day):not(:disabled){
+  body button:is([aria-pressed=true],[aria-checked=true],[aria-current=true],.active,.selected):not(.beam-receipt,.launcher-return-card,.metric,#workSidebarToggle,#beamHomeBack,#beamHomeCommand,.inspection-sheet-tab,.intake-calendar-day):not(:disabled){
    --control-frost:var(--frost-selected);
    box-shadow:inset 0 1px 4px var(--frost-depth),inset 0 0 0 1px var(--frost-control-edge)!important;
   }

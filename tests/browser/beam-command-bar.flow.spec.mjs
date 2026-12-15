@@ -1,5 +1,6 @@
 import {expect} from '@playwright/test';
 import {enterScan,returnsInspection,test,loadCartons,goBeamHome} from './beam-fixture.mjs';
+import {openHelp} from './examples-fixture.mjs';
 import {combinedWorkbook} from './reference-fixture.mjs';
 
 const workbook=combinedWorkbook({pickingName:'Outbound Carton',picking:[
@@ -53,6 +54,10 @@ for(const [width,theme,on,off] of [[1440,'light','rgb(255, 255, 255)','rgb(21, 2
   );
   await expect(options.first()).toBeDisabled();
   await expect(options.nth(1)).toBeFocused();
+  const type=await options.nth(1).locator('strong').evaluate(el=>({
+   family:getComputedStyle(el).fontFamily,tracking:getComputedStyle(el).letterSpacing
+  }));
+  expect(type.family).toMatch(/Geist/);expect(type.tracking).toBe('normal');
   await page.screenshot({path:info.outputPath('command-menu.png')});
   await page.keyboard.press('Escape');await expect(choose).toBeFocused();
   await expect(dialog).toBeVisible();await page.keyboard.press('Escape');
@@ -68,7 +73,10 @@ test('UX-07a carton and Inventory routes refuse ambiguity and preserve accepted 
  await enterScan(field,'DUP');
  await expect(page.locator('#beamCommandFeedback')).toContainText('여러 대상');
  await enterScan(field,'0001234567890');
- await expect(page.locator('#beamCommandCartons [data-center=true]')).toContainText('North shop');
+ const outboundCard=page.locator('#beamCommandCartons [data-center=true]');
+ await expect(outboundCard).toContainText('North shop');
+ await expect(outboundCard.locator('.beam-file-caption strong')).toHaveCSS('font-weight','820');
+ await expect(outboundCard.locator('.beam-file-caption>span')).toHaveCSS('font-size','11px');
  await expect(page.locator('#beamCommand')).toBeVisible();
  await enterScan(field,'000-BOX');
  await expect(page.locator('#beamCommand')).toBeHidden();
@@ -89,6 +97,11 @@ test('UX-07a carton and Inventory routes refuse ambiguity and preserve accepted 
  const box=page.locator('#beamCommandBox');
  await expect(box).toBeFocused();
  await box.press('Enter');
+ const locationPaper=page.locator('#beamCommandCartons .outbound-reel-card[data-center=true]');
+ await expect(locationPaper).toBeFocused();
+ await expect(locationPaper.locator('.beam-paper-party>b').first()).toHaveCSS('font-family',/system-ui/);
+ await expect(page.locator('#beamCommand')).toBeVisible();
+ await locationPaper.press('Enter');
  await expect(page.locator('#cartonCurrent')).toHaveText('Location 전체');
  field=await open(page,'outbound');
  await enterScan(field,'000-BOX');
@@ -114,7 +127,10 @@ for(const width of [320,1440])test('launcher can scope a carton label to a Locat
  await page.setViewportSize({width,height:700});
  await loadCartons(page,'Inventory',workbook,'Inventory Cartons');
  const location=await open(page,'inventory'),box=page.locator('#beamCommandBox');
+ const paper=page.locator('#beamCommandCartons .outbound-reel-card[data-center=true]');
+ await expect(box).toBeHidden();
  await enterScan(location,'A-01');
+ await expect(paper).toBeHidden();
  await expect(box).toBeFocused();
  await enterScan(box,'0008');
  await expect(page.locator('#beamCommandFeedback')).toContainText('이 로케이션에서');
@@ -124,11 +140,16 @@ for(const width of [320,1440])test('launcher can scope a carton label to a Locat
  await expect(box).toBeInViewport();
  await page.screenshot({path:info.outputPath('inventory-command.png')});
  await enterScan(box,'0009');
+ await expect(paper).toBeFocused();
+ await expect(page.locator('#beamCommand')).toBeVisible();
+ await paper.press('Enter');
  await expect(page.locator('#cartonInspectionTitle')).toHaveText('A-01');
  await expect(page.locator('#cartonCurrent')).toHaveText('0009');
  const anotherLocation=await open(page,'inventory');
  await enterScan(anotherLocation,'A-03');
  await enterScan(box,'0008');
+ await expect(paper).toBeFocused();
+ await paper.press('Enter');
  await expect(page.locator('#cartonInspectionTitle')).toHaveText('A-03');
  await expect(page.locator('#cartonCurrent')).toHaveText('0008');
 });
@@ -141,6 +162,7 @@ test('Returns launcher searches store and external identifiers without submittin
  const choices=page.locator('#beamCommandMatches [data-center=true]');
  await expect(choices).toHaveCount(1);
  await expect(choices.first()).toContainText('Fictional store');
+ await expect(choices.first()).toBeFocused();
  await field.press('ArrowDown');
  await expect(choices.first()).toBeFocused();
  await choices.first().press('Enter');
@@ -163,12 +185,23 @@ for(const width of [390,1440])test('the live dock becomes the contextual launche
  const dialog=page.locator('#beamCommand'),field=dialog.locator('#beamCommandValue');
  await expect(dialog).toHaveAttribute('data-dock','');
  await expect(dialog.locator('#beamCommandSelection')).toContainText('Returns');
+ await expect(dialog.locator('[data-command-mode=returns]')).toHaveAttribute('aria-current','true');
  await expect(field).toBeFocused();
  expect(await dialog.locator('.beam-command-bar').evaluate(el=>el.getBoundingClientRect().bottom)).toBeGreaterThan(755);
  await enterScan(field,'Fictional');
  const card=dialog.locator('#beamCommandMatches [data-center=true]');
  await expect(card).toContainText('Fictional store');
  await expect(card.locator('.beam-file-paper')).toBeVisible();
+ await expect(card).toBeFocused();
+ await expect(card).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await expect(card).toHaveCSS('box-shadow','none');
+ await expect(card).toHaveCSS('border-top-left-radius','0px');
+ const caption=card.locator('.beam-file-caption');
+ await expect(caption.locator('strong')).toHaveCSS('text-decoration-line','underline');
+ await expect(caption.locator('strong')).toHaveCSS('font-weight','820');
+ await expect(caption.locator('span')).toHaveText('주문 1건');
+ await expect(caption.locator('span')).toHaveCSS('font-size','11px');
+ await expect(card.locator('.beam-paper-party>b').last()).toHaveCSS('font-weight','820');
  const [resultBox,inputBox]=await Promise.all([card.boundingBox(),field.boundingBox()]);
  expect(resultBox.y+resultBox.height).toBeLessThan(inputBox.y);
  await expect(page.locator('#beamHomeBack')).toBeHidden();
@@ -196,6 +229,7 @@ test('the dock reuses the outbound paper selection and tears it downward',async(
  const launcherReceipt=dialog.locator('.outbound-ticket-dialog');
  const centerFolder=page.locator('#beamCommandCartons .outbound-reel-card[data-center=true]');
  await expect(launcherReceipt).toBeVisible();
+ await expect(launcherReceipt.locator('.outbound-carton').first()).toBeFocused();
  await expect(workspaceReceipts).toHaveCount(2);
  await launcherReceipt.getByRole('button',{name:/닫기|Close/}).press('Escape');
  await expect(dialog).toBeVisible();
@@ -218,4 +252,113 @@ test('the dock reuses the outbound paper selection and tears it downward',async(
  await expect(page.locator('#cartonInspectionTitle')).toContainText('South shop');
  await expect(launcherReceipt).toHaveCount(0);
  await expect(workspaceReceipts).toHaveCount(1);
+});
+
+test.describe('R72 contextual dock',()=>{
+ test.use({isMobile:true,hasTouch:true,viewport:{width:390,height:800}});
+ test('completion is a real hit target and the scanner resumes once after a late viewport pan',async({beam:page},info)=>{
+  await returnsInspection(page,{singleOrder:true});
+  const scan=page.locator('#barcode'),anchor=page.locator('#scanform [data-launch-anchor]');
+  const finish=page.locator('#confirmInspection'),seq=page.locator('#returnScanSequence [aria-current=true]');
+  await enterScan(scan,'0012345678901');
+  const targetOK=()=>finish.evaluate(button=>{
+   const r=button.getBoundingClientRect();
+   return r.width>=44&&r.height>=44&&button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+  });
+  await expect.poll(targetOK).toBe(true);
+  await page.screenshot({path:info.outputPath('inspection-mobile.png')});
+  await scan.fill('still typing');
+  await anchor.tap();
+  const dialog=page.locator('#beamCommand'),field=dialog.locator('#beamCommandValue'),bar=dialog.locator('.beam-command-bar');
+  await expect(field).toBeFocused();await expect(bar).toHaveCSS('border-top-left-radius','999px');
+  const alert=await page.evaluate(()=>{
+   const note=document.createElement('div');
+   note.setAttribute('role','status');note.textContent='R72 · 테스트 알림';
+   note.style.cssText='position:fixed;inset:0 0 auto;z-index:1000;background:white';
+   document.body.append(note);
+   Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>425});
+   Object.defineProperty(visualViewport,'offsetTop',{configurable:true,get:()=>18});
+   visualViewport.dispatchEvent(new Event('resize'));visualViewport.dispatchEvent(new Event('scroll'));
+   return note.textContent;
+  });
+  expect(alert).toBe('R72 · 테스트 알림');
+  await expect.poll(()=>bar.evaluate(el=>Math.round(el.getBoundingClientRect().bottom))).toBeLessThanOrEqual(443);
+  await enterScan(field,'Fictional');
+  await expect(dialog.locator('#beamCommandMatches [data-center=true]')).toBeVisible();
+  await expect(seq).toHaveText('1');
+  await field.press('Escape');
+  await expect(scan).toBeFocused();await expect(scan).toHaveValue('still typing');
+  await expect.poll(targetOK).toBe(true);
+  await enterScan(scan,'0012345678901');
+  await expect(seq).toHaveText('2');
+  await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(2);
+ });
+});
+
+test('R72 desktop opening grows from the dock and leaves quiet header back controls',async({beam:page},info)=>{
+ await page.setViewportSize({width:1440,height:900});await page.emulateMedia({reducedMotion:'no-preference'});
+ await returnsInspection(page,{singleOrder:true});
+ const anchor=page.locator('#scanform [data-launch-anchor]'),dialog=page.locator('#beamCommand');
+ await expect(page.locator('#beamHomeBack')).toBeHidden();
+ await expect(page.locator('#beamBack')).toBeVisible();
+ expect(await page.locator('#beamWorkNav').evaluate(el=>getComputedStyle(el,'::after').display)).toBe('none');
+ await anchor.hover();
+ await expect.poll(()=>anchor.evaluate(el=>el.offsetWidth)).toBe(116);
+ await anchor.evaluate(node=>node.click());
+ const frames=await dialog.locator('.beam-command-bar').evaluate(el=>el.getAnimations().flatMap(animation=>animation.effect.getKeyframes()).map(frame=>frame.clipPath));
+ expect(frames[0]).toMatch(/^inset\(0px? /);
+ await enterScan(dialog.locator('#beamCommandValue'),'Fictional');
+ await expect(dialog.locator('#beamCommandMatches [data-center=true]')).toBeVisible();
+ await page.screenshot({path:info.outputPath('launcher-desktop.png'),animations:'disabled'});
+});
+
+test('the Returns dock keeps Returns selected even after visiting Outbound and switching the launcher mode',async({beam:page})=>{
+ await loadCartons(page,'Outbound',workbook);
+ const outbound=await open(page,'outbound');
+ await enterScan(outbound,'000-BOX');
+ await expect(page.locator('#cartonCurrent')).toHaveText('000-BOX');
+ await goBeamHome(page);
+ await returnsInspection(page,{singleOrder:true});
+ const trigger=page.locator('#scanform [data-launch-anchor]');
+ const dialog=page.locator('#beamCommand'),field=dialog.locator('#beamCommandValue');
+ await trigger.click();
+ await expect(dialog.locator('#beamCommandSelection')).toContainText('Returns');
+ await dialog.locator('#beamCommandChoose').click();
+ await dialog.locator('[data-command-mode=outbound]').click();
+ await expect(dialog.locator('#beamCommandSelection')).toContainText('Outbound');
+ await field.press('Escape');
+ await trigger.click();
+ await expect(dialog.locator('#beamCommandSelection')).toContainText('Returns');
+ await expect(dialog.locator('[data-command-mode=returns]')).toHaveAttribute('aria-current','true');
+ await expect(field).toBeFocused();
+});
+
+
+for(const width of [390,1180])test('return folders have a separate, stable pager at '+width,async({beam:page},info)=>{
+ await page.setViewportSize({width,height:750});
+ const help=await openHelp(page);
+ await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
+ await expect(help.getByRole('status')).toHaveText('Cry Later 예제를 불러왔습니다.');
+ await help.getByRole('button',{name:'닫기',exact:true}).click();
+ await enterScan(page.locator('#beamQuery'),'RT0003000500KR');
+ await page.locator('#scanform [data-launch-anchor]').click();
+ await enterScan(page.locator('#beamCommandValue'),'Cry Later');
+ const pager=page.getByRole('group',{name:'매장 폴더 넘기기'});
+ const count=pager.getByRole('status');
+ const next=pager.getByRole('button',{name:'다음 매장 폴더'});
+ const action=page.locator('#beamCommand .launcher-reel-open');
+ const card=page.locator('#beamCommandMatches [data-center=true]');
+ await expect(count).toHaveText(/^1 \/ [1-9]\d*$/);
+ await expect(pager).toBeInViewport();
+ const [paper,nav,pick]=await Promise.all([card.boundingBox(),pager.boundingBox(),action.boundingBox()]);
+ expect(nav.y).toBeGreaterThanOrEqual(paper.y+paper.height);
+ expect(pick.y).toBeGreaterThanOrEqual(nav.y+nav.height);
+ expect((await next.boundingBox()).width).toBeGreaterThanOrEqual(44);
+ await page.screenshot({path:info.outputPath('receipt-folder-pager.png'),animations:'disabled'});
+ await next.focus();await next.press('Enter');
+ await expect(count).toHaveText(/^2 \/ /);await expect(next).toBeFocused();
+ await pager.getByRole('button',{name:'이전 매장 폴더'}).click();
+ await expect(count).toHaveText(/^1 \/ /);
+ await action.click();
+ await expect(page.getByRole('group',{name:'영수증 넘기기'}).getByRole('status')).toHaveText(/^1 \/ /);
 });

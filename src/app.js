@@ -882,7 +882,7 @@ const quickAmbiguous=()=>beamL('같은 번호가 여러 대상에 있어요. 해
 attachCommandBar({$,document,window,l:beamL,showHome:beamShowHome,
  canLeave:()=>!dataImportBusy&&!returnReinspection.isBusy()&&!returnIntake.hasActiveProduct()&&navigation.canQuickLeave()&&cartonWorkspace.canQuickLeave(),
  blocked:()=>beamL('진행 중인 입력이나 저장을 마친 뒤 이동해 주세요.','Finish the current input or save before switching work.'),
- active:()=>({kind:!$('cartonInspection').hidden&&!$('cartonWorkspace').hidden?$('cartonWorkspace').dataset.mode:'returns',
+ active:dock=>({kind:dock?.id==='cartonScanForm'?$('cartonWorkspace').dataset.mode:'returns',
   returnMode:beam.mode,includeReceived:$('beamIncludeReceivedInput').checked}),
  cartons:(...args)=>cartonWorkspace.launcherResults(...args),
  paintReturns:paintSearchIntakeStamps,

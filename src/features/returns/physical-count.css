@@ -81,7 +81,7 @@
 
 
 /* Same wide readout/ledger tracks as the order and carton consoles. */
-@media screen and (min-width:1201px){
+@media screen and (min-width:1061px){
  html[data-theme] #physicalCountSheet{
   display:grid;grid-template-columns:minmax(0,1.56fr) minmax(384px,1fr);
   align-items:start;column-gap:16px;--physical-ledger-lane:66px;
@@ -95,7 +95,7 @@
  }
  #physicalCountSheet>#physicalImport{grid-column:1}
  #physicalCountSheet>#physicalPrimaryActions{grid-column:2}
- @media(min-height:760px){
+ @media(min-width:1201px) and (min-height:760px){
   #physicalPrimaryActions{max-inline-size:calc((100vw - 570px) / 2 - clamp(24px,4.8vw,75px) - 12px)}
  }
  #physicalRecentViewport :is(table,tbody){display:block;inline-size:100%}

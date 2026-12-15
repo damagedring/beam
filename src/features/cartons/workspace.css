@@ -235,7 +235,7 @@
  html[data-theme] #cartonWorkspace #cartonInspection #cartonHistory .activity-sheet tr[data-sequence-row]>td{
   border-block:0;
  }
- @media(min-width:1201px){
+ @media(min-width:1061px){
   html[data-theme] #cartonWorkspace #cartonInspection:not([hidden]){
    grid-template-columns:minmax(0,1.56fr) minmax(384px,1fr);
    grid-template-rows:auto;

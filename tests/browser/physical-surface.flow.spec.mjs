@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { goBeamHome, enterScan, loadReturnsFixture, test } from './beam-fixture.mjs';
+import { clickReceiptAction, goBeamHome, enterScan, loadReturnsFixture, test } from './beam-fixture.mjs';
 
 test('blind Returns uses the shared sheet composition without an ASN target', async ({beam:page}, info) => {
   await loadReturnsFixture(page);
@@ -212,9 +212,21 @@ test('blind uses the wide console lanes and the shared 18-to-5 recent scan windo
   await expect(recent).toHaveCount(5);
   const compactReadout=await readout.boundingBox();
   expect((await deck.boundingBox()).y).toBeGreaterThanOrEqual(compactReadout.y+compactReadout.height);
-  await expect(actions).not.toHaveCSS('position','fixed');
+  await expect(actions).toHaveCSS('position','fixed');
+  const [actionBounds,scanBounds]=await Promise.all([actions.boundingBox(),page.locator('.physical-dock-zone').boundingBox()]);
+  expect(actionBounds.y+actionBounds.height).toBeLessThan(scanBounds.y);
   await expect(page.locator('#physicalLastGrade')).toHaveText('GRADE-A');
   await expect(page.locator('#physicalTotal')).toHaveText('실물 20개');
   await expect(scan).toBeInViewport();
   await page.screenshot({path:info.outputPath('blind-mobile-common.png'),animations:'disabled'});
+  await clickReceiptAction(page,'#physicalFinish');
+  await expect(page.locator('#physicalActive')).toBeHidden();
+  await enterScan(page.locator('#physicalWaybill'),'00001234567890');
+  await expect(page.locator('#physicalActive')).toHaveAttribute('data-complete','true');
+  for(const width of [320,390]){
+   await page.setViewportSize({width,height:844});
+   await expect(page.locator('#physicalScanForm')).toBeHidden();
+   await expect(actions).not.toHaveCSS('position','fixed');
+   await expect(page.locator('#physicalTotal')).toHaveText('실물 20개');
+  }
 });

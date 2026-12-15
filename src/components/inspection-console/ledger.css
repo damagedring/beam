@@ -302,7 +302,7 @@
  html[data-theme] .inspection-sequence-layout .sheet-status>.excess-move-trigger{
   min-inline-size:var(--touch-target-size);min-block-size:var(--touch-target-size);margin:0;padding:0;
  }
- @media(min-width:1201px){
+ @media(min-width:1061px){
   html[data-theme] body #sheetWorkspace #beamTerminal{
    --return-readout-inset:clamp(12px,2.1vw,30px);
    display:grid;grid-template-columns:minmax(0,1.56fr) minmax(384px,1fr);align-items:start;gap:16px;

@@ -39,7 +39,12 @@ for(const kind of ['Outbound','Inventory'])test(kind+' shares Results controls w
   await expect(finish).toBeVisible();
   await expect(count).toBeVisible();
   const [a,b]=await Promise.all([count.boundingBox(),finish.boundingBox()]);
-  expect(a.y+a.height).toBeLessThanOrEqual(b.y+1);
+  if(width>=761)expect(a.y+a.height).toBeLessThanOrEqual(b.y+1);
+  else{
+   const dock=await scope.locator('#cartonScanForm').boundingBox();
+   expect(a.x+a.width).toBeLessThanOrEqual(b.x);
+   expect(Math.max(a.y+a.height,b.y+b.height)).toBeLessThan(dock.y);
+  }
   await expect(scope.locator('#cartonResultsReceipt #cartonFinish')).toHaveCount(0);
   await page.screenshot({path:info.outputPath(kind.toLowerCase()+'-'+width+'.png'),animations:'disabled'});
  }

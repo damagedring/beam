@@ -42,9 +42,9 @@
  #beamSearch .beam-stage .beam-receipt[data-center]:not([data-folder=true]){
   --return-paper-width:clamp(230px,24vw,316px)
  }
- :is(#beamSearch,#receiptBarcodeDialog) .beam-center-paper .beam-paper-ref{font-size:10px}
- :is(#beamSearch,#receiptBarcodeDialog) .beam-center-paper .beam-paper-party{align-items:baseline;font-size:14px;gap:9px}
- :is(#beamSearch,#receiptBarcodeDialog) .beam-center-paper .beam-paper-party>b:last-child{
+ :is(#beamSearch,#receiptBarcodeDialog,#beamCommandMatches) .beam-center-paper .beam-paper-ref{font-size:10px}
+ :is(#beamSearch,#receiptBarcodeDialog,#beamCommandMatches) .beam-center-paper .beam-paper-party{align-items:baseline;font-size:14px;gap:9px}
+ :is(#beamSearch,#receiptBarcodeDialog,#beamCommandMatches) .beam-center-paper .beam-paper-party>b:last-child{
   font:820 clamp(19px,2vw,26px)/1.03 var(--font-ui);letter-spacing:-.055em;font-variant-numeric:tabular-nums;flex:none;
  }
  #beamSearch .beam-receipt:is([data-center=true],:not([data-folder=true])) .beam-center-paper .beam-paper-body{min-height:198px}

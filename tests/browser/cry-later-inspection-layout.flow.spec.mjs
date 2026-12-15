@@ -57,7 +57,7 @@ test('Cry Later Centum keeps status glyphs bare, actions separate and the select
  await expect(page.locator('#returnInspectionCount')).toHaveText('2 / 36 EA');
 });
 
-test('Hannam Results and confirmation actions stay grouped below Recent Input on desktop and mobile',async({beam:page},info)=>{
+test('Hannam keeps Results and the task actions reachable at desktop and mobile reading sizes',async({beam:page},info)=>{
  await page.setViewportSize({width:1440,height:900});
  await page.getByRole('button',{name:'Settings'}).click();
  await page.locator('#helpLauncher').click();
@@ -81,18 +81,32 @@ test('Hannam Results and confirmation actions stay grouped below Recent Input on
   for(const theme of ['light','dark']){
    if((await page.locator('html').getAttribute('data-theme'))!==theme)await page.locator('#theme').click();
    await scanner.blur();
+   await page.evaluate(()=>window.scrollTo(0,0));
    const [qty,done,icon,sheet,entries]=await Promise.all([count,finish,share,progress,recent].map(el=>el.boundingBox()));
    const center=box=>box.y+box.height/2;
    expect(center(done)).toBeCloseTo(center(icon),0);
-   expect(center(qty)).toBeLessThan(center(icon));
+   if(width>=1201)expect(center(qty)).toBeLessThan(center(icon));
+   else{
+    const scan=await page.locator('#scanform').boundingBox();
+    expect(qty.x+qty.width).toBeLessThanOrEqual(icon.x);
+    expect(Math.max(qty.y+qty.height,done.y+done.height,icon.y+icon.height)).toBeLessThan(scan.y);
+    expect(await finish.evaluate(button=>{
+     const r=button.getBoundingClientRect();return button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    })).toBe(true);
+   }
    expect(icon.x+icon.width).toBeLessThanOrEqual(done.x);
    expect(sheet.y+sheet.height).toBeLessThanOrEqual(entries.y+1);
-   expect(Math.min(...[qty,done,icon].map(b=>b.y))).toBeGreaterThanOrEqual(entries.y+entries.height);
+   const controlsTop=Math.min(...[qty,done,icon].map(b=>b.y));
+   if(width>=1201)expect(controlsTop).toBeGreaterThanOrEqual(entries.y+entries.height);
+   else{
+    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+    await expect.poll(()=>recent.evaluate(node=>node.getBoundingClientRect().bottom)).toBeLessThanOrEqual(controlsTop);
+   }
    expect(icon.x+icon.width).toBeLessThanOrEqual(width);
    expect(done.height).toBeGreaterThanOrEqual(44);
    expect(icon.width).toBeCloseTo(44,0);expect(icon.height).toBeCloseTo(44,0);
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
-   await page.locator('#scanActivitySection').screenshot({path:info.outputPath('hannam-actions-'+width+'-'+theme+'.png')});
+   await page.screenshot({path:info.outputPath('hannam-actions-'+width+'-'+theme+'.png')});
   }
  }
  const fold=page.locator('#activityMinimize');
@@ -163,6 +177,7 @@ test('desktop return ledger starts at the Last Scanned card, not at its own tool
   const firstLedger=await pin.isVisible()?pin:recent;
   return Math.abs((await card.boundingBox()).y-(await firstLedger.boundingBox()).y);
  };
+ const pinnedOrRecentTop=(pinned,ledger)=>pinned?.y??ledger.y;
  const dockBefore=await dock.boundingBox();
  await expect.poll(gap).toBeLessThanOrEqual(1);
  for(const [code,quantity] of [['CLB01301',1],['CLB00201',2],['CLB00603',4],['CLB01504',2]])
@@ -174,11 +189,15 @@ test('desktop return ledger starts at the Last Scanned card, not at its own tool
  await expect(pin.getByRole('button',{name:'스캔 7 · 초과',exact:true})).toBeVisible();
  await expect(pin.getByRole('button',{name:'상품 바코드: CLB00603',exact:true})).toBeVisible();
  await expect(page.locator('#returnScanSequence button.inspection-scan-ordinal')).toHaveText(['1','2','3','4','5','6','8','9']);
- for(const width of [1440,1280]){
+ for(const width of [1440,1280,1180,1061]){
   await page.setViewportSize({width,height:900});
   await expect.poll(gap).toBeLessThanOrEqual(1);
   const [first,number,ledger]=await Promise.all([rows.first(),page.locator('#returnScanSequence button').first(),recent].map(e=>e.boundingBox()));
   expect(Math.abs(first.y-ledger.y)).toBeLessThanOrEqual(1);
+  const [readout,progress]=await Promise.all([card.boundingBox(),page.locator('#returnActiveAsn').boundingBox()]);
+  expect(ledger.x).toBeGreaterThanOrEqual(readout.x+readout.width);
+  expect(progress.x).toBeGreaterThan(readout.x+readout.width);
+  expect(progress.y+progress.height).toBeLessThanOrEqual(pinnedOrRecentTop(await pin.boundingBox(),ledger)+1);
   const [pinned,ordinal]=await Promise.all([pin.locator('tbody tr').first().boundingBox(),pin.getByRole('button',{name:'스캔 7 · 초과',exact:true}).boundingBox()]);
   expect(Math.abs(pinned.y+pinned.height/2-ordinal.y-ordinal.height/2)).toBeLessThanOrEqual(1);
   expect(pinned.y+pinned.height).toBeLessThanOrEqual(ledger.y+1);
