@@ -39,7 +39,7 @@ export function createExceptionIndex({chronological=false}={}) {
  };
 }
 
-export function createInspectionExceptionShelf(before,l) {
+export function createInspectionExceptionShelf(before,l,{onPage}={}) {
  const doc=before.ownerDocument;
  const el=(tag,className='')=>{const node=doc.createElement(tag);if(className)node.className=className;return node;};
  const root=el('section','inspection-pinned-exceptions'),ledger=el('div','inspection-recent-ledger inspection-pinned-ledger');
@@ -51,10 +51,12 @@ export function createInspectionExceptionShelf(before,l) {
  before.before(root);bindScanSequence(rail,ledger);
  const narrow=doc.defaultView.matchMedia('(max-width:760px)');
  let items=[],presentation,scope,index=0,signature='';
+ const pageSize=()=>narrow.matches?2:3;
+ const visibleIds=()=>new Set(items.slice(index*pageSize(),(index+1)*pageSize()).map(item=>item.event.id));
  function paint(){
   root.hidden=!items.length;
   if(!items.length){if(signature){ledger.replaceChildren();signature='';}return;}
-  const title=l('고정된 스캔','Pinned scans'),size=narrow.matches?2:3;
+  const title=l('고정된 스캔','Pinned scans'),size=pageSize();
   index=Math.min(index,Math.ceil(items.length/size)-1);
   const start=index*size,end=Math.min(start+size,items.length),shown=items.slice(start,end);
   const {project,draw,onPreview,latest,total}=presentation;
@@ -76,10 +78,10 @@ export function createInspectionExceptionShelf(before,l) {
   // Retain the shared row layout instead of introducing another legend or row design.
   ledger.querySelector('table')?.setAttribute('aria-label',title);
  }
- previous.onclick=()=>{if(index>0&&!ledger.querySelector('.case-edit-input')){index--;paint();if(previous.disabled)next.focus({preventScroll:true});}};
- next.onclick=()=>{if(!next.disabled&&!ledger.querySelector('.case-edit-input')){index++;paint();if(next.disabled)previous.focus({preventScroll:true});}};
- narrow.addEventListener('change',()=>{index=0;paint();});
- return {root,update(key,entries,view){
+ previous.onclick=()=>{if(index>0&&!ledger.querySelector('.case-edit-input')){index--;paint();onPage?.();if(previous.disabled)next.focus({preventScroll:true});}};
+ next.onclick=()=>{if(!next.disabled&&!ledger.querySelector('.case-edit-input')){index++;paint();onPage?.();if(next.disabled)previous.focus({preventScroll:true});}};
+ narrow.addEventListener('change',()=>{index=0;paint();onPage?.();});
+ return {root,visibleIds,update(key,entries,view){
   if(key!==scope){scope=key;index=0;}
   items=entries;presentation=view;paint();
   return entries.length?new Set(entries.map(entry=>entry.event.id)):null;

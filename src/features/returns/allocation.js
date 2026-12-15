@@ -198,6 +198,7 @@ function drawWorkUnverified(){
  const info=(getLanguage()==='en'?'Unverified barcode':'미확인 바코드')+' '+value+' EA · '+(getLanguage()==='en'?'No assignable order found; entries counted once.':'배정 가능한 오더를 찾지 못한 입력 · 같은 입력은 한 번만 집계');
  $('outsideDetails').toggleAttribute('data-store-unregistered',entries.some(entry=>entry.outsideStore));
  $('outsideDetails').setAttribute('aria-label',info);
+ return value;
 }
 
 function stageOutsideScans(newEntry=null){

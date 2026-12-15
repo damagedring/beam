@@ -60,13 +60,18 @@ function drawInspectionTotals(rows){
  $('normalTypes').textContent=tr('정상 확인')+' '+totals.matchedTypes.toLocaleString()+' SKU';
  $('normalTypes').title=totals.matchedTypes+' / '+totals.types+' SKU';
  $('normalUnit').textContent='EA';
+ let unknown;
  if(correctionEvents()){
-  const unknown=rows.filter(row=>row.unregistered).reduce((sum,row)=>sum+row.actual,0);
+  unknown=rows.filter(row=>row.unregistered).reduce((sum,row)=>sum+row.actual,0);
   $('unregistered').textContent=unknown.toLocaleString();
   $('outsideDetails').removeAttribute('data-store-unregistered');
   const info=(getLanguage()==='en'?'Unverified barcode ':'미확인 바코드 ')+unknown+' EA';
   $('outsideDetails').setAttribute('aria-label',info);
- }else drawWorkUnverified();
+ }else unknown=drawWorkUnverified();
+ const outside=$('returnUnverifiedCount');
+ outside.hidden=!(unknown>0);
+ const text=outside.hidden?'':(getLanguage()==='en'?'Unverified ':'미확인 ')+unknown.toLocaleString()+' EA';
+ if(outside.textContent!==text)outside.textContent=text;
  for(const id of ['normal','unregistered','expected','actual','missing','excess'])$(id).classList.toggle('quiet',$(id).textContent==='0');
 }
 function drawComparison(rows){

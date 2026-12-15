@@ -13,7 +13,9 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  const unassigned=element('unassignedActivity');
  const viewport=element('activityHistoryViewport'),recentViewport=element('scanActivityViewport'),ledger=element('scanActivitySection');
  const browser=recentViewport.ownerDocument.defaultView,wide=browser.matchMedia(desktopRecentQuery);
- const pins=createInspectionExceptionShelf(recentViewport,(ko,en)=>getLanguage()==='en'?en:ko);
+ const pins=createInspectionExceptionShelf(recentViewport,(ko,en)=>getLanguage()==='en'?en:ko,{
+  onPage:()=>{if(showPinnedTail&&lastRows)drawRecent(lastRows,lastComparison);},
+ });
  const indexExceptions=createExceptionIndex({chronological:true});
  const scanner=element('scanform'),readout=element('scanReadout'),card=element('lastScanned');
  const footer=element('returnLedgerFooter');
@@ -21,7 +23,7 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  const identity=[element('beamWorkName'),element('returnExceptionStack'),element('overviewTracking'),element('asnPosition'),element('orderWorkspaceHint'),status.querySelector('.receipt-title')];
  const paired=browser.matchMedia('(min-width:1201px)');
  const startOffset='--return-scan-start-offset';
- let lastRows,lastComparison,resizeFrame=0,wideRows=null,revealOnOpen=false;
+ let lastRows,lastComparison,showPinnedTail=false,resizeFrame=0,wideRows=null,revealOnOpen=false;
  function sizeRecentViewport(){
   const firstLedger=pins.root.hidden?recentViewport:pins.root;
   if(!wide.matches||firstLedger.hidden||!firstLedger.getClientRects().length)return;
@@ -142,11 +144,15 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
    if(!unknown.has(key)||kind==='held'&&!storeUnregistered(event))return [];
    return kind==='unknown'?[entry]:[{...entry,kind:'unknown'}];
   });
-  const omit=pins.update(scope,pinned,{
+  const pinnedIds=pins.update(scope,pinned,{
    project:source=>projectActivityRows(source,rows,events),
    draw:(surface,source,size)=>{surface.innerHTML=markup(source,true,size);},
    latest:total,total,onPreview:preview=>onSequencePreview(rows,preview),
   });
+  // If exceptions fill the entire rolling window, keep the newest scans in
+  // view. Still render any scan on the visible pinned page only once.
+  showPinnedTail=!!pinnedIds&&entries.length>=recentSize&&entries.every(entry=>pinnedIds.has(entry.id));
+  const omit=showPinnedTail?pins.visibleIds():pinnedIds;
   const verdicts=entries.map(entry=>{
    const {kind}=activityCellState(entry,true,language,tr);
    return kind==='hold'||kind==='waiting'?'held':kind==='progress'||kind==='complete'?'accepted':kind;
