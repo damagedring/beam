@@ -18,7 +18,7 @@ const recordMeta=p=>[p.retainedLabel,p.link?.mode,p.link?.workWaybill,...p.waybi
 function folderRecordRow(part,l){
  const {at,quantity}=returnHistorySummary({currentBatch:part.batch,scans:part.observations});
  return historyRowText({at,quantity,name:part.link?.workName,
-  workflow:part.blindCheck?l('ASN 없는 반품','ASN-less return'):l('반품 기록','Returns record'),party:part.stores.join(' · '),
+  workflow:part.blindCheck?.untracked?l('ASN 없는 반품','ASN-less return'):l('반품 기록','Returns record'),party:part.stores.join(' · '),
   quantityLabel:l('기록 수량','Recorded'),
   scope:[part.blindCheck?.operatorName,part.retainedLabel,part.link?.mode,part.link?.workWaybill,...part.waybills,...part.asns].filter(Boolean).join(' · '),
   reference:part.link?.workName?'':part.link?.label,
@@ -332,7 +332,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     const updateFormat=()=>{formatHelp.textContent=beam.checked?l('Beam에서 원래 검수 기록을 열 때','To open the original count in Beam'):
       l('매장별 대조와 SKU 합계를 볼 때','To review stores and SKU totals');};
     formats.onchange=updateFormat;updateFormat();
-    const scope=()=>selectedBatches.size>0&&[...selectedBatches].every(batch=>records.some(p=>p.batch===batch&&p.blindCheck));
+    const scope=()=>selectedBatches.size>0&&[...selectedBatches].every(batch=>records.some(p=>p.batch===batch&&p.blindCheck?.untracked));
     const dl=button(l('다운로드','Download'),event=>void run(async()=>{
       if(!scope())return;
       const folder=active, batches=new Set(selectedBatches), chosenFormat=beam.checked?'beam':'xlsx';
