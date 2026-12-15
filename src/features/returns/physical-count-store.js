@@ -32,6 +32,23 @@ export function validPhysicalCount(record, workspaceId = defaultInspectionWorksp
   if (record.version === 2 && record.kind !== 'physical-return-count') return false;
   if (record.publication !== undefined && (record.version !== 2 || !validPhysicalPublication(record.publication))) return false;
   if (record.legacyReference!==undefined&&!validLegacyReference(record.legacyReference))return false;
+
+  if(record.fieldInspection!==undefined&&(record.fieldInspection!==true||record.version!==2))return false;
+  if(record.untracked!==undefined&&(record.untracked!==true||!record.fieldInspection||!/^LOCAL[0-9A-F]{32}$/i.test(record.waybill)))return false;
+  if(record.operatorName!==undefined&&(!record.fieldInspection||!bounded(record.operatorName,80)||
+    !record.operatorName.isWellFormed()||record.operatorName!==record.operatorName.trim()||/[\u0000-\u001f\u007f]/u.test(record.operatorName)))return false;
+  if(record.referenceKey!==undefined&&(!record.fieldInspection||!record.legacyReference||typeof record.referenceKey!=='string'||!(/^[0-9a-f-]{36}$/i.test(record.referenceKey))))return false;
+  if(record.legacyCodes!==undefined){
+    if(!record.fieldInspection||!record.legacyReference||!Array.isArray(record.legacyCodes)||record.legacyCodes.length>3000)return false;
+    const skus=new Set(record.legacyReference.rows.map(row=>row.sku)),seen=new Set();
+    for(const pair of record.legacyCodes){
+      if(!Array.isArray(pair)||pair.length!==2) return false;
+      const [code,sku]=pair;
+      if(!bounded(code,160)||code!==code.trim()||!code.isWellFormed()||/[\u0000-\u001f\u007f]/u.test(code)||
+        !skus.has(sku)||skus.has(code)&&code!==sku||seen.has(code))return false;
+      seen.add(code);
+    }
+  }
   const sheets = record.gradeSheets ?? [];
   if (!Array.isArray(sheets) || sheets.length > 500) return false;
   const grades = new Set();
@@ -62,7 +79,7 @@ export function createPhysicalCountStore(workspaceId = defaultInspectionWorkspac
     'physical-return-v2:' + JSON.stringify([workspaceId]).slice(0,-1) + ',';
   const directoryOf = storage => createScopedHistoryDirectory({
     db: storage, namespace:'physical-returns', workspace:workspaceId, rawPrefix:prefix,
-    summarize:r=>({id:r.key,waybill:r.waybill,store:r.store,revision:r.revision,finishedAt:r.finishedAt,
+    summarize:r=>({id:r.key,waybill:r.waybill,store:r.store,revision:r.revision,finishedAt:r.finishedAt,...(r.fieldInspection?{fieldInspection:true}:{}),...(r.untracked?{untracked:true}:{}),
       updatedAt:r.events.at(-1)?.at ?? r.finishedAt ?? '1970-01-01T00:00:00.000Z'}),
     validate:r=>validPhysicalCount(r,workspaceId),
   });

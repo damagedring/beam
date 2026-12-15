@@ -13,7 +13,7 @@ export function drawPortableInspection({root,record,l}){
  const cartonLayout=outbound||inventory||returns;
  const scope=outbound?record.order+' · '+record.carton:inventory?
   record.location+' · '+(record.carton??l('Location 전체','Whole location')):blind?
-  record.store+' · '+record.waybill:returns?[record.store,record.receipt].filter(Boolean).join(' · '):record.receipt;
+  record.store+' · '+(record.untracked?l('반송장 미지정','No waybill assigned'):record.waybill):returns?[record.store,record.receipt].filter(Boolean).join(' · '):record.receipt;
  const workflow=outbound?l('출고검수','Outbound inspection'):inventory?l('로케이션 검수','Inventory inspection'):
   blind?l('블라인드 반품검수','Blind returns inspection'):returns?l('반품검수','Returns inspection'):l('반품 입고','Returns intake');
  const plan=blind?null:record.items.reduce((sum,item)=>sum+item[cartonLayout?3:4],0);
@@ -32,7 +32,9 @@ export function drawPortableInspection({root,record,l}){
  metadata.append(l('완료','Completed')+' · ',when(record.completedAt));
  summary.append(make('small',workflow),make('strong',scope),make('span',blind?l('실물 ','Counted ')+actual+' EA':actual+' / '+plan+' EA','beam-portable-total'),metadata);
  root.replaceChildren(summary,make('p',l('읽기 전용 · 현재 검수나 기준데이터는 바뀌지 않아요.','Read only. This does not change current work or reference data.')));
- if(blind)root.append(make('p',l('실물과 등급만 기록했어요. 기준 수량과의 대조는 없어요.','Only physical counts and grades were recorded. No planned comparison.')));
+ if(blind)root.append(make('p',record.comparison
+  ?l('기준은 당시 엑셀 확인수량이에요. 빈 수량은 0으로 보지 않아요.','Reference quantities come from the original checked workbook. Missing quantities are not zero.')
+  :l('실물과 등급만 기록했어요. 기준 수량과의 대조는 없어요.','Only physical counts and grades were recorded. No planned comparison.')));
  if(returns){
   const waybills=[[l('실물 반송장','Physical waybill'),record.physicalWaybill],[l('ASN 반송장','ASN waybill'),record.asnWaybill]].filter(([,value])=>value);
   for(const [label,value] of waybills)root.append(make('p',label+' · '+value));
@@ -66,7 +68,7 @@ export function drawPortableInspection({root,record,l}){
   }
  }
  const controls=make('div',undefined,'work-folder-nav');
- const compare=make('button',blind?l('실물 내역','Physical counts'):l('당시 대조','Original comparison'),'work-folder-tertiary');
+ const compare=make('button',blind&&!record.comparison?l('실물 내역','Physical counts'):l('당시 대조','Original comparison'),'work-folder-tertiary');
  const scanHistory=make('button',l('스캔 기록','Scan history'),'work-folder-tertiary');
  const results=make('section'),navigation=make('nav',undefined,'work-folder-nav');
  navigation.setAttribute('aria-label',l('기록 페이지','Record pages'));
@@ -84,11 +86,33 @@ export function drawPortableInspection({root,record,l}){
   if(item[5])continue;
   for(const code of new Set([sku,barcode].filter(Boolean)))returnItems.set(code,returnItems.has(code)?null:item);
  }
+ const historicalRows=record.comparison?.rows.map(row=>({...row,actual:0}));
+ if(historicalRows){
+  const bySku=new Map(historicalRows.map(row=>[row.sku,row]));
+  for(const {sku,quantity} of record.items){
+   if(!bySku.has(sku)){
+    const row={sku,checked:null,source:null,actual:0};
+    historicalRows.push(row);bySku.set(sku,row);
+   }
+   bySku.get(sku).actual+=quantity;
+  }
+ }
  let history=false,page=0;
 
  function comparison(item){
   if(blind){
    const line=make('li');
+   if(historicalRows){
+    const expected=item.checked===null?l('기준 미확인','Reference unavailable'):l('기준 ','Reference ')+item.checked+' EA';
+    const info=[expected,l('실물 ','Counted ')+item.actual+' EA'];
+    if(item.checked!==null){
+     const diff=item.actual-item.checked;
+     info.push(diff<0?l('부족 ','Short ')+(-diff)+' EA':diff>0?l('초과 ','Over ')+diff+' EA':l('일치','Match'));
+    }
+    line.append(make('strong',item.sku),make('small',info.join(' · ')));
+    if(item.source)line.append(make('small',item.source));
+    return line;
+   }
    const grade=item.condition==='SELLABLE'?l('가용','Sellable'):l('불용','Non-sellable');
    line.append(make('strong',item.sku),make('small',[grade+' '+item.grade,item.quantity+' EA'].join(' · ')));
    return line;
@@ -143,7 +167,7 @@ export function drawPortableInspection({root,record,l}){
   return line;
  }
  function paint(){
-  const source=history?(outbound?record.actions:record.events):record.items;
+  const source=history?(outbound?record.actions:record.events):(historicalRows??record.items);
   const pages=Math.max(1,Math.ceil(source.length/chunks));
   page=Math.min(pages-1,Math.max(0,page));
   const list=make(history?'ol':'ul',undefined,'beam-portable-list');

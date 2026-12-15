@@ -25,7 +25,8 @@ export function finishedCountParts(data, records, workspaceId=defaultInspectionW
       barcode:unique((index.skuBySku.get(e.sku)??[]).map(item=>item.barcode)),
       physicalGrade:e.grade&&grades.get(e.grade)?{code:e.grade,reason:unique(reasons.get(e.grade)??[]),condition:grades.get(e.grade),qty:e.qty}:null,
     }));
-    return {batch,observations,stores:[r.store],waybills:[r.waybill],asns:[],lastScanAt:r.finishedAt,
+    return {batch,observations,...(r.key&&r.revision?{blindCheck:{batch,store:r.store,waybill:r.waybill,recordKey:r.key,revision:r.revision,reference:r.legacyReference??null,
+      ...(r.untracked?{untracked:true}:{}),...(r.operatorName?{operatorName:r.operatorName}:{})}}:{}),stores:[r.store],waybills:r.untracked?[]:[r.waybill],asns:[],lastScanAt:r.finishedAt,
       scanUnits:observations.reduce((sum,e)=>sum+e.qty,0)};
   });
 }

@@ -7,7 +7,7 @@ const coordinate=/^([A-Z]{1,3})([1-9][0-9]{0,6})$/;
 function colNumber(col) {
   return /^[A-Z]{1,3}$/.test(col) ? [...col].reduce((val, c)=>val*26+c.charCodeAt(0)-64,0) : 0;
 }
-function readCell(cell, strings, formats, isQty) {
+export function readCell(cell, strings, formats, isQty) {
   if (!cell) return '';
   const {type,formula,s}=cell;
   if (formula || ![null,'n','s','inlineStr','str'].includes(type)) throw Error('Use a plain cell value.');

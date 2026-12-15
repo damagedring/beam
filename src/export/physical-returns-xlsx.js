@@ -39,7 +39,7 @@ const columnLetter = index => {
   return label;
 };
 
-function workbook(sheets) {
+export function workbook(sheets) {
   const parts={}, slots=[], links=[], overrides=[];
   sheets.forEach(({name,header,rows,numeric},index)=>{
     if (rows.length>1_048_575 || header.length>16_384) throw Error('Worksheet size limit exceeded');

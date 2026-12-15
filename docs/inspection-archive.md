@@ -13,7 +13,7 @@ A replacement creates and independently verifies both fresh recipients at a high
 ## Use the record
 
 - From an eligible completed history detail, choose **Export this inspection**. Outbound/Inventory and B2C Intake use their own histories; the two Returns inspection modes also offer the action in the selected completed count’s Share menu.
-- The file reader shows the comparison as originally recorded and the usable scan evidence, not today’s RAW. A blind count has no planned quantity. A pasted Inventory row retains its source row and import time without inventing a physical scan time. A missing required body, scope, plan, page or revision prevents export; legitimately absent evidence is labeled in the view.
+- The file reader shows the comparison as originally recorded and the usable scan evidence, not today’s RAW. An ordinary blind count has no planned quantity. A new launcher-based legacy comparison requires the updated reader and carries only the selected store’s normalized checked quantities and source-cell labels; it does not include the XLSX file, other stores, or operator names. A missing value stays unknown. At present, export from a work folder is limited to one selected inspection per .beam file. A pasted Inventory row retains its source row and import time without inventing a physical scan time. A missing required body, scope, plan, page or revision prevents export; legitimately absent evidence is labeled in the view.
 - Open the one encrypted file with its separately protected key and the original authorized credential. Closing the reader does not create or recover work. Opening from a live console pauses input only in that modal and returns to the same scope.
 
 ## Ownership
