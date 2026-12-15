@@ -143,7 +143,7 @@ export const scopeBackdrop = el => el.evaluate(node => getComputedStyle(node,'::
 
 // The mark opens Quick Nav; Home is now an explicit destination.
 export async function goBeamHome(page, method='click'){
- const mark=page.locator('#beamHomeBack'),choose=page.locator('#beamCommandChoose'),home=page.locator('#beamCommandHome');
+ const mark=page.locator(':is(#beamHomeBack,[data-launch-anchor]):visible'),choose=page.locator('#beamCommandChoose'),home=page.locator('#beamCommandHome');
  if(method==='keyboard')await mark.press('Space');
  else if(method==='tap')await mark.tap();
  else await mark.click();

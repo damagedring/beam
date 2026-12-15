@@ -2,7 +2,7 @@ import { bindFolderSwipes, bindReceiptPaging, phoneFolderReel } from '../../comp
 import { returnTrackingDisplayValues } from '../../domain/search-keys.js';
 import { isPostedReturnReceipt } from '../../domain/return-receipt-status.js';
 import { referenceKey as beamCode } from '../../domain/reference-search.js';
-import { matchingOriginalWaybills, matchingReturnCodes, matchingReturnDescriptions, returnOrderClues } from '../../domain/return-order-search.js';
+import { matchingReturnCodes, matchingReturnDescriptions, returnOrderClues } from '../../domain/return-order-search.js';
 
 export function attachReturnsSearch({
  $, document, window, performance, beam, beamL, getState, getLanguage, isImportBusy,
@@ -53,23 +53,23 @@ function beamIndex(){
  const hasPosted=Object.fromEntries(['b2b','b2c'].map(mode=>[mode,timeline[mode].some(id=>postedReturns.has(id))]));
  return beam.index={ix,names,externalByKey,dateById,timeline,positions,dated,postedReturns,hasPosted};
 }
-function beamQueryMatches(){
- const bi=beamIndex(),{ix}=bi,mode=beam.mode,q=beam.query.trim(),k=customerLookupKey(q),kind=ix.modeSets[mode];
+function beamQueryMatches(owner=beam){
+ const bi=beamIndex(),{ix}=bi,mode=owner.mode,q=owner.query.trim(),k=customerLookupKey(q),kind=ix.modeSets[mode];
  const reverse=mode==='b2c'?PhoneOrderUI.originalReturnSearch():null;
- if(beam.lookup?.bi===bi&&beam.lookup.mode===mode&&beam.lookup.q===q&&beam.lookup.reverse===reverse)return beam.lookup;
- let phone=beam.phoneQuery;
+ if(owner.lookup?.bi===bi&&owner.lookup.mode===mode&&owner.lookup.q===q&&owner.lookup.reverse===reverse)return owner.lookup;
+ let phone=owner.phoneQuery;
  if(phone?.reverse!==reverse||phone?.q!==q||phone?.bi!==bi){
-  beam.phoneQuery=phone=null;
+  owner.phoneQuery=phone=null;
   const pending=reverse?.phoneSearchToken(q);
   if(pending){
-   phone=beam.phoneQuery={reverse,q,bi,ids:null,pending};
+   phone=owner.phoneQuery={reverse,q,bi,ids:null,pending};
    const request=phone;
    const finish=token=>{
-    if(beam.phoneQuery!==request||beam.mode!=='b2c'||beam.query.trim()!==q||
+    if(owner.phoneQuery!==request||owner.mode!=='b2c'||owner.query.trim()!==q||
        beamIndex()!==bi||PhoneOrderUI.originalReturnSearch()!==reverse)return;
     request.ids=token?reverse.phoneCandidates(token,kind,rawRows):new Set();
-    beam.lookup=null;
-    if(beam.phase==='search')beamRender(false);
+    owner.lookup=null;
+    if(owner===beam&&beam.phase==='search')beamRender(false);
    };
    request.pending=pending.then(finish,()=>finish(null));
   }
@@ -91,7 +91,7 @@ function beamQueryMatches(){
   else if(looksLikeTracking(q))base=[];
   else base=matchReturnParties(bi,mode,q,k,initialQuery,matchingReturnDescriptions(clues,q));
  }
- return beam.lookup={bi,mode,q,base,uniqueTrackingId,originalCandidates,reverse,phone};
+ return owner.lookup={bi,mode,q,base,uniqueTrackingId,originalCandidates,reverse,phone};
 }
 function matchReturnParties(bi,mode,q,key=customerLookupKey(q),initials=beamInitialKey(q,true),descriptions){
  if(initials)return bi.timeline[mode].filter(id=>(bi.names[mode].get(id)||[]).some(([, , label])=>label.startsWith(initials)));
@@ -106,27 +106,22 @@ function matchReturnParties(bi,mode,q,key=customerLookupKey(q),initials=beamInit
  }
  return ranked.sort((a,b)=>b[1]-a[1]).map(([id])=>id);
 }
-function quickReturnMatches(q){
- const bi=beamIndex(),{ix}=bi,key=beamCode(q);
- const tracking=trackingMatches(q,()=>true,true);
- const direct=new Set([...tracking,...(bi.externalByKey.get(key)||[]),...(ix.orderExact.get(q)||[])]);
- const reverse=PhoneOrderUI.originalReturnSearch();
- const original=reverse?.candidates(q,ix.modeSets.b2c,rawRows);
- const clues=returnOrderClues(ix.core);
- for(const id of matchingOriginalWaybills(clues,q))direct.add(id);
- for(const id of original??[])direct.add(id);
- const matches=direct.size?[...direct]:looksLikeTracking(q)?[]:
-  ['b2b','b2c'].flatMap(mode=>matchReturnParties(bi,mode,q));
- const ids=[...new Set(matches)].filter(id=>ix.modeSets.b2c.has(id)||ix.modeSets.b2b.has(id));
- return {
-  directId:ids.length===1&&tracking.includes(ids[0])&&!original?.size?ids[0]:null,
-  matches:ids.map(id=>{
-   const mode=ix.modeSets.b2c.has(id)?'b2c':'b2b';
-   const external=receiptDisplay(id),party=beamPartyLabel(id,mode);
-   const title=party==='—'?beamL(mode.toUpperCase()+' 반품',mode.toUpperCase()+' return'):party;
-   return {id,mode,title,detail:external&&external!==id?external+' · '+id:id};
-  }),
- };
+async function quickReturnMatches(q,{mode=beam.mode,clue='',includeReceived=false}={}){
+ const owner={query:q,mode};
+ let result=beamQueryMatches(owner);
+ if(result.phone?.pending){
+  await result.phone.pending;
+  if(beamIndex()!==result.bi||PhoneOrderUI.originalReturnSearch()!==result.reverse)return {stale:true,matches:[]};
+  result=beamQueryMatches(owner);
+ }
+ const {bi,base}=result,narrowed=clue.trim()&&base.length>1?beamFilterClue(base,beamCode(clue)):base;
+ const visible=includeReceived?narrowed:narrowed.filter(id=>!bi.postedReturns.has(id));
+ const matches=visible.map(id=>{
+  const title=beamPartyLabel(id,mode),external=receiptDisplay(id);
+  return {id,mode,title,detail:external&&external!==id?external+' · '+id:id,
+   group:mode==='b2b'?asnStoreKey(id)||id:id,paper:()=>beamTicketFace(id,mode,false,{search:true})};
+ });
+ return {matches,directId:!clue&&matches.some(x=>x.id===result.uniqueTrackingId)?result.uniqueTrackingId:null};
 }
 function beamFilterClue(ids,q){
  const scope=new Set(ids), tracking=new Set(trackingMatches(q,id=>scope.has(id)));
@@ -312,8 +307,8 @@ function beamSizeLongFolder(){
  const needed=paper.getBoundingClientRect().bottom-stage.getBoundingClientRect().top+22;
  stage.style.setProperty('--beam-peek-height',Math.ceil(Math.max(base,needed))+'px');
 }
-function paintSearchIntakeStamps(stage){
- if(beam.mode==='b2c')returnIntake.paintStamps(stage,paintIntakeBarcode);
+function paintSearchIntakeStamps(stage,mode=beam.mode){
+ if(mode==='b2c')returnIntake.paintStamps(stage,paintIntakeBarcode);
 }
 function beamPeekFolder(el,step,{wrap=false,reveal=true}={}){
  const group=beam.phase!=='asn'&&beam.groups?.byId.get(el?.dataset.id);
@@ -723,5 +718,5 @@ $('beamSearch').addEventListener('keydown',e=>{
   beamAdvance();
  }
 });
- return {beamRender, beamResetSelection, beamAdvance, quickReturnMatches, beamTicketFace, beamFolderItems, beamOpenFolderReceipt, beamOpenWorkStoreReceipts};
+ return {beamRender, beamResetSelection, beamAdvance, quickReturnMatches, paintSearchIntakeStamps, beamTicketFace, beamFolderItems, beamOpenFolderReceipt, beamOpenWorkStoreReceipts};
 }

@@ -78,3 +78,31 @@
  #physicalActive #physicalRows{padding-inline:var(--inspection-heading-inset)}
  #physicalActive .physical-row{padding-inline:0}
 }
+
+
+/* Same wide readout/ledger tracks as the order and carton consoles. */
+@media screen and (min-width:1201px){
+ html[data-theme] #physicalCountSheet{
+  display:grid;grid-template-columns:minmax(0,1.56fr) minmax(384px,1fr);
+  align-items:start;column-gap:16px;--physical-ledger-lane:66px;
+ }
+ #physicalCountSheet>.physical-scope-context{grid-area:1/1}
+ #physicalCountSheet>.physical-last-context{
+  grid-area:2/1;margin-block:0;
+ }
+ html[data-theme] #physicalCountSheet>.physical-workbench[data-results-in-scope]{
+  grid-area:2/2;margin-block:calc(-1 * var(--physical-ledger-lane)) 0;
+ }
+ #physicalCountSheet>#physicalImport{grid-column:1}
+ #physicalCountSheet>#physicalPrimaryActions{grid-column:2}
+ @media(min-height:760px){
+  #physicalPrimaryActions{max-inline-size:calc((100vw - 570px) / 2 - clamp(24px,4.8vw,75px) - 12px)}
+ }
+ #physicalRecentViewport :is(table,tbody){display:block;inline-size:100%}
+ #physicalRecentViewport colgroup{display:none}
+ #physicalRecentViewport .sheet-status{font:650 var(--inspection-decision-size)/1.2 var(--font-ui)}
+ #physicalRecentViewport .sheet-name .product-name-inline{font-size:var(--inspection-decision-size)}
+ #physicalRecentViewport .activity-code-pair>span{display:inline-block}
+ html[data-theme] #physicalRecentViewport .compact-activity tr[data-sequence-row]>td{padding-block:2px}
+ #physicalRecentViewport .activity-code-pair{line-height:1.15}
+}

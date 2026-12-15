@@ -71,7 +71,8 @@
   </div>
   <p id="cartonFeedback" role="status"></p>
   </div>
-  <form id="cartonScanForm" class="carton-action-row inspection-scan-dock">
+  <form id="cartonScanForm" class="carton-action-row inspection-scan-dock" data-launch-dock>
+<button type="button" class="beam-dock-launch" data-launch-anchor aria-controls="beamCommand" aria-haspopup="dialog" aria-label="Beam 작업 바로 열기" data-ko-label="Beam 작업 바로 열기" data-en-label="Open Beam quick navigation"><svg viewBox="15 30 130 100" aria-hidden="true"><use href="#beam-symbol-shape"/></svg><svg class="dock-nav-bridge" viewBox="0 0 34 44" aria-hidden="true"><use href="#beam-nav-bridge"/></svg><span><b></b></span></button>
    <div id="cartonScanModes" class="carton-scan-modes" role="group" aria-label="스캔 단위" data-ko-label="스캔 단위" data-en-label="Scan unit" hidden>
     <button type="button" id="cartonScanEach" aria-pressed="true">1EA</button>
     <button type="button" id="cartonScanCase" aria-pressed="false">FULL</button>

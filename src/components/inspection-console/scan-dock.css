@@ -117,3 +117,52 @@
   --satin-state:var(--inspection-dock-surface);--control-frost:var(--inspection-dock-surface);--frost-ink:var(--inspection-dock-ink);
  }
 }
+
+/* The same anchor becomes the launcher. Product scans retain their original form. */
+@media screen {
+ html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#returnIntakeForm,#physicalScanForm)[data-launch-dock]{
+  --dock-nav-space:52px;padding-inline-start:var(--dock-nav-space);
+  transition:padding-inline-start .2s cubic-bezier(.24,.75,.28,1);
+ }
+ html[data-theme] body [data-launch-dock] .beam-dock-launch{
+  position:absolute;inset:5px auto auto 4px;z-index:1;width:44px;height:44px;min-height:44px;
+  padding:0;border:0;display:flex;align-items:center;gap:12px;overflow:hidden;border-radius:999px;
+  background:var(--beam-type);color:var(--beam-canvas);cursor:pointer;white-space:nowrap;
+  transition:width .2s cubic-bezier(.24,.75,.28,1);
+ }
+ [data-launch-dock] .beam-dock-launch svg{width:23px;height:20px;flex:none;margin-inline-start:10px;fill:currentColor}
+ [data-launch-dock] .beam-dock-launch span{font:650 13px var(--font-ui);pointer-events:none;opacity:0}
+ @media(hover:hover) and (min-width:761px){
+  html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#returnIntakeForm,#physicalScanForm)[data-launch-dock]:has(.beam-dock-launch:is(:hover,:focus-visible)){--dock-nav-space:124px}
+  html[data-theme] body [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible){width:116px}
+  [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible) span{opacity:1}
+ }
+ @media(prefers-reduced-motion:reduce){
+  html[data-theme] body [data-launch-dock],html[data-theme] body [data-launch-dock] .beam-dock-launch{transition:none}
+ }
+}
+@media screen {
+ #cartonWorkspace[data-mode=outbound] .beam-dock-launch b::before{content:'Outbound'}
+ #cartonWorkspace[data-mode=inventory] .beam-dock-launch b::before{content:'Inventory'}
+ #cartonWorkspace .beam-dock-launch b{font-size:0}
+ #cartonWorkspace .beam-dock-launch b::before{font-size:13px}
+}
+@media screen {
+ [data-launch-dock] .beam-dock-launch .dock-nav-bridge{display:none}
+ @media(hover:hover) and (min-width:761px){
+  html[data-theme] body [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible){
+   isolation:isolate;background:transparent;overflow:visible;
+  }
+  [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible)::before,
+  [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible)::after{
+   content:"";position:absolute;z-index:-1;inset-block:0;background:var(--beam-type);border-radius:var(--beam-radius-pill);
+  }
+  [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible)::before{inset-inline:0 auto;width:44px}
+  [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible)::after{inset-inline:46px 0}
+  [data-launch-dock] .beam-dock-launch:is(:hover,:focus-visible) .dock-nav-bridge{
+   position:absolute;display:block;inset:0 auto auto 32px;margin:0;width:34px;height:44px;z-index:-1;
+   fill:var(--beam-type);pointer-events:none;
+  }
+  [data-launch-dock] .beam-dock-launch span{margin-inline-start:7px}
+ }
+}

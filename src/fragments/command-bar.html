@@ -25,9 +25,15 @@
    </button>
    </div>
    <div id="beamCommandChoices" class="beam-command-choices" role="group" aria-labelledby="beamCommandTitle" hidden></div>
+   <div id="beamCommandReturnFilters" hidden>
+    <button type="button" data-launch-channel="b2b" aria-pressed="true">B2B</button>
+    <button type="button" data-launch-channel="b2c" aria-pressed="false">B2C</button>
+    <input id="beamCommandClue" maxlength="256" autocomplete="off" placeholder="SKU / 반송장번호" aria-label="SKU / 반송장번호" data-ko-label="SKU / 반송장번호" data-en-label="SKU / return tracking">
+    <label><input type="checkbox" id="beamCommandReceived"><span data-ko="입고 완료 포함" data-en="Include received">입고 완료 포함</span></label>
+   </div>
    <div class="beam-command-output">
     <p id="beamCommandFeedback" role="status" aria-live="polite"></p>
-    <div id="beamCommandMatches" role="group" aria-label="반품 후보" data-ko-label="반품 후보" data-en-label="Matching returns" hidden></div>
+    <div id="beamCommandResults"><div id="beamCommandCartons" hidden></div><div id="beamCommandMatches" role="group" aria-label="반품 후보" data-ko-label="반품 후보" data-en-label="Matching returns" hidden></div></div>
    </div>
   </form>
  </div>

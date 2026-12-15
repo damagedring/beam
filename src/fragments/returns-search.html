@@ -91,7 +91,8 @@
    </section>
    <div class="order-info-veil" aria-hidden="true"></div>
   </div>
-  <form id="returnIntakeForm" class="inspection-scan-dock">
+  <form id="returnIntakeForm" class="inspection-scan-dock" data-launch-dock>
+<button type="button" class="beam-dock-launch" data-launch-anchor aria-controls="beamCommand" aria-haspopup="dialog" aria-label="Beam 작업 바로 열기" data-ko-label="Beam 작업 바로 열기" data-en-label="Open Beam quick navigation"><svg viewBox="15 30 130 100" aria-hidden="true"><use href="#beam-symbol-shape"/></svg><svg class="dock-nav-bridge" viewBox="0 0 34 44" aria-hidden="true"><use href="#beam-nav-bridge"/></svg><span><b>Returns</b></span></button>
    <label id="returnIntakeTarget" for="returnIntakeScan">반송장번호 스캔</label>
    <div class="inspection-inline-scan" id="returnIntakeFields">
     <input id="returnIntakeScan" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go" maxlength="4096" aria-describedby="returnIntakeProgress returnIntakeNotice">

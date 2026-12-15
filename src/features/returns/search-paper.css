@@ -147,15 +147,15 @@
   .beam-ticket-code-scroll{display:block;min-width:0;max-width:100%}
   .beam-ticket-code-plate{display:flex;align-items:center;justify-content:center;background:white;color:black}
   .beam-ticket-code-plate svg{display:block;flex:none}
-  #beamSearch .beam-ticket-code-plate{background:transparent}
+  :is(#beamSearch,#beamCommandMatches) .beam-ticket-code-plate{background:transparent}
   /* Decorative ink only: no encoded barcode is rendered before intake confirmation. */
-  #beamSearch [data-scannable="false"] .beam-ticket-code-plate{
+  :is(#beamSearch,#beamCommandMatches) [data-scannable="false"] .beam-ticket-code-plate{
     position:relative;isolation:isolate;overflow:hidden;height:56px;
     --ticket-frost:color-mix(in srgb,var(--ticket-ink) 12%,white);
     --ticket-frost-light:color-mix(in srgb,var(--ticket-frost) 45%,white);
     background:linear-gradient(130deg,var(--ticket-frost),var(--ticket-frost-light) 50%,var(--ticket-frost))
   }
-  #beamSearch [data-scannable="false"] .beam-ticket-code-plate::after{
+  :is(#beamSearch,#beamCommandMatches) [data-scannable="false"] .beam-ticket-code-plate::after{
     content:'';position:absolute;inset:0;pointer-events:none;z-index:2;opacity:.17;
     background:repeating-linear-gradient(22deg,white 0px 1px,transparent 1px,transparent 3px)
   }
@@ -169,8 +169,8 @@
       var(--ticket-frost-ink) 24px 26px,transparent 26px 30px)
   }
   @media (forced-colors:active){
-    #beamSearch [data-scannable="false"] .beam-ticket-code-plate{background:Canvas;border:1px solid GrayText}
-    #beamSearch [data-scannable="false"] .beam-ticket-code-plate::after{content:none}
+    :is(#beamSearch,#beamCommandMatches) [data-scannable="false"] .beam-ticket-code-plate{background:Canvas;border:1px solid GrayText}
+    :is(#beamSearch,#beamCommandMatches) [data-scannable="false"] .beam-ticket-code-plate::after{content:none}
     .beam-ticket-code-placeholder{visibility:hidden}
   }
   .beam-ticket .beam-center-meta{display:flex;gap:6px;justify-content:space-between;align-items:baseline;min-height:0;padding:0}
@@ -200,8 +200,8 @@
   #beamSearch .beam-ticket .beam-ticket-stub{border-color:var(--ticket-rule)!important}
   #beamSearch .beam-ticket .beam-line{font-size:12px;min-height:0}
   #beamSearch .beam-ticket .beam-headline{font-size:10px;padding:4px 0 3px;color:var(--ticket-muted)}
-  #beamSearch .beam-ticket-code-plate{height:39px}
-  #beamSearch .beam-ticket-code-plate svg{width:auto;max-width:100%;height:39px}
+  :is(#beamSearch,#beamCommandMatches) .beam-ticket-code-plate{height:39px}
+  :is(#beamSearch,#beamCommandMatches) .beam-ticket-code-plate svg{width:auto;max-width:100%;height:39px}
   #receiptBarcodeDialog{width:min(415px,calc(100vw - 20px));padding:14px;max-height:calc(100dvh - 20px);border-radius:23px}
   #receiptBarcodeDialog .barcode-dialog-head{font:720 13px/1 var(--font-ui);margin-inline:3px}
   #receiptBarcodeDialog .beam-ticket{padding:15px;gap:8px}

@@ -13,10 +13,11 @@ const workbook=combinedWorkbook({pickingName:'Outbound Carton',picking:[
  ['A-01','0009','0003333333333','S3','Shell cap','2'],
  ['A-02','0008','0002222222222','S2','Shell vest','4'],
  ['A-03','0008','0002222222222','S2','Shell vest','4'],
+ ['R-0007','0090','0003333333333','S3','Shell cap','2'],
 ]});
 
 async function open(page,kind){
- await page.locator('#beamHomeBack').click();
+ await page.locator(':is(#beamHomeBack,[data-launch-anchor]):visible').click();
  const dialog=page.locator('#beamCommand');
  await expect(dialog).toBeVisible();
  await dialog.locator('#beamCommandChoose').click();
@@ -67,7 +68,8 @@ test('UX-07a carton and Inventory routes refuse ambiguity and preserve accepted 
  await enterScan(field,'DUP');
  await expect(page.locator('#beamCommandFeedback')).toContainText('여러 대상');
  await enterScan(field,'0001234567890');
- await expect(page.locator('#beamCommandFeedback')).toContainText('일치하는 대상');
+ await expect(page.locator('#beamCommandCartons [data-center=true]')).toContainText('North shop');
+ await expect(page.locator('#beamCommand')).toBeVisible();
  await enterScan(field,'000-BOX');
  await expect(page.locator('#beamCommand')).toBeHidden();
  await expect(page.locator('#cartonCurrent')).toHaveText('000-BOX');
@@ -79,6 +81,8 @@ test('UX-07a carton and Inventory routes refuse ambiguity and preserve accepted 
  await enterScan(field,'0008');
  await expect(page.locator('#beamCommandFeedback')).toContainText('여러 대상');
  await enterScan(field,'0007');
+ await expect(page.locator('#beamCommand')).toBeHidden();
+ await expect(page.locator('#cartonInspectionTitle')).toHaveText('A-01');
  await expect(page.locator('#cartonCurrent')).toHaveText('0007');
  field=await open(page,'inventory');
  await enterScan(field,'A-01');
@@ -99,7 +103,7 @@ test('UX-07a Returns waybill resumes the same work and is never treated as a pro
  await expect(ord).toHaveText('1');
  const field=await open(page,'returns');
  await enterScan(field,'0012345678901');
- await expect(page.locator('#beamCommandFeedback')).toContainText('일치하는 대상');
+ await expect(page.locator('#beamCommandMatches [data-center=true]')).toContainText('Fictional store');
  await expect(ord).toHaveText('1');
  await enterScan(field,'1111-2222-3333');
  await expect(page.locator('#beamCommand')).toBeHidden();
@@ -134,7 +138,7 @@ test('Returns launcher searches store and external identifiers without submittin
  await enterScan(page.locator('#barcode'),'0012345678901');
  let field=await open(page,'returns');
  await enterScan(field,'Fictional');
- const choices=page.locator('#beamCommandMatches button');
+ const choices=page.locator('#beamCommandMatches [data-center=true]');
  await expect(choices).toHaveCount(1);
  await expect(choices.first()).toContainText('Fictional store');
  await field.press('ArrowDown');
@@ -147,4 +151,71 @@ test('Returns launcher searches store and external identifiers without submittin
  await choices.first().click();
  await expect(page.locator('#beamCommand')).toBeHidden();
  await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
+});
+
+for(const width of [390,1440])test('the live dock becomes the contextual launcher and resumes the original input at '+width,async({beam:page},info)=>{
+ await page.setViewportSize({width,height:800});await page.emulateMedia({reducedMotion:'reduce'});
+ await returnsInspection(page,{singleOrder:true});
+ const scan=page.locator('#barcode'),anchor=page.locator('#scanform [data-launch-anchor]');
+ await enterScan(scan,'0012345678901');
+ await scan.fill('still typing');
+ await anchor.click();
+ const dialog=page.locator('#beamCommand'),field=dialog.locator('#beamCommandValue');
+ await expect(dialog).toHaveAttribute('data-dock','');
+ await expect(dialog.locator('#beamCommandSelection')).toContainText('Returns');
+ await expect(field).toBeFocused();
+ expect(await dialog.locator('.beam-command-bar').evaluate(el=>el.getBoundingClientRect().bottom)).toBeGreaterThan(755);
+ await enterScan(field,'Fictional');
+ const card=dialog.locator('#beamCommandMatches [data-center=true]');
+ await expect(card).toContainText('Fictional store');
+ await expect(card.locator('.beam-file-paper')).toBeVisible();
+ const [resultBox,inputBox]=await Promise.all([card.boundingBox(),field.boundingBox()]);
+ expect(resultBox.y+resultBox.height).toBeLessThan(inputBox.y);
+ await expect(page.locator('#beamHomeBack')).toBeHidden();
+ await page.screenshot({path:info.outputPath('launcher-returns.png')});
+ await field.press('Escape');
+ await expect(scan).toBeFocused();await expect(scan).toHaveValue('still typing');
+ await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
+});
+
+test('the dock reuses the outbound paper selection and tears it downward',async({beam:page},info)=>{
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.setViewportSize({width:1440,height:800});
+ await loadCartons(page,'Outbound',workbook);
+ let field=await open(page,'outbound');
+ await enterScan(field,'000-BOX');
+ await expect(page.locator('#cartonCurrent')).toHaveText('000-BOX');
+ await enterScan(page.locator('#cartonScan'),'0001234567890');
+ const workspaceReceipts=page.locator('.outbound-ticket-dialog');
+ await expect(workspaceReceipts).toHaveCount(1);
+ await page.locator('#cartonScanForm [data-launch-anchor]').click();
+ const dialog=page.locator('#beamCommand');
+ field=dialog.locator('#beamCommandValue');
+ await expect(dialog.locator('#beamCommandSelection')).toContainText('Outbound');
+ await enterScan(field,'O2');
+ const launcherReceipt=dialog.locator('.outbound-ticket-dialog');
+ const centerFolder=page.locator('#beamCommandCartons .outbound-reel-card[data-center=true]');
+ await expect(launcherReceipt).toBeVisible();
+ await expect(workspaceReceipts).toHaveCount(2);
+ await launcherReceipt.getByRole('button',{name:/닫기|Close/}).press('Escape');
+ await expect(dialog).toBeVisible();
+ await expect(launcherReceipt).toHaveCount(0);
+ await expect(workspaceReceipts).toHaveCount(1);
+ await expect(centerFolder).toBeFocused();
+ await centerFolder.press('Enter');
+ await expect(launcherReceipt).toBeVisible();
+ const slip=dialog.locator('.launcher-inline-paper .outbound-carton');
+ await expect(slip).toHaveAttribute('title','DUP');
+ await page.screenshot({path:info.outputPath('launcher-outbound.png')});
+ await slip.evaluate(button=>{
+  const animate=button.animate;button.animate=function(frames,options){
+   document.body.dataset.launchTear=frames[1].transform;
+   return animate.call(button,frames,options);
+  };
+ });
+ await slip.click();
+ await expect(page.locator('body')).toHaveAttribute('data-launch-tear','translateY(44px)');
+ await expect(page.locator('#cartonInspectionTitle')).toContainText('South shop');
+ await expect(launcherReceipt).toHaveCount(0);
+ await expect(workspaceReceipts).toHaveCount(1);
 });

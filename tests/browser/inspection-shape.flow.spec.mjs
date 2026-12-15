@@ -4,13 +4,12 @@ import { chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, ope
 test.use({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
 
 async function joinedNav(page,{context=false}={}){
- const nav=page.locator('#beamWorkNav'),logo=nav.locator('#beamHomeBack'),bridge=logo.locator('.beam-nav-join');
- const [a,b]=await Promise.all([logo.boundingBox(),bridge.boundingBox()]);
- expect(b.y).toBeCloseTo(a.y,0);
- expect(b.x-a.x).toBeCloseTo(32,0);
- expect(a.x+a.width).toBeGreaterThan(b.x);
- const right=await nav.locator(':is(#beamBack,#cartonBack,#beamWorkStatus):visible').boundingBox();
- expect(b.x+b.width).toBeGreaterThan(right.x);
+ const nav=page.locator('#beamWorkNav'),anchor=page.locator('[data-launch-anchor]:visible');
+ await expect(nav.locator('#beamHomeBack')).toBeHidden();
+ await expect(anchor).toBeInViewport();
+ expect((await anchor.boundingBox()).width).toBeGreaterThanOrEqual(44);
+ await expect(anchor.locator('svg:first-child use')).toHaveAttribute('href','#beam-symbol-shape');
+ await expect(nav.locator(':is(#beamBack,#cartonBack,#beamWorkStatus):visible')).toBeVisible();
  await expect(nav.locator('#beamContextToggle'))[context?'toBeVisible':'toBeHidden']();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 }

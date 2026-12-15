@@ -4,9 +4,9 @@ const arrows = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 export function animateCartonTear(paper){
  if(!paper?.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
  return paper.animate([
-  {transform:'translateY(2px) rotate(.4deg)',opacity:1},
-  {transform:'translateY(12px) rotate(2deg)',opacity:.15},
- ],{duration:150,easing:'cubic-bezier(.34,.05,.6,1)',fill:'forwards'});
+  {transform:'translateY(0)',opacity:1},
+  {transform:'translateY(44px)',opacity:.15},
+ ],{duration:210,easing:'cubic-bezier(.34,.05,.6,1)',fill:'forwards'});
 }
 
 export function createOutboundCartons({l,onChoose,onDispatch,isComplete,location=false}) {

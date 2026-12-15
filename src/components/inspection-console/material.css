@@ -186,14 +186,14 @@
 
 /* A separate action dock on wide workstations; compact screens keep it in reading order. */
 @media screen and (min-width:1201px) and (min-height:760px){
- html[data-theme] .inspection-console :is(#returnLedgerFooter,#cartonPrimaryActions){
+ html[data-theme] .inspection-console :is(#returnLedgerFooter,#cartonPrimaryActions,#physicalPrimaryActions){
   position:fixed;z-index:4;inset:auto clamp(24px,4.8vw,75px) calc(22px + env(safe-area-inset-bottom)) auto;
   box-sizing:border-box;inline-size:clamp(262px,25vw,368px);
  }
  #returnLedgerFooter:has(#returnPrimaryActions[hidden]){display:none}
- html[data-theme] #cartonInspection #cartonHistory{
-  --carton-ledger-available: min(55dvh, calc(100dvh - 360px));
-  max-block-size:var(--carton-ledger-available);
+ html[data-theme] :is(#cartonInspection #cartonHistory,#physicalActive #physicalRecentViewport){
+  --inspection-ledger-available: min(55dvh, calc(100dvh - 360px));
+  max-block-size:var(--inspection-ledger-available);
  }
 }
 

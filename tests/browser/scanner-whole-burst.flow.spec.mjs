@@ -35,9 +35,13 @@ for(const workflow of ['Returns','Inventory','Outbound']){
    if(workflow==='Inventory')await chooseInventoryScope(page,'LOC-1');
    else await chooseOutboundCarton(page,'OUT-1','BOX-1');
   }
+  // Carton selection paints before its persisted completion has been read.
+  // Begin the packet only after scanning is enabled and then blur it on purpose.
+  await expect(page.locator(returns?'#barcode':'#cartonScan')).toBeEnabled();
   const entries=page.locator(returns?'#scanActivitySection [data-sequence-row]':'#cartonHistoryPanel [data-sequence-row]');
   await expect(entries).toHaveCount(0);
   await page.evaluate(()=>document.activeElement.blur());
+  expect(await page.evaluate(()=>document.activeElement===document.body)).toBe(true);
   const strokes=await observe(page),session=await page.context().newCDPSession(page);
   try{
    await dispatchScannerKeys(session,code.slice(0,6));
@@ -66,7 +70,11 @@ for(const workflow of ['Returns','Inventory','Outbound']){
    if(workflow==='Inventory')await chooseInventoryScope(page,'LOC-1');
    else await chooseOutboundCarton(page,'OUT-1','BOX-1');
   }
+  // Carton selection paints before its persisted completion has been read.
+  // Begin the packet only after scanning is enabled and then blur it on purpose.
+  await expect(page.locator(returns?'#barcode':'#cartonScan')).toBeEnabled();
   await page.evaluate(()=>document.activeElement.blur());
+  expect(await page.evaluate(()=>document.activeElement===document.body)).toBe(true);
   const strokes=await observe(page,160),session=await page.context().newCDPSession(page);
   try{await dispatchScannerKeys(session,[...code,'Enter']);}finally{await session.detach();}
   const observed=await strokes();

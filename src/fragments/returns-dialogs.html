@@ -128,6 +128,8 @@
 </dialog>
 <main id="physicalActive" class="inspection-console" aria-labelledby="physicalStoreName" hidden inert>
   <div class="physical-scroll">
+  <section id="physicalCountSheet" class="inspection-sheet physical-console-sheet inspection-results-workspace" aria-labelledby="physicalStoreName">
+  <div class="physical-scope-context">
   <div class="physical-waybill-header inspection-party-head">
    <div class="beam-inspect-identity">
     <div class="beam-inspect-party inspection-party-pair"><h1 id="physicalStoreName"></h1>
@@ -138,8 +140,7 @@
     </div>
    </div>
   </div>
-  <section id="physicalCountSheet" class="inspection-sheet physical-console-sheet inspection-results-workspace" aria-labelledby="physicalStoreName">
-  <div class="inspection-glass-head physical-console-head" data-scan-preview>
+  <div class="inspection-glass-head physical-console-head">
    <div class="inspection-action-row inspection-sheet-summary">
    <nav class="physical-sheet-rail" aria-label="제품 등급 시트">
     <div id="physicalSheets" class="inspection-sheet-tabs" role="group" aria-label="제품 등급 시트" data-ko-label="제품 등급 시트" data-en-label="Product grade sheets"></div>
@@ -152,7 +153,9 @@
     <label><span data-ko="내부 등급 코드" data-en="Internal grade code">내부 등급 코드</span><input id="physicalGrade" list="physicalGradeCodes" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" required><datalist id="physicalGradeCodes"></datalist></label>
     <button type="submit" data-ko="시트 추가" data-en="Add sheet">시트 추가</button>
    </form>
-   <div class="physical-last-context inspection-location-readout">
+  </div>
+  </div>
+   <div class="physical-last-context inspection-location-readout" data-scan-preview>
    <section id="physicalLast" class="last-scanned scan-folder" data-scan-empty aria-live="polite" aria-atomic="true">
    <p class="last-scanned-empty" data-ko="아직 스캔한 상품이 없어요." data-en="No items scanned yet.">아직 스캔한 상품이 없어요.</p>
     <div class="last-scanned-heading"><span class="last-scanned-label" lang="en">Last Scanned</span><span id="physicalLastBrand" class="scan-brand-badge" hidden></span></div>
@@ -162,7 +165,6 @@
    </section>
     <aside id="physicalPutaway" class="inspection-location-guide" hidden><section id="physicalLastPicking" class="last-scanned-picking inspection-location-list" data-ko-label="피킹 위치 안내" data-en-label="Picking location guidance" aria-label="피킹 위치 안내"></section></aside>
    </div>
-  </div>
   <div class="inspection-workbench physical-workbench inspection-ledger-deck" data-results-in-scope tabindex="0" role="region" aria-label="입력 기록과 기록한 제품" data-ko-label="입력 기록과 기록한 제품" data-en-label="Recent scans and counted products">
    <section class="inspection-glass-ledger inspection-recent-panel"><button id="physicalActivityExpand" type="button" class="inspection-inline-icon inspection-history-expand" aria-expanded="false" aria-controls="activityDialog" aria-haspopup="dialog" aria-label="입력 기록 펼치기" data-ko-label="입력 기록 펼치기" data-en-label="Open scan history" title="입력 기록 펼치기" data-ko-title="입력 기록 펼치기" data-en-title="Open scan history"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-expand"/></svg></button><div class="inspection-ledger-scope" id="physicalRecentScope"><div class="inspection-scope-capsule"><span id="physicalRecentScopeName"></span><button id="physicalResultsTrigger" aria-label="검수 결과" data-ko-label="검수 결과" data-en-label="Results" class="inspection-action-results" type="button" aria-controls="physicalResultsPopover" aria-expanded="false" aria-haspopup="dialog" aria-describedby="physicalRecentScopeName physicalTotal"></button></div></div><details id="physicalRecentPanel" class="inspection-ledger-panel" aria-labelledby="physicalRecentTitle" open>
     <summary class="inspection-ledger-heading inspection-recent-header" id="physicalRecentTitle" aria-labelledby="recentScanLabelPhysical"><span id="recentScanLabelPhysical" data-ko="최근 입력 5건" data-en="Last 5 scans" hidden>최근 입력 5건</span><svg class="inspection-recent-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
@@ -181,6 +183,24 @@
    <summary><span class="inspection-results-heading"><span class="inspection-results-title" lang="en">Results</span><small class="scope-results-context" id="physicalResultsTitle" data-ko="기록한 제품" data-en="Counted products">기록한 제품</small></span><strong id="physicalResultsUnits" class="inspection-results-units"></strong><svg class="inspection-results-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-chevron-down"/></svg></summary>
    <div id="physicalRows" class="inspection-results-scroll" tabindex="0" role="region" data-ko-label="기록한 제품" data-en-label="Counted products" aria-label="기록한 제품"></div>
   </details>
+  <details id="physicalLegacyReference" class="inspection-ledger-panel">
+   <summary><span data-ko="이전 엑셀과 대조" data-en="Compare with earlier Excel">이전 엑셀과 대조</span> <small id="physicalLegacyName"></small></summary>
+   <form id="physicalLegacyForm">
+    <p data-ko="이 반송장에 해당하는 상세 범위만 선택하세요." data-en="Select only the detail range for this waybill.">이 반송장에 해당하는 상세 범위만 선택하세요.</p>
+    <label><span data-ko="엑셀 파일" data-en="Excel file">엑셀 파일</span> <input id="physicalLegacyFile" type="file" accept=".xlsx" required></label>
+    <label><span data-ko="상세 시트" data-en="Detail sheet">상세 시트</span> <select id="physicalLegacySheet" required></select></label>
+    <label><span data-ko="시작 행" data-en="First row">시작 행</span> <input id="physicalLegacyFirst" type="number" min="1" max="1048576" step="1" required></label>
+    <label><span data-ko="끝 행" data-en="Last row">끝 행</span> <input id="physicalLegacyLast" type="number" min="1" max="1048576" step="1" required></label>
+    <label><span data-ko="SKU 열" data-en="SKU column">SKU 열</span> <input id="physicalLegacySku" maxlength="3" placeholder="B" required></label>
+    <label><span data-ko="확인수량 열" data-en="Checked quantity column">확인수량 열</span> <input id="physicalLegacyQty" maxlength="3" placeholder="E" required></label>
+    <button type="submit" data-ko="미리보기" data-en="Preview">미리보기</button>
+    <output id="physicalLegacyStatus" role="status"></output>
+    <div id="physicalLegacyPreview"></div>
+    <button id="physicalLegacyApply" type="button" hidden data-ko="이 반송장의 예정수량으로 적용" data-en="Apply as expected for this waybill">이 반송장의 예정수량으로 적용</button>
+   </form>
+   <div id="physicalLegacyCompare"></div>
+   <button id="physicalLegacyDetach" type="button" hidden data-ko="기준자료 연결 해제" data-en="Detach reference">기준자료 연결 해제</button>
+  </details>
   <details id="physicalRevisionHistory" hidden>
    <summary data-ko="이전 완료본" data-en="Earlier completions">이전 완료본</summary>
    <div id="physicalRevisionList"></div>
@@ -190,7 +210,7 @@
   </section>
   <div class="order-info-veil" aria-hidden="true"></div>
   </div>
-  <div class="inspection-results-actions inspection-action-widget">
+  <div id="physicalPrimaryActions" class="inspection-results-actions inspection-action-widget">
     <div class="inspection-results-progress inspection-action-progress"><strong id="physicalTotal" role="status" aria-atomic="true"></strong></div>
     <div class="inspection-sheet-actions" role="group" aria-label="검수 작업" data-ko-label="검수 작업" data-en-label="Inspection actions">
      <button id="physicalRecount" type="button" data-ko="0개부터 다시 세기" data-en="Recount from zero" hidden>0개부터 다시 세기</button>
@@ -210,7 +230,8 @@
   </div>
   <div class="physical-dock-zone inspection-scan-dock">
    <div id="physicalDockStatus"></div>
-  <form id="physicalScanForm" class="inspection-scan-fields">
+  <form id="physicalScanForm" class="inspection-scan-fields" data-launch-dock>
+<button type="button" class="beam-dock-launch" data-launch-anchor aria-controls="beamCommand" aria-haspopup="dialog" aria-label="Beam 작업 바로 열기" data-ko-label="Beam 작업 바로 열기" data-en-label="Open Beam quick navigation"><svg viewBox="15 30 130 100" aria-hidden="true"><use href="#beam-symbol-shape"/></svg><svg class="dock-nav-bridge" viewBox="0 0 34 44" aria-hidden="true"><use href="#beam-nav-bridge"/></svg><span><b>Returns</b></span></button>
    <label class="beam-sr" for="physicalScan" data-ko="제품 바코드 / SKU" data-en="Barcode / SKU">제품 바코드 / SKU</label>
    <svg class="beam-ui-icon beam-scan-prompt" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-prompt"/></svg>
    <input id="physicalScan" maxlength="160" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" required data-ko-placeholder="바코드 또는 SKU 입력" data-en-placeholder="Scan barcode or enter SKU" placeholder="바코드 또는 SKU 입력">

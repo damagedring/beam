@@ -1,8 +1,9 @@
+import {bindPhysicalLegacyReference} from './physical-legacy-view.js';
 import { bindInspectionShareMenu } from '../../components/inspection-console/share-menu.js';
 import { bindResultsDisclosure } from '../../components/inspection-console/scope-info.js';
 import { acknowledgeInspectionUndo, paintInspectionCount } from '../../components/inspection-console/status-summary.js';
 import { inspectionResultsUnits } from '../../components/inspection-progress/view.js';
-import { bindScanSequence, paintSequenceHeading, renderScanSequence, scanSequencePreview, scanSequenceOrdinal, scanSequenceSize } from '../../components/inspection-console/sequence.js';
+import { bindScanSequence, paintSequenceHeading, renderScanSequence, scanSequencePreview, scanSequenceOrdinal, scanSequenceSize, desktopRecentSize, desktopRecentQuery } from '../../components/inspection-console/sequence.js';
 import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { paintScanIdentity } from '../../components/product-identity/view.js';
 import { attachMobileCamera } from '../../platform/camera-scan.js';
@@ -22,7 +23,7 @@ import { showInspectionCompletion } from '../../components/inspection-console/co
 export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, archives, capturePublication, publicationQueued }) {
   const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
   if (!dialog || !launch) return { update: () => {}, readiness: () => ({ mayReload: true }) };
-  const screen = $('physicalActive');
+  const screen = $('physicalActive'), wideRecent=window.matchMedia(desktopRecentQuery);
   bindScanSequence($('physicalScanSequence'),$('physicalRecent'));
   let scope = workspaceId, records = createPhysicalCountStore(scope);
   const input = $('physicalScan'), grade = $('physicalGrade'), choice = $('physicalImportChoice');
@@ -37,7 +38,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   function project() {
     if (projectionOwner !== active?.events || !projection) {
       projectionOwner = active?.events;
-      projection = createPhysicalScanProjection(projectionOwner ?? [], scanSequenceSize);
+      projection = createPhysicalScanProjection(projectionOwner ?? [], desktopRecentSize);
     }
     return projection;
   }
@@ -90,6 +91,12 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     notice(l('다른 탭에서 기록이 바뀌었어요. 불러온 기록을 확인한 뒤 다시 시도하세요.', 'Another tab changed this count. Check the refreshed record, then retry.'));
     return false;
   }
+  const legacy=bindPhysicalLegacyReference({$,node,l,getActive:()=>active,apply:(key,ref)=>void run(async()=>{
+    if(!active||active.key!==key||active.finishedAt)return;
+    const next={...active};
+    if(ref)next.legacyReference=ref;else delete next.legacyReference;
+    if(await save(next)){legacy.resetPreview();render();}
+  })});
   function candidates() {
     const { scans, currentBatch } = getState();
     const matching = new Set(trackingMatches(active.waybill, () => true, true));
@@ -278,7 +285,29 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   function renderLastLocation(last = project().history(selectedGrade).tail.at(-1)) {
     drawPhysicalPickingLocation(last ? {sku:last.sku,barcode:last.code === last.sku ? '' : last.code} : null);
   }
-  const pins=createInspectionExceptionShelf($('physicalRecentViewport'),l);
+  const recentViewport=$('physicalRecentViewport'), actions=$('physicalPrimaryActions');
+  const pins=createInspectionExceptionShelf(recentViewport,l);
+  function sizeRecent(){
+    const available='--inspection-ledger-available';
+    if(!wideRecent.matches||!recentViewport.getClientRects().length||window.getComputedStyle(actions).position!=='fixed'){
+      recentViewport.style.removeProperty(available);return;
+    }
+    const height=Math.max(48,Math.floor(actions.getBoundingClientRect().top-recentViewport.getBoundingClientRect().top-12))+'px';
+    if(recentViewport.style.getPropertyValue(available)===height)return;
+    const following=recentViewport.scrollHeight-recentViewport.clientHeight-recentViewport.scrollTop<2;
+    recentViewport.style.setProperty(available,height);
+    if(following)recentViewport.scrollTop=recentViewport.scrollHeight;
+  }
+  const recentSizer=new window.ResizeObserver(sizeRecent);
+  for(const node of [pins.root,actions,$('physicalRecentTitle'),$('physicalStoreName')])recentSizer.observe(node);
+  addRecentLayoutListeners();
+  function addRecentLayoutListeners(){
+    const options={signal:dockLifetime.signal};
+    dockLifetime.signal.addEventListener('abort',()=>recentSizer.disconnect(),{once:true});
+    window.addEventListener('resize',sizeRecent,options);
+    $('physicalRecentPanel').addEventListener('toggle',sizeRecent,options);
+    wideRecent.addEventListener('change',()=>{if(active&&!screen.hidden)render();},options);
+  }
   function render() {
     share.closeWhenStale();
     const waybillStep = !active && !!selectedStore;
@@ -291,7 +320,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const statusArea = $(active ? 'physicalDockStatus' : 'physicalGateStatus');
     if ($('physicalNotice').parentNode !== statusArea) statusArea.append($('physicalRetry'), $('physicalNotice'));
     results.setScope(active?.id??active?.waybill??null);
-    if (!active) return;
+    if (!active) {legacy.paint(null,()=>[]);return;}
     const currentProjection = project(), { total, review } = currentProjection;
     const finished = !!active.finishedAt;
     $('physicalStoreName').textContent = active.store;
@@ -322,7 +351,9 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       $('physicalLastCountScope').textContent=preview?l('이 스캔의 수량','Units in this scan'):selectedGrade ? l('이 등급 실물','Counted in this grade') : l('실물','Counted');
       $('physicalLast').title=last ? l('마지막 입력: ','Last input: ')+last.code : '';
     }
-    const sequence=events.slice(-scanSequenceSize),scope=JSON.stringify([active.key,selectedGrade]);
+    const recentSize=wideRecent.matches?desktopRecentSize:5;
+    const sequence=events.slice(-Math.max(scanSequenceSize,recentSize)),scope=JSON.stringify([active.key,selectedGrade]);
+    $('recentScanLabelPhysical').textContent=l('최근 입력 '+recentSize+'건','Last '+recentSize+' scans');
     const omit=pins.update(scope,unknown,{
       project:items=>items,total:eventCount,latest:eventCount,onPreview:paintReadout,
       draw:(surface,recent)=>{
@@ -332,8 +363,9 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       },
     });
     renderScanSequence(rail,sequence.map(e=>!e.sku?'unknown':e.grade?'accepted':'review'),eventCount,l('ko','en')==='en',
-     {records:sequence,scope,omit,onPreview:paintReadout,drawRows:recent=>$("physicalRecent").replaceChildren(...recent.map(entry=>physicalRecentRow(entry,{document,item:itemFor(entry),l})))});
+     {records:sequence,scope,omit,recentSize,scrollViewport:wideRecent.matches?recentViewport:null,onPreview:paintReadout,drawRows:recent=>$("physicalRecent").replaceChildren(...recent.map(entry=>physicalRecentRow(entry,{document,item:itemFor(entry),l})))});
     paintReadout(scanSequencePreview(rail));
+    sizeRecent();
     $('physicalResultsUnits').textContent=inspectionResultsUnits(total);
     $('physicalTotal').textContent = l('실물 ', 'Counted ') + total.toLocaleString() + l('개', ' units');
     paintInspectionCount($('physicalInspectionCount'),total,null,l("ko","en")==="en");
@@ -362,6 +394,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if (imports.has(old)) choice.value = old;
     $('physicalImport').hidden = !imports.size;
     const reviewView={finished,node,l,sheets:physicalGradeSheets(active),conditionLabel,onCorrect:correctRows};
+    legacy.paint(active,()=>currentProjection.rows(''));
     const scopedRows=currentProjection.rows(selectedGrade);
     $('physicalRows').replaceChildren(...scopedRows.reverse().map(row => physicalReviewRow(row,{...reviewView,item:itemFor(row)})));
   }

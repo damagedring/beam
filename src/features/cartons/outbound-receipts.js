@@ -47,11 +47,11 @@ function locationFolders(groups, cartons) {
   });
 }
 
-export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
+export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete,inline=false}){
  const make=(tag,cls='',text='')=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text)x.textContent=text;return x;};
  const button=(text,action,cls='')=>{const b=make('button',cls,text);b.type='button';b.onclick=action;return b;};
  const stage=make('div','outbound-reel'),controls=make('div','outbound-reel-tools'),dialog=make('dialog','outbound-ticket-dialog');
- const title=make('h2','',l('출고 주문 영수증','Outbound order receipt')),party=make('p','outbound-dialog-party'),heading=make('div');title.id='outboundReceiptTitle';
+ const title=make('h2','',l('출고 주문 영수증','Outbound order receipt')),party=make('p','outbound-dialog-party'),heading=make('div');title.id=inline?'beamLauncherCartonReceiptTitle':'outboundReceiptTitle';
  heading.append(party,title);
  const scroll=make('div','outbound-ticket-scroll'),footer=make('div','outbound-reel-tools');scroll.tabIndex=0;
  dialog.setAttribute('aria-labelledby',title.id);
@@ -60,7 +60,8 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  cartonShortcuts.hidden=true;
  const close=button('×',()=>closeReceipt());close.setAttribute('aria-label',l('닫기','Close'));
  const head=make('div','outbound-dialog-heading');head.append(heading,close);dialog.append(head,scroll,footer);
- host.classList.add('outbound-receipt-picker');host.append(stage,controls,dialog);
+ host.classList.add('outbound-receipt-picker');host.append(stage,controls);
+ if(!inline)host.append(dialog);
  let dialogLauncher=null,skipDialogFocus=false,dialogCartons=null,stageCartons=null,inventoryPull=null,shortcutFolder=null;
  function glyph(name){return '<svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-'+name+'"/></svg>';}
 
@@ -173,7 +174,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   return true;
  }
  function back(){
-  if(dialog.open&&!inventory){closeReceipt();return true;}
+  if(dialog.open&&(inline||!inventory)){closeReceipt();return true;}
   if(phase!=='order'||directInventory)return false;
   phase='folder';render(-1,'open');goFocus();return true;
  }
@@ -189,12 +190,15 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   for(const [node,role] of [[head,'head'],[title,'title'],[party,'party'],[close,'close'],[scroll,'scroll']])node.classList.toggle('beam-long-receipt-'+role,!inventory);
   close.innerHTML=glyph('close');close.setAttribute('aria-label',l('닫기','Close'));
   renderDialog();
-  dialog.showModal();
+  if(inline){dialog.classList.add('launcher-inline-paper');if(!dialog.isConnected)host.append(dialog);dialog.show();stage.hidden=controls.hidden=true;}
+  else dialog.showModal();
   close.focus();
   if(focusCarton)dialogCartons?.focus({first:true,scroll:true});
  }
  function closeReceipt(restoreFocus=true){
-  skipDialogFocus=!restoreFocus;dialog.close();
+  skipDialogFocus=!restoreFocus;
+  if(dialog.open)dialog.close();
+  if(inline&&dialog.isConnected)settleReceiptClose();
  }
  function showCartonShortcuts() {
   const f=current();
@@ -230,7 +234,7 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
  }
  function render(step=0,axis=''){
   if(inventoryPull){const {animation}=inventoryPull;inventoryPull=null;animation.cancel();}
-  stageCartons=null;
+  stageCartons=null;stage.hidden=controls.hidden=inline&&dialog.open;
   const f=current(),lastFocus=[...controls.querySelectorAll('button')].indexOf(document.activeElement);
   if(!f||phase!=='folder'||stage.dataset.folders!=='true'){stage.replaceChildren();folderNodes.clear();}
   stage.dataset.folders=String(phase==='folder');controls.replaceChildren();host.dataset.phase=phase;host.dataset.workflow=inventory?'inventory':'outbound';host.hidden=!f;
@@ -336,14 +340,21 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete}){
   if(step)move(scroll.firstElementChild,[{translate:(step*24)+'px 0',opacity:.63},{translate:'0 0',opacity:1}]);
  }
  bindReceiptPaging(dialog,scroll,{window,canPage:()=>dialog.open&&(current()?.orders.length??0)>1,step:stepOrder});
- dialog.addEventListener('close',()=>{
-  if(dialog.open)return;
+ function settleReceiptClose(){
+  if(dialog.open||(inline&&!dialog.isConnected))return;
+  if(inline)dialog.remove();
+  stage.hidden=controls.hidden=false;
   const skipped=skipDialogFocus;skipDialogFocus=false;
   if(!skipped){
    if(inventory&&dialogLauncher?.isConnected)dialogLauncher.focus({preventScroll:true});
    else goFocus();
   }
   dialogLauncher=null;dialogCartons=null;scroll.replaceChildren();
+ }
+ dialog.addEventListener('close',settleReceiptClose);
+ if(inline)dialog.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!dialog.open)return;
+  e.preventDefault();e.stopPropagation();closeReceipt();
  });
  host.addEventListener('keydown',e=>{
   if(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&

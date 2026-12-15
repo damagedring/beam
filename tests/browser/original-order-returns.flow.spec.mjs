@@ -167,13 +167,14 @@ test('launcher finds original orders in the mapped workbook and lets workers cho
  await page.locator('#beamHomeBack').click();
  await page.locator('#beamCommandChoose').click();
  await page.locator('[data-command-mode=returns]').click();
- const field=page.locator('#beamCommandValue'),choices=page.locator('#beamCommandMatches button');
+ await page.locator('[data-launch-channel=b2c]').click();
+ const field=page.locator('#beamCommandValue'),choices=page.locator('#beamCommandMatches .launcher-return-card');
  await field.fill('00007');await field.press('Enter');
  await expect(choices).toHaveCount(2);
  await expect(page.locator('#barcode')).toBeHidden();
  await field.fill('00008');await field.press('Enter');
  await expect(choices).toHaveCount(1);
- await expect(choices.first()).toContainText('ASN-F · RET-F');
+ await expect(choices.first()).toHaveAttribute('aria-label',/ASN-F · RET-F/);
  await choices.first().click();
  await expect(page.locator('#barcode')).toBeEnabled();
  await expect(page.locator('#beamCommand')).toBeHidden();

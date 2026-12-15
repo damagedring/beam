@@ -34,16 +34,16 @@
    100%{clip-path:inset(-60px round 0px);transform:scale(1);opacity:1}
   }
   @keyframes beam-command-reveal{0%,35%{opacity:0;transform:translateY(3px)}100%{opacity:1;transform:none}}
-  #beamCommand svg{width:19px;height:19px;flex:none;pointer-events:none}
+  #beamCommand svg:not(:where(#beamCommandResults *)){width:19px;height:19px;flex:none;pointer-events:none}
   #beamCommand .beam-command-mark{width:25px;height:24px;justify-self:center}
-  html[data-theme] body #beamCommand button{
+  html[data-theme] body #beamCommand button:not(:where(#beamCommandResults *)){
    all:unset;box-sizing:border-box;cursor:pointer;
    color:inherit;font:600 14px/1.2 var(--font-ui);border-radius:18px;
    min-height:44px;background:transparent;
   }
   html[data-theme] body #beamCommand button:disabled{cursor:default;opacity:.62}
   html[data-theme] body #beamCommand button:focus-visible:not(#beamCommandGo){background:var(--command-hover)}
-  #beamCommand button::before,#beamCommand button::after{display:none}
+  #beamCommand button:not(:where(#beamCommandResults *))::before,#beamCommand button:not(:where(#beamCommandResults *))::after{display:none}
   html[data-theme] body #beamCommand #beamCommandChoose{
    display:flex;align-items:center;justify-content:space-between;
    gap:5px;padding:0 12px;background:var(--command-field);height:52px;
@@ -90,15 +90,7 @@
   .beam-command-box:focus-within{background:color-mix(in srgb,var(--command-hover) 84%,var(--command-ink))}
   .beam-command-output{position:absolute;inset:calc(100% + 7px) 12px auto;
    color:var(--command-ink);background:var(--command-surface);border-radius:24px;overflow:hidden}
-  .beam-command-output:has(#beamCommandFeedback:empty):has(#beamCommandMatches[hidden]){display:none}
   html[data-theme] body #beamCommand #beamCommandFeedback{margin:0;padding:8px 14px;color:var(--command-ink);font:550 13px/1.5 var(--font-ui)}
-  #beamCommandMatches:not([hidden]){display:grid;gap:2px;padding:0 6px 6px;max-height:min(33dvh,17rem);overflow:auto}
-  html[data-theme] body #beamCommand #beamCommandMatches button{
-   display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
-   gap:3px 12px;width:100%;text-align:start;padding:7px 10px;overflow-wrap:anywhere
-  }
-  #beamCommandMatches button span{color:var(--command-caption);font-size:13px}
-  html[data-theme] body #beamCommand #beamCommandMatches button:hover{background:var(--command-hover)}
   @media(max-width:600px){
    .beam-command-bar{grid-template-columns:auto minmax(0,1fr) 44px;gap:6px;padding:8px 25px 13px;border-radius:999px}
    #beamCommand .beam-command-mark{grid-row:1;grid-column:1;justify-self:start;margin-inline-start:7px}
@@ -130,3 +122,123 @@
   }
  }
 @media print{#beamCommand{display:none}}
+
+@media screen {
+ html[data-theme=light] body #beamCommand[data-dock]::backdrop{
+  background:color-mix(in srgb,var(--beam-canvas) 74%,transparent);
+  backdrop-filter:blur(13px) saturate(.48);
+ }
+ html[data-theme=dark] body #beamCommand[data-dock]::backdrop{
+  background:color-mix(in srgb,var(--beam-canvas) 74%,transparent);
+  backdrop-filter:blur(13px) saturate(.48);
+ }
+ @media(prefers-reduced-transparency:reduce){
+  html[data-theme] body #beamCommand[data-dock]::backdrop{background:var(--beam-canvas);backdrop-filter:none}
+ }
+ html[data-theme] body #beamCommand[data-dock][open]{align-items:end;overflow:hidden;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ #beamCommand[data-dock] .beam-command-panel{margin:0 auto;width:min(100%,35.625rem)}
+ #beamCommand[data-dock] .beam-command-bar{padding:6px 9px;gap:6px}
+ #beamCommand[data-dock] .beam-command-panel:has(.beam-command-choices:not([hidden])) .beam-command-bar{
+  border-radius:0 0 28px 28px;
+ }
+ #beamCommand[data-dock] .beam-command-choices{
+  inset:auto 0 100%;border-radius:28px 28px 0 0;padding:8px 16px 4px;
+ }
+ #beamCommand[data-dock] .beam-command-output{inset:auto 0 calc(100% + 10px);background:none;overflow:visible;border-radius:0}
+ #beamCommand[data-dock]:has(#beamCommandReturnFilters:not([hidden])) .beam-command-output{bottom:calc(100% + 65px)}
+ #beamCommand .beam-command-output:has(#beamCommandFeedback:empty):has(#beamCommandMatches[hidden]):has(#beamCommandCartons[hidden]){display:none}
+ #beamCommand:has(#beamCommandCartons:not([hidden])) .beam-command-output{display:flex;flex-direction:column}
+ #beamCommand:not([data-dock]) .beam-command-output:has(#beamCommandResults > :not([hidden])){
+  position:relative;inset:auto;margin-block-start:8px;background:none;overflow:visible;
+ }
+ #beamCommand[data-dock] #beamCommandReturnFilters:not([hidden]){
+  position:absolute;inset:auto 0 calc(100% + 8px);
+  display:flex;align-items:center;justify-content:center;gap:3px 5px;color:var(--beam-type);font:550 13px var(--font-ui);
+ }
+ html[data-theme] body #beamCommand button[data-launch-channel],#beamCommandClue,#beamCommandReturnFilters label{
+  padding-inline:var(--beam-pill-inset-compact);background:var(--beam-canvas);border-radius:var(--beam-radius-pill);
+ }
+ html[data-theme] body #beamCommand button[data-launch-channel][aria-pressed=true]{
+  background:var(--command-surface);color:var(--command-ink)
+ }
+ #beamCommandClue{box-sizing:border-box;min-width:0;width:min(34vw,170px);height:44px;border:0;color:inherit;font:inherit}
+ #beamCommandReturnFilters label{display:flex;align-items:center;min-height:44px;gap:3px;white-space:nowrap}
+ html[data-theme] body #beamCommand #beamCommandFeedback{
+  color:var(--command-ink);background:var(--command-surface);
+  border-radius:var(--beam-radius-pill);width:fit-content;max-width:100%;margin:0 auto 4px;
+ }
+ #beamCommandResults{max-height:min(58dvh,640px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;color:var(--beam-type)}
+ #beamCommandCartons{--sheet-stock:var(--beam-stock,var(--beam-canvas));--sheet-type:var(--beam-type)}
+ #beamCommandResults :is(button,[tabindex]):focus-visible{filter:brightness(.92)}
+ #beamCommand .launcher-inline-paper[open]{display:contents}
+ #beamCommand .launcher-inline-paper .outbound-dialog-heading{
+  position:static;display:flex;color:var(--beam-type);background:none;padding:0 8px;gap:10px;justify-content:center;
+ }
+ #beamCommand .launcher-inline-paper .outbound-ticket-scroll{
+  position:static;max-height:none;overflow:visible;max-width:440px;margin:0 auto;padding:0 7px 5px;
+ }
+ #beamCommand .launcher-inline-paper .outbound-dialog-heading button{width:44px;height:44px;border-radius:50%;background:var(--beam-canvas)}
+ #beamCommand .launcher-inline-paper .beam-long-receipt-title{position:static}
+ .launcher-return-reel{display:grid;grid-template-columns:minmax(0,1fr);place-items:start center;position:relative;padding:14px 0 19px;isolation:isolate;perspective:920px;touch-action:pan-y pinch-zoom}
+ .launcher-return-reel .launcher-return-card{
+  grid-area:1/1;display:block;width:min(58vw,234px);position:relative;z-index:var(--ribbon-layer);background:none;border:0;
+  cursor:pointer;color:var(--beam-type);text-align:center;
+  transform:translateX(calc(var(--ribbon-x) * min(16vw,120px))) translateZ(var(--ribbon-z)) rotateY(var(--ribbon-yaw));
+ }
+ .launcher-return-reel .launcher-return-card:not([data-center=true]){opacity:.62}
+ .launcher-return-card .beam-file{display:block;width:100%;height:236px}
+ .launcher-return-card .beam-file-paper{display:block}
+ .launcher-return-card .beam-paper-ticket{display:block;background:var(--beam-stock,var(--beam-canvas));color:var(--beam-type)}
+ .launcher-return-card>strong{display:block;margin-block-start:9px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font:750 17px var(--font-ui)}
+ .launcher-reel-tools{display:flex;justify-content:center;align-items:center;gap:9px;font:550 13px var(--font-ui)}
+ .launcher-reel-tools button{min-width:44px;min-height:44px;border:0;border-radius:var(--beam-radius-pill);background:var(--beam-canvas);color:inherit}
+ html[data-theme] body #beamCommandCartons .outbound-reel-card{color:var(--beam-type)}
+ @media(max-width:600px){
+  #beamCommand[data-dock] .beam-command-bar{padding:6px 14px}
+  #beamCommand[data-dock] #beamCommandResults{max-height:min(49dvh,400px)}
+  #beamCommandReturnFilters label{font-size:11px;padding-inline:5px}
+  #beamCommandClue{font-size:12px}
+ }
+}
+@media screen {
+ #beamCommand:not([data-dock]) #beamCommandReturnFilters:not([hidden]){
+  display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px;margin-block-start:8px;color:var(--beam-type);
+ }
+ #beamCommand .launcher-return-card{
+  display:grid;align-content:start;justify-items:stretch;padding:0;
+ }
+ #beamCommand .launcher-return-card .beam-file{
+  --file-front-top:80%;--file-back-top:19%;
+ }
+ #beamCommand .launcher-return-card .beam-file-window{inset:0 7% 3%}
+ #beamCommand .launcher-return-card .beam-paper-ticket{display:flex;zoom:.72}
+ #beamCommand .launcher-return-card .beam-file-paper{top:7px}
+ #beamCommand .launcher-inline-paper .outbound-dialog-heading{margin:0 auto;width:min(100%,440px)}
+ #beamCommand .launcher-inline-paper .outbound-ticket-scroll{height:auto}
+ #beamCommand .outbound-carton:focus-visible{outline-offset:-3px}
+}
+@media screen {
+ #beamCommand #beamCommandMatches .launcher-return-card{
+  appearance:none;background:none;border:0;box-shadow:none;
+  border-radius:0;backdrop-filter:none;
+ }
+ #beamCommand #beamCommandMatches .launcher-return-card::before,
+ #beamCommand #beamCommandMatches .launcher-return-card::after{display:none}
+ @media(forced-colors:none){
+  #beamCommand #beamCommandMatches .launcher-return-card:focus-visible{outline:none}
+  #beamCommand #beamCommandMatches .launcher-return-card:focus-visible>strong{text-decoration:underline;text-underline-offset:4px}
+ }
+}
+@media screen {
+ #beamCommand .launcher-inline-paper .outbound-dialog-heading{
+  justify-content:space-between;box-sizing:border-box;padding:10px 12px 4px;
+  background:var(--stub-stock,white);color:var(--paper-ink);
+  border-radius:16px 16px 0 0;
+ }
+ #beamCommand .launcher-inline-paper .outbound-ticket-scroll{
+  box-sizing:border-box;padding:0 0 10px;background:var(--sheet-stock,white);clip-path:var(--carton-tear-edge);
+ }
+ #beamCommand .launcher-inline-paper .outbound-dialog-party{color:var(--paper-ink)}
+ #beamCommand .launcher-inline-paper .beam-paper-top,#beamCommandCartons .launcher-inline-paper .beam-paper-body{padding-inline:13px}
+ #beamCommand .launcher-inline-paper .outbound-cartons-list:has(>li:only-child){grid-auto-columns:1fr}
+}

@@ -1,4 +1,7 @@
 import { expect,test } from '@playwright/test';
+import {readFileSync} from 'node:fs';
+
+const {beamReleaseLabel}=JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),'utf8'));
 
 test('built offline archive transport unlocks with independently prepared browser PRF credentials',async({browser,baseURL})=>{
  const launch=new URL(baseURL);
@@ -17,7 +20,7 @@ test('built offline archive transport unlocks with independently prepared browse
   }});
   page.on('request',request=>requests.push(request.url()));
   await page.goto(root.href);
-  await expect(page).toHaveTitle('Beam 0.162');
+  await expect(page).toHaveTitle('Beam '+beamReleaseLabel);
   await page.evaluate(async()=>{
    const load=path=>import(new URL(path,document.baseURI));
    const [vault,age,codec]=await Promise.all([

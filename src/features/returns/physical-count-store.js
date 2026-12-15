@@ -1,3 +1,4 @@
+import {validLegacyReference} from './physical-legacy-comparison.js';
 import { createScopedHistoryDirectory } from './scoped-history-directory.js';
 import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
 import { defaultInspectionWorkspace } from '../../platform/inspection-completion-record.js';
@@ -30,6 +31,7 @@ export function validPhysicalCount(record, workspaceId = defaultInspectionWorksp
   if(record.key===base&&record.predecessor!==undefined)return false;
   if (record.version === 2 && record.kind !== 'physical-return-count') return false;
   if (record.publication !== undefined && (record.version !== 2 || !validPhysicalPublication(record.publication))) return false;
+  if (record.legacyReference!==undefined&&!validLegacyReference(record.legacyReference))return false;
   const sheets = record.gradeSheets ?? [];
   if (!Array.isArray(sheets) || sheets.length > 500) return false;
   const grades = new Set();

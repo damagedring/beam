@@ -1,5 +1,5 @@
 /* Paper anatomy shared by Returns and Outbound. Gesture rules belong to each workflow. */
-:is(#beamSearch,#receiptBarcodeDialog) .beam-paper-ticket,.outbound-paper{--stub-stock:#fff;--sheet-stock:#fff;--paper-ink:#181818;--paper-muted:#555;--paper-rule:#8c8c8c;}
+:is(#beamSearch,#receiptBarcodeDialog,#beamCommandMatches) .beam-paper-ticket,.outbound-paper{--stub-stock:#fff;--sheet-stock:#fff;--paper-ink:#181818;--paper-muted:#555;--paper-rule:#8c8c8c;}
 .beam-paper-top,.beam-paper-body{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 13px;min-width:0;box-sizing:border-box}
 .beam-paper-top{background:var(--stub-stock);border-radius:16px 16px 4px 4px}
 .beam-paper-body{background:var(--sheet-stock);border-radius:4px 4px 16px 16px;align-content:start;min-height:170px}

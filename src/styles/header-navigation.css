@@ -118,3 +118,20 @@
   position:sticky;inset-block-start:0;z-index:32;
  }
 }
+@layer beam-work-navigation {
+ @media screen {
+  /* Only the mark moves. The named Back and scope controls keep their routes. */
+  body:is([data-beam-view=inspection],
+    :has(#cartonWorkspace[data-stage=inspection]:not([hidden])),
+    :has(#physicalActive:not([hidden]) #physicalScanForm:not([hidden])),
+    :has(#beamSearch:not([hidden]) #returnIntake:not([hidden]))) #beamWorkNav #beamHomeBack{display:none!important}
+  body:is([data-beam-view=inspection],
+    :has(#cartonWorkspace[data-stage=inspection]:not([hidden])),
+    :has(#physicalActive:not([hidden]) #physicalScanForm:not([hidden])),
+    :has(#beamSearch:not([hidden]) #returnIntake:not([hidden]))) #beamWorkNav::before{display:none}
+  body:is([data-beam-view=inspection],
+    :has(#cartonWorkspace[data-stage=inspection]:not([hidden])),
+    :has(#physicalActive:not([hidden]) #physicalScanForm:not([hidden])),
+    :has(#beamSearch:not([hidden]) #returnIntake:not([hidden]))) #beamWorkNav::after{inset-inline-start:0}
+ }
+}

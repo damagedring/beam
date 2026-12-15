@@ -9,7 +9,7 @@ import { beamContentPolicy } from '../tools/browser-policy.mjs';
 import { checkDependency, localModuleTarget, moduleReferences, versionModule } from '../tools/module-graph.mjs';
 
 const dist = new URL('../dist/',import.meta.url);
-const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js','app/command-bar.js','app/inspection-context.js','components/inspection-console/ledger-deck.js','components/inspection-console/sequence.js','components/inspection-console/picking-location.js','components/inspection-console/status-summary.js','components/inspection-console/scope-info.js','components/inspection-console/discrepancy-disclosure.js','components/inspection-console/share-menu.js','components/inspection-console/exception-shelf.js','components/inspection-console/completion-feedback.js','features/cartons/scope-info.js','features/cartons/discrepancy-preview.js','assets/OFL-Geist.txt','assets/OFL-Pretendard.txt','assets/OFL-SourceCodePro.txt',
+const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js','app/command-bar.js','app/command-return-reel.js','app/inspection-context.js','components/inspection-console/ledger-deck.js','components/inspection-console/sequence.js','components/inspection-console/picking-location.js','components/inspection-console/status-summary.js','components/inspection-console/scope-info.js','components/inspection-console/discrepancy-disclosure.js','components/inspection-console/share-menu.js','components/inspection-console/exception-shelf.js','components/inspection-console/completion-feedback.js','features/cartons/scope-info.js','features/cartons/discrepancy-preview.js','assets/OFL-Geist.txt','assets/OFL-Pretendard.txt','assets/OFL-SourceCodePro.txt',
   'assets/beam-app-192.png','assets/beam-app-512.png','assets/beam-app.svg','assets/geist-variable.woff2','assets/pretendard-variable.woff2','assets/source-code-pro.woff2','assets/work-folders/folder.svg','assets/work-folders/receipt.svg',
   'components/print/return-work-report.js','components/inspection-console/history-row.js',
   'features/returns/reinspection-controller.js','features/returns/reinspection-lineage.js','features/returns/reinspection-storage.js',
@@ -28,7 +28,7 @@ const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js',
   'features/returns/peeks.js','features/returns/picking-location.js','features/returns/reference-suggestions.js','features/returns/search.js','features/returns/selection.js','features/returns/tracking.js',
   'features/returns/view-navigation.js','features/returns/work-delta.js','features/returns/work-details.js','features/returns/work-folder-controller.js','features/returns/work-folder-split.js','features/returns/work-folder-live.js','features/returns/work-folder-reference.js','features/returns/work-folder-scan-export.js','features/returns/work-folder-move.js','features/returns/work-folder-sources.js','features/returns/work-folder-view.js','features/returns/work-management-source.js','features/returns/scoped-history-directory.js', 'features/returns/work-management.js','features/returns/inner-carton-mix.js','features/returns/work-size.js','features/returns/work-session-codec.js','features/returns/work-session.js','features/returns/work-split.js', 'features/returns/split-completion.js',
   'import/cell-values.js','import/delimited.js','import/mapping/profile-shelf.js','import/mapping/ui.js','import/mapping/dialog.js','import/mapping/profile-preferences.js','import/return-reference-rows.js',
-  'import/workbook-archive.js','import/workbook-source.js','import/workbook-xml.js','ui/localization.js',
+  'features/returns/physical-legacy-comparison.js','features/returns/physical-legacy-view.js','import/legacy-checked-workbook.js','import/workbook-archive.js','import/workbook-source.js','import/workbook-xml.js','ui/localization.js',
   'landing/index.html','landing/landing.css','landing/landing.js',
   ...Array.from({ length: 35 }, (_, index) => `landing/media/cast-${String(index + 1).padStart(2, '0')}.webp`)].sort();
 const read=(name)=>readFile(new URL(name,dist),'utf8');
@@ -123,11 +123,11 @@ test('the static entry point exposes the packaged Beam release version', async (
   const { version, beamReleaseLabel } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   const html = await read('index.html');
   const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url), 'utf8'));
-  assert.equal(beamReleaseLabel, '0.162');
+  assert.equal(beamReleaseLabel, '0.162b');
   assert.equal(version, '0.16.2');
   assert.equal(lock.version, version);
   assert.equal(lock.packages[''].version, version);
-  assert.ok(html.includes('<title>Beam 0.162</title>'));
+  assert.ok(html.includes('<title>Beam 0.162b</title>'));
   assert.ok(html.includes(`<meta name="beam-version" content="${version}">`));
   assert.ok(html.includes(`<title>Beam ${beamReleaseLabel ?? version.split('.').slice(0, 2).join('.')}</title>`));
 });

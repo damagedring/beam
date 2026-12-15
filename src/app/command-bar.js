@@ -1,5 +1,7 @@
+import {createOutboundReceipts} from '../features/cartons/outbound-receipts.js';
+import {commandReturnReel} from './command-return-reel.js';
 // The command bar sends identifiers to the existing workflows, never to product scan handlers.
-export function attachCommandBar({$,document,window,l,resolve,showHome,canLeave,blocked}){
+export function attachCommandBar({$,document,window,l,resolve,showHome,canLeave,blocked,active,cartons,openCarton,paintReturns}){
  const dialog=$('beamCommand'),form=$('beamCommandForm'),choose=$('beamCommandChoose');
  const input=$('beamCommandValue'),label=$('beamCommandLabel'),go=$('beamCommandGo');
  const selection=$('beamCommandSelection'),menu=$('beamCommandChoices'),feedback=$('beamCommandFeedback');
@@ -9,7 +11,28 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,canLeave,
   const kind=node.id.replace('beamHome','').toLowerCase();
   return {kind,word:node.querySelector('[lang=en]').textContent,ko:node.querySelector('[lang=ko]').textContent};
  });
- let selected=null,trigger=null;
+ const returnsFilters=$('beamCommandReturnFilters'),clue=$('beamCommandClue'),received=$('beamCommandReceived');
+ const cartonHost=$('beamCommandCartons');
+ let selected=null,trigger=null,returnMode='b2b',epoch=0,submitted=false,leaving=false,cartonResults=false;
+ const reel=commandReturnReel(matches,{l,choose:item=>submit(item.id),paint:root=>paintReturns(root,returnMode)});
+ const picker=createOutboundReceipts(cartonHost,{l,inline:true,
+  onChoose:(group,box)=>{
+   const kind=selected?.kind;
+   if(!dialog.open||!kind)return;
+   if(!canLeave()){announce(blocked());return;}
+   openResult({open:()=>openCarton(kind,{group,box})});
+  },
+  isComplete:(group,box)=>!!cartons(selected.kind,'','',{group,box})});
+ function channels(){
+  for(const child of returnsFilters.querySelectorAll('[data-launch-channel]'))child.setAttribute('aria-pressed',String(child.dataset.launchChannel===returnMode));
+  clue.placeholder=l('SKU / 반송장번호','SKU / return tracking');
+ }
+ returnsFilters.addEventListener('click',e=>{
+  const button=e.target.closest('[data-launch-channel]');if(!button)return;
+  returnMode=button.dataset.launchChannel;channels();update();if(input.value.trim())void submit(null,true);
+ });
+ received.onchange=clue.oninput=()=>{if(input.value.trim())void submit(null,true);};
+
  function pair(item){
   const word=document.createElement('strong'),ko=document.createElement('small');
   word.lang='en';word.textContent=item.word;ko.lang='ko';ko.textContent=item.ko;
@@ -22,19 +45,20 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,canLeave,
   }
  }
  function clearMatches(){
-  matches.hidden=true;matches.replaceChildren();
+  reel.show([]);cartonResults=false;picker.update(null);
  }
  function dropdown(open){
   menu.hidden=!open;choose.setAttribute('aria-expanded',String(open));
-  if(open){clearMatches();announce('');}
+  if(open){epoch++;clearMatches();announce('');}
  }
  function update(){
   if(selected)selection.replaceChildren(...pair(selected));
   else selection.textContent=l('작업 선택','Choose work');
   const inventory=selected?.kind==='inventory';
+  returnsFilters.hidden=selected?.kind!=='returns';
   const prompt=selected?.kind==='outbound'?l('박스 라벨','Carton label'):inventory
    ?l('로케이션 / 라벨','Location / carton'):selected?.kind==='returns'
-    ?l('매장명 · 원주문 · ASN','Store · original order · ASN'):l('스캔하거나 입력','Scan or type');
+    ?returnMode==='b2c'?l('고객명 · 전화 · 송장 · 원주문','Name · phone · tracking · order'):l('매장명 · 원주문 · ASN','Store · original order · ASN'):l('스캔하거나 입력','Scan or type');
   label.textContent=selected?.kind==='returns'?
    l('매장명, 고객명, 원주문번호, 외부식별자, 반송장 번호','Store, customer, original order, external ID, or return waybill'):prompt;
   input.placeholder=prompt;input.enterKeyHint=inventory?'next':selected?.kind==='returns'?'search':'go';
@@ -51,7 +75,7 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,canLeave,
    button.append(note);
   }
   button.onclick=()=>{
-   selected=item;input.value='';box.value='';clearMatches();dropdown(false);announce('');update();input.focus({preventScroll:true});
+   epoch++;submitted=false;selected=item;input.value='';box.value='';clue.value='';clearMatches();dropdown(false);announce('');update();input.focus({preventScroll:true});
   };
   menu.append(button);
  }
@@ -67,18 +91,32 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,canLeave,
  for(const type of ['resize','scroll'])viewport?.addEventListener(type,fit);
  function open(event){
   if(dialog.open||document.querySelector('dialog:modal'))return;
-  trigger=event.currentTarget;selected=null;input.value='';box.value='';clearMatches();dropdown(false);announce('');update();
-  dialog.showModal();fit();choose.focus({preventScroll:true});
+  epoch++;submitted=false;leaving=false;trigger=event.currentTarget;
+  const dock=trigger.closest('[data-launch-dock]'),context=active();
+  if(dock)trigger.querySelector('b').textContent=context.kind==='inventory'?'Inventory':context.kind==='outbound'?'Outbound':'Returns';
+  selected=dock?modes.find(item=>item.kind===context.kind)??null:null;
+  if(dock)dialog.dataset.dock='';else delete dialog.dataset.dock;
+  returnMode=context.returnMode;clue.value='';received.checked=context.includeReceived;channels();
+  input.value='';box.value='';clearMatches();dropdown(false);announce('');update();
+  dialog.showModal();fit();if(selected)input.focus({preventScroll:true});else choose.focus({preventScroll:true});
  }
  for(const id of ['beamHomeBack','beamHomeCommand'])$(id).onclick=open;
+ for(const node of document.querySelectorAll('[data-launch-dock] button[data-launch-anchor]'))node.onclick=open;
  choose.onclick=()=>dropdown(menu.hidden);
  $('beamCommandClose').onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{
+  if(dialog.open)return;
+  epoch++;clearMatches();
   dialog.style.removeProperty('--command-height');dialog.style.removeProperty('--command-top');
+  if(!leaving&&trigger?.closest('[data-launch-dock]')){
+   const field=trigger.closest('form')?.querySelector('input:not(:disabled)');
+   (field??trigger).focus({preventScroll:true});
+  }
  });
  dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
  dialog.addEventListener('cancel',e=>{
   if(!menu.hidden){e.preventDefault();dropdown(false);choose.focus({preventScroll:true});}
+  else if(cartonResults&&picker.back())e.preventDefault();
  });
  form.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&(e.repeat||e.isComposing||e.keyCode===229)){e.preventDefault();return;}
@@ -88,52 +126,51 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,canLeave,
   e.preventDefault();dropdown(true);
   buttons[(at<0?e.key==='ArrowDown'?0:buttons.length-1:(at+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length)].focus();
  });
- input.addEventListener('input',()=>{clearMatches();announce('');update();});
- box.addEventListener('input',()=>announce(''));
+ input.addEventListener('input',()=>{epoch++;submitted=false;clearMatches();announce('');update();});
+ box.addEventListener('input',()=>{epoch++;announce('');if(submitted&&input.value.trim())void submit(null,true);});
  function openResult(result){
   // Close synchronously so the destination may focus its own scanner.
-  const source=trigger;dialog.close();
+  const source=trigger;leaving=true;dialog.close();
   void Promise.resolve().then(result.open).then(opened=>{
    if(opened!==false||dialog.open||!source?.getClientRects().length)return;
    source.focus({preventScroll:true});
   }).catch(()=>{if(source?.getClientRects().length)source.focus({preventScroll:true});});
  }
- function handle(result){
+ async function submit(chosenId=null,previewOnly=false){
+  if(!dialog.open||!selected||!input.value.trim()||!menu.hidden)return;
+  if(!canLeave()){announce(blocked());return;}
+  submitted=true;
+  const generation=++epoch,kind=selected.kind,value=input.value.trim(),label=kind==='inventory'?box.value.trim():'';
+  const options={mode:returnMode,clue:clue.value,includeReceived:received.checked,previewOnly};
+  const result=await resolve(kind,value,label,chosenId,options);
+  if(!dialog.open||generation!==epoch)return;
   clearMatches();
-  if(result.open){openResult(result);return;}
-  if(result.choices){
-   const count=result.choices.length;
-   announce(count>12?l(`후보 ${count}건 · 검색어를 더 구체적으로 입력해 주세요.`,`${count} matches. Narrow your search.`):
-    l(`후보 ${count}건 · 검수할 반품을 선택해 주세요.`,`${count} matches. Choose a return to inspect.`));
-   for(const item of result.choices.slice(0,12)){
-    const button=document.createElement('button'),title=document.createElement('strong'),detail=document.createElement('span');
-    button.type='button';title.textContent=item.title;detail.textContent=item.detail;
-    button.append(title,detail);matches.append(button);
-    button.onclick=()=>{
-     if(!canLeave()){announce(blocked());return;}
-     handle(resolve('returns',input.value.trim(),'',item.id));
-    };
-   }
-   matches.hidden=false;return;
+  if(result.open){if(canLeave())openResult(result);else announce(blocked());return;}
+  if(result.choices){reel.show(result.choices);announce(l(`검색 결과 ${result.choices.length}건`,`${result.choices.length} matches`));return;}
+  if(result.receipts){
+   const {index,result:found}=result.receipts;
+   cartonResults=true;
+   picker.update(index,JSON.stringify([value,label]),found,{mode:kind,das:found.exactBatch===true});
+   if(kind==='outbound'&&found.openOrder)picker.openCartons(found.exact,{expand:true});
+   announce(result.message??'');return;
   }
   const field=result.field==='box'?box:input;
-  announce(result.message,field);field.focus({preventScroll:true});field.select();
+  announce(result.message??'',result.message?field:null);
+  if(!previewOnly&&result.message){field.focus({preventScroll:true});field.select();}
  }
  input.addEventListener('keydown',event=>{
-  if(event.key==='ArrowDown'&&!matches.hidden&&!event.isComposing){
-   event.preventDefault();matches.querySelector('button')?.focus();
+  if(event.key==='ArrowDown'&&!event.isComposing&&(!matches.hidden||cartonResults)){
+   event.preventDefault();if(cartonResults)picker.focus();else reel.focus();return;
   }
   if(event.key!=='Enter'||event.defaultPrevented||event.repeat||event.isComposing||event.keyCode===229||
      selected?.kind!=='inventory'||box.value.trim()||!input.value.trim()||!menu.hidden||!canLeave())return;
-  if(!resolve('inventory',input.value.trim(),'').atLocation)return;
+  const location=cartons('inventory',input.value.trim(),'')?.location;
+  if(!location)return;
   event.preventDefault();box.focus({preventScroll:true});
-  announce(l('박스라벨을 입력하거나, 비워 두고 Enter를 누르면 로케이션 전체를 열어요.',
-   'Enter a carton label, or leave it blank and press Enter to open the whole location.'));
+  void submit(null,true);
  });
  form.addEventListener('submit',event=>{
-  event.preventDefault();
-  if(!dialog.open||!selected||!input.value.trim()||!menu.hidden)return;
-  if(!canLeave()){announce(blocked());return;}
-  handle(resolve(selected.kind,input.value.trim(),selected.kind==='inventory'?box.value.trim():''));
+  event.preventDefault();void submit();
  });
+
 }

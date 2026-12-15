@@ -178,3 +178,43 @@ test.describe('touch work folder launcher',()=>{
     await page.screenshot({path:info.outputPath('folder-touch-screen.png'),animations:'disabled'});
   });
 });
+
+test('blind uses the wide console lanes and the shared 18-to-5 recent scan window', async ({beam:page},info)=>{
+  await loadReturnsFixture(page);
+  await page.locator('#physicalReturnsLaunch').click();
+  await page.locator('#physicalReturnsChoose').click();
+  await page.locator('#physicalStore').fill('가상 거래처');
+  await page.getByRole('button',{name:'가상 거래처',exact:true}).click();
+  await enterScan(page.locator('#physicalWaybill'),'00001234567890');
+  const scan=page.locator('#physicalScan'),recent=page.locator('#physicalRecent tr[data-sequence-row]');
+  const deck=page.locator('.physical-workbench'),readout=page.locator('#physicalLast');
+  const actions=page.locator('#physicalPrimaryActions');
+  await page.locator('#physicalAddGrade').click();
+  await page.locator('#physicalGrade').fill('GRADE-A');
+  await page.locator('#physicalGradeForm button[type=submit]').click();
+  await expect(scan).toBeFocused();
+  for(let i=1;i<=20;i++){
+    await enterScan(scan,'0012345678901');
+    await expect(page.locator('#physicalTotal')).toHaveText('실물 '+i+'개');
+  }
+  await expect(recent).toHaveCount(18);
+  const left=await readout.boundingBox(),right=await deck.boundingBox();
+  expect(left.x+left.width).toBeLessThan(right.x);
+  const viewport=page.locator('#physicalRecentViewport');
+  expect(Math.abs((await viewport.boundingBox()).y-left.y)).toBeLessThan(10);
+  expect((await recent.last().boundingBox()).height).toBeLessThan(54);
+  await expect(recent.last()).toBeInViewport();
+  await expect(actions).toHaveCSS('position','fixed');
+  await expect(actions.locator('progress')).toHaveCount(0);
+  await expect(page.locator('#physicalRecentViewport button[data-scan-ordinal]').last()).toHaveText('20');
+  await page.screenshot({path:info.outputPath('blind-wide-common.png'),animations:'disabled'});
+  await page.setViewportSize({width:390,height:844});
+  await expect(recent).toHaveCount(5);
+  const compactReadout=await readout.boundingBox();
+  expect((await deck.boundingBox()).y).toBeGreaterThanOrEqual(compactReadout.y+compactReadout.height);
+  await expect(actions).not.toHaveCSS('position','fixed');
+  await expect(page.locator('#physicalLastGrade')).toHaveText('GRADE-A');
+  await expect(page.locator('#physicalTotal')).toHaveText('실물 20개');
+  await expect(scan).toBeInViewport();
+  await page.screenshot({path:info.outputPath('blind-mobile-common.png'),animations:'disabled'});
+});

@@ -850,7 +850,7 @@ const returnAddDialog=$('returnAddDialog');
 $('physicalReturnsLaunch').onclick=()=>openUtilityDialog('returnAddDialog','physicalReturnsLaunch','returnAddTitle');
 $('physicalReturnsChoose').onclick=()=>{returnAddDialog.close();physicalReturns.open();};
 $('returnIntakeMode').onclick=()=>{returnAddDialog.close();$('physicalReturnsLaunch').hidden=true;returnIntake.open();};
-const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWorkStoreReceipts, quickReturnMatches}=attachReturnsSearch({
+const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWorkStoreReceipts, quickReturnMatches,paintSearchIntakeStamps}=attachReturnsSearch({
  $, document, window, performance, beam, beamL, getState:()=>state, getLanguage:()=>language, isImportBusy:()=>dataImportBusy,
  asnStoreKey, beamEnter, beamInitialKey, beamPhoneUI, customerLookupKey,
  encodeReceiptCode128, Engine, esc, focusBeamInput, folderShellMarkup,
@@ -882,22 +882,39 @@ const quickAmbiguous=()=>beamL('같은 번호가 여러 대상에 있어요. 해
 attachCommandBar({$,document,window,l:beamL,showHome:beamShowHome,
  canLeave:()=>!dataImportBusy&&!returnReinspection.isBusy()&&!returnIntake.hasActiveProduct()&&navigation.canQuickLeave()&&cartonWorkspace.canQuickLeave(),
  blocked:()=>beamL('진행 중인 입력이나 저장을 마친 뒤 이동해 주세요.','Finish the current input or save before switching work.'),
- resolve(kind,value,boxLabel,chosenId){
+ active:()=>({kind:!$('cartonInspection').hidden&&!$('cartonWorkspace').hidden?$('cartonWorkspace').dataset.mode:'returns',
+  returnMode:beam.mode,includeReceived:$('beamIncludeReceivedInput').checked}),
+ cartons:(...args)=>cartonWorkspace.launcherResults(...args),
+ paintReturns:paintSearchIntakeStamps,
+ openCarton:(kind,target)=>cartonWorkspace.openQuickScope(kind,target,()=>navigation.show('carton',kind)),
+ async resolve(kind,value,boxLabel,chosenId,options){
   const noReference=()=>({message:beamL('설정에서 이 작업의 기준 자료를 연결해 주세요.','Connect reference data for this work in Settings.')});
   if(kind==='returns'){
    if(!state.data.raw.length)return noReference();
-   const {matches,directId}=quickReturnMatches(value);
-   const match=matches.find(item=>item.id===(chosenId||directId));
+   const {matches,directId,stale}=await quickReturnMatches(value,options);
+   if(stale)return {message:quickNotFound()};
+   const match=matches.find(item=>item.id===(chosenId||(!options.previewOnly&&directId)));
    if(match)return {open:()=>{if(returnIntake.current())returnIntake.leave();return openReturnScope(match.id,match.mode);}};
    if(!matches.length||chosenId)return {message:quickNotFound()};
    return {choices:matches};
   }
+  const receipts=cartonWorkspace.launcherResults(kind,value,boxLabel);
+  if(!receipts)return noReference();
+  const {result}=receipts;
+  if(kind==='outbound'){
+   if(result.exact&&result.carton)return {open:()=>cartonWorkspace.openQuickScope(kind,{group:result.exact,box:result.carton},()=>navigation.show('carton',kind))};
+   if(result.groups.length){
+    const ambiguous=cartonWorkspace.resolveQuickScope(kind,value,boxLabel).kind==='ambiguous';
+    return {receipts,message:ambiguous?quickAmbiguous():''};
+   }
+   return {message:quickNotFound()};
+  }
   const target=cartonWorkspace.resolveQuickScope(kind,value,boxLabel);
-  if(target.kind==='missing'&&boxLabel)return {message:beamL('이 로케이션에서 해당 박스라벨을 찾지 못했어요.','This carton label was not found at that location.'),field:'box'};
-  if(target.kind==='no-reference')return noReference();
-  if(target.kind==='missing')return {message:quickNotFound()};
+  if(!options.previewOnly&&target.kind==='match')return {open:()=>cartonWorkspace.openQuickScope(kind,target,()=>navigation.show('carton',kind))};
+  if(result.groups.length)return {receipts,message:target.kind==='ambiguous'?quickAmbiguous():''};
   if(target.kind==='ambiguous')return {message:quickAmbiguous()};
-  return {atLocation:kind==='inventory'&&!target.box,open:()=>cartonWorkspace.openQuickScope(kind,target,()=>navigation.show('carton',kind))};
+  if(boxLabel)return {message:beamL('이 로케이션에서 해당 박스라벨을 찾지 못했어요.','This carton label was not found at that location.'),field:'box'};
+  return {message:quickNotFound()};
  },
 });
 

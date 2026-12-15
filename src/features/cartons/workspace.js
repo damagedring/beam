@@ -35,7 +35,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  const historyPanel=$('cartonHistoryPanel'),actions=$('cartonPrimaryActions');
  const pins=createInspectionExceptionShelf(history,l),indexExceptions=createExceptionIndex();
  function sizeRecentHistory(){
-  const available='--carton-ledger-available';
+  const available='--inspection-ledger-available';
   if(!wideRecent.matches||!history.getClientRects().length||getComputedStyle(actions).position!=='fixed'||actions.hidden){
    history.style.removeProperty(available);return;
   }
@@ -886,6 +886,16 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    return combinedReference||outboundDemand.length||work.reference('outbound')||work.reference('inventory')?'reference':'ready';
   },
   canQuickLeave:()=>root.hidden||!(loading||loadingDemand||pendingCase||persistence.saving()||reinspection.busy()),
+  launcherResults(kind,value,boxLabel,completion){
+   const index=work.reference(kind)?.index;
+   if(!index)return null;
+   if(completion)return persistence.isSaved(kind,completion.group,completion.box);
+   if(kind==='outbound')return {index,result:outboundCandidates(index,value)};
+   const exact=exactInventoryScope(index,value,boxLabel);
+   const location=exact.kind==='match'&&exact.box===null?exact.group.id:null;
+   const searchValue=exact.kind==='match'&&(boxLabel||location)?exact.group.id:value;
+   return {index,location,result:inventoryCandidates(index,searchValue,boxLabel)};
+  },
   resolveQuickScope(kind,value,boxLabel){
    const index=work.reference(kind)?.index;
    if(!index)return {kind:'no-reference'};
