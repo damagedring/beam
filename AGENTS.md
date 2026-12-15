@@ -18,5 +18,6 @@
 ## Verify and deliver
 
 - Treat implementation, cleanup of affected owners, regression checks, rendered review, and the latest candidate's terminal CI as one task. New feedback updates that task; rerun the evidence it invalidates. Check intended visual changes against expected, actual, and diff before changing a baseline. Preserve each gate's purpose and investigate failures from its own logs and artifacts; do not loosen checks to hide them.
+- Before publishing a UI candidate, run the affected visual scenes first with `npm run test:visual -- --grep <scene>` on the staged product. Inspect the expected, actual and diff for intended changes before a baseline update. Keep any measured raster tolerance local to the affected scene; do not auto-update snapshots in hosted CI.
 - Report separately: preview available, verification in progress, exact candidate verified, and deployed. Record the final SHA, relevant checks, terminal CI result, and real limits. Automated browser or synthetic provider checks do not certify a physical scanner, a phone, or a live provider.
 - Promote or change access only within the authorized release scope. Keep an unselected public baseline unchanged. When release is authorized, verify the exact built artifact on its intended origin; don't treat a push, merge, preview, or build as a deployment.

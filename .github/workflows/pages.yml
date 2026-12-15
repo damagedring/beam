@@ -54,6 +54,7 @@ jobs:
         timeout-minutes: 5
       # Keep both longevity checks and the strict raster comparator off the flow runners.
       - name: Default visual tests
+        id: default-visual
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           set -o pipefail
@@ -66,6 +67,16 @@ jobs:
           PLAYWRIGHT_HTML_OUTPUT_DIR: evidence/default-visual/report
           PLAYWRIGHT_HTML_OPEN: never
         timeout-minutes: 10
+      # A red visual gate still blocks publish. Expose its images now rather
+      # than making reviewers wait for the independent longevity checks.
+      - name: Retain failed visual comparison immediately
+        if: ${{ !cancelled() && steps.default-visual.outcome == 'failure' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: beam-visual-failure-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: evidence/default-visual/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Default Returns longevity regression
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |

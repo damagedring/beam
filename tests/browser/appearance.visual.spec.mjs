@@ -35,7 +35,11 @@ test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: pag
   await page.evaluate(() => document.fonts.ready);
   await expectDesktopAppearance(page, 'outbound-receipts.png');
   await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
-  await expect(page.locator('.outbound-ticket-dialog')).toBeVisible();
+  const ticket=page.locator('.outbound-ticket-dialog');
+  await expect(ticket).toBeVisible();
+  await expect(ticket.locator('.outbound-carton')).toHaveCount(2);
+  await expect(ticket.locator('.outbound-carton').first()).toContainText('BOX-1');
+  await expect(ticket.locator('.outbound-carton').last()).toContainText('BOX-2');
   await page.evaluate(() => document.fonts.ready);
   await expectDesktopAppearance(page, 'outbound-expanded-receipt.png');
   await page.locator('.outbound-carton').filter({hasText:'BOX-1'}).first().click();
@@ -85,9 +89,13 @@ test.describe('1280 × 720 viewport', () => {
     await expect.soft(page).toHaveScreenshot('returns-folders.png');
     await query.press('Enter');
     await page.locator('#beamFolderReceiptOpen').press('Space');
-    await expect(page.locator('#beamFolderReceiptDialog')).toBeVisible();
+    const receipt = page.locator('#beamFolderReceiptDialog');
+    await expect(receipt).toBeVisible();
+    await expect(receipt.getByRole('columnheader')).toHaveText(['상품','수량']);
     await page.evaluate(() => document.fonts.ready);
-    await expect.soft(page).toHaveScreenshot('returns-folder-receipt.png');
+    // Same-content Linux renders differ at two small table-label glyphs.
+    // Bound that comparison without widening any other snapshot.
+    await expect.soft(page).toHaveScreenshot('returns-folder-receipt.png', {threshold:0.12,maxDiffPixels:48});
     await page.keyboard.press('Escape');
     await expect(page.locator('#beamFolderReceiptOpen')).toBeFocused();
   });
