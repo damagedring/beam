@@ -7,12 +7,15 @@ export function bindReferenceReturnsConsole({$,screen,l}) {
  const results=$('physicalResultsTrigger'), last=$('physicalLastQuantity').parentElement;
  const comparison=$('physicalLegacyReference'), counted=$('physicalReview');
  const lastClasses=last.classList;
+ bar.remove();
  let reference=null, key=null;
 
  function scope(record) {
   const next=record?.legacyReference??null;
   screen.toggleAttribute('data-reference-returns',!!next);
-  percent.hidden=bar.hidden=!next;
+  percent.hidden=!next;
+  if(next&&!bar.isConnected){percent.after(bar);bar.hidden=false;}
+  else if(!next)bar.remove();
   lastClasses.toggle('last-scanned-progress-group',!!next);
   if(!next){
    delete last.dataset.phase;

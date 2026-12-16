@@ -167,6 +167,8 @@ test('launcher finds original orders in the mapped workbook and lets workers cho
  await page.locator('#beamHomeBack').click();
  await page.locator('#beamCommandChoose').click();
  await page.locator('[data-command-mode=returns]').click();
+ await page.locator('#beamCommandFilterToggle').click();
+ await expect(page.locator('#beamCommandReturnFilters')).toBeVisible();
  await page.locator('[data-launch-channel=b2c]').click();
  const field=page.locator('#beamCommandValue'),choices=page.locator('#beamCommandMatches .launcher-return-card');
  await field.fill('00007');await field.press('Enter');
