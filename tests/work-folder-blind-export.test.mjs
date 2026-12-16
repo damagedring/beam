@@ -16,7 +16,7 @@ test('combined Blind workbook keeps short and excess separate and preserves text
   assert.deepEqual(result.stores.map(row=>row.slice(0,7)),[
     ['한남','','0008',2,1,1,0],['여의도','','0008',2,3,0,1],['여의도','','',null,1,null,null],
   ]);
-  assert.deepEqual(result.sku,[['0008',4,4,1,1,0]]);
+  assert.deepEqual(result.sku,[['0008',4,4,1,1,0,'']]);
   assert.deepEqual(result.scans.map(row=>[row[0],row[2],row[4]]),[['한남',1,'0008'],['여의도',1,'0008'],['여의도',2,'0009']]);
   const xlsx=await exportBlindFolderXlsx(selection,selected).text();
   assert.match(xlsx,/t="inlineStr"><is><t xml:space="preserve">0008</);
@@ -38,5 +38,61 @@ test('folder selection and move preserve exact reference ownership, unknown plan
   const changed={...first,blindChecks:[{...checks[0],reference:null}]};
   const result=projectBlindFolder(changed,new Set(['a']));
   assert.deepEqual(result.stores[0].slice(3,7),[null,1,null,null]);
-  assert.deepEqual(result.sku,[['0008',null,1,0,0,1]]);
+  assert.deepEqual(result.sku,[['0008',null,1,0,0,1,'']]);
+});
+
+test('barcode column is text, distinguishes raw scans and grades, and does not guess ambiguous totals',async()=>{
+  const evidence={
+    ...selection,
+    blindChecks:[
+      {...checks[0],productBarcodes:[['0008','000099']],reference:{...checks[0].reference,
+        order:{grade:'B'},rows:[...checks[0].reference.rows,{sku:'PLAN',checked:2,source:'12월!C5'}]}},
+      {...checks[1],productBarcodes:[['0008','000088'],['PLAN','000011']]},
+    ],
+    observations:[{...observations[0],physicalGrade:{code:'C'}},...observations.slice(1)],
+  };
+  evidence.blindChecks[0].productBarcodes.push(['PLAN','000011']);
+  const selected=new Set(selection.batches), result=projectBlindFolder(evidence,selected);
+  assert.deepEqual(result.stores.find(r=>r[2]==='PLAN').slice(9),['000011','B']);
+  assert.equal(result.sku.find(r=>r[0]==='0008')[6],'');
+  assert.equal(result.sku.find(r=>r[0]==='PLAN')[6],'000011');
+  assert.deepEqual(result.scans[0].slice(9),['000099','B','C']);
+  assert.equal(result.scans[0][4],'0008');
+  assert.equal(result.scans[2][9],'');
+  const workbook=await exportBlindFolderXlsx(evidence,selected).text();
+  assert.match(workbook,/<c r="J2" t="inlineStr"><is><t xml:space="preserve">000099<\/t>/);
+});
+
+test('direct ASN-less XLSX fallback appends barcode without changing the Return Orders schema', async()=>{
+  const {downloadPhysicalCounts}=await import('../src/features/returns/physical-count-export.js');
+  const record={store:'한남',waybill:'0000042',fieldInspection:true,finishedAt:'2026-12-16T00:00:01.000Z',
+    legacyCodes:[['0000099','0008']],events:[{sku:'0008',qty:1,grade:'B'}]};
+  let blob;
+  const host={append(){},ownerDocument:{
+    createElement:()=>({click(){},remove(){}}),
+    defaultView:{URL:{createObjectURL(value){blob=value;return 'blob:unit';}},setTimeout(){}},
+  }};
+  const run=async raw=>{
+    await downloadPhysicalCounts({saved:[record],isCurrent:()=>true,host,getData:()=>({raw}),
+      language:()=> 'ko',getIndex:()=>({raw:[],skuBySku:new Map(),skuByBarcode:new Map()})});
+    return blob.text();
+  };
+  assert.match(await run({}),/<c r="F2" t="inlineStr"><is><t xml:space="preserve">0000099<\/t>/);
+  const ordered=await run({returnOrderLayout:{header:['SKU','수량','사유'],columns:{sku:0,qty:1,returnReasonCode:2}}});
+  assert.doesNotMatch(ordered,/상품바코드/);
+  assert.match(ordered,/sheet name="Return Orders"/);
+});
+
+test('same-store worksheet grades remain distinct when SKU, barcode, physical grade and total match',()=>{
+  const same={
+    ...selection,
+    blindChecks:checks.map((c,i)=>({...c,store:'엑셀 매장',productBarcodes:[['0008','000099']],
+      reference:{file:'레거시.xlsx',order:{grade:i?'B':'A'},rows:[{sku:'0008',checked:i?7:2,source:'기준!C'+(i+2)}]}})),
+    observations:observations.slice(0,2).map((o,i)=>({...o,qty:i?8:1,physicalGrade:{code:'정상'}})),
+  };
+  const result=projectBlindFolder(same,new Set(same.batches));
+  assert.deepEqual(result.stores.map(r=>r.slice(3,7)),[[2,1,1,0],[7,8,0,1]]);
+  assert.deepEqual(result.stores.map(r=>r.slice(9)),[['000099','A'],['000099','B']]);
+  assert.deepEqual(result.sku,[['0008',9,9,1,1,0,'000099']]);
+  assert.deepEqual(result.scans.map(r=>r.slice(9)),[['000099','A','정상'],['000099','B','정상']]);
 });

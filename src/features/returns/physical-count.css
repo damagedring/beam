@@ -234,3 +234,20 @@
  #physicalReturns[data-setup-phase=reference] #physicalSetupApplyMapping{margin-block:4px 0}
  #physicalReturns[data-setup-phase=store][data-setup-reference-attached] #physicalSetupIdentity{display:none}
 }
+
+@media screen and (forced-colors:none){
+ #physicalActive .physical-reference-ratio{font-variant-numeric:tabular-nums;line-height:1.25;font-size:.8125rem}
+ #physicalActive :is([data-reference-state=progress],[data-reference-state=complete]) .physical-reference-ratio{
+  display:inline-block;padding:.15em .42em;border-radius:var(--beam-radius-pill);
+ }
+ #physicalActive [data-reference-state=complete] .physical-reference-ratio{color:var(--complete-ink);background:var(--complete-bg)}
+ #physicalActive [data-reference-state=progress] .physical-reference-ratio{color:var(--shortage-ink);background:var(--shortage-bg)}
+ #physicalLegacyCompare [data-reference-state=progress] td:last-child{color:var(--shortage-ink);font-weight:650}
+ #physicalLegacyCompare [data-reference-state=complete] td:last-child{color:var(--complete-ink)}
+ #physicalLegacyCompare [data-reference-state=excess] td:last-child{color:var(--excess-ink);background:var(--excess-bg);font-weight:650}
+}
+
+#physicalActive .inspection-pinned-ledger.inspection-sequence-layout:has([data-reference-state]){
+ --ledger-verdict-track:clamp(52px,17vw,82px);
+}
+#physicalActive .inspection-pinned-ledger [data-reference-state]{white-space:normal;overflow-wrap:anywhere}

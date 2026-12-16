@@ -17,7 +17,7 @@ import { portableSelection as portableBlindSelection } from '../../inspection-ar
 import { downloadPhysicalCounts } from './physical-count-export.js';
 import { appendPhysicalEvents, correctPhysicalAllocations, newPhysicalCount, physicalGrade, physicalGradeSheets, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
 import { createPhysicalCountStore, scopedPhysicalCountKey } from './physical-count-store.js';
-import {physicalRecentRow,physicalReviewRow} from './physical-review-view.js';
+import {physicalComparisonText,physicalRecentRow,physicalReviewRow} from './physical-review-view.js';
 import { createPhysicalScanProjection } from './physical-scan-projection.js';
 import { createPhysicalScanQueue } from './physical-scan-queue.js';
 import {physicalAdmission, physicalRevision, physicalWorkspaceFor} from './physical-publication.js';
@@ -39,11 +39,13 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   let selectedStore = '', selectedGrade = '', knownStores = [], storeButtons = [];
   const queue = createPhysicalScanQueue();
   let refusal = false;
-  let projectionOwner, projection;
+  let projectionOwner, projectionReference, projection, referenceEdition=0;
   function project() {
-    if (projectionOwner !== active?.events || !projection) {
+    if (projectionOwner !== active?.events || projectionReference !== active?.legacyReference || !projection) {
       projectionOwner = active?.events;
-      projection = createPhysicalScanProjection(projectionOwner ?? [], desktopRecentSize);
+      if(projectionReference!==active?.legacyReference)referenceEdition++;
+      projectionReference = active?.legacyReference;
+      projection = createPhysicalScanProjection(projectionOwner ?? [], desktopRecentSize, projectionReference);
     }
     return projection;
   }
@@ -398,21 +400,31 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       const skuTotal=preview?last.qty:last ? units(last) : 0;
       $('physicalLastQuantity').textContent=last ? skuTotal.toLocaleString()+' EA' : '';
       $('physicalLastCountScope').textContent=preview?l('이 스캔의 수량','Units in this scan'):selectedGrade ? l('이 등급 실물','Counted in this grade') : l('실물','Counted');
+      const comparison=last&&currentProjection.comparison(last);
+      if(comparison){
+        const {actual,expected}=comparison;
+        $('physicalLastQuantity').textContent=expected==null?actual.toLocaleString()+' EA':actual.toLocaleString()+' / '+expected.toLocaleString()+' EA';
+        $('physicalLastCountScope').textContent=physicalComparisonText(comparison,l);
+      }
       $('physicalLast').title=last ? l('마지막 입력: ','Last input: ')+last.code : '';
     }
     const recentSize=wideRecent.matches?desktopRecentSize:5;
-    const sequence=events.slice(-Math.max(scanSequenceSize,recentSize)),scope=JSON.stringify([active.key,selectedGrade]);
+    const sequence=events.slice(-Math.max(scanSequenceSize,recentSize)),scope=JSON.stringify([active.key,selectedGrade,referenceEdition]);
     $('recentScanLabelPhysical').textContent=l('최근 입력 '+recentSize+'건','Last '+recentSize+' scans');
+    const recentRow=entry=>physicalRecentRow(entry,{document,item:itemFor(entry),l,comparison:currentProjection.comparison(entry)});
     const omit=pins.update(scope,unknown,{
       project:items=>items,total:eventCount,latest:eventCount,onPreview:paintReadout,
       draw:(surface,recent)=>{
         const copy=$('physicalRecentLedger').cloneNode(false),body=document.createElement('tbody');
-        copy.removeAttribute('id');body.append(...recent.map(entry=>physicalRecentRow(entry,{document,item:itemFor(entry),l})));
+        copy.removeAttribute('id');body.append(...recent.map(recentRow));
         copy.append(body);surface.replaceChildren(copy);
       },
     });
-    renderScanSequence(rail,sequence.map(e=>!e.sku?'unknown':e.grade?'accepted':'review'),eventCount,l('ko','en')==='en',
-     {records:sequence,scope,omit,recentSize,scrollViewport:wideRecent.matches?recentViewport:null,onPreview:paintReadout,drawRows:recent=>$("physicalRecent").replaceChildren(...recent.map(entry=>physicalRecentRow(entry,{document,item:itemFor(entry),l})))});
+    renderScanSequence(rail,sequence.map(e=>{
+     const kind=currentProjection.comparison(e)?.kind;
+     return kind==='unexpected'?'unknown':kind==='progress'||kind==='complete'?'accepted':kind??(!e.sku?'unknown':e.grade?'accepted':'review');
+    }),eventCount,l('ko','en')==='en',
+     {records:sequence,scope,omit,recentSize,scrollViewport:wideRecent.matches?recentViewport:null,onPreview:paintReadout,drawRows:recent=>$("physicalRecent").replaceChildren(...recent.map(recentRow))});
     paintReadout(scanSequencePreview(rail));
     sizeRecent();
     $('physicalResultsUnits').textContent=inspectionResultsUnits(total);
@@ -420,8 +432,12 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     $('physicalTotal').textContent = l('실물 ', 'Counted ') + total.toLocaleString() + (expected===null?l('개', ' units'):
       ' EA / '+l('예정 ','expected ')+expected.toLocaleString()+' EA');
     const countPill=$('physicalInspectionCount'),en=l('ko','en')==='en';
-    paintInspectionCount(countPill,total,null,en);
-    if(expected!==null){countPill.hidden=false;countPill.textContent=total.toLocaleString()+' / '+expected.toLocaleString()+' EA';countPill.setAttribute('aria-label',$('physicalTotal').textContent);}
+    const compared=currentProjection.counts;
+    actions.toggleAttribute('data-quantity-excess',Boolean(compared?.excess));
+    const exceptionText=compared?[[compared.excess,l('초과','Excess')],[compared.unexpected,l('예정 외','Not in reference')],[compared.unverified,l('미확인','Unverified')]]
+      .filter(([qty])=>qty).map(([qty,label])=>label+' '+qty.toLocaleString()+' EA').join(' · '):'';
+    if(exceptionText)$('physicalTotal').append(' · '+exceptionText);
+    paintInspectionCount(countPill,expected===null?total:compared?.matched??total,expected,en,{excess:compared?.excess??0});
     const reviewStatus = $('physicalReviewStatus');
     reviewStatus.hidden = !finished && !review;
     reviewStatus.dataset.review = String(!finished && review > 0);

@@ -159,6 +159,8 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  expect(sheet).toContain('한남');
  expect(sheet).toContain('성수');
  expect(sheet).toContain(legacySku);
+ expect(sheet).toContain('상품바코드');
+ expect(sheet).toContain('t="inlineStr"><is><t xml:space="preserve">'+(realDemo?'CLB00101':'00012345')+'</t>');
  await clip(page,'download');
  if(capturePath)await combined.saveAs(capturePath+'/40매장_중_검수한_두_매장.xlsx');
 });
@@ -476,4 +478,59 @@ test('flat Excel grade mapping needs no order number and restores the chosen gra
  await page.locator('#physicalHistory summary').click();
  await page.locator('#physicalSaved').getByRole('button',{name:/한남.*C.*작업 중/}).click();
  await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 7 EA');
+});
+
+test('blind recent input compares legacy quantities live and restores matched, excess and unknown states',async({beam:page},info)=>{
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('가상 작업자');
+ const file=workbook([{name:'가상 기준',header:['매장','SKU','확인수량','상품바코드'],
+  rows:[['엑셀 전용 매장','CL-LEG-ONE',2,'0012345600012'],['엑셀 전용 매장','CL-LEG-UNK',null,'0012345600029']],
+  numeric:new Set([2])}]);
+ await page.locator('#physicalSetupReference').setInputFiles({name:'live-legacy-compare.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
+ await expect(page.locator('#physicalSetupStatus')).toContainText('매장 1');
+ const store=page.locator('#physicalStore');
+ await store.fill('엑셀 전용');await page.locator('#physicalStoreOptions button').click();
+ await page.locator('#physicalStart').click();
+ const input=page.locator('#physicalScan'),recent=page.locator('#physicalRecent'),last=page.locator('#physicalLastQuantity');
+ const compare=(kind)=>recent.locator('[data-reference-state="'+kind+'"]');
+ await enterScan(input,'0012345600012');
+ await expect(last).toHaveText('1 / 2 EA');
+ await expect(compare('progress')).toHaveText('1 / 2');
+ await expect(compare('progress').locator('span')).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await enterScan(input,'0012345600012');
+ await expect(last).toHaveText('2 / 2 EA');
+ await expect(compare('complete')).toHaveText('2 / 2');
+ await expect(compare('complete').locator('span')).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await enterScan(input,'0012345600012');
+ await expect(last).toHaveText('3 / 2 EA');
+ const pins=page.locator('#physicalActive .inspection-pinned-exceptions');
+ const pinnedRatio=pins.locator('[data-reference-state=excess] span');
+ await expect(pinnedRatio).toHaveText('3 / 2');
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:900});
+  await expect.poll(()=>pinnedRatio.evaluate(span=>{
+   const b=span.getBoundingClientRect(),row=span.closest('tr').getBoundingClientRect(),shelf=span.closest('.inspection-pinned-ledger').getBoundingClientRect();
+   return b.right<=Math.min(row.right,shelf.right)+1&&b.left>=Math.max(row.left,shelf.left)-1;
+  })).toBe(true);
+ }
+ await page.setViewportSize({width:1440,height:900});
+ await expect(page.locator('#physicalPrimaryActions')).toHaveAttribute('data-quantity-excess','');
+ await enterScan(input,'0012345600029');
+ await expect(page.locator('#physicalLastCountScope')).toHaveText('기준 수량 미확인');
+ await expect(compare('review')).toHaveText('수량 미정');
+ await enterScan(input,'VIRTUAL-NOT-IN-ANY-CATALOG');
+ await expect(pins.locator('[data-reference-state=unknown]')).toHaveText('?');
+ await expect(page.locator('#physicalTotal')).toContainText('초과 1 EA');
+ await expect(page.locator('#physicalTotal')).toContainText('미확인 1 EA');
+ await page.screenshot({path:info.outputPath('legacy-comparison-live.png')});
+ await page.reload();await launch(page);
+ await page.locator('#physicalHistory summary').click();
+ await page.locator('#physicalSaved').getByRole('button',{name:/엑셀 전용 매장.*작업 중/}).click();
+ await expect(pins.locator('[data-reference-state=excess]')).toHaveText('3 / 2');
+ await expect(pins.locator('[data-reference-state=unknown]')).toHaveText('?');
+ await expect(compare('complete')).toHaveText('2 / 2');
+ await page.locator('#physicalResultsTrigger').press('Enter');
+ await page.locator('#physicalLegacyReference summary').click();
+ await expect(page.locator('#physicalLegacyCompare tr[data-reference-state=excess]')).toContainText('+1');
+ await expect(page.locator('#physicalLegacyCompare tr[data-reference-state=review]')).toContainText('수량 미정');
 });

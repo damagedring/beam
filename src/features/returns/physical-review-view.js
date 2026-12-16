@@ -36,7 +36,16 @@ export function physicalReviewRow(row, {finished,node,l,sheets,conditionLabel,on
   return container;
 }
 
-export function physicalRecentRow(event,{document,item,l}) {
+export function physicalComparisonText(result,l) {
+ if(result.kind==='unknown')return l('미확인 바코드','Unverified barcode');
+ if(result.kind==='unexpected')return l('예정 외 상품','Not in reference');
+ if(result.kind==='review')return l('기준 수량 미확인','Reference quantity unknown');
+ if(result.kind==='complete')return l('수량 일치','Quantity matched');
+ if(result.kind==='excess')return l('초과 ','Excess ')+(result.actual-result.expected).toLocaleString()+' EA';
+ return l('남은 수량 ','Remaining ')+(result.expected-result.actual).toLocaleString()+' EA';
+}
+
+export function physicalRecentRow(event,{document,item,l,comparison}) {
  const node=(tag,text='',className='')=>{const el=document.createElement(tag);el.textContent=text;el.className=className;return el;};
  const row=node('tr','','sheet-row');
  row.dataset.sequenceRow='';
@@ -52,5 +61,16 @@ export function physicalRecentRow(event,{document,item,l}) {
  const grade=node('td',event.grade||l('미확인','Unreviewed'),'sheet-status');
  if(!event.sku){grade.textContent='?';grade.setAttribute('aria-label',l('미확인 바코드','Unverified barcode'));}
  grade.dataset.cellState=!event.sku?'unknown':event.grade?'counted':'review';
+ if(comparison){
+  const {kind,actual,expected}=comparison;
+  const ratio=expected==null?'':actual.toLocaleString()+' / '+expected.toLocaleString();
+  const state=physicalComparisonText(comparison,l), description=[state,ratio?ratio+' EA':'',event.grade].filter(Boolean).join(' · ');
+  grade.dataset.cellState=kind==='unexpected'?'unknown':kind;
+  grade.dataset.referenceState=kind;
+  const short=kind==='unknown'?'?':kind==='unexpected'?l('예정 외','Unplanned'):l('수량 미정','Qty unknown');
+  grade.replaceChildren(node('span',ratio||short,'physical-reference-ratio'));
+  grade.setAttribute('aria-label',description);
+  grade.title=description;
+ }
  row.append(product,quantity,stamp,grade);return row;
 }
