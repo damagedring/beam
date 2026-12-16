@@ -13,24 +13,27 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
  let mode=false, version=0, admission=0, stores=[], key=null, keyScope=null, pending=false, failure=false, continuedFolder=null;
  const norm=s=>s.normalize('NFKC').trim().toLocaleLowerCase('ko');
  const matches=name=>stores.filter(item=>item.store===name);
- const record=name=>matches(name).find(item=>!item.orderId||item.orderId===chosenOrder);
+ const choice=item=>item.orderId||item.grade||'';
+ const record=name=>matches(name).find(item=>!choice(item)||choice(item)===chosenOrder);
  const names=()=>[...new Set(stores.map(item=>item.store))];
- const selectedReference=item=>item?.orderId?{...item.reference,order:{id:item.orderId,grade:item.grade}}:item?.reference;
+ const selectedReference=item=>item?.grade?{...item.reference,order:{...(item.orderId?{id:item.orderId}:{}),grade:item.grade}}:item?.reference;
  function resetOrder(){choiceStore='';chosenOrder='';previousOptions='';orderSelect.replaceChildren();}
  orderSelect.onchange=()=>{chosenOrder=orderSelect.value;++admission;changed();};
  function showOrders(name){
   if(choiceStore!==name){choiceStore=name;chosenOrder='';}
-  const options=matches(name).filter(item=>item.orderId);
+  const options=matches(name).filter(choice);
+  const linked=options.some(item=>item.orderId);
   orderLabel.hidden=!options.length;
+  orderLabel.firstElementChild.textContent=linked?l('등급 오더','Grade order'):l('검수 등급','Inspection grade');
   const signature=JSON.stringify(options.map(({orderId,grade})=>[orderId,grade]));
   if(previousOptions!==signature){
-   const placeholder=node('option',l('등급 오더 선택','Choose a grade order'));placeholder.value='';
+   const placeholder=node('option',linked?l('등급 오더 선택','Choose a grade order'):l('등급 선택','Choose a grade'));placeholder.value='';
    orderSelect.replaceChildren(placeholder,...options.map(({orderId,grade})=>{
-    const option=node('option',grade+' · '+orderId);option.value=orderId;return option;
+    const option=node('option',[grade,orderId].filter(Boolean).join(' · '));option.value=choice({orderId,grade});return option;
    }));
    previousOptions=signature;
   }
-  if(!options.some(item=>item.orderId===chosenOrder))chosenOrder=options.length===1?options[0].orderId:'';
+  if(!options.some(item=>choice(item)===chosenOrder))chosenOrder=options.length===1?choice(options[0]):'';
   orderSelect.value=chosenOrder;
  }
  const manual=$('physicalSetupManual'),headerOptions=$('physicalSetupHeaderOptions'),applyMapping=$('physicalSetupApplyMapping');
@@ -177,19 +180,24 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
  }
  worker.oninput=()=>{++admission;changed();};
  file.onchange=()=>{resetMapping();return loadReference();};
- function rowIssue({issue,row,role}){
+ function rowIssue({issue,row,role,sheet,cell,identityCells,prior}){
   const labels={store:l('매장','Store'),sku:'SKU',qty:l('확인수량','Checked quantity'),barcode:l('바코드','Barcode'),name:l('제품명','Product name'),grade:l('엑셀 등급','Excel grade')};
   const context=l('엑셀 '+row+'행: ','Excel row '+row+': ');
   if(issue==='earlier')return context+l('선택한 제목 위에도 매장·SKU·수량이 있어요. 실제 열 제목 행을 선택해 주세요.','There are store, SKU and quantity cells above the selected heading. Choose the actual header row.');
-  if(issue==='duplicate'&&role==='grade')return context+l('같은 매장·SKU의 등급이 비었거나 앞선 행과 같아요. 원본에서 등급을 확인해 주세요.','The grade is blank or repeats for this store and SKU. Check the source grades.');
-  if(issue==='duplicate')return context+l('앞선 행과 매장·SKU가 같아요. 중복인지 합산 대상인지 확인해 주세요.','This store and SKU repeat an earlier row. Check whether to remove the duplicate or combine the rows.');
-  if(issue==='missing')return context+l(labels[role]+' 값이 비어 있어요.',labels[role]+' is blank.');
+  const address=sheet&&cell?' ('+sheet+'!'+cell+')':'';
+  const pair=([store,sku]=[])=>[store,sku].filter(Boolean).join(' / ');
+  const comparison=sheet&&prior?l(' '+sheet+' 시트의 '+pair(identityCells)+' ↔ '+pair(prior.identityCells)+' ('+prior.n+'행).',' '+sheet+': '+pair(identityCells)+' ↔ '+pair(prior.identityCells)+' (row '+prior.n+').'):'';
+  if(issue==='duplicate'&&role==='grade')return context+l('같은 매장·등급에 동일한 SKU가 두 번 있어요.','The same SKU appears twice in this store and grade.')+comparison;
+  if(issue==='duplicate')return context+l('앞선 행과 매장·SKU가 같아요. 빔이 읽은 열을 확인해 주세요.','This store and SKU repeat an earlier row. Check which columns Beam read.')+comparison;
+  if(issue==='missing')return context+l(labels[role]+' 값이 비어 있어요.',labels[role]+' is blank.')+address;
   if(issue==='merged')return context+l('병합된 확인수량 셀은 대조할 수 없어요.','Merged checked quantity cells cannot be compared.');
-  if(issue==='formula')return context+l(labels[role]+' 셀에 수식이 있어요. 값으로 바꿔 연결해 주세요.','The '+labels[role]+' cell contains a formula. Paste its value, then reconnect.');
-  if(role==='qty'&&issue==='number-format')return context+l('확인수량의 표시 형식을 읽을 수 없어요. 이 열이 수량 열인지 확인해 주세요.','The checked quantity uses an unsupported display format. Confirm that this is the quantity column.');
-  if(role==='qty'&&issue==='cell-type')return context+l('확인수량 셀을 숫자로 읽을 수 없어요. 날짜나 오류값이 들어 있는지 확인해 주세요.','The checked quantity cell is not a numeric value. Check for dates or cell errors.');
-  if(role==='qty')return context+l('확인수량 값 자체를 0 이상의 정수로 읽을 수 없어요.','The checked quantity value is not a non-negative whole number.');
-  return context+l(labels[role]+' 값을 읽을 수 없어요. 수식이 아닌 값인지 확인해 주세요.',labels[role]+' could not be read. Check that it is a value rather than a formula.');
+  if(issue==='formula')return context+l(labels[role]+' 셀에 수식이 있어요. 값으로 바꿔 연결해 주세요.','The '+labels[role]+' cell contains a formula. Paste its value, then reconnect.')+address;
+  if(role==='qty'&&issue==='number-format')return context+l('확인수량의 표시 형식을 읽을 수 없어요. 이 열이 수량 열인지 확인해 주세요.','The checked quantity uses an unsupported display format. Confirm that this is the quantity column.')+address;
+  if(role==='qty'&&issue==='cell-type')return context+l('확인수량 셀을 숫자로 읽을 수 없어요. 날짜나 오류값이 들어 있는지 확인해 주세요.','The checked quantity cell is not a numeric value. Check for dates or cell errors.')+address;
+  if(issue==='number-format')return context+l(labels[role]+'의 표시 형식을 읽을 수 없어요.',labels[role]+' uses an unsupported display format.')+address;
+  if(issue==='cell-type')return context+l(labels[role]+' 셀의 값 유형을 읽을 수 없어요.',labels[role]+' uses an unsupported cell type.')+address;
+  if(role==='qty')return context+l('확인수량 값 자체를 0 이상의 정수로 읽을 수 없어요.','The checked quantity value is not a non-negative whole number.')+address;
+  return context+l(labels[role]+' 값을 읽을 수 없어요. 연결한 열과 셀 값을 확인해 주세요.',labels[role]+' could not be read. Check the mapped column and the cell value.')+address;
  }
  async function loadReference(override,selection){
   const token=++version;++admission;
@@ -254,7 +262,9 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
    enable(true);
    worker.value=record.operatorName??'';
    if(!record.referenceKey)return true;
-   const saved=Array.isArray(prior?.stores)?prior.stores.find(item=>item?.store===record.store&&item.orderId===record.legacyReference?.order?.id):null;
+   const order=record.legacyReference?.order;
+   const saved=Array.isArray(prior?.stores)?prior.stores.find(item=>item?.store===record.store&&
+    item.orderId===order?.id&&item.grade===order?.grade):null;
    if(prior?.scope!==scope||!Array.isArray(prior.stores)||prior.stores.length>legacyReturnWorkbookRowLimit||
      !prior.stores.every(item=>item&&typeof item.store==='string'&&item.store.length>0&&validLegacyReference(selectedReference(item)))||
      JSON.stringify(selectedReference(saved))!==JSON.stringify(record.legacyReference))return false;
@@ -267,7 +277,7 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
    if(pending){notices(l('기준 엑셀을 읽고 있어요. 잠시 기다려 주세요.','Reading the workbook. Wait a moment.'));return null;}
    if(failure){notices(l('기준 엑셀 연결을 먼저 확인해 주세요.','Check the reference workbook first.'));return null;}
    if(!store||stores.length&&!record(store)){
-    notices(!orderLabel.hidden?l('검수할 등급 오더를 선택해 주세요.','Choose the grade order to inspect.'):
+    notices(!orderLabel.hidden?l('검수할 등급을 선택해 주세요.','Choose the inspection grade.'):
       l('기준이 연결된 매장을 선택해 주세요.','Choose a store with reference data.'));
     if(!orderLabel.hidden)orderSelect.focus();
     return null;

@@ -365,7 +365,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     $('physicalStoreName').textContent = active.store;
     $('physicalWaybillCaption').textContent=active.untracked?l('반품 검수','Returns inspection'):'Tracking no.';
     const gradeOrder=active.legacyReference?.order;
-    $('physicalWaybillName').textContent=gradeOrder?gradeOrder.grade+' · '+gradeOrder.id:active.untracked?l('ASN 없음','No ASN'):active.waybill;
+    $('physicalWaybillName').textContent=gradeOrder?[gradeOrder.grade,gradeOrder.id].filter(Boolean).join(' · '):active.untracked?l('ASN 없음','No ASN'):active.waybill;
     $('physicalRecentScopeName').textContent = $('physicalRecentScopeName').title = scopeLabel(active);
     const resume=active.fieldInspection&&!finished&&resumed?.key===active.key;
     $('physicalResumeStatus').hidden=!resume;
@@ -471,7 +471,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   async function renderHistory() {
     const source = records, host = $('physicalSaved');
     const build = r => {
-      const b = node('button', [r.store,r.referenceOrder?r.referenceOrder.grade+' · '+r.referenceOrder.id:r.untracked?l('ASN 없음','No ASN'):r.waybill, r.finishedAt ? l('완료','Finished') : l('작업 중','In progress')].join(' · '));
+      const b = node('button', [r.store,r.referenceOrder?[r.referenceOrder.grade,r.referenceOrder.id].filter(Boolean).join(' · '):r.untracked?l('ASN 없음','No ASN'):r.waybill, r.finishedAt ? l('완료','Finished') : l('작업 중','In progress')].join(' · '));
       b.type = 'button';
       b.onclick = () => { if (!mayLeave()) return; void run(async () => {
         const token=++openGeneration,workspace=scope;

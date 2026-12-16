@@ -288,6 +288,7 @@ test('manual mapping identifies duplicate store and SKU by row without exposing 
  await manual.locator('#physicalSetupApplyMapping').click();
  const status=page.locator('#physicalSetupStatus');
  await expect(status).toContainText('엑셀 3행: 앞선 행과 매장·SKU가 같아요');
+ await expect(status).toContainText('통합자료 시트의 A3 / B3 ↔ A2 / B2 (2행)');
  await expect(status).not.toContainText(/비공개 가상 매장|DUP-SECRET/);
  await expect(page.locator('#physicalStart')).toBeDisabled();
 });
@@ -314,20 +315,22 @@ test('a mapped Excel grade stays in the reference and never grades the physical 
  if(await storeStep.isVisible())await storeStep.click();
  const store=page.locator('#physicalStore');
  await store.fill('한남');await store.press('Enter');
- await expect(page.locator('#physicalSetupPlanned')).toContainText('0009 2 EA · 가상 B 3 EA');
- await expect(page.locator('#physicalSetupPlanned')).toContainText('5 EA');
+ await expect(page.locator('#physicalStart')).toBeDisabled();
+ await page.locator('#physicalSetupOrder').selectOption('0009');
+ await expect(page.locator('#physicalSetupPlanned')).toContainText('0009 2 EA');
+ await expect(page.locator('#physicalSetupPlanned')).not.toContainText('가상 B');
  await page.locator('#physicalStart').click();
  await enterScan(page.locator('#physicalScan'),'EXCEL-GRADE-SKU');
  await expect(page.locator('#physicalLastGrade')).toHaveText('');
- await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 5 EA');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 2 EA');
  await page.reload();await launch(page);
  await page.locator('#physicalHistory summary').click();
  await page.locator('#physicalSaved').getByRole('button',{name:/한남.*작업 중/}).click();
  await expect(page.locator('#physicalLastGrade')).toHaveText('');
- await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 5 EA');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 2 EA');
  await page.locator('#physicalResultsTrigger').press('Enter');
  await page.locator('#physicalLegacyReference summary').click();
- await expect(page.locator('#physicalLegacyCompare')).toContainText('0009 2 EA · 가상 B 3 EA');
+ await expect(page.locator('#physicalLegacyCompare')).toContainText('0009 2 EA');
  await page.locator('#physicalResultsClose').click();
  await page.locator('#physicalSelectProfileGrade').click();
  await expect(page.locator('#physicalFinishGradeCode option')).toHaveText(['프로필 등급 선택','0009 · 불용','A · 가용']);
@@ -347,7 +350,7 @@ test('mapping a grade does not silently combine the same store, SKU and grade',a
  for(const [role,heading] of Object.entries({Seller:'목적지',Sku:'코드값',Qty:'대조수량',Grade:'원본 등급'}))
   await manual.locator('#physicalSetupMap'+role).selectOption(heading);
  await manual.locator('#physicalSetupApplyMapping').click();
- await expect(page.locator('#physicalSetupStatus')).toContainText('3행: 같은 매장·SKU의 등급이 비었거나 앞선 행과 같아요.');
+ await expect(page.locator('#physicalSetupStatus')).toContainText('3행: 같은 매장·등급에 동일한 SKU가 두 번 있어요.');
  await expect(page.locator('#physicalStart')).toBeDisabled();
 });
 
@@ -438,4 +441,39 @@ test('one-off column profile transfers headings without records or changing eith
   await expect(other.locator('#physicalSetupPlanned')).toContainText('7 EA');
   expect(await other.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([key])=>/profile/i.test(key))))).toEqual(before);
  }finally{await recipient.close();}
+});
+
+test('flat Excel grade mapping needs no order number and restores the chosen grade',async({beam:page})=>{
+ await page.setViewportSize({width:1024,height:600});
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('가상 작업자');
+ const file=workbook([{name:'가상 상세',header:['매장','SKU','수량 기록','오더번호','상품 상태','상품바코드'],
+  rows:[
+   ['한남','SHARED-SKU',2,'','A',1234567890123],
+   ['한남','SHARED-SKU',4,'미정','B',1234567890123],
+   ['한남','SHARED-SKU',7,'','C',1234567890123],
+   ['한남','OTHER-SKU',3,'미정','B',1234567890124],
+  ],numeric:new Set([2,5])}]);
+ await page.locator('#physicalSetupReference').setInputFiles({name:'flat-orders.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
+ const manual=page.locator('#physicalSetupManual');
+ await manual.locator(':scope > summary').click();
+ for(const [role,heading] of Object.entries({Seller:'매장',Sku:'SKU',Qty:'수량 기록',Grade:'상품 상태',Barcode:'상품바코드'}))
+  await manual.locator('#physicalSetupMap'+role).selectOption(heading);
+ await manual.locator('#physicalSetupApplyMapping').click();
+ await expect(page.locator('#physicalSetupStatus')).toContainText('매장 1');
+ await finishMapping(page);
+ const store=page.locator('#physicalStore'),choice=page.locator('#physicalSetupOrder'),preview=page.locator('#physicalSetupPlanned');
+ await store.fill('한남');await store.press('Enter');
+ await expect(choice.locator('option')).toHaveText(['등급 선택','A','B','C']);
+ await expect(page.locator('#physicalStart')).toBeDisabled();
+ await choice.selectOption('A');await expect(preview).toContainText('2 EA');
+ await choice.selectOption('C');await expect(preview).toContainText('7 EA');await expect(preview).not.toContainText('OTHER-SKU');
+ await page.locator('#physicalStart').click();
+ await expect(page.locator('#physicalWaybillName')).toHaveText('C');
+ await enterScan(page.locator('#physicalScan'),'1234567890123');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 7 EA');
+ await page.reload();await launch(page);
+ await page.locator('#physicalHistory summary').click();
+ await page.locator('#physicalSaved').getByRole('button',{name:/한남.*C.*작업 중/}).click();
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 7 EA');
 });

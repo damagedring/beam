@@ -107,3 +107,40 @@ test('Excel number display may differ from the stored count without masking real
   {issue:'formula',row:2,role:'qty'},
  ]);
 });
+
+test('manual mapping ignores unmapped optional columns and reports the exact earlier duplicate row',async({page})=>{
+ const header=['매장','SKU','확인수량','상품바코드','대상 매장','대상 코드'];
+ const rows=Array.from({length:14},(_,i)=>['기본 매장',i===13?'DEFAULT-2':'DEFAULT-'+i,1,'→ 별도 확인 '+i,'실제 매장','ITEM-'+i]);
+ const file=workbook([{name:'가상 대조',header,rows,numeric:new Set([2])}]);
+ const bytes=[...new Uint8Array(await file.arrayBuffer())];
+ await page.addScriptTag({content:body});
+ const result=await page.evaluate(async values=>{
+  const input=new File([new Uint8Array(values)],'manual-row-15.xlsx');
+  let automatic;
+  try{await window.legacyRead.readLegacyReturnStores(input);}
+  catch(e){automatic={issue:e.issue,sheet:e.sheet,row:e.row,identityCells:e.identityCells,prior:e.prior};}
+  const [manual]=await window.legacyRead.readLegacyReturnStores(input,undefined,{manual:true,seller:'대상 매장',sku:'대상 코드',qty:'확인수량'},{sheet:'가상 대조',row:1});
+  return {automatic,store:manual.store,codes:manual.codes??null,items:manual.reference.rows.length,last:manual.reference.rows.at(-1)};
+ },bytes);
+ expect(result).toEqual({
+  automatic:{issue:'duplicate',sheet:'가상 대조',row:15,identityCells:['A15','B15'],prior:{date:null,n:4,identityCells:['A4','B4']}},
+  store:'실제 매장',codes:null,items:14,last:{sku:'ITEM-13',checked:1,source:'가상 대조!C15'}
+ });
+});
+
+test('flat grade headings keep the same SKU separate by grade without order numbers',async({page})=>{
+ const heading=['매장','SKU','확인수량','재등록오더번호','반품등급'];
+ const rows=[['한남','SKU-SAME',2,'','A'],['한남','SKU-SAME',3,'미정','B']];
+ const files=[rows,[...rows,['한남','SKU-SAME',9,'','A']],[...rows,['한남','OTHER',9,'','']]]
+  .map(data=>workbook([{name:'가상 상세',header:heading,rows:data,numeric:new Set([2])}]));
+ const bytes=await Promise.all(files.map(async file=>[...new Uint8Array(await file.arrayBuffer())]));
+ await page.addScriptTag({content:body});
+ const [parsed, duplicate, conflict]=await page.evaluate(async values=>Promise.all(values.map(async data=>{
+  const file=new File([new Uint8Array(data)],'flat-orders.xlsx');
+  try{return (await window.legacyRead.readLegacyReturnStores(file)).map(x=>[x.grade,x.reference.rows[0].checked]);}
+  catch(e){return [e.issue,e.row,e.role,e.prior?.n];}
+ })),bytes);
+ expect(parsed).toEqual([['A',2],['B',3]]);
+ expect(duplicate).toEqual(['duplicate',4,'grade',2]);
+ expect(conflict).toEqual(['missing',4,'grade',undefined]);
+});

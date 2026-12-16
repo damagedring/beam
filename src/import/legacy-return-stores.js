@@ -10,14 +10,14 @@ const names=[
  new Set(['확인수량','검수수량','checkedqty','checkedquantity']),
  new Set(['바코드','상품바코드','barcode','ean','upc']),
  new Set(['상품명','제품명','품목명','productname','itemname']),
- new Set(), // Workbook grade is admitted only through an explicit mapping.
+ new Set(['반품등급','상품등급','재등록등급','등급','grade']),
 ];
 const workbookLimitError=()=>Object.assign(Error('Too many legacy return rows.'),{name:'LegacyReturnWorkbookRowLimit'});
-const rowProblem=(issue,row,role)=>Object.assign(Error('The comparison rows could not be verified.'),{name:'LegacyReturnRow',issue,row,role});
+const rowProblem=(issue,row,role,details)=>Object.assign(Error('The comparison rows could not be verified.'),{name:'LegacyReturnRow',issue,row,role,...details});
 const hasValue=cell=>!!(cell&&(cell.formula||cell.v?.value?.trim()||cell.ts?.some(t=>t.value.trim())));
-function rowCell(cell,strings,formats,isQty,row,role){
- try{return readCell(cell,strings,formats,isQty);}
- catch(error){throw rowProblem(error?.legacyCellIssue??'invalid',row,role);}
+function rowCell(cell,strings,formats,isQty,row,role,sheet){
+ try{return readCell(cell,strings,formats,isQty,{numericBarcode:role==='barcode'});}
+ catch(error){throw rowProblem(error?.legacyCellIssue??'invalid',row,role,{sheet,cell:cell?.r});}
 }
 const normalize=v=>v.normalize('NFKC').toLowerCase().replace(/[\s_-]/g,'');
 const profileKeys=['seller','sku','qty','barcode','name','grade'];
@@ -123,24 +123,25 @@ async function readDetail(reader,part,sheet,strings,formats,profile,headerRow){
     throw rowProblem('earlier',n);
    continue;
   }
-  const sku=rowCell(row.get(skuCol),strings,formats,false,n,'sku');
-  const rawStore=rowCell(row.get(storeCol),strings,formats,false,n,'store');
+  const sku=rowCell(row.get(skuCol),strings,formats,false,n,'sku',sheet);
+  const rawStore=rowCell(row.get(storeCol),strings,formats,false,n,'store',sheet);
   if(summaryLabel(sku)||summaryLabel(rawStore))continue;
-  const barcode=barcodeCol?rowCell(row.get(barcodeCol),strings,formats,false,n,'barcode'):'';
-  const name=nameCol?rowCell(row.get(nameCol),strings,formats,false,n,'name'):'';
-  const value=rowCell(row.get(qtyCol),strings,formats,true,n,'qty');
+  const barcode=barcodeCol?rowCell(row.get(barcodeCol),strings,formats,false,n,'barcode',sheet):'';
+  const name=nameCol?rowCell(row.get(nameCol),strings,formats,false,n,'name',sheet):'';
+  const value=rowCell(row.get(qtyCol),strings,formats,true,n,'qty',sheet);
   const qtyMerge=merges.find(m=>m.c1<=qtyCol&&qtyCol<=m.c2&&m.r1<=n&&n<=m.r2);
   if(qtyMerge)throw rowProblem('merged',n,'qty');
   if(!sku&&!rawStore&&!barcode&&value==='')continue;
-  const grade=gradeCol?rowCell(row.get(gradeCol),strings,formats,false,n,'grade'):'';
+  const grade=gradeCol?rowCell(row.get(gradeCol),strings,formats,false,n,'grade',sheet):'';
   if(grade&&!safe(grade,120))throw rowProblem('invalid',n,'grade');
-  const store=rawStore||rowCell(get(storeCol,n),strings,formats,false,n,'store');
+  if(gradeCol&&!grade)throw rowProblem('missing',n,'grade',{sheet,cell:row.get(gradeCol)?.r});
+  const store=rawStore||rowCell(get(storeCol,n),strings,formats,false,n,'store',sheet);
   if(!safe(sku,160))throw rowProblem(sku?'invalid':'missing',n,'sku');
   if(!safe(store,512))throw rowProblem(store?'invalid':'missing',n,'store');
   if(barcode&&!safe(barcode,160))throw rowProblem('invalid',n,'barcode');
   if(name&&!safe(name,512))throw rowProblem('invalid',n,'name');
   if(output.length>=legacyReturnWorkbookRowLimit)throw workbookLimitError();
-  output.push({store,sku,barcode,name,...(gradeCol?{grade:grade||null}:{}),checked:value===''?null:value,n,source:sheet+'!'+(row.get(qtyCol)?.r??'행'+n)});
+  output.push({store,sku,barcode,name,...(gradeCol?{grade:grade||null}:{}),checked:value===''?null:value,n,identityCells:[get(storeCol,n)?.r,row.get(skuCol)?.r],source:sheet+'!'+(row.get(qtyCol)?.r??'행'+n)});
  }
  if(!output.length)throw Error(sheet+' 시트에 대조할 품목이 없어요.');
  return output;
@@ -289,7 +290,7 @@ export async function legacyReturnHeaderChoices(file,MetadataParser=globalThis.D
 
 export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMParser,profile,selection){
  if(!safe(file?.name,255))throw Error('파일 이름을 확인할 수 없어요.');
- const source=createWorkbookSource(file), stores=new Map(), parts=new Set(),codes=new Map();
+ const source=createWorkbookSource(file), stores=new Map(), parts=new Set();
  let observed=0;
  try{
   const reader=await source.openRead({language:'ko',MetadataParser});
@@ -313,29 +314,33 @@ export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMP
    const date=period(sheet);
    for(const entry of await readDetail(reader,part,sheet,strings,formats,profile,selection?.sheet===sheet&&profile?.manual?selection.row:undefined)){
     if(++observed>legacyReturnWorkbookRowLimit)throw workbookLimitError();
-    const {store,sku,barcode,name,grade,checked,n,source:location}=entry;
+    const {store,sku,barcode,name,grade,checked,n,identityCells,source:location}=entry;
+    const gradeKey=grade?.normalize('NFKC').toLowerCase()||'';
+    const scope=JSON.stringify([store,gradeKey]);
+    const bucket=stores.get(scope)??{store,grade,items:new Map(),aliases:new Map()};
     if(barcode){
-     const aliases=codes.get(store)??new Map();
-     if(aliases.has(barcode)&&aliases.get(barcode)!==sku)throw Error(store+' 매장에서 같은 바코드를 여러 SKU에 연결했어요.');
-     aliases.set(barcode,sku);codes.set(store,aliases);
+     if(bucket.aliases.has(barcode)&&bucket.aliases.get(barcode)!==sku)
+      throw Error('같은 바코드를 여러 SKU에 연결했어요.');
+     bucket.aliases.set(barcode,sku);
     }
-    const group=stores.get(store)??new Map();
+    const group=bucket.items;
     const row=group.get(sku)??{cells:[],sheets:new Map(),names:new Set()};
-    const sameSheet=row.sheets.get(sheet),gradeKey=grade?.normalize('NFKC').toLowerCase()||'';
-    if(sameSheet){
-     if(!gradeKey||sameSheet.grades.has('')||sameSheet.grades.has(gradeKey))throw rowProblem('duplicate',n,grade!==undefined?'grade':undefined);
-     sameSheet.grades.add(gradeKey);
-    }else{
-     if(row.sheets.size&&(!date||[...row.sheets.values()].some(({date:d})=>!d||d[0]!==date[0]||d[1]===date[1])))
-      throw Error('같은 매장·SKU를 합산할 시기를 확인할 수 없어요: '+sku);
-     row.sheets.set(sheet,{date,grades:new Set([gradeKey])});
-    }
-    row.cells.push({checked,location,grade});
+    const prior=row.sheets.get(sheet);
+    if(prior)throw rowProblem('duplicate',n,grade?'grade':undefined,{sheet,identityCells,prior});
+    if(row.sheets.size&&(!date||[...row.sheets.values()].some(({date:d})=>!d||d[0]!==date[0]||d[1]===date[1])))
+     throw Error('같은 매장·SKU를 합산할 시기를 확인할 수 없어요: '+sku);
+    row.sheets.set(sheet,{date,n,identityCells});
+    row.cells.push({checked,location,grade:bucket.grade});
     if(name)row.names.add(name);
-    group.set(sku,row);stores.set(store,group);
+    group.set(sku,row);stores.set(scope,bucket);
    }
   }
-  return [...stores].map(([store,group])=>{
+  const scoped=new Map();
+  for(const {store,grade} of stores.values()){
+   if(scoped.has(store)&&scoped.get(store)!==!!grade)throw Error('같은 매장의 기준 시트마다 엑셀 등급 연결이 달라요.');
+   scoped.set(store,!!grade);
+  }
+  return [...stores.values()].map(({store,grade,items:group,aliases})=>{
    const rows=[...group].map(([sku,{cells,names}])=>{
     const source=cells.map(c=>c.location).join(' · ');
     const checked=cells.some(c=>c.checked===null)?null:cells.reduce((sum,c)=>sum+c.checked,0);
@@ -344,9 +349,8 @@ export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMP
     return {sku,...(names.size===1?{name:[...names][0]}:{}),checked,source,...(gradeRows?{gradeRows}:{})};
    });
    if(!rows.some(r=>r.checked!==null))throw Error(store+' 매장에 확인된 수량이 없어요.');
-   const aliases=codes.get(store);
-   if(aliases&&[...aliases].some(([key,sku])=>key!==sku&&group.has(key)))throw Error(store+' 매장에서 바코드와 SKU가 서로 충돌해요.');
-   return {store,reference:{file:file.name,rows},...(aliases?{codes:[...aliases]}:{})};
+   if(aliases.size&&[...aliases].some(([key,sku])=>key!==sku&&group.has(key)))throw Error(store+' 매장에서 바코드와 SKU가 서로 충돌해요.');
+   return {store,...(grade?{grade}:{}),reference:{file:file.name,rows},...(aliases.size?{codes:[...aliases]}:{})};
   });
  }finally{source.dispose();}
 }
