@@ -7,18 +7,33 @@ const coordinate=/^([A-Z]{1,3})([1-9][0-9]{0,6})$/;
 function colNumber(col) {
   return /^[A-Z]{1,3}$/.test(col) ? [...col].reduce((val, c)=>val*26+c.charCodeAt(0)-64,0) : 0;
 }
+export const legacyBuiltinNumberFormats = new Map([
+  [0,'General'], [1,'0'], [2,'0.00'], [3,'#,##0'], [4,'#,##0.00'],
+  [37,'#,##0;(#,##0)'], [38,'#,##0;[Red](#,##0)'],
+  [39,'#,##0.00;(#,##0.00)'], [40,'#,##0.00;[Red](#,##0.00)'],
+]);
+const cellProblem=(issue,message)=>Object.assign(Error(message),{legacyCellIssue:issue});
+// Presentation alone must not turn a stored integer into a fractional count.
+// Reject masks that change its meaning (dates, percent, currency or scaling).
+function plainQuantityFormat(format){
+  if(format==='General')return true;
+  const positive=(format??'').split(';',1)[0].replace(/^\[(?:black|blue|cyan|green|magenta|red|white|yellow)\]/i,'')
+    .replace(/[_*][() .-]/g,'').trim();
+  return /^(?:0+|#,##0)(?:\.[0#]+)?$/.test(positive);
+}
 export function readCell(cell, strings, formats, isQty) {
   if (!cell) return '';
   const {type,formula,s}=cell;
-  if (formula || ![null,'n','s','inlineStr','str'].includes(type)) throw Error('Use a plain cell value.');
+  if(formula)throw cellProblem('formula','Use a value, not a formula.');
+  if(![null,'n','s','inlineStr','str'].includes(type))throw cellProblem('cell-type','Use a plain cell value.');
   const raw=cell.v?.value??'';
   if (type==='s' && (!/^\d+$/.test(raw) || !(+raw in strings))) throw Error('Invalid shared string.');
   const value=type==='s' ? strings[+raw] : type==='inlineStr' ? (cell.ts??[]).map(t=>t.value).join('') : raw;
   if (!value.trim()) return '';
   const numeric=type===null || type==='n';
   const format=formats[Number(s||0)];
-  if(numeric && !(format==='General'||/^0+$/.test(format)||isQty&&format==='#,##0'))
-    throw Error('Save quantities as whole numbers and SKUs as text or a simple zero mask.');
+  if(numeric && !(isQty?plainQuantityFormat(format):format==='General'||/^0+$/.test(format)))
+    throw cellProblem('number-format','Unsupported Excel display format.');
   return isQty ? quantityValue(value,numeric) : identifierValue(value,numeric,format);
 }
 export async function readLegacyCheckedWorkbook(file, selection, MetadataParser=globalThis.DOMParser) {
@@ -44,7 +59,7 @@ export async function readLegacyCheckedWorkbook(file, selection, MetadataParser=
     const part=path.startsWith('xl/')?path:'xl/'+path.replace(/^\.\//,'');
     if(!/^xl\/worksheets\/[\w.-]+\.xml$/.test(part)||!reader.has(part))throw Error('Invalid worksheet path.');
     const styleDoc=await reader.xml('xl/styles.xml');
-    const codes=new Map([[0,'General'],[1,'0'],[3,'#,##0']]);
+    const codes=new Map(legacyBuiltinNumberFormats);
     for(const f of nodes(styleDoc,'numFmt'))codes.set(Number(f.getAttribute('numFmtId')),f.getAttribute('formatCode'));
     const formats=nodes(nodes(styleDoc,'cellXfs')[0],'xf').map(f=>codes.get(Number(f.getAttribute('numFmtId'))));
     if(!formats.length)formats.push('General');
