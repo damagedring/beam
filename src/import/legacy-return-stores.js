@@ -17,6 +17,7 @@ const headerText=(cell,strings,formats)=>cell&&!cell.formula&&['s','inlineStr','
 function matchingColumns(labels,aliases,profile,label,preferChecked=false){
  const mapped=profile?.[label], comparable=MappingCore.comparableHeader;
  const byMapping=mapped?[...labels].filter(([,values])=>values.some(value=>comparable(value)===comparable(mapped))).map(([col])=>col):[];
+ if(profile?.manual&&label)return byMapping;
  const byAlias=[...labels].filter(([,values])=>values.some(value=>aliases.has(normalize(value)))).map(([col])=>col);
  return preferChecked&&byAlias.length?byAlias:byMapping.length?byMapping:byAlias;
 }
@@ -171,6 +172,7 @@ async function readLinkedOrders(reader,sheets,strings,formats,file,profile){
  const value=(cell,qty=false)=>readCell(cell,strings,formats,qty);
  const linked=sheets.filter(entry=>entry.links.length);
  if(!linked.length)return null;
+ if(profile?.manual)throw linkedError();
  const valueHeaders=(rows)=>[...rows].filter(([r])=>r<=35).map(([r,cells])=>[r,headerFields(cells,value,required,profile)]).filter(([,h])=>h&&!h.has('sku'));
  const required=['order','store','grade'], candidates=[];
  for(const entry of linked){
@@ -234,6 +236,29 @@ async function readLinkedOrders(reader,sheets,strings,formats,file,profile){
  }
  if(!result.length||result.length!==sources.size)throw linkedError();
  return result;
+}
+
+// Offer heading names only, never a data-range selector. Every detail sheet is still validated on apply.
+export async function legacyReturnHeaderChoices(file,MetadataParser=globalThis.DOMParser){
+ const source=createWorkbookSource(file);
+ try{
+  const reader=await source.openRead({language:'ko',MetadataParser});
+  const wb=await reader.xml('xl/workbook.xml'),rels=await reader.xml('xl/_rels/workbook.xml.rels');
+  const sheet=nodes(wb,'sheet').find(e=>!['hidden','veryHidden'].includes(e.getAttribute('state'))&&!summaryLabel(e.getAttribute('name')??''));
+  if(!sheet||!rels)throw Error('No detail sheet.');
+  const part=worksheetPart(sheet,rels,reader);
+  if(nodes(await reader.xml(part),'hyperlink').length)throw linkedError();
+  const strings=await reader.strings(),formats=styleFormats(await reader.xml('xl/styles.xml'));
+  const choices=[],seen=new Set();
+  await reader.visit(part,'row',cells=>{
+   if(cells.rowNumber>24||choices.length>=12||cells.length>256)return;
+   const names=cells.map(c=>headerText(c,strings,formats)).filter(value=>safe(value,160));
+   const unique=names.filter(name=>names.filter(v=>MappingCore.comparableHeader(v)===MappingCore.comparableHeader(name)).length===1);
+   const key=JSON.stringify(unique);
+   if(unique.length>=3&&!seen.has(key)){seen.add(key);choices.push({row:cells.rowNumber,names:unique});}
+  },sheet.getAttribute('name'));
+  return choices;
+ }finally{source.dispose();}
 }
 
 export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMParser,profile){

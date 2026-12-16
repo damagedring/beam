@@ -109,6 +109,19 @@
   <label><span data-ko="기준 엑셀 (선택)" data-en="Reference XLSX (optional)">기준 엑셀 (선택)</span><input id="physicalSetupReference" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
   <button id="physicalSetupClearReference" type="button" data-ko="연결 해제" data-en="Clear reference">연결 해제</button>
   <p id="physicalSetupStatus" role="status"></p>
+  <details id="physicalSetupManual" hidden>
+   <summary data-ko="엑셀 열 직접 연결" data-en="Map Excel columns">엑셀 열 직접 연결</summary>
+   <div id="physicalSetupManualFields">
+    <label><span data-ko="제목 행" data-en="Header row">제목 행</span><select id="physicalSetupHeaderOptions"></select></label>
+    <label><span data-ko="매장" data-en="Store">매장</span><select id="physicalSetupMapSeller"></select></label>
+    <label><span data-ko="SKU" data-en="SKU">SKU</span><select id="physicalSetupMapSku"></select></label>
+    <label><span data-ko="비교 수량" data-en="Comparison quantity">비교 수량</span><select id="physicalSetupMapQty"></select></label>
+    <label><span data-ko="제품명 (선택)" data-en="Product name (optional)">제품명 (선택)</span><select id="physicalSetupMapName"></select></label>
+    <label><span data-ko="바코드 (선택)" data-en="Barcode (optional)">바코드 (선택)</span><select id="physicalSetupMapBarcode"></select></label>
+   </div>
+   <button id="physicalSetupApplyMapping" type="button" data-ko="연결 적용" data-en="Apply mapping" disabled>연결 적용</button>
+   <p id="physicalSetupMapStatus" role="status"></p>
+  </details>
  </section>
  <section id="physicalStoreGate" aria-label="매장 선택" data-ko-label="매장 선택" data-en-label="Select store">
   <form id="physicalStoreForm">

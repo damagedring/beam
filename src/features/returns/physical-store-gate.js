@@ -1,6 +1,6 @@
 import {createIndexedRecoveryStore} from '../../platform/indexed-recovery.js';
 import {validLegacyReference} from './physical-legacy-comparison.js';
-import {readLegacyReturnStores} from '../../import/legacy-return-stores.js';
+import {legacyReturnHeaderChoices,readLegacyReturnStores} from '../../import/legacy-return-stores.js';
 
 export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,getReferenceHeaders,live}){
  const file=$('physicalSetupReference'),worker=$('physicalSetupWorker'),overview=$('physicalSetupPlanned');
@@ -30,6 +30,54 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
   if(!options.some(item=>item.orderId===chosenOrder))chosenOrder=options.length===1?options[0].orderId:'';
   orderSelect.value=chosenOrder;
  }
+ const manual=$('physicalSetupManual'),headerOptions=$('physicalSetupHeaderOptions'),applyMapping=$('physicalSetupApplyMapping');
+ const fields=$('physicalSetupManualFields'),mapStatus=$('physicalSetupMapStatus');
+ const mappings=Object.fromEntries(['seller','sku','qty','name','barcode'].map(key=>[key,$('physicalSetupMap'+key[0].toUpperCase()+key.slice(1))]));
+ let headerChoices=[],inspectedFile=null,mapGeneration=0;
+ function fieldValues(){return Object.fromEntries(Object.entries(mappings).map(([key,select])=>[key,select.value]));}
+ function validateMapping(){
+  const {seller,sku,qty,...optional}=fieldValues(),values=[seller,sku,qty,...Object.values(optional).filter(Boolean)];
+  applyMapping.disabled=pending||!seller||!sku||!qty||new Set(values).size!==values.length;
+ }
+ function resetMapping(){
+  ++mapGeneration;inspectedFile=null;headerChoices=[];manual.open=false;
+  fields.hidden=true;headerOptions.replaceChildren();applyMapping.disabled=true;mapStatus.textContent='';
+ }
+ function showMapping(){
+  const row=headerChoices[Number(headerOptions.value)];
+  const profile=getReferenceHeaders();
+  for(const [key,select] of Object.entries(mappings)){
+   const empty=node('option',l('선택 안 함','Not mapped'));empty.value='';
+   select.replaceChildren(empty,...(row?.names??[]).map(value=>{const item=node('option',value);item.value=value;return item;}));
+   if(row?.names.includes(profile?.[key]))select.value=profile[key];
+  }
+  validateMapping();
+ }
+ headerOptions.onchange=showMapping;
+ for(const select of Object.values(mappings))select.onchange=validateMapping;
+ manual.ontoggle=async()=>{
+  const source=file.files[0];
+  if(!manual.open||!source||source===inspectedFile)return;
+  const token=++mapGeneration;
+  fields.hidden=true;applyMapping.disabled=true;
+  mapStatus.textContent=l('열 제목을 읽고 있어요…','Reading column headings…');
+  try{
+   const list=await legacyReturnHeaderChoices(source);
+   if(token!==mapGeneration||source!==file.files[0]||!live())return;
+   if(!list.length)throw Error('No headings.');
+   inspectedFile=source;headerChoices=list;
+   headerOptions.replaceChildren(...list.map(({row,names},i)=>{
+    const option=node('option',row+l('행 · ',' · ')+names.slice(0,4).join(' / '));option.value=String(i);return option;
+   }));
+   fields.hidden=false;mapStatus.textContent='';showMapping();
+  }catch(problem){
+   if(token!==mapGeneration||source!==file.files[0]||!live())return;
+   mapStatus.textContent=problem?.name==='LinkedOrderMismatch'
+    ?l('요약 링크가 있는 파일은 오더와 상세 열을 먼저 자동으로 확인해요.','Linked orders must use the automatic detail check.')
+    :l('선택할 수 있는 열 제목을 찾지 못했어요.','Could not find column headings to choose from.');
+  }
+ };
+ applyMapping.onclick=()=>{if(!applyMapping.disabled)void loadReference({manual:true,...fieldValues()});};
  function render(name){
   $('physicalNewSetup').hidden=!mode;
   if(!mode)return;
@@ -41,6 +89,7 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
   const waiting=!allowAnonymous()&&!worker.value.trim();
   file.closest('label').hidden=waiting;
   $('physicalSetupClearReference').hidden=waiting||!file.files[0];
+  manual.hidden=waiting||!file.files[0];
   showOrders(waiting?'':name);
   const ref=record(name)?.reference;
   overview.replaceChildren();
@@ -68,7 +117,7 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
   $('physicalStart').disabled=pending||failure||(!allowAnonymous()&&!worker.value.trim())||(!!name&&stores.length>0&&!ref);
  }
  function enable(on,{keep=false,folder=null}={}){
-  ++admission;resetOrder();
+  ++admission;resetOrder();resetMapping();
   if(!keep){++version;stores=[];key=null;keyScope=null;pending=false;failure=false;file.value='';worker.value='';}
   mode=on;continuedFolder=folder;
   $('physicalReturns').toggleAttribute('data-field-setup',on);
@@ -81,29 +130,30 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
   $('physicalSetupStatus').textContent='';
  }
  worker.oninput=()=>{++admission;changed();};
- file.onchange=async()=>{
+ file.onchange=()=>{resetMapping();return loadReference();};
+ async function loadReference(override){
   const token=++version;++admission;
   stores=[];key=null;keyScope=null;failure=false;resetOrder();
-  const chosen=file.files[0];pending=!!chosen;
+  const chosen=file.files[0];pending=!!chosen;validateMapping();
   const status=$('physicalSetupStatus');
   status.textContent=chosen?l('엑셀에서 매장별 예정수량을 읽고 있어요…','Reading planned units by store…'):'';
   changed(true);
   if(!chosen)return;
   try{
-   const profile=getReferenceHeaders();
+   const profile=override??getReferenceHeaders();
    const parsed=await readLegacyReturnStores(chosen,undefined,profile);
-   if(profile!==getReferenceHeaders())throw Error('Active profile changed.');
+   if(!override&&profile!==getReferenceHeaders())throw Error('Active profile changed.');
    if(token!==version||!mode||!live())return;
-   stores=parsed;status.textContent=l('기준 엑셀 연결됨 · 매장 ','Reference workbook attached · Stores: ')+names().length;
+   stores=parsed;if(override)manual.open=false;status.textContent=l('기준 엑셀 연결됨 · 매장 ','Reference workbook attached · Stores: ')+names().length;
   }catch(problem){
    if(token!==version||!mode||!live())return;
    failure=true;status.textContent=problem?.name==='LinkedOrderMismatch'
     ?l('요약의 오더·매장·등급이 연결된 상세와 맞지 않아요. 기준 엑셀을 확인해 주세요.','The summary order, store or grade does not match its linked detail. Check the workbook.')
-    :l('엑셀에서 매장·SKU·확인수량을 확실히 읽지 못했어요. 파일을 다시 선택하거나 연결을 해제해 주세요.','Could not identify stores, SKUs and checked quantities. Choose another workbook or remove this reference.');
+    :l('엑셀에서 매장·SKU·확인수량을 확실히 읽지 못했어요. 엑셀 열을 직접 연결하거나 다른 파일을 선택해 주세요.','Could not identify stores, SKUs and checked quantities. Map the columns or choose another workbook.');
   }finally{
-   if(token===version&&mode&&live()){pending=false;changed(true);}
+   if(token===version&&mode&&live()){pending=false;validateMapping();changed(true);}
   }
- };
+ }
  $('physicalOptionalWaybill').onchange=()=>{
   const tracking=$('physicalWaybill'),enabled=$('physicalOptionalWaybill').checked;
   tracking.closest('.physical-waybill-field').hidden=!enabled;

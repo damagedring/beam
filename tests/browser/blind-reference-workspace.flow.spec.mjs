@@ -211,3 +211,37 @@ test('ASN-less import reuses the active Returns Excel headers and restores the p
  await expect(page.locator('#physicalLastProduct')).toHaveText('가상 소프트 니트');
  await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 3 EA');
 });
+
+test('manual column mapping attaches unfamiliar headings without changing the active profile',async({beam:page})=>{
+ await profile(page);
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('김하늘');
+ const before=await page.evaluate(()=>Object.entries(localStorage).filter(([,v])=>v.includes('Cry Later · Demo')&&v.includes('Expected Units')));
+ const file=workbook([{name:'통합자료',header:['표기값','수량값','코드값','목적지','Scan Key'],
+  rows:[['수동 연결 제품',2,'000R','한남','009100'],['다른 매장 제품',5,'001R','성수','009101']],numeric:new Set([1])}]);
+ await page.locator('#physicalSetupReference').setInputFiles({name:'이름이 다른 대조자료.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
+ await expect(page.locator('#physicalSetupStatus')).toContainText('확실히 읽지 못했어요');
+ const manual=page.locator('#physicalSetupManual');
+ await manual.locator('summary').click();
+ await expect(manual.locator('#physicalSetupMapSeller')).toBeVisible();
+ await manual.locator('#physicalSetupMapSeller').selectOption('목적지');
+ await manual.locator('#physicalSetupMapSku').selectOption('코드값');
+ await manual.locator('#physicalSetupMapQty').selectOption('수량값');
+ await manual.locator('#physicalSetupMapName').selectOption('코드값');
+ await expect(manual.locator('#physicalSetupApplyMapping')).toBeDisabled();
+ await manual.locator('#physicalSetupMapName').selectOption('표기값');
+ await manual.locator('#physicalSetupMapBarcode').selectOption('Scan Key');
+ await manual.locator('#physicalSetupApplyMapping').click();
+ await expect(page.locator('#physicalSetupStatus')).toContainText('매장 2');
+ const store=page.locator('#physicalStore');
+ await store.fill('한남');await store.press('Enter');
+ await expect(page.locator('#physicalSetupPlanned')).toContainText('수동 연결 제품');
+ await expect(page.locator('#physicalSetupPlanned')).toContainText('2 EA');
+ await page.locator('#physicalStart').click();
+ await enterScan(page.locator('#physicalScan'),'009100');
+ await expect(page.locator('#physicalLastProduct')).toHaveText('수동 연결 제품');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 2 EA');
+ const after=await page.evaluate(()=>Object.entries(localStorage).filter(([,v])=>v.includes('Cry Later · Demo')&&v.includes('Expected Units')));
+ expect(before.length).toBeGreaterThan(0);
+ expect(after).toEqual(before);
+});

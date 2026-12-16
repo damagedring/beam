@@ -150,3 +150,10 @@
 
 #physicalReturns[data-field-setup] #physicalSetupOrderLabel:not([hidden]){display:grid;gap:5px;margin-block:.55rem}
 #physicalReturns #physicalSetupOrder{min-block-size:44px;max-width:100%;font:inherit;color:inherit}
+
+#physicalSetupManual summary{cursor:pointer;font-size:.875rem;font-weight:650;padding-block:8px}
+#physicalSetupManualFields:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#physicalSetupManualFields label:first-child{grid-column:1/-1}
+#physicalSetupManualFields label{display:grid;gap:4px;font-size:.8125rem;min-width:0}
+#physicalSetupManualFields select{width:100%;min-width:0}
+#physicalSetupApplyMapping{margin-block:8px 0;border-radius:var(--beam-radius-pill)}
