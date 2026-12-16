@@ -449,3 +449,32 @@ test('the same recent work and Workspace controls work inside the launcher',asyn
  await page.locator('#workFolderClose').click();
  await expect(scan).toBeFocused();
 });
+
+test('native launcher dismissals return the actual Home hero and keep the scan input live',async({beam:page})=>{
+ await returnsInspection(page,{singleOrder:true});
+ const scan=page.locator('#barcode'), trigger=page.locator('#scanform [data-launch-anchor]');
+ const dialog=page.locator('#beamCommand'), homeHero=page.locator('#beamHome > .beam-home-hero');
+ await enterScan(scan,'0012345678901');
+ await trigger.click();
+ await dialog.locator('#beamCommandClose').click();
+ await expect(homeHero).toHaveCount(1);
+ await expect(scan).toBeFocused();
+ await trigger.click();
+ await page.keyboard.press('Escape');
+ await expect(homeHero).toHaveCount(1);
+ await expect(scan).toBeFocused();
+ await trigger.click();
+ await expect(dialog.locator('.beam-home-hero')).toBeVisible();
+ const hadError=await dialog.evaluate(el=>{
+   const trigger=document.querySelector('#scanform [data-launch-anchor]');
+   el.close();trigger.click();
+   return !el.open;
+ });
+ expect(hadError).toBe(false);
+ await expect(dialog.locator('#beamCommandValue')).toBeFocused();
+ await page.keyboard.press('Escape');
+ await expect(scan).toBeFocused();
+ await enterScan(scan,'0012345678901');
+ await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('2');
+ await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(2);
+});

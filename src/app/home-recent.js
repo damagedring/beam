@@ -28,10 +28,17 @@ export function attachHomeRecent({$, document, navigation, l, listReturns, openR
     if(opening)return;
     if(!canOpen()){notify(l('진행 중인 입력이나 저장을 먼저 마쳐 주세요.','Finish the current input or save first.'));return;}
     opening=true;
-    if(launcher)document.dispatchEvent(new document.defaultView.Event('beam-launcher-recent-open'));
+    const handoff={restoreFocus:null};
+    if(launcher)document.dispatchEvent(new document.defaultView.CustomEvent('beam-launcher-recent-open',{detail:handoff}));
     try{
-     if(await row.open()===false)notify(l('이 작업을 바로 열 수 없어요. Workspace나 검색에서 다시 확인해 주세요.','Could not reopen this work. Check Workspace or search.'));
-    }catch{notify(l('작업을 불러오지 못했어요.','Could not load this work.'));}
+     if(await row.open()===false){
+      notify(l('이 작업을 바로 열 수 없어요. Workspace나 검색에서 다시 확인해 주세요.','Could not reopen this work. Check Workspace or search.'));
+      handoff.restoreFocus?.();
+     }
+    }catch{
+     notify(l('작업을 불러오지 못했어요.','Could not load this work.'));
+     handoff.restoreFocus?.();
+    }
     finally{opening=false;}
    };
    item.append(button);return item;
