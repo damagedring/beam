@@ -4,26 +4,58 @@ import {readLegacyReturnStores} from '../../import/legacy-return-stores.js';
 
 export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,live}){
  const file=$('physicalSetupReference'),worker=$('physicalSetupWorker'),overview=$('physicalSetupPlanned');
+ const orderSelect=$('physicalSetupOrder'),orderLabel=$('physicalSetupOrderLabel');
+ let choiceStore='',chosenOrder='',previousOptions='';
  const cache=createIndexedRecoveryStore(undefined,'beam-blind-reference-catalog');
  let mode=false, version=0, admission=0, stores=[], key=null, keyScope=null, pending=false, failure=false, continuedFolder=null;
  const norm=s=>s.normalize('NFKC').trim().toLocaleLowerCase('ko');
- const record=name=>stores.find(item=>item.store===name);
+ const matches=name=>stores.filter(item=>item.store===name);
+ const record=name=>matches(name).find(item=>!item.orderId||item.orderId===chosenOrder);
+ const names=()=>[...new Set(stores.map(item=>item.store))];
+ const selectedReference=item=>item?.orderId?{...item.reference,order:{id:item.orderId,grade:item.grade}}:item?.reference;
+ function resetOrder(){choiceStore='';chosenOrder='';previousOptions='';orderSelect.replaceChildren();}
+ orderSelect.onchange=()=>{chosenOrder=orderSelect.value;++admission;changed();};
+ function showOrders(name){
+  if(choiceStore!==name){choiceStore=name;chosenOrder='';}
+  const options=matches(name).filter(item=>item.orderId);
+  orderLabel.hidden=!options.length;
+  const signature=JSON.stringify(options.map(({orderId,grade})=>[orderId,grade]));
+  if(previousOptions!==signature){
+   const placeholder=node('option',l('등급 오더 선택','Choose a grade order'));placeholder.value='';
+   orderSelect.replaceChildren(placeholder,...options.map(({orderId,grade})=>{
+    const option=node('option',grade+' · '+orderId);option.value=orderId;return option;
+   }));
+   previousOptions=signature;
+  }
+  if(!options.some(item=>item.orderId===chosenOrder))chosenOrder=options.length===1?options[0].orderId:'';
+  orderSelect.value=chosenOrder;
+ }
  function render(name){
   $('physicalNewSetup').hidden=!mode;
   if(!mode)return;
+  const identity=$('physicalSetupIdentity'),workerName=worker.value.trim();
+  $('physicalReturnsTitle').textContent=l('어느 매장을 검수할까요?','Which store are you inspecting?');
+  identity.hidden=!workerName;
+  identity.textContent=workerName?l('작업자 ','Operator: ')+workerName+l(' · ASN 없는 반품',' · Returns without ASN'):'';
   worker.closest('label').hidden=allowAnonymous();
   const waiting=!allowAnonymous()&&!worker.value.trim();
   file.closest('label').hidden=waiting;
   $('physicalSetupClearReference').hidden=waiting||!file.files[0];
+  showOrders(waiting?'':name);
   const ref=record(name)?.reference;
   overview.replaceChildren();
   if(ref){
    const all=ref.rows.every(row=>row.checked!==null);
    const sum=ref.rows.reduce((n,row)=>n+(row.checked??0),0);
-   overview.append(node('strong',all?l('예정수량 ','Expected units: ')+sum.toLocaleString()+' EA':
-    l('확인된 예정수량 ','Known expected units: ')+sum.toLocaleString()+' EA · '+l('일부 확인 불가','Some quantities unknown')));
-   const dl=node('ul');
-   for(const row of ref.rows.slice(0,8))dl.append(node('li',row.sku+' · '+(row.checked===null?l('확인 불가','Unknown'):row.checked+' EA')));
+   const head=node('div'),total=node('strong',sum.toLocaleString()+' EA');
+   head.className='physical-plan-title';
+   head.append(node('b',name+' '+l('예정수량','expected units')),total);overview.append(head);
+   if(!all)overview.append(node('small',l('확인된 수량만 합산 · 일부 확인 불가','Only known quantities counted; some are unavailable')));
+   const dl=node('dl');
+   for(const row of ref.rows.slice(0,8)){
+    const line=node('div');
+    line.append(node('dt',row.sku),node('dd',row.checked===null?l('확인 불가','Unknown'):row.checked+' EA'));dl.append(line);
+   }
    overview.append(dl);
    if(ref.rows.length>8)overview.append(node('small',l('외 ','Plus ')+(ref.rows.length-8)+l('개 SKU',' SKUs')));
    const tracking=$('physicalWaybill');
@@ -31,12 +63,17 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,l
   }
   overview.hidden=!ref;
   $('physicalWaybill').required=false;
-  $('physicalStart').disabled=pending||failure||(!allowAnonymous()&&!worker.value.trim());
+  $('physicalStart').disabled=pending||failure||(!allowAnonymous()&&!worker.value.trim())||(!!name&&stores.length>0&&!ref);
  }
  function enable(on,{keep=false,folder=null}={}){
-  ++admission;
+  ++admission;resetOrder();
   if(!keep){++version;stores=[];key=null;keyScope=null;pending=false;failure=false;file.value='';worker.value='';}
   mode=on;continuedFolder=folder;
+  $('physicalReturns').toggleAttribute('data-field-setup',on);
+  $('physicalReturnsTitle').textContent=on?l('어느 매장을 검수할까요?','Which store are you inspecting?'):l('실물 기준 반품 검수','Physical return count');
+  $('physicalOptionalWaybillLabel').hidden=!on;
+  $('physicalOptionalWaybill').checked=false;
+  $('physicalWaybill').closest('.physical-waybill-field').hidden=on;
   $('physicalWaybill').required=!on;
   $('physicalStart').disabled=false;
   $('physicalSetupStatus').textContent='';
@@ -44,7 +81,7 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,l
  worker.oninput=()=>{++admission;changed();};
  file.onchange=async()=>{
   const token=++version;++admission;
-  stores=[];key=null;keyScope=null;failure=false;
+  stores=[];key=null;keyScope=null;failure=false;resetOrder();
   const chosen=file.files[0];pending=!!chosen;
   const status=$('physicalSetupStatus');
   status.textContent=chosen?l('엑셀에서 매장별 예정수량을 읽고 있어요…','Reading planned units by store…'):'';
@@ -53,19 +90,26 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,l
   try{
    const parsed=await readLegacyReturnStores(chosen);
    if(token!==version||!mode||!live())return;
-   stores=parsed;status.textContent=l('기준 연결됨 · 매장 ','Reference attached · Stores: ')+stores.length;
-  }catch{
+   stores=parsed;status.textContent=l('기준 엑셀 연결됨 · 매장 ','Reference workbook attached · Stores: ')+names().length;
+  }catch(problem){
    if(token!==version||!mode||!live())return;
-   failure=true;status.textContent=l('엑셀에서 매장·SKU·확인수량을 확실히 읽지 못했어요. 파일을 다시 선택하거나 연결을 해제해 주세요.','Could not identify stores, SKUs and checked quantities. Choose another workbook or remove this reference.');
+   failure=true;status.textContent=problem?.name==='LinkedOrderMismatch'
+    ?l('요약의 오더·매장·등급이 연결된 상세와 맞지 않아요. 기준 엑셀을 확인해 주세요.','The summary order, store or grade does not match its linked detail. Check the workbook.')
+    :l('엑셀에서 매장·SKU·확인수량을 확실히 읽지 못했어요. 파일을 다시 선택하거나 연결을 해제해 주세요.','Could not identify stores, SKUs and checked quantities. Choose another workbook or remove this reference.');
   }finally{
    if(token===version&&mode&&live()){pending=false;changed(true);}
   }
  };
+ $('physicalOptionalWaybill').onchange=()=>{
+  const tracking=$('physicalWaybill'),enabled=$('physicalOptionalWaybill').checked;
+  tracking.closest('.physical-waybill-field').hidden=!enabled;
+  if(enabled)tracking.focus({preventScroll:true});else tracking.value='';
+ };
  $('physicalSetupClearReference').onclick=()=>{file.value='';void file.onchange();};
  return {
   enable,render,record,generation:()=>admission,isNew:()=>mode,needsWorker:()=>mode&&!allowAnonymous()&&!worker.value.trim(),folder:()=>continuedFolder,hasReference:()=>stores.length>0,
-  known:()=>stores.map(item=>item.store),
-  select(query){const key=norm(query);return stores.filter(item=>norm(item.store).includes(key)).map(item=>item.store);},
+  known:names,
+  select(query){const key=norm(query);return names().filter(name=>norm(name).includes(key));},
   async retain(scope) {
    if(!stores.length)return null;
    if(key)return keyScope===scope?key:null;
@@ -81,12 +125,12 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,l
    enable(true);
    worker.value=record.operatorName??'';
    if(!record.referenceKey)return true;
-   const matches=prior?.stores?.find(item=>item.store===record.store);
+   const saved=Array.isArray(prior?.stores)?prior.stores.find(item=>item?.store===record.store&&item.orderId===record.legacyReference?.order?.id):null;
    if(prior?.scope!==scope||!Array.isArray(prior.stores)||prior.stores.length>1000||
-     !prior.stores.every(item=>item&&typeof item.store==='string'&&item.store.length>0&&validLegacyReference(item.reference))||
-     JSON.stringify(matches?.reference)!==JSON.stringify(record.legacyReference))return false;
+     !prior.stores.every(item=>item&&typeof item.store==='string'&&item.store.length>0&&validLegacyReference(selectedReference(item)))||
+     JSON.stringify(selectedReference(saved))!==JSON.stringify(record.legacyReference))return false;
    key=record.referenceKey;keyScope=scope;stores=prior.stores;
-   $('physicalSetupStatus').textContent=l('저장된 엑셀 기준 · 매장 ','Saved workbook reference · Stores: ')+stores.length;
+   $('physicalSetupStatus').textContent=l('저장된 엑셀 기준 · 매장 ','Saved workbook reference · Stores: ')+names().length;
    return true;
   },
   admit(store){
@@ -95,7 +139,7 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,l
    if(!allowAnonymous()&&!name){notices(l('작업자 이름을 입력해 주세요.','Enter your name.'));worker.focus();return null;}
    if(name&&!name.isWellFormed()||/[\u0000-\u001f\u007f]/u.test(name))return null;
    const selected=record(store);
-   return {...(name?{operatorName:name}:{}),...(selected?{legacyReference:selected.reference,...(selected.codes?.length?{legacyCodes:selected.codes}:{})}:{})};
+   return {...(name?{operatorName:name}:{}),...(selected?{legacyReference:selectedReference(selected),...(selected.codes?.length?{legacyCodes:selected.codes}:{})}:{})};
   }
  };
 }

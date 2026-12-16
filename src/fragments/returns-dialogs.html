@@ -104,6 +104,7 @@
   <button id="physicalClose" type="button" aria-label="닫기" data-en-label="Close" data-ko-label="닫기"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg></button>
  </div>
  <section id="physicalNewSetup" hidden>
+  <p id="physicalSetupIdentity" hidden></p>
   <label><span data-ko="작업자 이름" data-en="Operator name">작업자 이름</span><input id="physicalSetupWorker" maxlength="80" autocomplete="off"></label>
   <label><span data-ko="기준 엑셀 (선택)" data-en="Reference XLSX (optional)">기준 엑셀 (선택)</span><input id="physicalSetupReference" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
   <button id="physicalSetupClearReference" type="button" data-ko="연결 해제" data-en="Clear reference">연결 해제</button>
@@ -117,8 +118,13 @@
  </section>
  <section id="physicalWaybillGate" hidden>
   <div class="physical-identity"><strong id="physicalSelectedStore"></strong><button id="physicalChangeStore" type="button" data-ko="매장 변경" data-en="Change store">매장 변경</button></div>
+  <label id="physicalSetupOrderLabel" hidden>
+   <span data-ko="등급 오더" data-en="Grade order">등급 오더</span>
+   <select id="physicalSetupOrder"></select>
+  </label>
   <div id="physicalSetupPlanned" hidden></div>
   <form id="physicalWaybillForm">
+   <label id="physicalOptionalWaybillLabel" hidden><input type="checkbox" id="physicalOptionalWaybill"><span data-ko="반송장번호 추가 (선택)" data-en="Add return waybill (optional)">반송장번호 추가 (선택)</span></label>
    <div class="physical-waybill-field"><label for="physicalWaybill" data-ko="반송장번호" data-en="Return waybill">반송장번호</label><input id="physicalWaybill" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" required></div>
    <button id="physicalStart" class="primary" type="submit" data-ko="검수 시작" data-en="Start inspection">검수 시작</button>
   </form>
@@ -147,6 +153,7 @@
     </div>
    </div>
   </div>
+   <p id="physicalResumeStatus" role="status" hidden><strong data-ko="이어서 검수 중" data-en="Inspection resumed">이어서 검수 중</strong><span id="physicalResumeDetails"></span></p>
   <div class="inspection-glass-head physical-console-head">
    <div class="inspection-action-row inspection-sheet-summary">
    <nav class="physical-sheet-rail" aria-label="제품 등급 시트">
@@ -238,10 +245,7 @@
   </div>
   <div class="physical-dock-zone inspection-scan-dock">
    <div id="physicalDockStatus"></div>
-   <div id="physicalNextActions" hidden>
-    <button id="physicalNextCount" class="primary" type="button" data-ko="검수 계속" data-en="Continue inspection">검수 계속</button>
-    <button id="physicalNextWorkspace" type="button" data-ko="작업폴더 열기" data-en="Open Workspace">작업폴더 열기</button>
-   </div>
+   <button id="physicalCompletedOpen" type="button" aria-haspopup="dialog" hidden data-ko="완료한 작업 보기" data-en="View completed inspection">완료한 작업 보기</button>
   <form id="physicalScanForm" class="inspection-scan-fields" data-launch-dock>
 <button type="button" class="beam-dock-launch" data-launch-anchor aria-controls="beamCommand" aria-haspopup="dialog" aria-label="Beam 작업 바로 열기" data-ko-label="Beam 작업 바로 열기" data-en-label="Open Beam quick navigation"><svg viewBox="15 30 130 100" aria-hidden="true"><use href="#beam-symbol-shape"/></svg><svg class="dock-nav-bridge" viewBox="0 0 34 44" aria-hidden="true"><use href="#beam-nav-bridge"/></svg><span aria-hidden="true"><b>Returns</b><small lang="ko">반품</small></span></button>
    <label class="beam-sr" for="physicalScan" data-ko="제품 바코드 / SKU" data-en="Barcode / SKU">제품 바코드 / SKU</label>
@@ -282,4 +286,18 @@
   <label><span data-ko="아직 등급이 없는 스캔에 적용" data-en="Apply to ungraded scans">아직 등급이 없는 스캔에 적용</span><select id="physicalFinishGradeCode" required></select></label>
   <button id="physicalFinishGradeApply" class="primary" type="submit" data-ko="등급 적용" data-en="Apply grade">등급 적용</button>
  </form>
+</dialog>
+
+
+<dialog id="physicalNextActions" aria-labelledby="physicalCompletedTitle">
+ <div class="dialog-heading"><span class="physical-field-badge" data-ko="검수 기록 저장됨" data-en="Inspection saved">검수 기록 저장됨</span><button id="physicalCompletedClose" type="button" aria-label="닫기" data-ko-label="닫기" data-en-label="Close">×</button></div>
+ <h2 id="physicalCompletedTitle" tabindex="-1"></h2>
+ <p id="physicalCompletedIdentity"></p>
+ <div class="physical-completed-summary">
+  <div><span id="physicalCompletedCountLabel"></span><strong id="physicalCompletedCount"></strong></div>
+  <span id="physicalCompletedDifference" hidden></span>
+ </div>
+ <p class="physical-next-label" data-ko="다음 작업" data-en="Next action">다음 작업</p>
+ <button id="physicalNextWorkspace" class="primary" type="button"><span><strong id="physicalNextWorkspaceText"></strong><small data-ko="매장 기록을 모아서 한 번에 내보내요." data-en="Gather store records and export them together.">매장 기록을 모아서 한 번에 내보내요.</small></span><span aria-hidden="true">→</span></button>
+ <button id="physicalNextCount" type="button"><span><strong data-ko="다른 매장 검수" data-en="Inspect another store">다른 매장 검수</strong><small data-ko="연결한 기준 엑셀로 바로 이어가요." data-en="Continue with the attached reference workbook.">연결한 기준 엑셀로 바로 이어가요.</small></span><span aria-hidden="true">→</span></button>
 </dialog>

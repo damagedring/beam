@@ -1,3 +1,4 @@
+import {compareLegacyChecks} from './physical-legacy-comparison.js';
 import {exportBlindFolderXlsx} from './work-folder-blind-export.js';
 import {historyRowText,returnHistoryRow,returnHistorySummary} from '../../components/inspection-console/history-row.js';
 import { createReturnWorkSplitPanel } from './work-folder-split.js';
@@ -303,7 +304,25 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     page(moving?l('옮길 기록 선택','Select records to move'):fromInbox?movedRecordsName():active.name,
       moving?detail:()=>void run(fromInbox?()=>inbox():directory));
     const records=folderParts(), list=el('div','','work-folder-list');
-    if(records.length)body.append(folder(records[0],records.length));
+    const fieldFolder=!moving&&records.length>0&&records.every(p=>p.blindCheck?.untracked);
+    const fieldTotals=el('p','','work-folder-field-totals');
+    const tallyFor=part=>{
+      const reference=part.blindCheck.reference?.rows??[];
+      const {rows,unresolvedUnits}=compareLegacyChecks(reference,part.observations);
+      const stats={actual:BigInt(unresolvedUnits),planned:0n,short:0n,excess:0n,unknown:BigInt(unresolvedUnits),hasPlan:false,partial:reference.some(r=>r.checked===null)};
+      for(const r of rows){
+        stats.actual+=BigInt(r.actual);
+        if(r.planned===null){stats.unknown+=BigInt(r.actual);continue;}
+        stats.hasPlan=true;stats.planned+=BigInt(r.planned);
+        if(r.delta<0)stats.short+=BigInt(-r.delta);
+        if(r.delta>0)stats.excess+=BigInt(r.delta);
+      }
+      return stats;
+    };
+    const fieldStats=fieldFolder?new Map(records.map(part=>[part.batch,tallyFor(part)])):null;
+    const counts=(actual,planned,hasPlan,partial)=>actual+' / '+(hasPlan?planned+(partial?'+':''):'—')+' EA';
+    if(fieldFolder){fieldTotals.setAttribute('aria-live','polite');body.append(fieldTotals);}
+    else if(records.length)body.append(folder(records[0],records.length));
     const master=el('input'); master.type='checkbox';
     const selectAll=el('label','','work-folder-select-all');
     const tally=el('small');
@@ -314,7 +333,16 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       hit.append(check);
       const recordAction=()=>{if(moving){check.checked=!check.checked;check.onchange();}else{index=i;peek();}};
       const summary=folderRecordRow(p,l);
-      group.append(hit,row(summary.title,summary.detail,recordAction));
+      if(fieldStats){
+        const st=fieldStats.get(p.batch);
+        const diffs=[st.short?l('부족 '+st.short,'Short '+st.short):'',st.excess?l('초과 '+st.excess,'Excess '+st.excess):'',
+          st.unknown?l('미대조 '+st.unknown,'Uncompared '+st.unknown):''].filter(Boolean);
+        const record=row(p.blindCheck.store,[summary.title,summary.detail].filter(Boolean).join(' · '),recordAction);
+        const metrics=el('div','','work-folder-field-metrics');
+        metrics.append(el('strong',counts(st.actual,st.planned,st.hasPlan,st.partial)),el('small',diffs.join(' · ')||
+          (st.hasPlan&&!st.partial?l('일치','Matched'):l('미대조','No comparison'))));
+        group.classList.add('work-folder-field-row');group.append(hit,record,metrics);
+      }else group.append(hit,row(summary.title,summary.detail,recordAction));
       check.onchange=()=>{if(check.checked)chosen.add(p.batch);else chosen.delete(p.batch);sync();};
       return {group,check,batch:p.batch};
     });
@@ -358,6 +386,17 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       master.disabled=!items.length;
       tally.textContent=l(count+' / '+items.length+'건',count+' / '+items.length+' records');
       move.disabled=!count;
+      if(fieldStats){
+        const selected=records.filter(p=>chosen.has(p.batch)), stores=new Set(selected.map(p=>p.blindCheck.store)).size;
+        let actual=0n,planned=0n,hasPlan=false,partial=false;
+        for(const p of selected){
+          const t=fieldStats.get(p.batch);
+          actual+=t.actual;planned+=t.planned;hasPlan||=t.hasPlan;partial||=t.partial||!t.hasPlan;
+        }
+        const quantity=counts(actual,planned,hasPlan,partial);
+        fieldTotals.textContent=count?l('선택한 '+stores+'개 매장 · 실물 / 예정 '+quantity,'Selected '+stores+' stores · Actual / Planned '+quantity):
+          l('내보낼 매장 기록을 선택해 주세요.','Select store records to export.');
+      }
       const canReview=records.some(part=>selectedBatches.has(part.batch)&&part.observations.length)||
         active.selection.observations.some(event=>selectedBatches.has(event.batch));
       confirm.disabled=!canReview;hint.hidden=canReview;

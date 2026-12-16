@@ -64,6 +64,11 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await page.locator('#physicalStore').press('Enter');
  await expect(page.locator('#physicalSetupPlanned')).toContainText('4 EA');
  await expect(page.locator('#physicalSetupPlanned')).not.toContainText('5 EA');
+ await expect(page.locator('#physicalStore')).toBeVisible();
+ await expect(page.locator('#physicalWaybill')).toBeHidden();
+ await page.locator('#physicalOptionalWaybill').check();
+ await expect(page.locator('#physicalWaybill')).toBeVisible();
+ await page.locator('#physicalOptionalWaybill').uncheck();
  await clip(page,'expected');
  await page.locator('#physicalStart').click();
  await expect(page.locator('#physicalActive')).toBeVisible();
@@ -79,6 +84,8 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await page.locator('#physicalSaved').getByRole('button',{name:/한남.*ASN 없음.*작업 중/}).click();
  await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 4 EA');
  await expect(page.locator('#physicalRecent')).toContainText(legacySku);
+ await expect(page.locator('#physicalResumeStatus')).toContainText('이어서 검수 중');
+ await expect(page.locator('#physicalResumeDetails')).toContainText('기존 스캔 1건');
  await clip(page,'restored');
  await page.locator('#physicalSelectProfileGrade').click();
  await expect(page.locator('#physicalFinishGradeCode option')).toHaveText((realDemo?['프로필 등급 선택','A · 가용','0009 · 불용']:['프로필 등급 선택','0009 · 불용','A · 가용']));
@@ -88,6 +95,9 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await expect(page.locator('#physicalLastGrade')).toHaveText('0009');
  await page.locator('#physicalFinish').click();
  await page.locator('#beamActionConfirmation').getByRole('button',{name:'검수 완료',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'한남 검수 완료'})).toBeVisible();
+ await expect(page.locator('#physicalCompletedCount')).toHaveText('1 / 4 EA');
+ await expect(page.locator('#physicalCompletedDifference')).toHaveText('부족 3 EA');
  await expect(page.locator('#physicalNextWorkspace')).toBeVisible();
  await clip(page,'completed');
  await page.locator('#physicalNextWorkspace').click();
@@ -127,6 +137,9 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await page.locator('#physicalNextWorkspace').click();
  await expect(folder.getByRole('button',{name:/성수/})).toBeVisible();
  await expect(folder.getByRole('checkbox',{name:/전체 선택/})).toBeChecked();
+ await expect(folder.locator('.work-folder-field-totals')).toHaveText('선택한 2개 매장 · 실물 / 예정 2 / 9 EA');
+ await expect(folder.getByRole('radio',{name:'합산 XLSX'})).toBeChecked();
+ await expect(folder.getByRole('button',{name:'다운로드',exact:true})).toHaveCount(1);
  await clip(page,'combined-folder');
  const combinedPromise=page.waitForEvent('download');
  await folder.getByRole('button',{name:'다운로드',exact:true}).click();
@@ -138,4 +151,31 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  expect(sheet).toContain(legacySku);
  await clip(page,'download');
  if(capturePath)await combined.saveAs(capturePath+'/40매장_중_검수한_두_매장.xlsx');
+});
+
+test('linked source starts and restores exactly one grade order when a store has two',async({beam:page})=>{
+ const sample=process.env.BEAM_LINKED_40_WORKBOOK;
+ const orderA=sample?'CL-LEG-01-01':'ORD-001',orderB=sample?'CL-LEG-01-02':'ORD-002',gradeB=sample?'0009':'B';
+ await profile(page);
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('김하늘');
+ await page.locator('#physicalSetupReference').setInputFiles(sample||fileURLToPath(new URL('../fixtures/legacy-return-stores-linked-valid.xlsx',import.meta.url)));
+ await expect(page.locator('#physicalSetupStatus')).toContainText(sample?'매장 40':'매장 2');
+ const store=page.locator('#physicalStore'),choice=page.locator('#physicalSetupOrder'),preview=page.locator('#physicalSetupPlanned');
+ await store.fill('한남');await store.press('Enter');
+ await expect(choice.locator('option')).toHaveText(['등급 오더 선택','A · '+orderA,gradeB+' · '+orderB]);
+ await expect(page.locator('#physicalStart')).toBeDisabled();
+ await choice.selectOption(orderA);await expect(preview).toContainText(sample?'4 EA':'6 EA');
+ await choice.selectOption(orderB);await expect(preview).toContainText('3 EA');
+ await expect(preview).not.toContainText('0008');
+ await page.locator('#physicalStart').click();
+ await expect(page.locator('#physicalWaybillName')).toHaveText(gradeB+' · '+orderB);
+ await enterScan(page.locator('#physicalScan'),sample?'CLB00102':'DM-044');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 3 EA');
+ await page.reload();
+ await launch(page);
+ await page.locator('#physicalHistory summary').click();
+ await page.locator('#physicalSaved').getByRole('button',{name:new RegExp('한남.*'+gradeB+'.*'+orderB)}).click();
+ await expect(page.locator('#physicalWaybillName')).toHaveText(gradeB+' · '+orderB);
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 3 EA');
 });

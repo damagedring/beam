@@ -1,3 +1,4 @@
+import {compareLegacyChecks} from './physical-legacy-comparison.js';
 import {bindPhysicalStoreProducts} from './physical-store-product.js';
 import {bindPhysicalStoreGate} from './physical-store-gate.js';
 import {bindPhysicalFinishGrade,physicalPlannedTotal} from './physical-finish-grade.js';
@@ -251,7 +252,11 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     fitSetup();
   }
 
-  function openInspection() {
+  const completion=$('physicalNextActions');
+  let resumed=null;
+  function openInspection(resume=false) {
+    resumed=resume&&active?.fieldInspection&&!active.finishedAt&&active.events.length
+      ?{key:active.key,count:active.events.length}:null;
     navigation.show('physical');
     dialog.close();
     window.scrollTo(0,0);
@@ -339,7 +344,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     share.closeWhenStale();
     const needWorker=storeGate.needsWorker();
     const waybillStep = !active && !!selectedStore && !needWorker;
-    $('physicalStoreGate').hidden = !!active || waybillStep || needWorker;
+    $('physicalStoreGate').hidden = !!active || waybillStep&&!storeGate.isNew() || needWorker;
     $('physicalWaybillGate').hidden = !waybillStep;
     $('physicalSelectedStore').textContent = selectedStore;
     storeGate.render(selectedStore);
@@ -355,10 +360,15 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const finished = !!active.finishedAt;
     $('physicalStoreName').textContent = active.store;
     $('physicalWaybillCaption').textContent=active.untracked?l('반품 검수','Returns inspection'):'Tracking no.';
-    $('physicalWaybillName').textContent=active.untracked?l('ASN 없음','No ASN'):active.waybill;
+    const gradeOrder=active.legacyReference?.order;
+    $('physicalWaybillName').textContent=gradeOrder?gradeOrder.grade+' · '+gradeOrder.id:active.untracked?l('ASN 없음','No ASN'):active.waybill;
     $('physicalRecentScopeName').textContent = $('physicalRecentScopeName').title = scopeLabel(active);
-    $('physicalNextActions').hidden=!finished||!active.fieldInspection||historical;
-    $('physicalNextWorkspace').textContent=filedFolder?l('작업폴더 열기','Open Workspace'):l('작업폴더에 담기','Add to work folder');
+    const resume=active.fieldInspection&&!finished&&resumed?.key===active.key;
+    $('physicalResumeStatus').hidden=!resume;
+    if(resume)$('physicalResumeDetails').textContent=active.store+' · '+l('기존 스캔 ','Saved scans: ')+resumed.count+
+      (active.legacyReference?l('건 · 기준 엑셀 연결 유지',' · Reference workbook retained'):l('건',''));
+    $('physicalCompletedOpen').hidden=!finished||!active.fieldInspection||historical;
+    $('physicalNextWorkspaceText').textContent=filedFolder?l('작업폴더 열기','Open Workspace'):l('작업폴더에 담기','Add to work folder');
     renderSheets(finished);
     const { tail: events, length: eventCount, unknown, units } = currentProjection.history(selectedGrade);
     const rail=$('physicalScanSequence');
@@ -457,7 +467,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   async function renderHistory() {
     const source = records, host = $('physicalSaved');
     const build = r => {
-      const b = node('button', [r.store, r.untracked?l('ASN 없음','No ASN'):r.waybill, r.finishedAt ? l('완료','Finished') : l('작업 중','In progress')].join(' · '));
+      const b = node('button', [r.store,r.referenceOrder?r.referenceOrder.grade+' · '+r.referenceOrder.id:r.untracked?l('ASN 없음','No ASN'):r.waybill, r.finishedAt ? l('완료','Finished') : l('작업 중','In progress')].join(' · '));
       b.type = 'button';
       b.onclick = () => { if (!mayLeave()) return; void run(async () => {
         const token=++openGeneration,workspace=scope;
@@ -470,7 +480,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
         if(!current())return;
         active=next;historical=false;resumeCorrection=false;filedFolder=null;
         selectedStore=next.store;selectedGrade='';editGrade(false);input.value='';
-        notice(catalog?'':referenceRecoveryNote());openInspection();
+        notice(catalog?'':referenceRecoveryNote());openInspection(true);
       }); };
       return b;
     };
@@ -494,14 +504,20 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   function selectStore(name) {
     if (!name) return;
     selectedStore = name; storeField.value = name;
-    notice(''); render(); focus(waybill);
+    notice('');renderStores();render();
+    focus(storeGate.isNew()?($('physicalStart').disabled&&!$('physicalSetupOrderLabel').hidden?$('physicalSetupOrder'):$('physicalStart')):waybill);
     void refreshExport().catch(()=>notice(l('저장된 기록을 열지 못했어요.','Could not load saved work.')));
   }
   function renderStores() {
     const query = storeField.value.trim(), list = $('physicalStoreOptions');
     const choices = storeGate.hasReference()?storeGate.select(query):suggestedPhysicalStores(knownStores,query);
     storeButtons = choices.map(name => {
-      const button = node('button',name); button.type = 'button'; button.onclick = () => selectStore(name);
+      const button = node('button',name); button.type = 'button';
+      if(storeGate.isNew()){
+        button.setAttribute('aria-pressed',String(name===selectedStore));
+        if(name===selectedStore){const mark=node('span','✓');mark.setAttribute('aria-hidden','true');button.append(mark);}
+      }
+      button.onclick = () => selectStore(name);
       return button;
     });
     if (!storeGate.hasReference() && query && !choices.some(name => name.localeCompare(query,'ko',{ sensitivity:'base' }) === 0)) {
@@ -520,9 +536,13 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       renderStores();
     }).catch(()=>{});
   }
-  storeField.oninput = () => { if (!composingStore) updateStoreOptions(); };
+  function editStoreQuery(){
+    if(storeGate.isNew()&&selectedStore&&storeField.value!==selectedStore){selectedStore='';render();}
+    updateStoreOptions();
+  }
+  storeField.oninput = () => { if (!composingStore) editStoreQuery(); };
   storeField.oncompositionstart = () => { composingStore = true; };
-  storeField.oncompositionend = () => { composingStore = false; updateStoreOptions(); };
+  storeField.oncompositionend = () => { composingStore = false; editStoreQuery(); };
   storeField.onkeydown = e => {
     if (!e.isComposing && !composingStore && e.key === 'ArrowDown' && storeButtons.length) { e.preventDefault(); focus(storeButtons[0]); }
   };
@@ -542,7 +562,9 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     else focus(storeButtons[0]);
   };
   $('physicalChangeStore').onclick = () => {
-    selectedStore = ''; storeField.value = ''; notice(''); renderStores(); render(); focus(storeField);
+    selectedStore = '';storeField.value = '';notice('');
+    if(storeGate.isNew()){$('physicalOptionalWaybill').checked=false;$('physicalOptionalWaybill').onchange();}
+    renderStores();render();focus(storeField);
   };
   function next(message, keepStore = true) {
     active = null; historical=false;resumeCorrection=false; waybill.value = ''; input.value = ''; selectedGrade = ''; editGrade(false);
@@ -551,6 +573,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   }
   function open({newFlow=false,keep=false,folder=null}={}) {
     if (dialog.open || !readiness().mayReload) return;
+    if(completion.open)completion.close();
     const workspace=currentScope();
     if(keep&&workspace!==scope){keep=false;folder=null;}
     ++openGeneration;filedFolder=null;targetFolder=folder;storeGate.enable(newFlow,{keep,folder});
@@ -603,6 +626,12 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       if(!validAdmission())return;
       if (previous && store && previous.store !== store) {
         notice(l('이 반송장은 다른 매장으로 이미 기록되어 있어요. 저장된 기록을 확인해 주세요.', 'This waybill is already recorded under another store. Check the saved record.'));
+        return;
+      }
+      const order=currentInput.legacyReference?.order;
+      if(previous&&order&&(previous.legacyReference?.file!==currentInput.legacyReference.file||
+        previous.legacyReference?.order?.id!==order.id||previous.legacyReference?.order?.grade!==order.grade)){
+        notice(l('이 반송장은 다른 등급 오더의 검수 기록에 연결돼 있어요.','This waybill belongs to a different grade order.'));
         return;
       }
       if (!previous && !store) { notice(l('매장명을 입력해 주세요.', 'Enter the store name.')); focus(storeField); return; }
@@ -748,14 +777,36 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const at = new Date().toISOString();
     const completed = physicalRevision({...active,finishedAt:at},at);
     if (await save(completed.record,active.revision,completed.entries)) {
-      await showInspectionCompletion($('physicalFinish').closest('.inspection-action-widget'),{
-        scope:scopeLabel(completed.record),quantity:total.toLocaleString()+' EA',label:l('검수 완료','Inspection complete'),
-      });
-      if(screen.hidden)return;
-      if(completed.record.fieldInspection){render();$('physicalNextWorkspace').focus({preventScroll:true});}
-      else returnToSetup(l('완료했어요. 다음 반송장을 스캔하세요.', 'Finished. Scan the next waybill.'));
+      if(completed.record.fieldInspection){
+        if(screen.hidden)return;
+        render();
+        showFieldCompletion(completed.record,total);
+      }else{
+        await showInspectionCompletion($('physicalFinish').closest('.inspection-action-widget'),{
+          scope:scopeLabel(completed.record),quantity:total.toLocaleString()+' EA',label:l('검수 완료','Inspection complete'),
+        });
+        if(!screen.hidden)returnToSetup(l('완료했어요. 다음 반송장을 스캔하세요.', 'Finished. Scan the next waybill.'));
+      }
     }
   }); };
+  function showFieldCompletion(record,total){
+    const planned=physicalPlannedTotal(record.legacyReference);
+    const comparisons=record.legacyReference?compareLegacyChecks(record.legacyReference.rows,record.events):null;
+    const deltas=comparisons?.rows.flatMap(row=>row.delta===null?[]:[row.delta])??[];
+    const short=deltas.reduce((n,v)=>n+Math.max(0,-v),0),extra=deltas.reduce((n,v)=>n+Math.max(0,v),0);
+    const difference=$('physicalCompletedDifference');
+    const labels=[short?l('부족 ','Short: ')+short+' EA':'',extra?l('초과 ','Excess: ')+extra+' EA':''].filter(Boolean);
+    difference.hidden=!labels.length;difference.textContent=labels.join(' · ');
+    $('physicalCompletedTitle').textContent=record.store+l(' 검수 완료',' inspection complete');
+    $('physicalCompletedIdentity').textContent=[l('ASN 없는 반품','Returns without ASN'),record.legacyReference?.order?.grade,record.legacyReference?.order?.id,record.operatorName].filter(Boolean).join(' · ');
+    $('physicalCompletedCountLabel').textContent=planned===null?l('실물','Counted'):l('실물 / 예정','Counted / Expected');
+    $('physicalCompletedCount').textContent=total.toLocaleString()+(planned===null?'':' / '+planned.toLocaleString())+' EA';
+    openUtilityDialog('physicalNextActions','physicalCompletedOpen','physicalCompletedTitle');
+  }
+  $('physicalCompletedOpen').onclick=()=>{if(active?.finishedAt&&active.fieldInspection&&!historical)showFieldCompletion(active,project().total);};
+  $('physicalCompletedClose').onclick=()=>completion.close();
+  completion.addEventListener('close',()=>{if(navigation.isPhysical()&&!$('physicalCompletedOpen').hidden&&!dialog.open)
+    $('physicalCompletedOpen').focus({preventScroll:true});});
   $('physicalNextCount').onclick=()=>{
     if(!active?.finishedAt||!mayLeave())return;
     open({newFlow:true,keep:storeGate.isNew(),folder:filedFolder});

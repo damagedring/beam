@@ -138,3 +138,15 @@ html[data-theme=dark] #workFolderDialog .work-folder-primary {background:rgb(239
 .work-folder-export legend{font-size:.82rem;font-weight:650;margin-bottom:.25rem}
 .work-folder-export label{display:inline-flex;align-items:center;gap:.32rem;margin:0;min-height:2rem;font-size:.87rem}
 .work-folder-export small{flex-basis:100%}
+
+#workFolderDialog .work-folder-field-totals{margin-block:0 .35rem;font-size:.92rem;font-weight:650;font-variant-numeric:tabular-nums}
+#workFolderDialog .work-folder-field-row{grid-template-columns:36px minmax(0,1fr) minmax(75px,auto);align-items:center;gap:4px}
+#workFolderDialog .work-folder-field-metrics{display:grid;gap:2px;text-align:end;padding-inline-end:7px;font-size:.83rem;font-variant-numeric:tabular-nums}
+#workFolderDialog .work-folder-field-metrics small{color:var(--muted,currentColor);font-size:.73rem}
+#workFolderDialog .work-folder-export fieldset{gap:6px;flex-wrap:wrap}
+#workFolderDialog .work-folder-export label{position:relative;display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:999px;background:color-mix(in srgb,currentColor 8%,transparent);cursor:pointer;font-weight:650}
+#workFolderDialog .work-folder-export input[type=radio]{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:inherit}
+#workFolderDialog .work-folder-export label:has(input:checked){background:var(--ink,#191919);color:var(--paper,#fff)}
+#workFolderDialog .work-folder-export label:has(input:focus-visible){outline:2px solid var(--beam-focus,currentColor);outline-offset:2px}
+#workFolderDialog .work-folder-export label:has(input:disabled){opacity:.53;cursor:default}
+#workFolderDialog .work-folder-export label[hidden]{display:none}

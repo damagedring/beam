@@ -18,7 +18,7 @@ const exactScanInputs = new Map([
 const binaryInputs = [
   [/^src\/assets\/(?:geist-variable|pretendard-variable|source-code-pro)\.woff2$/, 'wOF2'],
   [/^src\/features\/examples\/cry-later-demo\.xlsx$/, 'PK\x03\x04'],
-  [/^tests\/fixtures\/(?:cartons|blind-legacy-checked|legacy-return-stores-barcode|legacy-return-stores-barcode-conflict|legacy-return-stores-duplicate|legacy-return-stores-missing|legacy-return-stores-valid|reference-(?:append|new-schema|original|reordered))\.xlsx$/, 'PK\x03\x04'],
+  [/^tests\/fixtures\/(?:cartons|blind-legacy-checked|legacy-return-stores-barcode|legacy-return-stores-barcode-conflict|legacy-return-stores-duplicate|legacy-return-stores-missing|legacy-return-stores-valid|legacy-return-stores-linked-(?:valid|mismatch|external|duplicate)|reference-(?:append|new-schema|original|reordered))\.xlsx$/, 'PK\x03\x04'],
   [/^landing\/media\/cast-(?:0[1-9]|[12][0-9]|3[0-5])\.webp$/, 'RIFF'],
   [/^tests\/browser\/snapshots\/(?:darwin-arm64|linux-x64)\/appearance\.visual\.spec\.mjs\/[\w-]+\.png$/, '\x89PNG\r\n\x1a\n'],
 ];

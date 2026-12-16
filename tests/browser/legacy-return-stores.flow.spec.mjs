@@ -37,3 +37,20 @@ test('legacy Returns preserves the explicit barcode mask and rejects conflicting
  expect(stores[1].codes).toBeUndefined();
  expect((await importFixture(page,'barcode-conflict')).message).toContain('여러 SKU');
 });
+
+test('linked legacy grade orders stay separate within one store and preserve local item evidence',async({page})=>{
+ const {stores}=await importFixture(page,'linked-valid');
+ expect(stores.map(r=>[r.store,r.orderId,r.grade,r.reference.rows.map(s=>[s.sku,s.checked]),r.codes])).toEqual([
+  ['한남','ORD-001','A',[['0008',4],['DM-044',2]],[['0012345678901','0008'],['0012345678910','DM-044']]],
+  ['한남','ORD-002','B',[['DM-044',3]],[['0012345678910','DM-044']]],
+  ['성수','ORD-003','C',[['DM-071',5]],[['0012345678999','DM-071']]],
+ ]);
+ expect(stores[0].reference.rows[0].source).toBe('한남 상세!E2');
+});
+
+test('linked grade import rejects external destinations, grade mismatch, and duplicate order IDs',async({page})=>{
+ for(const name of ['mismatch','external','duplicate']){
+  await page.reload();
+  expect((await importFixture(page,'linked-'+name)).message).toContain('오더 요약 링크');
+ }
+});

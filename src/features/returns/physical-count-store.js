@@ -80,6 +80,7 @@ export function createPhysicalCountStore(workspaceId = defaultInspectionWorkspac
   const directoryOf = storage => createScopedHistoryDirectory({
     db: storage, namespace:'physical-returns', workspace:workspaceId, rawPrefix:prefix,
     summarize:r=>({id:r.key,waybill:r.waybill,store:r.store,revision:r.revision,finishedAt:r.finishedAt,...(r.fieldInspection?{fieldInspection:true}:{}),...(r.untracked?{untracked:true}:{}),
+      ...(r.legacyReference?.order?{referenceOrder:r.legacyReference.order}:{}),
       updatedAt:r.events.at(-1)?.at ?? r.finishedAt ?? '1970-01-01T00:00:00.000Z'}),
     validate:r=>validPhysicalCount(r,workspaceId),
   });

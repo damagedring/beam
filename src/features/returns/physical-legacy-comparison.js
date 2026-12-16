@@ -31,6 +31,9 @@ export function validLegacyReference(ref) {
   if(!ref || typeof ref.file!=='string'||!ref.file||ref.file.length>255||
     !Array.isArray(ref.rows)||ref.rows.length<1||ref.rows.length>1000||
     !ref.rows.some(r=>r?.checked!==null))return false;
+  const safeOrderField=value=>typeof value==='string'&&value.length>0&&value.length<=120&&value.trim()===value&&
+    value.isWellFormed()&&!/[\u0000-\u001f\u007f]/u.test(value);
+  if(ref.order!==undefined&&(!ref.order||!safeOrderField(ref.order.id)||!safeOrderField(ref.order.grade)))return false;
   try {
     if(!ref.rows.every(r=>r&&typeof r.source==='string'&&r.source.length<=80))return false;
     compareLegacyChecks(ref.rows,[]);
