@@ -138,3 +138,15 @@ test('Blind checked workbook snapshot preserves zero, missing and source separat
   assert.equal(validatePortableBlind({...restored,comparison:{basis:'legacy-checked-xlsx',rows}}),false);
  }
 });
+
+test('portable store comparison retains a 2,200-item reference and rejects over-limit evidence',async()=>{
+ const rows=Array.from({length:2200},(_,i)=>({sku:'SKU-'+(i+1),checked:1,source:'기준!C'+(i+2)}));
+ const donor={...original,fieldInspection:true,legacyReference:{file:'synthetic.xlsx',rows}};
+ const store=repository();store.install(donor);
+ const s=await select(store,donor);
+ assert.equal(s.status,'ready');
+ const restored=preparePortableBlind(readArchiveCanonical(archiveCanonicalBytes(s.record)));
+ assert.deepEqual(restored.comparison.rows,rows);
+ const tooMany=Array.from({length:3001},(_,i)=>({sku:'SKU-'+(i+1),checked:1,source:'기준!C'+(i+2)}));
+ assert.equal(validatePortableBlind({...restored,comparison:{...restored.comparison,rows:tooMany}}),false);
+});

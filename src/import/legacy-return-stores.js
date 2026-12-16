@@ -1,6 +1,7 @@
 import {MappingCore} from './mapping/profiles.js';
 import {createWorkbookSource} from './workbook-source.js';
-import {readCell,legacyRowLimit} from './legacy-checked-workbook.js';
+import {readCell} from './legacy-checked-workbook.js';
+import {legacyReturnWorkbookRowLimit} from '../domain/legacy-return-limits.js';
 import {workbookNodes as nodes,relationshipNamespaces,packageRelationshipNamespace} from './workbook-xml.js';
 
 const names=[
@@ -10,6 +11,7 @@ const names=[
  new Set(['바코드','상품바코드','barcode','ean','upc']),
  new Set(['상품명','제품명','품목명','productname','itemname']),
 ];
+const workbookLimitError=()=>Object.assign(Error('Too many legacy return rows.'),{name:'LegacyReturnWorkbookRowLimit'});
 const normalize=v=>v.normalize('NFKC').toLowerCase().replace(/[\s_-]/g,'');
 const profileKeys=['seller','sku','qty','barcode','name'];
 const headerText=(cell,strings,formats)=>cell&&!cell.formula&&['s','inlineStr','str'].includes(cell.type)
@@ -62,8 +64,8 @@ async function readDetail(reader,part,sheet,strings,formats,profile){
  }
  await reader.visit(part,'row',cells=>{
   const n=cells.rowNumber;
-  if(!Number.isSafeInteger(n)||n<1||n>1048576||data.has(n)||data.size>=legacyRowLimit+30)
-   throw Error('행 번호가 없거나 매장 대조 행이 너무 많아요.');
+  if(data.size>=legacyReturnWorkbookRowLimit+30)throw workbookLimitError();
+  if(!Number.isSafeInteger(n)||n<1||n>1048576||data.has(n))throw Error('행 번호를 확인할 수 없어요.');
   const columns=new Map();
   for(const c of cells){
    const [col,row]=pos(c.r);
@@ -146,7 +148,8 @@ async function linkedRows(reader,part,sheet){
  const rows=new Map();
  await reader.visit(part,'row',cells=>{
   const n=cells.rowNumber;
-  if(!Number.isSafeInteger(n)||n<1||rows.has(n)||rows.size>legacyRowLimit+32)throw linkedError();
+  if(rows.size>=legacyReturnWorkbookRowLimit+32)throw workbookLimitError();
+  if(!Number.isSafeInteger(n)||n<1||rows.has(n))throw linkedError();
   const row=new Map();
   for(const cell of cells){
    const [col,r]=pos(cell.r);
@@ -218,7 +221,8 @@ async function readLinkedOrders(reader,sheets,strings,formats,file,profile){
     if(r===first)throw linkedError();
     break;
    }
-   if(identity[1]!==store||identity[2]!==grade||used.has(JSON.stringify([target.sheet,r]))||++outputRows>legacyRowLimit)throw linkedError();
+   if(identity[1]!==store||identity[2]!==grade||used.has(JSON.stringify([target.sheet,r])))throw linkedError();
+   if(++outputRows>legacyReturnWorkbookRowLimit)throw workbookLimitError();
    used.add(JSON.stringify([target.sheet,r]));
    const sku=value(cells.get(schema.get('sku'))),qtyCell=cells.get(schema.get('qty')), checked=value(qtyCell,true);
    const barcode=schema.has('barcode')?value(cells.get(schema.get('barcode'))):'';
@@ -286,7 +290,7 @@ export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMP
   for(const {sheet,part} of details){
    const date=period(sheet);
    for(const entry of await readDetail(reader,part,sheet,strings,formats,profile)){
-    if(++observed>legacyRowLimit)throw Error('매장 대조 행이 너무 많아요.');
+    if(++observed>legacyReturnWorkbookRowLimit)throw workbookLimitError();
     const {store,sku,barcode,name,checked,source:location}=entry;
     if(barcode){
      const aliases=codes.get(store)??new Map();

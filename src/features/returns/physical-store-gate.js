@@ -1,3 +1,4 @@
+import {legacyReturnWorkbookRowLimit} from '../../domain/legacy-return-limits.js';
 import {createIndexedRecoveryStore} from '../../platform/indexed-recovery.js';
 import {validLegacyReference} from './physical-legacy-comparison.js';
 import {legacyReturnHeaderChoices,readLegacyReturnStores} from '../../import/legacy-return-stores.js';
@@ -147,7 +148,11 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
    stores=parsed;if(override)manual.open=false;status.textContent=l('기준 엑셀 연결됨 · 매장 ','Reference workbook attached · Stores: ')+names().length;
   }catch(problem){
    if(token!==version||!mode||!live())return;
-   failure=true;status.textContent=problem?.name==='LinkedOrderMismatch'
+   failure=true;
+   const max=legacyReturnWorkbookRowLimit.toLocaleString('en-US');
+   status.textContent=problem?.name==='LegacyReturnWorkbookRowLimit'
+    ?l('기준 엑셀은 품목 '+max+'행까지 연결할 수 있어요. 매장 단위로 자료를 나눠 주세요.','The reference workbook supports up to '+max+' item rows. Split the workbook by store.')
+    :problem?.name==='LinkedOrderMismatch'
     ?l('요약의 오더·매장·등급이 연결된 상세와 맞지 않아요. 기준 엑셀을 확인해 주세요.','The summary order, store or grade does not match its linked detail. Check the workbook.')
     :l('엑셀에서 매장·SKU·확인수량을 확실히 읽지 못했어요. 엑셀 열을 직접 연결하거나 다른 파일을 선택해 주세요.','Could not identify stores, SKUs and checked quantities. Map the columns or choose another workbook.');
   }finally{
@@ -180,7 +185,7 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
    worker.value=record.operatorName??'';
    if(!record.referenceKey)return true;
    const saved=Array.isArray(prior?.stores)?prior.stores.find(item=>item?.store===record.store&&item.orderId===record.legacyReference?.order?.id):null;
-   if(prior?.scope!==scope||!Array.isArray(prior.stores)||prior.stores.length>1000||
+   if(prior?.scope!==scope||!Array.isArray(prior.stores)||prior.stores.length>legacyReturnWorkbookRowLimit||
      !prior.stores.every(item=>item&&typeof item.store==='string'&&item.store.length>0&&validLegacyReference(selectedReference(item)))||
      JSON.stringify(selectedReference(saved))!==JSON.stringify(record.legacyReference))return false;
    key=record.referenceKey;keyScope=scope;stores=prior.stores;

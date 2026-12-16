@@ -1,3 +1,4 @@
+import {legacyReturnWorkbookRowLimit} from '../domain/legacy-return-limits.js';
 import { archiveCanonicalBytes } from './canonical-json.js';
 
 const omissions=['actionHistory','contacts','localTimeZone','productLabels','providerState','referenceWorkbook','siblings','unverifiedInput'];
@@ -19,7 +20,7 @@ const itemKey=(sku,grade)=>JSON.stringify([sku,grade]);
 
 function validComparison(value){
  if(!exact(value,'basis,rows')||value.basis!=='legacy-checked-xlsx'||
-    !Array.isArray(value.rows)||!value.rows.length||value.rows.length>1000)return false;
+    !Array.isArray(value.rows)||!value.rows.length||value.rows.length>legacyReturnWorkbookRowLimit)return false;
  const seen=new Set();
  let total=0,known=false;
  for(const row of value.rows){

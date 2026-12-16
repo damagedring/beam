@@ -245,3 +245,42 @@ test('manual column mapping attaches unfamiliar headings without changing the ac
  expect(before.length).toBeGreaterThan(0);
  expect(after).toEqual(before);
 });
+
+test('a single 2,200-row flat store workbook maps and restores the complete reference',async({beam:page})=>{
+ await profile(page);
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('데모 작업자');
+ const file=workbook([{name:'통합자료',header:['목적지','코드값','수량값','참고'],
+  rows:Array.from({length:2200},(_,i)=>['한남','LARGE-'+(i+1),1,i%2?'':'메모']),numeric:new Set([2])}]);
+ await page.locator('#physicalSetupReference').setInputFiles({name:'2200-row.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
+ const status=page.locator('#physicalSetupStatus'), manual=page.locator('#physicalSetupManual');
+ await expect(status).toContainText('확실히 읽지 못했어요');
+ await manual.locator('summary').click();
+ await expect(manual.locator('#physicalSetupMapSeller')).toBeVisible();
+ await manual.locator('#physicalSetupMapSeller').selectOption('목적지');
+ await manual.locator('#physicalSetupMapSku').selectOption('코드값');
+ await manual.locator('#physicalSetupMapQty').selectOption('수량값');
+ await manual.locator('#physicalSetupApplyMapping').click();
+ await expect(status).toContainText('매장 1');
+ const store=page.locator('#physicalStore');
+ await store.fill('한남');await store.press('Enter');
+ await expect(page.locator('#physicalSetupPlanned')).toContainText('2,200 EA');
+ await page.locator('#physicalStart').click();
+ await enterScan(page.locator('#physicalScan'),'LARGE-2200');
+ await expect(page.locator('#physicalLastSku')).toHaveText('LARGE-2200');
+ await page.reload();await launch(page);
+ await page.locator('#physicalHistory summary').click();
+ await page.locator('#physicalSaved').getByRole('button',{name:/한남.*작업 중/}).click();
+ await expect(page.locator('#physicalResumeStatus')).toContainText('이어서 검수 중');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 2,200 EA');
+ await expect(page.locator('#physicalLastSku')).toHaveText('LARGE-2200');
+});
+
+test('oversized store workbook reports its actual row limit instead of a mapping warning',async({beam:page})=>{
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('데모 작업자');
+ const file=workbook([{name:'통합자료',header:['매장','SKU','확인수량'],
+  rows:Array.from({length:3001},(_,i)=>['한남','LARGE-'+(i+1),1]),numeric:new Set([2])}]);
+ await page.locator('#physicalSetupReference').setInputFiles({name:'over-limit.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
+ await expect(page.locator('#physicalSetupStatus')).toContainText('3,000행까지');
+});
