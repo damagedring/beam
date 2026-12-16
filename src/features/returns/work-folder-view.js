@@ -124,9 +124,9 @@ export function bindWorkFolderSurface({$,document,window,navigation,showHome,dia
     }
   });
   launcher.addEventListener('pointerenter',event=>{
-    if(event.pointerType!=='mouse'||!window.matchMedia('(any-hover: hover)').matches||document.querySelector('dialog[open]')||isBusy())return;
+    if(event.pointerType!=='mouse'||!window.matchMedia('(any-hover: hover)').matches||document.querySelector('dialog[open]:not([data-home])')||isBusy())return;
     clear();timer=window.setTimeout(()=>{
-      if(!launcher.matches(':hover')||document.querySelector('dialog[open]')||isBusy())return;
+      if(!launcher.matches(':hover')||document.querySelector('dialog[open]:not([data-home])')||isBusy())return;
       opener=launcher;dialog.dataset.surface='preview';
       // A hover never invokes dialog autofocus or makes the launcher inert.
       dialog.setAttribute('open','');loadDirectory();

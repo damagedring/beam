@@ -34,7 +34,7 @@ async function correct(page,code,units) {
 test('a finished split count files and exports without duplicating its selected original scan',async({beam:page})=>{
   await page.locator('#backup').setInputFiles({name:'source-work.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(original))});
   await goBeamHome(page);
-  await page.getByRole('button',{name:/Returns/}).press('Space');
+  await page.locator('#beamCommandBrowse').press('Space');
   await page.locator('#beamQuery').fill(tracking);
   await page.locator('#physicalReturnsLaunch').click();
   await page.locator('#physicalReturnsChoose').click();
@@ -124,7 +124,7 @@ test('existing Blind folder exports only latest completion after draft resume an
  await dlg.getByRole('button',{name:'폴더 만들기'}).click();
  await expect(dlg.getByRole('button',{name:'합산 확인'})).toBeVisible();
  const openBlind=async()=>{
-  await page.getByRole('button',{name:/Returns/}).press('Space');
+  await page.locator('#beamCommandBrowse').press('Space');
   await page.locator('#physicalReturnsLaunch').click();
   await page.locator('#physicalReturnsChoose').click();
   await page.locator('#physicalStore').fill('Test');

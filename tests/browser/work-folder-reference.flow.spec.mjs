@@ -33,7 +33,7 @@ test('moving older carton evidence preserves its comparison in a downloaded fold
   const modal=page.locator('#workFolderDialog');
   const button=name=>modal.getByRole('button',{name,exact:typeof name==='string'});
   const check=name=>modal.getByRole('checkbox',{name});
-  await page.locator('#beamHomeReturns').click();
+  await page.locator('#beamCommandBrowse').click();
   await page.getByRole('button',{name:'Settings'}).click();
   await page.locator('#helpLauncher').click();
   const help=page.getByRole('dialog',{name:'도움말 · 예제'});

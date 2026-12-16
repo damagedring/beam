@@ -150,7 +150,7 @@ test('reinspection never exports a pending correction or changes the sibling ASN
   await action('폴더 만들기').click();
   await verifyExports(3);
   await action('홈으로 돌아가기').click();
-  await page.locator('#beamHomeReturns').click();
+  await page.locator('#beamCommandBrowse').click();
   await page.locator('#beamQuery').fill('ASN-TRACK-A');
   await page.locator('#beamQuery').press('Enter');
   await expect(page.locator('#actual')).toHaveText('2');

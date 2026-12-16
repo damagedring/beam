@@ -136,12 +136,12 @@ test('work folder keeps a visible keyboard focus and returns it to the launcher'
 test('home folder mouse hover previews without leaving Home; click enters the folder screen',async({beam:page},info)=>{
   const launcher=page.locator('#beamWorkFolder'), home=page.locator('#beamHome');
   const panel=page.locator('#workFolderDialog'), screen=page.locator('#workFolderScreen');
-  await page.locator('#beamHomeReturns').focus();
+  await page.locator('#beamCommandBrowse').focus();
   await launcher.hover();
   await expect(panel).toHaveAttribute('data-surface','preview');
   await expect(panel.getByRole('textbox',{name:'폴더 이름으로 검색'})).toBeVisible();
   await expect(home).toBeVisible();
-  await expect(page.locator('#beamHomeReturns')).toBeFocused();
+  await expect(page.locator('#beamCommandBrowse')).toBeFocused();
   await page.screenshot({path:info.outputPath('folder-hover.png'),animations:'disabled'});
   await page.mouse.move(0,300);
   await expect(panel).toBeHidden();

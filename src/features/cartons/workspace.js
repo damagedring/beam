@@ -421,7 +421,22 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   return true;
  }
  const nextCarton=bindNextCarton({$,l,resolve:label=>exactOutboundCarton(searchIndex(),label),openInspection:select,onSearch:()=>{back();focusStage('cartonQuery');}});
+ // Keep shortcuts only for this tab's actual work and its exact loaded reference.
+ const recentScopes=new Map();
+ function rememberRecentScope(){
+  if(!inspectionActive())return;
+  const last=work.latest(mode,group,box),summary=persistence.selectedCompletion();
+  const timestamp=last?.at??summary?.completedAt;
+  const at=typeof timestamp==='number'?timestamp:Date.parse(timestamp);
+  if(!Number.isFinite(at))return;
+  const key=JSON.stringify([mode,group.id,box]), source=work.reference(mode);
+  recentScopes.delete(key);
+  recentScopes.set(key,{kind:mode,group:group.id,box,at,source,
+   title:mode==='inventory'?group.id:([...group.stores].join(' / ')||group.id),detail:box||''});
+  if(recentScopes.size>12)recentScopes.delete(recentScopes.keys().next().value);
+ }
  function back(){
+  rememberRecentScope();
   if(stage==='inspection'){
    const previousGroup=group,previousBox=box;
    invalidateSelection();group=null;box=null;stage='search';page=0;clearScanner();warn('');$('cartonScan').value='';render();
@@ -913,6 +928,14 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    if(show()===false||searchIndex()?.groups.get(target.group.id)!==target.group)return false;
    return select(target.group,target.box);
   },
+  recentWork:()=>[...recentScopes.values()].filter(row=>row.source&&row.source===work.reference(row.kind)),
+  openRecent(row,show){
+   const source=work.reference(row.kind);
+   if(!source||row.source!==source)return false;
+   const target=source.index.groups.get(row.group);
+   if(!target||row.box!==null&&!target.boxes.has(row.box))return false;
+   return this.openQuickScope(row.kind,{group:target,box:row.box},show);
+  },
   connectionContext:()=>['outbound','inventory'].map(kind=>work.reference(kind)),
   applyCombined({file,results,packs,productCatalog,outboundDemand:demand,admission},previous){
    combinedReference={file,packs,productCatalog};
@@ -942,6 +965,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    else root.focus({preventScroll:true});
   },
   hide(){
+   rememberRecentScope();
    referenceRequest?.abort();referenceRequest=null;loading=false;
    demandRequest?.dispose();demandRequest=null;loadingDemand=false;
    invalidateSelection();markers.dismiss();showOutboundOverage();refreshOutboundScopeInfo(document,'');root.hidden=true;root.inert=true;$('outboundReferenceFiles').hidden=true;syncLocation();},

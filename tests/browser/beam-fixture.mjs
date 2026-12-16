@@ -50,11 +50,9 @@ export async function enterScan(field, value) {
 }
 
 export async function openCartons(page, workflow) {
-  const current=page.locator('.beam-home-word[aria-current=true]');
-  const wanted='beamHome'+workflow;
-  for(let i=0;i<4&&(await current.getAttribute('id'))!==wanted;i++)await current.press('ArrowRight');
-  await expect(current).toHaveAttribute('id',wanted);
-  await current.press('Enter');
+  await page.locator('#beamCommandChoose').click();
+  await page.locator('[data-command-mode='+workflow.toLowerCase()+']').click();
+  await page.locator('#beamCommandBrowse').click();
   await expect(page.locator('#cartonWorkspace')).toBeVisible();
 }
 

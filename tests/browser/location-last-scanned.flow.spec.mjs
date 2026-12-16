@@ -117,7 +117,7 @@ test('Location badges and SKU pack counter stay correct when products are scanne
       ['BARCODE-ONLY', 'BOX-ONLY', a.barcode, '', a.name, 12],
     ],
   });
-  await page.getByRole('button',{name:/Returns/}).click();
+  await page.locator('#beamCommandBrowse').click();
   await chooseReferenceFile(page, await referenceSettings(page), source);
   await page.getByRole('combobox',{name:'SKU Master'}).selectOption({label:'Product Catalog'});
   await mapConfirm(await mapWorkbook(page,'Fictional Annex',annexMapping)).click();

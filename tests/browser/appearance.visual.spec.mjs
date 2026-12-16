@@ -9,7 +9,7 @@ async function loadReturnsAppearance(page) {
   await availability.press('Space');
   await availability.press('Space');
   await goBeamHome(page, 'keyboard');
-  await page.getByRole('button', { name: /Returns/ }).press('Space');
+  await page.locator('#beamCommandBrowse').press('Space');
 }
 
 test('UX-28/30 desktop home and settings', async ({ beam: page }) => {
@@ -107,7 +107,7 @@ test.describe('touch viewport', () => {
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     await page.evaluate(() => document.fonts.ready);
     await expect.soft(page).toHaveScreenshot('phone-home.png');
-    await page.getByRole('button', { name: /Returns/ }).tap();
+    await page.locator('#beamCommandBrowse').tap();
     await expect(page.locator('#beamQuery')).not.toBeFocused();
     await expect.soft(page).toHaveScreenshot('phone-search.png');
     await page.locator('#beamQuery').tap();

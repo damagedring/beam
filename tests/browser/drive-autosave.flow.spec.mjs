@@ -195,7 +195,7 @@ for(const shared of [false,true])test('inspection sync retains pending work and 
   await page.locator('#dataClose').click();
   if(!await page.locator('#beamQuery').isVisible()){
    if(!await page.locator('#beamHome').isVisible())await goBeamHome(page);
-   await page.getByRole('button',{name:/^Returns/}).click();
+   await page.locator('#beamCommandBrowse').click();
   }
   await enterScan(page.locator('#beamQuery'),'000-0018-718');
   await expect(page.locator('#barcode')).toBeEnabled();

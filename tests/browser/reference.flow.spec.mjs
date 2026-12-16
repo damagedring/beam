@@ -29,7 +29,7 @@ async function chooseWorkbook(page, name, mode = 'replace') {
 }
 
 async function importOriginal(page) {
-  await page.getByRole('button', { name: /Returns/ }).click();
+  await page.locator('#beamCommandBrowse').click();
   await chooseWorkbook(page, 'original');
   const columns = await mapWorkbook(page, 'Fictional Returns', originalMapping);
   await columns.getByRole('textbox', { name: 'B2B 원본 값' }).fill('WHOLE');
@@ -125,7 +125,7 @@ test('UX-02 Profile import works on a touch viewport even when native confirmati
 });
 
 test('UX-02 Reference Data imports a selected JSON and RAW together, regardless of selection order', async ({ beam: page }) => {
-  await page.getByRole('button', { name: /Returns/ }).click();
+  await page.locator('#beamCommandBrowse').click();
   const settings = await referenceSettings(page);
   const workbook = fileURLToPath(new URL('../../src/features/examples/cry-later-demo.xlsx', import.meta.url));
   const profile = fileURLToPath(new URL('../../src/features/examples/cry-later-profile.json', import.meta.url));
@@ -147,7 +147,7 @@ test('UX-02 Reference Data imports a selected JSON and RAW together, regardless 
 });
 
 test('UX-02 Reference Data does not import RAW when its paired profile is cancelled or invalid', async ({ beam: page }) => {
-  await page.getByRole('button', { name: /Returns/ }).click();
+  await page.locator('#beamCommandBrowse').click();
   const settings = await referenceSettings(page);
   const workbook = fileURLToPath(new URL('../../src/features/examples/cry-later-demo.xlsx', import.meta.url));
   const profile = fileURLToPath(new URL('../../src/features/examples/cry-later-profile.json', import.meta.url));
@@ -205,7 +205,7 @@ test('UX-03 paired import preserves the current RAW and saved profiles if RAW fa
 test('UX-02 saved Returns mapping reconnects reordered headers and a moved header row', async ({ beam: page }) => {
   await importOriginal(page);
   await page.reload();
-  await page.getByRole('button', { name: /Returns/ }).click();
+  await page.locator('#beamCommandBrowse').click();
   await chooseWorkbook(page, 'reordered');
   await expectImported(page);
 
@@ -420,10 +420,7 @@ test('combined import reports an invalid picking refresh without losing the prev
   await enterScan(page.locator('#cartonScan'),'0001234567890');
   await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 3');
   await goBeamHome(page);
-  const current=page.locator('.beam-home-word[aria-current=true]');
-  for(let i=0;i<4&&(await current.getAttribute('id'))!=='beamHomeReturns';i++)await current.press('ArrowRight');
-  await expect(current).toHaveAttribute('id','beamHomeReturns');
-  await current.press('Enter');
+  await page.locator('#beamCommandBrowse').click();
 
   const settings = await referenceSettings(page);
   await chooseReferenceFile(page,settings,combinedWorkbook());
@@ -442,7 +439,7 @@ test('combined import reports an invalid picking refresh without losing the prev
 });
 
 test('the same invalid picking sheet without a previous source never enables outbound search', async ({beam: page}) => {
-  await page.getByRole('button',{name:/Returns/}).click();
+  await page.locator('#beamCommandBrowse').click();
   await chooseReferenceFile(page,await referenceSettings(page),combinedWorkbook());
   await mapConfirm(await mapWorkbook(page,'Fictional Annex',annexMapping)).click();
   await expectImported(page);
@@ -470,7 +467,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
     ],
   });
   async function connect() {
-    await page.getByRole('button',{name:/Returns/}).click();
+    await page.locator('#beamCommandBrowse').click();
     await chooseReferenceFile(page,await referenceSettings(page),workbook);
   }
   await connect();

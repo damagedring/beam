@@ -830,7 +830,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     catch{if(current())storeGate.enable(true);return false;}
   }
   async function openFiled(saved){
-    if(!mayLeave()||!saved?.recordKey)return false;
+    if(!mayLeave()||!saved?.recordKey||saved.workspace&&saved.workspace!==currentScope())return false;
     const token=++openGeneration,workspace=currentScope(),source=createPhysicalCountStore(workspace);
     const prior=active;
     const current=()=>token===openGeneration&&active===prior&&workspace===currentScope()&&
@@ -926,5 +926,11 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   function currentScope(publication = capturePublication?.()) {
     return physicalWorkspaceFor(publication?.routes?.find(route=>route.provider==='organization-drive'),workspaceId);
   }
-  return { open, openFiled, exportFiled, update, readiness, currentScope, refreshReference:()=>{if(navigation.isPhysical()&&active)render();} };
+  async function recentCompleted(){
+    const workspace=currentScope(),source=createPhysicalCountStore(workspace);
+    const {rows}=await source.page({limit:5,matches:entry=>!!entry.finishedAt&&!!entry.store});
+    if(currentScope()!==workspace)return [];
+    return rows.map(row=>({...row,recordKey:row.id,workspace}));
+  }
+  return { open, openFiled, recentCompleted, exportFiled, update, readiness, currentScope, refreshReference:()=>{if(navigation.isPhysical()&&active)render();} };
 }

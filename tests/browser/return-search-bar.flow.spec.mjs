@@ -4,7 +4,7 @@ import { goBeamHome, test, returnsInspection } from './beam-fixture.mjs';
 for (const width of [320, 390, 1200]) {
   test(`Returns channel controls stay inside the search line at ${width}px`, async ({ beam: page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.locator('#beamHomeReturns').click();
+    await page.locator('#beamCommandBrowse').click();
     const bar = page.locator('.beam-return-search-bar');
     const b2b = bar.getByRole('button', { name: 'B2B', exact: true });
     const b2c = bar.getByRole('button', { name: 'B2C', exact: true });
@@ -62,7 +62,7 @@ test('Returns inspection back and Edit search restore the inline channel control
 for (const width of [320, 390, 1440]) {
   test(`both search channels share one return add menu at ${width}px`, async ({ beam: page }, info) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.locator('#beamHomeReturns').click();
+    await page.locator('#beamCommandBrowse').click();
     const fab = page.locator('#physicalReturnsLaunch');
     const menu = page.locator('#returnAddDialog');
     const query = page.locator('#beamQuery');
@@ -111,7 +111,7 @@ for (const width of [320, 390, 1440]) {
 
 test('Home remains available from the Beam logo and the Intake back capsule restores the same query', async ({ beam: page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('#beamHomeReturns').click();
+  await page.locator('#beamCommandBrowse').click();
   await page.locator('#fileMenuButton').click();
   await page.locator('#language').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
@@ -129,7 +129,7 @@ test('Home remains available from the Beam logo and the Intake back capsule rest
   await goBeamHome(page);
   await expect(page.locator('#beamHome')).toBeVisible();
   await expect(back).toBeHidden();
-  await page.locator('#beamHomeReturns').click();
+  await page.locator('#beamCommandBrowse').click();
   await expect(page.locator('#returnIntakeScan')).toBeVisible();
   await expect(back).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
@@ -155,12 +155,12 @@ for(const width of [390,1440]){
   await expect(chooser).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(chooser).toBeHidden();
-  await expect(launch).toBeFocused();
+  await expect(newWork).toBeFocused();
   await open();
   await chooser.locator('#physicalReturnsChoose').click();
   await expect(page.locator('#physicalSetupWorker')).toBeVisible();
   await page.locator('#physicalClose').click();
-  await expect(launch).toBeFocused();
+  await expect(newWork).toBeFocused();
   await open();
   await chooser.locator('#returnIntakeMode').click();
   await expect(chooser).toBeHidden();

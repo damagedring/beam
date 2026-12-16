@@ -20,7 +20,7 @@ const operationWorkbook=combinedWorkbook({
 });
 
 async function importOperationWorkbook(page,workbook=operationWorkbook) {
-  await page.getByRole('button',{name:/Returns/}).click();
+  await page.locator('#beamCommandBrowse').click();
   await chooseReferenceFile(page,await referenceSettings(page),workbook);
   await mapConfirm(await mapWorkbook(page,'Fictional Annex',annexMapping)).click();
   await expectImported(page);
@@ -72,13 +72,10 @@ test('UX-02 RAW name is present in Reference Data and absent at operational dept
   await noFilename();
 
   await goBeamHome(page);
-  const homeChoice=page.locator('.beam-home-word[aria-current=true]');
-  await homeChoice.press('ArrowRight');
-  await homeChoice.press('ArrowRight');
-  await expect(homeChoice).toHaveAttribute('id','beamHomeInbound');
-  await homeChoice.press('Enter');
-  await expect(page.locator('#beamHome')).toBeVisible();
-  await expect(page.locator('#beamHomeInboundHint')).toHaveText('준비 중');
+  await page.locator('#beamCommandChoose').click();
+  await expect(page.locator('[data-command-mode=inbound]')).toBeDisabled();
+  await expect(page.locator('[data-command-mode=inbound]')).toContainText('준비 중');
+  await page.keyboard.press('Escape');
   await noFilename();
 });
 

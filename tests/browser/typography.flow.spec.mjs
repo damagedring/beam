@@ -16,8 +16,8 @@ test('locally bundled fonts render work selection, inspection and print labels',
     expect(fonts.every(font => font.isCustomFont && font.glyphCount > 0), selector).toBe(true);
   }
 
-  await checkFont('#beamHomeSlotInbound .beam-home-en', 'Geist');
-  await checkFont('#beamHomeSlotInbound .beam-home-ko', 'Pretendard Variable');
+  await checkFont('#beamHomeTitle span', 'Geist');
+  await checkFont('#beamCommandSelection small', 'Pretendard Variable');
   const homeCommand=page.getByRole('button',{name:'Beam 작업 바로 열기'}).and(page.locator('#beamHomeCommand'));
   const symbol=homeCommand.locator('svg');
   await expect(homeCommand).toBeVisible();

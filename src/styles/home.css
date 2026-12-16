@@ -1,53 +1,101 @@
-/* Entry index: L1 typography, no cards, tile fills, borders, or image assets. */
+/* Home is a permanent launcher. The scan-dock launcher keeps its modal layout. */
 @media screen {
  #beamHome[hidden],#beamHomeBack[hidden]{display:none!important}
- html[data-theme] body[data-beam-view=home]{background:var(--beam-home-canvas,var(--beam-canvas))!important}
+ html[data-theme] body[data-beam-view=home]{
+  background:
+   radial-gradient(ellipse at 8% 0%,var(--home-cool) 0%,transparent 57%),
+   radial-gradient(ellipse at 95% 3%,var(--home-warm) 0%,transparent 53%),
+   var(--beam-canvas)!important;
+ }
+ html[data-theme=light] body[data-beam-view=home]{--home-cool:#dbe3f1;--home-warm:#f6e8eb;background-attachment:fixed!important}
+ html[data-theme=dark] body[data-beam-view=home]{--home-cool:#212936;--home-warm:#30252d;background-attachment:fixed!important}
  html[data-theme] body[data-beam-view=home]>header{background:none!important}
  #beamHome{
-  width:min(100%,1540px);margin-inline:auto;padding:clamp(12px,2.5vh,30px) clamp(18px,3vw,48px) 40px;
-  outline:0;color:var(--beam-type);box-sizing:border-box
+  position:relative;display:grid;align-content:start;justify-items:center;min-block-size:calc(100svh - 108px);
+  padding:clamp(32px,12vh,125px) clamp(14px,4vw,44px) 20px;box-sizing:border-box;color:var(--beam-type);outline:0;
  }
- #beamHome .beam-home-choices{
-  position:relative;list-style:none;margin:0;padding:0;min-height:clamp(265px,39svh,400px);
-  perspective:1100px;touch-action:pan-y;
-  overflow:clip;
+ .beam-home-hero{inline-size:min(100%,43.5rem);min-inline-size:0}
+ #beamHomeTitle{
+  display:flex;align-items:center;justify-content:center;gap:.18em;
+  margin:0 0 clamp(30px,6vh,55px);font:800 clamp(44px,7vw,72px)/1 var(--font-ui);letter-spacing:-.076em;
  }
- #beamHome .beam-home-choices>li{
-  display:grid;justify-items:center;align-items:start;grid-template-rows:auto 16px;gap:9px;position:absolute;left:50%;top:48%;
-  z-index:calc(5 - var(--home-depth,0));opacity:calc(1 - var(--home-depth,0)*.25);
-  transform:translate(-50%,-50%) translateX(var(--home-x,0px))
-   rotateY(var(--home-yaw,0deg)) scale(calc(var(--home-fit,1)*(1 - var(--home-depth,0)*.18)));
-  transition:transform 520ms cubic-bezier(.28,.08,.22,1),opacity 320ms cubic-bezier(.25,.1,.25,1);
+ #beamHomeTitle svg{width:.67em;height:.6em;fill:currentColor}
+ html[data-theme] body #beamCommand[data-home]{
+  position:static;display:block;width:100%;height:auto;max-width:none;
+  margin:0;padding:0;overflow:visible;
  }
- #beamHome .beam-home-choices>li:is(:not([data-home-slot]),[data-home-slot="2"],[data-home-slot="-2"]){opacity:0;pointer-events:none}
- #beamHome .beam-home-choices:not([data-home-ready])>li,
- #beamHome .beam-home-choices[data-settling]>li,
- #beamHome .beam-home-choices>li[data-rebasing]{transition:none}
- #beamHome .beam-home-choices>li[data-rebasing]{opacity:0}
- #beamHome .beam-home-choices small{font:570 12px/1.3 var(--font-display);letter-spacing:.01em;color:var(--beam-muted)}
- html[data-theme] body #beamHome .beam-home-word:not([hidden]){
-  display:inline-block;margin:0;padding:.08em .10em;min-width:0;min-height:44px;width:auto;height:auto;
-  color:inherit!important;background:none!important;border:0!important;border-radius:0!important;
-  box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;text-align:center;white-space:nowrap;
-  font:820 clamp(37px,5.35vw,90px)/1.05 var(--font-display)!important;letter-spacing:-.022em;
+ #beamCommand[data-home] .beam-command-panel{width:100%}
+ #beamCommand[data-home] .beam-command-bar{
+  grid-template-columns:minmax(7.2em,auto) minmax(0,1fr) auto;gap:5px;padding:7px 8px;box-shadow:0 16px 40px rgb(0 0 0/.14);
  }
- html[data-theme] body #beamHome .beam-home-word:hover{
-  background:none!important;box-shadow:none!important;text-decoration:underline;
-  text-decoration-thickness:.03em;text-underline-offset:.13em;
+ #beamHome #beamCommand[data-home][open] .beam-command-bar,#beamHome #beamCommand[data-home][open] .beam-command-bar>*{animation:none;opacity:1;transform:none}
+ html[data-theme] body #beamCommand[data-home] :is(.beam-command-mark,#beamCommandClose,#beamCommandHome){display:none}
+ html[data-theme] body #beamCommand[data-home] :is(#beamCommandChoose,#beamCommandNewTask){border-radius:999px}
+ html[data-theme] body #beamCommand[data-home] #beamCommandChoose{background:transparent}
+ html[data-theme] body #beamCommand[data-home] #beamCommandChoose:is(:hover,:focus-visible){background:var(--command-hover)}
+ #beamCommand[data-home] .beam-command-input{border-radius:999px}
+ html[data-theme] body #beamCommand[data-home] #beamCommandNewTask{
+  display:grid;position:static;place-items:center;height:44px;padding-inline:9px;background:transparent;
+  color:var(--command-ink);grid-area:1/3;min-width:44px;
  }
- #beamHome :is(.beam-home-en,.beam-home-ko){display:inline-block}
- #beamHome .beam-home-en{transform:scaleY(var(--beam-display-compression));transform-origin:center}
- #beamHome .beam-home-ko{font-family:var(--font-display-ko);font-size:.35em;font-weight:700;letter-spacing:-.02em;margin-inline-start:.18em}
- html[lang=en] #beamHome .beam-home-ko{display:none}
- @media(max-width:720px){
-  #beamHome{padding:20px 14px 35px}
-  #beamHome .beam-home-choices{min-height:clamp(354px,61svh,515px);--home-spacing:clamp(69px,11svh,94px)}
-  #beamHome .beam-home-choices>li{
-   top:39%;transform:translate(-50%,-50%) translateY(calc(var(--home-offset,0)*max(var(--home-mobile-step,0px),var(--home-spacing)))) scale(calc(1 - var(--home-depth,0)*.13))
-  }
-  html[data-theme] body #beamHome .beam-home-word:not([hidden]){font-size:clamp(36px,10vw,67px)!important}
+ #beamCommand[data-home] .beam-command-panel:has(.beam-command-choices:not([hidden])) .beam-command-bar{border-radius:28px 28px 0 0}
+ #beamCommand[data-home] .beam-command-choices{position:relative;inset:auto;max-height:none}
+ #beamCommand[data-home] .beam-command-output{position:relative;inset:auto;margin-block-start:8px}
+ #beamCommand[data-home] .beam-command-output:has(#beamCommandResults > :not([hidden])){background:none}
+ #beamCommand[data-home] #beamCommandReturnFilters:not([hidden]){justify-content:flex-start;color:var(--beam-type);margin:0 0 6px}
+ #beamCommandHomeTools:not([hidden]){display:flex;justify-content:flex-end;gap:10px;margin-top:3px}
+ html[data-theme] body #beamCommand[data-home] #beamCommandHomeTools button{
+  color:var(--beam-muted);padding-inline:8px;min-height:44px;font-size:13px;
  }
- @media(prefers-reduced-motion:reduce){#beamHome .beam-home-choices>li{transition:none}}
- #beamHome .beam-about-footer{display:flex;justify-content:center;align-items:center;background:transparent;padding:0;height:auto;color:var(--beam-muted);font:500 12px/1.2 var(--font-display);letter-spacing:.01em} #beamHome .beam-about-footer a{color:inherit;display:inline-flex;align-items:center;gap:.35em;min-height:44px;padding-inline:10px;text-decoration:underline;text-underline-offset:.24em} #beamHome .beam-about-footer a:hover{color:var(--beam-type)}
+ html[data-theme] body #beamCommand[data-home] #beamCommandHomeTools button:is(:hover,:focus-visible){
+  color:var(--beam-type);background:transparent;text-decoration:underline;text-underline-offset:.2em;
+ }
+ #beamCommand[data-home] #beamCommandClue{border:0!important;box-shadow:none!important}
+ .beam-home-recent-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+ #beamHomeRecent{margin-block-start:clamp(10px,2.7vh,26px)}
+ #beamHomeRecentTitle{margin:0;color:inherit;font:700 20px/1.2 var(--font-ui);letter-spacing:-.028em}
+ #beamHomeRecentList{margin:5px 0 0;padding:0;list-style:none}
+ #beamHomeRecentEmpty{color:var(--beam-muted);margin:10px 0;font:500 14px/1.4 var(--font-ui)}
+ html[data-theme] body #beamHome .beam-home-recent-row,
+ html[data-theme] body #beamHome #beamWorkFolder:not([hidden]){
+  appearance:none;position:static;display:flex;align-items:center;min-height:44px;gap:9px;
+  margin:0;padding:5px 8px;background:transparent!important;color:inherit;border:0!important;
+  box-shadow:none!important;backdrop-filter:none!important;border-radius:15px;
+ }
+ #beamHome #beamWorkFolder svg{height:17px;width:17px;flex:none}
+ html[data-theme] body #beamHome #beamWorkFolder:not([hidden]){width:auto;height:auto;min-width:0;max-width:100%}
+ #beamHome #beamWorkFolder{font:620 13px/1 var(--font-ui)}
+ html[data-theme] body #beamHome .beam-home-recent-row{width:100%;gap:12px;text-align:start;min-height:56px}
+ html[data-theme] body #beamHome :is(.beam-home-recent-row,#beamWorkFolder):is(:hover,:focus-visible){
+  background:color-mix(in srgb,currentColor 7%,transparent)!important;
+ }
+ #beamHome :is(.beam-home-recent-row,#beamWorkFolder)::before,#beamHome :is(.beam-home-recent-row,#beamWorkFolder)::after{display:none}
+ .beam-home-recent-icon{font-size:18px;width:32px;height:32px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,currentColor 7%,transparent);border-radius:10px}
+ .beam-home-recent-copy{display:grid;gap:3px;min-width:0;flex:1}
+ .beam-home-recent-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:680 15px/1.2 var(--font-ui)}
+ .beam-home-recent-row :is(time,small){font:520 13px/1.2 var(--font-ui);color:var(--beam-muted)}
+ .beam-home-recent-row time{text-align:end;flex:none}
+ #beamHome .beam-about-footer{margin-top:32px;color:var(--beam-muted);background:none}
+ #beamHome .beam-about-footer a{color:inherit;font:500 12px/1.2 var(--font-ui);text-underline-offset:.25em}
+ @media(max-width:600px){
+  #beamHome{padding-block-start:clamp(30px,8vh,64px)}
+  #beamCommand[data-home] .beam-command-bar{grid-template-columns:auto minmax(0,1fr) auto}
+  html[data-theme] body #beamCommand[data-home] #beamCommandChoose{grid-area:1/1;padding-inline:7px;min-height:44px}
+  #beamCommand[data-home] .beam-command-input{grid-area:1/2;min-height:46px}
+  #beamCommand[data-home] :is(#beamCommandValue,#beamCommandBox){height:39px}
+  html[lang=ko] #beamCommand[data-home] #beamCommandSelection strong{display:none}
+  html[lang=ko] #beamCommand[data-home] #beamCommandSelection small{display:inline;font:inherit;margin:0;color:inherit}
+  #beamCommand[data-home] #beamCommandReturnFilters label{padding-inline:7px}
+  #beamCommand[data-home] #beamCommandClue{width:min(30vw,132px)}
+  #beamCommand[data-home] #beamCommandValue::placeholder{font-size:13px}
+  #beamCommand[data-home] .beam-command-bar:has(.beam-command-box:not([hidden])){border-radius:25px}
+  #beamCommand[data-home] .beam-command-bar:has(.beam-command-box:not([hidden])) .beam-command-input{grid-area:2/1/3/-1}
+  #beamCommand[data-home] #beamCommandNewTask{font-size:0}
+  #beamCommand[data-home] #beamCommandNewTask::after{display:block;content:'+';font-size:23px;font-weight:400}
+ }
+ @media(forced-colors:active){
+  html[data-theme] body[data-beam-view=home]{background:Canvas!important}
+  #beamHome :is(.beam-home-recent-row,#beamWorkFolder):focus-visible{outline:2px solid Highlight}
+ }
 }
 @media print{#beamHome,#beamHomeBack{display:none!important}}

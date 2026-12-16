@@ -37,6 +37,7 @@ import { createReturnTracking } from './features/returns/tracking.js';
 import { attachReturnsSearch } from './features/returns/search.js';
 import { createReturnsView } from './features/returns/view-navigation.js';
 import { attachHome } from './app/home.js';
+import { attachHomeRecent } from './app/home-recent.js';
 import { attachCommandBar } from './app/command-bar.js';
 import { createMappingUI } from './import/mapping/ui.js';
 import { createInspectionHistoryView } from './features/cartons/history-view.js';
@@ -256,7 +257,7 @@ function notice(msg,severity='info',reason=''){
  setUI('message',msg,false,true);setUI('dialogNotice',msg,false,true);
  message.style.display=msg?'block':'none';
  if(msg){
-  const activeDialog=[...document.querySelectorAll('dialog[open]')].at(-1);
+  const activeDialog=[...document.querySelectorAll('dialog[open]:not([data-home])')].at(-1);
   noticeStrips.show(message.textContent,{tone:severity,scope:!activeDialog&&document.body.dataset.beamView==='inspection'?'inspection':'ui',announce:activeDialog?activeDialog.id!=='dataDialog':!!message.closest('[hidden],[inert]')});
  }
 }
@@ -891,7 +892,7 @@ const {beamKnownJobs,beamKnownAsns,beamNewSearch,beamInspectionEscape,enterInspe
  switchWorkTab, switchOrderTab, setSearchMode, assignReceipt, notice, focusBeamInput,
 });
 function beamEnter(){return enterInspection();}
-const beamHome=attachHome({$, document, window, performance, matchMedia, ResizeObserver:globalThis.ResizeObserver, navigation,
+const beamHome=attachHome({$, window, navigation,
  onBack:()=>{
   if(returnIntake.current())returnIntake.back();
   else if(navigation.isPhysical()){if(navigation.show('search')!==false)$('physicalReturnsLaunch').focus({preventScroll:true});}
@@ -900,8 +901,9 @@ const beamHome=attachHome({$, document, window, performance, matchMedia, ResizeO
 function beamShowHome(focus=true){return beamHome.showHome(focus);}
 const quickNotFound=()=>beamL('일치하는 대상을 찾지 못했어요. 검색어를 다시 확인해 주세요.','No match. Check your search and try again.');
 const quickAmbiguous=()=>beamL('같은 번호가 여러 대상에 있어요. 해당 작업의 검색 화면에서 선택해 주세요.','Several scopes share that identifier. Choose one in the work search.');
-attachCommandBar({$,document,window,l:beamL,showHome:beamShowHome,openWorkspace:source=>workFolders.openDirectory(source),openNewTask:openReturnAdd,
- canLeave:()=>!dataImportBusy&&!returnReinspection.isBusy()&&!returnIntake.hasActiveProduct()&&navigation.canQuickLeave()&&cartonWorkspace.canQuickLeave(),
+const canLeaveForLauncher=()=>!dataImportBusy&&!returnReinspection.isBusy()&&!returnIntake.hasActiveProduct()&&navigation.canQuickLeave()&&cartonWorkspace.canQuickLeave();
+attachCommandBar({$,document,window,l:beamL,navigation,showHome:beamShowHome,openSearch:beamHome.openSearch,openWorkspace:source=>workFolders.openDirectory(source),openNewTask:openReturnAdd,
+ canLeave:canLeaveForLauncher,
  blocked:()=>beamL('진행 중인 입력이나 저장을 마친 뒤 이동해 주세요.','Finish the current input or save before switching work.'),
  active:dock=>({kind:dock?.id==='cartonScanForm'?$('cartonWorkspace').dataset.mode:'returns',
   returnMode:beam.mode,includeReceived:$('beamIncludeReceivedInput').checked}),
@@ -969,6 +971,11 @@ const workList=attachWorkList({
 });
 const workFolders=attachReturnWorkFolders({$,document,window,l:beamL,getState:()=>state,workDelta:WorkDelta,workspaceId:defaultInspectionWorkspace,download,workList,confirmSplit:uiConfirm,
  navigation,showHome:()=>beamShowHome(false),physicalWorkspace:physicalReturns.currentScope,openBlindRecord:physicalReturns.openFiled,exportBlindFolder:physicalReturns.exportFiled,canExportBlind:()=>archives.enabled(),localExport:createLocalInspectionExport({workspaceId:defaultInspectionWorkspace,getState:()=>state,validateEnvelope:WorkDelta.validateEnvelope}),canLocalExport:()=>!isOrganizationInspection(),printWorkTotals:printing.printReturnWorkTotals,historyView:options=>createInspectionHistoryView({...options,archives}),archives,beforeShortcut:()=>{closeFileMenu(true);closeOrderInfo();},newWork:()=>beamNewSearch(true)});
+const homeRecent=attachHomeRecent({$,document,navigation,l:beamL,listReturns:workList.list,openReturns:workList.open,
+ listCartons:cartonWorkspace.recentWork,openCartons:row=>cartonWorkspace.openRecent(row,()=>navigation.show('carton',row.kind)),
+ listBlind:physicalReturns.recentCompleted,openBlind:physicalReturns.openFiled,
+ canOpen:canLeaveForLauncher,notify:message=>notice(message,'warning')});
+new MutationObserver(()=>homeRecent.render()).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 function beamSaveState(){workList.updateSave();}
 workbenchReady=true;
 
