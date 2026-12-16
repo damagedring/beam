@@ -3,6 +3,25 @@ import { defaultInspectionWorkspace } from '../../platform/inspection-completion
 import { physicalGradeSheets, physicalWaybill } from './physical-count-model.js';
 import { createPhysicalCountStore, scopedPhysicalCountKey } from './physical-count-store.js';
 
+export function fieldProductBarcodes(r,index) {
+  const unique=values=>{const set=new Set(values.filter(Boolean));return set.size===1?[...set][0]:'';};
+  const aliasesBySku=new Map(), relevantSkus=new Set([
+    ...(r.legacyReference?.rows??[]).map(row=>row.sku),...r.events.map(event=>event.sku),
+  ].filter(Boolean));
+  const ambiguous=new Set();
+  for (const [barcode,sku] of r.legacyCodes??[]) {
+    const aliases=aliasesBySku.get(sku)??[];
+    aliases.push(barcode);aliasesBySku.set(sku,aliases);
+    if ((index.skuByBarcode.get(barcode)??[]).some(row=>row.sku!==sku)||
+      (index.skuBySku.get(barcode)??[]).some(row=>row.sku!==sku))ambiguous.add(sku);
+  }
+  return new Map([...relevantSkus].map(sku=>{
+    const barcode=unique([...(aliasesBySku.get(sku)??[]),
+      ...(index.skuBySku.get(sku)??[]).map(item=>item.barcode)]);
+    return [sku,ambiguous.has(sku)||(index.skuByBarcode.get(barcode)??[]).some(row=>row.sku!==sku)?'':barcode];
+  }));
+}
+
 export function finishedCountParts(data, records, workspaceId=defaultInspectionWorkspace) {
   const index=getIndex(data), codes=new Map(), reasons=new Map();
   const unique=values=>{const set=new Set(values.filter(Boolean));return set.size===1?[...set][0]:'';};
@@ -18,15 +37,16 @@ export function finishedCountParts(data, records, workspaceId=defaultInspectionW
     const batch=workspaceId===defaultInspectionWorkspace ? 'physical-return:'+r.waybill :
       'physical-return-scoped:'+JSON.stringify([workspaceId,r.waybill]);
     const grades=new Map(physicalGradeSheets(r).map(g=>[g.code,g.condition]));
+    const barcodeBySku=r.fieldInspection||r.untracked?fieldProductBarcodes(r,index):null;
     const observations=r.events.map(e=>({
       id:e.id, ...(e.source ? {sourceScanId:e.source} : {}),
       batch, sku:e.sku, code:e.code, at:e.at, qty:e.qty, store:r.store,
       storeCode:unique(codes.get(r.store)??[]), physicalWaybill:r.waybill,
-      barcode:unique((index.skuBySku.get(e.sku)??[]).map(item=>item.barcode)),
+      barcode:barcodeBySku?(barcodeBySku.get(e.sku)??''):unique((index.skuBySku.get(e.sku)??[]).map(item=>item.barcode)),
       physicalGrade:e.grade&&grades.get(e.grade)?{code:e.grade,reason:unique(reasons.get(e.grade)??[]),condition:grades.get(e.grade),qty:e.qty}:null,
     }));
     return {batch,observations,...(r.key&&r.revision?{blindCheck:{batch,store:r.store,waybill:r.waybill,recordKey:r.key,revision:r.revision,reference:r.legacyReference??null,
-      ...(r.untracked?{untracked:true}:{}),...(r.operatorName?{operatorName:r.operatorName}:{})}}:{}),stores:[r.store],waybills:r.untracked?[]:[r.waybill],asns:[],lastScanAt:r.finishedAt,
+      ...(r.untracked?{untracked:true}:{}),...(barcodeBySku?{productBarcodes:[...barcodeBySku].filter(([,barcode])=>barcode)}:{}),...(r.operatorName?{operatorName:r.operatorName}:{})}}:{}),stores:[r.store],waybills:r.untracked?[]:[r.waybill],asns:[],lastScanAt:r.finishedAt,
       scanUnits:observations.reduce((sum,e)=>sum+e.qty,0)};
   });
 }

@@ -68,9 +68,10 @@ export function workbook(sheets) {
   });
 }
 
-export function physicalReturnsWorkbook(rows, english = false) {
+export function physicalReturnsWorkbook(rows, english = false, barcodeColumn = false) {
   const header = english ? ['Store', 'Return Waybill', 'SKU', 'Product Grade', 'Actual Quantity'] :
     ['매장명', '반송장번호', 'SKU', '제품등급', '실물수량'];
+  if(barcodeColumn)header.push(english?'Product barcode':'상품바코드');
   return workbook([{name:'Returns',header,rows,numeric:new Set([4])}]);
 }
 

@@ -34,9 +34,10 @@ export function bindPhysicalLegacyReference({$,node,l,getActive,apply}) {
       const start=page*pageSize;
       tbody.replaceChildren(...rows.slice(start,start+pageSize).map(row=>{
         const line=node('tr');
+        if(!initial)line.dataset.referenceState=row.delta===null?'review':row.delta>0?'excess':row.delta<0?'progress':'complete';
         const item=[row.sku,...(showName?[row.name??'—']:[]),...(showGrade?[row.gradeRows?referenceGradesText(row.gradeRows,l):'—']:[])];
         const values=initial?[...item,row.checked??'—',row.source]:
-          [...item,row.planned??'—',row.actual,row.delta===null?'—':row.delta>0?'+'+row.delta:row.delta];
+          [...item,row.planned??'—',row.actual,row.delta===null?(row.source?l('수량 미정','Qty unknown'):l('예정 외','Unplanned')):row.delta>0?'+'+row.delta:row.delta];
         for(const value of values)line.append(node('td',String(value)));
         return line;
       }));
@@ -102,6 +103,8 @@ export function bindPhysicalLegacyReference({$,node,l,getActive,apply}) {
       const ref=active?.legacyReference;
       form.hidden=!active||!!active.finishedAt;
       detach.hidden=form.hidden||!ref;
+      disclosure.querySelector('summary > span').textContent=ref?l('기준 엑셀 대조','Compare with reference Excel'):
+        l('이전 엑셀과 대조','Compare with earlier Excel');
       label.textContent=ref?.file??l('연결 안 됨','Not attached');
       paintComparison();
     }, resetPreview

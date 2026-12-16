@@ -7,6 +7,16 @@ export function validReferenceRows(rows) {
     rows.every(row=>row&&validReferenceKey(row.asn)&&validReferenceKey(row.sku));
 }
 
+function validProductBarcodes(entries) {
+  if(!Array.isArray(entries)||entries.length>referenceRowLimit)return false;
+  const known=new Set();
+  for(const pair of entries){
+    if(!Array.isArray(pair)||pair.length!==2||!pair.every(validReferenceKey)||known.has(pair[0]))return false;
+    known.add(pair[0]);
+  }
+  return true;
+}
+
 export function validateFolderReferences(selection) {
   const snapshots=selection.referenceSnapshots;
   if(selection.blindChecks!==undefined){
@@ -16,6 +26,7 @@ export function validateFolderReferences(selection) {
       if(!c||!selection.batches.includes(c.batch)||seen.has(c.batch)||!validReferenceKey(c.store)||
         !validReferenceKey(c.waybill)||!validReferenceKey(c.recordKey)||!Number.isSafeInteger(c.revision)||c.revision<1||
         c.reference!==null&&!validLegacyReference(c.reference)||
+        c.productBarcodes!==undefined&&!validProductBarcodes(c.productBarcodes)||
         c.untracked!==undefined&&typeof c.untracked!=='boolean'||c.operatorName!==undefined&&!validReferenceKey(c.operatorName))return false;
       seen.add(c.batch);
     }
