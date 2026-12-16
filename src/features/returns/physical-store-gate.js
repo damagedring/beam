@@ -117,7 +117,9 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
  };
  function applyColumns(){
   validateMapping();if(applyMapping.disabled)return;
-  ++profileGeneration;return loadReference({manual:true,...fieldValues()});
+  const {sheet,row}=headerChoices[Number(headerOptions.value)]??{};
+  if(!sheet||!Number.isSafeInteger(row))return;
+  ++profileGeneration;return loadReference({manual:true,...fieldValues()},{sheet,row});
  }
  applyMapping.onclick=()=>{profileStatus.textContent='';void applyColumns();};
  function render(name){
@@ -173,7 +175,17 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
  }
  worker.oninput=()=>{++admission;changed();};
  file.onchange=()=>{resetMapping();return loadReference();};
- async function loadReference(override){
+ function rowIssue({issue,row,role}){
+  const labels={store:l('매장','Store'),sku:'SKU',qty:l('확인수량','Checked quantity'),barcode:l('바코드','Barcode'),name:l('제품명','Product name')};
+  const context=l('엑셀 '+row+'행: ','Excel row '+row+': ');
+  if(issue==='earlier')return context+l('선택한 제목 위에도 매장·SKU·수량이 있어요. 실제 열 제목 행을 선택해 주세요.','There are store, SKU and quantity cells above the selected heading. Choose the actual header row.');
+  if(issue==='duplicate')return context+l('앞선 행과 매장·SKU가 같아요. 중복인지 합산 대상인지 확인해 주세요.','This store and SKU repeat an earlier row. Check whether to remove the duplicate or combine the rows.');
+  if(issue==='missing')return context+l(labels[role]+' 값이 비어 있어요.',labels[role]+' is blank.');
+  if(issue==='merged')return context+l('병합된 확인수량 셀은 대조할 수 없어요.','Merged checked quantity cells cannot be compared.');
+  if(role==='qty')return context+l('확인수량은 수식이 아닌 0 이상의 정수여야 해요.','Checked quantity must be a non-negative whole number, not a formula.');
+  return context+l(labels[role]+' 값을 읽을 수 없어요. 수식이 아닌 값인지 확인해 주세요.',labels[role]+' could not be read. Check that it is a value rather than a formula.');
+ }
+ async function loadReference(override,selection){
   const token=++version;++admission;
   stores=[];key=null;keyScope=null;failure=false;resetOrder();clearProfileExport();
   const chosen=file.files[0];pending=!!chosen;profileFile.disabled=pending;validateMapping();
@@ -183,7 +195,7 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
   if(!chosen)return;
   try{
    const profile=override??getReferenceHeaders();
-   const parsed=await readLegacyReturnStores(chosen,undefined,profile);
+   const parsed=await readLegacyReturnStores(chosen,undefined,profile,selection);
    if(!override&&profile!==getReferenceHeaders())throw Error('Active profile changed.');
    if(token!==version||!mode||!live())return;
    stores=parsed;
@@ -202,6 +214,10 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
     ?l('기준 엑셀은 품목 '+max+'행까지 연결할 수 있어요. 매장 단위로 자료를 나눠 주세요.','The reference workbook supports up to '+max+' item rows. Split the workbook by store.')
     :problem?.name==='LinkedOrderMismatch'
     ?l('요약의 오더·매장·등급이 연결된 상세와 맞지 않아요. 기준 엑셀을 확인해 주세요.','The summary order, store or grade does not match its linked detail. Check the workbook.')
+    :problem?.name==='LegacyReturnRow'
+    ?rowIssue(problem)
+    :override
+    ?l('직접 연결한 열을 적용하지 못했어요. 선택한 제목 행 또는 엑셀 형식을 확인해 주세요.','Could not apply the mapped columns. Check the selected heading row or workbook format.')
     :l('엑셀에서 매장·SKU·확인수량을 확실히 읽지 못했어요. 엑셀 열을 직접 연결하거나 다른 파일을 선택해 주세요.','Could not identify stores, SKUs and checked quantities. Map the columns or choose another workbook.');
   }finally{
    if(token===version&&mode&&live()){pending=false;profileFile.disabled=false;validateMapping();changed(true);}
