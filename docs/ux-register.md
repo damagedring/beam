@@ -348,3 +348,7 @@ On desktop, ASN-less setup separates the operator, Excel column mapping, store s
 - When the ASN-less console has a reference workbook, Last Scanned and Recent Input show the running SKU quantity against that worksheet. Match and remaining use the common information colors; excess, unplanned items and unidentified barcodes use the existing exception shelf and are not included in the matched count. An Excel row with no known quantity stays unknown, never zero. The physical grade and actual scan record remain independent of the reference and the appearance of a scan-only session is unchanged.
 
 - The ASN-less Workspace XLSX includes a product barcode in all three sheets, as text to preserve leading zeroes. The scan code is retained separately; missing or conflicting barcode evidence is not guessed. Store and scan details keep the Excel reference grade separate from the physical grade. Direct ASN-less XLSX adds the barcode where supported without changing an operator's existing Return Orders template or the portable archive.
+
+### Reference-backed returns without an ASN
+
+A linked Excel reference uses the Returns comparison presentation (coverage capsule, Last Scanned quantity band and Results receipt) while the physical return record still owns scans, grades, recovery and export. This does not assign an ASN. Missing expected quantities do not produce an overall percentage. Without a reference the existing physical-only blind presentation remains unchanged.

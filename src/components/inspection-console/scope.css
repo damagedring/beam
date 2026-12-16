@@ -115,7 +115,7 @@
   --scope-idle:var(--scope-complete);
  }
  /* Returns alone distinguishes a clean comparison from a saved, read-only count. */
- html[data-theme] .return-scope-progress[data-match-ready]{--scope-progress:var(--scope-complete)}
+ html[data-theme] :is(.return-scope-progress,#physicalScopeCapsule)[data-match-ready]{--scope-progress:var(--scope-complete)}
  html[data-theme] .return-scope-progress[data-inspection-complete]{--scope-complete:var(--status-neutral-bg)}
  html[data-theme] #orderTabs .return-scope-progress[data-inspection-complete] .asn-tab-mark[data-outcome=matched]{
   inline-size:19px;block-size:19px;border-radius:var(--beam-radius-pill);padding:0;
@@ -144,7 +144,7 @@
  @media(forced-colors:active){
   .inspection-scope-capsule{border:1px solid ButtonText}
   :is(.inspection-scope-capsule,.return-scope-progress)[data-inspection-complete]{--scope-complete:Canvas}
-  html[data-theme] .return-scope-progress[data-match-ready]{--scope-progress:Highlight}
+  html[data-theme] :is(.return-scope-progress,#physicalScopeCapsule)[data-match-ready]{--scope-progress:Highlight}
   html[data-theme] #orderTabs .return-scope-progress[data-inspection-complete] .asn-tab-mark[data-outcome]{background:Canvas;color:CanvasText}
   .sheet-progress-warning{color:CanvasText}
   html[data-theme] body .inspection-sheet-tabs button.inspection-sheet-tab:is([aria-current=true],[aria-pressed=true]){outline:2px solid Highlight}
@@ -267,9 +267,11 @@
 
 @media screen{
  #physicalActive .inspection-ledger-scope .inspection-scope-capsule{
-  display:flex;align-items:center;gap:6px;background:var(--beam-field);
+  display:flex;align-items:center;gap:6px;
   padding-inline:var(--beam-pill-inset);border-radius:var(--beam-radius-pill);
  }
+ #physicalActive:not([data-reference-returns]) #physicalScopeCapsule{background:var(--beam-field)}
+ #physicalScopeCapsule[data-inspection-complete]{--scope-complete:var(--status-neutral-bg)}
  #physicalActive .inspection-ledger-deck[data-results-in-scope]{display:block;overflow:clip;scroll-snap-type:none}
  @media(max-width:360px){
   #physicalActive .inspection-results-actions .inspection-sheet-actions{max-inline-size:100%}

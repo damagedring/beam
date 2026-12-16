@@ -83,9 +83,11 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await page.locator('#physicalStart').click();
  await expect(page.locator('#physicalActive')).toBeVisible();
  await expect(page.locator('#physicalWaybillName')).toHaveText('ASN 없음');
+ await expect(page.locator('#physicalScopeCapsule .sheet-progress-percent')).toHaveText('0%');
  await enterScan(page.locator('#physicalScan'),realDemo?'CLB00101':'00012345');
  await expect(page.locator('#physicalLastSku')).toHaveText(legacySku);
  await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 4 EA');
+ await expect(page.locator('#physicalScopeCapsule .sheet-progress-percent')).toHaveText('25%');
  await clip(page,'first-scan');
  await page.reload();
  await launch(page);
@@ -95,6 +97,7 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 4 EA');
  await expect(page.locator('#physicalRecent')).toContainText(legacySku);
  await expect(page.locator('#physicalResumeStatus')).toContainText('이어서 검수 중');
+ await expect(page.locator('#physicalScopeCapsule .sheet-progress-percent')).toHaveText('25%');
  await expect(page.locator('#physicalResumeDetails')).toContainText('기존 스캔 1건');
  await clip(page,'restored');
  await page.locator('#physicalSelectProfileGrade').click();
@@ -331,7 +334,7 @@ test('a mapped Excel grade stays in the reference and never grades the physical 
  await expect(page.locator('#physicalLastGrade')).toHaveText('');
  await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 2 EA');
  await page.locator('#physicalResultsTrigger').press('Enter');
- await page.locator('#physicalLegacyReference summary').click();
+ await expect(page.locator('#physicalLegacyReference')).toHaveAttribute('open','');
  await expect(page.locator('#physicalLegacyCompare')).toContainText('0009 2 EA');
  await page.locator('#physicalResultsClose').click();
  await page.locator('#physicalSelectProfileGrade').click();
@@ -530,7 +533,7 @@ test('blind recent input compares legacy quantities live and restores matched, e
  await expect(pins.locator('[data-reference-state=unknown]')).toHaveText('?');
  await expect(compare('complete')).toHaveText('2 / 2');
  await page.locator('#physicalResultsTrigger').press('Enter');
- await page.locator('#physicalLegacyReference summary').click();
+ await expect(page.locator('#physicalLegacyReference')).toHaveAttribute('open','');
  await expect(page.locator('#physicalLegacyCompare tr[data-reference-state=excess]')).toContainText('+1');
  await expect(page.locator('#physicalLegacyCompare tr[data-reference-state=review]')).toContainText('수량 미정');
 });

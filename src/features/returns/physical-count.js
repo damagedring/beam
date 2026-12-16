@@ -7,7 +7,7 @@ import {bindPhysicalLegacyReference} from './physical-legacy-view.js';
 import { bindInspectionShareMenu } from '../../components/inspection-console/share-menu.js';
 import { bindResultsDisclosure } from '../../components/inspection-console/scope-info.js';
 import { acknowledgeInspectionUndo, paintInspectionCount } from '../../components/inspection-console/status-summary.js';
-import { inspectionResultsUnits } from '../../components/inspection-progress/view.js';
+import {bindReferenceReturnsConsole} from './reference-console-view.js';
 import { bindScanSequence, paintSequenceHeading, renderScanSequence, scanSequencePreview, scanSequenceOrdinal, scanSequenceSize, desktopRecentSize, desktopRecentQuery } from '../../components/inspection-console/sequence.js';
 import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { paintScanIdentity } from '../../components/product-identity/view.js';
@@ -31,9 +31,13 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   const screen = $('physicalActive'), wideRecent=window.matchMedia(desktopRecentQuery);
   bindScanSequence($('physicalScanSequence'),$('physicalRecent'));
   let scope = workspaceId, records = createPhysicalCountStore(scope);
+  const referenceConsole=bindReferenceReturnsConsole({$,screen,l});
   const input = $('physicalScan'), grade = $('physicalGrade'), choice = $('physicalImportChoice');
   const results=bindResultsDisclosure({button:$('physicalResultsTrigger'),pane:$('physicalResultsPopover'),
-    closeButton:$('physicalResultsClose'),scanner:input,beforeOpen:()=>!!active&&!screen.hidden});
+    closeButton:$('physicalResultsClose'),scanner:input,beforeOpen:()=>{
+      if(!active||screen.hidden)return false;
+      referenceConsole.showResults();return true;
+    },onClose:referenceConsole.hideResults});
   let active = null, historical = false, resumeCorrection = false, busy = false, draining = false, composingStore = false;
   let scheduledGrade = null;
   let selectedStore = '', selectedGrade = '', knownStores = [], storeButtons = [];
@@ -361,6 +365,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const statusArea = $(active ? 'physicalDockStatus' : 'physicalGateStatus');
     if ($('physicalNotice').parentNode !== statusArea) statusArea.append($('physicalRetry'), $('physicalNotice'));
     results.setScope(active?.id??active?.waybill??null);
+    referenceConsole.scope(active);
     if (!active) {legacy.paint(null,()=>[]);return;}
     const currentProjection = project(), { total, review } = currentProjection;
     const finished = !!active.finishedAt;
@@ -401,6 +406,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       $('physicalLastQuantity').textContent=last ? skuTotal.toLocaleString()+' EA' : '';
       $('physicalLastCountScope').textContent=preview?l('이 스캔의 수량','Units in this scan'):selectedGrade ? l('이 등급 실물','Counted in this grade') : l('실물','Counted');
       const comparison=last&&currentProjection.comparison(last);
+      referenceConsole.quantity(comparison);
       if(comparison){
         const {actual,expected}=comparison;
         $('physicalLastQuantity').textContent=expected==null?actual.toLocaleString()+' EA':actual.toLocaleString()+' / '+expected.toLocaleString()+' EA';
@@ -427,12 +433,12 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
      {records:sequence,scope,omit,recentSize,scrollViewport:wideRecent.matches?recentViewport:null,onPreview:paintReadout,drawRows:recent=>$("physicalRecent").replaceChildren(...recent.map(recentRow))});
     paintReadout(scanSequencePreview(rail));
     sizeRecent();
-    $('physicalResultsUnits').textContent=inspectionResultsUnits(total);
     const expected = physicalPlannedTotal(active.legacyReference);
     $('physicalTotal').textContent = l('실물 ', 'Counted ') + total.toLocaleString() + (expected===null?l('개', ' units'):
       ' EA / '+l('예정 ','expected ')+expected.toLocaleString()+' EA');
     const countPill=$('physicalInspectionCount'),en=l('ko','en')==='en';
     const compared=currentProjection.counts;
+    $('physicalResultsUnits').textContent=referenceConsole.coverage(expected,compared,finished,total);
     actions.toggleAttribute('data-quantity-excess',Boolean(compared?.excess));
     const exceptionText=compared?[[compared.excess,l('초과','Excess')],[compared.unexpected,l('예정 외','Not in reference')],[compared.unverified,l('미확인','Unverified')]]
       .filter(([qty])=>qty).map(([qty,label])=>label+' '+qty.toLocaleString()+' EA').join(' · '):'';

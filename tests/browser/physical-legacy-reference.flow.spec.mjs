@@ -12,6 +12,8 @@ test('selected legacy detail quantities are a reference, never scanned units',as
   await page.getByRole('button',{name:'가상 거래처',exact:true}).click();
   await page.locator('#physicalWaybill').fill('00001234567890');
   await page.locator('#physicalWaybillForm button[type=submit]').click();
+  await expect(page.locator('#physicalActive')).not.toHaveAttribute('data-reference-returns','');
+  await expect(page.locator('#physicalReferenceBar')).toBeHidden();
   await page.locator('#physicalResultsTrigger').click();
   await page.locator('#physicalLegacyReference summary').click();
   await page.evaluate(()=>{
@@ -39,6 +41,8 @@ test('selected legacy detail quantities are a reference, never scanned units',as
   await expect(page.locator('#physicalTotal')).toHaveText('실물 0개');
   await expect(page.locator('#physicalFinish')).toBeDisabled();
   const compare=page.locator('#physicalLegacyCompare');
+  await expect(page.locator('#physicalActive')).toHaveAttribute('data-reference-returns','');
+  await expect(page.locator('#physicalReferenceBar')).not.toHaveAttribute('value');
   await expect(compare).toContainText('00017');
   await expect(compare).toContainText('-6');
   await expect(compare).not.toContainText('999');
@@ -70,6 +74,8 @@ test('selected legacy detail quantities are a reference, never scanned units',as
   await expect(page.locator('#physicalLegacyApply')).toBeHidden();
   await expect(skuA.locator('td')).toHaveText(['SKU-A','5','1','-4']);
   await page.locator('#physicalLegacyDetach').click();
+  await expect(page.locator('#physicalActive')).not.toHaveAttribute('data-reference-returns','');
+  await expect(page.locator('#physicalReferenceBar')).toBeHidden();
   await expect(compare).toBeEmpty();
   await expect(page.locator('#physicalTotal')).toHaveText('실물 1개');
 });
