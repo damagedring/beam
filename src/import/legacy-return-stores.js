@@ -1,6 +1,6 @@
 import {MappingCore} from './mapping/profiles.js';
 import {createWorkbookSource} from './workbook-source.js';
-import {readCell} from './legacy-checked-workbook.js';
+import {legacyBuiltinNumberFormats,readCell} from './legacy-checked-workbook.js';
 import {legacyReturnWorkbookRowLimit} from '../domain/legacy-return-limits.js';
 import {workbookNodes as nodes,relationshipNamespaces,packageRelationshipNamespace} from './workbook-xml.js';
 
@@ -17,7 +17,7 @@ const rowProblem=(issue,row,role)=>Object.assign(Error('The comparison rows coul
 const hasValue=cell=>!!(cell&&(cell.formula||cell.v?.value?.trim()||cell.ts?.some(t=>t.value.trim())));
 function rowCell(cell,strings,formats,isQty,row,role){
  try{return readCell(cell,strings,formats,isQty);}
- catch{throw rowProblem('invalid',row,role);}
+ catch(error){throw rowProblem(error?.legacyCellIssue??'invalid',row,role);}
 }
 const normalize=v=>v.normalize('NFKC').toLowerCase().replace(/[\s_-]/g,'');
 const profileKeys=['seller','sku','qty','barcode','name','grade'];
@@ -54,7 +54,7 @@ function worksheetPart(sheet,rels,reader){
  return part;
 }
 function styleFormats(doc){
- const codes=new Map([[0,'General'],[1,'0'],[3,'#,##0']]);
+ const codes=new Map(legacyBuiltinNumberFormats);
  for(const f of nodes(doc,'numFmt'))codes.set(Number(f.getAttribute('numFmtId')),f.getAttribute('formatCode'));
  const xf=nodes(nodes(doc,'cellXfs')[0],'xf').map(f=>codes.get(Number(f.getAttribute('numFmtId'))));
  return xf.length?xf:['General'];
@@ -246,7 +246,7 @@ async function readLinkedOrders(reader,sheets,strings,formats,file,profile){
    if(identity[1]!==store||identity[2]!==grade||used.has(JSON.stringify([target.sheet,r])))throw linkedError();
    if(++outputRows>legacyReturnWorkbookRowLimit)throw workbookLimitError();
    used.add(JSON.stringify([target.sheet,r]));
-   const sku=value(cells.get(schema.get('sku'))),qtyCell=cells.get(schema.get('qty')), checked=value(qtyCell,true);
+   const sku=value(cells.get(schema.get('sku'))),qtyCell=cells.get(schema.get('qty')), checked=rowCell(qtyCell,strings,formats,true,r,'qty');
    const barcode=schema.has('barcode')?value(cells.get(schema.get('barcode'))):'';
    if(!safe(sku,160)||skus.has(sku)||barcode&&(!safe(barcode,160)||codes.has(barcode)&&codes.get(barcode)!==sku))throw linkedError();
    if(all.length>=1000||(checked!==''&&!Number.isSafeInteger(knownTotal+=checked)))throw linkedError();

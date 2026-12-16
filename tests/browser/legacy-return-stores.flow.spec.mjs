@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {build} from 'esbuild';
 import {readFile} from 'node:fs/promises';
 import {workbook} from '../../src/export/physical-returns-xlsx.js';
+import {zip} from '../fixtures/scan-workload.mjs';
 const folder = new URL('../fixtures/',import.meta.url);
 let body;
 test.beforeAll(async()=>{
@@ -68,4 +69,41 @@ test('a checked quantity stays authoritative when the same profile also recogniz
   return reference.rows;
  },bytes);
  expect(rows.map(({sku,checked,name})=>[sku,checked,name])).toEqual([['00X',0,'샘플 실물'],['01X',3,'다른 실물']]);
+});
+
+test('Excel number display may differ from the stored count without masking real errors',async({page})=>{
+ await page.addScriptTag({content:body});
+ const cells=[
+  '<c r="C2" s="1"><v>2200</v></c>',
+  '<c r="C2" s="1"><v>2.5</v></c>',
+  '<c r="C2" s="2"><v>0.05</v></c>',
+  '<c r="C2" s="1"><f>100+50</f><v>150</v></c>',
+ ];
+ const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+ const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const pkg='http://schemas.openxmlformats.org/package/2006/relationships';
+ const text=(address,value)=>'<c r="'+address+'" t="inlineStr"><is><t>'+value+'</t></is></c>';
+ const files=cells.map(qty=>[...zip({
+  'xl/workbook.xml':`<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets><sheet name="가상 대조" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+  'xl/_rels/workbook.xml.rels':`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+  'xl/styles.xml':`<styleSheet xmlns="${ns}"><cellXfs count="3"><xf numFmtId="0"/><xf numFmtId="4"/><xf numFmtId="9"/></cellXfs></styleSheet>`,
+  'xl/worksheets/sheet1.xml':`<worksheet xmlns="${ns}"><sheetData>
+    <row r="1">${text('A1','목적지')}${text('B1','코드값')}${text('C1','대조수량')}</row>
+    <row r="2">${text('A2','한남')}${text('B2','00000-A')}${qty}</row>
+   </sheetData></worksheet>`,
+ })]);
+ const results=await page.evaluate(async fixtures=>Promise.all(fixtures.map(async bytes=>{
+  const input=new File([new Uint8Array(bytes)],'number-format.xlsx');
+  try{
+   const [{reference}]=await window.legacyRead.readLegacyReturnStores(input,undefined,
+    {manual:true,seller:'목적지',sku:'코드값',qty:'대조수량'},{sheet:'가상 대조',row:1});
+   return reference.rows[0];
+  }catch(error){return {issue:error.issue,row:error.row,role:error.role};}
+ })),files);
+ expect(results).toEqual([
+  {sku:'00000-A',checked:2200,source:'가상 대조!C2'},
+  {issue:'invalid',row:2,role:'qty'},
+  {issue:'number-format',row:2,role:'qty'},
+  {issue:'formula',row:2,role:'qty'},
+ ]);
 });
