@@ -16,6 +16,10 @@ async function clip(page,label){
   await page.screenshot({path:capturePath+'/'+String(++frame).padStart(2,'0')+'-'+label+'.png',animations:'disabled'});
  }
 }
+async function finishMapping(page){
+ const done=page.locator('#physicalSetupStoreStep');
+ if(await done.isVisible())await done.click();
+}
 const reference=examplePath||fileURLToPath(new URL('../fixtures/legacy-return-stores-barcode.xlsx',import.meta.url));
 async function launch(page){
  await page.locator(':is(#beamHomeCommand,#beamHomeBack,[data-launch-anchor]):visible').first().click();
@@ -70,7 +74,7 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await page.locator('#physicalStore').press('Enter');
  await expect(page.locator('#physicalSetupPlanned')).toContainText('4 EA');
  await expect(page.locator('#physicalSetupPlanned')).not.toContainText('5 EA');
- await expect(page.locator('#physicalStore')).toBeVisible();
+ await expect(page.locator('#physicalChangeStore')).toBeVisible();
  await expect(page.locator('#physicalWaybill')).toBeHidden();
  await page.locator('#physicalOptionalWaybill').check();
  await expect(page.locator('#physicalWaybill')).toBeVisible();
@@ -195,6 +199,7 @@ test('ASN-less import reuses the active Returns Excel headers and restores the p
   rows:[['가상 소프트 니트',3,'007X','한남','000391'],['가상 파우치',0,'008X','한남','000392'],['가상 벨트',7,'009X','성수','000393']],numeric:new Set([1])}]);
  await page.locator('#physicalSetupReference').setInputFiles({name:'통합된 기준.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
  await expect(page.locator('#physicalSetupStatus')).toContainText('매장 2');
+ await finishMapping(page);
  const store=page.locator('#physicalStore'),summary=page.locator('#physicalSetupPlanned');
  await store.fill('한남');await store.press('Enter');
  await expect(summary).toContainText('가상 소프트 니트');
@@ -233,6 +238,7 @@ test('manual column mapping attaches unfamiliar headings without changing the ac
  await manual.locator('#physicalSetupMapBarcode').selectOption('Scan Key');
  await manual.locator('#physicalSetupApplyMapping').click();
  await expect(page.locator('#physicalSetupStatus')).toContainText('매장 2');
+ await finishMapping(page);
  const store=page.locator('#physicalStore');
  await store.fill('한남');await store.press('Enter');
  await expect(page.locator('#physicalSetupPlanned')).toContainText('수동 연결 제품');
@@ -261,6 +267,7 @@ test('manual mapping uses the selected exact heading and ignores rows containing
  await manual.locator('#physicalSetupMapQty').selectOption('대조수량');
  await manual.locator('#physicalSetupApplyMapping').click();
  await expect(page.locator('#physicalSetupStatus')).toContainText('매장 1');
+ await finishMapping(page);
  const store=page.locator('#physicalStore');
  await store.fill('동쪽점→2층');await store.press('Enter');
  await expect(page.locator('#physicalSetupPlanned')).toContainText('SKU-223→B');
@@ -360,6 +367,7 @@ test('a single 2,200-row flat store workbook maps and restores the complete refe
  await manual.locator('#physicalSetupMapQty').selectOption('수량값');
  await manual.locator('#physicalSetupApplyMapping').click();
  await expect(status).toContainText('매장 1');
+ await finishMapping(page);
  const store=page.locator('#physicalStore');
  await store.fill('한남');await store.press('Enter');
  await expect(page.locator('#physicalSetupPlanned')).toContainText('2,200 EA');
@@ -424,6 +432,7 @@ test('one-off column profile transfers headings without records or changing eith
   await expect(other.locator('#physicalSetupProfileStatus')).toContainText('열 제목이 모두 있지 않아요');
   await load.setInputFiles({name:'profile.json',mimeType:'application/json',buffer:Buffer.from(contents)});
   await expect(other.locator('#physicalSetupStatus')).toContainText('매장 1');
+  await finishMapping(other);
   await other.locator('#physicalStore').fill('성수');await other.locator('#physicalStore').press('Enter');
   await expect(other.locator('#physicalSetupPlanned')).toContainText('다른 가상 품목');
   await expect(other.locator('#physicalSetupPlanned')).toContainText('7 EA');

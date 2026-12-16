@@ -157,3 +157,74 @@
 #physicalSetupManualFields label{display:grid;gap:4px;font-size:.8125rem;min-width:0}
 #physicalSetupManualFields select{width:100%;min-width:0}
 #physicalSetupApplyMapping{margin-block:8px 0;border-radius:var(--beam-radius-pill)}
+
+/* Desktop stages fit inside the same frosted setup surface; touch keeps its
+   existing scroll and keyboard-aware layout. Buttons remain full hit targets. */
+#physicalReturns .physical-desktop-step,#physicalReturns .physical-setup-pager{display:none}
+@media screen and (min-width:761px) and (any-pointer:fine){
+ #physicalReturns[data-setup-phase]{width:min(600px,calc(100vw - 24px));padding:18px 26px}
+ #physicalReturns[data-setup-phase] .dialog-heading{margin-block-end:7px}
+ #physicalReturns[data-setup-phase] #physicalNewSetup:not([hidden]){padding-block:4px;gap:4px}
+ #physicalReturns[data-setup-phase] #physicalNewSetup label{margin-block:3px}
+ #physicalReturns[data-setup-phase] #physicalSetupIdentity{margin:0}
+ #physicalReturns[data-setup-phase] #physicalStoreForm{margin-block:4px 8px}
+ #physicalReturns[data-setup-phase] #physicalSetupStatus{margin:4px 0}
+ #physicalReturns[data-setup-phase] #physicalSetupStatus:empty{display:none}
+ #physicalReturns[data-setup-phase] #physicalSetupClearReference{justify-self:start}
+ #physicalReturns[data-setup-phase] #physicalStoreOptions{max-height:none;overflow:visible}
+ #physicalReturns[data-setup-phase] #physicalStoreOptions button{min-block-size:44px}
+ #physicalReturns[data-setup-phase] .physical-setup-pager:not([hidden]){
+  display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;
+ }
+ #physicalReturns[data-setup-phase] .physical-setup-pager button{border-radius:var(--beam-radius-pill)}
+ #physicalReturns[data-setup-phase=operator] :is(#physicalStoreGate,#physicalWaybillGate),
+ #physicalReturns:is([data-setup-phase=reference],[data-setup-phase=source]) :is(#physicalStoreGate,#physicalWaybillGate,#physicalHistory),
+ #physicalReturns[data-setup-phase=history] :is(#physicalNewSetup,#physicalStoreGate,#physicalWaybillGate,#physicalHistory > summary),
+ #physicalReturns[data-setup-phase=review] :is(#physicalNewSetup,#physicalStoreGate,#physicalHistory){display:none}
+ #physicalReturns[data-setup-phase=reference] #physicalNewSetup > :is(label,#physicalSetupIdentity,#physicalSetupClearReference),
+ #physicalReturns[data-setup-phase=reference] #physicalSetupManual > summary,
+ #physicalReturns[data-setup-phase=store][data-setup-reference-attached] #physicalNewSetup > :is(label,#physicalSetupClearReference,#physicalSetupManual){display:none}
+ #physicalReturns[data-setup-phase] #physicalSetupManual:not([open]) > :not(summary),
+ #physicalReturns[data-setup-phase] #physicalSetupProfile:not([open]) > :not(summary){display:none}
+ #physicalReturns[data-setup-phase=reference] #physicalSetupManualFields{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #physicalReturns[data-setup-phase=store][data-setup-reference-attached] #physicalNewSetup{
+  grid-template-columns:minmax(0,1fr) auto;align-items:center;padding-block:0;gap:0 8px;
+ }
+ #physicalReturns[data-setup-phase=store][data-setup-reference-attached] #physicalSetupIdentity{grid-column:1/-1}
+ #physicalReturns[data-setup-phase=store][data-setup-reference-attached] #physicalSetupSourceStep{
+  display:inline-block;border-radius:var(--beam-radius-pill);justify-self:end;
+ }
+ #physicalReturns[data-setup-phase=store] #physicalSetupManual:not([hidden]){margin-block:0}
+ #physicalReturns[data-setup-phase=reference] #physicalSetupManual:not([hidden]){margin-block:0}
+ #physicalReturns:is([data-setup-phase=reference],[data-setup-phase=source]) #physicalSetupStoreStep,
+ #physicalReturns[data-setup-phase=history] #physicalSetupHistoryDone{
+  display:inline-block;justify-self:start;margin-block:0 4px;border-radius:var(--beam-radius-pill);
+ }
+ #physicalReturns[data-setup-phase=reference] #physicalSetupManual:has(#physicalSetupProfile[open]) :is(#physicalSetupManualFields,#physicalSetupApplyMapping,#physicalSetupMapStatus){display:none}
+ #physicalReturns[data-setup-phase=history] #physicalSaved{max-block-size:min(48dvh,18rem);overflow:auto;overscroll-behavior:contain}
+ #physicalReturns[data-setup-phase=review] #physicalWaybillGate .physical-identity{display:flex;justify-content:space-between}
+ #physicalReturns[data-setup-phase=review] #physicalSetupPlanned dl > div[hidden]{display:none}
+ #physicalReturns[data-setup-phase=review] #physicalSetupPlanned{padding-block:4px}
+ #physicalReturns[data-setup-phase=review] #physicalSetupPlanned dl div{padding-block:5px}
+ #physicalReturns[data-setup-phase=review] #physicalSetupPlanned dt > span{display:block}
+ #physicalReturns[data-setup-phase=review] #physicalSetupPlanned dt > small{display:inline}
+ #physicalReturns[data-setup-phase=review] #physicalSetupPlanned dt > small + small{margin-inline-start:.65em}
+ #physicalReturns[data-setup-phase=review] #physicalWaybillForm{margin-block:6px;gap:4px 10px}
+ #physicalReturns[data-setup-phase=review] #physicalWaybillForm .physical-waybill-field label{gap:2px}
+}
+@media screen and (min-width:761px) and (any-pointer:fine){
+ #physicalReturns[data-setup-phase=reference] #physicalNewSetup{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 9px}
+ #physicalReturns[data-setup-phase=reference] #physicalSetupStatus{grid-area:1/1}
+ #physicalReturns[data-setup-phase=reference] #physicalSetupStoreStep{grid-area:1/2}
+ #physicalReturns[data-setup-phase=reference] #physicalSetupManual{grid-column:1/-1}
+ #physicalReturns[data-setup-phase=reference] #physicalSetupManual[open] .physical-mapping-content{
+  display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:4px 12px;
+ }
+ #physicalReturns[data-setup-phase=reference] #physicalSetupManualFields,
+ #physicalReturns[data-setup-phase=reference] #physicalSetupMapStatus,
+ #physicalReturns[data-setup-phase=reference] #physicalSetupProfile[open]{grid-column:1/-1}
+ #physicalReturns[data-setup-phase=reference] #physicalSetupMapStatus:empty{display:none}
+ #physicalReturns[data-setup-phase=reference] #physicalSetupProfile,
+ #physicalReturns[data-setup-phase=reference] #physicalSetupApplyMapping{margin-block:4px 0}
+ #physicalReturns[data-setup-phase=store][data-setup-reference-attached] #physicalSetupIdentity{display:none}
+}

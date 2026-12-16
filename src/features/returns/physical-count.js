@@ -1,6 +1,7 @@
 import {compareLegacyChecks} from './physical-legacy-comparison.js';
 import {bindPhysicalStoreProducts} from './physical-store-product.js';
 import {bindPhysicalStoreGate} from './physical-store-gate.js';
+import {bindPhysicalStoreLayout} from './physical-store-layout.js';
 import {bindPhysicalFinishGrade,physicalPlannedTotal} from './physical-finish-grade.js';
 import {bindPhysicalLegacyReference} from './physical-legacy-view.js';
 import { bindInspectionShareMenu } from '../../components/inspection-console/share-menu.js';
@@ -69,6 +70,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if(reset){selectedStore='';storeField.value='';renderStores();}
     render();
   }});
+  const storeLayout=bindPhysicalStoreLayout({$,window,l,focus,refresh:render,repaintStores:renderStores});
   const gradePicker=bindPhysicalFinishGrade({$,l,node,getProfile:getPhysicalGrades,active:()=>active,openDialog:openUtilityDialog,
     onApply:(record,grade)=>void run(async()=>{
       if(active!==record||!active.events.some(e=>!e.grade)||!getPhysicalGrades().some(g=>g.code===grade.code&&g.condition===grade.condition))return;
@@ -352,6 +354,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     storeGate.render(selectedStore);
     $('physicalHistory').hidden = !waybillStep && !storeGate.isNew();
     $('physicalExport').hidden = !waybillStep || storeGate.isNew();
+    if(!active)storeLayout.render({isField:storeGate.isNew(),hasSelection:waybillStep,needWorker,hasReference:storeGate.hasReference(),store:selectedStore});
     if (waybillStep) renderExport();
     else if(!storeGate.isNew()) $('physicalHistory').open = false;
     const statusArea = $(active ? 'physicalDockStatus' : 'physicalGateStatus');
@@ -513,7 +516,8 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   function renderStores() {
     const query = storeField.value.trim(), list = $('physicalStoreOptions');
     const choices = storeGate.hasReference()?storeGate.select(query):suggestedPhysicalStores(knownStores,query);
-    storeButtons = choices.map(name => {
+    const visibleChoices=storeLayout.windowStores(choices,query);
+    storeButtons = visibleChoices.map(name => {
       const button = node('button',name); button.type = 'button';
       if(storeGate.isNew()){
         button.setAttribute('aria-pressed',String(name===selectedStore));
@@ -578,7 +582,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if(completion.open)completion.close();
     const workspace=currentScope();
     if(keep&&workspace!==scope){keep=false;folder=null;}
-    ++openGeneration;filedFolder=null;targetFolder=folder;storeGate.enable(newFlow,{keep,folder});
+    ++openGeneration;filedFolder=null;targetFolder=folder;storeGate.enable(newFlow,{keep,folder});storeLayout.reset(newFlow);
     if(newFlow&&navigation.isPhysical()&&navigation.show('search')===false)return;
     scope = workspace; records = createPhysicalCountStore(scope); finishedStore = ''; exportCheck++;
     const raw = $('beamQuery').value;

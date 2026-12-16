@@ -109,8 +109,11 @@
   <label><span data-ko="기준 엑셀 (선택)" data-en="Reference XLSX (optional)">기준 엑셀 (선택)</span><input id="physicalSetupReference" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
   <button id="physicalSetupClearReference" type="button" data-ko="연결 해제" data-en="Clear reference">연결 해제</button>
   <p id="physicalSetupStatus" role="status"></p>
+  <button id="physicalSetupSourceStep" class="physical-desktop-step" type="button" data-ko="기준 엑셀 관리" data-en="Manage reference workbook">기준 엑셀 관리</button>
+   <button id="physicalSetupStoreStep" class="physical-desktop-step" type="button" data-ko="매장 선택으로 돌아가기" data-en="Back to store selection">매장 선택으로 돌아가기</button>
   <details id="physicalSetupManual" hidden>
    <summary data-ko="엑셀 열 직접 연결" data-en="Map Excel columns">엑셀 열 직접 연결</summary>
+   <div class="physical-mapping-content">
    <div id="physicalSetupManualFields">
     <label><span data-ko="제목 행" data-en="Header row">제목 행</span><select id="physicalSetupHeaderOptions"></select></label>
     <label><span data-ko="매장" data-en="Store">매장</span><select id="physicalSetupMapSeller"></select></label>
@@ -129,6 +132,7 @@
     <button id="physicalSetupProfileExport" type="button" disabled data-ko="일회용 프로필 다운로드" data-en="Download one-off profile">일회용 프로필 다운로드</button>
     <p id="physicalSetupProfileStatus" role="status"></p>
    </details>
+   </div>
   </details>
  </section>
  <section id="physicalStoreGate" aria-label="매장 선택" data-ko-label="매장 선택" data-en-label="Select store">
@@ -136,6 +140,11 @@
    <label><span data-ko="매장 검색" data-en="Search stores">매장 검색</span><input id="physicalStore" type="search" maxlength="120" autocomplete="off" required aria-controls="physicalStoreOptions"></label>
   </form>
   <div id="physicalStoreOptions" aria-label="추천 매장" data-ko-label="추천 매장" data-en-label="Suggested stores" hidden></div>
+  <nav id="physicalSetupStoresPager" class="physical-setup-pager" aria-label="추천 매장 페이지" data-ko-label="추천 매장 페이지" data-en-label="Suggested store pages" hidden>
+   <button id="physicalSetupStoresPagerPrev" type="button" data-ko="이전" data-en="Previous">이전</button>
+   <span id="physicalSetupStoresPagerIndex" role="status"></span>
+   <button id="physicalSetupStoresPagerNext" type="button" data-ko="다음" data-en="Next">다음</button>
+  </nav>
  </section>
  <section id="physicalWaybillGate" hidden>
   <div class="physical-identity"><strong id="physicalSelectedStore"></strong><button id="physicalChangeStore" type="button" data-ko="매장 변경" data-en="Change store">매장 변경</button></div>
@@ -144,6 +153,11 @@
    <select id="physicalSetupOrder"></select>
   </label>
   <div id="physicalSetupPlanned" hidden></div>
+  <nav id="physicalSetupPlanPager" class="physical-setup-pager" aria-label="예정 상품 페이지" data-ko-label="예정 상품 페이지" data-en-label="Planned item pages" hidden>
+   <button id="physicalSetupPlanPagerPrev" type="button" data-ko="이전" data-en="Previous">이전</button>
+   <span id="physicalSetupPlanPagerIndex" role="status"></span>
+   <button id="physicalSetupPlanPagerNext" type="button" data-ko="다음" data-en="Next">다음</button>
+  </nav>
   <form id="physicalWaybillForm">
    <label id="physicalOptionalWaybillLabel" hidden><input type="checkbox" id="physicalOptionalWaybill"><span data-ko="반송장번호 추가 (선택)" data-en="Add return waybill (optional)">반송장번호 추가 (선택)</span></label>
    <div class="physical-waybill-field"><label for="physicalWaybill" data-ko="반송장번호" data-en="Return waybill">반송장번호</label><input id="physicalWaybill" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" required></div>
@@ -156,6 +170,7 @@
  </div>
  <details id="physicalHistory" hidden>
   <summary data-ko="저장된 반송장" data-en="Saved waybills">저장된 반송장</summary>
+  <button id="physicalSetupHistoryDone" class="physical-desktop-step" type="button" data-ko="매장 선택으로 돌아가기" data-en="Back to store selection">매장 선택으로 돌아가기</button>
   <div id="physicalSaved"></div>
  </details>
  <button id="physicalExport" class="primary" hidden type="button" data-ko="ASN 작성용 XLSX" data-en="Download ASN workbook">ASN 작성용 XLSX</button>
