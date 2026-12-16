@@ -10,6 +10,7 @@ const names=[
  new Set(['확인수량','검수수량','checkedqty','checkedquantity']),
  new Set(['바코드','상품바코드','barcode','ean','upc']),
  new Set(['상품명','제품명','품목명','productname','itemname']),
+ new Set(), // Workbook grade is admitted only through an explicit mapping.
 ];
 const workbookLimitError=()=>Object.assign(Error('Too many legacy return rows.'),{name:'LegacyReturnWorkbookRowLimit'});
 const rowProblem=(issue,row,role)=>Object.assign(Error('The comparison rows could not be verified.'),{name:'LegacyReturnRow',issue,row,role});
@@ -19,7 +20,7 @@ function rowCell(cell,strings,formats,isQty,row,role){
  catch{throw rowProblem('invalid',row,role);}
 }
 const normalize=v=>v.normalize('NFKC').toLowerCase().replace(/[\s_-]/g,'');
-const profileKeys=['seller','sku','qty','barcode','name'];
+const profileKeys=['seller','sku','qty','barcode','name','grade'];
 const headerText=(cell,strings,formats)=>cell&&!cell.formula&&['s','inlineStr','str'].includes(cell.type)
  ?readCell(cell,strings,formats,false):'';
 function matchingColumns(labels,aliases,profile,label,preferChecked=false){
@@ -110,7 +111,7 @@ async function readDetail(reader,part,sheet,strings,formats,profile,headerRow){
  const header=candidates[0];
  if(candidates.some(({n,cols})=>n>header.n+1||cols.join()!==header.cols.join()))
   throw Error(sheet+' 시트에 여러 표가 있어 대조 범위를 확인할 수 없어요.');
- const [storeCol,skuCol,qtyCol,barcodeCol,nameCol]=header.cols;
+ const [storeCol,skuCol,qtyCol,barcodeCol,nameCol,gradeCol]=header.cols;
  const start=Math.max(...candidates.map(x=>x.n),...merges.filter(m=>m.r1<=header.n&&m.r2>=header.n&&
   header.cols.some(c=>m.c1<=c&&c<=m.c2)).map(m=>m.r2));
  const output=[];
@@ -131,13 +132,15 @@ async function readDetail(reader,part,sheet,strings,formats,profile,headerRow){
   const qtyMerge=merges.find(m=>m.c1<=qtyCol&&qtyCol<=m.c2&&m.r1<=n&&n<=m.r2);
   if(qtyMerge)throw rowProblem('merged',n,'qty');
   if(!sku&&!rawStore&&!barcode&&value==='')continue;
+  const grade=gradeCol?rowCell(row.get(gradeCol),strings,formats,false,n,'grade'):'';
+  if(grade&&!safe(grade,120))throw rowProblem('invalid',n,'grade');
   const store=rawStore||rowCell(get(storeCol,n),strings,formats,false,n,'store');
   if(!safe(sku,160))throw rowProblem(sku?'invalid':'missing',n,'sku');
   if(!safe(store,512))throw rowProblem(store?'invalid':'missing',n,'store');
   if(barcode&&!safe(barcode,160))throw rowProblem('invalid',n,'barcode');
   if(name&&!safe(name,512))throw rowProblem('invalid',n,'name');
   if(output.length>=legacyReturnWorkbookRowLimit)throw workbookLimitError();
-  output.push({store,sku,barcode,name,checked:value===''?null:value,n,source:sheet+'!'+(row.get(qtyCol)?.r??'행'+n)});
+  output.push({store,sku,barcode,name,...(gradeCol?{grade:grade||null}:{}),checked:value===''?null:value,n,source:sheet+'!'+(row.get(qtyCol)?.r??'행'+n)});
  }
  if(!output.length)throw Error(sheet+' 시트에 대조할 품목이 없어요.');
  return output;
@@ -310,7 +313,7 @@ export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMP
    const date=period(sheet);
    for(const entry of await readDetail(reader,part,sheet,strings,formats,profile,selection?.sheet===sheet&&profile?.manual?selection.row:undefined)){
     if(++observed>legacyReturnWorkbookRowLimit)throw workbookLimitError();
-    const {store,sku,barcode,name,checked,n,source:location}=entry;
+    const {store,sku,barcode,name,grade,checked,n,source:location}=entry;
     if(barcode){
      const aliases=codes.get(store)??new Map();
      if(aliases.has(barcode)&&aliases.get(barcode)!==sku)throw Error(store+' 매장에서 같은 바코드를 여러 SKU에 연결했어요.');
@@ -318,11 +321,16 @@ export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMP
     }
     const group=stores.get(store)??new Map();
     const row=group.get(sku)??{cells:[],sheets:new Map(),names:new Set()};
-    if(row.sheets.has(sheet))throw rowProblem('duplicate',n);
-    if(row.sheets.size&&(!date||[...row.sheets.values()].some(d=>!d||d[0]!==date[0]||d[1]===date[1])))
-     throw Error('같은 매장·SKU를 합산할 시기를 확인할 수 없어요: '+sku);
-    row.sheets.set(sheet,date);
-    row.cells.push({checked,location});
+    const sameSheet=row.sheets.get(sheet),gradeKey=grade?.normalize('NFKC').toLowerCase()||'';
+    if(sameSheet){
+     if(!gradeKey||sameSheet.grades.has('')||sameSheet.grades.has(gradeKey))throw rowProblem('duplicate',n,grade!==undefined?'grade':undefined);
+     sameSheet.grades.add(gradeKey);
+    }else{
+     if(row.sheets.size&&(!date||[...row.sheets.values()].some(({date:d})=>!d||d[0]!==date[0]||d[1]===date[1])))
+      throw Error('같은 매장·SKU를 합산할 시기를 확인할 수 없어요: '+sku);
+     row.sheets.set(sheet,{date,grades:new Set([gradeKey])});
+    }
+    row.cells.push({checked,location,grade});
     if(name)row.names.add(name);
     group.set(sku,row);stores.set(store,group);
    }
@@ -332,7 +340,8 @@ export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMP
     const source=cells.map(c=>c.location).join(' · ');
     const checked=cells.some(c=>c.checked===null)?null:cells.reduce((sum,c)=>sum+c.checked,0);
     if(source.length>80||checked!==null&&!Number.isSafeInteger(checked))throw Error('확인수량 또는 출처의 저장 범위를 넘었어요.');
-    return {sku,...(names.size===1?{name:[...names][0]}:{}),checked,source};
+    const gradeRows=cells.some(c=>c.grade)?cells.map(c=>({grade:c.grade??null,checked:c.checked,source:c.location})):undefined;
+    return {sku,...(names.size===1?{name:[...names][0]}:{}),checked,source,...(gradeRows?{gradeRows}:{})};
    });
    if(!rows.some(r=>r.checked!==null))throw Error(store+' 매장에 확인된 수량이 없어요.');
    const aliases=codes.get(store);

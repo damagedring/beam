@@ -1,5 +1,5 @@
 import {readLegacyCheckedWorkbook,legacyRowLimit} from '../../import/legacy-checked-workbook.js';
-import {compareLegacyChecks,validLegacyReference} from './physical-legacy-comparison.js';
+import {compareLegacyChecks,referenceGradesText,validLegacyReference} from './physical-legacy-comparison.js';
 
 export function bindPhysicalLegacyReference({$,node,l,getActive,apply}) {
   const form=$('physicalLegacyForm'), file=$('physicalLegacyFile'), sheet=$('physicalLegacySheet');
@@ -17,7 +17,8 @@ export function bindPhysicalLegacyReference({$,node,l,getActive,apply}) {
     const tr=node('tr'), thead=node('thead'), tbody=node('tbody'), table=node('table');
     table.className='sheet';
     const showName=rows.some(row=>row.name);
-    const identity=showName?['SKU',l('제품명','Product name')]:['SKU'];
+    const showGrade=rows.some(row=>row.gradeRows);
+    const identity=['SKU',...(showName?[l('제품명','Product name')]:[]),...(showGrade?[l('엑셀 등급','Excel grade')]:[])];
     for (const caption of initial?[...identity,l('엑셀 확인수량','Historical checked'),l('원본 셀','Source cell')]:
       [...identity,l('예정 (엑셀)','Expected (Excel)'),l('실물','Counted'),l('차이','Difference')]) {
       const th=node('th',caption);th.scope='col';tr.append(th);
@@ -33,7 +34,7 @@ export function bindPhysicalLegacyReference({$,node,l,getActive,apply}) {
       const start=page*pageSize;
       tbody.replaceChildren(...rows.slice(start,start+pageSize).map(row=>{
         const line=node('tr');
-        const item=showName?[row.sku,row.name??'—']:[row.sku];
+        const item=[row.sku,...(showName?[row.name??'—']:[]),...(showGrade?[row.gradeRows?referenceGradesText(row.gradeRows,l):'—']:[])];
         const values=initial?[...item,row.checked??'—',row.source]:
           [...item,row.planned??'—',row.actual,row.delta===null?'—':row.delta>0?'+'+row.delta:row.delta];
         for(const value of values)line.append(node('td',String(value)));

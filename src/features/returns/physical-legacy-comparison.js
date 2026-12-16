@@ -9,11 +9,11 @@ export function compareLegacyChecks(reference, observations) {
       throw new RangeError('Invalid unit count.');
     return a + b;
   };
-  for (const {sku, checked, source, name} of reference) {
+  for (const {sku, checked, source, name, gradeRows} of reference) {
     if (typeof sku !== 'string' || !sku.trim() || sku !== sku.trim() ||
         expected.has(sku) || !source)
       throw new Error('One confirmed historical row per SKU and source is required.');
-    expected.set(sku, {expected:checked === null ? null : add(0, checked), source, name});
+    expected.set(sku, {expected:checked === null ? null : add(0, checked), source, name, gradeRows});
   }
   for (const {sku, qty} of observations) {
     if (!sku) unresolvedUnits = add(unresolvedUnits, qty);
@@ -23,9 +23,29 @@ export function compareLegacyChecks(reference, observations) {
     const previous = expected.get(sku);
     const actual = scanned.get(sku) ?? 0;
     const planned = previous?.expected ?? null;
-    return {sku, ...(previous?.name?{name:previous.name}:{}), planned, actual, delta:planned === null ? null : actual - planned, source:previous?.source ?? null};
+    return {sku,...(previous?.name?{name:previous.name}:{}),...(previous?.gradeRows?{gradeRows:previous.gradeRows}:{}),
+      planned,actual,delta:planned===null?null:actual-planned,source:previous?.source??null};
   });
   return {rows, unresolvedUnits};
+}
+
+// Source grades describe the Excel lines only, never the physical events.
+export function referenceGradesText(rows,l){
+  return rows.map(row=>[row.grade??l('등급 미기재','Grade not recorded'),row.checked===null?l('수량 미확인','Unknown quantity'):row.checked.toLocaleString()+' EA'].join(' ')).join(' · ');
+}
+
+function validGradeRows(row,safeGrade){
+  if(!Array.isArray(row.gradeRows)||!row.gradeRows.length||row.gradeRows.length>legacyReturnWorkbookRowLimit||
+    !row.gradeRows.some(part=>part?.grade!=null))return false;
+  let total=0, unknown=false;
+  const sources=new Set();
+  for(const part of row.gradeRows){
+    if(!part||(part.grade!==null&&!safeGrade(part.grade))||typeof part.source!=='string'||!part.source||sources.has(part.source))return false;
+    sources.add(part.source);
+    if(part.checked===null){unknown=true;continue;}
+    if(!Number.isSafeInteger(part.checked)||part.checked<0||!Number.isSafeInteger(total+=part.checked))return false;
+  }
+  return row.source===[...sources].join(' · ')&&row.checked===(unknown?null:total);
 }
 
 export function validLegacyReference(ref) {
@@ -36,6 +56,9 @@ export function validLegacyReference(ref) {
     value.isWellFormed()&&!/[\u0000-\u001f\u007f]/u.test(value);
   if(ref.order!==undefined&&(!ref.order||!safeOrderField(ref.order.id)||!safeOrderField(ref.order.grade)))return false;
   try {
+    let sourceRows=0;
+    if(!ref.rows.every(r=>r&&(r.gradeRows===undefined||validGradeRows(r,safeOrderField))&&
+      (sourceRows+=r.gradeRows?.length??1)<=legacyReturnWorkbookRowLimit))return false;
     if(!ref.rows.every(r=>r&&typeof r.source==='string'&&r.source.length<=80&&(r.name===undefined||typeof r.name==='string'&&r.name.length>0&&r.name.length<=512&&
       r.name.isWellFormed()&&r.name.trim()===r.name&&!/[\u0000-\u001f\u007f]/u.test(r.name))))return false;
     compareLegacyChecks(ref.rows,[]);

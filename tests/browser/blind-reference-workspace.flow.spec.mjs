@@ -285,6 +285,65 @@ test('manual mapping identifies duplicate store and SKU by row without exposing 
  await expect(page.locator('#physicalStart')).toBeDisabled();
 });
 
+test('a mapped Excel grade stays in the reference and never grades the physical scans',async({beam:page})=>{
+ await profile(page);
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('데모 작업자');
+ const file=workbook([{name:'통합자료',header:['목적지','코드값','대조수량','원본 구분'],
+  rows:[['한남','EXCEL-GRADE-SKU',2,'0009'],['한남','EXCEL-GRADE-SKU',3,'가상 B']],numeric:new Set([2])}]);
+ await page.locator('#physicalSetupReference').setInputFiles({name:'mapped-grade.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
+ const manual=page.locator('#physicalSetupManual');
+ await manual.locator(':scope > summary').click();
+ for(const [role,heading] of Object.entries({Seller:'목적지',Sku:'코드값',Qty:'대조수량',Grade:'원본 구분'}))
+  await manual.locator('#physicalSetupMap'+role).selectOption(heading);
+ await manual.locator('#physicalSetupApplyMapping').click();
+ await expect(page.locator('#physicalSetupStatus')).toContainText('매장 1');
+ await page.locator('#physicalSetupProfile summary').click();
+ const download=page.waitForEvent('download');
+ await manual.locator('#physicalSetupProfileExport').click();
+ expect(JSON.parse(String(await buffer(await(await download).createReadStream()))).headers).toEqual(
+  {seller:'목적지',sku:'코드값',qty:'대조수량',grade:'원본 구분'});
+ const storeStep=page.locator('#physicalSetupStoreStep');
+ if(await storeStep.isVisible())await storeStep.click();
+ const store=page.locator('#physicalStore');
+ await store.fill('한남');await store.press('Enter');
+ await expect(page.locator('#physicalSetupPlanned')).toContainText('0009 2 EA · 가상 B 3 EA');
+ await expect(page.locator('#physicalSetupPlanned')).toContainText('5 EA');
+ await page.locator('#physicalStart').click();
+ await enterScan(page.locator('#physicalScan'),'EXCEL-GRADE-SKU');
+ await expect(page.locator('#physicalLastGrade')).toHaveText('');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 5 EA');
+ await page.reload();await launch(page);
+ await page.locator('#physicalHistory summary').click();
+ await page.locator('#physicalSaved').getByRole('button',{name:/한남.*작업 중/}).click();
+ await expect(page.locator('#physicalLastGrade')).toHaveText('');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 5 EA');
+ await page.locator('#physicalResultsTrigger').press('Enter');
+ await page.locator('#physicalLegacyReference summary').click();
+ await expect(page.locator('#physicalLegacyCompare')).toContainText('0009 2 EA · 가상 B 3 EA');
+ await page.locator('#physicalResultsClose').click();
+ await page.locator('#physicalSelectProfileGrade').click();
+ await expect(page.locator('#physicalFinishGradeCode option')).toHaveText(['프로필 등급 선택','0009 · 불용','A · 가용']);
+ await page.locator('#physicalFinishGradeCode').selectOption('A');
+ await page.locator('#physicalFinishGradeApply').click();
+ await expect(page.locator('#physicalLastGrade')).toHaveText('A');
+});
+
+test('mapping a grade does not silently combine the same store, SKU and grade',async({beam:page})=>{
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('데모 작업자');
+ const file=workbook([{name:'통합자료',header:['목적지','코드값','대조수량','원본 등급'],
+  rows:[['한남','REPEAT',2,'A'],['한남','REPEAT',3,'Ａ']],numeric:new Set([2])}]);
+ await page.locator('#physicalSetupReference').setInputFiles({name:'ambiguous-grade.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
+ const manual=page.locator('#physicalSetupManual');
+ await manual.locator(':scope > summary').click();
+ for(const [role,heading] of Object.entries({Seller:'목적지',Sku:'코드값',Qty:'대조수량',Grade:'원본 등급'}))
+  await manual.locator('#physicalSetupMap'+role).selectOption(heading);
+ await manual.locator('#physicalSetupApplyMapping').click();
+ await expect(page.locator('#physicalSetupStatus')).toContainText('3행: 같은 매장·SKU의 등급이 비었거나 앞선 행과 같아요.');
+ await expect(page.locator('#physicalStart')).toBeDisabled();
+});
+
 test('a single 2,200-row flat store workbook maps and restores the complete reference',async({beam:page})=>{
  await profile(page);
  await launch(page);

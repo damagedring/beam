@@ -2,7 +2,7 @@ import {legacyReturnWorkbookRowLimit} from '../../domain/legacy-return-limits.js
 import {legacyReturnProfileMaxBytes,readLegacyReturnProfile,writeLegacyReturnProfile} from '../../import/legacy-return-profile.js';
 import {MappingCore} from '../../import/mapping/profiles.js';
 import {createIndexedRecoveryStore} from '../../platform/indexed-recovery.js';
-import {validLegacyReference} from './physical-legacy-comparison.js';
+import {referenceGradesText,validLegacyReference} from './physical-legacy-comparison.js';
 import {legacyReturnHeaderChoices,readLegacyReturnStores} from '../../import/legacy-return-stores.js';
 
 export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,getReferenceHeaders,live}){
@@ -35,7 +35,7 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
  }
  const manual=$('physicalSetupManual'),headerOptions=$('physicalSetupHeaderOptions'),applyMapping=$('physicalSetupApplyMapping');
  const fields=$('physicalSetupManualFields'),mapStatus=$('physicalSetupMapStatus');
- const mappings=Object.fromEntries(['seller','sku','qty','name','barcode'].map(key=>[key,$('physicalSetupMap'+key[0].toUpperCase()+key.slice(1))]));
+ const mappings=Object.fromEntries(['seller','sku','qty','name','barcode','grade'].map(key=>[key,$('physicalSetupMap'+key[0].toUpperCase()+key.slice(1))]));
  const profileFile=$('physicalSetupProfileFile'), profileExport=$('physicalSetupProfileExport');
  const profileStatus=$('physicalSetupProfileStatus'), profilePanel=$('physicalSetupProfile');
  let headerChoices=[],inspectedFile=null,mapGeneration=0,profileGeneration=0,exportedMapping=null;
@@ -144,11 +144,13 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
    head.className='physical-plan-title';
    head.append(node('b',name+' '+l('예정수량','expected units')),total);overview.append(head);
    if(!all)overview.append(node('small',l('확인된 수량만 합산 · 일부 확인 불가','Only known quantities counted; some are unavailable')));
+   if(ref.rows.some(row=>row.gradeRows))overview.append(node('small',l('엑셀 등급은 대조용이에요. 실물 등급은 검수에서 선택해 주세요.','Excel grades are reference only. Choose physical grades during inspection.')));
    const dl=node('dl');
    for(const row of ref.rows.slice(0,8)){
     const line=node('div');
     const item=node('dt');
     if(row.name)item.append(node('span',row.name),node('small',row.sku));else item.textContent=row.sku;
+    if(row.gradeRows)item.append(node('small',referenceGradesText(row.gradeRows,l)));
     line.append(item,node('dd',row.checked===null?l('확인 불가','Unknown'):row.checked+' EA'));dl.append(line);
    }
    overview.append(dl);
@@ -176,9 +178,10 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
  worker.oninput=()=>{++admission;changed();};
  file.onchange=()=>{resetMapping();return loadReference();};
  function rowIssue({issue,row,role}){
-  const labels={store:l('매장','Store'),sku:'SKU',qty:l('확인수량','Checked quantity'),barcode:l('바코드','Barcode'),name:l('제품명','Product name')};
+  const labels={store:l('매장','Store'),sku:'SKU',qty:l('확인수량','Checked quantity'),barcode:l('바코드','Barcode'),name:l('제품명','Product name'),grade:l('엑셀 등급','Excel grade')};
   const context=l('엑셀 '+row+'행: ','Excel row '+row+': ');
   if(issue==='earlier')return context+l('선택한 제목 위에도 매장·SKU·수량이 있어요. 실제 열 제목 행을 선택해 주세요.','There are store, SKU and quantity cells above the selected heading. Choose the actual header row.');
+  if(issue==='duplicate'&&role==='grade')return context+l('같은 매장·SKU의 등급이 비었거나 앞선 행과 같아요. 원본에서 등급을 확인해 주세요.','The grade is blank or repeats for this store and SKU. Check the source grades.');
   if(issue==='duplicate')return context+l('앞선 행과 매장·SKU가 같아요. 중복인지 합산 대상인지 확인해 주세요.','This store and SKU repeat an earlier row. Check whether to remove the duplicate or combine the rows.');
   if(issue==='missing')return context+l(labels[role]+' 값이 비어 있어요.',labels[role]+' is blank.');
   if(issue==='merged')return context+l('병합된 확인수량 셀은 대조할 수 없어요.','Merged checked quantity cells cannot be compared.');
