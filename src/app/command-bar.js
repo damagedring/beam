@@ -96,7 +96,8 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,openWorks
  const create=$('beamCommandNewTask');
  create.onclick=()=>{
   if(!canLeave()){dropdown(false);announce(blocked());return;}
-  leaving=true;dialog.close();openNewTask(trigger);
+  const source=scanOrigin()??trigger;
+  leaving=true;dialog.close();openNewTask(source);
  };
 
  const home=document.createElement('button');home.type='button';home.id='beamCommandHome';

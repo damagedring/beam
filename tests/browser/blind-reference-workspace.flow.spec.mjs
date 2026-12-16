@@ -5,6 +5,7 @@ import {buffer} from 'node:stream/consumers';
 import {test,enterScan} from './beam-fixture.mjs';
 import {referenceSettings,chooseReferenceFile} from './reference-fixture.mjs';
 import {openHelp} from './examples-fixture.mjs';
+import {workbook} from '../../src/export/physical-returns-xlsx.js';
 
 const capturePath=process.env.BEAM45_CAPTURE, examplePath=process.env.BEAM45_WORKBOOK;
 const realDemo=!!(capturePath&&examplePath), legacySku=realDemo?'RO001-BLK-IT46':'DM-044';
@@ -21,10 +22,10 @@ async function launch(page){
  await clip(page,'launcher');
  await page.locator('#beamCommandNewTask').click();
  await clip(page,'new-work');
- await page.locator('#beamNewTaskBlind').click();
+ await page.locator('#physicalReturnsChoose').click();
  await expect(page.locator('#physicalReturns')).toBeVisible();
 }
-async function profile(page){
+async function profile(page,headers){
  if(realDemo){
   const help=await openHelp(page);
   await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
@@ -43,6 +44,11 @@ async function profile(page){
   return;
  }
  const data=JSON.parse(await readFile(new URL('../../src/features/examples/cry-later-profile.json',import.meta.url),'utf8'));
+ if(headers){
+  const raw=data.profiles[data.active].file.raw;
+  Object.assign(raw.headerNames,headers);
+  raw.signature=[...new Set([...raw.signature,...Object.values(headers)])].sort();
+ }
  data.profiles[data.active].physicalGrades=[{code:'0009',condition:'NON_SELLABLE'},{code:'A',condition:'SELLABLE'}];
  const settings=await referenceSettings(page);
  await chooseReferenceFile(page,settings,{name:'synthetic-field.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
@@ -64,6 +70,11 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await page.locator('#physicalStore').press('Enter');
  await expect(page.locator('#physicalSetupPlanned')).toContainText('4 EA');
  await expect(page.locator('#physicalSetupPlanned')).not.toContainText('5 EA');
+ await expect(page.locator('#physicalStore')).toBeVisible();
+ await expect(page.locator('#physicalWaybill')).toBeHidden();
+ await page.locator('#physicalOptionalWaybill').check();
+ await expect(page.locator('#physicalWaybill')).toBeVisible();
+ await page.locator('#physicalOptionalWaybill').uncheck();
  await clip(page,'expected');
  await page.locator('#physicalStart').click();
  await expect(page.locator('#physicalActive')).toBeVisible();
@@ -79,6 +90,8 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await page.locator('#physicalSaved').getByRole('button',{name:/한남.*ASN 없음.*작업 중/}).click();
  await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 4 EA');
  await expect(page.locator('#physicalRecent')).toContainText(legacySku);
+ await expect(page.locator('#physicalResumeStatus')).toContainText('이어서 검수 중');
+ await expect(page.locator('#physicalResumeDetails')).toContainText('기존 스캔 1건');
  await clip(page,'restored');
  await page.locator('#physicalSelectProfileGrade').click();
  await expect(page.locator('#physicalFinishGradeCode option')).toHaveText((realDemo?['프로필 등급 선택','A · 가용','0009 · 불용']:['프로필 등급 선택','0009 · 불용','A · 가용']));
@@ -88,6 +101,9 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await expect(page.locator('#physicalLastGrade')).toHaveText('0009');
  await page.locator('#physicalFinish').click();
  await page.locator('#beamActionConfirmation').getByRole('button',{name:'검수 완료',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'한남 검수 완료'})).toBeVisible();
+ await expect(page.locator('#physicalCompletedCount')).toHaveText('1 / 4 EA');
+ await expect(page.locator('#physicalCompletedDifference')).toHaveText('부족 3 EA');
  await expect(page.locator('#physicalNextWorkspace')).toBeVisible();
  await clip(page,'completed');
  await page.locator('#physicalNextWorkspace').click();
@@ -127,6 +143,9 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await page.locator('#physicalNextWorkspace').click();
  await expect(folder.getByRole('button',{name:/성수/})).toBeVisible();
  await expect(folder.getByRole('checkbox',{name:/전체 선택/})).toBeChecked();
+ await expect(folder.locator('.work-folder-field-totals')).toHaveText('선택한 2개 매장 · 실물 / 예정 2 / 9 EA');
+ await expect(folder.getByRole('radio',{name:'합산 XLSX'})).toBeChecked();
+ await expect(folder.getByRole('button',{name:'다운로드',exact:true})).toHaveCount(1);
  await clip(page,'combined-folder');
  const combinedPromise=page.waitForEvent('download');
  await folder.getByRole('button',{name:'다운로드',exact:true}).click();
@@ -138,4 +157,91 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  expect(sheet).toContain(legacySku);
  await clip(page,'download');
  if(capturePath)await combined.saveAs(capturePath+'/40매장_중_검수한_두_매장.xlsx');
+});
+
+test('linked source starts and restores exactly one grade order when a store has two',async({beam:page})=>{
+ const sample=process.env.BEAM_LINKED_40_WORKBOOK;
+ const orderA=sample?'CL-LEG-01-01':'ORD-001',orderB=sample?'CL-LEG-01-02':'ORD-002',gradeB=sample?'0009':'B';
+ await profile(page);
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('김하늘');
+ await page.locator('#physicalSetupReference').setInputFiles(sample||fileURLToPath(new URL('../fixtures/legacy-return-stores-linked-valid.xlsx',import.meta.url)));
+ await expect(page.locator('#physicalSetupStatus')).toContainText(sample?'매장 40':'매장 2');
+ const store=page.locator('#physicalStore'),choice=page.locator('#physicalSetupOrder'),preview=page.locator('#physicalSetupPlanned');
+ await store.fill('한남');await store.press('Enter');
+ await expect(choice.locator('option')).toHaveText(['등급 오더 선택','A · '+orderA,gradeB+' · '+orderB]);
+ await expect(page.locator('#physicalStart')).toBeDisabled();
+ await choice.selectOption(orderA);await expect(preview).toContainText(sample?'4 EA':'6 EA');
+ await choice.selectOption(orderB);await expect(preview).toContainText('3 EA');
+ await expect(preview).not.toContainText('0008');
+ await page.locator('#physicalStart').click();
+ await expect(page.locator('#physicalWaybillName')).toHaveText(gradeB+' · '+orderB);
+ await enterScan(page.locator('#physicalScan'),sample?'CLB00102':'DM-044');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 3 EA');
+ await page.reload();
+ await launch(page);
+ await page.locator('#physicalHistory summary').click();
+ await page.locator('#physicalSaved').getByRole('button',{name:new RegExp('한남.*'+gradeB+'.*'+orderB)}).click();
+ await expect(page.locator('#physicalWaybillName')).toHaveText(gradeB+' · '+orderB);
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 3 EA');
+});
+
+test('ASN-less import reuses the active Returns Excel headers and restores the product name',async({beam:page})=>{
+ const headers={seller:'대상지점 명칭',sku:'물품 관리키',qty:'반품예정수량',name:'사내 표기',barcode:'현장 스캔키'};
+ await profile(page,headers);
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('김하늘');
+ const file=workbook([{name:'통합자료',header:[headers.name,headers.qty,headers.sku,headers.seller,headers.barcode],
+  rows:[['가상 소프트 니트',3,'007X','한남','000391'],['가상 파우치',0,'008X','한남','000392'],['가상 벨트',7,'009X','성수','000393']],numeric:new Set([1])}]);
+ await page.locator('#physicalSetupReference').setInputFiles({name:'통합된 기준.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
+ await expect(page.locator('#physicalSetupStatus')).toContainText('매장 2');
+ const store=page.locator('#physicalStore'),summary=page.locator('#physicalSetupPlanned');
+ await store.fill('한남');await store.press('Enter');
+ await expect(summary).toContainText('가상 소프트 니트');
+ await expect(summary).toContainText('007X');
+ await expect(summary).toContainText('0 EA');
+ await expect(summary).not.toContainText('가상 벨트');
+ await page.locator('#physicalStart').click();
+ await enterScan(page.locator('#physicalScan'),'000391');
+ await expect(page.locator('#physicalLastProduct')).toHaveText('가상 소프트 니트');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 3 EA');
+ await page.reload();await launch(page);
+ await page.locator('#physicalHistory summary').click();
+ await page.locator('#physicalSaved').getByRole('button',{name:/한남/}).click();
+ await expect(page.locator('#physicalLastProduct')).toHaveText('가상 소프트 니트');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 3 EA');
+});
+
+test('manual column mapping attaches unfamiliar headings without changing the active profile',async({beam:page})=>{
+ await profile(page);
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('김하늘');
+ const before=await page.evaluate(()=>Object.entries(localStorage).filter(([,v])=>v.includes('Cry Later · Demo')&&v.includes('Expected Units')));
+ const file=workbook([{name:'통합자료',header:['표기값','수량값','코드값','목적지','Scan Key'],
+  rows:[['수동 연결 제품',2,'000R','한남','009100'],['다른 매장 제품',5,'001R','성수','009101']],numeric:new Set([1])}]);
+ await page.locator('#physicalSetupReference').setInputFiles({name:'이름이 다른 대조자료.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
+ await expect(page.locator('#physicalSetupStatus')).toContainText('확실히 읽지 못했어요');
+ const manual=page.locator('#physicalSetupManual');
+ await manual.locator('summary').click();
+ await expect(manual.locator('#physicalSetupMapSeller')).toBeVisible();
+ await manual.locator('#physicalSetupMapSeller').selectOption('목적지');
+ await manual.locator('#physicalSetupMapSku').selectOption('코드값');
+ await manual.locator('#physicalSetupMapQty').selectOption('수량값');
+ await manual.locator('#physicalSetupMapName').selectOption('코드값');
+ await expect(manual.locator('#physicalSetupApplyMapping')).toBeDisabled();
+ await manual.locator('#physicalSetupMapName').selectOption('표기값');
+ await manual.locator('#physicalSetupMapBarcode').selectOption('Scan Key');
+ await manual.locator('#physicalSetupApplyMapping').click();
+ await expect(page.locator('#physicalSetupStatus')).toContainText('매장 2');
+ const store=page.locator('#physicalStore');
+ await store.fill('한남');await store.press('Enter');
+ await expect(page.locator('#physicalSetupPlanned')).toContainText('수동 연결 제품');
+ await expect(page.locator('#physicalSetupPlanned')).toContainText('2 EA');
+ await page.locator('#physicalStart').click();
+ await enterScan(page.locator('#physicalScan'),'009100');
+ await expect(page.locator('#physicalLastProduct')).toHaveText('수동 연결 제품');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 2 EA');
+ const after=await page.evaluate(()=>Object.entries(localStorage).filter(([,v])=>v.includes('Cry Later · Demo')&&v.includes('Expected Units')));
+ expect(before.length).toBeGreaterThan(0);
+ expect(after).toEqual(before);
 });

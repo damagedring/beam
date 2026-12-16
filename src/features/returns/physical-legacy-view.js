@@ -16,8 +16,10 @@ export function bindPhysicalLegacyReference({$,node,l,getActive,apply}) {
   function table(rows, initial=false) {
     const tr=node('tr'), thead=node('thead'), tbody=node('tbody'), table=node('table');
     table.className='sheet';
-    for (const caption of initial?['SKU',l('엑셀 확인수량','Historical checked'),l('원본 셀','Source cell')]:
-      ['SKU',l('예정 (엑셀)','Expected (Excel)'),l('실물','Counted'),l('차이','Difference')]) {
+    const showName=rows.some(row=>row.name);
+    const identity=showName?['SKU',l('제품명','Product name')]:['SKU'];
+    for (const caption of initial?[...identity,l('엑셀 확인수량','Historical checked'),l('원본 셀','Source cell')]:
+      [...identity,l('예정 (엑셀)','Expected (Excel)'),l('실물','Counted'),l('차이','Difference')]) {
       const th=node('th',caption);th.scope='col';tr.append(th);
     }
     thead.append(tr);
@@ -31,8 +33,9 @@ export function bindPhysicalLegacyReference({$,node,l,getActive,apply}) {
       const start=page*pageSize;
       tbody.replaceChildren(...rows.slice(start,start+pageSize).map(row=>{
         const line=node('tr');
-        const values=initial?[row.sku,row.checked??'—',row.source]:
-          [row.sku,row.planned??'—',row.actual,row.delta===null?'—':row.delta>0?'+'+row.delta:row.delta];
+        const item=showName?[row.sku,row.name??'—']:[row.sku];
+        const values=initial?[...item,row.checked??'—',row.source]:
+          [...item,row.planned??'—',row.actual,row.delta===null?'—':row.delta>0?'+'+row.delta:row.delta];
         for(const value of values)line.append(node('td',String(value)));
         return line;
       }));
@@ -86,7 +89,7 @@ export function bindPhysicalLegacyReference({$,node,l,getActive,apply}) {
     if(!disclosure.open||!ref)return;
     const comparison=compareLegacyChecks(ref.rows,readRows());
     const exceptions=comparison.rows.filter(row=>row.delta!==0);
-    const note=l('예정수량은 옛 엑셀의 확인수량이에요. —는 확인할 수 없는 값이에요. 대조 자료는 이 브라우저에만 저장돼요.','Expected comes from an earlier Excel count. — means unknown. The comparison reference stays in this browser.');
+    const note=l('예정수량은 연결된 엑셀의 기준수량이에요. —는 확인할 수 없는 값이에요. 대조 자료는 이 브라우저에만 저장돼요.','Expected comes from the attached Excel reference. — means unknown. The comparison reference stays in this browser.');
     compare.append(node('p',note),table([...exceptions,...comparison.rows.filter(row=>row.delta===0)]));
     if(comparison.unresolvedUnits)compare.append(node('p',l('SKU 미확인 실물: ','Counted, unknown SKU: ')+comparison.unresolvedUnits+' EA'));
   }

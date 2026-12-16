@@ -110,5 +110,50 @@
 #physicalNewSetup,#physicalSetupPlanned{padding-block:.65rem}
 #physicalNewSetup label,#physicalFinishGradeForm label{display:grid;gap:.25rem;margin-block:.5rem;font-size:.88rem}
 #physicalSetupPlanned ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));padding-inline-start:1.2rem;gap:.25rem 1rem}
-#physicalNextActions:not([hidden]){display:flex;justify-content:flex-end;gap:.5rem;flex-wrap:wrap}
 #physicalNextActions button,#beamCommandNewTask{min-block-size:44px;border-radius:999px;padding-inline:1rem}
+
+/* Field-only setup and completion reuse the existing frosted dialog surface. */
+#physicalReturns[data-field-setup],#physicalNextActions{width:min(555px,calc(100vw - 24px));padding:clamp(16px,3vw,28px);border-radius:26px}
+#physicalNextActions::backdrop,#physicalReturns[data-field-setup]::backdrop{backdrop-filter:blur(8px)}
+#physicalReturns[data-field-setup] #physicalReturnsTitle,#physicalCompletedTitle{font-size:clamp(23px,3.2vw,32px);letter-spacing:-.05em;margin:0}
+#physicalReturns[data-field-setup] #physicalSetupIdentity,#physicalCompletedIdentity{font-size:13px;color:var(--muted)}
+#physicalReturns[data-field-setup] #physicalNewSetup{display:grid;gap:8px}
+#physicalReturns[data-field-setup] #physicalSetupStatus:not(:empty),.physical-field-badge,#physicalResumeStatus:not([hidden]){
+ display:inline-flex;inline-size:fit-content;max-width:100%;align-items:center;gap:8px;padding:7px 12px;
+ border-radius:var(--beam-radius-pill);background:var(--beam-rule);font-size:13px;font-weight:650;
+}
+#physicalReturns[data-field-setup] #physicalStore{border-radius:15px}
+#physicalReturns[data-field-setup] #physicalStoreOptions{max-height:175px;overflow:auto}
+#physicalReturns[data-field-setup] #physicalStoreOptions button{display:flex;align-items:center;justify-content:space-between;border-radius:14px;text-align:start}
+#physicalReturns[data-field-setup] #physicalStoreOptions button[aria-pressed=true]{background:var(--beam-rule);font-weight:690}
+#physicalReturns[data-field-setup] .physical-identity:has(+ #physicalSetupPlanned:not([hidden])){display:none}
+#physicalReturns[data-field-setup] #physicalWaybillForm{align-items:center;justify-content:space-between}
+#physicalReturns[data-field-setup] #physicalOptionalWaybillLabel{display:flex;align-items:center;gap:8px;flex:0 1 auto;font-size:13px}
+#physicalReturns[data-field-setup] #physicalOptionalWaybill{inline-size:16px}
+#physicalReturns[data-field-setup] #physicalWaybillForm #physicalStart{margin-inline-start:auto;border-radius:var(--beam-radius-pill)}
+#physicalSetupPlanned dl{margin:7px 0 0}
+#physicalSetupPlanned dl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px 0;border-block-end:1px solid var(--beam-rule)}
+#physicalSetupPlanned dd{margin:0;text-align:end;font-weight:650}
+#physicalSetupPlanned dt{overflow-wrap:anywhere}
+#physicalSetupPlanned dt small{display:block;font-size:.8125rem;opacity:.7}
+.physical-plan-title,.physical-completed-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+.physical-plan-title strong,#physicalCompletedCount{font-size:25px;letter-spacing:-.04em;white-space:nowrap}
+#physicalResumeStatus{margin:8px 0 0;flex-wrap:wrap}
+#physicalResumeDetails{font-weight:500}
+.physical-completed-summary{margin:17px 0;padding:12px 14px;border-radius:16px;background:var(--beam-rule)}
+#physicalCompletedCountLabel{display:block;font-size:12px}
+#physicalCompletedDifference{padding:6px 10px;border-radius:var(--beam-radius-pill);background:#f1eecf;color:#504708;font-weight:670}
+.physical-next-label{margin:0 0 7px;font-size:13px}
+#physicalNextActions :is(#physicalNextWorkspace,#physicalNextCount){display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;margin-block:7px;padding:10px 13px;border-radius:15px;min-height:53px;text-align:start}
+#physicalNextActions button small{display:block;font-size:12px;margin-block-start:3px}
+#physicalCompletedOpen{border-radius:var(--beam-radius-pill)}
+
+#physicalReturns[data-field-setup] #physicalSetupOrderLabel:not([hidden]){display:grid;gap:5px;margin-block:.55rem}
+#physicalReturns #physicalSetupOrder{min-block-size:44px;max-width:100%;font:inherit;color:inherit}
+
+#physicalSetupManual summary{cursor:pointer;font-size:.875rem;font-weight:650;padding-block:8px}
+#physicalSetupManualFields:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#physicalSetupManualFields label:first-child{grid-column:1/-1}
+#physicalSetupManualFields label{display:grid;gap:4px;font-size:.8125rem;min-width:0}
+#physicalSetupManualFields select{width:100%;min-width:0}
+#physicalSetupApplyMapping{margin-block:8px 0;border-radius:var(--beam-radius-pill)}
