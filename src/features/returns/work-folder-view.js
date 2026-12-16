@@ -100,6 +100,21 @@ export function bindWorkFolderSurface({$,document,window,navigation,showHome,dia
     dialog.close();finish();
     if(preview&&focused&&document.body.dataset.beamView==='home')launcher.focus({preventScroll:true});
   }
+  function positionPreview() {
+    if(mode()!=='preview')return;
+    const bounds=launcher.getBoundingClientRect(), {clientWidth,clientHeight}=document.documentElement;
+    const edge=14,gap=7,above=bounds.top-gap-edge,below=clientHeight-bounds.bottom-gap-edge;
+    if(!bounds.width||bounds.bottom<=edge||bounds.top>=clientHeight-edge||Math.max(above,below)<100){close();return;}
+    const width=Math.min(460,clientWidth-2*edge);
+    const x=Math.max(edge,Math.min(bounds.right-width,clientWidth-edge-width));
+    const down=below>=Math.min(300,above);
+    dialog.style.setProperty('--folder-preview-x',x+'px');
+    dialog.style.setProperty('--folder-preview-top',down?(bounds.bottom+gap)+'px':'auto');
+    dialog.style.setProperty('--folder-preview-bottom',down?'auto':(clientHeight-bounds.top+gap)+'px');
+    dialog.style.setProperty('--folder-preview-room',(down?below:above)+'px');
+  }
+  window.addEventListener('resize',positionPreview);
+  window.addEventListener('scroll',positionPreview,{passive:true});
   function deferClose() {
     clear();
     if(mode()!=='preview')return;
@@ -129,7 +144,8 @@ export function bindWorkFolderSurface({$,document,window,navigation,showHome,dia
       if(!launcher.matches(':hover')||document.querySelector('dialog[open]:not([data-home])')||isBusy())return;
       opener=launcher;dialog.dataset.surface='preview';
       // A hover never invokes dialog autofocus or makes the launcher inert.
-      dialog.setAttribute('open','');loadDirectory();
+      dialog.setAttribute('open','');positionPreview();
+      if(mode()==='preview')loadDirectory();
     },180);
   });
   launcher.addEventListener('pointerleave',deferClose);

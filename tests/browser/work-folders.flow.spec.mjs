@@ -18,8 +18,9 @@ const backup={
 test('mobile work folders import without replacing live work and persist distinct same-SKU scans',async({beam:page})=>{
   const dlg=page.locator('#workFolderDialog');
   const folder=page.getByRole('button',{name:'작업폴더'});
-  await expect(folder.locator('img')).toBeVisible();
-  expect(await folder.locator('img').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+  await expect(folder.locator('svg[aria-hidden=true]')).toBeVisible();
+  await expect(folder.locator('svg use')).toHaveAttribute('href','#beam-glyph-folder');
+  await expect(folder).toHaveText('Workspace');
   await openWorkFolderManager(page);
   await dlg.getByRole('button',{name:'＋ 새 작업폴더'}).click();
   await dlg.getByRole('textbox',{name:'폴더 이름',exact:true}).fill('성수점 반품');

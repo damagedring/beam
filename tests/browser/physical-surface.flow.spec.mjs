@@ -140,6 +140,12 @@ test('home folder mouse hover previews without leaving Home; click enters the fo
   await launcher.hover();
   await expect(panel).toHaveAttribute('data-surface','preview');
   await expect(panel.getByRole('textbox',{name:'폴더 이름으로 검색'})).toBeVisible();
+  const buttonBox=await launcher.boundingBox(),previewBox=await panel.boundingBox();
+  const gap=Math.max(previewBox.y-buttonBox.y-buttonBox.height,buttonBox.y-previewBox.y-previewBox.height);
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThanOrEqual(8);
+  await page.mouse.move(buttonBox.x+buttonBox.width/2,previewBox.y+previewBox.height/2);
+  expect(await panel.evaluate(el=>el.matches(':hover'))).toBe(true);
   await expect(home).toBeVisible();
   await expect(page.locator('#beamCommandBrowse')).toBeFocused();
   await page.screenshot({path:info.outputPath('folder-hover.png'),animations:'disabled'});

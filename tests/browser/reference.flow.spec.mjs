@@ -563,7 +563,9 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
     const completion = createIndexedRecoveryStore(undefined, 'beam-inspection-completions');
     return {
       expired: await completion.read('sandbox-expired'),
-      saved: await completion.hasDraft(entry => entry.kind !== 'draft-receipt'),
+      // Opening a scope can recreate a run pointer; it isn't a completed inspection.
+      saved: await completion.hasDraft(entry => ['["inspection-record",','["inspection-summary",']
+        .some(prefix=>String(entry.key).startsWith(prefix))),
       recovery: (await recovery.read('sandbox-unrelated-recovery'))?.revision,
     };
   });
