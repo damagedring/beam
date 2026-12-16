@@ -1,0 +1,242 @@
+name: Beam browser shard benchmark
+on:
+  push:
+    branches: ['experiment/beam-flow-2-vs-4']
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      s2_1: ${{ steps.plan.outputs.s2_1 }}
+      s2_2: ${{ steps.plan.outputs.s2_2 }}
+      s4_1: ${{ steps.plan.outputs.s4_1 }}
+      s4_2: ${{ steps.plan.outputs.s4_2 }}
+      s4_3: ${{ steps.plan.outputs.s4_3 }}
+      s4_4: ${{ steps.plan.outputs.s4_4 }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          ref: '4c096f0ccba5ce7472a62a623f36db07fcc02837'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - run: npm ci
+      - run: test "$(git rev-parse HEAD)" = '4c096f0ccba5ce7472a62a623f36db07fcc02837'
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+        timeout-minutes: 5
+      - id: plan
+        shell: bash
+        run: |
+          mkdir -p evidence/plan
+          PLAYWRIGHT_JSON_OUTPUT_FILE=evidence/plan/full.json npx playwright test flow.spec.mjs --list --reporter=json > /dev/null
+          for total in 2 4; do
+            for n in $(seq 1 "$total"); do
+              PLAYWRIGHT_JSON_OUTPUT_FILE="evidence/plan/$total-$n.json" npm run test:flow -- --list --shard="$n/$total" --reporter=json > /dev/null
+            done
+          done
+          sed 's/total: 2 } : null/total: Number(process.env.BENCH_TOTAL) } : null/' tools/ci-gates.mjs > tools/.ci-benchmark-gates.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { appendFileSync, readFileSync } from 'node:fs';
+          import { distribution } from './tools/ci-gates.mjs';
+          import { rows } from './tools/.ci-benchmark-gates.mjs';
+          const read = path => JSON.parse(readFileSync(path, 'utf8'));
+          const dist = distribution();
+          const fingerprint = xs => createHash('sha256').update(JSON.stringify([dist, xs.map(x => JSON.stringify(x)).sort()])).digest('hex');
+          const write = (key, value) => appendFileSync(process.env.GITHUB_OUTPUT, key + '=' + value + '\n');
+          const all = rows(read('evidence/plan/full.json'), { list: true });
+          const baseline = [1, 2].map(n => read('evidence/plan/2-' + n + '.json'));
+          const { plan } = await import('./tools/ci-gates.mjs');
+          plan(read('evidence/plan/full.json'), ...baseline, dist);
+          for (const total of [2, 4]) {
+            process.env.BENCH_TOTAL = String(total);
+            const p = Array.from({ length: total }, (_, i) => rows(read('evidence/plan/' + total + '-' + (i + 1) + '.json'), { list: true, shard: i + 1 }));
+            assert.equal(fingerprint(p.flat()), fingerprint(all), 'partition differs from the complete suite');
+            for (const [i, shard] of p.entries()) {
+              assert.ok(shard.some(row => row[3] === 'passed'));
+              write('s' + total + '_' + (i + 1), fingerprint(shard));
+            }
+            console.log({ total, counts: p.map(shard => shard.length) });
+          }
+          console.log({ complete: all.length, skipped: all.filter(row => row[3] === 'skipped').length, dist });
+          JS
+        timeout-minutes: 5
+  flows2:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    outputs:
+      s1: ${{ steps.proof.outputs.s1 }}
+      s2: ${{ steps.proof.outputs.s2 }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          ref: '4c096f0ccba5ce7472a62a623f36db07fcc02837'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - run: npm ci
+      - run: test "$(git rev-parse HEAD)" = '4c096f0ccba5ce7472a62a623f36db07fcc02837'
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+        timeout-minutes: 5
+      - name: Default browser flows
+        id: proof
+        shell: bash
+        env:
+          BENCH_TOTAL: '2'
+          BENCH_SHARD: ${{ matrix.shard }}
+          BEAM_TEST_PORT: '4173'
+          PLAYWRIGHT_JSON_OUTPUT_FILE: evidence/default-flow/results.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: evidence/default-flow/report
+          PLAYWRIGHT_HTML_OPEN: never
+        timeout-minutes: 20
+        run: |
+          mkdir -p evidence/default-flow
+          npm run test:flow -- --shard="$BENCH_SHARD/$BENCH_TOTAL" --output=evidence/default-flow/results --reporter=list,html,json 2>&1 | tee evidence/default-flow/check.log
+          sed 's/total: 2 } : null/total: Number(process.env.BENCH_TOTAL) } : null/' tools/ci-gates.mjs > tools/.ci-benchmark-gates.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { appendFileSync, readFileSync } from 'node:fs';
+          import { distribution } from './tools/ci-gates.mjs';
+          import { rows } from './tools/.ci-benchmark-gates.mjs';
+          const read = path => JSON.parse(readFileSync(path, 'utf8'));
+          const dist = distribution();
+          const fingerprint = xs => createHash('sha256').update(JSON.stringify([dist, xs.map(x => JSON.stringify(x)).sort()])).digest('hex');
+          const write = (key, value) => appendFileSync(process.env.GITHUB_OUTPUT, key + '=' + value + '\n');
+          const n = Number(process.env.BENCH_SHARD);
+          const result = rows(read('evidence/default-flow/results.json'), { shard: n });
+          assert.ok(result.some(row => row[3] === 'passed'));
+          write('s' + n, fingerprint(result));
+          console.log({ shard: n, tests: result.length, skipped: result.filter(row => row[3] === 'skipped').length, distribution: dist });
+          JS
+      - name: Retain browser evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: beam-benchmark-2-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: evidence/default-flow/
+          if-no-files-found: error
+          retention-days: 7
+  verify2:
+    runs-on: ubuntu-24.04
+    needs: [plan, flows2]
+    if: ${{ !cancelled() }}
+    steps:
+      - name: Verify exact browser coverage and distribution
+        shell: bash
+        env:
+          PLAN: ${{ needs.plan.result }}
+          FLOWS: ${{ needs.flows2.result }}
+          PLAN_1: ${{ needs.plan.outputs.s2_1 }}
+          FLOW_1: ${{ needs.flows2.outputs.s1 }}
+          PLAN_2: ${{ needs.plan.outputs.s2_2 }}
+          FLOW_2: ${{ needs.flows2.outputs.s2 }}
+        run: |
+          [[ "$PLAN" == success && "$FLOWS" == success ]]
+          for n in $(seq 1 2); do
+            p="PLAN_$n"
+            f="FLOW_$n"
+            [[ "${!p}" =~ ^[a-f0-9]{64}$ && "${!p}" == "${!f}" ]]
+            echo "Shard $n exact proof verified"
+          done
+  flows4:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    outputs:
+      s1: ${{ steps.proof.outputs.s1 }}
+      s2: ${{ steps.proof.outputs.s2 }}
+      s3: ${{ steps.proof.outputs.s3 }}
+      s4: ${{ steps.proof.outputs.s4 }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          ref: '4c096f0ccba5ce7472a62a623f36db07fcc02837'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - run: npm ci
+      - run: test "$(git rev-parse HEAD)" = '4c096f0ccba5ce7472a62a623f36db07fcc02837'
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+        timeout-minutes: 5
+      - name: Default browser flows
+        id: proof
+        shell: bash
+        env:
+          BENCH_TOTAL: '4'
+          BENCH_SHARD: ${{ matrix.shard }}
+          BEAM_TEST_PORT: '4173'
+          PLAYWRIGHT_JSON_OUTPUT_FILE: evidence/default-flow/results.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: evidence/default-flow/report
+          PLAYWRIGHT_HTML_OPEN: never
+        timeout-minutes: 20
+        run: |
+          mkdir -p evidence/default-flow
+          npm run test:flow -- --shard="$BENCH_SHARD/$BENCH_TOTAL" --output=evidence/default-flow/results --reporter=list,html,json 2>&1 | tee evidence/default-flow/check.log
+          sed 's/total: 2 } : null/total: Number(process.env.BENCH_TOTAL) } : null/' tools/ci-gates.mjs > tools/.ci-benchmark-gates.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { appendFileSync, readFileSync } from 'node:fs';
+          import { distribution } from './tools/ci-gates.mjs';
+          import { rows } from './tools/.ci-benchmark-gates.mjs';
+          const read = path => JSON.parse(readFileSync(path, 'utf8'));
+          const dist = distribution();
+          const fingerprint = xs => createHash('sha256').update(JSON.stringify([dist, xs.map(x => JSON.stringify(x)).sort()])).digest('hex');
+          const write = (key, value) => appendFileSync(process.env.GITHUB_OUTPUT, key + '=' + value + '\n');
+          const n = Number(process.env.BENCH_SHARD);
+          const result = rows(read('evidence/default-flow/results.json'), { shard: n });
+          assert.ok(result.some(row => row[3] === 'passed'));
+          write('s' + n, fingerprint(result));
+          console.log({ shard: n, tests: result.length, skipped: result.filter(row => row[3] === 'skipped').length, distribution: dist });
+          JS
+      - name: Retain browser evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: beam-benchmark-4-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: evidence/default-flow/
+          if-no-files-found: error
+          retention-days: 7
+  verify4:
+    runs-on: ubuntu-24.04
+    needs: [plan, flows4]
+    if: ${{ !cancelled() }}
+    steps:
+      - name: Verify exact browser coverage and distribution
+        shell: bash
+        env:
+          PLAN: ${{ needs.plan.result }}
+          FLOWS: ${{ needs.flows4.result }}
+          PLAN_1: ${{ needs.plan.outputs.s4_1 }}
+          FLOW_1: ${{ needs.flows4.outputs.s1 }}
+          PLAN_2: ${{ needs.plan.outputs.s4_2 }}
+          FLOW_2: ${{ needs.flows4.outputs.s2 }}
+          PLAN_3: ${{ needs.plan.outputs.s4_3 }}
+          FLOW_3: ${{ needs.flows4.outputs.s3 }}
+          PLAN_4: ${{ needs.plan.outputs.s4_4 }}
+          FLOW_4: ${{ needs.flows4.outputs.s4 }}
+        run: |
+          [[ "$PLAN" == success && "$FLOWS" == success ]]
+          for n in $(seq 1 4); do
+            p="PLAN_$n"
+            f="FLOW_$n"
+            [[ "${!p}" =~ ^[a-f0-9]{64}$ && "${!p}" == "${!f}" ]]
+            echo "Shard $n exact proof verified"
+          done
