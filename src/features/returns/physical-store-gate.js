@@ -2,7 +2,7 @@ import {createIndexedRecoveryStore} from '../../platform/indexed-recovery.js';
 import {validLegacyReference} from './physical-legacy-comparison.js';
 import {readLegacyReturnStores} from '../../import/legacy-return-stores.js';
 
-export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,live}){
+export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,getReferenceHeaders,live}){
  const file=$('physicalSetupReference'),worker=$('physicalSetupWorker'),overview=$('physicalSetupPlanned');
  const orderSelect=$('physicalSetupOrder'),orderLabel=$('physicalSetupOrderLabel');
  let choiceStore='',chosenOrder='',previousOptions='';
@@ -54,7 +54,9 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,l
    const dl=node('dl');
    for(const row of ref.rows.slice(0,8)){
     const line=node('div');
-    line.append(node('dt',row.sku),node('dd',row.checked===null?l('확인 불가','Unknown'):row.checked+' EA'));dl.append(line);
+    const item=node('dt');
+    if(row.name)item.append(node('span',row.name),node('small',row.sku));else item.textContent=row.sku;
+    line.append(item,node('dd',row.checked===null?l('확인 불가','Unknown'):row.checked+' EA'));dl.append(line);
    }
    overview.append(dl);
    if(ref.rows.length>8)overview.append(node('small',l('외 ','Plus ')+(ref.rows.length-8)+l('개 SKU',' SKUs')));
@@ -88,7 +90,9 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,l
   changed(true);
   if(!chosen)return;
   try{
-   const parsed=await readLegacyReturnStores(chosen);
+   const profile=getReferenceHeaders();
+   const parsed=await readLegacyReturnStores(chosen,undefined,profile);
+   if(profile!==getReferenceHeaders())throw Error('Active profile changed.');
    if(token!==version||!mode||!live())return;
    stores=parsed;status.textContent=l('기준 엑셀 연결됨 · 매장 ','Reference workbook attached · Stores: ')+names().length;
   }catch(problem){

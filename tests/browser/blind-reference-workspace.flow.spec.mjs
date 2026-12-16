@@ -5,6 +5,7 @@ import {buffer} from 'node:stream/consumers';
 import {test,enterScan} from './beam-fixture.mjs';
 import {referenceSettings,chooseReferenceFile} from './reference-fixture.mjs';
 import {openHelp} from './examples-fixture.mjs';
+import {workbook} from '../../src/export/physical-returns-xlsx.js';
 
 const capturePath=process.env.BEAM45_CAPTURE, examplePath=process.env.BEAM45_WORKBOOK;
 const realDemo=!!(capturePath&&examplePath), legacySku=realDemo?'RO001-BLK-IT46':'DM-044';
@@ -24,7 +25,7 @@ async function launch(page){
  await page.locator('#physicalReturnsChoose').click();
  await expect(page.locator('#physicalReturns')).toBeVisible();
 }
-async function profile(page){
+async function profile(page,headers){
  if(realDemo){
   const help=await openHelp(page);
   await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
@@ -43,6 +44,11 @@ async function profile(page){
   return;
  }
  const data=JSON.parse(await readFile(new URL('../../src/features/examples/cry-later-profile.json',import.meta.url),'utf8'));
+ if(headers){
+  const raw=data.profiles[data.active].file.raw;
+  Object.assign(raw.headerNames,headers);
+  raw.signature=[...new Set([...raw.signature,...Object.values(headers)])].sort();
+ }
  data.profiles[data.active].physicalGrades=[{code:'0009',condition:'NON_SELLABLE'},{code:'A',condition:'SELLABLE'}];
  const settings=await referenceSettings(page);
  await chooseReferenceFile(page,settings,{name:'synthetic-field.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
@@ -177,5 +183,31 @@ test('linked source starts and restores exactly one grade order when a store has
  await page.locator('#physicalHistory summary').click();
  await page.locator('#physicalSaved').getByRole('button',{name:new RegExp('한남.*'+gradeB+'.*'+orderB)}).click();
  await expect(page.locator('#physicalWaybillName')).toHaveText(gradeB+' · '+orderB);
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 3 EA');
+});
+
+test('ASN-less import reuses the active Returns Excel headers and restores the product name',async({beam:page})=>{
+ const headers={seller:'대상지점 명칭',sku:'물품 관리키',qty:'반품예정수량',name:'사내 표기',barcode:'현장 스캔키'};
+ await profile(page,headers);
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('김하늘');
+ const file=workbook([{name:'통합자료',header:[headers.name,headers.qty,headers.sku,headers.seller,headers.barcode],
+  rows:[['가상 소프트 니트',3,'007X','한남','000391'],['가상 파우치',0,'008X','한남','000392'],['가상 벨트',7,'009X','성수','000393']],numeric:new Set([1])}]);
+ await page.locator('#physicalSetupReference').setInputFiles({name:'통합된 기준.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
+ await expect(page.locator('#physicalSetupStatus')).toContainText('매장 2');
+ const store=page.locator('#physicalStore'),summary=page.locator('#physicalSetupPlanned');
+ await store.fill('한남');await store.press('Enter');
+ await expect(summary).toContainText('가상 소프트 니트');
+ await expect(summary).toContainText('007X');
+ await expect(summary).toContainText('0 EA');
+ await expect(summary).not.toContainText('가상 벨트');
+ await page.locator('#physicalStart').click();
+ await enterScan(page.locator('#physicalScan'),'000391');
+ await expect(page.locator('#physicalLastProduct')).toHaveText('가상 소프트 니트');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 3 EA');
+ await page.reload();await launch(page);
+ await page.locator('#physicalHistory summary').click();
+ await page.locator('#physicalSaved').getByRole('button',{name:/한남/}).click();
+ await expect(page.locator('#physicalLastProduct')).toHaveText('가상 소프트 니트');
  await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 3 EA');
 });

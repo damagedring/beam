@@ -1,3 +1,4 @@
+import {MappingCore} from './mapping/profiles.js';
 import {createWorkbookSource} from './workbook-source.js';
 import {readCell,legacyRowLimit} from './legacy-checked-workbook.js';
 import {workbookNodes as nodes,relationshipNamespaces,packageRelationshipNamespace} from './workbook-xml.js';
@@ -7,8 +8,18 @@ const names=[
  new Set(['sku','상품코드','품목코드','productcode','itemcode']),
  new Set(['확인수량','검수수량','checkedqty','checkedquantity']),
  new Set(['바코드','상품바코드','barcode','ean','upc']),
+ new Set(['상품명','제품명','품목명','productname','itemname']),
 ];
 const normalize=v=>v.normalize('NFKC').toLowerCase().replace(/[\s_-]/g,'');
+const profileKeys=['seller','sku','qty','barcode','name'];
+const headerText=(cell,strings,formats)=>cell&&!cell.formula&&['s','inlineStr','str'].includes(cell.type)
+ ?readCell(cell,strings,formats,false):'';
+function matchingColumns(labels,aliases,profile,label,preferChecked=false){
+ const mapped=profile?.[label], comparable=MappingCore.comparableHeader;
+ const byMapping=mapped?[...labels].filter(([,values])=>values.some(value=>comparable(value)===comparable(mapped))).map(([col])=>col):[];
+ const byAlias=[...labels].filter(([,values])=>values.some(value=>aliases.has(normalize(value)))).map(([col])=>col);
+ return preferChecked&&byAlias.length?byAlias:byMapping.length?byMapping:byAlias;
+}
 const coordinate=/^([A-Z]{1,3})([1-9]\d{0,6})$/;
 const colNum=s=>[...s].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0);
 const pos=(v)=>{
@@ -38,7 +49,7 @@ function styleFormats(doc){
  const xf=nodes(nodes(doc,'cellXfs')[0],'xf').map(f=>codes.get(Number(f.getAttribute('numFmtId'))));
  return xf.length?xf:['General'];
 }
-async function readDetail(reader,part,sheet,strings,formats){
+async function readDetail(reader,part,sheet,strings,formats,profile){
  const doc=await reader.xml(part), data=new Map(), merges=[];
  for(const merge of nodes(doc,'mergeCell')){
   const addresses=(merge.getAttribute('ref')??'').split(':');
@@ -69,28 +80,24 @@ async function readDetail(reader,part,sheet,strings,formats){
  };
  const candidates=[];
  for(const [n,cols] of [...data].sort(([a],[b])=>a-b).slice(0,24)){
-  const found=names.map(()=>[]);
   const options=new Set([...cols.keys(),...(data.get(n-1)?.keys()??[])]);
   for(const m of merges)if(m.r1<=n&&m.r2>=n&&m.c2-m.c1<20)for(let c=m.c1;c<=m.c2;c++)options.add(c);
-  for(const col of options){
-   const own=direct(col,n), upper=direct(col,n-1), inherited=get(col,n);
-   const variants=new Set([own,inherited,upper].filter(c=>c&&!c.formula&&['s','inlineStr','str'].includes(c.type))
-    .map(c=>normalize(readCell(c,strings,formats,false))));
-   // The preceding row may supply a field only if this row is a genuine second header tier.
-   for(let i=0;i<names.length;i++)if([...variants].some(x=>names[i].has(x)))found[i].push(col);
-  }
-  const directCount=[...cols.values()].filter(c=>!c.formula&&['s','inlineStr','str'].includes(c.type)&&
-   names.some(set=>set.has(normalize(readCell(c,strings,formats,false))))).length;
-  if(directCount&&found.slice(0,3).every(x=>x.length>0)){
-   if(!found.slice(0,3).every(x=>x.length===1)||found[3].length>1||new Set(found.flat()).size!==found.flat().length)throw Error('매장·SKU·확인수량 열이 겹쳐요.');
-   candidates.push({n,cols:found.flat()});
+  const labels=new Map([...options].map(col=>[col,[direct(col,n),get(col,n),direct(col,n-1)]
+   .map(cell=>headerText(cell,strings,formats)).filter(Boolean)]));
+  const found=names.map((set,i)=>matchingColumns(labels,set,profile,profileKeys[i],i===2));
+  const own=new Map([...cols].map(([col,cell])=>[col,[headerText(cell,strings,formats)].filter(Boolean)]));
+  const directHeader=names.some((set,i)=>matchingColumns(own,set,profile,profileKeys[i],i===2).length);
+  if(directHeader&&found.slice(0,3).every(x=>x.length>0)){
+   const hit=found.flat();
+   if(found.some(x=>x.length>1)||new Set(hit).size!==hit.length)throw Error('매장·SKU·수량 열이 겹쳐요.');
+   candidates.push({n,cols:found.map(x=>x[0]??null)});
   }
  }
  if(!candidates.length)throw Error(sheet+' 시트에서 매장·SKU·확인수량을 찾지 못했어요.');
  const header=candidates[0];
  if(candidates.some(({n,cols})=>n>header.n+1||cols.join()!==header.cols.join()))
   throw Error(sheet+' 시트에 여러 표가 있어 대조 범위를 확인할 수 없어요.');
- const [storeCol,skuCol,qtyCol,barcodeCol]=header.cols;
+ const [storeCol,skuCol,qtyCol,barcodeCol,nameCol]=header.cols;
  const start=Math.max(...candidates.map(x=>x.n),...merges.filter(m=>m.r1<=header.n&&m.r2>=header.n&&
   header.cols.some(c=>m.c1<=c&&c<=m.c2)).map(m=>m.r2));
  const output=[];
@@ -101,35 +108,38 @@ async function readDetail(reader,part,sheet,strings,formats){
   if(summaryLabel(sku)||summaryLabel(rawStore))continue;
   const barcode=barcodeCol?readCell(row.get(barcodeCol),strings,formats,false):'';
   if(!sku&&!rawStore&&!barcode&&!row.has(qtyCol))continue;
+  const name=nameCol?readCell(row.get(nameCol),strings,formats,false):'';
   const store=rawStore||readCell(get(storeCol,n),strings,formats,false);
   const qtyMerge=merges.find(m=>m.c1<=qtyCol&&qtyCol<=m.c2&&m.r1<=n&&n<=m.r2);
   if(qtyMerge||!safe(sku,160)||!safe(store,512))throw Error(sheet+'!'+n+' 행의 매장·SKU·확인수량을 확인할 수 없어요.');
   const value=readCell(row.get(qtyCol),strings,formats,true);
   if(barcode&&!safe(barcode,160))throw Error(sheet+'!'+n+' 행의 바코드를 확인할 수 없어요.');
-  output.push({store,sku,barcode,checked:value===''?null:value,source:sheet+'!'+(row.get(qtyCol)?.r??'행'+n)});
+  if(name&&!safe(name,512))throw Error(sheet+'!'+n+' 행의 제품명을 확인할 수 없어요.');
+  output.push({store,sku,barcode,name,checked:value===''?null:value,source:sheet+'!'+(row.get(qtyCol)?.r??'행'+n)});
  }
  if(!output.length)throw Error(sheet+' 시트에 대조할 품목이 없어요.');
  return output;
 }
 
 const linkedFields={
- store:names[0],sku:names[1],barcode:names[3],
+ store:names[0],sku:names[1],barcode:names[3],name:names[4],
  order:new Set(['오더','오더id','오더번호','재등록오더','재등록오더번호','외부식별자','order','orderid','ordernumber']),
  grade:new Set(['등급','상품등급','제품등급','등급코드','내부등급','grade','productgrade']),
  qty:new Set([...names[2],'예정수량','반품예정수량','수량','plannedqty','plannedquantity','quantity']),
 };
 const linkedError=()=>Object.assign(Error('오더 요약 링크와 매장별 상세를 일치시킬 수 없어요. 연결된 시트의 오더·매장·등급을 확인해 주세요.'),{name:'LinkedOrderMismatch'});
-const headerFields=(row,value,required)=>{
- const found=new Map(), repeated=new Set();
- for(const [col,cell] of row??[]){
-  if(cell.formula||!['s','inlineStr','str'].includes(cell.type))continue;
-  const label=normalize(value(cell));
-  for(const [key,labels] of Object.entries(linkedFields))if(labels.has(label)){
-   if(found.has(key))repeated.add(key);
-   found.set(key,col);
-  }
+const linkedProfileKeys={store:'seller',sku:'sku',qty:'qty',barcode:'barcode',name:'name'};
+const headerFields=(row,value,required,profile)=>{
+ const labels=new Map([...row??[]].filter(([,cell])=>!cell.formula&&['s','inlineStr','str'].includes(cell.type))
+  .map(([col,cell])=>[col,[value(cell)]]));
+ const found=new Map();
+ for(const [key,aliases] of Object.entries(linkedFields)){
+  const hits=key==='qty'?matchingColumns(labels,names[2],null,key):[];
+  const columns=hits.length?hits:matchingColumns(labels,aliases,profile,linkedProfileKeys[key]);
+  if(columns.length>1)return null;
+  if(columns.length===1)found.set(key,columns[0]);
  }
- return required.every(n=>found.has(n)&&!repeated.has(n))&&repeated.size===0?found:null;
+ return required.every(n=>found.has(n))&&new Set(found.values()).size===found.size?found:null;
 };
 async function linkedRows(reader,part,sheet){
  const rows=new Map();
@@ -157,11 +167,11 @@ function localLink(link){
  const [column,row]=pos(m[2]+m[3]);
  return {sheet,column,row};
 }
-async function readLinkedOrders(reader,sheets,strings,formats,file){
+async function readLinkedOrders(reader,sheets,strings,formats,file,profile){
  const value=(cell,qty=false)=>readCell(cell,strings,formats,qty);
  const linked=sheets.filter(entry=>entry.links.length);
  if(!linked.length)return null;
- const valueHeaders=(rows)=>[...rows].filter(([r])=>r<=35).map(([r,cells])=>[r,headerFields(cells,value,required)]).filter(([,h])=>h&&!h.has('sku'));
+ const valueHeaders=(rows)=>[...rows].filter(([r])=>r<=35).map(([r,cells])=>[r,headerFields(cells,value,required,profile)]).filter(([,h])=>h&&!h.has('sku'));
  const required=['order','store','grade'], candidates=[];
  for(const entry of linked){
   const rows=await linkedRows(reader,entry.part,entry.sheet), headers=valueHeaders(rows);
@@ -192,9 +202,9 @@ async function readLinkedOrders(reader,sheets,strings,formats,file){
   const detailRows=cache.get(detail.sheet);
   const keyFields=[...required,'sku','qty'];
   // The link must land on the first data row of the order or its own column header.
-  const atHeader=headerFields(detailRows.get(target.row),value,keyFields);
+  const atHeader=headerFields(detailRows.get(target.row),value,keyFields,profile);
   const priorHeaders=[...detailRows].filter(([r])=>r<target.row).sort(([a],[b])=>b-a)
-   .map(([r,cells])=>[r,headerFields(cells,value,keyFields)]).filter(([,h])=>h);
+   .map(([r,cells])=>[r,headerFields(cells,value,keyFields,profile)]).filter(([,h])=>h);
   const schema=atHeader??priorHeaders[0]?.[1], first=target.row+(atHeader?1:0);
   if(!schema||!detailRows.has(first))throw linkedError();
   const all=[], skus=new Set(), codes=new Map();
@@ -213,7 +223,9 @@ async function readLinkedOrders(reader,sheets,strings,formats,file){
    if(!safe(sku,160)||skus.has(sku)||barcode&&(!safe(barcode,160)||codes.has(barcode)&&codes.get(barcode)!==sku))throw linkedError();
    if(all.length>=1000||(checked!==''&&!Number.isSafeInteger(knownTotal+=checked)))throw linkedError();
    skus.add(sku);if(barcode)codes.set(barcode,sku);
-   all.push({sku,checked:checked===''?null:checked,source:target.sheet+'!'+(qtyCell?.r??'행'+r)});
+   const name=schema.has('name')?value(cells.get(schema.get('name'))):'';
+   if(name&&!safe(name,512))throw linkedError();
+   all.push({sku,...(name?{name}:{}),checked:checked===''?null:checked,source:target.sheet+'!'+(qtyCell?.r??'행'+r)});
   }
   // Do not silently omit rows from a link pointing into the middle, a gap, or repeated sections.
   if([...detailRows].some(([r,cells])=>value(cells.get(schema.get('order')))===orderId&&!used.has(JSON.stringify([target.sheet,r]))))throw linkedError();
@@ -224,7 +236,7 @@ async function readLinkedOrders(reader,sheets,strings,formats,file){
  return result;
 }
 
-export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMParser){
+export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMParser,profile){
  if(!safe(file?.name,255))throw Error('파일 이름을 확인할 수 없어요.');
  const source=createWorkbookSource(file), stores=new Map(), parts=new Set(),codes=new Map();
  let observed=0;
@@ -242,36 +254,37 @@ export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMP
    sheets.push({sheet,part,links:nodes(await reader.xml(part),'hyperlink')});
   }
   const strings=await reader.strings(),formats=styleFormats(await reader.xml('xl/styles.xml'));
-  const linked=await readLinkedOrders(reader,sheets,strings,formats,file.name);
+  const linked=await readLinkedOrders(reader,sheets,strings,formats,file.name,profile);
   if(linked)return linked;
   const details=sheets.filter(e=>!summaryLabel(e.sheet));
   if(!details.length||details.length>32)throw Error('대조할 상세 시트가 없거나 너무 많아요.');
   for(const {sheet,part} of details){
    const date=period(sheet);
-   for(const entry of await readDetail(reader,part,sheet,strings,formats)){
+   for(const entry of await readDetail(reader,part,sheet,strings,formats,profile)){
     if(++observed>legacyRowLimit)throw Error('매장 대조 행이 너무 많아요.');
-    const {store,sku,barcode,checked,source:location}=entry;
+    const {store,sku,barcode,name,checked,source:location}=entry;
     if(barcode){
      const aliases=codes.get(store)??new Map();
      if(aliases.has(barcode)&&aliases.get(barcode)!==sku)throw Error(store+' 매장에서 같은 바코드를 여러 SKU에 연결했어요.');
      aliases.set(barcode,sku);codes.set(store,aliases);
     }
     const group=stores.get(store)??new Map();
-    const row=group.get(sku)??{cells:[],sheets:new Map()};
+    const row=group.get(sku)??{cells:[],sheets:new Map(),names:new Set()};
     if(row.sheets.has(sheet))throw Error(sheet+' 시트에서 같은 매장·SKU가 중복됐어요: '+sku);
     if(row.sheets.size&&(!date||[...row.sheets.values()].some(d=>!d||d[0]!==date[0]||d[1]===date[1])))
      throw Error('같은 매장·SKU를 합산할 시기를 확인할 수 없어요: '+sku);
     row.sheets.set(sheet,date);
     row.cells.push({checked,location});
+    if(name)row.names.add(name);
     group.set(sku,row);stores.set(store,group);
    }
   }
   return [...stores].map(([store,group])=>{
-   const rows=[...group].map(([sku,{cells}])=>{
+   const rows=[...group].map(([sku,{cells,names}])=>{
     const source=cells.map(c=>c.location).join(' · ');
     const checked=cells.some(c=>c.checked===null)?null:cells.reduce((sum,c)=>sum+c.checked,0);
     if(source.length>80||checked!==null&&!Number.isSafeInteger(checked))throw Error('확인수량 또는 출처의 저장 범위를 넘었어요.');
-    return {sku,checked,source};
+    return {sku,...(names.size===1?{name:[...names][0]}:{}),checked,source};
    });
    if(!rows.some(r=>r.checked!==null))throw Error(store+' 매장에 확인된 수량이 없어요.');
    const aliases=codes.get(store);

@@ -18,3 +18,14 @@ test('store-scoped reference aliases neither replace the product master nor admi
  active={};
  assert.equal(lookup('00012345',catalog('CL-A')).sku,'CL-A');
 });
+
+test('store-scoped legacy product name is only a fallback for a consistent identity',()=>{
+ const active={fieldInspection:true,legacyReference:{rows:[{sku:'A-001',name:'Workbook product'}]},legacyCodes:[['000381','A-001']]};
+ const lookup=bindPhysicalStoreProducts(()=>active);
+ assert.equal(lookup('000381',{}).name,'Workbook product');
+ assert.equal(lookup('A-001',{}).name,'Workbook product');
+ assert.equal(lookup('arbitrary scan',{},'A-001').name,'Workbook product');
+ const master={skuByBarcode:new Map([['000381',[{sku:'A-001',name:'Master product'}]]])};
+ assert.equal(lookup('000381',master).name,'Master product');
+ assert.equal(lookup('000381',{skuByBarcode:new Map([['000381',[{sku:'OTHER',name:'Other'}]]])}).legacyConflict,true);
+});

@@ -24,7 +24,7 @@ import {physicalAdmission, physicalRevision, physicalWorkspaceFor} from './physi
 import {createInspectionExceptionShelf} from '../../components/inspection-console/exception-shelf.js';
 import { showInspectionCompletion } from '../../components/inspection-console/completion-feedback.js';
 
-export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, archives, capturePublication, publicationQueued, allowAnonymous=()=>true, getPhysicalGrades=()=>[], openFiling=()=>{}, openFolders=()=>{} }) {
+export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, archives, capturePublication, publicationQueued, allowAnonymous=()=>true, getPhysicalGrades=()=>[], getReferenceHeaders=()=>undefined, openFiling=()=>{}, openFolders=()=>{} }) {
   const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
   if (!dialog || !launch) return { update: () => {}, readiness: () => ({ mayReload: true }) };
   const screen = $('physicalActive'), wideRecent=window.matchMedia(desktopRecentQuery);
@@ -65,7 +65,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   const focus = e => { if (dialog.open || navigation.isPhysical()) e.focus({ preventScroll: true }); };
   let filedFolder=null, targetFolder=null, openGeneration=0;
   navigation.watchView(()=>{openGeneration++;});
-  const storeGate=bindPhysicalStoreGate({$,l,node,allowAnonymous,notices:notice,live:()=>dialog.open,changed:reset=>{
+  const storeGate=bindPhysicalStoreGate({$,l,node,allowAnonymous,getReferenceHeaders,notices:notice,live:()=>dialog.open,changed:reset=>{
     if(reset){selectedStore='';storeField.value='';renderStores();}
     render();
   }});
@@ -751,7 +751,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const index=Engine.getIndex(getState().data);
     openScanHistory(e.currentTarget,{scope:[active.waybill,selectedGrade].filter(Boolean).join(' · '),total:events.length,
      entries:(first,last)=>events.slice(first,last).map(event=>{
-      const item=physicalProduct(event.code,index,event.sku||null);
+      const item=productFor(event.code,index,event.sku||null);
       return {...event,name:item.name,brand:item.brand,barcode:item.barcode||event.code,
        scanOutcome:event.sku?event.grade?'accepted':'conflict':'unknown'};
      }),

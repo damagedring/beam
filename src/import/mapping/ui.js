@@ -149,11 +149,16 @@ export function createMappingUI({
   defaultInspectionWorkspace,cartonProfiles,validateCartonMappings,returnReportFields,validateReturnReportProfile,
   dispatchFields,validateDispatchProfile,validateLabelPapers,locationTypeKey,readLocationRows,
  });
- function physicalGrades(){
+ function activeInspectionProfile(){
   const profile=organizationMode
    ?organizationProfile?.saved.profiles[organizationProfile.saved.active]
    :db.profiles[db.active];
-  return validatePhysicalGrades(profile?.physicalGrades);
+  return profile;
+ }
+ function physicalGrades(){return validatePhysicalGrades(activeInspectionProfile()?.physicalGrades);}
+ function returnReferenceHeaders(){
+  const profile=activeInspectionProfile();
+  return profile?.file?.raw?.headerNames??profile?.paste?.raw?.headerNames;
  }
  async function editPhysicalGrades(){
   if(busy||organizationMode)return;
@@ -577,5 +582,5 @@ export function createMappingUI({
  }
 
  return {begin,init,refresh,importProfile,setOrganizationProfile,referenceAdmission,admitReference,organizationCartonProfile,
-  organizationMode:()=>organizationMode,activeWorkbookUsesOtherProfile:()=>!!(activeWorkbook?.isCurrent()&&activeWorkbook.profileId!==db.active),exampleConnection,editConnection,forgetSources,physicalGrades,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,rememberWorkbook,rememberFileOrigin,referenceFileOrigin,setActiveWorkbook,offerWorkbookRetry,reportReferenceConflict,waitForProfileImport,isBusy:()=>busy};
+  organizationMode:()=>organizationMode,activeWorkbookUsesOtherProfile:()=>!!(activeWorkbook?.isCurrent()&&activeWorkbook.profileId!==db.active),exampleConnection,editConnection,forgetSources,physicalGrades,returnReferenceHeaders,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,rememberWorkbook,rememberFileOrigin,referenceFileOrigin,setActiveWorkbook,offerWorkbookRetry,reportReferenceConflict,waitForProfileImport,isBusy:()=>busy};
 }

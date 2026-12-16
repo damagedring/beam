@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {build} from 'esbuild';
 import {readFile} from 'node:fs/promises';
+import {workbook} from '../../src/export/physical-returns-xlsx.js';
 const folder = new URL('../fixtures/',import.meta.url);
 let body;
 test.beforeAll(async()=>{
@@ -53,4 +54,18 @@ test('linked grade import rejects external destinations, grade mismatch, and dup
   await page.reload();
   expect((await importFixture(page,'linked-'+name)).message).toContain('오더 요약 링크');
  }
+});
+
+test('a checked quantity stays authoritative when the same profile also recognizes a planned column',async({page})=>{
+ const file=workbook([{name:'합친 데이터',header:['납품처별칭','제품관리 번호','반품예정수량','확인수량','표시 이름'],
+  rows:[['한남','00X',90,0,'샘플 실물'],['한남','01X',8,3,'다른 실물']],numeric:new Set([2,3])}]);
+ const bytes=[...new Uint8Array(await file.arrayBuffer())];
+ await page.addScriptTag({content:body});
+ const rows=await page.evaluate(async data=>{
+  const input=new File([new Uint8Array(data)],'가상 대조.xlsx');
+  const [{reference}]=await window.legacyRead.readLegacyReturnStores(input,undefined,
+   {seller:'납품처별칭',sku:'제품관리 번호',qty:'반품예정수량',name:'표시 이름'});
+  return reference.rows;
+ },bytes);
+ expect(rows.map(({sku,checked,name})=>[sku,checked,name])).toEqual([['00X',0,'샘플 실물'],['01X',3,'다른 실물']]);
 });
