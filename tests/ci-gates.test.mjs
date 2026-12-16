@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { distribution, flow, partition, rows, verify } from '../tools/ci-gates.mjs';
+import { distribution, flow, partition, plan, rows, verify } from '../tools/ci-gates.mjs';
 
 function sample(id, status = 'passed') {
   const skip = status === 'skipped';
@@ -19,7 +19,7 @@ function sample(id, status = 'passed') {
 function report(shard, ...cases) {
   const skipped = cases.filter(c => c.tests[0].expectedStatus === 'skipped').length;
   return {
-    config: { workers: 1, shard: shard ? { current: shard, total: 2 } : null },
+    config: { workers: 1, shard: shard ? { current: shard, total: 4 } : null },
     errors: [],
     suites: [{ specs: [], suites: [{ specs: cases }] }],
     stats: { expected: cases.length - skipped, skipped, unexpected: 0, flaky: 0 },
@@ -28,18 +28,23 @@ function report(shard, ...cases) {
 
 const proof1 = flow(report(1, sample('a'), sample('b')), 1, 'default').shard1;
 const proof2 = flow(report(2, sample('c')), 2, 'default').shard2;
+const proof3 = flow(report(3, sample('d')), 3, 'default').shard3;
+const proof4 = flow(report(4, sample('e')), 4, 'default').shard4;
 const passing = {
-  CHECKS: 'success', FLOWS: 'success', PLAN_1: proof1, PLAN_2: proof2, ACTUAL_1: proof1, ACTUAL_2: proof2,
+  CHECKS: 'success', FLOWS: 'success',
+  PLAN_1: proof1, PLAN_2: proof2, PLAN_3: proof3, PLAN_4: proof4,
+  ACTUAL_1: proof1, ACTUAL_2: proof2, ACTUAL_3: proof3, ACTUAL_4: proof4,
 };
 
-test('both pieces are mandatory even after a skipped, failed or cancelled dependency', () => {
+test('all four pieces are mandatory even after a skipped, failed or cancelled dependency', () => {
   verify(passing);
   for (const key of Object.keys(passing)) assert.throws(() => verify({ ...passing, [key]: '' }));
   for (const result of ['failure', 'skipped', 'cancelled']) {
     assert.throws(() => verify({ ...passing, CHECKS: result }));
     assert.throws(() => verify({ ...passing, FLOWS: result }));
   }
-  assert.throws(() => verify({ ...passing, PLAN_2: proof1, ACTUAL_2: proof1 }));
+  assert.throws(() => verify({ ...passing, PLAN_4: proof1, ACTUAL_4: proof1 }), /duplicate shard proof/);
+  assert.throws(() => verify({ ...passing, ACTUAL_4: proof3 }), /different flow proof/);
 });
 
 test('proof is independent of arrival order but bound to each test and the unconfigured bytes', () => {
@@ -57,14 +62,28 @@ test('proof is independent of arrival order but bound to each test and the uncon
 test('a fresh plan includes newly discovered tests and rejects count-preserving overlap', () => {
   const a = rows(report(1, sample('a'), sample('b')), { shard: 1 });
   const b = rows(report(2, sample('c')), { shard: 2 });
-  const next = rows(report(2, sample('c'), sample('new')), { shard: 2 });
-  const proof = partition([...a, ...b], a, b, 'default');
-  assert.equal(proof.shard1, proof1);
-  assert.equal(proof.shard2, proof2);
-  assert.notEqual(partition([...a, ...next], a, next, 'default').shard2, proof2);
-  assert.throws(() => partition([...a, ...next], a, b, 'default'));
-  assert.throws(() => partition([...a, ...b], a, [a[0]], 'default'));
-  assert.throws(() => partition(a, a, [], 'default'));
+  const c = rows(report(3, sample('d')), { shard: 3 });
+  const d = rows(report(4, sample('e')), { shard: 4 });
+  const next = rows(report(4, sample('e'), sample('new')), { shard: 4 });
+  const suite = [...a, ...b, ...c, ...d];
+  const proof = partition(suite, [a, b, c, d], 'default');
+  assert.deepEqual(proof, { shard1: proof1, shard2: proof2, shard3: proof3, shard4: proof4, distribution: 'default' });
+  assert.notEqual(partition([...a, ...b, ...c, ...next], [a, b, c, next], 'default').shard4, proof4);
+  assert.throws(() => partition([...suite, ...next.slice(-1)], [a, b, c, d], 'default'), /exactly partition/);
+  assert.throws(() => partition(suite, [a, b, c, [a[0]]], 'default'), /exactly partition/);
+  assert.throws(() => partition(suite, [a, b, c, []], 'default'), /empty default shard/);
+  assert.throws(() => partition(suite, [a, b, c], 'default'), /incorrect number/);
+});
+
+test('plan and actual results reject any report with the wrong shard count or index', () => {
+  const wrong = report(4, sample('e'));
+  wrong.config.shard.total = 2;
+  assert.throws(() => flow(wrong, 4, 'default'));
+  assert.throws(() => flow(report(4, sample('e')), 3, 'default'));
+  assert.throws(() => flow(report(5, sample('f')), 5, 'default'), /invalid shard number/);
+  const reports = [1, 2, 3, 4].map(n => report(n, sample(String(n))));
+  assert.throws(() => plan(null, reports.slice(0, 3), 'default'), /incorrect number/);
+  assert.throws(() => plan(report(null, sample('all')), [reports[0], reports[1], reports[2], wrong], 'default'));
 });
 
 test('a failed, empty, skipped, retried or interrupted result cannot attest even with a green aggregate', () => {
