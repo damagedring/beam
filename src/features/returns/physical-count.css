@@ -6,7 +6,6 @@
  :is(#physicalReturns,#physicalActive) :is(input,select,button,summary):not(.inspection-ledger-heading){min-height:var(--touch-target-size);max-width:100%;box-sizing:border-box}
  :is(#physicalReturns,#physicalActive) input{width:100%;min-width:0}
  #physicalReturns .physical-waybill-field{flex:1 1 124px;min-width:0;--scan-hint:var(--ink)}
- #physicalReturns .physical-identity{display:flex;flex-wrap:wrap;align-items:center;gap:5px 14px;overflow-wrap:anywhere}
  :is(#physicalReturns,#physicalActive) details:not(.inspection-ledger-panel){margin-block:10px}
  :is(#physicalReturns,#physicalActive) summary{cursor:pointer;align-content:center}
  :is(#physicalReturns,#physicalActive) :is(.physical-row,#physicalSaved button){padding-block:8px;border-block-start:1px solid var(--beam-rule)}
@@ -126,7 +125,6 @@
 #physicalReturns[data-field-setup] #physicalStoreOptions{max-height:175px;overflow:auto}
 #physicalReturns[data-field-setup] #physicalStoreOptions button{display:flex;align-items:center;justify-content:space-between;border-radius:14px;text-align:start}
 #physicalReturns[data-field-setup] #physicalStoreOptions button[aria-pressed=true]{background:var(--beam-rule);font-weight:690}
-#physicalReturns[data-field-setup] .physical-identity:has(+ #physicalSetupPlanned:not([hidden])){display:none}
 #physicalReturns[data-field-setup] #physicalWaybillForm{align-items:center;justify-content:space-between}
 #physicalReturns[data-field-setup] #physicalOptionalWaybillLabel{display:flex;align-items:center;gap:8px;flex:0 1 auto;font-size:13px}
 #physicalReturns[data-field-setup] #physicalOptionalWaybill{inline-size:16px}
@@ -170,6 +168,7 @@
  #physicalReturns[data-setup-phase] #physicalStoreForm{margin-block:4px 8px}
  #physicalReturns[data-setup-phase] #physicalSetupStatus{margin:4px 0}
  #physicalReturns[data-setup-phase] #physicalSetupStatus:empty{display:none}
+ #physicalReturns[data-setup-phase] #physicalNotice:empty{display:none}
  #physicalReturns[data-setup-phase] #physicalSetupClearReference{justify-self:start}
  #physicalReturns[data-setup-phase] #physicalStoreOptions{max-height:none;overflow:visible}
  #physicalReturns[data-setup-phase] #physicalStoreOptions button{min-block-size:44px}
@@ -180,7 +179,7 @@
  #physicalReturns[data-setup-phase=operator] :is(#physicalStoreGate,#physicalWaybillGate),
  #physicalReturns:is([data-setup-phase=reference],[data-setup-phase=source]) :is(#physicalStoreGate,#physicalWaybillGate,#physicalHistory),
  #physicalReturns[data-setup-phase=history] :is(#physicalNewSetup,#physicalStoreGate,#physicalWaybillGate,#physicalHistory > summary),
- #physicalReturns[data-setup-phase=review] :is(#physicalNewSetup,#physicalStoreGate,#physicalHistory){display:none}
+ #physicalReturns[data-setup-phase=review] :is(#physicalNewSetup,#physicalHistory){display:none}
  #physicalReturns[data-setup-phase=reference] #physicalNewSetup > :is(label,#physicalSetupIdentity,#physicalSetupClearReference),
  #physicalReturns[data-setup-phase=reference] #physicalSetupManual > summary,
  #physicalReturns[data-setup-phase=store][data-setup-reference-attached] #physicalNewSetup > :is(label,#physicalSetupClearReference,#physicalSetupManual){display:none}
@@ -202,7 +201,8 @@
  }
  #physicalReturns[data-setup-phase=reference] #physicalSetupManual:has(#physicalSetupProfile[open]) :is(#physicalSetupManualFields,#physicalSetupApplyMapping,#physicalSetupMapStatus){display:none}
  #physicalReturns[data-setup-phase=history] #physicalSaved{max-block-size:min(48dvh,18rem);overflow:auto;overscroll-behavior:contain}
- #physicalReturns[data-setup-phase=review] #physicalWaybillGate .physical-identity{display:flex;justify-content:space-between}
+ #physicalReturns[data-setup-phase=review]{padding-block:12px}
+ #physicalReturns[data-setup-phase=review] #physicalStoreForm{margin-block:2px 4px}
  #physicalReturns[data-setup-phase=review] #physicalSetupPlanned dl > div[hidden]{display:none}
  #physicalReturns[data-setup-phase=review] #physicalSetupPlanned{padding-block:4px}
  #physicalReturns[data-setup-phase=review] #physicalSetupPlanned dl div{padding-block:5px}

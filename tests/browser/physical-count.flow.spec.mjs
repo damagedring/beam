@@ -300,7 +300,7 @@ test.describe('touch viewport',()=>{
     await resize({offsetLeft:7,offsetTop:75,width:370,height:280,scale:1});
     await assertVisibleBounds(7,75,370,280);
     await page.screenshot({path:testInfo.outputPath('visible-viewport-setup.png')});
-    await page.locator('#physicalChangeStore').click();
+    await page.locator('#physicalStore').fill('');
     await expect(page.locator('#physicalStore')).toBeVisible();
     for(const id of ['physicalWaybillGate','physicalHistory','physicalExport'])await expect(page.locator('#'+id)).toBeHidden();
     await page.screenshot({path:testInfo.outputPath('store-only-setup.png')});

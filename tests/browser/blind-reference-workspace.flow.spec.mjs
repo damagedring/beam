@@ -74,7 +74,7 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await page.locator('#physicalStore').press('Enter');
  await expect(page.locator('#physicalSetupPlanned')).toContainText('4 EA');
  await expect(page.locator('#physicalSetupPlanned')).not.toContainText('5 EA');
- await expect(page.locator('#physicalChangeStore')).toBeVisible();
+ await expect(page.locator('#physicalStore')).toHaveValue(/한남/);
  await expect(page.locator('#physicalWaybill')).toBeHidden();
  await page.locator('#physicalOptionalWaybill').check();
  await expect(page.locator('#physicalWaybill')).toBeVisible();

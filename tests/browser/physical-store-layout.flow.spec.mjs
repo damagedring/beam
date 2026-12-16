@@ -65,7 +65,7 @@ test('desktop selects among 40 stores and reviews the mapped plan without dialog
  await expect(page.locator('#physicalStoreOptions button')).toBeFocused();
  await page.keyboard.press('Enter');
  await expect(dialog).toHaveAttribute('data-setup-phase','review');
- await expect(store).toBeHidden();
+ await expect(store).toHaveValue('가상 매장 40');
  await expect(page.locator('#physicalSetupReference')).toBeHidden();
  await expect(page.locator('#physicalSetupPlanned .physical-plan-title')).toContainText('36 EA');
  await expect(page.locator('#physicalSetupPlanned dl > div:visible')).toHaveCount(3);
@@ -77,7 +77,9 @@ test('desktop selects among 40 stores and reviews the mapped plan without dialog
  await page.locator('#physicalOptionalWaybill').check();
  await expect(page.locator('#physicalWaybill')).toBeFocused();
  await measured(dialog);
- await page.locator('#physicalChangeStore').press('Space');
+ await store.fill('매장 39');
+ await expect(page.locator('#physicalWaybillGate')).toBeHidden();
+ await expect(page.locator('#physicalOptionalWaybill')).not.toBeChecked();
  await expect(store).toBeFocused();
  await expect(page.locator('#physicalSetupStatus')).toContainText('매장 40');
  await store.fill('매장 39');await store.press('Enter');
@@ -100,5 +102,34 @@ test('mobile keeps existing store search and full preview without desktop paging
  await expect(page.locator('#physicalSetupPlanned dl > div:visible')).toHaveCount(8);
  await expect(page.locator('#physicalSetupPlanPager')).toBeHidden();
  await page.locator('#physicalStart').click();
+ await expect(page.locator('#physicalStoreName')).toHaveText('가상 매장 40');
+});
+
+test('a failed reference checkpoint explains why Start did not open and can be retried',async({beam:page})=>{
+ await page.setViewportSize({width:390,height:700});
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('데모 작업자');
+ const xlsx=workbook([{name:'가상 매장',header:['매장명','SKU','확인수량'],
+   rows:[['가상 매장 40 별관','SKU-1',2],['가상 매장 40','SKU-1',36]],numeric:new Set([2])}]);
+ await page.locator('#physicalSetupReference').setInputFiles({name:'similar-stores.xlsx',mimeType:xlsx.type,buffer:Buffer.from(await xlsx.arrayBuffer())});
+ await expect(page.locator('#physicalSetupStatus')).toContainText('매장 2');
+ const store=page.locator('#physicalStore'),start=page.locator('#physicalStart');
+ await store.fill('가상 매장 40');await store.press('Enter');
+ await expect(start).toBeEnabled();
+ await page.evaluate(()=>{
+   const real=IDBFactory.prototype.open;
+   IDBFactory.prototype.open=function(name,...args){
+     if(name==='beam-blind-reference-catalog'){
+       IDBFactory.prototype.open=real;
+       throw new DOMException('Synthetic unavailable reference storage','QuotaExceededError');
+     }
+     return real.call(this,name,...args);
+   };
+ });
+ await start.click();
+ await expect(page.locator('#physicalNotice')).toContainText('기준 엑셀을 이 브라우저에 저장하지 못했어요');
+ await expect(store).toHaveValue('가상 매장 40');
+ await expect(page.locator('#physicalSetupPlanned')).toContainText('36 EA');
+ await start.click();
  await expect(page.locator('#physicalStoreName')).toHaveText('가상 매장 40');
 });
