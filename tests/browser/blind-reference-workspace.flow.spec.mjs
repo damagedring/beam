@@ -75,11 +75,13 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await expect(page.locator('#physicalSetupPlanned')).toContainText('4 EA');
  await expect(page.locator('#physicalSetupPlanned')).not.toContainText('5 EA');
  await expect(page.locator('#physicalStore')).toHaveValue(/한남/);
- await expect(page.locator('#physicalWaybill')).toBeHidden();
- await page.locator('#physicalOptionalWaybill').check();
+ await expect(page.locator('#physicalWaybillEnter')).toBeChecked();
  await expect(page.locator('#physicalWaybill')).toBeVisible();
- await page.locator('#physicalOptionalWaybill').uncheck();
+ await expect(page.locator('#physicalWaybill')).toHaveJSProperty('required',true);
+ await page.locator('#physicalStart').click();
+ await expect(page.locator('#physicalActive')).toBeHidden();
  await clip(page,'expected');
+ await page.locator('#physicalWaybillNone').check();
  await page.locator('#physicalStart').click();
  await expect(page.locator('#physicalActive')).toBeVisible();
  await expect(page.locator('#physicalWaybillName')).toHaveText('ASN 없음');
@@ -132,10 +134,13 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await page.locator('#physicalStore').fill('성수');
  await page.locator('#physicalStore').press('Enter');
  await expect(page.locator('#physicalSetupPlanned')).toContainText('5 EA');
+ await expect(page.locator('#physicalWaybillEnter')).toBeChecked();
  await clip(page,'next-store');
+ await page.locator('#physicalWaybill').fill('0081234567890');
  await page.locator('#physicalStart').click();
  await expect(page.locator('#physicalTotal')).toHaveText('실물 0 EA / 예정 5 EA');
  await expect(page.locator('#physicalStoreName')).toHaveText('성수');
+ await expect(page.locator('#physicalWaybillName')).toHaveText('0081234567890');
  await enterScan(page.locator('#physicalScan'),realDemo?'CLB00101':'DM-044');
  await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 5 EA');
  await clip(page,'second-scan');
@@ -161,6 +166,7 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  const sheet=(await buffer(await combined.createReadStream())).toString('utf8');
  expect(sheet).toContain('한남');
  expect(sheet).toContain('성수');
+ expect(sheet).toContain('0081234567890');
  expect(sheet).toContain(legacySku);
  expect(sheet).toContain('상품바코드');
  expect(sheet).toContain('t="inlineStr"><is><t xml:space="preserve">'+(realDemo?'CLB00101':'00012345')+'</t>');
@@ -183,6 +189,7 @@ test('linked source starts and restores exactly one grade order when a store has
  await choice.selectOption(orderA);await expect(preview).toContainText(sample?'4 EA':'6 EA');
  await choice.selectOption(orderB);await expect(preview).toContainText('3 EA');
  await expect(preview).not.toContainText('0008');
+ await page.locator('#physicalWaybillNone').check();
  await page.locator('#physicalStart').click();
  await expect(page.locator('#physicalWaybillName')).toHaveText(gradeB+' · '+orderB);
  await enterScan(page.locator('#physicalScan'),sample?'CLB00102':'DM-044');
@@ -211,6 +218,7 @@ test('ASN-less import reuses the active Returns Excel headers and restores the p
  await expect(summary).toContainText('007X');
  await expect(summary).toContainText('0 EA');
  await expect(summary).not.toContainText('가상 벨트');
+ await page.locator('#physicalWaybillNone').check();
  await page.locator('#physicalStart').click();
  await enterScan(page.locator('#physicalScan'),'000391');
  await expect(page.locator('#physicalLastProduct')).toHaveText('가상 소프트 니트');
@@ -248,6 +256,7 @@ test('manual column mapping attaches unfamiliar headings without changing the ac
  await store.fill('한남');await store.press('Enter');
  await expect(page.locator('#physicalSetupPlanned')).toContainText('수동 연결 제품');
  await expect(page.locator('#physicalSetupPlanned')).toContainText('2 EA');
+ await page.locator('#physicalWaybillNone').check();
  await page.locator('#physicalStart').click();
  await enterScan(page.locator('#physicalScan'),'009100');
  await expect(page.locator('#physicalLastProduct')).toHaveText('수동 연결 제품');
@@ -324,6 +333,7 @@ test('a mapped Excel grade stays in the reference and never grades the physical 
  await page.locator('#physicalSetupOrder').selectOption('0009');
  await expect(page.locator('#physicalSetupPlanned')).toContainText('0009 2 EA');
  await expect(page.locator('#physicalSetupPlanned')).not.toContainText('가상 B');
+ await page.locator('#physicalWaybillNone').check();
  await page.locator('#physicalStart').click();
  await enterScan(page.locator('#physicalScan'),'EXCEL-GRADE-SKU');
  await expect(page.locator('#physicalLastGrade')).toHaveText('');
@@ -379,6 +389,7 @@ test('a single 2,200-row flat store workbook maps and restores the complete refe
  const store=page.locator('#physicalStore');
  await store.fill('한남');await store.press('Enter');
  await expect(page.locator('#physicalSetupPlanned')).toContainText('2,200 EA');
+ await page.locator('#physicalWaybillNone').check();
  await page.locator('#physicalStart').click();
  await enterScan(page.locator('#physicalScan'),'LARGE-2200');
  await expect(page.locator('#physicalLastSku')).toHaveText('LARGE-2200');
@@ -473,6 +484,7 @@ test('flat Excel grade mapping needs no order number and restores the chosen gra
  await expect(page.locator('#physicalStart')).toBeDisabled();
  await choice.selectOption('A');await expect(preview).toContainText('2 EA');
  await choice.selectOption('C');await expect(preview).toContainText('7 EA');await expect(preview).not.toContainText('OTHER-SKU');
+ await page.locator('#physicalWaybillNone').check();
  await page.locator('#physicalStart').click();
  await expect(page.locator('#physicalWaybillName')).toHaveText('C');
  await enterScan(page.locator('#physicalScan'),'1234567890123');
@@ -493,6 +505,7 @@ test('blind recent input compares legacy quantities live and restores matched, e
  await expect(page.locator('#physicalSetupStatus')).toContainText('매장 1');
  const store=page.locator('#physicalStore');
  await store.fill('엑셀 전용');await page.locator('#physicalStoreOptions button').click();
+ await page.locator('#physicalWaybillNone').check();
  await page.locator('#physicalStart').click();
  const input=page.locator('#physicalScan'),recent=page.locator('#physicalRecent'),last=page.locator('#physicalLastQuantity');
  const compare=(kind)=>recent.locator('[data-reference-state="'+kind+'"]');

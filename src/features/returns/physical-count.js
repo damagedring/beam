@@ -239,10 +239,10 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   for (const event of ['resize','scroll']) viewport?.addEventListener(event,fitSetup,{signal:dockLifetime.signal});
   attachMobileCamera({
     field:waybill,setupDialog:dialog,oneShot:true,l,
-    scope:()=>dialog.open&&!active?selectedStore:null,
+    scope:()=>dialog.open&&!active&&!storeGate.noWaybill()?selectedStore:null,
     submit(value){
       const number=physicalWaybill(value);
-      if(!number||busy)return false;
+      if(!number||busy||storeGate.noWaybill())return false;
       waybill.value=number;
       notice('');
       return true;
@@ -567,7 +567,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   function editStoreQuery(){
     if(selectedStore&&storeField.value.trim()!==selectedStore){
       selectedStore='';notice('');waybill.value='';
-      if(storeGate.isNew()){$('physicalOptionalWaybill').checked=false;$('physicalOptionalWaybill').onchange();}
+      if(storeGate.isNew())storeGate.resetWaybill();
       render();
     }
     updateStoreOptions();
@@ -646,10 +646,10 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if(composingStore||!store||storeField.value.trim()!==store){
       notice(l('검색 결과에서 검수할 매장을 선택해 주세요.','Choose the store from the search results.'));focus(storeField);return;
     }
-    const untracked=fieldInspection&&!manual, currentInput=fieldInspection?storeGate.admit(store):{};
+    const untracked=storeGate.noWaybill(), currentInput=fieldInspection?storeGate.admit(store):{};
     const generation=storeGate.generation(), validAdmission=()=>!fieldInspection||
       generation===storeGate.generation()&&scope===currentScope()&&dialog.open&&selectedStore===store&&
-      storeField.value.trim()===store&&waybill.value.trim()===manual;
+      storeField.value.trim()===store&&storeGate.noWaybill()===untracked&&waybill.value.trim()===manual;
     if(currentInput===null)return;
     const number = untracked?physicalWaybill('LOCAL '+window.crypto.randomUUID()):physicalWaybill(manual);
     if (!number) { notice(l('반송장번호를 확인해 주세요.', 'Check the return waybill.')); focus(waybill); return; }

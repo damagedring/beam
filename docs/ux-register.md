@@ -352,3 +352,5 @@ On desktop, ASN-less setup separates the operator, Excel column mapping, store s
 ### Reference-backed returns without an ASN
 
 A linked Excel reference uses the Returns comparison presentation (coverage capsule, Last Scanned quantity band and Results receipt) while the physical return record still owns scans, grades, recovery and export. This does not assign an ASN. Missing expected quantities do not produce an overall percentage. Without a reference the existing physical-only blind presentation remains unchanged.
+
+The Beam launcher uses the same home wordmark, command bar, recent work and Workspace entry over the current work. The current work remains behind the modal; dismissing it returns to the same scanner. The New work button has intrinsic padding rather than a detached fixed position. Field returns setup defaults to entering a waybill. No waybill is an explicit alternative and never inferred from an empty input.

@@ -3,7 +3,7 @@ export function attachHomeRecent({$, document, navigation, l, listReturns, openR
  const list=$('beamHomeRecentList'),empty=$('beamHomeRecentEmpty');
  const labels={returns:['반품 검수','Returns inspection'],blind:['ASN 없는 검수','Inspection without ASN'],
   outbound:['출고 검수','Outbound inspection'],inventory:['재고 실사','Inventory count']};
- let generation=0,blind=[],active=false,opening=false;
+ let generation=0,blind=[],active=false,opening=false,home=false,launcher=false;
  function render(){
   if(!active)return;
   const returns=listReturns().filter(row=>row.history.at!==null && row.orders.length).map(row=>({
@@ -28,6 +28,7 @@ export function attachHomeRecent({$, document, navigation, l, listReturns, openR
     if(opening)return;
     if(!canOpen()){notify(l('진행 중인 입력이나 저장을 먼저 마쳐 주세요.','Finish the current input or save first.'));return;}
     opening=true;
+    if(launcher)document.dispatchEvent(new document.defaultView.Event('beam-launcher-recent-open'));
     try{
      if(await row.open()===false)notify(l('이 작업을 바로 열 수 없어요. Workspace나 검색에서 다시 확인해 주세요.','Could not reopen this work. Check Workspace or search.'));
     }catch{notify(l('작업을 불러오지 못했어요.','Could not load this work.'));}
@@ -37,11 +38,13 @@ export function attachHomeRecent({$, document, navigation, l, listReturns, openR
   }));
   empty.hidden=entries.length>0;
  }
- navigation.watchView(view=>{
-  active=view==='home';blind=[];const id=++generation;
+ function activate(){
+  active=home||launcher;blind=[];const id=++generation;
   if(!active)return;
   render();
   void listBlind().then(rows=>{if(id===generation){blind=rows;render();}}).catch(()=>{});
- });
+ }
+ navigation.watchView(view=>{home=view==='home';activate();});
+ document.addEventListener('beam-launcher-home',event=>{launcher=event.detail;activate();});
  return {render};
 }

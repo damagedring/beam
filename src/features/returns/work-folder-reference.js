@@ -27,7 +27,8 @@ export function validateFolderReferences(selection) {
         !validReferenceKey(c.waybill)||!validReferenceKey(c.recordKey)||!Number.isSafeInteger(c.revision)||c.revision<1||
         c.reference!==null&&!validLegacyReference(c.reference)||
         c.productBarcodes!==undefined&&!validProductBarcodes(c.productBarcodes)||
-        c.untracked!==undefined&&typeof c.untracked!=='boolean'||c.operatorName!==undefined&&!validReferenceKey(c.operatorName))return false;
+        c.untracked!==undefined&&typeof c.untracked!=='boolean'||
+        c.fieldInspection!==undefined&&typeof c.fieldInspection!=='boolean'||c.operatorName!==undefined&&!validReferenceKey(c.operatorName))return false;
       seen.add(c.batch);
     }
   }

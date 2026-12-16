@@ -189,7 +189,18 @@ for(const width of [390,1440])test('the live dock becomes the contextual launche
  await expect(dialog.locator('#beamCommandSelection')).toContainText('Returns');
  await expect(dialog.locator('[data-command-mode=returns]')).toHaveAttribute('aria-current','true');
  await expect(field).toBeFocused();
- expect(await dialog.locator('.beam-command-bar').evaluate(el=>el.getBoundingClientRect().bottom)).toBeGreaterThan(755);
+ await expect(dialog).toHaveAttribute('data-launcher-home','');
+ await expect(dialog.locator('#beamHomeTitle')).toBeVisible();
+ await expect(dialog.locator('#beamHomeRecent')).toBeVisible();
+ await expect(page.locator('#beamHome #beamHomeRecent')).toHaveCount(0);
+ const bar=dialog.locator('.beam-command-bar'),create=dialog.locator('#beamCommandNewTask');
+ const [barBox,createBox]=await Promise.all([bar.boundingBox(),create.boundingBox()]);
+ expect(barBox.y+barBox.height).toBeLessThan(390);
+ expect(createBox.width).toBeGreaterThanOrEqual(44);
+ expect(createBox.height).toBeGreaterThanOrEqual(44);
+ expect(createBox.x+createBox.width).toBeLessThan(barBox.x+barBox.width);
+ expect(createBox.y).toBeGreaterThan(barBox.y);
+ await expect(create).toHaveCSS('padding-top',width===390?'7px':'8px');
  await enterScan(field,'Fictional');
  const card=dialog.locator('#beamCommandMatches [data-center=true]');
  await expect(card).toContainText('Fictional store');
@@ -205,7 +216,7 @@ for(const width of [390,1440])test('the live dock becomes the contextual launche
  await expect(caption.locator('span')).toHaveCSS('font-size','11px');
  await expect(card.locator('.beam-paper-party>b').last()).toHaveCSS('font-weight','820');
  const [resultBox,inputBox]=await Promise.all([card.boundingBox(),field.boundingBox()]);
- expect(resultBox.y+resultBox.height).toBeLessThan(inputBox.y);
+ expect(resultBox.y).toBeGreaterThan(inputBox.y+inputBox.height);
  await expect(page.locator('#beamHomeBack')).toBeHidden();
  await page.screenshot({path:info.outputPath('launcher-returns.png')});
  await field.press('Escape');
@@ -419,4 +430,22 @@ for(const width of [390,1440])test('UX-07a Workspace opens the existing director
  await expect(folders).toBeHidden();
  await expect(width===390?scan:choose).toBeFocused();
  if(width===390)await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
+});
+
+test('the same recent work and Workspace controls work inside the launcher',async({beam:page})=>{
+ await returnsInspection(page,{singleOrder:true});
+ const scan=page.locator('#barcode'), trigger=page.locator('#scanform [data-launch-anchor]'), dialog=page.locator('#beamCommand');
+ await enterScan(scan,'0012345678901');
+ await trigger.click();
+ const recent=dialog.locator('#beamHomeRecentList').getByRole('button',{name:/Fictional store/});
+ await expect(recent).toBeVisible();
+ await recent.click();
+ await expect(dialog).toBeHidden();
+ await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
+ await trigger.click();
+ await dialog.locator('#beamWorkFolder').click();
+ await expect(dialog).toBeHidden();
+ await expect(page.locator('#workFolderDialog')).toBeVisible();
+ await page.locator('#workFolderClose').click();
+ await expect(scan).toBeFocused();
 });

@@ -16,10 +16,11 @@ import { bindWorkFolderSurface, createWorkFolderView, matchFolderText } from './
 
 const labelFor=(p,l)=>p.link?.label || p.stores.join(' · ') || l('매장 미기재','Store not recorded');
 const recordMeta=p=>[p.retainedLabel,p.link?.mode,p.link?.workWaybill,...p.waybills,...p.asns,p.scanUnits?p.scanUnits+' Units':''].filter(Boolean).join(' · ');
+const fieldCount=part=>Boolean(part.blindCheck?.untracked||part.blindCheck?.fieldInspection||part.blindCheck?.productBarcodes);
 function folderRecordRow(part,l){
  const {at,quantity}=returnHistorySummary({currentBatch:part.batch,scans:part.observations});
  return historyRowText({at,quantity,name:part.link?.workName,
-  workflow:part.blindCheck?.untracked?l('ASN 없는 반품','ASN-less return'):l('반품 기록','Returns record'),party:part.stores.join(' · '),
+  workflow:fieldCount(part)?l('ASN 없는 반품','ASN-less return'):l('반품 기록','Returns record'),party:part.stores.join(' · '),
   quantityLabel:l('기록 수량','Recorded'),
   scope:[part.blindCheck?.operatorName,part.retainedLabel,part.link?.mode,part.link?.workWaybill,...part.waybills,...part.asns].filter(Boolean).join(' · '),
   reference:part.link?.workName?'':part.link?.label,
@@ -304,7 +305,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     page(moving?l('옮길 기록 선택','Select records to move'):fromInbox?movedRecordsName():active.name,
       moving?detail:()=>void run(fromInbox?()=>inbox():directory));
     const records=folderParts(), list=el('div','','work-folder-list');
-    const fieldFolder=!moving&&records.length>0&&records.every(p=>p.blindCheck?.untracked);
+    const fieldFolder=!moving&&records.length>0&&records.every(fieldCount);
     const fieldTotals=el('p','','work-folder-field-totals');
     const tallyFor=part=>{
       const reference=part.blindCheck.reference?.rows??[];
@@ -360,7 +361,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     const updateFormat=()=>{formatHelp.textContent=beam.checked?l('Beam에서 원래 검수 기록을 열 때','To open the original count in Beam'):
       l('매장별 대조와 SKU 합계를 볼 때','To review stores and SKU totals');};
     formats.onchange=updateFormat;updateFormat();
-    const scope=()=>selectedBatches.size>0&&[...selectedBatches].every(batch=>records.some(p=>p.batch===batch&&p.blindCheck?.untracked));
+    const scope=()=>selectedBatches.size>0&&[...selectedBatches].every(batch=>records.some(p=>p.batch===batch&&fieldCount(p)));
     const dl=button(l('다운로드','Download'),event=>void run(async()=>{
       if(!scope())return;
       const folder=active, batches=new Set(selectedBatches), chosenFormat=beam.checked?'beam':'xlsx';

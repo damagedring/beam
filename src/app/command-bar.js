@@ -13,13 +13,44 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  const selection=$('beamCommandSelection'),menu=$('beamCommandChoices'),feedback=$('beamCommandFeedback');
  const box=$('beamCommandBox'),boxField=$('beamCommandBoxField'),matches=$('beamCommandMatches');
  const viewport=window.visualViewport;
- const homeAnchor=$('beamHomeLauncher'),dockAnchor=document.createComment('beam-command-dock');
+ const homeAnchor=$('beamHomeLauncher'),hero=homeAnchor.parentElement,panel=form.parentElement;
+ const dockAnchor=document.createComment('beam-command-dock'),heroAnchor=document.createComment('beam-home-hero');
+ const close=$('beamCommandClose'),workFolders=$('beamWorkFolder');
+ hero.before(heroAnchor);
  dialog.before(dockAnchor);
  $('beamHomeTitle').prepend($('beamHomeCommand'));
  $('beamHomeCommand').removeAttribute('aria-haspopup');
  const browse=$('beamCommandBrowse'),tools=$('beamCommandHomeTools'),filterToggle=$('beamCommandFilterToggle');
  let homeFilters=false;
  const inline=()=>dialog.hasAttribute('data-home');
+ const homeLayout=()=>inline()||dialog.hasAttribute('data-launcher-home');
+ function putHomeInLauncher(){
+  if(dialog.hasAttribute('data-launcher-home'))return;
+  dialog.dataset.launcherHome='';
+  dialog.append(hero,close);
+  homeAnchor.append(panel);
+  document.dispatchEvent(new window.CustomEvent('beam-launcher-home',{detail:true}));
+ }
+ function restoreHome(){
+  if(!dialog.hasAttribute('data-launcher-home'))return;
+  delete dialog.dataset.launcherHome;
+  dialog.append(panel);
+  form.querySelector('.beam-command-bar').insertBefore(close,create);
+  heroAnchor.after(hero);
+  document.dispatchEvent(new window.CustomEvent('beam-launcher-home',{detail:false}));
+ }
+ function leaveForHomeControl(){
+  if(!dialog.hasAttribute('data-launcher-home'))return;
+  leaving=true;dialog.close();restoreHome();
+ }
+ document.addEventListener('beam-launcher-recent-open',leaveForHomeControl);
+ workFolders.addEventListener('click',event=>{
+  if(!dialog.hasAttribute('data-launcher-home'))return;
+  event.stopImmediatePropagation();
+  if(!canLeave()){announce(blocked());return;}
+  const source=scanOrigin()??trigger;
+  leaveForHomeControl();openWorkspace(source);
+ },true);
  const returnsFilters=$('beamCommandReturnFilters'),clue=$('beamCommandClue'),received=$('beamCommandReceived');
  const cartonHost=$('beamCommandCartons');
  let selected=null,trigger=null,returnMode='b2b',epoch=0,leaving=false,cartonResults=false;
@@ -70,10 +101,10 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   }
   const inventory=selected?.kind==='inventory';
   const returns=selected?.kind==='returns';
-  tools.hidden=!inline()||!selected;
+  tools.hidden=!homeLayout()||!selected;
   filterToggle.hidden=!returns;
   filterToggle.setAttribute('aria-expanded',String(returns&&homeFilters));
-  returnsFilters.hidden=!returns||inline()&&!homeFilters;
+  returnsFilters.hidden=!returns||homeLayout()&&!homeFilters;
   const prompt=selected?.kind==='outbound'?l('박스 라벨','Carton label'):inventory
    ?l('로케이션 / 라벨','Location / carton'):selected?.kind==='returns'
     ?returnMode==='b2c'?l('고객명 · 전화 · 송장 · 원주문','Name · phone · tracking · order'):l('매장명 · 원주문 · ASN','Store · original order · ASN'):l('스캔하거나 입력','Scan or type');
@@ -108,7 +139,7 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  };
  menu.append(workspace);
  const create=$('beamCommandNewTask'),bar=form.querySelector('.beam-command-bar');
- bar.after(create);
+ bar.append(create);
  create.onclick=()=>{
   if(!canLeave()){dropdown(false);announce(blocked());return;}
   const source=inline()?create:scanOrigin()??trigger;
@@ -123,11 +154,12 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  function leavePanel(){
   leaving=true;
   if(inline()){epoch++;dropdown(false);clearMatches();announce('');}
-  else dialog.close();
+  else {dialog.close();restoreHome();}
  }
  function placeHome(isHome){
   if(isHome===inline()&&(!isHome||dialog.open))return;
   if(dialog.open)dialog.close();
+  restoreHome();
   epoch++;leaving=false;trigger=null;inventoryLocation='';homeFilters=false;
   if(isHome){
    dialog.dataset.home='';delete dialog.dataset.dock;dialog.setAttribute('role','region');
@@ -138,7 +170,7 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
    input.value='';box.value='';clue.value='';clearMatches();dropdown(false);announce('');update();
    dialog.show();
   }else{
-   delete dialog.dataset.home;dialog.removeAttribute('role');dockAnchor.after(dialog);bar.after(create);
+   delete dialog.dataset.home;dialog.removeAttribute('role');dockAnchor.after(dialog);bar.append(create);
   }
  }
  navigation.watchView(view=>placeHome(view==='home'));
@@ -155,11 +187,13 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  function open(event){
   if(document.querySelector('dialog:modal'))return;
   if(inline()){choose.focus({preventScroll:true});return;}
-  if(dialog.open)return;
+  if(dialog.open){if(event.currentTarget===$('beamHomeCommand'))dialog.close();return;}
   epoch++;leaving=false;inventoryLocation='';trigger=event.currentTarget;
   const dock=trigger.closest('[data-launch-dock]'),context=active(dock);
   const mark=dock&&trigger.querySelector('svg').getBoundingClientRect();
-  selected=dock?modes.find(item=>item.kind===context.kind)??null:null;
+  selected=modes.find(item=>item.kind===context.kind)??null;
+  homeFilters=false;
+  putHomeInLauncher();
   if(dock)dialog.dataset.dock='';else delete dialog.dataset.dock;
   returnMode=context.returnMode;clue.value='';received.checked=context.includeReceived;channels();
   input.value='';box.value='';clearMatches();dropdown(false);announce('');update();
@@ -179,9 +213,9 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  for(const id of ['beamHomeBack','beamHomeCommand'])$(id).onclick=open;
  for(const node of document.querySelectorAll('[data-launch-dock] button[data-launch-anchor]'))node.onclick=open;
  choose.onclick=()=>dropdown(menu.hidden);
- $('beamCommandClose').onclick=()=>dialog.close();
+ close.onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{
-  if(dialog.open)return;
+  if(dialog.open){if(event.currentTarget===$('beamHomeCommand'))dialog.close();return;}
   epoch++;clearMatches();
   dialog.style.removeProperty('--command-height');dialog.style.removeProperty('--command-top');
   if(!leaving&&trigger?.closest('[data-launch-dock]')){

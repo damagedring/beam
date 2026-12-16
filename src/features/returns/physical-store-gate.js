@@ -158,11 +158,8 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
    }
    overview.append(dl);
    if(ref.rows.length>8)overview.append(node('small',l('외 ','Plus ')+(ref.rows.length-8)+l('개 SKU',' SKUs')));
-   const tracking=$('physicalWaybill');
-   tracking.required=false;
   }
   overview.hidden=!ref;
-  $('physicalWaybill').required=false;
   $('physicalStart').disabled=pending||failure||(!allowAnonymous()&&!worker.value.trim())||(!!name&&stores.length>0&&!ref);
  }
  function enable(on,{keep=false,folder=null}={}){
@@ -171,10 +168,8 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
   mode=on;continuedFolder=folder;
   $('physicalReturns').toggleAttribute('data-field-setup',on);
   $('physicalReturnsTitle').textContent=on?l('어느 매장을 검수할까요?','Which store are you inspecting?'):l('실물 기준 반품 검수','Physical return count');
-  $('physicalOptionalWaybillLabel').hidden=!on;
-  $('physicalOptionalWaybill').checked=false;
-  $('physicalWaybill').closest('.physical-waybill-field').hidden=on;
-  $('physicalWaybill').required=!on;
+  $('physicalWaybillMode').hidden=!on;
+  resetWaybill();
   $('physicalStart').disabled=false;
   $('physicalSetupStatus').textContent='';
  }
@@ -237,14 +232,21 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
    if(token===version&&mode&&live()){pending=false;profileFile.disabled=false;validateMapping();changed(true);}
   }
  }
- $('physicalOptionalWaybill').onchange=()=>{
-  const tracking=$('physicalWaybill'),enabled=$('physicalOptionalWaybill').checked;
-  tracking.closest('.physical-waybill-field').hidden=!enabled;
-  if(enabled)tracking.focus({preventScroll:true});else tracking.value='';
- };
+ const tracking=$('physicalWaybill'), enter=$('physicalWaybillEnter'), none=$('physicalWaybillNone');
+ const noWaybill=()=>mode&&none.checked;
+ function paintWaybill(){
+  const omit=noWaybill();
+  tracking.closest('.physical-waybill-field').hidden=omit;
+  tracking.required=!omit;
+  tracking.disabled=omit;
+  if(omit)tracking.value='';
+ }
+ function resetWaybill(){enter.checked=true;paintWaybill();}
+ enter.onchange=()=>{++admission;paintWaybill();if(enter.checked)tracking.focus({preventScroll:true});};
+ none.onchange=()=>{++admission;paintWaybill();};
  $('physicalSetupClearReference').onclick=()=>{file.value='';void file.onchange();};
  return {
-  enable,render,record,generation:()=>admission,isNew:()=>mode,needsWorker:()=>mode&&!allowAnonymous()&&!worker.value.trim(),folder:()=>continuedFolder,hasReference:()=>stores.length>0,
+  enable,render,record,noWaybill,resetWaybill,generation:()=>admission,isNew:()=>mode,needsWorker:()=>mode&&!allowAnonymous()&&!worker.value.trim(),folder:()=>continuedFolder,hasReference:()=>stores.length>0,
   known:names,
   select(query){const key=norm(query);return names().filter(name=>norm(name).includes(key));},
   async retain(scope) {
