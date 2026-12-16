@@ -340,3 +340,7 @@ On desktop, ASN-less setup separates the operator, Excel column mapping, store s
 - The store search stays editable after a store is selected. Typing a different store clears the old selection and tracking number; Enter selects an exact match even when a partial match is listed first. If a reference checkpoint cannot be saved, explain the failure and keep the selected store and workbook for a retry. Do not start a count without its required checkpoint.
 
 - Legacy quantity imports use the stored value for ordinary decimal display formats, including grouped values displayed as 2,200.00. Dates, percentages, scaling formats, formulas, and fractional stored values still do not become counts. Messages distinguish the cell format, formula, cell type, and actual invalid quantity.
+
+- In flat ASN-less imports, a mapped barcode in an ordinary Excel Number display uses the exact stored identifier, not the displayed decimal places. Duplicate feedback locates both store/SKU cell pairs and the earlier row, without printing the values. A non-formula parse failure no longer suggests it could be a formula.
+
+- A flat reference with mapped order-number and grade columns uses the existing store → grade order → inspection flow. Store and SKU can repeat across orders, including orders of the same grade. The chosen order owns its quantities, barcode aliases and recovered state. Missing order/grade, inconsistent grades on an order, and a duplicate SKU within the same order are not inferred or merged. Column-only profiles may include the order header.

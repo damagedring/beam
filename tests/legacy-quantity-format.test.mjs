@@ -19,3 +19,14 @@ test('a formula, non-quantity format or cell type cannot impersonate a quantity'
  assert.equal(readCell(numeric('5',1),[],['General','000'],false),'005');
  assert.throws(()=>readCell(numeric('5',1),[],['General','0.00'],false),{legacyCellIssue:'number-format'});
 });
+
+test('ordinary Excel Number display does not alter a barcode or loosen other identifiers',()=>{
+ const formats=['General','0.00','#,##0.00','000000','0%','yyyy-mm-dd','000000.00'];
+ const barcode={numericBarcode:true};
+ for(const style of [1,2])assert.equal(readCell(numeric('1234567890123',style),[],formats,false,barcode),'1234567890123');
+ assert.equal(readCell(numeric('1234',3),[],formats,false,barcode),'001234');
+ for(const style of [4,5,6])assert.throws(()=>readCell(numeric('1234',style),[],formats,false,barcode),{legacyCellIssue:'number-format'});
+ assert.throws(()=>readCell(numeric('12.5',1),[],formats,false,barcode),/소수/);
+ assert.throws(()=>readCell(numeric('1234567890123456',1),[],formats,false,barcode),/15자리/);
+ assert.throws(()=>readCell(numeric('1234',1),[],formats,false),{legacyCellIssue:'number-format'});
+});

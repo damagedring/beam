@@ -288,6 +288,7 @@ test('manual mapping identifies duplicate store and SKU by row without exposing 
  await manual.locator('#physicalSetupApplyMapping').click();
  const status=page.locator('#physicalSetupStatus');
  await expect(status).toContainText('엑셀 3행: 앞선 행과 매장·SKU가 같아요');
+ await expect(status).toContainText('통합자료 시트의 A3 / B3 ↔ A2 / B2 (2행)');
  await expect(status).not.toContainText(/비공개 가상 매장|DUP-SECRET/);
  await expect(page.locator('#physicalStart')).toBeDisabled();
 });
@@ -438,4 +439,39 @@ test('one-off column profile transfers headings without records or changing eith
   await expect(other.locator('#physicalSetupPlanned')).toContainText('7 EA');
   expect(await other.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([key])=>/profile/i.test(key))))).toEqual(before);
  }finally{await recipient.close();}
+});
+
+test('flat manual order mapping isolates overlapping SKUs by order and restores the chosen order',async({beam:page})=>{
+ await page.setViewportSize({width:1024,height:600});
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('가상 작업자');
+ const file=workbook([{name:'가상 상세',header:['매장','SKU','수량 기록','오더 식별자','상품 상태','상품바코드'],
+  rows:[
+   ['한남','SHARED-SKU',2,'FLAT-01','A',1234567890123],
+   ['한남','SHARED-SKU',4,'FLAT-02','B',1234567890123],
+   ['한남','SHARED-SKU',7,'FLAT-03','B',1234567890123],
+   ['한남','OTHER-SKU',3,'FLAT-02','B',1234567890124],
+  ],numeric:new Set([2,5])}]);
+ await page.locator('#physicalSetupReference').setInputFiles({name:'flat-orders.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
+ const manual=page.locator('#physicalSetupManual');
+ await manual.locator(':scope > summary').click();
+ for(const [role,heading] of Object.entries({Seller:'매장',Sku:'SKU',Qty:'수량 기록',Order:'오더 식별자',Grade:'상품 상태',Barcode:'상품바코드'}))
+  await manual.locator('#physicalSetupMap'+role).selectOption(heading);
+ await manual.locator('#physicalSetupApplyMapping').click();
+ await expect(page.locator('#physicalSetupStatus')).toContainText('매장 1');
+ await finishMapping(page);
+ const store=page.locator('#physicalStore'),choice=page.locator('#physicalSetupOrder'),preview=page.locator('#physicalSetupPlanned');
+ await store.fill('한남');await store.press('Enter');
+ await expect(choice.locator('option')).toHaveText(['등급 오더 선택','A · FLAT-01','B · FLAT-02','B · FLAT-03']);
+ await expect(page.locator('#physicalStart')).toBeDisabled();
+ await choice.selectOption('FLAT-01');await expect(preview).toContainText('2 EA');
+ await choice.selectOption('FLAT-03');await expect(preview).toContainText('7 EA');await expect(preview).not.toContainText('OTHER-SKU');
+ await page.locator('#physicalStart').click();
+ await expect(page.locator('#physicalWaybillName')).toHaveText('B · FLAT-03');
+ await enterScan(page.locator('#physicalScan'),'1234567890123');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 7 EA');
+ await page.reload();await launch(page);
+ await page.locator('#physicalHistory summary').click();
+ await page.locator('#physicalSaved').getByRole('button',{name:/한남.*B.*FLAT-03/}).click();
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 7 EA');
 });

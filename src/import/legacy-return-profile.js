@@ -1,7 +1,7 @@
 import {MappingCore} from './mapping/profiles.js';
 
 const kind='beam-blind-return-columns';
-const required=['seller','sku','qty'], optional=['name','barcode','grade'], roles=[...required,...optional];
+const required=['seller','sku','qty'], optional=['name','barcode','grade','order'], roles=[...required,...optional];
 export const legacyReturnProfileMaxBytes=16*1024;
 
 function validateHeaders(v){

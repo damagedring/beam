@@ -15,13 +15,13 @@ export const legacyBuiltinNumberFormats = new Map([
 const cellProblem=(issue,message)=>Object.assign(Error(message),{legacyCellIssue:issue});
 // Presentation alone must not turn a stored integer into a fractional count.
 // Reject masks that change its meaning (dates, percent, currency or scaling).
-function plainQuantityFormat(format){
+function plainQuantityFormat(format,{singleIntegerDigit=false}={}){
   if(format==='General')return true;
   const positive=(format??'').split(';',1)[0].replace(/^\[(?:black|blue|cyan|green|magenta|red|white|yellow)\]/i,'')
     .replace(/[_*][() .-]/g,'').trim();
-  return /^(?:0+|#,##0)(?:\.[0#]+)?$/.test(positive);
+  return (singleIntegerDigit?/^(?:0|#,##0)(?:\.[0#]+)?$/:/^(?:0+|#,##0)(?:\.[0#]+)?$/).test(positive);
 }
-export function readCell(cell, strings, formats, isQty) {
+export function readCell(cell, strings, formats, isQty, { numericBarcode=false }={}) {
   if (!cell) return '';
   const {type,formula,s}=cell;
   if(formula)throw cellProblem('formula','Use a value, not a formula.');
@@ -32,7 +32,7 @@ export function readCell(cell, strings, formats, isQty) {
   if (!value.trim()) return '';
   const numeric=type===null || type==='n';
   const format=formats[Number(s||0)];
-  if(numeric && !(isQty?plainQuantityFormat(format):format==='General'||/^0+$/.test(format)))
+  if(numeric && !(isQty?plainQuantityFormat(format):format==='General'||/^0+$/.test(format)||numericBarcode&&plainQuantityFormat(format,{singleIntegerDigit:true})))
     throw cellProblem('number-format','Unsupported Excel display format.');
   return isQty ? quantityValue(value,numeric) : identifierValue(value,numeric,format);
 }

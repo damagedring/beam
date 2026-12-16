@@ -35,7 +35,7 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
  }
  const manual=$('physicalSetupManual'),headerOptions=$('physicalSetupHeaderOptions'),applyMapping=$('physicalSetupApplyMapping');
  const fields=$('physicalSetupManualFields'),mapStatus=$('physicalSetupMapStatus');
- const mappings=Object.fromEntries(['seller','sku','qty','name','barcode','grade'].map(key=>[key,$('physicalSetupMap'+key[0].toUpperCase()+key.slice(1))]));
+ const mappings=Object.fromEntries(['seller','sku','qty','name','barcode','grade','order'].map(key=>[key,$('physicalSetupMap'+key[0].toUpperCase()+key.slice(1))]));
  const profileFile=$('physicalSetupProfileFile'), profileExport=$('physicalSetupProfileExport');
  const profileStatus=$('physicalSetupProfileStatus'), profilePanel=$('physicalSetupProfile');
  let headerChoices=[],inspectedFile=null,mapGeneration=0,profileGeneration=0,exportedMapping=null;
@@ -177,19 +177,27 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
  }
  worker.oninput=()=>{++admission;changed();};
  file.onchange=()=>{resetMapping();return loadReference();};
- function rowIssue({issue,row,role}){
-  const labels={store:l('매장','Store'),sku:'SKU',qty:l('확인수량','Checked quantity'),barcode:l('바코드','Barcode'),name:l('제품명','Product name'),grade:l('엑셀 등급','Excel grade')};
+ function rowIssue({issue,row,role,sheet,cell,identityCells,prior}){
+  const labels={store:l('매장','Store'),sku:'SKU',qty:l('확인수량','Checked quantity'),barcode:l('바코드','Barcode'),name:l('제품명','Product name'),grade:l('엑셀 등급','Excel grade'),order:l('오더 번호','Order number')};
   const context=l('엑셀 '+row+'행: ','Excel row '+row+': ');
   if(issue==='earlier')return context+l('선택한 제목 위에도 매장·SKU·수량이 있어요. 실제 열 제목 행을 선택해 주세요.','There are store, SKU and quantity cells above the selected heading. Choose the actual header row.');
-  if(issue==='duplicate'&&role==='grade')return context+l('같은 매장·SKU의 등급이 비었거나 앞선 행과 같아요. 원본에서 등급을 확인해 주세요.','The grade is blank or repeats for this store and SKU. Check the source grades.');
-  if(issue==='duplicate')return context+l('앞선 행과 매장·SKU가 같아요. 중복인지 합산 대상인지 확인해 주세요.','This store and SKU repeat an earlier row. Check whether to remove the duplicate or combine the rows.');
-  if(issue==='missing')return context+l(labels[role]+' 값이 비어 있어요.',labels[role]+' is blank.');
+  const address=sheet&&cell?' ('+sheet+'!'+cell+')':'';
+  const pair=([store,sku]=[])=>[store,sku].filter(Boolean).join(' / ');
+  const comparison=sheet&&prior?l(' '+sheet+' 시트의 '+pair(identityCells)+' ↔ '+pair(prior.identityCells)+' ('+prior.n+'행).',' '+sheet+': '+pair(identityCells)+' ↔ '+pair(prior.identityCells)+' (row '+prior.n+').'):'';
+  if(issue==='order-grade')return context+l('오더 번호와 엑셀 등급 열을 둘 다 연결해 주세요.','Map both the order number and Excel grade columns.');
+  if(issue==='order-grade-mismatch')return context+l('같은 매장·오더 번호에 서로 다른 등급이 있어요.','This store and order number have conflicting grades.');
+  if(issue==='duplicate'&&role==='order')return context+l('같은 매장·오더에 동일한 SKU가 두 번 있어요.','The same SKU appears twice in this store and order.')+comparison;
+  if(issue==='duplicate'&&role==='grade')return context+l('같은 매장·SKU의 등급이 비었거나 앞선 행과 같아요. 원본에서 등급을 확인해 주세요.','The grade is blank or repeats for this store and SKU. Check the source grades.')+comparison;
+  if(issue==='duplicate')return context+l('앞선 행과 매장·SKU가 같아요. 빔이 읽은 열을 확인해 주세요.','This store and SKU repeat an earlier row. Check which columns Beam read.')+comparison;
+  if(issue==='missing')return context+l(labels[role]+' 값이 비어 있어요.',labels[role]+' is blank.')+address;
   if(issue==='merged')return context+l('병합된 확인수량 셀은 대조할 수 없어요.','Merged checked quantity cells cannot be compared.');
-  if(issue==='formula')return context+l(labels[role]+' 셀에 수식이 있어요. 값으로 바꿔 연결해 주세요.','The '+labels[role]+' cell contains a formula. Paste its value, then reconnect.');
-  if(role==='qty'&&issue==='number-format')return context+l('확인수량의 표시 형식을 읽을 수 없어요. 이 열이 수량 열인지 확인해 주세요.','The checked quantity uses an unsupported display format. Confirm that this is the quantity column.');
-  if(role==='qty'&&issue==='cell-type')return context+l('확인수량 셀을 숫자로 읽을 수 없어요. 날짜나 오류값이 들어 있는지 확인해 주세요.','The checked quantity cell is not a numeric value. Check for dates or cell errors.');
-  if(role==='qty')return context+l('확인수량 값 자체를 0 이상의 정수로 읽을 수 없어요.','The checked quantity value is not a non-negative whole number.');
-  return context+l(labels[role]+' 값을 읽을 수 없어요. 수식이 아닌 값인지 확인해 주세요.',labels[role]+' could not be read. Check that it is a value rather than a formula.');
+  if(issue==='formula')return context+l(labels[role]+' 셀에 수식이 있어요. 값으로 바꿔 연결해 주세요.','The '+labels[role]+' cell contains a formula. Paste its value, then reconnect.')+address;
+  if(role==='qty'&&issue==='number-format')return context+l('확인수량의 표시 형식을 읽을 수 없어요. 이 열이 수량 열인지 확인해 주세요.','The checked quantity uses an unsupported display format. Confirm that this is the quantity column.')+address;
+  if(role==='qty'&&issue==='cell-type')return context+l('확인수량 셀을 숫자로 읽을 수 없어요. 날짜나 오류값이 들어 있는지 확인해 주세요.','The checked quantity cell is not a numeric value. Check for dates or cell errors.')+address;
+  if(issue==='number-format')return context+l(labels[role]+'의 표시 형식을 읽을 수 없어요.',labels[role]+' uses an unsupported display format.')+address;
+  if(issue==='cell-type')return context+l(labels[role]+' 셀의 값 유형을 읽을 수 없어요.',labels[role]+' uses an unsupported cell type.')+address;
+  if(role==='qty')return context+l('확인수량 값 자체를 0 이상의 정수로 읽을 수 없어요.','The checked quantity value is not a non-negative whole number.')+address;
+  return context+l(labels[role]+' 값을 읽을 수 없어요. 연결한 열과 셀 값을 확인해 주세요.',labels[role]+' could not be read. Check the mapped column and the cell value.')+address;
  }
  async function loadReference(override,selection){
   const token=++version;++admission;
