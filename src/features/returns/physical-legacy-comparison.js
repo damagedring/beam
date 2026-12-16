@@ -1,3 +1,4 @@
+import {legacyReturnWorkbookRowLimit} from '../../domain/legacy-return-limits.js';
 // Historical reference is read-only. It is not a physical scan or a completion.
 export function compareLegacyChecks(reference, observations) {
   const expected = new Map();
@@ -29,7 +30,7 @@ export function compareLegacyChecks(reference, observations) {
 
 export function validLegacyReference(ref) {
   if(!ref || typeof ref.file!=='string'||!ref.file||ref.file.length>255||
-    !Array.isArray(ref.rows)||ref.rows.length<1||ref.rows.length>1000||
+    !Array.isArray(ref.rows)||ref.rows.length<1||ref.rows.length>legacyReturnWorkbookRowLimit||
     !ref.rows.some(r=>r?.checked!==null))return false;
   const safeOrderField=value=>typeof value==='string'&&value.length>0&&value.length<=120&&value.trim()===value&&
     value.isWellFormed()&&!/[\u0000-\u001f\u007f]/u.test(value);
