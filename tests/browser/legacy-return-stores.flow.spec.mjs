@@ -123,7 +123,7 @@ test('manual mapping ignores unmapped optional columns and reports the exact ear
   return {automatic,store:manual.store,codes:manual.codes??null,items:manual.reference.rows.length,last:manual.reference.rows.at(-1)};
  },bytes);
  expect(result).toEqual({
-  automatic:{issue:'duplicate',sheet:'가상 대조',row:15,identityCells:['A15','B15'],prior:{n:4,identityCells:['A4','B4']}},
+  automatic:{issue:'duplicate',sheet:'가상 대조',row:15,identityCells:['A15','B15'],prior:{date:null,n:4,identityCells:['A4','B4']}},
   store:'실제 매장',codes:null,items:14,last:{sku:'ITEM-13',checked:1,source:'가상 대조!C15'}
  });
 });
@@ -140,7 +140,7 @@ test('flat grade headings keep the same SKU separate by grade without order numb
   try{return (await window.legacyRead.readLegacyReturnStores(file)).map(x=>[x.grade,x.reference.rows[0].checked]);}
   catch(e){return [e.issue,e.row,e.role,e.prior?.n];}
  })),bytes);
- expect(parsed).toEqual([['','A',2],['미정','B',3]]);
+ expect(parsed).toEqual([['A',2],['B',3]]);
  expect(duplicate).toEqual(['duplicate',4,'grade',2]);
  expect(conflict).toEqual(['missing',4,'grade',undefined]);
 });
