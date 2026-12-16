@@ -87,7 +87,9 @@ test('two recorded FULL sixes and original comparison survive a replacement with
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
  await page.screenshot({path:info.outputPath('outbound-action-history-phone-dark.png'),animations:'disabled'});
  await page.keyboard.press('Escape');
- await page.locator('#beamHomeOutbound').click();
+ await page.locator('#beamCommandChoose').click();
+ await page.locator('[data-command-mode=outbound]').click();
+ await page.locator('#beamCommandBrowse').click();
  await chooseOutboundCarton(page,group,second);
  await expect(page.locator('#cartonCount')).toContainText('8 / 전체 예정 16 EA');
 });

@@ -6,7 +6,7 @@ import { chooseReferenceFile, expectImported, referenceSettings } from './refere
 const example = name => fileURLToPath(new URL('../../src/features/examples/' + name, import.meta.url));
 
 test('blind Returns loads reference data without leaving the count or clearing scans', async ({ beam: page }) => {
-  await page.getByRole('button', { name: /Returns/ }).press('Space');
+  await page.locator('#beamCommandBrowse').press('Space');
   const settings = await referenceSettings(page);
   await chooseReferenceFile(page, settings, example('cry-later-profile.json'));
   await page.getByRole('dialog', { name: '프로필 가져오기' }).getByRole('button', { name: '불러오기', exact: true }).click();

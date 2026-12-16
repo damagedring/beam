@@ -432,7 +432,7 @@ test('tied-time B2C receipts keep A-B-A versus A-A-B and original names without 
   }
   await expect(target).toHaveText('반송장번호 스캔');
   await page.reload();
-  await page.locator('#beamHomeReturns').click();
+  await page.locator('#beamCommandBrowse').click();
   await openIntake(page);
   const history=page.locator('#returnIntakeLog');
   await expect(history.locator('details')).toHaveCount(2);

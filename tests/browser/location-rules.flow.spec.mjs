@@ -13,7 +13,7 @@ const chooser=dialog=>dialog.getByRole('combobox',{name:'피킹에 사용할 위
 
 test('UX-36 Cry Later supplies unique location types; saving changes only profile preferences',async({beam:page},info)=>{
  await page.setViewportSize({width:390,height:844});
- await page.getByRole('button',{name:/Returns/}).click();
+ await page.locator('#beamCommandBrowse').click();
  const example=name=>fileURLToPath(new URL('../../src/features/examples/'+name,import.meta.url));
  let settings=await openReference(page);
  await chooseReference(page,settings,example('cry-later-profile.json'));

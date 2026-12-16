@@ -53,7 +53,7 @@ export function createNoticeStrips(doc,globalStrip) {
  }
  function show(text,{tone='info',scope='ui',key=null,origin=null,announce=false}={}){
   text=(text||'').replace(/\s+/gu,' ').trim();if(!text)return;
-  const dialog=origin?.closest('dialog')||(!origin?[...doc.querySelectorAll('dialog[open]')].at(-1):null);
+  const dialog=origin?.closest('dialog')||(!origin?[...doc.querySelectorAll('dialog[open]:not([data-home])')].at(-1):null);
   if(origin&&!visible(origin))return;
   const strip=target(dialog),s=playing(strip),next={text,tone,scope,key,origin,view:doc.body.dataset.beamView};
   if(s.active?.text===text&&s.active?.tone===tone)return;

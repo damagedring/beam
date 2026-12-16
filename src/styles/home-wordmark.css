@@ -1,20 +1,12 @@
-/* The home mark takes the work navigation button's place. */
 #beamHomeCommand{display:none}
 @media screen{
- html[data-theme] body[data-beam-view=home]>header #beamHomeCommand{
-  display:grid;place-items:center;min-inline-size:44px;min-block-size:44px;
-  padding:0;background:none;border:0;box-shadow:none;
+ html[data-theme] body #beamHomeTitle #beamHomeCommand {
+  display:grid;place-items:center;width:auto;height:auto;min-width:44px;min-height:44px;
+  padding:0;border:0;background:none!important;box-shadow:none!important;
+  backdrop-filter:none!important;color:inherit;
  }
- #beamHomeCommand:focus-visible svg{transform:scale(.83)}
-}
-@media screen{
+ #beamHomeCommand .beam-masthead-mark{display:block;width:clamp(34px,5vw,50px);height:auto;pointer-events:none;margin:0}
+ #beamHomeCommand::before,#beamHomeCommand::after{display:none}
+ #beamHomeCommand:focus-visible svg{transform:scale(.88)}
  body>#beamNoticeSlot{position:relative;z-index:21;min-inline-size:0}
- body[data-beam-view=home]>header .beam-masthead-mark{
-  display:block;flex:none;pointer-events:none;user-select:none;
-  inline-size:40px;block-size:auto;margin-inline:6px;color:var(--beam-type);
- }
- @media(max-width:720px){
-  body[data-beam-view=home]>header .beam-masthead-mark{inline-size:32px}
- }
- @media(forced-colors:active){body[data-beam-view=home]>header .beam-masthead-mark{color:CanvasText}}
 }

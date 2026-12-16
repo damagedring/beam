@@ -502,7 +502,7 @@ for (const [label, ownerId] of [['Shared Drive', undefined], ['personal shared f
       await connect(page);
       await expect(visibleProfile(page)).toHaveText('Blind test mapping');
       await page.locator('#dataClose').click();
-      const card = page.locator('#beamHomeReturns');
+      const card = page.locator('#beamCommandBrowse');
       await card.click();
       if (await page.locator('#beamHome').isVisible()) await card.press('Enter');
       await expect(page.locator('#physicalReturnsLaunch')).toBeVisible();

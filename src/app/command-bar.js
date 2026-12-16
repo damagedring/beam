@@ -1,16 +1,25 @@
 import {createOutboundReceipts} from '../features/cartons/outbound-receipts.js';
 import {commandReturnReel} from './command-return-reel.js';
+const modes=[
+ {kind:'inbound',word:'Inbound',ko:'입고'},
+ {kind:'outbound',word:'Outbound',ko:'출고'},
+ {kind:'inventory',word:'Inventory',ko:'재고관리'},
+ {kind:'returns',word:'Returns',ko:'반품'},
+];
 // The command bar sends identifiers to the existing workflows, never to product scan handlers.
-export function attachCommandBar({$,document,window,l,resolve,showHome,openWorkspace,openNewTask,canLeave,blocked,active,cartons,openCarton,paintReturns}){
+export function attachCommandBar({$,document,window,l,resolve,navigation,showHome,openSearch,openWorkspace,openNewTask,canLeave,blocked,active,cartons,openCarton,paintReturns}){
  const dialog=$('beamCommand'),form=$('beamCommandForm'),choose=$('beamCommandChoose');
  const input=$('beamCommandValue'),label=$('beamCommandLabel'),go=$('beamCommandGo');
  const selection=$('beamCommandSelection'),menu=$('beamCommandChoices'),feedback=$('beamCommandFeedback');
  const box=$('beamCommandBox'),boxField=$('beamCommandBoxField'),matches=$('beamCommandMatches');
  const viewport=window.visualViewport;
- const modes=[...$('beamHome').querySelectorAll('.beam-home-choices .beam-home-word')].map(node=>{
-  const kind=node.id.replace('beamHome','').toLowerCase();
-  return {kind,word:node.querySelector('[lang=en]').textContent,ko:node.querySelector('[lang=ko]').textContent};
- });
+ const homeAnchor=$('beamHomeLauncher'),dockAnchor=document.createComment('beam-command-dock');
+ dialog.before(dockAnchor);
+ $('beamHomeTitle').prepend($('beamHomeCommand'));
+ $('beamHomeCommand').removeAttribute('aria-haspopup');
+ const browse=$('beamCommandBrowse'),tools=$('beamCommandHomeTools'),filterToggle=$('beamCommandFilterToggle');
+ let homeFilters=false;
+ const inline=()=>dialog.hasAttribute('data-home');
  const returnsFilters=$('beamCommandReturnFilters'),clue=$('beamCommandClue'),received=$('beamCommandReceived');
  const cartonHost=$('beamCommandCartons');
  let selected=null,trigger=null,returnMode='b2b',epoch=0,leaving=false,cartonResults=false;
@@ -60,7 +69,11 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,openWorks
    else option.removeAttribute('aria-current');
   }
   const inventory=selected?.kind==='inventory';
-  returnsFilters.hidden=selected?.kind!=='returns';
+  const returns=selected?.kind==='returns';
+  tools.hidden=!inline()||!selected;
+  filterToggle.hidden=!returns;
+  filterToggle.setAttribute('aria-expanded',String(returns&&homeFilters));
+  returnsFilters.hidden=!returns||inline()&&!homeFilters;
   const prompt=selected?.kind==='outbound'?l('박스 라벨','Carton label'):inventory
    ?l('로케이션 / 라벨','Location / carton'):selected?.kind==='returns'
     ?returnMode==='b2c'?l('고객명 · 전화 · 송장 · 원주문','Name · phone · tracking · order'):l('매장명 · 원주문 · ASN','Store · original order · ASN'):l('스캔하거나 입력','Scan or type');
@@ -70,6 +83,7 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,openWorks
   box.placeholder=l('박스라벨 (선택)','Carton (optional)');
   boxField.hidden=!inventory||!inventoryLocation;box.disabled=boxField.hidden;
   input.disabled=!selected;go.disabled=!selected||!input.value.trim();
+
  }
  for(const item of modes){
   const button=document.createElement('button');button.type='button';button.dataset.commandMode=item.kind;
@@ -80,7 +94,7 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,openWorks
    button.append(note);
   }
   button.onclick=()=>{
-   epoch++;inventoryLocation='';selected=item;input.value='';box.value='';clue.value='';clearMatches();dropdown(false);announce('');update();input.focus({preventScroll:true});
+   epoch++;inventoryLocation='';homeFilters=false;selected=item;input.value='';box.value='';clue.value='';clearMatches();dropdown(false);announce('');update();input.focus({preventScroll:true});
   };
   menu.append(button);
  }
@@ -89,32 +103,59 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,openWorks
  workspace.append(...pair({word:'Workspace',ko:'작업폴더'}));
  workspace.onclick=()=>{
   if(!canLeave()){dropdown(false);announce(blocked());return;}
-  const source=scanOrigin()??trigger;
-  leaving=true;dialog.close();openWorkspace(source);
+  const source=inline()?choose:scanOrigin()??trigger;
+  leavePanel();openWorkspace(source);
  };
  menu.append(workspace);
- const create=$('beamCommandNewTask');
+ const create=$('beamCommandNewTask'),bar=form.querySelector('.beam-command-bar');
+ bar.after(create);
  create.onclick=()=>{
   if(!canLeave()){dropdown(false);announce(blocked());return;}
-  const source=scanOrigin()??trigger;
-  leaving=true;dialog.close();openNewTask(source);
+  const source=inline()?create:scanOrigin()??trigger;
+  leavePanel();openNewTask(source);
  };
 
  const home=document.createElement('button');home.type='button';home.id='beamCommandHome';
  home.dataset.ko='홈으로';home.dataset.en='Go to Home';home.textContent=l(home.dataset.ko,home.dataset.en);
- home.onclick=()=>{if(!canLeave()){dropdown(false);announce(blocked());return;}dialog.close();showHome();};
+ home.onclick=()=>{if(!canLeave()){dropdown(false);announce(blocked());return;}leavePanel();showHome();};
+ filterToggle.onclick=()=>{homeFilters=!homeFilters;update();};
+ browse.onclick=()=>{if(selected&&canLeave()){const kind=selected.kind;leavePanel();openSearch(kind);}};
+ function leavePanel(){
+  leaving=true;
+  if(inline()){epoch++;dropdown(false);clearMatches();announce('');}
+  else dialog.close();
+ }
+ function placeHome(isHome){
+  if(isHome===inline()&&(!isHome||dialog.open))return;
+  if(dialog.open)dialog.close();
+  epoch++;leaving=false;trigger=null;inventoryLocation='';homeFilters=false;
+  if(isHome){
+   dialog.dataset.home='';delete dialog.dataset.dock;dialog.setAttribute('role','region');
+   homeAnchor.append(dialog);bar.append(create);
+   selected=modes.find(item=>item.kind==='returns');
+   const context=active(null);
+   returnMode=context.returnMode;received.checked=context.includeReceived;channels();
+   input.value='';box.value='';clue.value='';clearMatches();dropdown(false);announce('');update();
+   dialog.show();
+  }else{
+   delete dialog.dataset.home;dialog.removeAttribute('role');dockAnchor.after(dialog);bar.after(create);
+  }
+ }
+ navigation.watchView(view=>placeHome(view==='home'));
  menu.append(home);
  function scanOrigin(){
   return trigger?.closest('[data-launch-dock]')?.querySelector('input:not(:disabled)');
  }
  function fit(){
-  if(!dialog.open||!viewport||Math.abs(viewport.scale-1)>.02)return;
+  if(inline()||!dialog.open||!viewport||Math.abs(viewport.scale-1)>.02)return;
   dialog.style.setProperty('--command-height',viewport.height+'px');
   dialog.style.setProperty('--command-top',viewport.offsetTop+'px');
  }
  for(const type of ['resize','scroll'])viewport?.addEventListener(type,fit);
  function open(event){
-  if(dialog.open||document.querySelector('dialog:modal'))return;
+  if(document.querySelector('dialog:modal'))return;
+  if(inline()){choose.focus({preventScroll:true});return;}
+  if(dialog.open)return;
   epoch++;leaving=false;inventoryLocation='';trigger=event.currentTarget;
   const dock=trigger.closest('[data-launch-dock]'),context=active(dock);
   const mark=dock&&trigger.querySelector('svg').getBoundingClientRect();
@@ -147,7 +188,16 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,openWorks
    (scanOrigin()??trigger).focus({preventScroll:true});
   }
  });
- dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
+ dialog.addEventListener('click',e=>{if(e.target===dialog&&!inline())dialog.close();});
+ document.addEventListener('pointerdown',e=>{
+  if(inline()&&!menu.hidden&&!dialog.contains(e.target))dropdown(false);
+ });
+ form.addEventListener('keydown',e=>{
+  if(inline()&&e.key==='Escape'){
+   if(!menu.hidden){e.preventDefault();dropdown(false);choose.focus({preventScroll:true});}
+   else if((cartonResults&&picker.back())||reel.back())e.preventDefault();
+  }
+ });
  dialog.addEventListener('cancel',e=>{
   if(!menu.hidden){e.preventDefault();dropdown(false);choose.focus({preventScroll:true});}
   else if((cartonResults&&picker.back())||reel.back())e.preventDefault();
@@ -155,7 +205,7 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,openWorks
  form.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&(e.repeat||e.isComposing||e.keyCode===229)){e.preventDefault();return;}
   if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
-  const buttons=[...menu.querySelectorAll('button:not(:disabled)')],at=buttons.indexOf(e.target);
+  const buttons=[...menu.querySelectorAll('button:not(:disabled)')].filter(button=>!inline()||button!==home),at=buttons.indexOf(e.target);
   if(at<0&&e.target!==choose)return;
   e.preventDefault();dropdown(true);
   buttons[(at<0?e.key==='ArrowDown'?0:buttons.length-1:(at+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length)].focus();
@@ -164,7 +214,7 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,openWorks
  box.addEventListener('input',()=>{epoch++;clearMatches();announce('');});
  function openResult(result){
   // Close synchronously so the destination may focus its own scanner.
-  const source=trigger;leaving=true;dialog.close();
+  const source=inline()?input:trigger;leavePanel();
   void Promise.resolve().then(result.open).then(opened=>{
    if(opened!==false||dialog.open||!source?.getClientRects().length)return;
    source.focus({preventScroll:true});

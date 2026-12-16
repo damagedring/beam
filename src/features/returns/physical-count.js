@@ -1,6 +1,7 @@
 import {compareLegacyChecks} from './physical-legacy-comparison.js';
 import {bindPhysicalStoreProducts} from './physical-store-product.js';
 import {bindPhysicalStoreGate} from './physical-store-gate.js';
+import {bindPhysicalStoreLayout} from './physical-store-layout.js';
 import {bindPhysicalFinishGrade,physicalPlannedTotal} from './physical-finish-grade.js';
 import {bindPhysicalLegacyReference} from './physical-legacy-view.js';
 import { bindInspectionShareMenu } from '../../components/inspection-console/share-menu.js';
@@ -69,6 +70,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if(reset){selectedStore='';storeField.value='';renderStores();}
     render();
   }});
+  const storeLayout=bindPhysicalStoreLayout({$,window,l,focus,refresh:render,repaintStores:renderStores});
   const gradePicker=bindPhysicalFinishGrade({$,l,node,getProfile:getPhysicalGrades,active:()=>active,openDialog:openUtilityDialog,
     onApply:(record,grade)=>void run(async()=>{
       if(active!==record||!active.events.some(e=>!e.grade)||!getPhysicalGrades().some(g=>g.code===grade.code&&g.condition===grade.condition))return;
@@ -346,12 +348,12 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     share.closeWhenStale();
     const needWorker=storeGate.needsWorker();
     const waybillStep = !active && !!selectedStore && !needWorker;
-    $('physicalStoreGate').hidden = !!active || waybillStep&&!storeGate.isNew() || needWorker;
+    $('physicalStoreGate').hidden = !!active || needWorker;
     $('physicalWaybillGate').hidden = !waybillStep;
-    $('physicalSelectedStore').textContent = selectedStore;
     storeGate.render(selectedStore);
     $('physicalHistory').hidden = !waybillStep && !storeGate.isNew();
     $('physicalExport').hidden = !waybillStep || storeGate.isNew();
+    if(!active)storeLayout.render({isField:storeGate.isNew(),hasSelection:waybillStep,needWorker,hasReference:storeGate.hasReference(),store:selectedStore});
     if (waybillStep) renderExport();
     else if(!storeGate.isNew()) $('physicalHistory').open = false;
     const statusArea = $(active ? 'physicalDockStatus' : 'physicalGateStatus');
@@ -513,7 +515,9 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   function renderStores() {
     const query = storeField.value.trim(), list = $('physicalStoreOptions');
     const choices = storeGate.hasReference()?storeGate.select(query):suggestedPhysicalStores(knownStores,query);
-    storeButtons = choices.map(name => {
+    const settled=!!selectedStore&&query===selectedStore;
+    const visibleChoices=storeLayout.windowStores(settled?[]:choices,query);
+    storeButtons = visibleChoices.map(name => {
       const button = node('button',name); button.type = 'button';
       if(storeGate.isNew()){
         button.setAttribute('aria-pressed',String(name===selectedStore));
@@ -522,7 +526,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       button.onclick = () => selectStore(name);
       return button;
     });
-    if (!storeGate.hasReference() && query && !choices.some(name => name.localeCompare(query,'ko',{ sensitivity:'base' }) === 0)) {
+    if (!settled && !storeGate.hasReference() && query && !choices.some(name => name.localeCompare(query,'ko',{ sensitivity:'base' }) === 0)) {
       const add = node('button',l('이 매장명 사용: ', 'Use this store: ')+query);
       add.type = 'button'; add.onclick = () => selectStore(query); storeButtons.push(add);
     }
@@ -539,7 +543,11 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     }).catch(()=>{});
   }
   function editStoreQuery(){
-    if(storeGate.isNew()&&selectedStore&&storeField.value!==selectedStore){selectedStore='';render();}
+    if(selectedStore&&storeField.value.trim()!==selectedStore){
+      selectedStore='';notice('');waybill.value='';
+      if(storeGate.isNew()){$('physicalOptionalWaybill').checked=false;$('physicalOptionalWaybill').onchange();}
+      render();
+    }
     updateStoreOptions();
   }
   storeField.oninput = () => { if (!composingStore) editStoreQuery(); };
@@ -559,14 +567,12 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if (composingStore) return;
     const query = storeField.value.trim(), choices = storeGate.hasReference()?storeGate.select(query):suggestedPhysicalStores(knownStores,query);
     if (!query) return;
-    if (!choices.length){if(!storeGate.hasReference())selectStore(query);}
-    else if (choices.length === 1 || choices[0].localeCompare(query,'ko',{ sensitivity:'base' }) === 0) selectStore(choices[0]);
-    else focus(storeButtons[0]);
-  };
-  $('physicalChangeStore').onclick = () => {
-    selectedStore = '';storeField.value = '';notice('');
-    if(storeGate.isNew()){$('physicalOptionalWaybill').checked=false;$('physicalOptionalWaybill').onchange();}
-    renderStores();render();focus(storeField);
+    if(!choices.length){if(!storeGate.hasReference())selectStore(query);return;}
+    const exact=choices.filter(name=>name===query);
+    const equivalent=exact.length?exact:choices.filter(name=>name.localeCompare(query,'ko',{sensitivity:'base'})===0);
+    if(equivalent.length===1)selectStore(equivalent[0]);
+    else if(choices.length===1)selectStore(choices[0]);
+    else if(storeButtons.length)focus(storeButtons[0]);
   };
   function next(message, keepStore = true) {
     active = null; historical=false;resumeCorrection=false; waybill.value = ''; input.value = ''; selectedGrade = ''; editGrade(false);
@@ -578,7 +584,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if(completion.open)completion.close();
     const workspace=currentScope();
     if(keep&&workspace!==scope){keep=false;folder=null;}
-    ++openGeneration;filedFolder=null;targetFolder=folder;storeGate.enable(newFlow,{keep,folder});
+    ++openGeneration;filedFolder=null;targetFolder=folder;storeGate.enable(newFlow,{keep,folder});storeLayout.reset(newFlow);
     if(newFlow&&navigation.isPhysical()&&navigation.show('search')===false)return;
     scope = workspace; records = createPhysicalCountStore(scope); finishedStore = ''; exportCheck++;
     const raw = $('beamQuery').value;
@@ -615,13 +621,19 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   $('physicalWaybillForm').onsubmit = e => {
     e.preventDefault();
     const manual = waybill.value.trim(), fieldInspection=storeGate.isNew(), store = selectedStore;
+    if(composingStore||!store||storeField.value.trim()!==store){
+      notice(l('검색 결과에서 검수할 매장을 선택해 주세요.','Choose the store from the search results.'));focus(storeField);return;
+    }
     const untracked=fieldInspection&&!manual, currentInput=fieldInspection?storeGate.admit(store):{};
     const generation=storeGate.generation(), validAdmission=()=>!fieldInspection||
-      generation===storeGate.generation()&&scope===currentScope()&&dialog.open&&selectedStore===store&&waybill.value.trim()===manual;
+      generation===storeGate.generation()&&scope===currentScope()&&dialog.open&&selectedStore===store&&
+      storeField.value.trim()===store&&waybill.value.trim()===manual;
     if(currentInput===null)return;
     const number = untracked?physicalWaybill('LOCAL '+window.crypto.randomUUID()):physicalWaybill(manual);
     if (!number) { notice(l('반송장번호를 확인해 주세요.', 'Check the return waybill.')); focus(waybill); return; }
     const publication = capturePublication?.();
+    if(busy)return;
+    storeField.disabled=true;
     void run(async () => {
       if (scope !== currentScope(publication)) {
         notice(l('연결이 바뀌었어요. 반품 검색에서 검수를 다시 열어 주세요.', 'The connection changed. Reopen inspection from Returns search.'));
@@ -652,16 +664,24 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
         active=next;
       }
       else {
-        const referenceKey=fieldInspection&&currentInput.legacyReference?await storeGate.retain(scope):null;
-        if(!validAdmission()||!dialog.open||scope!==currentScope()||selectedStore!==store||
-          (fieldInspection&&currentInput.legacyReference&&!referenceKey))return;
+        let referenceKey=null;
+        if(fieldInspection&&currentInput.legacyReference){
+          try{referenceKey=await storeGate.retain(scope);}catch{/* Report failure only if this is still the requested store. */}
+          if(!validAdmission())return;
+          if(!referenceKey){
+            notice(l('기준 엑셀을 이 브라우저에 저장하지 못했어요. 잠시 뒤 검수 시작을 다시 눌러 주세요.',
+              'Could not save the reference workbook in this browser. Wait a moment, then try Start inspection again.'));
+            focus($('physicalStart'));return;
+          }
+        }
+        if(!validAdmission()||!dialog.open||scope!==currentScope()||selectedStore!==store)return;
         const record={...newPhysicalCount(number,store),key,workspaceId:scope,...currentInput,
           ...(referenceKey?{referenceKey}:{}),...(fieldInspection?{fieldInspection:true,...(untracked?{untracked:true}:{})}:{})};
         if(!await save(physicalAdmission(record,publication?.routes??[],publication?.reference),null))return;
       }
       selectedStore = active.store;
       selectedGrade = ''; editGrade(false); notice(catalog?'':referenceRecoveryNote()); openInspection();
-    });
+    }).finally(()=>{storeField.disabled=false;});
   };
   async function drain() {
     if (draining || busy || !queue.length) return;
@@ -830,7 +850,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     catch{if(current())storeGate.enable(true);return false;}
   }
   async function openFiled(saved){
-    if(!mayLeave()||!saved?.recordKey)return false;
+    if(!mayLeave()||!saved?.recordKey||saved.workspace&&saved.workspace!==currentScope())return false;
     const token=++openGeneration,workspace=currentScope(),source=createPhysicalCountStore(workspace);
     const prior=active;
     const current=()=>token===openGeneration&&active===prior&&workspace===currentScope()&&
@@ -926,5 +946,11 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   function currentScope(publication = capturePublication?.()) {
     return physicalWorkspaceFor(publication?.routes?.find(route=>route.provider==='organization-drive'),workspaceId);
   }
-  return { open, openFiled, exportFiled, update, readiness, currentScope, refreshReference:()=>{if(navigation.isPhysical()&&active)render();} };
+  async function recentCompleted(){
+    const workspace=currentScope(),source=createPhysicalCountStore(workspace);
+    const {rows}=await source.page({limit:5,matches:entry=>!!entry.finishedAt&&!!entry.store});
+    if(currentScope()!==workspace)return [];
+    return rows.map(row=>({...row,recordKey:row.id,workspace}));
+  }
+  return { open, openFiled, recentCompleted, exportFiled, update, readiness, currentScope, refreshReference:()=>{if(navigation.isPhysical()&&active)render();} };
 }

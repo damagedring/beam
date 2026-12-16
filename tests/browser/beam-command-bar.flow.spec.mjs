@@ -41,16 +41,18 @@ for(const [width,theme,on,off] of [[1440,'light','rgb(255, 255, 255)','rgb(21, 2
   await expect(dialog.locator('#beamCommandGo')).toHaveCSS('background-color',on);
   await expect(dialog.locator('#beamCommandValue')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await expect(dialog).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  await expect(bar.locator('.beam-command-mark')).toBeVisible();
+  await expect(page.locator('#beamHomeTitle .beam-masthead-mark')).toBeVisible();
   await expect(bar).not.toContainText(/\bBEAM\b/);
   const bounds=await bar.boundingBox();expect(Math.abs(bounds.x+bounds.width/2-width/2)).toBeLessThan(2);
-  expect(Math.abs(bounds.y+bounds.height/2-395)).toBeLessThan(4);
+  const recent=await page.locator('#beamHomeRecent').boundingBox();
+  expect(recent.y).toBeGreaterThan(bounds.y+bounds.height);
+  await expect(page.locator('#beamHomeRecentEmpty')).toBeVisible();
   await choose.press('ArrowDown');
   await expect(bar).toHaveCSS('border-top-left-radius','28px');
   await expect(bar).toHaveCSS('border-bottom-left-radius','0px');
   const options=dialog.locator('[data-command-mode]');
   expect(await options.evaluateAll(nodes=>nodes.map(node=>[node.querySelector('strong').textContent,node.querySelector('small').textContent]))).toEqual(
-   await page.locator('.beam-home-choices .beam-home-word').evaluateAll(nodes=>nodes.map(node=>[...node.querySelectorAll('[lang]')].map(part=>part.textContent)))
+   [['Inbound','입고'],['Outbound','출고'],['Inventory','재고관리'],['Returns','반품']]
   );
   await expect(options.first()).toBeDisabled();
   await expect(options.nth(1)).toBeFocused();
@@ -61,7 +63,7 @@ for(const [width,theme,on,off] of [[1440,'light','rgb(255, 255, 255)','rgb(21, 2
   await page.screenshot({path:info.outputPath('command-menu.png')});
   await page.keyboard.press('Escape');await expect(choose).toBeFocused();
   await expect(dialog).toBeVisible();await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();await expect(page.locator('#beamHomeCommand')).toBeFocused();
+  await expect(dialog).toBeVisible();await expect(choose).toBeFocused();
  });
 }
 
@@ -405,16 +407,16 @@ for(const width of [390,1440])test('UX-07a Workspace opens the existing director
  await choose.press('ArrowUp');
  const workspace=launcher.getByRole('button',{name:/Workspace/});
  await expect(workspace).toBeVisible();
- await page.locator('#beamCommandHome').press('ArrowUp');
+ if(width===390)await page.locator('#beamCommandHome').press('ArrowUp');
  await expect(workspace).toBeFocused();
  await launcher.locator("#beamCommandChoices").screenshot({path:info.outputPath("workspace-menu.png")});
  await page.keyboard.press('Enter');
- await expect(launcher).toBeHidden();
+ if(width===390)await expect(launcher).toBeHidden();
  const folders=page.locator('#workFolderDialog');
  await expect(folders).toBeVisible();
  await expect(folders.getByRole('button',{name:'＋ 새 작업폴더'})).toBeVisible();
  await folders.locator('#workFolderClose').click();
  await expect(folders).toBeHidden();
- await expect(width===390?scan:origin).toBeFocused();
+ await expect(width===390?scan:choose).toBeFocused();
  if(width===390)await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
 });

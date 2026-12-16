@@ -18,8 +18,9 @@ const backup={
 test('mobile work folders import without replacing live work and persist distinct same-SKU scans',async({beam:page})=>{
   const dlg=page.locator('#workFolderDialog');
   const folder=page.getByRole('button',{name:'작업폴더'});
-  await expect(folder.locator('img')).toBeVisible();
-  expect(await folder.locator('img').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+  await expect(folder.locator('svg[aria-hidden=true]')).toBeVisible();
+  await expect(folder.locator('svg use')).toHaveAttribute('href','#beam-glyph-folder');
+  await expect(folder).toHaveText('Workspace');
   await openWorkFolderManager(page);
   await dlg.getByRole('button',{name:'＋ 새 작업폴더'}).click();
   await dlg.getByRole('textbox',{name:'폴더 이름',exact:true}).fill('성수점 반품');
@@ -76,7 +77,7 @@ test('mobile work folders import without replacing live work and persist distinc
   await dlg.getByRole('button',{name:/성수점 반품/}).click();
   await dlg.screenshot({path:test.info().outputPath('folder-detail.png')});
   await dlg.getByRole('button',{name:'홈으로 돌아가기',exact:true}).click();
-  await page.locator('#beamHomeReturns').click();
+  await page.locator('#beamCommandBrowse').click();
   await expect(page.locator('#beamQuery')).toBeVisible();
   await expect(page.locator('#beamQuery')).toHaveValue('');
   await page.getByRole('button',{name:'Settings'}).click();
@@ -204,7 +205,7 @@ test('home folders file the work list without replacing live batches or losing t
 
 test('a linked folder exports new same-SKU scans and removes undone scans from XLSX',async({beam:page},info)=>{
   const dlg=page.locator('#workFolderDialog');
-  await page.locator('#beamHomeReturns').click();
+  await page.locator('#beamCommandBrowse').click();
   await page.getByRole('button',{name:'Settings'}).click();
   await page.locator('#helpLauncher').click();
   const help=page.getByRole('dialog',{name:'도움말 · 예제'});
@@ -422,7 +423,7 @@ test('scan totals saves hundreds of unreviewed SKU rows without entries or losin
 
 test('draft totals use the connected master and retain the operator-mapped Return Orders headers',async({beam:page})=>{
   const rawCode='0001234567890', masterSku='CATALOG-SKU';
-  await page.locator('#beamHomeReturns').click();
+  await page.locator('#beamCommandBrowse').click();
   await chooseReferenceFile(page,await referenceSettings(page),combinedWorkbook({
     catalog:[
       ['Product Barcode','SKU','Product Name'],

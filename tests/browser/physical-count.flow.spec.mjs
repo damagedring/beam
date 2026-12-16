@@ -160,7 +160,7 @@ test('imports only a deliberately chosen matching inspection, dedupes retries an
   for (let n=0;n<2;n++) await enterScan(page.locator('#barcode'),'ITEM-1');
   await expect(page.locator('#scanActivity')).toContainText(sku);
   await goBeamHome(page, 'keyboard');
-  await page.getByRole('button',{name:/Returns/}).press('Space');
+  await page.locator('#beamCommandBrowse').press('Space');
   const query = page.locator('#beamQuery');
   await expect(query).toBeVisible();
   await query.fill('1111-2222-3333');
@@ -204,7 +204,7 @@ test('imports only a deliberately chosen matching inspection, dedupes retries an
 
 test('the shared return add entry stays at bottom right and returns focus after closing', async ({ beam: page }) => {
   await page.setViewportSize({width:390,height:844});
-  await page.getByRole('button',{name:/Returns/}).click();
+  await page.locator('#beamCommandBrowse').click();
   const fab = page.getByRole('button',{name:'반품 작업 추가'});
   await expect(fab).toBeVisible();
   await expect(fab).toHaveText('');
@@ -300,7 +300,7 @@ test.describe('touch viewport',()=>{
     await resize({offsetLeft:7,offsetTop:75,width:370,height:280,scale:1});
     await assertVisibleBounds(7,75,370,280);
     await page.screenshot({path:testInfo.outputPath('visible-viewport-setup.png')});
-    await page.locator('#physicalChangeStore').click();
+    await page.locator('#physicalStore').fill('');
     await expect(page.locator('#physicalStore')).toBeVisible();
     for(const id of ['physicalWaybillGate','physicalHistory','physicalExport'])await expect(page.locator('#'+id)).toBeHidden();
     await page.screenshot({path:testInfo.outputPath('store-only-setup.png')});

@@ -13,12 +13,20 @@ async function checkLayout(page, info, name) {
     expect(box.x + box.width).toBeLessThanOrEqual(size.viewport);
   }
   if (name.startsWith('home')) {
-    const mark = await page.locator('header .beam-masthead-mark').boundingBox();
-    const toolbar = await page.locator('header>.toolbar').boundingBox();
-    expect(mark.width).toBe(32);
-    expect(mark.x).toBeLessThan(30);
-    expect(mark.x + mark.width).toBeLessThanOrEqual(toolbar.x);
-    expect(Math.abs(mark.y + mark.height / 2 - toolbar.y - toolbar.height / 2)).toBeLessThan(1);
+    const title=await page.locator('#beamHomeTitle').boundingBox();
+    const mark=await page.locator('#beamHomeTitle .beam-masthead-mark').boundingBox();
+    const markButton=await page.locator('#beamHomeCommand').boundingBox();
+    const label=await page.locator('#beamHomeTitle > span').boundingBox();
+    const toolbar=await page.locator('header>.toolbar').boundingBox();
+    const command=await page.locator('#beamCommandValue').boundingBox();
+    expect(mark.width).toBeGreaterThanOrEqual(32);
+    expect(markButton.width).toBeGreaterThanOrEqual(44);
+    expect(markButton.height).toBeGreaterThanOrEqual(44);
+    expect(mark.x + mark.width).toBeLessThanOrEqual(label.x);
+    expect(title.y).toBeGreaterThan(toolbar.y + toolbar.height);
+    expect(command.y).toBeGreaterThan(title.y + title.height);
+    expect(Math.abs((mark.x + label.x + label.width) / 2 - size.viewport / 2)).toBeLessThan(8);
+    await expect(page.locator('header .beam-masthead-mark')).toHaveCount(0);
     await expect(page.locator('#workSidebarToggle')).toBeHidden();
     await expect(page.locator('#workFolderDialog')).toBeHidden();
   }

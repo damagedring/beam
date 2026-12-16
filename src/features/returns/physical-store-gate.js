@@ -264,9 +264,19 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
   },
   admit(store){
    const name=worker.value.trim();
-   if(pending||failure||!store||stores.length&&!record(store))return null;
+   if(pending){notices(l('기준 엑셀을 읽고 있어요. 잠시 기다려 주세요.','Reading the workbook. Wait a moment.'));return null;}
+   if(failure){notices(l('기준 엑셀 연결을 먼저 확인해 주세요.','Check the reference workbook first.'));return null;}
+   if(!store||stores.length&&!record(store)){
+    notices(!orderLabel.hidden?l('검수할 등급 오더를 선택해 주세요.','Choose the grade order to inspect.'):
+      l('기준이 연결된 매장을 선택해 주세요.','Choose a store with reference data.'));
+    if(!orderLabel.hidden)orderSelect.focus();
+    return null;
+   }
    if(!allowAnonymous()&&!name){notices(l('작업자 이름을 입력해 주세요.','Enter your name.'));worker.focus();return null;}
-   if(name&&!name.isWellFormed()||/[\u0000-\u001f\u007f]/u.test(name))return null;
+   if((name&&!name.isWellFormed())||/[\u0000-\u001f\u007f]/u.test(name)){
+    notices(l('작업자 이름에 읽을 수 없는 문자가 있어요. 이름을 다시 입력해 주세요.','Re-enter the operator name without unsupported control characters.'));
+    worker.focus();return null;
+   }
    const selected=record(store);
    return {...(name?{operatorName:name}:{}),...(selected?{legacyReference:selectedReference(selected),...(selected.codes?.length?{legacyCodes:selected.codes}:{})}:{})};
   }

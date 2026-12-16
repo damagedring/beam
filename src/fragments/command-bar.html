@@ -23,9 +23,13 @@
    <button type="button" id="beamCommandClose" aria-label="닫기" data-ko-label="닫기" data-en-label="Close">
     <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg>
    </button>
+   <button id="beamCommandNewTask" type="button" aria-haspopup="dialog" aria-controls="returnAddDialog" data-ko-label="새 작업" data-en-label="New work" aria-label="새 작업" data-ko="＋ 새 작업" data-en="＋ New work">＋ 새 작업</button>
    </div>
-   <button id="beamCommandNewTask" type="button" aria-haspopup="dialog" aria-controls="returnAddDialog" data-ko="＋ 새 작업" data-en="＋ New work">＋ 새 작업</button>
    <div id="beamCommandChoices" class="beam-command-choices" role="group" aria-labelledby="beamCommandTitle" hidden></div>
+   <div id="beamCommandHomeTools" hidden>
+    <button type="button" id="beamCommandFilterToggle" aria-controls="beamCommandReturnFilters" aria-expanded="false" data-ko="검색 옵션" data-en="Search options">검색 옵션</button>
+    <button id="beamCommandBrowse" type="button" data-ko="검색 화면 열기" data-en="Open search screen">검색 화면 열기</button>
+   </div>
    <div id="beamCommandReturnFilters" hidden>
     <button type="button" data-launch-channel="b2b" aria-pressed="true">B2B</button>
     <button type="button" data-launch-channel="b2c" aria-pressed="false">B2C</button>
