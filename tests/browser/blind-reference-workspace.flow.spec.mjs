@@ -246,6 +246,45 @@ test('manual column mapping attaches unfamiliar headings without changing the ac
  expect(after).toEqual(before);
 });
 
+test('manual mapping uses the selected exact heading and ignores rows containing only unrelated notes',async({beam:page})=>{
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('데모 작업자');
+ const file=workbook([{name:'통합자료',header:['표지','참고용','','목적지'],
+  rows:[['목적지','코드값','대조수량','메모'],['동쪽점→2층','SKU-223→B',2,'창고 → 매장'],
+   ['','','','자료 검토 담당 메모'],...Array.from({length:3100},()=>['','','',''])],numeric:new Set()}]);
+ await page.locator('#physicalSetupReference').setInputFiles({name:'selected-header.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
+ const manual=page.locator('#physicalSetupManual');
+ await manual.locator(':scope > summary').click();
+ await manual.locator('#physicalSetupHeaderOptions').selectOption({label:'2행 · 목적지 / 코드값 / 대조수량 / 메모'});
+ await manual.locator('#physicalSetupMapSeller').selectOption('목적지');
+ await manual.locator('#physicalSetupMapSku').selectOption('코드값');
+ await manual.locator('#physicalSetupMapQty').selectOption('대조수량');
+ await manual.locator('#physicalSetupApplyMapping').click();
+ await expect(page.locator('#physicalSetupStatus')).toContainText('매장 1');
+ const store=page.locator('#physicalStore');
+ await store.fill('동쪽점→2층');await store.press('Enter');
+ await expect(page.locator('#physicalSetupPlanned')).toContainText('SKU-223→B');
+ await expect(page.locator('#physicalSetupPlanned')).toContainText('2 EA');
+});
+
+test('manual mapping identifies duplicate store and SKU by row without exposing raw values',async({beam:page})=>{
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('데모 작업자');
+ const file=workbook([{name:'통합자료',header:['목적지','코드값','대조수량','메모'],
+  rows:[['비공개 가상 매장','DUP-SECRET',2,''],['비공개 가상 매장','DUP-SECRET',3,'']],numeric:new Set([2])}]);
+ await page.locator('#physicalSetupReference').setInputFiles({name:'duplicate.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
+ const manual=page.locator('#physicalSetupManual');
+ await manual.locator(':scope > summary').click();
+ await manual.locator('#physicalSetupMapSeller').selectOption('목적지');
+ await manual.locator('#physicalSetupMapSku').selectOption('코드값');
+ await manual.locator('#physicalSetupMapQty').selectOption('대조수량');
+ await manual.locator('#physicalSetupApplyMapping').click();
+ const status=page.locator('#physicalSetupStatus');
+ await expect(status).toContainText('엑셀 3행: 앞선 행과 매장·SKU가 같아요');
+ await expect(status).not.toContainText(/비공개 가상 매장|DUP-SECRET/);
+ await expect(page.locator('#physicalStart')).toBeDisabled();
+});
+
 test('a single 2,200-row flat store workbook maps and restores the complete reference',async({beam:page})=>{
  await profile(page);
  await launch(page);

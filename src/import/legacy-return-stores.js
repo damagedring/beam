@@ -12,6 +12,12 @@ const names=[
  new Set(['상품명','제품명','품목명','productname','itemname']),
 ];
 const workbookLimitError=()=>Object.assign(Error('Too many legacy return rows.'),{name:'LegacyReturnWorkbookRowLimit'});
+const rowProblem=(issue,row,role)=>Object.assign(Error('The comparison rows could not be verified.'),{name:'LegacyReturnRow',issue,row,role});
+const hasValue=cell=>!!(cell&&(cell.formula||cell.v?.value?.trim()||cell.ts?.some(t=>t.value.trim())));
+function rowCell(cell,strings,formats,isQty,row,role){
+ try{return readCell(cell,strings,formats,isQty);}
+ catch{throw rowProblem('invalid',row,role);}
+}
 const normalize=v=>v.normalize('NFKC').toLowerCase().replace(/[\s_-]/g,'');
 const profileKeys=['seller','sku','qty','barcode','name'];
 const headerText=(cell,strings,formats)=>cell&&!cell.formula&&['s','inlineStr','str'].includes(cell.type)
@@ -52,8 +58,8 @@ function styleFormats(doc){
  const xf=nodes(nodes(doc,'cellXfs')[0],'xf').map(f=>codes.get(Number(f.getAttribute('numFmtId'))));
  return xf.length?xf:['General'];
 }
-async function readDetail(reader,part,sheet,strings,formats,profile){
- const doc=await reader.xml(part), data=new Map(), merges=[];
+async function readDetail(reader,part,sheet,strings,formats,profile,headerRow){
+ const doc=await reader.xml(part), data=new Map(), seenRows=new Set(), merges=[];
  for(const merge of nodes(doc,'mergeCell')){
   const addresses=(merge.getAttribute('ref')??'').split(':');
   if(addresses.length!==2||merges.length>=1024)throw Error('병합 범위를 확인할 수 없어요.');
@@ -64,15 +70,18 @@ async function readDetail(reader,part,sheet,strings,formats,profile){
  }
  await reader.visit(part,'row',cells=>{
   const n=cells.rowNumber;
-  if(data.size>=legacyReturnWorkbookRowLimit+30)throw workbookLimitError();
-  if(!Number.isSafeInteger(n)||n<1||n>1048576||data.has(n))throw Error('행 번호를 확인할 수 없어요.');
+  if(!Number.isSafeInteger(n)||n<1||n>1048576||seenRows.has(n))throw Error('행 번호를 확인할 수 없어요.');
+  seenRows.add(n);
   const columns=new Map();
   for(const c of cells){
    const [col,row]=pos(c.r);
    if(n!==row||columns.has(col))throw Error('중복되거나 잘못된 셀 주소가 있어요.');
    columns.set(col,c);
   }
-  data.set(n,columns);
+  if(cells.some(hasValue)||merges.some(m=>m.r1<=n&&m.r2>=n)){
+   if(data.size>=legacyReturnWorkbookRowLimit+30)throw workbookLimitError();
+   data.set(n,columns);
+  }
  },sheet);
  const direct=(c,r)=>data.get(r)?.get(c);
  const get=(c,r)=>{
@@ -82,10 +91,11 @@ async function readDetail(reader,part,sheet,strings,formats,profile){
   return m&&direct(m.c1,m.r1);
  };
  const candidates=[];
- for(const [n,cols] of [...data].sort(([a],[b])=>a-b).slice(0,24)){
-  const options=new Set([...cols.keys(),...(data.get(n-1)?.keys()??[])]);
+ const earlyRows=headerRow==null?[...data].sort(([a],[b])=>a-b).slice(0,24):[[headerRow,data.get(headerRow)??new Map()]];
+ for(const [n,cols] of earlyRows){
+  const options=new Set([...cols.keys(),...(headerRow==null?(data.get(n-1)?.keys()??[]):[])]);
   for(const m of merges)if(m.r1<=n&&m.r2>=n&&m.c2-m.c1<20)for(let c=m.c1;c<=m.c2;c++)options.add(c);
-  const labels=new Map([...options].map(col=>[col,[direct(col,n),get(col,n),direct(col,n-1)]
+  const labels=new Map([...options].map(col=>[col,(headerRow==null?[direct(col,n),get(col,n),direct(col,n-1)]:[direct(col,n)])
    .map(cell=>headerText(cell,strings,formats)).filter(Boolean)]));
   const found=names.map((set,i)=>matchingColumns(labels,set,profile,profileKeys[i],i===2));
   const own=new Map([...cols].map(([col,cell])=>[col,[headerText(cell,strings,formats)].filter(Boolean)]));
@@ -104,21 +114,30 @@ async function readDetail(reader,part,sheet,strings,formats,profile){
  const start=Math.max(...candidates.map(x=>x.n),...merges.filter(m=>m.r1<=header.n&&m.r2>=header.n&&
   header.cols.some(c=>m.c1<=c&&c<=m.c2)).map(m=>m.r2));
  const output=[];
- for(const [n,row] of data){
-  if(n<=start)continue;
-  const sku=readCell(row.get(skuCol),strings,formats,false);
-  const rawStore=readCell(row.get(storeCol),strings,formats,false);
+ for(const [n,row] of [...data].sort(([a],[b])=>a-b)){
+  if(n<=start){
+   // A chosen header can bypass a title or annotation, not silently hide
+   // a prior detail row with a store, SKU and quantity (or invalid quantity).
+   if(headerRow!=null&&n<headerRow&&hasValue(row.get(storeCol))&&hasValue(row.get(skuCol))&&hasValue(row.get(qtyCol)))
+    throw rowProblem('earlier',n);
+   continue;
+  }
+  const sku=rowCell(row.get(skuCol),strings,formats,false,n,'sku');
+  const rawStore=rowCell(row.get(storeCol),strings,formats,false,n,'store');
   if(summaryLabel(sku)||summaryLabel(rawStore))continue;
-  const barcode=barcodeCol?readCell(row.get(barcodeCol),strings,formats,false):'';
-  if(!sku&&!rawStore&&!barcode&&!row.has(qtyCol))continue;
-  const name=nameCol?readCell(row.get(nameCol),strings,formats,false):'';
-  const store=rawStore||readCell(get(storeCol,n),strings,formats,false);
+  const barcode=barcodeCol?rowCell(row.get(barcodeCol),strings,formats,false,n,'barcode'):'';
+  const name=nameCol?rowCell(row.get(nameCol),strings,formats,false,n,'name'):'';
+  const value=rowCell(row.get(qtyCol),strings,formats,true,n,'qty');
   const qtyMerge=merges.find(m=>m.c1<=qtyCol&&qtyCol<=m.c2&&m.r1<=n&&n<=m.r2);
-  if(qtyMerge||!safe(sku,160)||!safe(store,512))throw Error(sheet+'!'+n+' 행의 매장·SKU·확인수량을 확인할 수 없어요.');
-  const value=readCell(row.get(qtyCol),strings,formats,true);
-  if(barcode&&!safe(barcode,160))throw Error(sheet+'!'+n+' 행의 바코드를 확인할 수 없어요.');
-  if(name&&!safe(name,512))throw Error(sheet+'!'+n+' 행의 제품명을 확인할 수 없어요.');
-  output.push({store,sku,barcode,name,checked:value===''?null:value,source:sheet+'!'+(row.get(qtyCol)?.r??'행'+n)});
+  if(qtyMerge)throw rowProblem('merged',n,'qty');
+  if(!sku&&!rawStore&&!barcode&&value==='')continue;
+  const store=rawStore||rowCell(get(storeCol,n),strings,formats,false,n,'store');
+  if(!safe(sku,160))throw rowProblem(sku?'invalid':'missing',n,'sku');
+  if(!safe(store,512))throw rowProblem(store?'invalid':'missing',n,'store');
+  if(barcode&&!safe(barcode,160))throw rowProblem('invalid',n,'barcode');
+  if(name&&!safe(name,512))throw rowProblem('invalid',n,'name');
+  if(output.length>=legacyReturnWorkbookRowLimit)throw workbookLimitError();
+  output.push({store,sku,barcode,name,checked:value===''?null:value,n,source:sheet+'!'+(row.get(qtyCol)?.r??'행'+n)});
  }
  if(!output.length)throw Error(sheet+' 시트에 대조할 품목이 없어요.');
  return output;
@@ -259,13 +278,13 @@ export async function legacyReturnHeaderChoices(file,MetadataParser=globalThis.D
    const names=cells.map(c=>headerText(c,strings,formats)).filter(value=>safe(value,160));
    const unique=names.filter(name=>names.filter(v=>MappingCore.comparableHeader(v)===MappingCore.comparableHeader(name)).length===1);
    const key=JSON.stringify(unique);
-   if(unique.length>=3&&!seen.has(key)){seen.add(key);choices.push({row:cells.rowNumber,names:unique});}
+   if(unique.length>=3&&!seen.has(key)){seen.add(key);choices.push({sheet:sheet.getAttribute('name'),row:cells.rowNumber,names:unique});}
   },sheet.getAttribute('name'));
   return choices;
  }finally{source.dispose();}
 }
 
-export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMParser,profile){
+export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMParser,profile,selection){
  if(!safe(file?.name,255))throw Error('파일 이름을 확인할 수 없어요.');
  const source=createWorkbookSource(file), stores=new Map(), parts=new Set(),codes=new Map();
  let observed=0;
@@ -289,9 +308,9 @@ export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMP
   if(!details.length||details.length>32)throw Error('대조할 상세 시트가 없거나 너무 많아요.');
   for(const {sheet,part} of details){
    const date=period(sheet);
-   for(const entry of await readDetail(reader,part,sheet,strings,formats,profile)){
+   for(const entry of await readDetail(reader,part,sheet,strings,formats,profile,selection?.sheet===sheet&&profile?.manual?selection.row:undefined)){
     if(++observed>legacyReturnWorkbookRowLimit)throw workbookLimitError();
-    const {store,sku,barcode,name,checked,source:location}=entry;
+    const {store,sku,barcode,name,checked,n,source:location}=entry;
     if(barcode){
      const aliases=codes.get(store)??new Map();
      if(aliases.has(barcode)&&aliases.get(barcode)!==sku)throw Error(store+' 매장에서 같은 바코드를 여러 SKU에 연결했어요.');
@@ -299,7 +318,7 @@ export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMP
     }
     const group=stores.get(store)??new Map();
     const row=group.get(sku)??{cells:[],sheets:new Map(),names:new Set()};
-    if(row.sheets.has(sheet))throw Error(sheet+' 시트에서 같은 매장·SKU가 중복됐어요: '+sku);
+    if(row.sheets.has(sheet))throw rowProblem('duplicate',n);
     if(row.sheets.size&&(!date||[...row.sheets.values()].some(d=>!d||d[0]!==date[0]||d[1]===date[1])))
      throw Error('같은 매장·SKU를 합산할 시기를 확인할 수 없어요: '+sku);
     row.sheets.set(sheet,date);
