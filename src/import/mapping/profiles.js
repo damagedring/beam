@@ -125,3 +125,18 @@ function checkedCustomerNames(value,raw){
  }
  return {fields,validateColumns,makeProfile,reconnectRows,signature,checkedCustomerNames,normalizeHeader:exact,knownColumns,comparableHeader};
 })();
+// Physical grades are site-configured codes, independent of reason codes or expected status.
+export function validatePhysicalGrades(value) {
+ if(value===undefined)return [];
+ if(!Array.isArray(value)||value.length>500)throw Error('Invalid physical grade list');
+ const seen=new Set();
+ return value.map(entry=>{
+  const {code,condition}=entry??{};
+  if(typeof code!=='string'||!code||code.length>40||code!==code.trim()||
+     !code.isWellFormed()||/[\u0000-\u001f\u007f]/u.test(code)||seen.has(code)||
+     !['SELLABLE','NON_SELLABLE'].includes(condition))
+   throw Error('Invalid or duplicate physical grade');
+  seen.add(code);
+  return {code,condition};
+ });
+}

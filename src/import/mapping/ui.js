@@ -1,4 +1,4 @@
-import { mergeLocalProfiles } from './profiles.js';
+import { mergeLocalProfiles, validatePhysicalGrades } from './profiles.js';
 import { recognizedColumns, planColumnRecognition } from './column-recognition.js';
 import { createMappingPreferences } from './profile-preferences.js';
 import { createMappingDialog } from './dialog.js';
@@ -84,6 +84,7 @@ export function createMappingUI({
   const entries=Object.entries(input.profiles);if(!entries.length||entries.length>50)throw Error(t('프로필은 1~50개까지 가능합니다.','Between 1 and 50 profiles are supported.'));const out={version:1,active:input.active,profiles:Object.create(null)},names=new Set();
   for(const [id,profile] of entries){if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id)||['__proto__','prototype','constructor'].includes(id)||!profile||typeof profile.name!=='string'||!profile.name.trim()||profile.name.length>100)throw Error('Invalid profile identity');if(names.has(profile.name))throw Error('Duplicate profile names');names.add(profile.name);const dest={name:profile.name,file:{},paste:{},...(profile.locationRules===undefined?{}:{locationRules:validateLocationRules(profile.locationRules)}),...(profile.labelPapers===undefined?{}:{labelPapers:validateLabelPapers(profile.labelPapers)}),...(profile.returnReport===undefined?{}:{returnReport:validateReturnReportProfile(profile.returnReport)}),...(profile.dispatchProfile===undefined?{}:{dispatchProfile:validateDispatchProfile(profile.dispatchProfile)}),...(profile.cartonMappings===undefined?{}:{cartonMappings:validateCartonMappings(profile.cartonMappings)})};
    for(const source of ['file','paste']){const profiles=profile[source];if(!profiles||typeof profiles!=='object'||Array.isArray(profiles))throw Error('Invalid profile collection');for(const [kind,p] of Object.entries(profiles)){if(!kinds.includes(kind))throw Error('Invalid mapping role');dest[source][kind]=validateProfile(p,kind);}}
+   if(profile.physicalGrades!==undefined)dest.physicalGrades=validatePhysicalGrades(profile.physicalGrades);
    out.profiles[id]=dest;
   }if(!Object.hasOwn(out.profiles,out.active))throw Error('Invalid active profile');return out;
  }
@@ -148,6 +149,37 @@ export function createMappingUI({
   defaultInspectionWorkspace,cartonProfiles,validateCartonMappings,returnReportFields,validateReturnReportProfile,
   dispatchFields,validateDispatchProfile,validateLabelPapers,locationTypeKey,readLocationRows,
  });
+ function physicalGrades(){
+  const profile=organizationMode
+   ?organizationProfile?.saved.profiles[organizationProfile.saved.active]
+   :db.profiles[db.active];
+  return validatePhysicalGrades(profile?.physicalGrades);
+ }
+ async function editPhysicalGrades(){
+  if(busy||organizationMode)return;
+  const active=db.active,profile=db.profiles[active],previous=physicalGrades();
+  try {
+   const value=await modal(t('실물 등급','Physical grades'),body=>{
+    body.append(node('p',t('현장 등급 코드를 한 줄에 하나씩 입력하세요. 같은 코드를 두 상태에 쓸 수 없어요.',
+     'Enter one site grade code per line. A code cannot be used for both conditions.'),{className:'small'}));
+    const controls=[['SELLABLE',t('가용 등급','Sellable grades')],['NON_SELLABLE',t('불용 등급','Non-sellable grades')]].map(([condition,caption])=>{
+     const label=node('label'),field=node('textarea',undefined,{rows:4,spellcheck:false,maxLength:21000,
+      value:previous.filter(grade=>grade.condition===condition).map(grade=>grade.code).join('\n')});
+     label.append(node('span',caption),field);body.append(label);return {condition,field};
+    });
+    return ()=>{
+     try{return validatePhysicalGrades(controls.flatMap(({condition,field})=>
+       field.value.split(/\r?\n/u).map(code=>code.trim()).filter(Boolean).map(code=>({code,condition}))));}
+     catch{throw Error(t('중복 등급과 코드 길이를 확인하세요. 최대 500개, 코드당 40자예요.','Check duplicate grades and code lengths. Use up to 500 codes, 40 characters each.'));}
+    };
+   },t('저장','Save'));
+   if(organizationMode||db.active!==active||db.profiles[active]!==profile)return;
+   const next=copy(db);
+   if(value.length)next.profiles[active].physicalGrades=value;
+   else delete next.profiles[active].physicalGrades;
+   persist(next);
+  }catch(error){if(error.name!=='AbortError'){storageNote=error.message;refresh();}}
+ }
  function colLetter(i){let s='';for(i++;i;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s;}
  function sameConnection(a,b){
   return !!a&&!!b&&MappingCore.comparableHeader(a.sheetName)===MappingCore.comparableHeader(b.sheetName)&&
@@ -538,12 +570,12 @@ export function createMappingUI({
    node, t, role, chooseProfile, fileMappingCount, savedConnections,
    organization:()=>organizationMode?{name:organizationProfile?.name}:null,
    getProfileOrigin:()=>driveProfiles.has(db.active)?'drive':'device',getActiveWorkbook:()=>{if(activeWorkbook?.isCurrent())return activeWorkbook;const name=readRawSource();return typeof name==='string'&&/\.xls[xm]$/iu.test(name)?{name,origin:'unknown'}:null;},
-   editConnection, editName, editLocationRules, editReturnReportProfile,
+   editConnection, editName, editLocationRules, editReturnReportProfile, editPhysicalGrades,
    editDispatchProfile, editLabelPapers, download, runCombinedWorkbook,
    setStorageNote:value=>{storageNote=value;}, localizers, statusNodes, refresh,
   });
  }
 
  return {begin,init,refresh,importProfile,setOrganizationProfile,referenceAdmission,admitReference,organizationCartonProfile,
-  organizationMode:()=>organizationMode,activeWorkbookUsesOtherProfile:()=>!!(activeWorkbook?.isCurrent()&&activeWorkbook.profileId!==db.active),exampleConnection,editConnection,forgetSources,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,rememberWorkbook,rememberFileOrigin,referenceFileOrigin,setActiveWorkbook,offerWorkbookRetry,reportReferenceConflict,waitForProfileImport,isBusy:()=>busy};
+  organizationMode:()=>organizationMode,activeWorkbookUsesOtherProfile:()=>!!(activeWorkbook?.isCurrent()&&activeWorkbook.profileId!==db.active),exampleConnection,editConnection,forgetSources,physicalGrades,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,rememberWorkbook,rememberFileOrigin,referenceFileOrigin,setActiveWorkbook,offerWorkbookRetry,reportReferenceConflict,waitForProfileImport,isBusy:()=>busy};
 }

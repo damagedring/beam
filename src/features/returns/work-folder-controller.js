@@ -1,9 +1,10 @@
+import {exportBlindFolderXlsx} from './work-folder-blind-export.js';
 import {historyRowText,returnHistoryRow,returnHistorySummary} from '../../components/inspection-console/history-row.js';
 import { createReturnWorkSplitPanel } from './work-folder-split.js';
 import { getIndex } from '../../domain/reconcile.js';
 import { exportWorkFolderScans, projectWorkFolderScans, summarizeWorkOrderIds } from './work-folder-scan-export.js';
 import { bindReceiptPaging } from '../../components/folder-reel/touch.js';
-import { currentBlindFolderParts, readFinishedCounts } from './work-folder-sources.js';
+import { currentBlindFolderParts, finishedCountParts, readFinishedCounts } from './work-folder-sources.js';
 import { createReturnWorkReader } from './work-management-source.js';
 import { createReturnWorkStore, selectReturnWork, reviewReturnWork, exportReturnWork, overlappingReturnScan } from './work-management.js';
 import { unfiledReturnWorkId } from './work-folder-move.js';
@@ -17,22 +18,22 @@ const recordMeta=p=>[p.retainedLabel,p.link?.mode,p.link?.workWaybill,...p.waybi
 function folderRecordRow(part,l){
  const {at,quantity}=returnHistorySummary({currentBatch:part.batch,scans:part.observations});
  return historyRowText({at,quantity,name:part.link?.workName,
-  workflow:l('반품 기록','Returns record'),party:part.stores.join(' · '),
+  workflow:part.blindCheck?.untracked?l('ASN 없는 반품','ASN-less return'):l('반품 기록','Returns record'),party:part.stores.join(' · '),
   quantityLabel:l('기록 수량','Recorded'),
-  scope:[part.retainedLabel,part.link?.mode,part.link?.workWaybill,...part.waybills,...part.asns].filter(Boolean).join(' · '),
+  scope:[part.blindCheck?.operatorName,part.retainedLabel,part.link?.mode,part.link?.workWaybill,...part.waybills,...part.asns].filter(Boolean).join(' · '),
   reference:part.link?.workName?'':part.link?.label,
  },l);
 }
 const normalizeCode=value=>/^[\p{L}\p{N}_.-]{1,40}$/u.test(value.trim()) ? value.trim() : '';
 
-export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,confirmSplit,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId,historyView,localExport,canLocalExport,printWorkTotals,archives}) {
+export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,workspaceId,download,workList,confirmSplit,beforeShortcut,newWork,navigation,showHome,physicalWorkspace=()=>workspaceId,historyView,localExport,canLocalExport,printWorkTotals,archives,openBlindRecord,exportBlindFolder,canExportBlind=()=>!!exportBlindFolder}) {
   const dialog=$('workFolderDialog'), launcher=$('beamWorkFolder');
   const view=createWorkFolderView({document,l,dialog});
   const {body,el,input,row,button,moveRecordsButton,page:showPage,folder,receipt,folderRow,status}=view;
   const saveArea=$('workFolderSaveArea');
   const history=historyView({view,l,workspaceId,run,page,isOpen:()=>dialog.open,matchFolderText});
   function page(title,back,unfiled=false){saveArea.hidden=!unfiled;showPage(title,back);}
-  let afterClose=null;
+  let afterClose=null, blindFiling=null;
   const reader=createReturnWorkReader({workDelta});
   const repo=createReturnWorkStore(workspaceId);
   let active=null, imported=[], parts=[], index=0, busy=false;
@@ -40,7 +41,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
   const selectFolder=()=>{selectedBatches=new Set(active?.selection.batches);};
   const surface=bindWorkFolderSurface({$,document,window,navigation,showHome,dialog,launcher,l,isBusy:()=>busy,
     loadDirectory:(focusSearch=false)=>void run(()=>directory(null,focusSearch)),onClose:()=>{
-      active=null;imported=[];parts=[];
+      active=null;imported=[];parts=[];blindFiling=null;
       const next=afterClose;afterClose=null;return next;
     }});
   function error(message) { status.textContent=message; }
@@ -71,12 +72,14 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     if(!active)return [];
     const links=new Map(active.selection.workLinks??[]), live=new Map(workList.list().map(job=>[job.batch,job]));
     const latest=new Map(links.size ? currentParts().map(part=>[part.batch,part]) : []);
+    const blindChecks=new Map((active.selection.blindChecks??[]).map(check=>[check.batch,check]));
     return active.selection.batches.map(batch=>{
       const source=links.get(batch)?.mode==='B2B'&&latest.get(batch)?.link?.mode==='B2B' ? latest.get(batch) : null;
       const events=source?.observations??active.selection.observations.filter(e=>e.batch===batch);
       const distinct=xs=>[...new Set(xs.filter(Boolean))];
       const retainedLabel=!source&&links.get(batch)?.mode==='B2B'?l('보관본','Saved snapshot'):'';
-      return {batch,retainedLabel,link:links.has(batch) ? live.get(batch)??links.get(batch) : null,observations:events,stores:distinct(events.map(e=>e.store)),waybills:distinct(events.map(e=>e.physicalWaybill||e.waybill)),
+      const blindCheck=blindChecks.get(batch);
+      return {batch,blindCheck,retainedLabel,link:links.has(batch) ? live.get(batch)??links.get(batch) : null,observations:events,stores:distinct(events.map(e=>e.store)),waybills:blindCheck?.untracked?[]:distinct(events.map(e=>e.physicalWaybill||e.waybill)),
         asns:distinct(events.map(e=>e.assignedAsn||e.observedAsn)),scanUnits:events.reduce((a,e)=>a+e.qty,0)};
     }).filter(p=>p.observations.length||p.link);
   }
@@ -155,7 +158,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
   async function directory(preset=null,focusSearch=false) {
     if(!dialog.open)return;
     active=null;
-    page(preset?l('담을 폴더 선택','Choose a folder'):l('작업폴더','Work folders'),preset?()=>void run(()=>inbox(preset)):undefined);
+    page(preset?l('담을 폴더 선택','Choose a folder'):l('작업폴더','Work folders'),preset&&!blindFiling?()=>void run(()=>inbox(preset)):undefined);
     const search=input(l('폴더 이름으로 검색','Search folder names'));
     const list=el('div','','work-folder-list');
     const unfiledCount=preset?null:await repo.unlinkedCount(workList.list().map(job=>job.batch),unfiledReturnWorkId);
@@ -241,6 +244,11 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       const allSelected=!current || current.batches.every(batch=>selectedBatches.has(batch));
       if(await persist(draft,active?.revision??null)){
         if(allSelected)selectFolder();
+        if(blindFiling){
+          const filed=blindFiling, folder={id:active.id,name:active.name};
+          blindFiling=null;
+          if(filed.onFiled){afterClose=()=>filed.onFiled(folder);surface.close();return;}
+        }
         detail();
       }
     }),'work-folder-primary');
@@ -255,7 +263,7 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       if(!list.children.length)list.append(el('p',l('담을 기록이 없어요. 저장한 작업파일을 불러올 수 있어요.','No records to add. You can import a saved Beam work file.')));
       sync();
     };
-    let physical=[];
+    let physical=blindFiling?[blindFiling.part]:[];
     const loadParts=()=>{parts=[...new Map([...currentParts(),...physical,...imported].map(p=>[p.batch,p])).values()];paint();};
     file.onchange=async()=>{
       const chosen=file.files[0];file.value='';if(!chosen)return;
@@ -312,9 +320,36 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     });
     const confirm=button(l('합산 확인','Review totals'),()=>void run(review),'work-folder-primary');
     const move=button(l('옮길 곳 선택','Choose destination'),()=>void run(()=>moveDestination(chosen)),'work-folder-primary');
-    const hint=el('small',l('합산할 B2B 반품 검수 기록을 선택해 주세요.','Select B2B return inspection records to review totals.'));
+    const hint=el('small',l('합산할 반품 검수 기록을 선택해 주세요.','Select return inspection records to review totals.'));
     hint.id='workFolderTotalsHint';
     confirm.setAttribute('aria-describedby',hint.id);
+    const exportActions=el('div','','work-folder-export'), formats=el('fieldset'),beamLabel=el('label'), xlsxLabel=el('label');
+    const xlsx=el('input'),beam=el('input'),formatHelp=el('small');
+    xlsx.type=beam.type='radio';xlsx.name=beam.name='workFolderFormat';xlsx.checked=true;
+    const beamText=el('span','.beam');
+    xlsxLabel.append(xlsx,el('span',l('합산 XLSX','Combined XLSX')));beamLabel.append(beam,beamText);
+    formats.append(el('legend',l('파일 형식','File format')),xlsxLabel,beamLabel);
+    const updateFormat=()=>{formatHelp.textContent=beam.checked?l('Beam에서 원래 검수 기록을 열 때','To open the original count in Beam'):
+      l('매장별 대조와 SKU 합계를 볼 때','To review stores and SKU totals');};
+    formats.onchange=updateFormat;updateFormat();
+    const scope=()=>selectedBatches.size>0&&[...selectedBatches].every(batch=>records.some(p=>p.batch===batch&&p.blindCheck?.untracked));
+    const dl=button(l('다운로드','Download'),event=>void run(async()=>{
+      if(!scope())return;
+      const folder=active, batches=new Set(selectedBatches), chosenFormat=beam.checked?'beam':'xlsx';
+      const current=await repo.read(folder.id);
+      if(active!==folder||current?.revision!==folder.revision||!dl.isConnected||
+        batches.size!==selectedBatches.size||[...batches].some(batch=>!selectedBatches.has(batch)))return;
+      if(chosenFormat==='beam'){
+        if(!canExportBlind()||batches.size!==1)return;
+        const check=folder.selection.blindChecks.find(c=>batches.has(c.batch));
+        await exportBlindFolder(check,dl,()=>dialog.open&&dl.isConnected&&active===folder&&
+          selectedBatches.size===batches.size&&[...batches].every(batch=>selectedBatches.has(batch)));
+        return;
+      }
+      download('Beam-Store-Return-Totals.xlsx',exportBlindFolderXlsx(folder.selection,batches,l('ko','en')==='en'),
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      status.textContent=l('XLSX 다운로드를 확인해 주세요.','Check your XLSX download.');
+    }),'work-folder-primary');
     const sync=()=>{
       for(const {check,batch} of items) check.checked=chosen.has(batch);
       const count=items.filter(({check})=>check.checked).length;
@@ -326,6 +361,13 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       const canReview=records.some(part=>selectedBatches.has(part.batch)&&part.observations.length)||
         active.selection.observations.some(event=>selectedBatches.has(event.batch));
       confirm.disabled=!canReview;hint.hidden=canReview;
+      const blind=scope();exportActions.hidden=!blind;
+      confirm.hidden=blind;
+      beam.disabled=!canExportBlind()||selectedBatches.size!==1;
+      beamLabel.hidden=!canExportBlind();
+      beamText.textContent=selectedBatches.size===1?'.beam':l('.beam · 검수 1건 선택','.beam · select one inspection');
+      if(beam.disabled)xlsx.checked=true;
+      updateFormat();
     };
     master.onchange=()=>{chosen.clear();if(master.checked)for(const part of records)chosen.add(part.batch);sync();};
     list.append(...items.map(({group})=>group));
@@ -335,7 +377,8 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     if(!fromInbox)actions.append(button(l('＋ 기록 추가','＋ Add records'),()=>picker(false),'work-folder-tertiary'));
     if(records.length)actions.append(moveRecordsButton(()=>showDetails(true,new Set())));
     if(actions.children.length)body.append(actions);
-    body.append(hint,confirm);
+    exportActions.append(formats,dl,formatHelp);
+    body.append(hint,confirm,exportActions);
     sync();
   }
   async function moveDestination(chosen,query='') {
@@ -413,6 +456,10 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
       body.append(nav);
     }
     if(live)liveActions(live,()=>peek(part.batch));
+    const saved=active.selection.blindChecks?.find(check=>check.batch===part.batch);
+    if(saved&&openBlindRecord)body.append(button(l('검수 열기','Open inspection'),()=>{
+      const folderId=active?.id;afterClose=()=>openBlindRecord({...saved,folderId});surface.close();
+    },'work-folder-primary'));
   }
   async function refreshLinked() {
     if(!active.selection.workLinks?.length)return 'unchanged';
@@ -609,7 +656,31 @@ export function attachReturnWorkFolders({$,document,window,l,getState,workDelta,
     }),'work-folder-primary');
     out.disabled=splitCarton||!readyLayout||result.unresolved.length>0||!result.lines.length;body.append(out);
   }
-  return {openDirectory(source){
+  return {openBlindFiling(record,{source,onFiled,folderId}={}){
+    const workspace=physicalWorkspace();
+    if(!record||dialog.open||workspace!==workspaceId||record.workspaceId&&record.workspaceId!==workspace)return false;
+    const [part]=finishedCountParts(getState().data,[record],workspace);
+    if(!part?.blindCheck)return false;
+    beforeShortcut();
+    surface.showShortcut(()=>{blindFiling={part,onFiled};void run(async()=>{
+      const preset=new Set([part.batch]);
+      if(folderId){
+        active=await repo.read(folderId);
+        if(active){selectFolder();picker(false,preset);return;}
+      }
+      await directory(preset);
+    });},source);
+    return true;
+  },openDirectory(source,folderId){
+    if(folderId){
+      beforeShortcut();
+      surface.showShortcut(()=>void run(async()=>{
+        active=await repo.read(folderId);
+        if(!active){await directory();return;}
+        selectFolder();detail();
+      }),source);
+      return;
+    }
     beforeShortcut();
     surface.showShortcut(()=>void run(directory),source);
   }};

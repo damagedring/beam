@@ -17,8 +17,26 @@ function utc(value){
 const canonicalDate=value=>!!value&&utc(value)===value;
 const itemKey=(sku,grade)=>JSON.stringify([sku,grade]);
 
+function validComparison(value){
+ if(!exact(value,'basis,rows')||value.basis!=='legacy-checked-xlsx'||
+    !Array.isArray(value.rows)||!value.rows.length||value.rows.length>1000)return false;
+ const seen=new Set();
+ let total=0,known=false;
+ for(const row of value.rows){
+  if(!exact(row,'checked,sku,source')||!token(row.sku,160)||row.sku!==row.sku.trim()||
+     !token(row.source,80)||seen.has(row.sku))return false;
+  seen.add(row.sku);
+  if(row.checked===null)continue;
+  if(!Number.isSafeInteger(row.checked)||row.checked<0||!Number.isSafeInteger(total+row.checked))return false;
+  total+=row.checked;known=true;
+ }
+ return known;
+}
 export function validatePortableBlind(value){
- if(!exact(value,'completedAt,events,items,omissions,originalCompletedAt,parentRevisionIds,revisionId,store,waybill,workId,workflow')||
+ const hasComparison=value&&Object.hasOwn(value,'comparison'), untracked=value&&Object.hasOwn(value,'untracked');
+ if(!exact(value,(hasComparison?'comparison,':'')+'completedAt,events,items,omissions,originalCompletedAt,parentRevisionIds,revisionId,store,'+(untracked?'untracked,':'')+'waybill,workId,workflow')||
+    hasComparison&&!validComparison(value.comparison)||
+    untracked&&(value.untracked!==true||!/^LOCAL[0-9a-f]{32}$/i.test(value.waybill))||
     value.workflow!=='blind-returns'||!hash(value.workId)||!hash(value.revisionId)||
     !canonicalDate(value.originalCompletedAt)||!canonicalDate(value.completedAt)||value.completedAt<value.originalCompletedAt||
     !token(value.store,512)||!token(value.waybill,80)||!Array.isArray(value.parentRevisionIds)||
@@ -63,6 +81,11 @@ export function preparePortableBlind(record){
   for(const entry of list)if(typeof entry==='object')Object.freeze(entry);
   Object.freeze(list);
  }
+ if(copy.comparison){
+  for(const row of copy.comparison.rows)Object.freeze(row);
+  Object.freeze(copy.comparison.rows);
+  Object.freeze(copy.comparison);
+ }
  return Object.freeze(copy);
 }
 
@@ -91,7 +114,9 @@ async function projection({record,original,parent}){
  return {workflow:'blind-returns',workId,revisionId:await revisionId(workId,record),
   parentRevisionIds:parent?[await revisionId(workId,parent)]:[],
   originalCompletedAt:utc(original.finishedAt),completedAt:utc(record.finishedAt),store:record.store,waybill:record.waybill,
-  items:[...totals.values()],events,omissions:[...omissions]};
+  ...(record.untracked?{untracked:true}:{}),items:[...totals.values()],events,omissions:[...omissions],
+  ...(record.fieldInspection&&record.legacyReference?{comparison:{basis:'legacy-checked-xlsx',
+   rows:record.legacyReference.rows.map(({sku,checked,source})=>({sku,checked,source}))}}:{})};
 }
 
 export async function portableSelection(selected,{signal}={}){

@@ -109,3 +109,32 @@ test('Blind payload rejects fabricated plan, ambiguous grade, duplicate ID and a
   assert.equal(preparePortableBlind(invalid),null);
  }
 });
+
+test('Blind checked workbook snapshot preserves zero, missing and source separately without embedding workbook',async()=>{
+ const legacyReference={file:'RAW-PRIVATE-CANARY.xlsx',rows:[
+  {sku:'SKU-A',checked:0,source:'11월!C2',unused:'RAW-PRIVATE-CANARY'},
+  {sku:'SKU-B',checked:null,source:'11월!C3'},
+  {sku:'000083',checked:5,source:'12월!C9'},
+ ]};
+ const legacy={...original,legacyReference};
+ const old=repository();old.install(legacy);
+ assert.equal((await select(old,legacy)).record.comparison,undefined);
+ const donor={...original,fieldInspection:true,legacyReference,operator:'PRIVATE-OPERATOR-CANARY'};
+ const store=repository();store.install(donor);
+ const s=await select(store,donor);
+ assert.equal(s.status,'ready');
+ const restored=preparePortableBlind(readArchiveCanonical(archiveCanonicalBytes(s.record)));
+ assert.deepEqual(restored.comparison,{basis:'legacy-checked-xlsx',rows:legacyReference.rows.map(({sku,checked,source})=>({sku,checked,source}))});
+ assert.ok(Object.isFrozen(restored.comparison.rows[0]));
+ assert.equal(restored.events.length,3);
+ assert.ok(restored.omissions.includes('referenceWorkbook'));
+ assert.ok(!JSON.stringify(restored).includes('CANARY'));
+ store.install({...donor,fieldInspection:true,legacyReference:{...legacyReference,rows:[{sku:'SKU-A',source:'11월!C2',checked:1}]}});
+ assert.equal(await s.isCurrent(),false);
+ for(const rows of [[{sku:'X',source:'s',checked:null}],
+  [{sku:'X',source:'s',checked:-1}],
+  [{sku:'X',source:'s',checked:1},{sku:'X',source:'t',checked:2}],
+  [{sku:'X',source:'s',checked:1,bytes:'not included'}]]){
+  assert.equal(validatePortableBlind({...restored,comparison:{basis:'legacy-checked-xlsx',rows}}),false);
+ }
+});

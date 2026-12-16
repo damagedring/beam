@@ -106,3 +106,9 @@
  html[data-theme] #physicalRecentViewport .compact-activity tr[data-sequence-row]>td{padding-block:2px}
  #physicalRecentViewport .activity-code-pair{line-height:1.15}
 }
+
+#physicalNewSetup,#physicalSetupPlanned{padding-block:.65rem}
+#physicalNewSetup label,#physicalFinishGradeForm label{display:grid;gap:.25rem;margin-block:.5rem;font-size:.88rem}
+#physicalSetupPlanned ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));padding-inline-start:1.2rem;gap:.25rem 1rem}
+#physicalNextActions:not([hidden]){display:flex;justify-content:flex-end;gap:.5rem;flex-wrap:wrap}
+#physicalNextActions button,#beamCommandNewTask{min-block-size:44px;border-radius:999px;padding-inline:1rem}

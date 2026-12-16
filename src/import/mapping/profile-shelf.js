@@ -1,7 +1,7 @@
 export function attachProfileShelf({
  document, performance, getStore, isBusy, getLastWorkbook, isImportBusy,
  node, t, role, chooseProfile, fileMappingCount, savedConnections,
- editConnection, editName, editLocationRules, editReturnReportProfile,
+ editConnection, editName, editLocationRules, editReturnReportProfile, editPhysicalGrades,
  editDispatchProfile, editLabelPapers, download, runCombinedWorkbook,
  setStorageNote, localizers, statusNodes, refresh, getProfileOrigin, getActiveWorkbook, organization=()=>null,
 }) {
@@ -89,6 +89,7 @@ export function attachProfileShelf({
   action(actions,'이름 변경','Rename',editName,'rename');
   action(actions,'위치 표시 규칙','Location display rules',editLocationRules,null,'locationRulesButton');
   action(actions,'반품 보고 메시지','Return report message',editReturnReportProfile,null,'returnReportProfileButton');
+  action(actions,'실물 등급','Physical grades',editPhysicalGrades,null,'physicalGradesProfileButton',()=>!!organization());
   action(actions,'출고 명세서','Shipment summary',editDispatchProfile,null,'dispatchProfileButton');
   action(actions,'라벨 용지','Label paper',editLabelPapers);
   action(io,'JSON 내보내기','Export JSON',()=>{

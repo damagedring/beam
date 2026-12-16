@@ -1,7 +1,7 @@
 import {createOutboundReceipts} from '../features/cartons/outbound-receipts.js';
 import {commandReturnReel} from './command-return-reel.js';
 // The command bar sends identifiers to the existing workflows, never to product scan handlers.
-export function attachCommandBar({$,document,window,l,resolve,showHome,openWorkspace,canLeave,blocked,active,cartons,openCarton,paintReturns}){
+export function attachCommandBar({$,document,window,l,resolve,showHome,openWorkspace,openNewTask,canLeave,blocked,active,cartons,openCarton,paintReturns}){
  const dialog=$('beamCommand'),form=$('beamCommandForm'),choose=$('beamCommandChoose');
  const input=$('beamCommandValue'),label=$('beamCommandLabel'),go=$('beamCommandGo');
  const selection=$('beamCommandSelection'),menu=$('beamCommandChoices'),feedback=$('beamCommandFeedback');
@@ -93,6 +93,12 @@ export function attachCommandBar({$,document,window,l,resolve,showHome,openWorks
   leaving=true;dialog.close();openWorkspace(source);
  };
  menu.append(workspace);
+ const create=$('beamCommandNewTask');
+ create.onclick=()=>{
+  if(!canLeave()){dropdown(false);announce(blocked());return;}
+  leaving=true;dialog.close();openNewTask(trigger);
+ };
+
  const home=document.createElement('button');home.type='button';home.id='beamCommandHome';
  home.dataset.ko='홈으로';home.dataset.en='Go to Home';home.textContent=l(home.dataset.ko,home.dataset.en);
  home.onclick=()=>{if(!canLeave()){dropdown(false);announce(blocked());return;}dialog.close();showHome();};

@@ -1,3 +1,4 @@
+import {validLegacyReference} from './physical-legacy-comparison.js';
 const referenceRowLimit=200_000;
 const validReferenceKey=value=>typeof value==='string'&&value.length<=500&&value.trim()&&!/[\u0000-\u001f]/u.test(value);
 
@@ -8,6 +9,17 @@ export function validReferenceRows(rows) {
 
 export function validateFolderReferences(selection) {
   const snapshots=selection.referenceSnapshots;
+  if(selection.blindChecks!==undefined){
+    if(!Array.isArray(selection.blindChecks)||selection.blindChecks.length>selection.batches.length)return false;
+    const seen=new Set();
+    for(const c of selection.blindChecks){
+      if(!c||!selection.batches.includes(c.batch)||seen.has(c.batch)||!validReferenceKey(c.store)||
+        !validReferenceKey(c.waybill)||!validReferenceKey(c.recordKey)||!Number.isSafeInteger(c.revision)||c.revision<1||
+        c.reference!==null&&!validLegacyReference(c.reference)||
+        c.untracked!==undefined&&typeof c.untracked!=='boolean'||c.operatorName!==undefined&&!validReferenceKey(c.operatorName))return false;
+      seen.add(c.batch);
+    }
+  }
   if(selection.reference!==undefined&&!validReferenceRows(selection.reference))return false;
   if(snapshots===undefined)return true;
   if(!Array.isArray(snapshots)||snapshots.length>selection.batches.length+1)return false;
@@ -26,12 +38,15 @@ export function validateFolderReferences(selection) {
 const rowKey = ({asn, sku}) => JSON.stringify([asn, sku]);
 const distinctRows = rows => [...new Map(rows.map(row => [rowKey(row), row])).values()];
 
+const blindFields=blindChecks=>blindChecks.length?{blindChecks}:{};
+
 function referenceFields(snapshots) {
   return {referenceSnapshots:snapshots, reference:distinctRows(snapshots.flatMap(snapshot=>snapshot.rows))};
 }
 
 export function referenceForParts(parts) {
-  return referenceFields(parts.map(({batch,reference=[]})=>({batch,rows:distinctRows(reference)})));
+  return {...referenceFields(parts.map(({batch,reference=[]})=>({batch,rows:distinctRows(reference)}))),
+    ...blindFields(parts.flatMap(p=>p.blindCheck?[p.blindCheck]:[]))};
 }
 
 // Old folders kept a flat projection. Recover only batch ownership that can be
@@ -71,7 +86,7 @@ export function combineFolderReferences(first, second) {
   const snapshots=originals.filter(snapshot=>snapshot.batch!==null);
   const unattributed=distinctRows(originals.filter(snapshot=>snapshot.batch===null).flatMap(snapshot=>snapshot.rows));
   if(unattributed.length)snapshots.push({batch:null,rows:unattributed});
-  return referenceFields(snapshots);
+  return {...referenceFields(snapshots),...blindFields([...(first.blindChecks??[]),...(second.blindChecks??[])])};
 }
 
 export function selectFolderSubset(selection, selected) {
@@ -79,8 +94,10 @@ export function selectFolderSubset(selection, selected) {
   const all=batches.length>0&&batches.length===selection.batches.length;
   const snapshots=folderReferenceSnapshots(selection)
     .filter(({batch})=>batch===null?all:selected.has(batch));
-  return {...selection, batches,
+  const {blindChecks=[], ...remaining}=selection;
+  return {...remaining, batches,
     observations:selection.observations.filter(event=>selected.has(event.batch)),
+    ...blindFields(blindChecks.filter(c=>selected.has(c.batch))),
     workLinks:(selection.workLinks??[]).filter(([batch])=>selected.has(batch)),
     ...referenceFields(snapshots)};
 }

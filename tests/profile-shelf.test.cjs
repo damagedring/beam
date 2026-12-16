@@ -293,3 +293,46 @@ test('attempting to add a distinct profile to a full shelf has no side effects',
  assert.equal(Object.keys(profiles).length,50);
  assert.equal(current.active,'p0');
 });
+
+test('physical grades load from the active profile; canonical organization grades never fall back to local',()=>{
+ const physicalGrades=[{code:'B',condition:'SELLABLE'},{code:'C-01',condition:'NON_SELLABLE'}];
+ const {c}=boot({field:{name:'Warehouse',file:{},paste:{},physicalGrades}},'field');
+ assert.deepEqual(c.api.physicalGrades(),physicalGrades);
+ c.api.physicalGrades()[0].code='altered';
+ assert.deepEqual(c.api.physicalGrades(),physicalGrades);
+ c.api.setOrganizationProfile(null,true);
+ assert.deepEqual(c.api.physicalGrades(),[]);
+ c.api.setOrganizationProfile({text:JSON.stringify({version:1,active:'site',profiles:{
+  site:{name:'Organization site',file:{},paste:{},physicalGrades:[{code:'009',condition:'NON_SELLABLE'}]}
+ }}),identity:{},destination:'drive',generation:7},true);
+ assert.deepEqual(c.api.physicalGrades(),[{code:'009',condition:'NON_SELLABLE'}]);
+ c.api.setOrganizationProfile(null,false);
+ assert.deepEqual(c.api.physicalGrades(),physicalGrades);
+});
+
+test('physical grades are optional, bounded and cannot contain conflicting conditions',()=>{
+ const {validatePhysicalGrades}=require('../src/import/mapping/profiles.js');
+ assert.deepEqual(validatePhysicalGrades(),[]);
+ assert.throws(()=>validatePhysicalGrades([{code:'C',condition:'SELLABLE'},{code:'C',condition:'NON_SELLABLE'}]));
+ for(const entry of [{code:'A',condition:'reason only'},{code:' B',condition:'SELLABLE'},{code:'C\u001fD',condition:'NON_SELLABLE'}]){
+  assert.throws(()=>validatePhysicalGrades([entry]));
+ }
+ assert.deepEqual(validatePhysicalGrades([{code:'0009',condition:'NON_SELLABLE'}]),
+  [{code:'0009',condition:'NON_SELLABLE'}]);
+});
+
+test('grade editor persists exact code and condition without altering another profile',async()=>{
+ const profile={name:'Warehouse',file:{},paste:{}};
+ const other={name:'Other',file:{},paste:{},physicalGrades:[{code:'X',condition:'SELLABLE'}]};
+ const {c,details,document,read}=boot({field:profile,other},'field');
+ const editing=details.find(el=>el.id==='physicalGradesProfileButton').click();
+ const dialog=document.body.find(el=>el.tag==='dialog'&&el.open);
+ const [sellable,nonSellable]=dialog.children[2].children.slice(1).map(label=>label.children[1]);
+ sellable.value='0009\n A-1 ';nonSellable.value=' B-1 ';
+ await dialog.find(el=>el.tag==='button'&&el.textContent==='저장').click();
+ await editing;
+ const definition=[{code:'0009',condition:'SELLABLE'},{code:'A-1',condition:'SELLABLE'},{code:'B-1',condition:'NON_SELLABLE'}];
+ assert.deepEqual(c.api.physicalGrades(),definition);
+ assert.deepEqual(read().profiles.field.physicalGrades,definition);
+ assert.deepEqual(read().profiles.other.physicalGrades,other.physicalGrades);
+});

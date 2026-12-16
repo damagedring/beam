@@ -340,3 +340,19 @@
   #beamCommand[data-dock][open]::backdrop,#beamCommand[data-dock] #beamCommandResults > :not([hidden]){animation:none}
  }
 }
+
+@media screen {
+ html[data-theme] body #beamCommand #beamCommandNewTask{
+  position:absolute;inset-block-start:-52px;inset-inline-end:0;
+  background:var(--command-action);color:var(--command-action-ink);white-space:nowrap;
+  font-weight:650;
+ }
+ html[data-theme] body #beamCommand[data-dock] #beamCommandNewTask{inset-block-start:-96px}
+ html[data-theme] body #beamCommand:has(.beam-command-choices:not([hidden]),#beamCommandMatches:not([hidden]),#beamCommandCartons:not([hidden])) #beamCommandNewTask{display:none}
+ @media(min-width:1061px){
+  html[data-theme] body #beamCommand #beamCommandNewTask,html[data-theme] body #beamCommand[data-dock] #beamCommandNewTask{
+   inset-block-start:10px;inset-inline:calc(100% + .7rem) auto;
+  }
+  html[data-theme] body #beamCommand:has(.beam-command-choices:not([hidden]),#beamCommandMatches:not([hidden]),#beamCommandCartons:not([hidden])) #beamCommandNewTask{display:block}
+ }
+}
