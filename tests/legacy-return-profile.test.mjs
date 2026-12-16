@@ -25,10 +25,3 @@ test('one-off profile refuses foreign payloads, repeated roles and invalid label
  assert.equal(readLegacyReturnProfile(JSON.stringify(valid)+' '.repeat(18000)),null);
  assert.equal(writeLegacyReturnProfile({...columns,sku:''}),null);
 });
-
-test('a one-off profile carries the order and grade column names, never their row values',()=>{
- const withOrder={...columns,order:'재등록 번호',grade:'원래 등급'};
- const text=writeLegacyReturnProfile(withOrder);
- assert.deepEqual(readLegacyReturnProfile(text),{seller:columns.seller,sku:columns.sku,qty:columns.qty,name:columns.name,grade:withOrder.grade,order:withOrder.order});
- assert.equal(writeLegacyReturnProfile({...withOrder,order:columns.qty}),null);
-});

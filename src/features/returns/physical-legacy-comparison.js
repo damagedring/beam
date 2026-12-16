@@ -54,7 +54,7 @@ export function validLegacyReference(ref) {
     !ref.rows.some(r=>r?.checked!==null))return false;
   const safeOrderField=value=>typeof value==='string'&&value.length>0&&value.length<=120&&value.trim()===value&&
     value.isWellFormed()&&!/[\u0000-\u001f\u007f]/u.test(value);
-  if(ref.order!==undefined&&(!ref.order||!safeOrderField(ref.order.id)||!safeOrderField(ref.order.grade)))return false;
+  if(ref.order!==undefined&&(!ref.order||(ref.order.id!==undefined&&!safeOrderField(ref.order.id))||!safeOrderField(ref.order.grade)))return false;
   try {
     let sourceRows=0;
     if(!ref.rows.every(r=>r&&(r.gradeRows===undefined||validGradeRows(r,safeOrderField))&&

@@ -128,19 +128,19 @@ test('manual mapping ignores unmapped optional columns and reports the exact ear
  });
 });
 
-test('flat order headings separate repeated SKUs even when the grade is also the same',async({page})=>{
+test('flat grade headings keep the same SKU separate by grade without order numbers',async({page})=>{
  const heading=['매장','SKU','확인수량','재등록오더번호','반품등급'];
- const rows=[['한남','SKU-SAME',2,'ORD1','A'],['한남','SKU-SAME',3,'ORD2','A']];
- const files=[rows,[...rows,['한남','SKU-SAME',9,'ORD1','A']],[...rows,['한남','OTHER',9,'ORD1','B']]]
+ const rows=[['한남','SKU-SAME',2,'','A'],['한남','SKU-SAME',3,'미정','B']];
+ const files=[rows,[...rows,['한남','SKU-SAME',9,'','A']],[...rows,['한남','OTHER',9,'','']]]
   .map(data=>workbook([{name:'가상 상세',header:heading,rows:data,numeric:new Set([2])}]));
  const bytes=await Promise.all(files.map(async file=>[...new Uint8Array(await file.arrayBuffer())]));
  await page.addScriptTag({content:body});
  const [parsed, duplicate, conflict]=await page.evaluate(async values=>Promise.all(values.map(async data=>{
   const file=new File([new Uint8Array(data)],'flat-orders.xlsx');
-  try{return (await window.legacyRead.readLegacyReturnStores(file)).map(x=>[x.orderId,x.grade,x.reference.rows[0].checked]);}
+  try{return (await window.legacyRead.readLegacyReturnStores(file)).map(x=>[x.grade,x.reference.rows[0].checked]);}
   catch(e){return [e.issue,e.row,e.role,e.prior?.n];}
  })),bytes);
- expect(parsed).toEqual([['ORD1','A',2],['ORD2','A',3]]);
- expect(duplicate).toEqual(['duplicate',4,'order',2]);
- expect(conflict).toEqual(['order-grade-mismatch',4,'grade',undefined]);
+ expect(parsed).toEqual([['','A',2],['미정','B',3]]);
+ expect(duplicate).toEqual(['duplicate',4,'grade',2]);
+ expect(conflict).toEqual(['missing',4,'grade',undefined]);
 });
