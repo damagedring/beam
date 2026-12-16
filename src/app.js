@@ -848,17 +848,29 @@ const physicalReturns=attachPhysicalReturns({$,document,window,archives,l:beamL,
  getPhysicalGrades:()=>MappingUI.physicalGrades(),
  openFiling:(record,options)=>workFolders.openBlindFiling(record,options),
  openFolders:(source,folderId)=>workFolders.openDirectory(source,folderId)});
-$('beamNewTaskClose').onclick=()=>$('beamNewTask').close();
-$('beamNewTaskBlind').onclick=()=>{
- $('beamNewTask').close();
- physicalReturns.open({newFlow:true});
-};
 attachMobileCamera({field:$('returnIntakeScan'),l:beamL,unlockAudio:scanAudio.unlock,manageDock:false,
  scope:()=>!dataImportBusy&&returnIntake.cameraScope(),submit:returnIntake.submitCamera});
-const returnAddDialog=$('returnAddDialog');
-$('physicalReturnsLaunch').onclick=()=>openUtilityDialog('returnAddDialog','physicalReturnsLaunch','returnAddTitle');
-$('physicalReturnsChoose').onclick=()=>{returnAddDialog.close();physicalReturns.open();};
-$('returnIntakeMode').onclick=()=>{returnAddDialog.close();$('physicalReturnsLaunch').hidden=true;returnIntake.open();};
+const returnAddDialog=$('returnAddDialog'),returnAddButton=$('physicalReturnsLaunch');
+let returnAddSource=null,returnAddChoice=false;
+function openReturnAdd(source){
+ returnAddChoice=false;returnAddSource=source;
+ openUtilityDialog('returnAddDialog',source?.id,'returnAddTitle');
+}
+returnAddButton.onclick=()=>openReturnAdd(returnAddButton);
+returnAddDialog.onclose=()=>{
+ if(!returnAddDialog.open&&!returnAddChoice&&returnAddSource?.getClientRects().length)
+  returnAddSource.focus({preventScroll:true});
+};
+$('physicalReturnsChoose').onclick=()=>{
+ returnAddChoice=true;returnAddDialog.close();
+ const viaLauncher=returnAddSource!==returnAddButton;
+ physicalReturns.open({newFlow:viaLauncher,origin:returnAddSource});
+};
+$('returnIntakeMode').onclick=()=>{
+ returnAddChoice=true;returnAddDialog.close();
+ if($('beamSearch').hidden&&beamView(true)===false)return;
+ returnAddButton.hidden=true;returnIntake.open();
+};
 const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWorkStoreReceipts, quickReturnMatches,paintSearchIntakeStamps}=attachReturnsSearch({
  $, document, window, performance, beam, beamL, getState:()=>state, getLanguage:()=>language, isImportBusy:()=>dataImportBusy,
  asnStoreKey, beamEnter, beamInitialKey, beamPhoneUI, customerLookupKey,
@@ -888,9 +900,7 @@ const beamHome=attachHome({$, document, window, performance, matchMedia, ResizeO
 function beamShowHome(focus=true){return beamHome.showHome(focus);}
 const quickNotFound=()=>beamL('일치하는 대상을 찾지 못했어요. 검색어를 다시 확인해 주세요.','No match. Check your search and try again.');
 const quickAmbiguous=()=>beamL('같은 번호가 여러 대상에 있어요. 해당 작업의 검색 화면에서 선택해 주세요.','Several scopes share that identifier. Choose one in the work search.');
-attachCommandBar({$,document,window,l:beamL,showHome:beamShowHome,openWorkspace:source=>workFolders.openDirectory(source),openNewTask:source=>{
- const dialog=$('beamNewTask');dialog.returnFocus=source?.id||'beamHomeCommand';dialog.showModal();$('beamNewTaskTitle').focus();
- },
+attachCommandBar({$,document,window,l:beamL,showHome:beamShowHome,openWorkspace:source=>workFolders.openDirectory(source),openNewTask:openReturnAdd,
  canLeave:()=>!dataImportBusy&&!returnReinspection.isBusy()&&!returnIntake.hasActiveProduct()&&navigation.canQuickLeave()&&cartonWorkspace.canQuickLeave(),
  blocked:()=>beamL('진행 중인 입력이나 저장을 마친 뒤 이동해 주세요.','Finish the current input or save before switching work.'),
  active:dock=>({kind:dock?.id==='cartonScanForm'?$('cartonWorkspace').dataset.mode:'returns',

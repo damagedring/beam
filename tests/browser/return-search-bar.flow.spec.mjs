@@ -139,3 +139,33 @@ test('Home remains available from the Beam logo and the Intake back capsule rest
   await expect(page.getByRole('button', { name: 'B2C', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(back).toBeHidden();
 });
+
+for(const width of [390,1440]){
+ test(`global New work shares the return add choices at ${width}px`,async({beam:page})=>{
+  await page.setViewportSize({width,height:844});
+  const launch=page.locator('#beamHomeCommand'),chooser=page.locator('#returnAddDialog');
+  const newWork=page.locator('#beamCommandNewTask');
+  const open=async()=>{await launch.click();await newWork.click();};
+  await open();
+  await expect(chooser.getByRole('heading')).toBeFocused();
+  await expect(chooser.getByRole('button',{name:/ASN 없이 검수/})).toBeVisible();
+  await expect(chooser.getByRole('button',{name:/입고내역 기록/})).toBeVisible();
+  await page.keyboard.type('0012345678901');
+  await page.keyboard.press('Enter');
+  await expect(chooser).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(chooser).toBeHidden();
+  await expect(launch).toBeFocused();
+  await open();
+  await chooser.locator('#physicalReturnsChoose').click();
+  await expect(page.locator('#physicalSetupWorker')).toBeVisible();
+  await page.locator('#physicalClose').click();
+  await expect(launch).toBeFocused();
+  await open();
+  await chooser.locator('#returnIntakeMode').click();
+  await expect(chooser).toBeHidden();
+  await expect(page.locator('#returnIntakeScan')).toBeFocused();
+  await page.locator('#beamWorkNav #beamBack').click();
+  await expect(page.locator('#beamQuery')).toBeFocused();
+ });
+}

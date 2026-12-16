@@ -21,7 +21,7 @@ async function launch(page){
  await clip(page,'launcher');
  await page.locator('#beamCommandNewTask').click();
  await clip(page,'new-work');
- await page.locator('#beamNewTaskBlind').click();
+ await page.locator('#physicalReturnsChoose').click();
  await expect(page.locator('#physicalReturns')).toBeVisible();
 }
 async function profile(page){

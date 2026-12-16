@@ -275,10 +275,22 @@
  </div>
 </dialog>
 
-<dialog id="beamNewTask" aria-labelledby="beamNewTaskTitle">
- <div class="dialog-heading"><h2 id="beamNewTaskTitle" tabindex="-1" data-ko="새 작업" data-en="New work">새 작업</h2><button id="beamNewTaskClose" type="button" aria-label="닫기" data-ko-label="닫기" data-en-label="Close">×</button></div>
- <button id="beamNewTaskBlind" class="primary" type="button" data-ko="ASN 없는 반품 검수" data-en="Returns inspection without ASN">ASN 없는 반품 검수</button>
-</dialog>
+ <dialog id="returnAddDialog" aria-labelledby="returnAddTitle">
+  <div class="return-add-head">
+   <h2 id="returnAddTitle" tabindex="-1" data-ko="반품 작업 추가" data-en="Add return work">반품 작업 추가</h2>
+   <form method="dialog"><button type="submit" data-ko="닫기" data-en="Close">닫기</button></form>
+  </div>
+  <div class="return-add-actions">
+   <button id="physicalReturnsChoose" type="button" aria-haspopup="dialog" aria-controls="physicalReturns">
+    <strong data-ko="ASN 없이 검수" data-en="Inspect without an ASN">ASN 없이 검수</strong>
+    <small data-ko="매장을 선택하고 실물을 검수해요." data-en="Choose a store and count the items.">매장을 선택하고 실물을 검수해요.</small>
+   </button>
+   <button id="returnIntakeMode" type="button" aria-controls="returnIntake">
+    <strong data-ko="입고내역 기록" data-en="Record intake">입고내역 기록</strong>
+    <small data-ko="B2C · 반송장부터 스캔해요." data-en="B2C · Start by scanning a return waybill.">B2C · 반송장부터 스캔해요.</small>
+   </button>
+  </div>
+ </dialog>
 <dialog id="physicalFinishGrade" aria-labelledby="physicalFinishGradeTitle">
  <div class="dialog-heading"><h2 id="physicalFinishGradeTitle" tabindex="-1" data-ko="등급 선택" data-en="Select grade">등급 선택</h2><button id="physicalFinishGradeClose" type="button" aria-label="닫기" data-ko-label="닫기" data-en-label="Close">×</button></div>
  <output id="physicalGradeUnavailable" data-ko="현재 프로필에 등급이 없어요. 기준 데이터의 프로필 관리에서 실물 등급을 등록해 주세요." data-en="No grades are set for this profile. Add physical grades in reference profile management.">현재 프로필에 등급이 없어요. 기준 데이터의 프로필 관리에서 실물 등급을 등록해 주세요.</output>

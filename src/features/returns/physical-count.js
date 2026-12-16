@@ -246,7 +246,9 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     scope:()=>navigation.isPhysical()&&active&&!active.finishedAt ? JSON.stringify([active.key,selectedGrade]) : null,
     submit:code=>!queue.length&&!busy&&submitProduct(code,false),
   });
-  function openSetup(field) {
+  let setupOrigin=null;
+  function openSetup(field, origin=null) {
+    setupOrigin=origin;
     const coarse = window.matchMedia('(hover:none) and (pointer:coarse)').matches;
     openUtilityDialog('physicalReturns','physicalReturnsLaunch',coarse?'physicalReturnsTitle':field);
     fitSetup();
@@ -571,7 +573,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if (!keepStore) { selectedStore = ''; storeField.value = ''; renderStores(); }
     notice(message); render(); focus(selectedStore ? waybill : storeField);
   }
-  function open({newFlow=false,keep=false,folder=null}={}) {
+  function open({newFlow=false,keep=false,folder=null,origin=null}={}) {
     if (dialog.open || !readiness().mayReload) return;
     if(completion.open)completion.close();
     const workspace=currentScope();
@@ -585,7 +587,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     knownStores = [...new Set([...Engine.getIndex(getState().data).stores.values()].map(s => s.name).filter(Boolean))];
     next('',false);
     waybill.value = newFlow?'':incoming;
-    openSetup(newFlow&&!allowAnonymous()&&!keep?'physicalSetupWorker':'physicalStore');
+    openSetup(newFlow&&!allowAnonymous()&&!keep?'physicalSetupWorker':'physicalStore',origin);
     // Legacy history indexing is independent of starting the current count.
     // Only an admitted mutation/write owns the foreground busy state.
     const source=records;
@@ -605,7 +607,11 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   }
   $('physicalClose').onclick = () => { if (mayLeave()) dialog.close(); };
   dialog.oncancel = e => { if (!mayLeave()) e.preventDefault(); };
-  dialog.onclose = () => { if (!navigation.isPhysical() && !dialog.open) launch.focus({ preventScroll: true }); };
+  dialog.onclose = () => {
+    if(navigation.isPhysical()||dialog.open)return;
+    const target=setupOrigin?.getClientRects().length?setupOrigin:launch;
+    target.focus({preventScroll:true});
+  };
   $('physicalWaybillForm').onsubmit = e => {
     e.preventDefault();
     const manual = waybill.value.trim(), fieldInspection=storeGate.isNew(), store = selectedStore;
