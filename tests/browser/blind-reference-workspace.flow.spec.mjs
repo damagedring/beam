@@ -222,7 +222,7 @@ test('manual column mapping attaches unfamiliar headings without changing the ac
  await page.locator('#physicalSetupReference').setInputFiles({name:'이름이 다른 대조자료.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
  await expect(page.locator('#physicalSetupStatus')).toContainText('확실히 읽지 못했어요');
  const manual=page.locator('#physicalSetupManual');
- await manual.locator('summary').click();
+ await manual.locator(':scope > summary').click();
  await expect(manual.locator('#physicalSetupMapSeller')).toBeVisible();
  await manual.locator('#physicalSetupMapSeller').selectOption('목적지');
  await manual.locator('#physicalSetupMapSku').selectOption('코드값');
@@ -255,7 +255,7 @@ test('a single 2,200-row flat store workbook maps and restores the complete refe
  await page.locator('#physicalSetupReference').setInputFiles({name:'2200-row.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
  const status=page.locator('#physicalSetupStatus'), manual=page.locator('#physicalSetupManual');
  await expect(status).toContainText('확실히 읽지 못했어요');
- await manual.locator('summary').click();
+ await manual.locator(':scope > summary').click();
  await expect(manual.locator('#physicalSetupMapSeller')).toBeVisible();
  await manual.locator('#physicalSetupMapSeller').selectOption('목적지');
  await manual.locator('#physicalSetupMapSku').selectOption('코드값');
@@ -283,4 +283,52 @@ test('oversized store workbook reports its actual row limit instead of a mapping
   rows:Array.from({length:3001},(_,i)=>['한남','LARGE-'+(i+1),1]),numeric:new Set([2])}]);
  await page.locator('#physicalSetupReference').setInputFiles({name:'over-limit.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
  await expect(page.locator('#physicalSetupStatus')).toContainText('3,000행까지');
+});
+
+test('one-off column profile transfers headings without records or changing either site profile',async({beam:page,browser})=>{
+ const columns={seller:'목적지',sku:'물품 식별자',qty:'대조 숫자',name:'상품 표시명'};
+ const first=workbook([{name:'통합자료',header:[columns.seller,columns.sku,columns.qty,columns.name],
+  rows:[['한남','CUSTOM-X9',3,'비공개 가상 품목']],numeric:new Set([2])}]);
+ await launch(page);
+ await page.locator('#physicalSetupWorker').fill('데모 작성자');
+ await page.locator('#physicalSetupReference').setInputFiles({name:'내부제목.xlsx',mimeType:first.type,buffer:Buffer.from(await first.arrayBuffer())});
+ await expect(page.locator('#physicalSetupStatus')).toContainText('확실히 읽지 못했어요');
+ const manual=page.locator('#physicalSetupManual');
+ await manual.locator(':scope > summary').click();
+ await manual.locator('#physicalSetupMapSeller').selectOption(columns.seller);
+ await manual.locator('#physicalSetupMapSku').selectOption(columns.sku);
+ await manual.locator('#physicalSetupMapQty').selectOption(columns.qty);
+ await manual.locator('#physicalSetupMapName').selectOption(columns.name);
+ await manual.locator('#physicalSetupApplyMapping').click();
+ await expect(page.locator('#physicalSetupStatus')).toContainText('매장 1');
+ await page.locator('#physicalSetupProfile summary').click();
+ const download=page.waitForEvent('download');
+ await manual.locator('#physicalSetupProfileExport').click();
+ const contents=String(await buffer(await (await download).createReadStream()));
+ expect(JSON.parse(contents)).toEqual({kind:'beam-blind-return-columns',version:1,headers:columns});
+ for(const data of ['한남','CUSTOM-X9','비공개 가상 품목','내부제목','데모 작성자'])expect(contents).not.toContain(data);
+ const recipient=await browser.newContext({locale:'ko-KR',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ try{
+  const other=await recipient.newPage();
+  await other.goto(page.url());
+  const before=await other.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([key])=>/profile/i.test(key))));
+  await launch(other);
+  const second=workbook([{name:'다른 시트',header:[columns.name,columns.sku,columns.qty,columns.seller],
+   rows:[['다른 가상 품목','SECOND-A',7,'성수']],numeric:new Set([2])}]);
+  await other.locator('#physicalSetupWorker').fill('데모 수신자');
+  await other.locator('#physicalSetupReference').setInputFiles({name:'별도.xlsx',mimeType:second.type,buffer:Buffer.from(await second.arrayBuffer())});
+  await expect(other.locator('#physicalSetupStatus')).toContainText('확실히 읽지 못했어요');
+  await other.locator('#physicalSetupManual > summary').click();
+  await expect(other.locator('#physicalSetupMapSeller')).toBeVisible();
+  await other.locator('#physicalSetupProfile summary').click();
+  const load=other.locator('#physicalSetupProfileFile');
+  await load.setInputFiles({name:'profile.json',mimeType:'application/json',buffer:Buffer.from(contents.replace(columns.seller,'없는 열'))});
+  await expect(other.locator('#physicalSetupProfileStatus')).toContainText('열 제목이 모두 있지 않아요');
+  await load.setInputFiles({name:'profile.json',mimeType:'application/json',buffer:Buffer.from(contents)});
+  await expect(other.locator('#physicalSetupStatus')).toContainText('매장 1');
+  await other.locator('#physicalStore').fill('성수');await other.locator('#physicalStore').press('Enter');
+  await expect(other.locator('#physicalSetupPlanned')).toContainText('다른 가상 품목');
+  await expect(other.locator('#physicalSetupPlanned')).toContainText('7 EA');
+  expect(await other.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([key])=>/profile/i.test(key))))).toEqual(before);
+ }finally{await recipient.close();}
 });

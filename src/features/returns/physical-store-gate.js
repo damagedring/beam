@@ -1,4 +1,6 @@
 import {legacyReturnWorkbookRowLimit} from '../../domain/legacy-return-limits.js';
+import {legacyReturnProfileMaxBytes,readLegacyReturnProfile,writeLegacyReturnProfile} from '../../import/legacy-return-profile.js';
+import {MappingCore} from '../../import/mapping/profiles.js';
 import {createIndexedRecoveryStore} from '../../platform/indexed-recovery.js';
 import {validLegacyReference} from './physical-legacy-comparison.js';
 import {legacyReturnHeaderChoices,readLegacyReturnStores} from '../../import/legacy-return-stores.js';
@@ -34,14 +36,46 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
  const manual=$('physicalSetupManual'),headerOptions=$('physicalSetupHeaderOptions'),applyMapping=$('physicalSetupApplyMapping');
  const fields=$('physicalSetupManualFields'),mapStatus=$('physicalSetupMapStatus');
  const mappings=Object.fromEntries(['seller','sku','qty','name','barcode'].map(key=>[key,$('physicalSetupMap'+key[0].toUpperCase()+key.slice(1))]));
- let headerChoices=[],inspectedFile=null,mapGeneration=0;
+ const profileFile=$('physicalSetupProfileFile'), profileExport=$('physicalSetupProfileExport');
+ const profileStatus=$('physicalSetupProfileStatus'), profilePanel=$('physicalSetupProfile');
+ let headerChoices=[],inspectedFile=null,mapGeneration=0,profileGeneration=0,exportedMapping=null;
+ const clearProfileExport=()=>{exportedMapping=null;profileExport.disabled=true;};
+ const profileMessage=(ko,en)=>{profileStatus.textContent=l(ko,en);};
+ profileExport.onclick=()=>{
+  if(!exportedMapping||failure||pending)return;
+  const url=URL.createObjectURL(new Blob([exportedMapping],{type:'application/json'}));
+  const link=node('a');link.href=url;link.download='Beam-Blind-Columns.beam-profile.json';
+  profilePanel.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ };
+ profileFile.onchange=async()=>{
+  const selected=profileFile.files[0], source=file.files[0], token=++profileGeneration;
+  profileFile.value='';
+  if(!selected||!source)return;
+  profileMessage('프로필을 확인하고 있어요…','Checking the profile…');
+  let headers=null;
+  try{if(selected.size<=legacyReturnProfileMaxBytes)headers=readLegacyReturnProfile(await selected.text());}catch{/* Read failure leaves the current workbook untouched. */}
+  if(token!==profileGeneration||file.files[0]!==source||!mode||!live())return;
+  if(!headers){profileMessage('블라인드 검수용 열 연결 프로필을 선택해 주세요.','Choose a Blind inspection column profile.');return;}
+  const display=Object.values(headers).map(MappingCore.comparableHeader);
+  if(!headerChoices.some(({names})=>display.every(title=>names.some(value=>MappingCore.comparableHeader(value)===title)))){
+   profileMessage('이 엑셀에 프로필의 열 제목이 모두 있지 않아요. 엑셀이나 열 연결을 확인해 주세요.','This workbook does not have every column in the profile. Check the workbook or map its columns.');return;
+  }
+  profileMessage('프로필의 열 연결을 적용하고 있어요…','Applying the profile’s column mapping…');
+  const selectedHeader=headerChoices.findIndex(({names})=>display.every(title=>names.some(value=>MappingCore.comparableHeader(value)===title)));
+  headerOptions.value=String(selectedHeader);showMapping();
+  for(const [role,select] of Object.entries(mappings)){
+   select.value=Array.from(select.options).find(({value})=>headers[role]&&MappingCore.comparableHeader(value)===MappingCore.comparableHeader(headers[role]))?.value??'';
+  }
+  await applyColumns();
+ };
  function fieldValues(){return Object.fromEntries(Object.entries(mappings).map(([key,select])=>[key,select.value]));}
  function validateMapping(){
   const {seller,sku,qty,...optional}=fieldValues(),values=[seller,sku,qty,...Object.values(optional).filter(Boolean)];
   applyMapping.disabled=pending||!seller||!sku||!qty||new Set(values).size!==values.length;
  }
  function resetMapping(){
-  ++mapGeneration;inspectedFile=null;headerChoices=[];manual.open=false;
+  ++mapGeneration;++profileGeneration;inspectedFile=null;headerChoices=[];manual.open=false;
+  profilePanel.open=false;profileFile.value='';profileFile.disabled=false;profileStatus.textContent='';clearProfileExport();
   fields.hidden=true;headerOptions.replaceChildren();applyMapping.disabled=true;mapStatus.textContent='';
  }
  function showMapping(){
@@ -54,8 +88,11 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
   }
   validateMapping();
  }
- headerOptions.onchange=showMapping;
- for(const select of Object.values(mappings))select.onchange=validateMapping;
+ function flagMappingChanges(){
+  ++profileGeneration;clearProfileExport();profileStatus.textContent='';
+ }
+ headerOptions.onchange=()=>{flagMappingChanges();showMapping();};
+ for(const select of Object.values(mappings))select.onchange=()=>{flagMappingChanges();validateMapping();};
  manual.ontoggle=async()=>{
   const source=file.files[0];
   if(!manual.open||!source||source===inspectedFile)return;
@@ -78,7 +115,11 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
     :l('선택할 수 있는 열 제목을 찾지 못했어요.','Could not find column headings to choose from.');
   }
  };
- applyMapping.onclick=()=>{if(!applyMapping.disabled)void loadReference({manual:true,...fieldValues()});};
+ function applyColumns(){
+  validateMapping();if(applyMapping.disabled)return;
+  ++profileGeneration;return loadReference({manual:true,...fieldValues()});
+ }
+ applyMapping.onclick=()=>{profileStatus.textContent='';void applyColumns();};
  function render(name){
   $('physicalNewSetup').hidden=!mode;
   if(!mode)return;
@@ -134,8 +175,8 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
  file.onchange=()=>{resetMapping();return loadReference();};
  async function loadReference(override){
   const token=++version;++admission;
-  stores=[];key=null;keyScope=null;failure=false;resetOrder();
-  const chosen=file.files[0];pending=!!chosen;validateMapping();
+  stores=[];key=null;keyScope=null;failure=false;resetOrder();clearProfileExport();
+  const chosen=file.files[0];pending=!!chosen;profileFile.disabled=pending;validateMapping();
   const status=$('physicalSetupStatus');
   status.textContent=chosen?l('엑셀에서 매장별 예정수량을 읽고 있어요…','Reading planned units by store…'):'';
   changed(true);
@@ -145,10 +186,17 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
    const parsed=await readLegacyReturnStores(chosen,undefined,profile);
    if(!override&&profile!==getReferenceHeaders())throw Error('Active profile changed.');
    if(token!==version||!mode||!live())return;
-   stores=parsed;if(override)manual.open=false;status.textContent=l('기준 엑셀 연결됨 · 매장 ','Reference workbook attached · Stores: ')+names().length;
+   stores=parsed;
+   if(override){
+    const {manual:_manual,...mapped}=override;
+    exportedMapping=writeLegacyReturnProfile(mapped);profileExport.disabled=!exportedMapping;
+    profileMessage('열 연결이 적용됐어요. 프로필에는 엑셀 데이터가 들어가지 않아요.','Mapping applied. The profile does not include workbook data.');
+   }
+   status.textContent=l('기준 엑셀 연결됨 · 매장 ','Reference workbook attached · Stores: ')+names().length;
   }catch(problem){
    if(token!==version||!mode||!live())return;
    failure=true;
+   if(override)profileMessage('이 엑셀에 열 연결을 적용하지 못했어요.','Could not apply the column mapping to this workbook.');
    const max=legacyReturnWorkbookRowLimit.toLocaleString('en-US');
    status.textContent=problem?.name==='LegacyReturnWorkbookRowLimit'
     ?l('기준 엑셀은 품목 '+max+'행까지 연결할 수 있어요. 매장 단위로 자료를 나눠 주세요.','The reference workbook supports up to '+max+' item rows. Split the workbook by store.')
@@ -156,7 +204,7 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
     ?l('요약의 오더·매장·등급이 연결된 상세와 맞지 않아요. 기준 엑셀을 확인해 주세요.','The summary order, store or grade does not match its linked detail. Check the workbook.')
     :l('엑셀에서 매장·SKU·확인수량을 확실히 읽지 못했어요. 엑셀 열을 직접 연결하거나 다른 파일을 선택해 주세요.','Could not identify stores, SKUs and checked quantities. Map the columns or choose another workbook.');
   }finally{
-   if(token===version&&mode&&live()){pending=false;validateMapping();changed(true);}
+   if(token===version&&mode&&live()){pending=false;profileFile.disabled=false;validateMapping();changed(true);}
   }
  }
  $('physicalOptionalWaybill').onchange=()=>{

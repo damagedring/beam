@@ -121,6 +121,13 @@
    </div>
    <button id="physicalSetupApplyMapping" type="button" data-ko="연결 적용" data-en="Apply mapping" disabled>연결 적용</button>
    <p id="physicalSetupMapStatus" role="status"></p>
+   <details id="physicalSetupProfile">
+    <summary data-ko="일회용 열 연결 프로필" data-en="One-off column profile">일회용 열 연결 프로필</summary>
+    <p data-ko="열 제목만 공유해요. 받는 사람도 기준 엑셀을 따로 열어야 해요." data-en="Shares column headings only. The recipient opens their reference workbook separately.">열 제목만 공유해요. 받는 사람도 기준 엑셀을 따로 열어야 해요.</p>
+    <label><span data-ko="일회용 프로필 불러오기" data-en="Open one-off profile">일회용 프로필 불러오기</span><input id="physicalSetupProfileFile" type="file" accept=".json,application/json"></label>
+    <button id="physicalSetupProfileExport" type="button" disabled data-ko="일회용 프로필 다운로드" data-en="Download one-off profile">일회용 프로필 다운로드</button>
+    <p id="physicalSetupProfileStatus" role="status"></p>
+   </details>
   </details>
  </section>
  <section id="physicalStoreGate" aria-label="매장 선택" data-ko-label="매장 선택" data-en-label="Select store">
