@@ -67,13 +67,21 @@ test('desktop selects among 40 stores and reviews the mapped plan without dialog
  await expect(dialog).toHaveAttribute('data-setup-phase','review');
  await expect(store).toHaveValue('가상 매장 40');
  await expect(page.locator('#physicalSetupReference')).toBeHidden();
- await expect(page.locator('#physicalSetupPlanned .physical-plan-title')).toContainText('36 EA');
+ const grades=page.locator('#physicalSetupOrder'),start=page.locator('#physicalStart');
+ await expect(grades).toBeFocused();
+ await expect(grades.locator('option')).toHaveText(['등급 선택','A','B']);
+ await expect(start).toBeDisabled();
+ await expect(page.locator('#physicalSetupPlanned')).toBeHidden();
+ await grades.selectOption('A');
+ await expect(page.locator('#physicalSetupPlanned .physical-plan-title')).toContainText('16 EA');
+ await grades.selectOption('B');
+ await expect(page.locator('#physicalSetupPlanned .physical-plan-title')).toContainText('20 EA');
  await expect(page.locator('#physicalSetupPlanned dl > div:visible')).toHaveCount(3);
- await expect(page.locator('#physicalStart')).toBeFocused();
+ await expect(start).toBeEnabled();
  await measured(dialog);
  await page.screenshot({path:info.outputPath('03-review.png')});
  await page.locator('#physicalSetupPlanPagerNext').press('Space');
- await expect(page.locator('#physicalSetupPlanned dl > div:visible').first()).toContainText('SKU-4');
+ await expect(page.locator('#physicalSetupPlanned dl > div:visible').first()).toContainText('SKU-8');
  await page.locator('#physicalOptionalWaybill').check();
  await expect(page.locator('#physicalWaybill')).toBeFocused();
  await measured(dialog);
@@ -83,9 +91,12 @@ test('desktop selects among 40 stores and reviews the mapped plan without dialog
  await expect(store).toBeFocused();
  await expect(page.locator('#physicalSetupStatus')).toContainText('매장 40');
  await store.fill('매장 39');await store.press('Enter');
- await page.locator('#physicalStart').press('Space');
+ await expect(grades).toHaveValue('');
+ await expect(start).toBeDisabled();
+ await grades.selectOption('A');
+ await start.press('Space');
  await expect(page.locator('#physicalStoreName')).toHaveText('가상 매장 39');
- await expect(page.locator('#physicalTotal')).toContainText('예정 36 EA');
+ await expect(page.locator('#physicalTotal')).toContainText('예정 16 EA');
 });
 
 test('mobile keeps existing store search and full preview without desktop paging',async({beam:page})=>{

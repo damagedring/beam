@@ -203,6 +203,12 @@
  #physicalReturns[data-setup-phase=history] #physicalSaved{max-block-size:min(48dvh,18rem);overflow:auto;overscroll-behavior:contain}
  #physicalReturns[data-setup-phase=review]{padding-block:12px}
  #physicalReturns[data-setup-phase=review] #physicalStoreForm{margin-block:2px 4px}
+ #physicalReturns[data-setup-phase=review] #physicalStoreGate:has(#physicalSetupOrderLabel:not([hidden])){
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(9rem,auto);column-gap:12px;align-items:end;
+ }
+ #physicalReturns[data-setup-phase=review] #physicalSetupOrderLabel:not([hidden]){
+  margin-block:2px 4px;min-width:0;max-width:16rem;
+ }
  #physicalReturns[data-setup-phase=review] #physicalSetupPlanned dl > div[hidden]{display:none}
  #physicalReturns[data-setup-phase=review] #physicalSetupPlanned{padding-block:4px}
  #physicalReturns[data-setup-phase=review] #physicalSetupPlanned dl div{padding-block:5px}
