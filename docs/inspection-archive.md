@@ -2,7 +2,7 @@
 
 A `.beam` file is a protected, read-only copy of one selected completed inspection. It is not a backup, a delivery receipt, or permission to restore, finish, or change work. The live console, JSON and XLSX reports, and provider destinations keep their existing rules.
 
-## Set up once
+## Prepare keys only for encrypted files
 
 From **Settings → Prepare offline reader**, open the separate reader on the reader’s browser. Prepare it while connected and bookmark its address. The reader can start afterward without network access. Preparation installs only verified static code and display assets for that route. It does not install a worker on the live inspection page, store a workbook, or cache a key or an inspection.
 

@@ -309,7 +309,7 @@ export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMP
   const strings=await reader.strings(),formats=styleFormats(await reader.xml('xl/styles.xml'));
   const report=!profile?.manual&&await readLinkedStoreSummaries(reader,sheets,file.name,{
   value:cell=>readCell(cell,strings,formats,false),headerText:cell=>headerText(cell,strings,formats),
-  normalize,pos,localLink,linkedRows,linkedError,safe,nodes,limit:legacyReturnWorkbookRowLimit,limitError:workbookLimitError,
+  normalize,pos,localLink,linkedRows,linkedError,safe,nodes,hasValue,limit:legacyReturnWorkbookRowLimit,limitError:workbookLimitError,
   rowQty:(cell,row,sheet)=>rowCell(cell,strings,formats,true,row,'qty',sheet),
   rowBarcode:(cell,row,sheet)=>rowCell(cell,strings,formats,false,row,'barcode',sheet),
  });

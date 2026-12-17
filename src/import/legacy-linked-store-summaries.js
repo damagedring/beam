@@ -1,7 +1,7 @@
 // A store-level link can serve multiple summary rows. Only a populated
 // same-workbook link (possibly vertically merged) establishes sheet identity.
 export async function readLinkedStoreSummaries(reader,sheets,file,helpers){
- const {value,headerText,normalize,pos,localLink,linkedRows,linkedError,safe,rowQty,rowBarcode,limit,limitError,nodes}=helpers;
+ const {value,headerText,normalize,pos,localLink,linkedRows,linkedError,safe,rowQty,rowBarcode,hasValue,limit,limitError,nodes}=helpers;
  const orderNames=['삭제예정ro#','삭제예정ro','ro#'];
  const reasonNames=['반품사유','반품등급','재등록등급','등급'];
  const find=(row,columns)=>{
@@ -51,7 +51,9 @@ export async function readLinkedStoreSummaries(reader,sheets,file,helpers){
  const stores=new Map(), storeCodes=new Map(), storeSheets=new Map();
  for(const [r,row] of rows){
   if(r<=n)continue;
-  const id=read(row,h.get('id')), group=read(row,h.get('group')), reported=read(row,h.get('qty'));
+  const id=read(row,h.get('id')), group=read(row,h.get('group'));
+  // A reported summary total only signals that a row is populated. The linked detail owns the comparison quantity.
+  const reported=hasValue(row.get(h.get('qty')));
   const sr=merges.get(h.get('store')+':'+r)??r, cr=merges.get(h.get('code')+':'+r)??r;
   const store=read(rows.get(sr),h.get('store')), code=read(rows.get(cr),h.get('code'));
   const linkRow=merges.get(h.get('link')+':'+r)??r,target=links.get(linkRow);
