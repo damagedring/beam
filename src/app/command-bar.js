@@ -286,9 +286,12 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  }
  async function submit(chosenId=null,previewOnly=false,advance=false){
   if(!dialog.open||!selected||!input.value.trim()||!menu.hidden)return;
-  if(!previewOnly&&!canLeave()){announce(blocked());return;}
-  const generation=++epoch,kind=selected.kind,value=input.value.trim(),label=kind==='inventory'?box.value.trim():'';
-  const options={mode:returnMode,clue:clue.value,includeReceived:received.checked,previewOnly};
+  const kind=selected.kind,mayLeave=canLeave();
+  // A partial Returns scan prevents switching work, not browsing its receipts.
+  const preview=previewOnly||(!mayLeave&&kind==='returns'&&!chosenId);
+  if(!preview&&!mayLeave){announce(blocked());return;}
+  const generation=++epoch,value=input.value.trim(),label=kind==='inventory'?box.value.trim():'';
+  const options={mode:returnMode,clue:clue.value,includeReceived:received.checked,previewOnly:preview};
   const result=await resolve(kind,value,label,chosenId,options);
   if(!dialog.open||generation!==epoch)return;
   clearMatches();
