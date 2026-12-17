@@ -151,21 +151,17 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   const barcode = receipt.locator('.beam-ticket-code-plate');
   const codeLabel = receipt.locator('.beam-ticket-code-label');
   const placeholder = barcode.locator('.beam-ticket-code-placeholder');
-  await expect(codeLabel).toHaveText('스캔 불가');
-  await expect(barcode.locator('svg')).toHaveCount(0);
-  await expect(placeholder).toBeVisible();
-  await expect(placeholder).toHaveCSS('filter', 'blur(3.8px)');
-  await expect(placeholder).toHaveCSS('background-image', /^repeating-linear-gradient/);
-  expect((await barcode.boundingBox()).height).toBeGreaterThanOrEqual(54);
-  await expect(barcode).toHaveCSS('background-image', /^linear-gradient/);
+  await expect(codeLabel).toHaveText('CODE 128');
+  await expect(barcode.locator('svg g rect').first()).toBeVisible();
+  await expect(placeholder).toHaveCount(0);
+  await expect(receipt.locator('[data-intake-barcode]')).toHaveCount(0);
   for (const direction of ['ArrowDown', 'ArrowUp']) {
     await receipt.press(direction);
     await expect(receipt).toHaveAttribute('data-long-peek', 'true');
     await expectPaper(pendingPaper);
     await expect(intake).toHaveAttribute('data-intake-state', 'pending');
-    await expect(barcode.locator('svg')).toHaveCount(0);
+    await expect(barcode.locator('svg g rect').first()).toBeVisible();
   }
-  await expect(barcode).toHaveCSS('background-image', /^linear-gradient/);
   await page.screenshot({ path: info.outputPath('intake-pending.png') });
   await page.locator('#theme').click();
   await expectPaper(pendingPaper);
@@ -214,7 +210,7 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await expect(page.locator('#beamStage [data-id=RET-101]')).toBeVisible();
   await expect(intake).toHaveAttribute('data-intake-state', 'pending');
   await expect(stamp).toHaveCount(0);
-  await expect(barcode.locator('svg')).toHaveCount(0);
+  await expect(barcode.locator('svg g rect').first()).toBeVisible();
   await expectPaper(pendingPaper);
 
   await page.locator('[data-beam-mode=b2b]').click();
@@ -237,8 +233,24 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await expect(intake).toHaveAttribute('id', /beam-intake-stamp-/);
   await expect(intake).not.toHaveAttribute('data-intake-state', 'pending');
   await expect(stamp).toHaveCount(0);
-  await expect(barcode.locator('svg')).toHaveCount(0);
+  await expect(barcode.locator('svg g rect').first()).toBeVisible();
   await expectPaper(defaultPaper);
+});
+
+test('B2C launcher shows the real receipt barcode without local intake confirmation', async ({ beam: page }) => {
+  await attachReference(page, ...workbook());
+  await page.locator('#beamHomeBack').click();
+  const dialog=page.locator('#beamCommand');
+  await expect(dialog).toBeVisible();
+  await dialog.locator('#beamCommandFilterToggle').click();
+  await dialog.locator('[data-launch-channel=b2c]').click();
+  await enterScan(dialog.locator('#beamCommandValue'), 'Intake Demo');
+  const receipt=dialog.locator('#beamCommandMatches [data-center=true]');
+  await expect(receipt).toBeVisible();
+  await expect(receipt.locator('[data-intake-state=pending]')).toContainText('입고 미확인');
+  await expect(receipt.locator('.beam-ticket-code-label')).toHaveText('CODE 128');
+  await expect(receipt.locator('.beam-ticket-code-plate svg g rect').first()).toBeVisible();
+  await expect(receipt.locator('[data-intake-barcode]')).toHaveCount(0);
 });
 
 test('intake does not count codes shared by two products or a product and packaging', async ({ beam: page }) => {

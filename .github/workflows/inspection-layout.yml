@@ -25,9 +25,9 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Verify inspection layout and recovery
         run: npm run test:inspection-layout -- --output=evidence/layout-flow --reporter=list
-      - name: Verify compact intake card
+      - name: Verify compact intake and B2C receipts
         if: ${{ !cancelled() && steps.install-browser.outcome == 'success' }}
-        run: npx playwright test return-intake.flow.spec.mjs --grep 'intake uses a compact party header' --output=evidence/layout-intake --reporter=list
+        run: npx playwright test return-intake.flow.spec.mjs --grep 'intake uses a compact party header|completed local intake stamps|B2C launcher shows the real receipt barcode' --output=evidence/layout-intake --reporter=list
       - name: Compare the existing Returns console in both themes
         if: ${{ !cancelled() && steps.install-browser.outcome == 'success' }}
         run: npm run test:visual -- --grep 'Returns inspection in both themes' --output=evidence/layout-visual --reporter=list

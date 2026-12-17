@@ -1,3 +1,4 @@
+import { createIntakeBarcodePolicy } from './intake-barcode-policy.js';
 import { bindFolderSwipes, bindReceiptPaging, phoneFolderReel } from '../../components/folder-reel/touch.js';
 import { returnTrackingDisplayValues } from '../../domain/search-keys.js';
 import { isPostedReturnReceipt } from '../../domain/return-receipt-status.js';
@@ -148,15 +149,9 @@ function ticketBarcodeSvg(value,search){
  const background=search?'':'<rect width="100%" height="100%" fill="#fff"/>';
  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+encoded.modules+' 88" width="'+(encoded.modules*2)+'" height="88" role="img" aria-label="'+label+'" preserveAspectRatio="none" shape-rendering="crispEdges">'+background+'<g fill="#000">'+rects+'</g></svg>';
 }
-const unscannableBarcode='<span class="beam-ticket-code-placeholder" aria-hidden="true"></span>';
-function paintIntakeBarcode(slot, confirmed){
- const stub=slot.closest('.beam-paper-ticket')?.querySelector('[data-intake-barcode]');
- if(!stub||stub.dataset.scannable===String(confirmed))return;
- const plate=stub.querySelector('.beam-ticket-code-plate');
- plate.innerHTML=confirmed?ticketBarcodeSvg(stub.dataset.intakeBarcode,true):unscannableBarcode;
- stub.querySelector('.beam-ticket-code-label').textContent=confirmed?'CODE 128':beamL('스캔 불가','Not scannable');
- stub.dataset.scannable=String(confirmed);
-}
+const intakeBarcode=createIntakeBarcodePolicy({
+ render:ticketBarcodeSvg,notScannable:()=>beamL('스캔 불가','Not scannable'),escape:esc,
+});
 function beamTicketFace(id,mode,compact=false,{long=false,quick=false,search=false}={}){
  const raw=rawRows(id),entry=uiIndex().orderSearch.get(id),head=raw[0]||{};
  const party=beamPartyLabel(id,mode),ext=receiptDisplay(id)||'—',value=compact?'':receiptBarcodeValue(id),d=beamIndex().dateById.get(id);
@@ -171,11 +166,8 @@ function beamTicketFace(id,mode,compact=false,{long=false,quick=false,search=fal
   ['unreported',beamL('미기재','Unreported'),stock.unreported]
  ].filter(([, , n])=>n>0).map(([type,label,n])=>'<span class="beam-receipt-stock-count" data-stock="'+type+'">'+label+' <b>'+esc(n.toLocaleString())+'</b></span>').join('')+'</span>':'';
  const date=d?'<span class="beam-center-date">'+beamL('전달일','Sent on')+' <time datetime="'+esc(d)+'">'+esc(d)+'</time></span>':'';
- const gated=search&&mode==='b2c'&&value;
- const barcode=value?'<span class="beam-ticket-code-scroll"><span class="beam-ticket-code-plate">'+
-  (gated?unscannableBarcode:ticketBarcodeSvg(value,search))+'</span></span>':'';
- const policy=gated?' data-intake-barcode="'+esc(value)+'" data-scannable="false"':'';
- const codeLabel=gated?beamL('스캔 불가','Not scannable'):'CODE 128';
+ const {plate,attributes:policy,label:codeLabel}=intakeBarcode.ticket(value,{mode,search});
+ const barcode=value?'<span class="beam-ticket-code-scroll"><span class="beam-ticket-code-plate">'+plate+'</span></span>':'';
  const pda=compact?'':(value?'<span class="beam-ticket-pda"'+policy+'><span class="beam-ticket-pda-caption"><b title="'+esc(value)+'">'+esc(value)+'</b><span class="beam-ticket-code-label">'+codeLabel+'</span></span>'+barcode+'</span>':'<small>'+beamL('바코드로 표시할 수 없는 키','Key unavailable for barcode')+'</small>');
  return '<span class="beam-ticket beam-paper-ticket '+(compact?'beam-side':'beam-center-paper')+(quick?' beam-ticket-quick':'')+'">'
  +'<span class="beam-paper-top"><span class="beam-paper-ref"><span>RETURN ORDER</span><b title="'+esc(ext)+'">'+esc(ext)+'</b></span><span class="beam-paper-party"><b title="'+esc(party)+'">'+esc(party)+'</b>'+(mode==='b2c'?'<span class="beam-intake-stamp" data-intake-stamp="'+esc(id)+'" data-intake-state="checking" hidden></span>':'')+'<b>'+amount+' EA</b></span>'+stockMarkup+(quick?pda:'')+'</span>'
@@ -308,7 +300,7 @@ function beamSizeLongFolder(){
  stage.style.setProperty('--beam-peek-height',Math.ceil(Math.max(base,needed))+'px');
 }
 function paintSearchIntakeStamps(stage,mode=beam.mode){
- if(mode==='b2c')returnIntake.paintStamps(stage,paintIntakeBarcode);
+ if(mode==='b2c')returnIntake.paintStamps(stage,intakeBarcode.paint);
 }
 function beamPeekFolder(el,step,{wrap=false,reveal=true}={}){
  const group=beam.phase!=='asn'&&beam.groups?.byId.get(el?.dataset.id);
