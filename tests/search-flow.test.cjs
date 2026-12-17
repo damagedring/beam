@@ -239,6 +239,7 @@ modes.onclick({target:{closest:()=>({dataset:{beamMode:'b2b'}})}});
 type('beamQuery','성수');
 // Escape mirrors the back button and lets modal / popover controls go first.
 const closed=[],returned=[];
+let launched=0;
 c.document.querySelector=()=>null;c.beamView=(search,animate)=>returned.push({search,animate});
 for(const id of ['fileMenuPanel','questPeek','orderInfoPopover'])$(id).hidden=true;
 const layerStates={discrepancyPopover:false,receiptList:true,storeList:true};
@@ -248,13 +249,13 @@ const {beamInspectionEscape:escInspection}=createReturnsNavigation({$,document:c
  beamResetSelection:search.beamResetSelection,beamView:(...args)=>c.beamView(...args),getState:()=>c.state,
  isImportBusy:()=>c.dataImportBusy,rawRows:c.rawRows,uiIndex:c.uiIndex,returnProgressMarkers:c.returnProgressMarkers,
  closeFileMenu(){},endQuestPeek(){},closeOrderInfo(){},closeDiscrepancyPreview:(...args)=>c.closeDiscrepancyPreview(...args),
- closeReceiptList(){},closeStoreList(){}});
+ closeReceiptList(){},closeStoreList(){},openLauncher(){launched++;}});
 inspecting=true;
-escInspection(ev('Escape',$('barcode')));assert.deepEqual(closed,['discrepancy']);assert.equal(returned.length,0);
-c.document.querySelector=()=>({open:true});escInspection(ev('Escape',$('barcode')));assert.equal(returned.length,0);
-c.document.querySelector=()=>null;escInspection(ev('Escape',$('barcode'),{isComposing:true}));assert.equal(returned.length,0);
-escInspection(ev('Escape',$('barcode')));assert.deepEqual(returned,[{search:true,animate:true}]);assert.equal(beam.query,'성수');
-inspecting=false;escInspection(ev('Escape',$('beamQuery')));assert.equal(returned.length,1);
+escInspection(ev('Escape',$('barcode')));assert.deepEqual(closed,['discrepancy']);assert.equal(launched,0);
+c.document.querySelector=()=>({open:true});escInspection(ev('Escape',$('barcode')));assert.equal(launched,0);
+c.document.querySelector=()=>null;escInspection(ev('Escape',$('barcode'),{isComposing:true}));assert.equal(launched,0);
+escInspection(ev('Escape',$('barcode')));assert.equal(launched,1);assert.deepEqual(returned,[]);assert.equal(beam.query,'성수');
+inspecting=false;escInspection(ev('Escape',$('beamQuery')));assert.equal(launched,1);
 const {createCombinedImportProgress}=require('../src/app/reference-import.js');
 const importNotices=[];
 c.status=createCombinedImportProgress({
