@@ -149,7 +149,7 @@ for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files
    await page.keyboard.type('0000456');
    await page.keyboard.press('Enter');
    await page.keyboard.press('Space');
-   await expect(dialog.getByRole('status').last()).toBeEmpty();
+   await expect(dialog.locator('.beam-portable-status')).toBeEmpty();
    expect(downloads).toHaveLength(0);
    page.off('download',capture);
    await dialog.getByRole('button',{name:'취소',exact:true}).click();
