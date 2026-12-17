@@ -1,7 +1,7 @@
 // A store-level link can serve multiple summary rows. Only a populated
 // same-workbook link (possibly vertically merged) establishes sheet identity.
 export async function readLinkedStoreSummaries(reader,sheets,file,helpers){
- const {value,headerText,normalize,pos,localLink,linkedRows,linkedError,safe,rowQty,limit,limitError,nodes}=helpers;
+ const {value,headerText,normalize,pos,localLink,linkedRows,linkedError,safe,rowQty,rowBarcode,limit,limitError,nodes}=helpers;
  const orderNames=['삭제예정ro#','삭제예정ro','ro#'];
  const reasonNames=['반품사유','반품등급','재등록등급','등급'];
  const find=(row,columns)=>{
@@ -99,7 +99,7 @@ export async function readLinkedStoreSummaries(reader,sheets,file,helpers){
    if(job.skus.has(sku))throw linkedError();
    if(++total>limit)throw limitError();
    job.skus.add(sku);
-   const code=barcode?read(row,barcode):'';
+   const code=barcode?rowBarcode(row.get(barcode),r,sheet):'';
    if(code&&(!safe(code,160)||job.codes.has(code)&&job.codes.get(code)!==sku))throw linkedError();
    if(code)job.codes.set(code,sku);
    job.rows.push({sku,...(name?{name}:{}),checked:checked===''?null:checked,source:sheet+'!'+(cell?.r??'행'+r)});

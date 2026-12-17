@@ -43,7 +43,7 @@ test('legacy Returns preserves the explicit barcode mask and rejects conflicting
 test('linked legacy grade orders stay separate within one store and preserve local item evidence',async({page})=>{
  const {stores}=await importFixture(page,'linked-valid');
  expect(stores.map(r=>[r.store,r.orderId,r.grade,r.reference.rows.map(s=>[s.sku,s.checked]),r.codes])).toEqual([
-  ['한남','ORD-001','A',[['0008',4],['DM-044',2]],[['0012345678901','0008'],['0012345678910','DM-044']]],
+  ['한남','ORD-001','A',[['0008',4],['DM-044',2]],[['0012345678901','0008'],['1234567890123','DM-044']]],
   ['한남','ORD-002','B',[['DM-044',3]],[['0012345678910','DM-044']]],
   ['성수','ORD-003','C',[['DM-071',5]],[['0012345678999','DM-071']]],
  ]);

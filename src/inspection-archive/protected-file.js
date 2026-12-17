@@ -104,8 +104,12 @@ export function createInspectionFileCodec({suite,validateProjection}) {
         bounded.throwIfAborted();
         plain = joinProtected(manifest,recordBytes);
         packed = await compressInspectionBytes(plain,{signal:bounded});
-        if (mode==='encrypted') ciphertext = await suite.seal(packed,{signal:bounded});
-        file = formatInspectionFrame(packageId,ciphertext??packed,{mode});
+        if (mode==='encrypted') {
+          const sealed=await suite.seal(packed,{signal:bounded});
+          if (!(sealed instanceof Uint8Array) || !sealed.byteLength) fail('invalid');
+          ciphertext=sealed;
+        }
+        file = formatInspectionFrame(packageId,mode==='encrypted'?ciphertext:packed,{mode});
         const fileHash=await digest(file);
         // Scope, revision, consent, or key generation may have changed since
         // the caller selected its snapshot. Never release those stale bytes.

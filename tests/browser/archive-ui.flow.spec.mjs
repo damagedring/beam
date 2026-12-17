@@ -137,6 +137,23 @@ for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files
    await expect(dialog.getByText('암호화 꺼짐',{exact:true})).toBeVisible();
    await expect(dialog.getByText(/작성자|출처/).first()).toBeVisible();
   }
+  if(!plain&&screenshot==='portable-outbound-while-working.png'){
+   const begin=dialog.getByRole('button',{name:'암호화하지 않은 사본 만들기'});
+   await begin.click();
+   const save=dialog.getByRole('button',{name:'사본 저장',exact:true});
+   await expect(save).not.toBeFocused();
+   const downloads=[];
+   const capture=download=>downloads.push(download);
+   page.on('download',capture);
+   await save.focus();
+   await page.keyboard.type('0000456');
+   await page.keyboard.press('Enter');
+   await page.keyboard.press('Space');
+   await expect(dialog.getByRole('status').last()).toBeEmpty();
+   expect(downloads).toHaveLength(0);
+   page.off('download',capture);
+   await dialog.getByRole('button',{name:'취소',exact:true}).click();
+  }
   const intake=options.intake===true, inventory=options.inventory===true, tandem=options.asn===true, blind=options.blind===true;
   const scope=blind?'Blind Studio · '+blindWaybill:tandem?'Fictional store · TEST-1':intake?'RET-101':
    inventory?'LOC-ARCHIVE · Location 전체':'EVIDENCE-ORDER · CARTON-1';

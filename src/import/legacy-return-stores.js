@@ -249,7 +249,7 @@ async function readLinkedOrders(reader,sheets,strings,formats,file,profile){
    if(++outputRows>legacyReturnWorkbookRowLimit)throw workbookLimitError();
    used.add(JSON.stringify([target.sheet,r]));
    const sku=value(cells.get(schema.get('sku'))),qtyCell=cells.get(schema.get('qty')), checked=rowCell(qtyCell,strings,formats,true,r,'qty');
-   const barcode=schema.has('barcode')?value(cells.get(schema.get('barcode'))):'';
+   const barcode=schema.has('barcode')?rowCell(cells.get(schema.get('barcode')),strings,formats,false,r,'barcode',target.sheet):'';
    if(!safe(sku,160)||skus.has(sku)||barcode&&(!safe(barcode,160)||codes.has(barcode)&&codes.get(barcode)!==sku))throw linkedError();
    if(checked!==''&&!Number.isSafeInteger(knownTotal+=checked))throw linkedError();
    skus.add(sku);if(barcode)codes.set(barcode,sku);
@@ -311,6 +311,7 @@ export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMP
   value:cell=>readCell(cell,strings,formats,false),headerText:cell=>headerText(cell,strings,formats),
   normalize,pos,localLink,linkedRows,linkedError,safe,nodes,limit:legacyReturnWorkbookRowLimit,limitError:workbookLimitError,
   rowQty:(cell,row,sheet)=>rowCell(cell,strings,formats,true,row,'qty',sheet),
+  rowBarcode:(cell,row,sheet)=>rowCell(cell,strings,formats,false,row,'barcode',sheet),
  });
  if(report)return report;
  const linked=await readLinkedOrders(reader,sheets,strings,formats,file.name,profile);

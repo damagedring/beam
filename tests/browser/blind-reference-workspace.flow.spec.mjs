@@ -535,6 +535,7 @@ test('blind recent input compares legacy quantities live and restores matched, e
  await expect(page.locator('#physicalLegacyReference')).toBeHidden();
  await expect(page.locator('#physicalReferenceResults')).toBeVisible();
  await expect(page.locator('#physicalReferenceResults tr[data-reference-state=excess]')).toContainText('+1');
+ await expect(page.locator('#physicalReferenceResults tr[data-reference-state=excess]')).toContainText('0012345600012');
  await expect(page.locator('#physicalReferenceResults tr[data-reference-state=review]')).toContainText('수량 미정');
 });
 

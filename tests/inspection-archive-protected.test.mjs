@@ -16,6 +16,13 @@ function harness(patch={}) {
   return createInspectionFileCodec({suite,validateProjection});
 }
 
+test('encrypted archive sealing cannot publish a file without ciphertext',async()=>{
+  for (const result of [undefined,null,new Uint8Array()]) {
+    const codec=harness({seal:async()=>result});
+    await assert.rejects(()=>codec.seal(record,{scope:'fixture-scope',authorize:allow}),{code:'invalid'});
+  }
+});
+
 test('repackaging keeps canonical evidence and identity but changes opaque package identity',async()=>{
   const codec=harness();
   const a=await codec.seal(record,{scope:'fixture-scope',authorize:allow});

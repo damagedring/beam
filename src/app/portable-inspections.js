@@ -130,8 +130,8 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
  const plainOrigin=()=>l('파일은 검증했지만 작성자나 출처는 확인할 수 없어요.','File structure checked. Author and origin are unverified.');
  function settings(source){
   return stage(l('검수 보관 파일 설정','Inspection archive settings'),{source,content:signal=>{
-   const help=el('p',l('보관 파일은 지정한 열람 키나 별도 복구 키로만 열 수 있어요. 복구 키는 다른 보안 키에 따로 준비해 주세요.',
-    'Only the approved reader or separate recovery key opens a file. Prepare recovery with a separate security key.'));
+   const help=el('p',l('암호화가 켜진 보관 파일은 지정한 열람 키나 별도 복구 키로만 열 수 있어요. 복구 키는 다른 보안 키에 따로 준비해 주세요.',
+    'An encrypted file opens only with its approved reader key or separate recovery key. Prepare recovery with a separate security key.'));
    const code=field(l('보관 작업공간 코드','Archive workspace code'),{value:scope,maxLength:36});
    const version=field(l('키 세대','Key generation'),{type:'number',value:String(keyGeneration)});
    version.input.min='1';version.input.max=String(0x7fffffff);version.input.step='1';
@@ -194,7 +194,7 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
   confirmation.hidden=true;
   const begin=button(mode==='plain'?l('암호화하지 않은 사본 만들기','Make an unencrypted copy'):
    l('암호화한 사본 만들기','Make an encrypted copy'),()=>{
-    begin.hidden=true;confirmation.hidden=false;confirm.focus();
+    begin.hidden=true;confirmation.hidden=false;(mode==='plain'?copyNotice:confirm).focus();
   });
   const cancel=button(l('취소','Cancel'),()=>{
    confirmation.hidden=true;begin.hidden=false;begin.focus();
@@ -214,7 +214,20 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
      'Approve reader and recovery keys in Archive settings, then reopen this file.');
   if(mode==='encrypted'&&!audience)confirm.disabled=true;
   controls.append(cancel,confirm);
-  confirmation.append(el('p',instruction),controls);
+  const copyNotice=el('p',instruction);
+  if(mode==='plain'){
+   copyNotice.tabIndex=-1;
+   confirm.title=l('키보드: Ctrl+Enter','Keyboard: Ctrl+Enter');
+   confirm.setAttribute('aria-keyshortcuts','Control+Enter');
+   const guard=event=>{
+    if(event.key!=='Enter'&&event.key!==' ')return;
+    event.preventDefault();event.stopPropagation();
+    if(event.type==='keydown'&&event.key==='Enter'&&event.ctrlKey&&!event.altKey&&!event.metaKey&&!event.shiftKey&&!event.repeat&&!event.isComposing)confirm.click();
+   };
+   confirm.addEventListener('keydown',guard);
+   confirm.addEventListener('keyup',guard);
+  }
+  confirmation.append(copyNotice,controls);
   convert.append(begin,confirmation);
   return convert;
  }
