@@ -26,3 +26,12 @@ This is a branch candidate, not a public Pages deployment or a Google Drive acti
 ### 0.161 inspection evidence candidate
 
 Package version: **0.16.1**; built title: **Beam 0.161**. Carries forward the complete 0.16a candidate, including local Returns ASN splitting with original completed evidence intact. Outbound cartons and B2C Intake retain original inspection details within the existing browser retention period. No public deployment, portable archive, key management or provider changes are implied.
+
+### Inspection-layout preflight
+
+Use `npm run test:inspection-layout` after building for a focused inspection
+layout and recovery pass. A push to `candidate/beam-*-layout` runs that
+read-only preflight and the existing Returns visual checks on Linux, without
+building a publishable Pages artifact. Opening a PR (including from that
+branch) and merging to `main` still require the full Beam Pages workflow.
+A successful preflight is not a release approval or an authorization to deploy.

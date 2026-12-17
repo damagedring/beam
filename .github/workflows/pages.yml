@@ -2,7 +2,8 @@ name: Beam Pages
 on:
   pull_request:
   push:
-    branches: ["**"]
+    # Layout candidates have a non-publishing preflight; every PR and main still run all gates.
+    branches-ignore: ["candidate/beam-*-layout"]
   workflow_dispatch:
 permissions:
   contents: read
