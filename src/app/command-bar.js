@@ -158,7 +158,11 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  home.dataset.ko='홈으로';home.dataset.en='Go to Home';home.textContent=l(home.dataset.ko,home.dataset.en);
  home.onclick=()=>{if(!canLeave()){dropdown(false);announce(blocked());return;}leavePanel();showHome();};
  filterToggle.onclick=()=>{homeFilters=!homeFilters;update();};
- browse.onclick=()=>{if(selected&&canLeave()){const kind=selected.kind;leavePanel();openSearch(kind);}};
+ browse.onclick=()=>{
+  if(!selected)return;
+  if(!canLeave()){announce(blocked());return;}
+  const kind=selected.kind;leavePanel();openSearch(kind);
+ };
  function leavePanel(){
   leaving=true;
   if(inline()){epoch++;dropdown(false);clearMatches();announce('');}

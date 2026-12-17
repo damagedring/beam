@@ -216,8 +216,7 @@ test('blind uses the wide console lanes and the shared 18-to-5 recent scan windo
   await page.screenshot({path:info.outputPath('blind-wide-common.png'),animations:'disabled'});
   await page.setViewportSize({width:1180,height:720});
   await expect(actions).toHaveCSS('position','static');
-  const [shortActions,shortLedger]=await Promise.all([actions.boundingBox(),deck.boundingBox()]);
-  expect(shortActions.x).toBeGreaterThanOrEqual(shortLedger.x-1);
+  await expect(actions).toHaveCSS('grid-column-start','2');
   await page.setViewportSize({width:390,height:844});
   await expect(recent).toHaveCount(5);
   const compactReadout=await readout.boundingBox();
