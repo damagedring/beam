@@ -177,7 +177,7 @@
   #dataDialog .profile-shelf-heading {display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 3px 4px}
   #dataDialog .profile-shelf-heading h3 {font-size:12px;line-height:1.35;margin:0;font-weight:680}
   #dataDialog .profile-shelf-page {font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted)}
-  #dataDialog .profile-shelf-row {display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;min-width:0;gap:2px;touch-action:pan-y pinch-zoom}
+  #dataDialog .profile-shelf-row {display:grid;grid-template-columns:var(--beam-circle-size) minmax(0,1fr) var(--beam-circle-size);align-items:center;min-width:0;gap:var(--beam-pill-detail-gap);touch-action:pan-y pinch-zoom}
   #dataDialog .profile-shelf-row[data-count="1"] {grid-template-columns:minmax(0,1fr)}
   #dataDialog .profile-shelf-row [hidden] {display:none!important}
   #dataDialog .profile-documents {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1px;min-width:0}
@@ -185,7 +185,7 @@
   #dataDialog .profile-shelf :is(.profile-document,.profile-shelf-arrow) {
    background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;margin:0;outline:none;color:inherit;border-radius:12px;
   }
-  #dataDialog .profile-shelf .profile-shelf-arrow {width:40px;min-height:44px;padding:0;font-size:25px;line-height:1;font-weight:450;border-radius:999px}
+  #dataDialog .profile-shelf .profile-shelf-arrow {inline-size:var(--beam-circle-size);block-size:var(--beam-circle-size);display:grid;place-items:center;padding:0;font-size:25px;line-height:1;font-weight:450;border-radius:var(--beam-radius-circle)}
   #dataDialog .profile-shelf .profile-shelf-arrow[aria-disabled="true"] {opacity:.3;cursor:default}
   #dataDialog .profile-shelf .profile-shelf-arrow:not([aria-disabled="true"]):hover {background:var(--profile-control)!important}
   #dataDialog .profile-shelf .profile-document {
@@ -223,19 +223,17 @@
   #dataDialog .profile-mapping-list li {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;align-items:baseline;padding:5px 3px;overflow-wrap:anywhere}
   #dataDialog .profile-mapping-list small {font-size:inherit;color:var(--muted);text-align:right}
   #dataDialog .profile-mapping-list .profile-empty-mapping {display:block;color:var(--muted)}
-  #dataDialog .profile-management :is(.profile-actions,.profile-json-actions) {gap:5px;margin:0;padding:3px 0;border:0}
+  #dataDialog .profile-management :is(.profile-actions,.profile-json-actions) {gap:var(--beam-pill-rail-gap);margin:0;padding:var(--beam-pill-block-compact) 0;border:0}
   #dataDialog .profile-management .profile-json-actions {margin-top:5px}
   #dataDialog .profile-management :is(.profile-actions,.profile-json-actions) button {
    border:0!important;background:color-mix(in srgb,currentColor 6%,transparent)!important;box-shadow:none!important;
-   margin:0;font-size:11.5px;min-height:36px;padding-inline:var(--beam-pill-inset);border-radius:999px;
+   margin:0;font-size:11.5px;min-height:36px;padding:var(--beam-pill-block-inset) var(--beam-pill-inset);border-radius:var(--beam-radius-pill);
   }
   #dataDialog .profile-management :is(.profile-actions,.profile-json-actions) button:hover:not(:disabled) {background:color-mix(in srgb,currentColor 10%,transparent)!important}
 
   #dataDialog .profile-management .profile-actions button:first-child:not(:disabled) {font-weight:720}
   @media (pointer:coarse) {
    #dataDialog .profile-management :is(.profile-actions,.profile-json-actions) button {min-height:44px}
-   #dataDialog .profile-shelf .profile-shelf-arrow {width:44px}
-   #dataDialog .profile-shelf-row:not([data-count="1"]) {grid-template-columns:44px minmax(0,1fr) 44px}
   }
   @media (prefers-reduced-motion:no-preference) {
    #dataDialog .profile-doc-from-right {animation:profile-paper-enter .17s ease-out both;--profile-from:9px}
@@ -304,9 +302,9 @@
   #dataDialog:has(.reference-file-origins) .profile-shelf-row[data-count="1"]{display:none}
   #dataDialog .profile-shelf-row[data-count="1"]+.profile-active-info{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   #dataDialog .reference-file-pair{display:grid;grid-template-columns:minmax(0,1fr) 18px clamp(90px,33%,128px);gap:8px;align-items:center}
-  #dataDialog .reference-file-chip{min-width:0;min-height:52px;padding-inline:var(--beam-pill-inset);display:flex;align-items:center;gap:8px;border-radius:100vmax;border:1px solid var(--line);background:color-mix(in srgb,var(--surface-panel) 83%,transparent)}
+  #dataDialog .reference-file-chip{min-width:0;min-height:52px;padding:var(--beam-pill-block-inset) var(--beam-pill-inset);display:flex;align-items:center;gap:var(--beam-pill-gap);border-radius:var(--beam-radius-pill);border:1px solid var(--line);background:color-mix(in srgb,var(--surface-panel) 83%,transparent)}
   #dataDialog .reference-file-chip>span{min-width:0}
-  #dataDialog .reference-file-chip>span:last-child{display:grid;gap:2px;line-height:1.2}
+  #dataDialog .reference-file-chip>span:last-child{display:grid;gap:var(--beam-pill-detail-gap);line-height:1.2}
   #dataDialog .reference-file-chip strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:12px;font-weight:640}
   #dataDialog .reference-file-chip small{font-size:10px;color:var(--glass-ink,inherit);opacity:.78}
   #dataDialog .reference-file-chip .profile-file-icon{width:24px;height:30px;flex:none;position:relative}

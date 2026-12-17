@@ -1,3 +1,4 @@
+import {readLinkedStoreSummaries} from './legacy-linked-store-summaries.js';
 import {MappingCore} from './mapping/profiles.js';
 import {createWorkbookSource} from './workbook-source.js';
 import {legacyBuiltinNumberFormats,readCell} from './legacy-checked-workbook.js';
@@ -250,7 +251,7 @@ async function readLinkedOrders(reader,sheets,strings,formats,file,profile){
    const sku=value(cells.get(schema.get('sku'))),qtyCell=cells.get(schema.get('qty')), checked=rowCell(qtyCell,strings,formats,true,r,'qty');
    const barcode=schema.has('barcode')?value(cells.get(schema.get('barcode'))):'';
    if(!safe(sku,160)||skus.has(sku)||barcode&&(!safe(barcode,160)||codes.has(barcode)&&codes.get(barcode)!==sku))throw linkedError();
-   if(all.length>=1000||(checked!==''&&!Number.isSafeInteger(knownTotal+=checked)))throw linkedError();
+   if(checked!==''&&!Number.isSafeInteger(knownTotal+=checked))throw linkedError();
    skus.add(sku);if(barcode)codes.set(barcode,sku);
    const name=schema.has('name')?value(cells.get(schema.get('name'))):'';
    if(name&&!safe(name,512))throw linkedError();
@@ -306,7 +307,13 @@ export async function readLegacyReturnStores(file,MetadataParser=globalThis.DOMP
    sheets.push({sheet,part,links:nodes(await reader.xml(part),'hyperlink')});
   }
   const strings=await reader.strings(),formats=styleFormats(await reader.xml('xl/styles.xml'));
-  const linked=await readLinkedOrders(reader,sheets,strings,formats,file.name,profile);
+  const report=!profile?.manual&&await readLinkedStoreSummaries(reader,sheets,file.name,{
+  value:cell=>readCell(cell,strings,formats,false),headerText:cell=>headerText(cell,strings,formats),
+  normalize,pos,localLink,linkedRows,linkedError,safe,nodes,limit:legacyReturnWorkbookRowLimit,limitError:workbookLimitError,
+  rowQty:(cell,row,sheet)=>rowCell(cell,strings,formats,true,row,'qty',sheet),
+ });
+ if(report)return report;
+ const linked=await readLinkedOrders(reader,sheets,strings,formats,file.name,profile);
   if(linked)return linked;
   const details=sheets.filter(e=>!summaryLabel(e.sheet));
   if(!details.length||details.length>32)throw Error('대조할 상세 시트가 없거나 너무 많아요.');

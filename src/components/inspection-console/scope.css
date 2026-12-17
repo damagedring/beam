@@ -38,21 +38,21 @@
  html[data-theme] body .inspection-sheet-tabs .inspection-sheet-tab .order-key{box-shadow:none;padding:0;transform:none}
  .return-active-sheet,.physical-sheet-rail,.inspection-sheet-tabs,#returnSheetRail{background:none}
  .return-active-sheet::before,.return-active-sheet::after,.inspection-sheet-tabs .inspection-sheet-tab::before,.inspection-sheet-tabs .inspection-sheet-tab::after{content:none}
- #returnSheetRail{display:flex;align-items:center;gap:6px}
+ #returnSheetRail{display:flex;align-items:center;gap:var(--beam-pill-rail-gap)}
  html[data-theme] body .inspection-sheet-tabs .return-active-sheet .return-scope-progress>button.inspection-sheet-tab{background:none}
- #returnSheetRail #orderTabs{column-gap:4px}
+ #returnSheetRail #orderTabs{column-gap:var(--beam-pill-rail-gap)}
  #returnSheetRail .return-active-sheet{
   align-items:center;max-inline-size:100%;background:none;border-radius:0;
  }
  #returnSheetRail .return-scope-progress{
-  display:flex;flex:0 1 auto;align-items:center;
+  display:flex;flex:0 1 auto;align-items:center;column-gap:var(--beam-pill-gap);
   min-inline-size:0;max-inline-size:100%;min-block-size:34px;
   border-radius:var(--beam-radius-pill);
   background:linear-gradient(90deg,var(--scope-progress) var(--scope-fill),var(--scope-idle) var(--scope-fill));
  }
  #returnSheetRail #returnActiveAsn{
   display:inline-flex;flex:0 1 auto;align-items:center;min-inline-size:0;
-  min-block-size:34px;gap:var(--ui-space-1);
+  min-block-size:34px;gap:var(--beam-pill-gap);
   padding-inline:var(--scope-content-inset,var(--beam-pill-inset));
  }
  #returnSheetRail #returnActiveAsn .order-key{white-space:nowrap}
@@ -65,11 +65,11 @@
     label is small; the button still keeps the usual phone-sized hit area. */
  html[data-theme] body #returnSheetRail #orderTabs>button.inspection-sheet-tab{
   min-block-size:var(--touch-target-size);min-height:var(--touch-target-size);
-  max-inline-size:min(13ch,34vw);gap:3px;padding:0 3px;border:none;
+  max-inline-size:min(13ch,34vw);gap:var(--beam-pill-gap);padding:0;border:none;
   font-weight:630;color:var(--beam-muted);
  }
  html[data-theme] body #returnSheetRail #orderTabs>button.inspection-sheet-tab .order-key{
-  display:block;padding:5px 7px;border-radius:var(--beam-radius-pill);
+  display:block;padding:var(--beam-pill-block-compact) var(--beam-pill-inset-compact);border-radius:var(--beam-radius-pill);
   background:var(--surface-raised);white-space:nowrap;
  }
  #returnSheetRail #orderTabs>button.inspection-sheet-tab .asn-tab-mark{flex:none}
@@ -101,7 +101,7 @@
   .beam-capsule-note::backdrop{background:none}
  }
  @media(forced-colors:active){#returnSheetRail .return-scope-progress{outline:1px solid Highlight;outline-offset:-1px}}
- #returnSheetRail #orderTabs{padding-block:4px}
+ #returnSheetRail #orderTabs{padding-block:var(--beam-pill-block-compact)}
  .sheet-progress-percent{font:700 var(--inspection-decision-size)/1.2 var(--font-terminal);white-space:nowrap}
  .sheet-progress-percent:empty{display:none}
  .sheet-progress-warning{display:inline-flex;flex:none;inline-size:1em;block-size:1em;visibility:hidden;color:var(--scope-warning-icon);align-self:center}
@@ -125,7 +125,7 @@
   background:none;color:var(--status-neutral-ink);
  }
  .inspection-scope-capsule{
-  display:inline-flex;position:relative;align-items:center;gap:var(--beam-pill-gap);min-block-size:38px;padding:6px var(--scope-content-inset);
+  display:inline-flex;position:relative;align-items:center;gap:var(--beam-pill-gap);min-block-size:38px;padding:var(--beam-pill-block-inset) var(--scope-content-inset);
   border-radius:999px;color:var(--beam-type);font:700 13px/1.3 var(--font-inspection);overflow-wrap:anywhere;
  }
  html[data-theme] #inspectionOrderSurface #orderCoverage{margin:0;padding:0;border:0}
@@ -168,7 +168,7 @@
 }
 
 @media screen{
- .inspection-party-pair,.beam-inspect-identity .beam-inspect-party.inspection-party-pair{display:flex;align-items:center;flex-wrap:wrap;column-gap:10px;row-gap:4px;min-inline-size:0}
+ .inspection-party-pair,.beam-inspect-identity .beam-inspect-party.inspection-party-pair{display:flex;align-items:center;flex-wrap:wrap;column-gap:10px;row-gap:var(--beam-pill-gap);min-inline-size:0}
  .inspection-party-pair :is(h1,h2){min-inline-size:0;margin:0;overflow-wrap:anywhere}
  .inspection-party-pair .inspection-scope-capsule{max-inline-size:100%;margin:0}
  .inspection-party-pair #returnSheetRail{min-inline-size:0;max-inline-size:100%;gap:4px}
@@ -209,7 +209,6 @@
  .inspection-ledger-scope .inspection-scope-capsule{
   pointer-events:auto;max-inline-size:100%;min-block-size:var(--touch-target-size);padding-block:0;margin:0;
  }
- .inspection-ledger-scope .sheet-progress-percent{margin-inline-start:2px}
  .inspection-ledger-scope .inspection-scope-capsule{inline-size:max-content}
  .inspection-ledger-scope :is(#cartonCurrent,#physicalRecentScopeName){
   min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
@@ -218,7 +217,7 @@
  #cartonWorkspace[data-mode=outbound] #cartonCurrent{overflow-wrap:anywhere}
  @media(max-width:760px){
   #cartonWorkspace[data-mode=outbound] #cartonScopeCapsule{
-   padding-block:0;gap:6px;min-block-size:var(--touch-target-size);
+   padding-block:0;gap:var(--beam-pill-gap);min-block-size:var(--touch-target-size);
   }
  }
  .scope-results-meta{padding:8px 0 0;color:var(--beam-muted);font-size:13px}
@@ -254,9 +253,9 @@
 
 /* Read-only discrepancy summaries use the same signal colors as inspection actions. */
 @media screen{
- .inspection-count-badges:not([hidden]){display:flex;flex-wrap:wrap;gap:4px;min-inline-size:0}
+ .inspection-count-badges:not([hidden]){display:flex;flex-wrap:wrap;gap:var(--beam-pill-gap);min-inline-size:0}
  .inspection-count-badge{
-  display:inline-flex;align-items:baseline;gap:4px;padding:4px var(--beam-pill-inset-compact);border-radius:var(--beam-radius-pill);
+  display:inline-flex;align-items:baseline;gap:var(--beam-pill-gap);padding:var(--beam-pill-block-compact) var(--beam-pill-inset-compact);border-radius:var(--beam-radius-pill);
   background:var(--status-neutral-bg);color:var(--status-neutral-ink);
   font:600 var(--inspection-decision-size)/1.35 var(--font-ui);font-variant-numeric:tabular-nums
  }
@@ -267,7 +266,7 @@
 
 @media screen{
  #physicalActive .inspection-ledger-scope .inspection-scope-capsule{
-  display:flex;align-items:center;gap:6px;
+  display:flex;align-items:center;gap:var(--beam-pill-gap);
   padding-inline:var(--beam-pill-inset);border-radius:var(--beam-radius-pill);
  }
  #physicalActive:not([data-reference-returns]) #physicalScopeCapsule{background:var(--beam-field)}

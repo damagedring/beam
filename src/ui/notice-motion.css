@@ -33,11 +33,11 @@
  }
  #returnMixNotice:has(.return-mix-actions > button:not([hidden]))>#returnMixHint::after{display:none}
  .return-mix-actions > button:not([hidden]){
-  pointer-events:auto;min-block-size:32px;margin-inline-end:8px;padding-inline:var(--beam-pill-inset);
+  pointer-events:auto;min-block-size:32px;margin-inline-end:var(--beam-pill-inset-compact);padding:var(--beam-pill-block-compact) var(--beam-pill-inset);
   color:var(--ink);background:var(--surface);border-radius:999px;
   font:inherit;font-size:.8125rem;white-space:nowrap;
  }
- .return-mix-actions{display:flex;flex-wrap:wrap;justify-content:end;gap:4px;pointer-events:auto;padding-block:2px}
+ .return-mix-actions{display:flex;flex-wrap:wrap;justify-content:end;gap:var(--beam-pill-cluster-gap);pointer-events:auto;padding-block:var(--beam-pill-detail-gap)}
  .return-mix-actions:not(:has(>button:not([hidden]))){display:none}
  /* Equal side rails center the message on desktop without moving the action. */
  @media(min-width:761px){

@@ -23,7 +23,7 @@
 }
 @media screen and (max-width:760px){
  html[data-theme] body #sheetWorkspace #beamTerminal #scanform{
-  grid-template-columns:minmax(0,1fr) auto 44px;gap:5px;
+  grid-template-columns:minmax(0,1fr) auto var(--beam-pill-action-size);gap:var(--beam-pill-gap);
  }
  html[data-theme] body #sheetWorkspace #beamTerminal #scanform #barcode{
   font-size:16px!important;min-block-size:44px;line-height:1.25;

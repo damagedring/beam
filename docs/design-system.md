@@ -23,9 +23,27 @@ Geist leads Latin display text, and bundled Pretendard supplies Hangul. Scan inp
 
 ### Capsule spacing
 
-Use the compact, standard or roomy pill inset from `styles/tokens/controls.css` on both ends of a text-bearing capsule. Keep spacing between children independent from the outer inset. The first and last visible items own their edge spacing: a trailing icon or warning stays inside the same inset instead of stacking two pads or sitting on the curve. Let text-bearing pills fit their content; in narrow layouts control wrapping or truncation explicitly while keeping required quantities and actions visible. Preserve circular icon-only targets, standard touch targets and the underlying progress/status colors.
+Capsule layout has three separate levels, all defined in `styles/tokens/controls.css`:
+
+| Level | Spacing | Use |
+| --- | --- | --- |
+| Content | 6 px between an icon, label and value | Optically center the row; do not add per-child margins to the same gap. |
+| Single capsule | 8 / 12 / 16 px inline, 4 / 6 px block | Compact markers, normal controls, and roomy primary actions. Use logical edges. |
+| Cluster | 4 px edge, 8 px between siblings, 12 px between rows | Keep painted shell inset and inter-capsule spacing independent. Wrap a group instead of compressing its action targets. |
+
+Use horizontal auto layout that hugs text or fills remaining space only where the UI needs it (search and scan inputs). A last icon, trailing action, or warning owns the trailing edge once; a compact nested cluster uses its own 4 px edge rather than adding a second full label inset. Action capsules use a 44 px minimum where they are primary or touch-facing; circle-only actions center the icon without label padding. Read-only tags and inactive ASN labels stay compact without shrinking their parent hit area. Narrow layouts truncate only secondary text when necessary and retain count, status, scan, and completion controls. Do not change progress colors, outlines, receipt paper, or the Results dialog shape just to unify spacing.
 
 The picking location guide belongs to `components/inspection-console/picking-location.js` and `.css`. It stacks below Last Scanned on phones and aligns alongside its body on desktop. The location lookup remains a read-only projection of the configured location reference.
+
+### Icon-only circular controls
+
+Use a square hit box and the circle radius, with no text inset: the icon is centered by layout, not a text baseline. Use the 44 px circle token for touch actions and 34 px only for established compact desktop controls. The standard icon box is 18 px; preserve existing Beam mark and camera silhouettes. Compact clusters use their own sibling gap. A bare action can remain visually transparent, including on touch; retain keyboard focus feedback and a visible forced-colors fallback. A labeled desktop action uses capsule insets even when its mobile counterpart becomes an icon-only circle. Decorative dots, slider thumbs and status symbols are not button targets.
+
+### Button content and state variants
+
+Use the shared action recipe in `styles/control-geometry.css` for text-only, leading icon, trailing icon or icon-only controls. Text buttons hug their label. Keep a standard 8 px icon-to-text gap, 16 px at a text edge and 12 px at an icon edge. A dense selector uses a 16 px glyph and the 6 px gap. Keep action targets at least 44 px in touch layouts. Icon-only geometry is square without text insets; it does not imply a painted background. A desktop leading-icon button can become a mobile icon-only button while keeping its accessible name (e.g. New work).
+
+Separate content geometry from intent: use the existing solid Beam surface for primary actions, quiet or unfilled for secondary ones, and existing signal colors only for inspection feedback. Hover, pressed, focus and disabled states cannot change target dimensions. A fine pointer gets hover feedback; keyboard focus remains visible, including forced colors. Preserve the user-visible meaning of the control, the reception of scanner input, and paper and progress surfaces.
 
 ### Inspection alignment
 
@@ -81,4 +99,4 @@ The selected inspection archive uses the shared read-only comparison and chronol
 
 The inspection dock and launcher share the lower-screen anchor. The launcher modal owns only navigation, transient search state and backdrop. Its New work action opens the same return-work chooser as the Returns search shortcut. Receipt stock, folder geometry and the vertical carton detachment stay with their existing owners; no second framed search surface or independent scan ledger is introduced.
 
-The Home surface mounts the same launcher controls in the document rather than as a modal. Home owns the Beam wordmark, page backdrop and recent-work list presentation. The existing command bar continues to own search and receipt state in both placements; work and recovery owners supply resumable records.
+The Home surface mounts the same launcher controls in the document rather than as a modal. Home owns the Beam wordmark, page backdrop and recent-work list presentation. The digital wordmark tracking and symbol gap come from shared typography tokens. Launcher work labels use Geist at an explicit weight rather than relative bold, with Pretendard for the Korean companion label. Outlined print artwork is separate. The existing command bar continues to own search and receipt state in both placements; work and recovery owners supply resumable records.

@@ -1,9 +1,42 @@
 /* Shape tokens: action pills, circular icon controls, unchanged receipt paper. */
+/* Auto Layout recipe: content, density and surface are independent.
+   Component owners take the recipe values without changing non-action capsules. */
+@media screen{
+ :is([data-button-content],.inspection-action-primary,.inspection-action-icon){
+  --beam-btn-size:var(--beam-pill-action-size);
+  --beam-btn-start:var(--beam-action-inset-text);
+  --beam-btn-end:var(--beam-action-inset-text);
+  --beam-btn-block:var(--beam-pill-block-inset);
+  --beam-btn-gap:var(--beam-action-gap);
+  --beam-btn-glyph:var(--beam-circle-glyph);
+ }
+ [data-button-content=leading]{--beam-btn-start:var(--beam-action-inset-icon)}
+ [data-button-content=trailing]{--beam-btn-end:var(--beam-action-inset-icon)}
+ [data-button-density=compact]{
+  --beam-btn-start:var(--beam-pill-inset);
+  --beam-btn-end:var(--beam-pill-inset-compact);
+  --beam-btn-gap:var(--beam-pill-gap);
+  --beam-btn-glyph:var(--beam-action-glyph-compact);
+ }
+ :is([data-button-content=icon],.inspection-action-icon){
+  --beam-btn-size:var(--beam-circle-size);
+  --beam-btn-start:0px;--beam-btn-end:0px;--beam-btn-block:0px;--beam-btn-gap:0px;
+  --beam-button-radius:var(--beam-radius-circle);
+ }
+ @media(max-width:600px){
+  [data-button-icon-on-mobile]{
+   --beam-btn-size:var(--beam-circle-size);
+   --beam-btn-start:0px;--beam-btn-end:0px;--beam-btn-block:0px;--beam-btn-gap:0px;
+   --beam-button-radius:var(--beam-radius-circle);
+  }
+  [data-button-density=compact]{--beam-btn-start:var(--beam-pill-inset-compact)}
+ }
+}
 @layer beam-control-geometry{
  @media screen{
   button:not(.beam-receipt,.launcher-return-card,.inspection-sheet-tab,#fileMenuPanel>button), [role="button"]:not(.product-copy-code,.beam-receipt,.inspection-sheet-tab),
   input:is([type="button"],[type="submit"],[type="reset"]){
-   border-radius:9999px!important;
+   border-radius:var(--beam-button-radius,var(--beam-radius-pill))!important;
    background-clip:padding-box;
   }
   :is(#theme,#fileMenuButton,#receiptBarcode,#receiptToggle,#asnShare,
@@ -12,14 +45,15 @@
       #dataClose,#dataEditorClose,#allocationClose,#newWorkClose,#helpClose,
       #asnShareClose,#cartonShareClose,#physicalShareClose,#addPhoneOrders,#addRaw,#addSku,#addLoc,
       [data-order-info]:not(.inspection-sheet-tab),[data-order-open],[data-order-barcode]){
-   --beam-icon-size:34px;
+   --beam-icon-size:var(--beam-circle-size-compact);
    box-sizing:border-box!important;inline-size:var(--beam-icon-size)!important;
    block-size:var(--beam-icon-size)!important;min-inline-size:var(--beam-icon-size)!important;
    min-block-size:var(--beam-icon-size)!important;max-inline-size:var(--beam-icon-size)!important;
    max-block-size:var(--beam-icon-size)!important;
    padding:0!important;display:inline-grid!important;place-items:center;
+   --beam-button-radius:var(--beam-radius-circle);
   }
-  #undo,#receiptToggle,#returnLedgerActions :is(#receiptBarcode,#activityExpand,#activityMinimize){--beam-icon-size:var(--touch-target-size)}
+  #undo,#receiptToggle,#returnLedgerActions :is(#receiptBarcode,#activityExpand,#activityMinimize){--beam-icon-size:var(--beam-circle-size)}
   #fileMenuButton,#workSidebarToggle{--beam-icon-size:36px}
   #workSidebarToggle{box-sizing:border-box}
   #workSidebarToggle svg{border-radius:3px}
@@ -31,7 +65,7 @@
    :is(#beamPrev,#beamNext,#discrepancyClose,#activityExpand,#activityMinimize,
        #orderInfoClose,#receiptBarcodeClose,#reportClose,#activityClose,#dataClose,
        #dataEditorClose,#allocationClose,#newWorkClose,#helpClose,#asnShareClose,#cartonShareClose,#physicalShareClose){
-     --beam-icon-size:44px;
+     --beam-icon-size:var(--beam-circle-size);
    }
   }
   [hidden]{display:none!important}

@@ -29,12 +29,12 @@
  .return-box-identity small,.return-box-footer p,#returnBoxFeedback{color:var(--collection-muted);font-size:13px}
  #returnBoxCollection #returnBoxTarget{font-weight:730}
  #returnBoxBasin:has(#returnBoxScan[aria-invalid=true]) #returnBoxFeedback{color:var(--excess-ink)}
- .return-box-counter{display:flex;align-items:center;justify-content:center;gap:.6em;flex:none;background:var(--collection-ink);color:var(--collection-paper);
-  border-radius:var(--beam-radius-pill);padding:8px 12px;font-size:clamp(16px,2vw,23px);font-weight:740;font-variant-numeric:tabular-nums}
+ .return-box-counter{display:flex;align-items:center;justify-content:center;gap:var(--beam-pill-gap);flex:none;background:var(--collection-ink);color:var(--collection-paper);
+  border-radius:var(--beam-radius-pill);padding:var(--beam-pill-block-inset) var(--beam-pill-inset);font-size:clamp(16px,2vw,23px);font-weight:740;font-variant-numeric:tabular-nums}
  .return-box-counter>span{color:rgb(199 200 186)}
  #returnBoxCollection :is(#returnBoxFinish,#returnBoxStart){background:var(--collection-ink);color:var(--collection-paper);border-radius:var(--beam-radius-pill);padding-inline:var(--beam-pill-inset);white-space:nowrap}
  #returnBoxCollection #returnBoxFinish:disabled{background:rgb(216 218 211);color:var(--collection-muted);opacity:1}
- .return-box-scan{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--ui-space-1)}
+ .return-box-scan{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--beam-pill-rail-gap)}
  .return-box-scan svg{width:22px;height:22px;color:var(--collection-muted)}
  #returnBoxScan{
   --satin-body:var(--collection-soft-control);--frost-control:var(--collection-soft-control);--glass-hover:var(--collection-soft-control);
@@ -55,7 +55,7 @@
  }
 
  .return-box-flying-token{position:fixed;inset:0 auto auto 0;z-index:30000;pointer-events:none;white-space:nowrap;
-  background:var(--inspection-notice-caution);color:var(--inspection-notice-ink);border-radius:var(--beam-radius-pill);padding:8px 12px;font:690 13px/1.2 var(--font-ui)}
+  background:var(--inspection-notice-caution);color:var(--inspection-notice-ink);border-radius:var(--beam-radius-pill);padding:var(--beam-pill-block-inset) var(--beam-pill-inset);font:690 13px/1.2 var(--font-ui)}
  @media(max-width:600px){
   .return-box-window{gap:6px;padding:14px 15px}
   #returnBoxBasin:not([hidden]){gap:6px}

@@ -7,10 +7,28 @@
  --beam-pill-inset:12px;
  --beam-pill-inset-roomy:16px;
  --beam-pill-gap:6px;
+ --beam-pill-block-compact:4px;
+ --beam-pill-block-inset:6px;
+ --beam-pill-cluster-inset:4px;
+ --beam-pill-cluster-gap:4px;
+ --beam-pill-detail-gap:2px;
+ --beam-pill-rail-gap:8px;
+ --beam-pill-stack-gap:12px;
+ --beam-pill-action-size:var(--touch-target-size);
+ --beam-circle-size:var(--touch-target-size);
+ --beam-circle-size-compact:34px;
+ --beam-circle-glyph:18px;
+ /* Action variants: the icon edge is optically tighter than the text edge. */
+ --beam-action-glyph-compact:16px;
+ --beam-action-gap:8px;
+ --beam-action-inset-icon:12px;
+ --beam-action-inset-text:16px;
+ --beam-action-state-opacity:.55;
+ --beam-radius-circle:50%;
  --beam-stack-scan-dock:30;
  --beam-control-accent:#D7FEFF;
  --beam-control-accent-ink:#192D31;
 }
-@media screen and (forced-colors:none){
+@media screen{
  :root,html[data-theme="light"]{--beam-radius-pill:999px}
 }

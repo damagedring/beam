@@ -16,8 +16,8 @@
  }
  .beam-home-hero{inline-size:min(100%,43.5rem);min-inline-size:0}
  #beamHomeTitle{
-  display:flex;align-items:center;justify-content:center;gap:.18em;
-  margin:0 0 clamp(30px,6vh,55px);font:800 clamp(44px,7vw,72px)/1 var(--font-ui);letter-spacing:-.076em;
+  display:flex;align-items:center;justify-content:center;gap:var(--beam-wordmark-symbol-gap);
+  margin:0 0 clamp(30px,6vh,55px);font:800 clamp(44px,7vw,72px)/1 var(--font-ui);letter-spacing:var(--beam-wordmark-tracking);font-kerning:normal;
  }
  #beamHomeTitle svg{width:.67em;height:.6em;fill:currentColor}
  html[data-theme] body #beamCommand[data-home]{
@@ -26,7 +26,7 @@
  }
  #beamCommand:is([data-home],[data-launcher-home]) .beam-command-panel{width:100%}
  #beamCommand:is([data-home],[data-launcher-home]) .beam-command-bar{
-  grid-template-columns:minmax(7.2em,auto) minmax(0,1fr) auto;gap:5px;padding:7px 8px;box-shadow:0 16px 40px rgb(0 0 0/.14);
+  grid-template-columns:minmax(7.2em,auto) minmax(0,1fr) auto;gap:var(--beam-pill-gap) var(--beam-pill-rail-gap);padding:var(--beam-pill-inset-compact);box-shadow:0 16px 40px rgb(0 0 0/.14);
  }
  #beamHome #beamCommand:is([data-home],[data-launcher-home])[open] .beam-command-bar,#beamHome #beamCommand:is([data-home],[data-launcher-home])[open] .beam-command-bar>*{animation:none;opacity:1;transform:none}
  html[data-theme] body #beamCommand:is([data-home],[data-launcher-home]) .beam-command-mark,
@@ -37,16 +37,19 @@
  #beamCommand:is([data-home],[data-launcher-home]) .beam-command-input{border-radius:999px}
  html[data-theme] body #beamCommand:is([data-home],[data-launcher-home]) #beamCommandNewTask{
   display:inline-flex;position:static;align-items:center;justify-content:center;white-space:nowrap;
-  min-block-size:44px;min-inline-size:44px;padding:8px 13px;background:transparent;font-weight:650;
+  min-block-size:var(--beam-btn-size);min-inline-size:var(--beam-btn-size);gap:var(--beam-btn-gap);padding:var(--beam-btn-block) var(--beam-btn-end) var(--beam-btn-block) var(--beam-btn-start);background:transparent;font-weight:650;
   color:var(--command-ink);grid-area:1/3;
  }
- html[data-theme] body #beamCommand[data-home] #beamCommandNewTask{display:grid;place-items:center;height:44px;padding:0 9px}
+ @media(hover:hover){
+  html[data-theme] body #beamCommand:is([data-home],[data-launcher-home]) #beamCommandNewTask:hover{background:var(--command-hover)}
+ }
+ #beamCommand #beamCommandNewTask:active svg{scale:.91}
  #beamCommand:is([data-home],[data-launcher-home]) .beam-command-panel:has(.beam-command-choices:not([hidden])) .beam-command-bar{border-radius:28px 28px 0 0}
  #beamCommand:is([data-home],[data-launcher-home]) .beam-command-choices{position:relative;inset:auto;max-height:none}
  #beamCommand:is([data-home],[data-launcher-home]) .beam-command-output{position:relative;inset:auto;margin-block-start:8px}
  #beamCommand:is([data-home],[data-launcher-home]) .beam-command-output:has(#beamCommandResults > :not([hidden])){background:none}
  #beamCommand:is([data-home],[data-launcher-home]) #beamCommandReturnFilters:not([hidden]){justify-content:flex-start;color:var(--beam-type);margin:0 0 6px}
- #beamCommandHomeTools:not([hidden]){display:flex;justify-content:flex-end;gap:10px;margin-top:3px}
+ #beamCommandHomeTools:not([hidden]){display:flex;justify-content:flex-end;gap:var(--beam-pill-rail-gap);margin-top:var(--beam-pill-block-compact)}
  html[data-theme] body #beamCommand:is([data-home],[data-launcher-home]) #beamCommandHomeTools button{
   color:var(--beam-muted);padding-inline:8px;min-height:44px;font-size:13px;
  }
@@ -58,11 +61,11 @@
  #beamHomeRecent{margin-block-start:clamp(10px,2.7vh,26px)}
  #beamHomeRecentTitle{margin:0;color:inherit;font:700 20px/1.2 var(--font-ui);letter-spacing:-.028em}
  #beamHomeRecentList{margin:5px 0 0;padding:0;list-style:none}
- #beamHomeRecentEmpty{color:var(--beam-muted);margin:10px 0;font:500 14px/1.4 var(--font-ui)}
+ #beamHomeRecentEmpty,#beamHomeRecentStatus{color:var(--beam-muted);margin:10px 0;font:500 14px/1.4 var(--font-ui)}
  html[data-theme] body :is(#beamHome,#beamCommand[data-launcher-home]) .beam-home-recent-row,
  html[data-theme] body :is(#beamHome,#beamCommand[data-launcher-home]) #beamWorkFolder:not([hidden]){
-  appearance:none;position:static;display:flex;align-items:center;min-height:44px;gap:9px;
-  margin:0;padding:5px 8px;background:transparent!important;color:inherit;border:0!important;
+  appearance:none;position:static;display:flex;align-items:center;min-height:var(--beam-pill-action-size);gap:var(--beam-pill-gap);
+  margin:0;padding:var(--beam-pill-block-inset) var(--beam-pill-inset);background:transparent!important;color:inherit;border:0!important;
   box-shadow:none!important;backdrop-filter:none!important;border-radius:15px;
  }
  :is(#beamHome,#beamCommand[data-launcher-home]) #beamWorkFolder svg{height:17px;width:17px;flex:none}
@@ -89,19 +92,23 @@
  @media(max-width:600px){
   #beamHome,html[data-theme] body #beamCommand[data-launcher-home][open]{padding-block-start:clamp(30px,8vh,64px)}
   #beamCommand:is([data-home],[data-launcher-home]) .beam-command-bar{grid-template-columns:auto minmax(0,1fr) auto}
-  html[data-theme] body #beamCommand:is([data-home],[data-launcher-home]) #beamCommandChoose{grid-area:1/1;padding-inline:7px;min-height:44px}
-  #beamCommand:is([data-home],[data-launcher-home]) .beam-command-input{grid-area:1/2;min-height:46px}
-  #beamCommand:is([data-home],[data-launcher-home]) :is(#beamCommandValue,#beamCommandBox){height:39px}
+  html[data-theme] body #beamCommand:is([data-home],[data-launcher-home]) #beamCommandChoose{grid-area:1/1}
+  #beamCommand:is([data-home],[data-launcher-home]) .beam-command-input{grid-area:1/2;min-height:var(--beam-pill-action-size);padding-inline:var(--beam-pill-inset-compact) var(--beam-pill-cluster-inset)}
+  #beamCommand:is([data-home],[data-launcher-home]) :is(#beamCommandValue,#beamCommandBox){min-block-size:calc(var(--beam-pill-action-size) - 2 * var(--beam-pill-cluster-inset));height:auto}
   html[lang=ko] #beamCommand:is([data-home],[data-launcher-home]) #beamCommandSelection strong{display:none}
   html[lang=ko] #beamCommand:is([data-home],[data-launcher-home]) #beamCommandSelection small{display:inline;font:inherit;margin:0;color:inherit}
-  #beamCommand:is([data-home],[data-launcher-home]) #beamCommandReturnFilters label{padding-inline:7px}
+  #beamCommand:is([data-home],[data-launcher-home]) #beamCommandReturnFilters label{padding-inline:var(--beam-pill-inset-compact)}
   #beamCommand:is([data-home],[data-launcher-home]) #beamCommandClue{width:min(30vw,132px)}
   #beamCommand:is([data-home],[data-launcher-home]) #beamCommandValue::placeholder{font-size:13px}
   #beamCommand:is([data-home],[data-launcher-home]) .beam-command-bar:has(.beam-command-box:not([hidden])){border-radius:25px}
   #beamCommand:is([data-home],[data-launcher-home]) .beam-command-bar:has(.beam-command-box:not([hidden])) .beam-command-input{grid-area:2/1/3/-1}
-  #beamCommand[data-home] #beamCommandNewTask{font-size:0}
-  html[data-theme] body #beamCommand[data-launcher-home] #beamCommandNewTask{font-size:0;padding:7px 10px}
-  #beamCommand:is([data-home],[data-launcher-home]) #beamCommandNewTask::after{display:block;content:'+';font-size:23px;font-weight:400}
+  html[data-theme] body #beamCommand:is([data-home],[data-launcher-home]) #beamCommandNewTask{
+   display:grid;place-items:center;inline-size:var(--beam-btn-size);block-size:var(--beam-btn-size);
+   border-radius:var(--beam-button-radius);
+  }
+  #beamCommand:is([data-home],[data-launcher-home]) #beamCommandNewTask>span{display:none}
+  #beamCommand #beamCommandNewTask:focus-visible svg{transform:scale(1.2)}
+  @media(forced-colors:active){#beamCommand #beamCommandNewTask:focus-visible{outline:2px solid Highlight}}
  }
  @media(forced-colors:active){
   html[data-theme] body[data-beam-view=home]{background:Canvas!important}

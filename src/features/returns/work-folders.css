@@ -12,11 +12,11 @@ body #workFolderDialog[open] {display:flex;flex-direction:column;--beam-pane-vei
 #workFolderDialog::backdrop { background:rgb(22 22 27 / 0.0706);backdrop-filter:blur(7px); }
 #workFolderDialog > header { position:static;background:none;box-shadow:none;display:flex;gap:9px;align-items:center;padding:13px 15px 9px 19px;flex:none; }
 #workFolderDialog h2 {flex:1;min-width:0;overflow-wrap:anywhere;font-size:22px;line-height:1.14;margin:0;letter-spacing:-.035em;font-weight:650;outline:0;}
-#workFolderDialog > header button {min-width:44px;height:44px;border:0;padding:0;border-radius:50%;background:color-mix(in srgb,currentColor 9%,transparent);color:inherit;box-shadow:none;font-size:24px;}
+#workFolderDialog > header button {inline-size:var(--beam-circle-size);block-size:var(--beam-circle-size);display:grid;place-items:center;border:0;padding:0;border-radius:var(--beam-radius-circle);background:color-mix(in srgb,currentColor 9%,transparent);color:inherit;box-shadow:none;font-size:24px;}
 #workFolderDialog > header button[hidden] {display:none;}
 #workFolderDialog .work-folder-body {padding:4px 17px 18px;overflow:auto;overscroll-behavior:contain;display:grid;gap:10px;}
 #workFolderDialog input:not([type=checkbox]), #workFolderDialog select {
-  min-width:0;width:100%;height:44px;border:0;padding:0 var(--beam-pill-inset);border-radius:23px;background:color-mix(in srgb,currentColor 9%,transparent);color:inherit;box-shadow:none;
+  min-width:0;width:100%;min-block-size:var(--beam-pill-action-size);border:0;padding:var(--beam-pill-block-inset) var(--beam-pill-inset);border-radius:var(--beam-radius-pill);background:color-mix(in srgb,currentColor 9%,transparent);color:inherit;box-shadow:none;
 }
 :is(#beamWorkFolder,#workFolderDialog :is(input,select,button,summary)):focus-visible {outline:2px solid var(--beam-focus,currentColor);outline-offset:-2px;}
 #workFolderDialog .work-folder-list {display:grid;max-height:45dvh;overflow:auto;overscroll-behavior:contain;}
@@ -38,7 +38,7 @@ body #workFolderDialog[open] {display:flex;flex-direction:column;--beam-pane-vei
 #workFolderDialog :is(small,p) {font-size:13px;}
 #workFolderDialog p {margin:0;line-height:1.4;}
 #workFolderDialog > [role=status]:not(:empty) {padding:0 18px 16px;}
-#workFolderDialog .work-folder-primary {min-height:46px;padding-inline:var(--beam-pill-inset-roomy);border:0;border-radius:24px;background:rgb(33 33 35);color:rgb(255 255 255);box-shadow:none;font-weight:650;}
+#workFolderDialog .work-folder-primary {min-height:var(--beam-pill-action-size);padding:var(--beam-pill-block-inset) var(--beam-pill-inset-roomy);border:0;border-radius:var(--beam-radius-pill);background:rgb(33 33 35);color:rgb(255 255 255);box-shadow:none;font-weight:650;}
 html[data-theme=dark] #workFolderDialog .work-folder-primary {background:rgb(239 239 239);color:rgb(25 25 27);}
 #workFolderDialog .work-folder-primary:disabled {opacity:.38;}
 #workFolderDialog :is(.work-folder-tertiary,nav button,.work-folder-review button) {min-height:44px;border:0;background:none;color:inherit;box-shadow:none;}
@@ -51,7 +51,7 @@ html[data-theme=dark] #workFolderDialog .work-folder-primary {background:rgb(239
 #workFolderDialog .work-folder-paper strong {font-size:17px;}
 #workFolderDialog .work-folder-paper span {font-size:12px;}
 #workFolderDialog .work-folder-nav {display:flex;justify-content:space-between;align-items:center;gap:9px;}
-#workFolderDialog .work-folder-export:not([hidden]){display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:9px;padding-block:10px}
+#workFolderDialog .work-folder-export:not([hidden]){display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:var(--beam-pill-stack-gap) var(--beam-pill-rail-gap);padding-block:var(--beam-pill-stack-gap)}
 #workFolderDialog .work-folder-export label{display:grid;gap:5px;min-width:0}
 #workFolderDialog .work-folder-export select{width:100%;max-width:100%;min-height:40px}
 
@@ -143,8 +143,8 @@ html[data-theme=dark] #workFolderDialog .work-folder-primary {background:rgb(239
 #workFolderDialog .work-folder-field-row{grid-template-columns:36px minmax(0,1fr) minmax(75px,auto);align-items:center;gap:4px}
 #workFolderDialog .work-folder-field-metrics{display:grid;gap:2px;text-align:end;padding-inline-end:7px;font-size:.83rem;font-variant-numeric:tabular-nums}
 #workFolderDialog .work-folder-field-metrics small{color:var(--muted,currentColor);font-size:.73rem}
-#workFolderDialog .work-folder-export fieldset{gap:6px;flex-wrap:wrap}
-#workFolderDialog .work-folder-export label{position:relative;display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:999px;background:color-mix(in srgb,currentColor 8%,transparent);cursor:pointer;font-weight:650}
+#workFolderDialog .work-folder-export fieldset{gap:var(--beam-pill-rail-gap);flex-wrap:wrap}
+#workFolderDialog .work-folder-export label{position:relative;display:inline-flex;align-items:center;gap:var(--beam-pill-gap);min-height:var(--beam-pill-action-size);padding:var(--beam-pill-block-inset) var(--beam-pill-inset);border-radius:var(--beam-radius-pill);background:color-mix(in srgb,currentColor 8%,transparent);cursor:pointer;font-weight:650}
 #workFolderDialog .work-folder-export input[type=radio]{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:inherit}
 #workFolderDialog .work-folder-export label:has(input:checked){background:var(--ink,#191919);color:var(--paper,#fff)}
 #workFolderDialog .work-folder-export label:has(input:focus-visible){outline:2px solid var(--beam-focus,currentColor);outline-offset:2px}

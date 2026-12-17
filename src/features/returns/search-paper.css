@@ -241,17 +241,17 @@
 }
 @layer beam-work-navigation {
  @media screen {
-  #beamSearch .beam-return-search-bar{display:grid;grid-template-columns:94px minmax(0,1fr);align-items:center;gap:8px;color:var(--beam-type);isolation:isolate}
+  #beamSearch .beam-return-search-bar{--channel-control-width:calc(2 * var(--beam-pill-action-size) + 2 * var(--beam-pill-cluster-inset) + var(--beam-pill-cluster-gap));display:grid;grid-template-columns:var(--channel-control-width) minmax(0,1fr);align-items:center;gap:var(--beam-pill-rail-gap);color:var(--beam-type);isolation:isolate}
   .beam-return-search-field{position:relative;min-width:0}
   .beam-search-join{position:absolute;z-index:-1;inset-block:0;inset-inline-start:-21px;inline-size:34px;block-size:100%;fill:var(--beam-field);pointer-events:none}
   @media(forced-colors:none){html[data-theme] :is(#beamSearch #beamQuery,#beamSearch #beamSku,#cartonWorkspace #cartonQuery,#cartonWorkspace #cartonBoxQuery){background:var(--beam-search-surface,var(--beam-field))!important;border-color:transparent!important}}
   .beam-return-search-icon{position:absolute;z-index:1;display:grid;place-items:center;inset-block:0;inset-inline-start:12px;pointer-events:none}
   .beam-return-search-icon svg{width:17px;height:17px}
-  #beamReturnChannels{display:flex;align-items:center;min-width:0;min-height:50px;padding:3px;border-radius:999px;background:var(--beam-field)}
+  #beamReturnChannels{display:flex;align-items:center;min-width:0;min-height:calc(var(--beam-pill-action-size) + 2 * var(--beam-pill-cluster-inset));padding:var(--beam-pill-cluster-inset);gap:var(--beam-pill-cluster-gap);border-radius:var(--beam-radius-pill);background:var(--beam-field)}
   html[data-theme] #beamReturnChannels button{
-   all:unset!important;box-sizing:border-box!important;flex:1!important;text-align:center!important;
-   min-height:44px!important;border-radius:999px!important;cursor:pointer!important;color:inherit!important;
-   padding-inline:var(--beam-pill-inset-compact)!important;
+   all:unset!important;box-sizing:border-box!important;flex:0 0 var(--beam-pill-action-size)!important;text-align:center!important;
+   min-block-size:var(--beam-pill-action-size)!important;border-radius:var(--beam-radius-pill)!important;cursor:pointer!important;color:inherit!important;
+   padding:var(--beam-pill-block-compact) var(--beam-pill-inset-compact)!important;
    font:650 11px/1 var(--font-display)!important;
   }
   html[data-theme] #beamReturnChannels button[aria-pressed=true]{background:var(--beam-level)!important}
@@ -259,9 +259,9 @@
   html[data-theme] #beamReturnChannels button:focus-visible{outline:2px solid currentColor!important;outline-offset:-3px}
   html[data-theme] :is(#beamSearch #beamQuery,#cartonWorkspace #cartonQuery,#cartonWorkspace #cartonBoxQuery):focus-visible{--beam-search-surface:color-mix(in srgb,currentColor 8%,var(--beam-field));outline:var(--beam-search-focus,none)!important}
   #beamFindFold[data-intake=true] :is(.beam-return-search-field,#beamNarrow){display:none}
-  #beamFindFold[data-intake=true] .beam-return-search-bar{grid-template-columns:94px;justify-content:center}
+  #beamFindFold[data-intake=true] .beam-return-search-bar{grid-template-columns:var(--channel-control-width);justify-content:center}
   @media(forced-colors:active){
-   .beam-search-join{display:none} :is(#beamQuery,#cartonQuery,#cartonBoxQuery){--beam-search-focus:2px solid Highlight} #beamReturnChannels{border:1px solid CanvasText}
+   .beam-search-join{display:none} :is(#beamQuery,#cartonQuery,#cartonBoxQuery){--beam-search-focus:2px solid Highlight} #beamReturnChannels{outline:1px solid CanvasText;outline-offset:-1px}
    html[data-theme] #beamReturnChannels button[aria-pressed=true]{forced-color-adjust:none;color:HighlightText!important;background:Highlight!important}
   }
  }

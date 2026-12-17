@@ -30,7 +30,7 @@ export function bindReferenceReturnsConsole({$,screen,l}) {
    results.setAttribute('data-results-receipt','');
    results.setAttribute('aria-describedby','physicalRecentScopeName physicalReferencePercent physicalTotal');
    if(comparison.nextElementSibling!==counted)counted.before(comparison);
-   if(!reference||key!==record.key)counted.open=false;
+   if(!reference||key!==record.key)counted.open=!!record.fieldInspection;
   }
   reference=next;key=record?.key??null;
  }
@@ -56,7 +56,7 @@ export function bindReferenceReturnsConsole({$,screen,l}) {
   return expected===null?inspectionResultsUnits(total):inspectionResultsUnits(covered,expected);
  }
 
- function showResults(){if(reference)comparison.open=true;}
+ function showResults(field){if(reference){if(field)counted.open=true;else comparison.open=true;}}
  function hideResults(){if(reference)comparison.open=false;}
  return {scope,quantity,coverage,showResults,hideResults};
 }

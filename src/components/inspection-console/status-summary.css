@@ -3,8 +3,8 @@
  html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) :is(#returnExceptionStack,#inventoryExceptions){
   --signals-fill:var(--inspection-widget-fill);
   --signals-ink:var(--beam-type);
-  display:inline-flex;align-items:center;flex:none;gap:0;
-  padding:0 var(--beam-pill-inset,12px);margin:0;
+  display:inline-flex;align-items:center;flex:none;gap:var(--beam-pill-cluster-inset);
+  padding:var(--beam-pill-block-compact) var(--beam-pill-inset-compact);margin:0;
   border-radius:var(--beam-radius-pill,999px);
   background:var(--signals-fill);color:var(--signals-ink);
   backdrop-filter:blur(14px) saturate(.72);
@@ -76,7 +76,7 @@
   #sheetWorkspace .inspection-party-pair #beamWorkName{grid-area:1/1;white-space:normal;overflow-wrap:anywhere}
   #sheetWorkspace .inspection-party-pair #returnExceptionStack{grid-area:1/2}
   #sheetWorkspace .inspection-party-pair #receiptToggle{grid-area:1/3;justify-self:end}
-  html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) :is(#returnExceptionStack,#inventoryExceptions){padding-inline:6px;}
+  html[data-theme] :is(.inspection-party-head,#inspectionSignalSlot) :is(#returnExceptionStack,#inventoryExceptions){padding-inline:var(--beam-pill-cluster-inset);gap:0;}
   html[data-theme] #cartonInspection .inspection-party-pair{
    display:flex;flex-wrap:wrap;align-items:center;gap:6px;
   }

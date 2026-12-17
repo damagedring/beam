@@ -113,8 +113,8 @@
  }
  html[data-theme] #beamTerminal .inspection-results-card #results .comparison-ledger table{min-inline-size:0}
  @media(max-width:760px){
-  .inspection-results-tabs:not([hidden]){display:flex;gap:3px;padding:3px;background:var(--results-control);width:max-content;max-width:100%;margin-block:8px 5px;border-radius:var(--beam-radius-pill)}
-  .inspection-results-tabs button{min-height:var(--touch-target-size);border-radius:var(--beam-radius-pill);padding-inline:var(--beam-pill-inset);font:650 12px var(--font-ui)}
+  .inspection-results-tabs:not([hidden]){display:flex;flex-wrap:wrap;gap:var(--beam-pill-cluster-inset);padding:var(--beam-pill-cluster-inset);box-sizing:border-box;background:var(--results-control);width:max-content;max-width:100%;margin-block:var(--beam-pill-rail-gap) var(--beam-pill-block-compact);border-radius:var(--beam-radius-pill)}
+  .inspection-results-tabs button{min-height:var(--beam-pill-action-size);border-radius:var(--beam-radius-pill);padding:var(--beam-pill-block-inset) var(--beam-pill-inset);font:650 12px var(--font-ui)}
   .inspection-results-tabs button:focus-visible{outline:2px solid var(--beam-focus,Highlight);outline-offset:-2px}
   .inspection-results-tabs button[aria-pressed=true]{--satin-state:var(--beam-paper);--control-frost:var(--beam-paper);--frost-ink:var(--results-ink)}
   :is(.inspection-results-card,.inspection-intake-results) .inspection-results-scroll,
@@ -135,7 +135,7 @@
  .inspection-results-card .comparison-ledger tr[data-results-delta=short] .status-cell:has(.comparison-held)>span:first-child{display:none}
  @media(max-width:760px){
   html[data-theme] :is(#results,#cartonInspection) .inspection-results-card .comparison-ledger tbody tr,
-  html[data-theme] #results .comparison-ledger tbody tr{
+  html[data-theme] :is(#results,#physicalReferenceResults) .comparison-ledger tbody tr{
    grid-template-columns:minmax(0,1fr) repeat(3,minmax(32px,auto));align-items:center;
    padding:7px 8px;column-gap:6px;
   }

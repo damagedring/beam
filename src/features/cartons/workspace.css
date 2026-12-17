@@ -255,7 +255,7 @@
 @media screen{
  #outboundNextDialog .dialog-heading{margin-block-end:14px}
  #outboundNextPrevious{margin:0 0 14px;color:var(--beam-muted);overflow-wrap:anywhere}
- #outboundNextForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ #outboundNextForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--beam-pill-rail-gap)}
  @media(max-width:760px){
   #outboundNextDialog[open]{
    --next-visible-center:50dvh;--next-visible-height:100dvh;
@@ -264,7 +264,7 @@
   }
   #outboundNextForm #outboundNextLabel{font-size:16px}
  }
- #outboundNextForm>*{font-size:13px;min-block-size:44px;border-radius:var(--beam-radius-pill);padding-inline:var(--beam-pill-inset)}
+ #outboundNextForm>*{font-size:13px;min-block-size:var(--beam-pill-action-size);border-radius:var(--beam-radius-pill);padding:var(--beam-pill-block-inset) var(--beam-pill-inset)}
  #outboundNextLabel{min-inline-size:0;background:var(--beam-field);color:var(--beam-type);border:0}
  #outboundNextLabel:focus-visible{outline:none;box-shadow:inset 0 -2px var(--beam-focus)}
  #outboundNextSubmit{background:var(--beam-action);color:var(--beam-action-ink);border:0}

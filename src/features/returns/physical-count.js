@@ -25,7 +25,7 @@ import {physicalAdmission, physicalRevision, physicalWorkspaceFor} from './physi
 import {createInspectionExceptionShelf} from '../../components/inspection-console/exception-shelf.js';
 import { showInspectionCompletion } from '../../components/inspection-console/completion-feedback.js';
 
-export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, archives, capturePublication, publicationQueued, allowAnonymous=()=>true, getPhysicalGrades=()=>[], getReferenceHeaders=()=>undefined, openFiling=()=>{}, openFolders=()=>{} }) {
+export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, archives, capturePublication, publicationQueued, getPhysicalGrades=()=>[], getReferenceHeaders=()=>undefined, openFiling=()=>{}, openFolders=()=>{} }) {
   const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
   if (!dialog || !launch) return { update: () => {}, readiness: () => ({ mayReload: true }) };
   const screen = $('physicalActive'), wideRecent=window.matchMedia(desktopRecentQuery);
@@ -36,8 +36,8 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   const results=bindResultsDisclosure({button:$('physicalResultsTrigger'),pane:$('physicalResultsPopover'),
     closeButton:$('physicalResultsClose'),scanner:input,beforeOpen:()=>{
       if(!active||screen.hidden)return false;
-      referenceConsole.showResults();return true;
-    },onClose:referenceConsole.hideResults});
+      referenceConsole.showResults(active.fieldInspection);legacy.openReceipt();return true;
+    },onClose:()=>{referenceConsole.hideResults();legacy.closeReceipt();}});
   let active = null, historical = false, resumeCorrection = false, busy = false, draining = false, composingStore = false;
   let scheduledGrade = null;
   let selectedStore = '', selectedGrade = '', knownStores = [], storeButtons = [];
@@ -72,7 +72,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   const focus = e => { if (dialog.open || navigation.isPhysical()) e.focus({ preventScroll: true }); };
   let filedFolder=null, targetFolder=null, openGeneration=0;
   navigation.watchView(()=>{openGeneration++;});
-  const storeGate=bindPhysicalStoreGate({$,l,node,allowAnonymous,getReferenceHeaders,notices:notice,live:()=>dialog.open,changed:reset=>{
+  const storeGate=bindPhysicalStoreGate({$,l,node,getReferenceHeaders,notices:notice,live:()=>dialog.open,changed:reset=>{
     if(reset){selectedStore='';storeField.value='';renderStores();}
     render();
   }});
@@ -352,14 +352,13 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   }
   function render() {
     share.closeWhenStale();
-    const needWorker=storeGate.needsWorker();
-    const waybillStep = !active && !!selectedStore && !needWorker;
-    $('physicalStoreGate').hidden = !!active || needWorker;
+    const waybillStep = !active && !!selectedStore;
+    $('physicalStoreGate').hidden = !!active;
     $('physicalWaybillGate').hidden = !waybillStep;
     storeGate.render(selectedStore);
     $('physicalHistory').hidden = !waybillStep && !storeGate.isNew();
     $('physicalExport').hidden = !waybillStep || storeGate.isNew();
-    if(!active)storeLayout.render({isField:storeGate.isNew(),hasSelection:waybillStep,needWorker,hasReference:storeGate.hasReference(),store:selectedStore});
+    if(!active)storeLayout.render({isField:storeGate.isNew(),hasSelection:waybillStep,hasReference:storeGate.hasReference(),store:selectedStore});
     if (waybillStep) renderExport();
     else if(!storeGate.isNew()) $('physicalHistory').open = false;
     const statusArea = $(active ? 'physicalDockStatus' : 'physicalGateStatus');
@@ -419,7 +418,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     $('recentScanLabelPhysical').textContent=l('최근 입력 '+recentSize+'건','Last '+recentSize+' scans');
     const recentRow=entry=>physicalRecentRow(entry,{document,item:itemFor(entry),l,comparison:currentProjection.comparison(entry)});
     const omit=pins.update(scope,unknown,{
-      project:items=>items,total:eventCount,latest:eventCount,onPreview:paintReadout,
+      project:items=>items,displayContext:index,total:eventCount,latest:eventCount,onPreview:paintReadout,
       draw:(surface,recent)=>{
         const copy=$('physicalRecentLedger').cloneNode(false),body=document.createElement('tbody');
         copy.removeAttribute('id');body.append(...recent.map(recentRow));
@@ -469,7 +468,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if (imports.has(old)) choice.value = old;
     $('physicalImport').hidden = !imports.size;
     const reviewView={finished,node,l,sheets:physicalGradeSheets(active),conditionLabel,onCorrect:correctRows};
-    legacy.paint(active,()=>currentProjection.rows(''));
+    legacy.paint(active,()=>currentProjection.rows(''),sku=>productFor(sku,index,sku));
     const scopedRows=currentProjection.rows(selectedGrade);
     $('physicalRows').replaceChildren(...scopedRows.reverse().map(row => physicalReviewRow(row,{...reviewView,item:itemFor(row)})));
   }
@@ -615,7 +614,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     knownStores = [...new Set([...Engine.getIndex(getState().data).stores.values()].map(s => s.name).filter(Boolean))];
     next('',false);
     waybill.value = newFlow?'':incoming;
-    openSetup(newFlow&&!allowAnonymous()&&!keep?'physicalSetupWorker':'physicalStore',origin);
+    openSetup('physicalStore',origin);
     // Legacy history indexing is independent of starting the current count.
     // Only an admitted mutation/write owns the foreground busy state.
     const source=records;
@@ -968,8 +967,12 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   function currentScope(publication = capturePublication?.()) {
     return physicalWorkspaceFor(publication?.routes?.find(route=>route.provider==='organization-drive'),workspaceId);
   }
+  let recentStore;
   async function recentCompleted(){
-    const workspace=currentScope(),source=createPhysicalCountStore(workspace);
+    const workspace=currentScope();
+    // Reuse the database connection, never the saved work rows.
+    if(recentStore?.workspace!==workspace)recentStore={workspace,source:createPhysicalCountStore(workspace)};
+    const {source}=recentStore;
     const {rows}=await source.page({limit:5,matches:entry=>!!entry.finishedAt&&!!entry.store});
     if(currentScope()!==workspace)return [];
     return rows.map(row=>({...row,recordKey:row.id,workspace}));

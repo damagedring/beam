@@ -7,8 +7,9 @@
     <h2 id="beamHomeRecentTitle" data-ko="최근 작업" data-en="Recent work">최근 작업</h2>
     <button type="button" id="beamWorkFolder" aria-controls="workFolderActions workFolderScreen" aria-expanded="false" aria-label="작업폴더" data-ko-label="작업폴더" data-en-label="Work folders"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-folder"/></svg><span lang="en">Workspace</span></button>
    </div>
-   <ul id="beamHomeRecentList"></ul>
-   <p id="beamHomeRecentEmpty" data-ko="아직 최근 작업이 없어요." data-en="No recent work yet.">아직 최근 작업이 없어요.</p>
+   <ul id="beamHomeRecentList" aria-busy="true"></ul>
+   <p id="beamHomeRecentEmpty" hidden data-ko="아직 최근 작업이 없어요." data-en="No recent work yet.">아직 최근 작업이 없어요.</p>
+   <p id="beamHomeRecentStatus" role="status" hidden></p>
   </section>
  </div>
  <div id="workFolderActions" role="group" aria-label="작업폴더" data-ko-label="작업폴더" data-en-label="Work folders" hidden>

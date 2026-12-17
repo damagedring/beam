@@ -4,7 +4,7 @@
   <form id="beamCommandForm" novalidate>
    <div class="beam-command-bar">
    <svg class="beam-command-mark" viewBox="15 30 130 100" fill="currentColor" aria-hidden="true"><use href="#beam-symbol-shape"/></svg>
-   <button type="button" id="beamCommandChoose" aria-controls="beamCommandChoices" aria-expanded="false">
+   <button type="button" id="beamCommandChoose" data-button-content="trailing" data-button-density="compact" aria-controls="beamCommandChoices" aria-expanded="false">
     <span id="beamCommandSelection"></span>
     <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-chevron-down"/></svg>
    </button>
@@ -16,14 +16,14 @@
      <label class="beam-sr" for="beamCommandBox" data-ko="박스라벨 (선택)" data-en="Carton label (optional)">박스라벨 (선택)</label>
      <input id="beamCommandBox" type="text" maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="beamCommandFeedback" disabled>
     </span>
-    <button type="submit" id="beamCommandGo" aria-label="검수 열기" data-ko-label="검수 열기" data-en-label="Open inspection" disabled>
+    <button type="submit" id="beamCommandGo" data-button-content="icon" aria-label="검수 열기" data-ko-label="검수 열기" data-en-label="Open inspection" disabled>
      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-arrow-right"/></svg>
     </button>
    </div>
-   <button type="button" id="beamCommandClose" aria-label="닫기" data-ko-label="닫기" data-en-label="Close">
+   <button type="button" id="beamCommandClose" data-button-content="icon" aria-label="닫기" data-ko-label="닫기" data-en-label="Close">
     <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#beam-glyph-close"/></svg>
    </button>
-   <button id="beamCommandNewTask" type="button" aria-haspopup="dialog" aria-controls="returnAddDialog" data-ko-label="새 작업" data-en-label="New work" aria-label="새 작업" data-ko="＋ 새 작업" data-en="＋ New work">＋ 새 작업</button>
+   <button id="beamCommandNewTask" data-button-content="leading" data-button-icon-on-mobile type="button" aria-haspopup="dialog" aria-controls="returnAddDialog" data-ko-label="새 작업" data-en-label="New work" aria-label="새 작업"><svg class="beam-command-new-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-add"/></svg><span data-ko="새 작업" data-en="New work">새 작업</span></button>
    </div>
    <div id="beamCommandChoices" class="beam-command-choices" role="group" aria-labelledby="beamCommandTitle" hidden></div>
    <div id="beamCommandHomeTools" hidden>

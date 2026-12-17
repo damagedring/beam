@@ -5,8 +5,8 @@ import {createIndexedRecoveryStore} from '../../platform/indexed-recovery.js';
 import {referenceGradesText,validLegacyReference} from './physical-legacy-comparison.js';
 import {legacyReturnHeaderChoices,readLegacyReturnStores} from '../../import/legacy-return-stores.js';
 
-export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,getReferenceHeaders,live}){
- const file=$('physicalSetupReference'),worker=$('physicalSetupWorker'),overview=$('physicalSetupPlanned');
+export function bindPhysicalStoreGate({$,l,node,notices,changed,getReferenceHeaders,live}){
+ const file=$('physicalSetupReference'),overview=$('physicalSetupPlanned');
  const orderSelect=$('physicalSetupOrder'),orderLabel=$('physicalSetupOrderLabel');
  let choiceStore='',chosenOrder='',previousOptions='';
  const cache=createIndexedRecoveryStore(undefined,'beam-blind-reference-catalog');
@@ -128,16 +128,10 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
  function render(name){
   $('physicalNewSetup').hidden=!mode;
   if(!mode)return;
-  const identity=$('physicalSetupIdentity'),workerName=worker.value.trim();
   $('physicalReturnsTitle').textContent=l('어느 매장을 검수할까요?','Which store are you inspecting?');
-  identity.hidden=!workerName;
-  identity.textContent=workerName?l('작업자 ','Operator: ')+workerName+l(' · ASN 없는 반품',' · Returns without ASN'):'';
-  worker.closest('label').hidden=allowAnonymous();
-  const waiting=!allowAnonymous()&&!worker.value.trim();
-  file.closest('label').hidden=waiting;
-  $('physicalSetupClearReference').hidden=waiting||!file.files[0];
-  manual.hidden=waiting||!file.files[0];
-  showOrders(waiting?'':name);
+  $('physicalSetupClearReference').hidden=!file.files[0];
+  manual.hidden=!file.files[0];
+  showOrders(name);
   const ref=record(name)?.reference;
   overview.replaceChildren();
   if(ref){
@@ -160,11 +154,11 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
    if(ref.rows.length>8)overview.append(node('small',l('외 ','Plus ')+(ref.rows.length-8)+l('개 SKU',' SKUs')));
   }
   overview.hidden=!ref;
-  $('physicalStart').disabled=pending||failure||(!allowAnonymous()&&!worker.value.trim())||(!!name&&stores.length>0&&!ref);
+  $('physicalStart').disabled=pending||failure||(!!name&&stores.length>0&&!ref);
  }
  function enable(on,{keep=false,folder=null}={}){
   ++admission;resetOrder();resetMapping();
-  if(!keep){++version;stores=[];key=null;keyScope=null;pending=false;failure=false;file.value='';worker.value='';}
+  if(!keep){++version;stores=[];key=null;keyScope=null;pending=false;failure=false;file.value='';}
   mode=on;continuedFolder=folder;
   $('physicalReturns').toggleAttribute('data-field-setup',on);
   $('physicalReturnsTitle').textContent=on?l('어느 매장을 검수할까요?','Which store are you inspecting?'):l('실물 기준 반품 검수','Physical return count');
@@ -173,7 +167,6 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
   $('physicalStart').disabled=false;
   $('physicalSetupStatus').textContent='';
  }
- worker.oninput=()=>{++admission;changed();};
  file.onchange=()=>{resetMapping();return loadReference();};
  function rowIssue({issue,row,role,sheet,cell,identityCells,prior}){
   const labels={store:l('매장','Store'),sku:'SKU',qty:l('확인수량','Checked quantity'),barcode:l('바코드','Barcode'),name:l('제품명','Product name'),grade:l('엑셀 등급','Excel grade')};
@@ -223,6 +216,8 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
     ?l('기준 엑셀은 품목 '+max+'행까지 연결할 수 있어요. 매장 단위로 자료를 나눠 주세요.','The reference workbook supports up to '+max+' item rows. Split the workbook by store.')
     :problem?.name==='LinkedOrderMismatch'
     ?l('요약의 오더·매장·등급이 연결된 상세와 맞지 않아요. 기준 엑셀을 확인해 주세요.','The summary order, store or grade does not match its linked detail. Check the workbook.')
+    :problem?.name==='LinkedStoreReasonAmbiguous'
+    ?l('‘'+problem.sheet+'’ '+problem.row+'행: RO#가 비어 있고 반품 사유가 여러 개예요. 상세 행에 RO# 또는 반품 사유를 넣어 주세요.','“'+problem.sheet+'”, row '+problem.row+': More than one return reason has no RO number. Add either the RO number or return reason to the detail row.')
     :problem?.name==='LegacyReturnRow'
     ?rowIssue(problem)
     :override
@@ -246,7 +241,7 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
  none.onchange=()=>{++admission;paintWaybill();};
  $('physicalSetupClearReference').onclick=()=>{file.value='';void file.onchange();};
  return {
-  enable,render,record,noWaybill,resetWaybill,generation:()=>admission,isNew:()=>mode,needsWorker:()=>mode&&!allowAnonymous()&&!worker.value.trim(),folder:()=>continuedFolder,hasReference:()=>stores.length>0,
+  enable,render,record,noWaybill,resetWaybill,generation:()=>admission,isNew:()=>mode,folder:()=>continuedFolder,hasReference:()=>stores.length>0,
   known:names,
   select(query){const key=norm(query);return names().filter(name=>norm(name).includes(key));},
   async retain(scope) {
@@ -262,7 +257,6 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
    const prior=record.referenceKey?await cache.read(record.referenceKey):null;
    if(!current())return false;
    enable(true);
-   worker.value=record.operatorName??'';
    if(!record.referenceKey)return true;
    const order=record.legacyReference?.order;
    const saved=Array.isArray(prior?.stores)?prior.stores.find(item=>item?.store===record.store&&
@@ -275,7 +269,6 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
    return true;
   },
   admit(store){
-   const name=worker.value.trim();
    if(pending){notices(l('기준 엑셀을 읽고 있어요. 잠시 기다려 주세요.','Reading the workbook. Wait a moment.'));return null;}
    if(failure){notices(l('기준 엑셀 연결을 먼저 확인해 주세요.','Check the reference workbook first.'));return null;}
    if(!store||stores.length&&!record(store)){
@@ -284,13 +277,8 @@ export function bindPhysicalStoreGate({$,l,node,notices,changed,allowAnonymous,g
     if(!orderLabel.hidden)orderSelect.focus();
     return null;
    }
-   if(!allowAnonymous()&&!name){notices(l('작업자 이름을 입력해 주세요.','Enter your name.'));worker.focus();return null;}
-   if((name&&!name.isWellFormed())||/[\u0000-\u001f\u007f]/u.test(name)){
-    notices(l('작업자 이름에 읽을 수 없는 문자가 있어요. 이름을 다시 입력해 주세요.','Re-enter the operator name without unsupported control characters.'));
-    worker.focus();return null;
-   }
    const selected=record(store);
-   return {...(name?{operatorName:name}:{}),...(selected?{legacyReference:selectedReference(selected),...(selected.codes?.length?{legacyCodes:selected.codes}:{})}:{})};
+   return {...(selected?{legacyReference:selectedReference(selected),...(selected.codes?.length?{legacyCodes:selected.codes}:{})}:{})};
   }
  };
 }

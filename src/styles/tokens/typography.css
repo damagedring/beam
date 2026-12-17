@@ -5,6 +5,10 @@
  --font-display-ko:"Pretendard",var(--font-system);
  --font-display:"Geist",var(--font-display-ko);
  --beam-display-compression:.76;--beam-editorial-tracking:-.038em;
+ /* The digital brand lockup is shared by Home and the launcher overlay. */
+ --beam-wordmark-tracking:-.03em;
+ --beam-wordmark-symbol-gap:.22em;
+ --beam-launcher-work-weight:650;
  --font-ui:var(--font-display);--font-reading:var(--font-ui);
  --font-inspection:var(--font-display);
  --inspection-decision-size:max(13px,.8125rem);

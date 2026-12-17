@@ -79,7 +79,7 @@
 
 @media screen{
  html[data-theme] #scanActivitySection #returnPrimaryActions:not([hidden]){
-  display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);
+  display:flex;align-items:center;flex-wrap:wrap;gap:var(--beam-pill-rail-gap);
   padding-inline:var(--inspection-row-inset,12px);
  }
  #returnLedgerFooter:has(#returnPrimaryActions:not([hidden])){padding-block-start:var(--ui-space-2)}

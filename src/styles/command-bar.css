@@ -21,7 +21,7 @@
   .beam-command-panel{width:min(100%,43.5rem);position:relative;margin:auto;color:var(--command-ink)}
   .beam-command-bar{
    display:grid;grid-template-columns:28px minmax(9em,auto) minmax(0,1fr) 44px;
-   align-items:center;gap:8px;margin:0;padding:14px 20px;border-radius:999px;
+   align-items:center;gap:var(--beam-pill-rail-gap);margin:0;padding:var(--beam-pill-inset-compact) var(--beam-pill-inset-roomy);border-radius:var(--beam-radius-pill);
    background:var(--command-surface);box-shadow:0 20px 50px rgb(0 0 0/.26);color:inherit;
    isolation:isolate;
   }
@@ -35,6 +35,13 @@
   }
   @keyframes beam-command-reveal{0%,35%{opacity:0;transform:translateY(3px)}100%{opacity:1;transform:none}}
   #beamCommand svg:not(:where(#beamCommandResults *)){width:19px;height:19px;flex:none;pointer-events:none}
+  #beamCommand [data-button-content]>svg{display:block;inline-size:var(--beam-btn-glyph);block-size:var(--beam-btn-glyph)}
+  #beamCommand [data-button-content=icon]:focus-visible svg{transform:scale(1.2)}
+  #beamCommand [data-button-content=icon]:active:not(:disabled) svg{transform:scale(.91)}
+  @media(forced-colors:active){
+   #beamCommand [data-button-content]:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
+  }
+  #beamCommandNewTask:focus-visible>span{text-decoration:underline;text-underline-offset:.2em}
   #beamCommand .beam-command-mark{width:25px;height:24px;justify-self:center}
   html[data-theme] body #beamCommand button:not(:where(#beamCommandResults *)){
    all:unset;box-sizing:border-box;cursor:pointer;
@@ -42,21 +49,25 @@
    min-height:44px;background:transparent;
   }
   html[data-theme] body #beamCommand button:disabled{cursor:default;opacity:.62}
-  html[data-theme] body #beamCommand button:focus-visible:not(#beamCommandGo,.launcher-return-card){background:var(--command-hover)}
+  html[data-theme] body #beamCommand button:focus-visible:not(#beamCommandGo,#beamCommandNewTask,.launcher-return-card){background:var(--command-hover)}
   #beamCommand button:not(:where(#beamCommandResults *))::before,#beamCommand button:not(:where(#beamCommandResults *))::after{display:none}
   html[data-theme] body #beamCommand #beamCommandChoose{
    display:flex;align-items:center;justify-content:space-between;
-   gap:5px;padding:0 12px;background:var(--command-field);height:52px;
+   gap:var(--beam-btn-gap);padding:var(--beam-btn-block) var(--beam-btn-end) var(--beam-btn-block) var(--beam-btn-start);background:var(--command-field);min-block-size:var(--beam-btn-size);
   }
   html[data-theme] body #beamCommand #beamCommandChoose:focus-visible{background:var(--command-hover)}
   #beamCommandChoose[aria-expanded=true]>svg{transform:rotate(180deg)}
-  #beamCommandSelection{white-space:nowrap}
-  #beamCommand :is(#beamCommandSelection,[data-command-mode]) :is(strong,small){font-family:var(--font-display)}
+  #beamCommandSelection{display:inline-flex;align-items:baseline;gap:var(--beam-pill-gap);min-inline-size:0;white-space:nowrap}
+  #beamCommandSelection small{margin-inline-start:0}
+  #beamCommand :is(#beamCommandSelection,[data-command-mode]) strong{
+   font-family:var(--font-display);font-weight:var(--beam-launcher-work-weight);
+  }
+  #beamCommand :is(#beamCommandSelection,[data-command-mode]) small{font-family:var(--font-display-ko)}
   #beamCommand small{margin-inline-start:5px;color:var(--command-caption);font:550 11px/1 var(--font-ui)}
   html:not([lang=ko]) #beamCommand small{display:none}
   .beam-command-input{
-   display:flex;align-items:center;min-width:0;gap:7px;min-height:52px;
-   padding:4px 4px 4px 12px;background:var(--command-field);color:inherit;border-radius:21px;
+   display:flex;align-items:center;min-width:0;gap:var(--beam-pill-gap);min-height:calc(var(--beam-pill-action-size) + 2 * var(--beam-pill-cluster-inset));
+   padding-block:var(--beam-pill-cluster-inset);padding-inline:var(--beam-pill-inset) var(--beam-pill-cluster-inset);background:var(--command-field);color:inherit;border-radius:var(--beam-radius-pill);
   }
   .beam-command-input:focus-within{background:var(--command-hover)}
   html[data-theme] body #beamCommand :is(#beamCommandValue,#beamCommandBox){
@@ -65,14 +76,14 @@
   }
   #beamCommand :is(#beamCommandValue,#beamCommandBox)::placeholder{color:var(--command-caption);opacity:1}
   html[data-theme] body #beamCommand :is(#beamCommandGo,#beamCommandClose){
-   display:grid;place-items:center;width:44px;height:44px;border-radius:50%;
+   display:grid;place-items:center;
+   inline-size:var(--beam-btn-size);block-size:var(--beam-btn-size);border-radius:var(--beam-button-radius);
   }
   html[data-theme] body #beamCommand #beamCommandGo{
    background:var(--command-action);color:var(--command-action-ink);
   }
   html[data-theme] body #beamCommand #beamCommandGo:disabled{opacity:1}
-  #beamCommandGo:disabled svg{opacity:.45}
-  #beamCommandGo:focus-visible svg{transform:scale(1.25)}
+  #beamCommandGo:disabled svg{opacity:var(--beam-action-state-opacity)}
   html[data-theme] body #beamCommand .beam-command-choices button:hover:not(:disabled),
   html[data-theme] body #beamCommand #beamCommandClose:hover{background:var(--command-hover)}
   .beam-command-choices{position:absolute;z-index:1;inset:100% 0 auto;display:grid;gap:2px;padding:3px 16px 12px;
@@ -85,19 +96,19 @@
   .beam-command-choices button strong{font-size:16px}
   .beam-command-choices button span{margin-inline-start:auto;font-size:12px;color:var(--command-caption)}
   html[data-theme] body #beamCommand #beamCommandHome{width:max-content;color:var(--command-caption)}
-  .beam-command-box{display:flex;flex:1;min-width:0;padding-inline:7px;
-   background:var(--command-hover);border-radius:999px}
+  .beam-command-box{display:flex;flex:1;min-width:0;padding-block:var(--beam-pill-block-compact);padding-inline:var(--beam-pill-inset-compact);
+   background:var(--command-hover);border-radius:var(--beam-radius-pill)}
   .beam-command-box[hidden]{display:none}
   .beam-command-box:focus-within{background:color-mix(in srgb,var(--command-hover) 84%,var(--command-ink))}
   .beam-command-output{position:absolute;inset:calc(100% + 7px) 12px auto;
    color:var(--command-ink);background:var(--command-surface);border-radius:24px;overflow:hidden}
   html[data-theme] body #beamCommand #beamCommandFeedback{margin:0;padding:8px 14px;color:var(--command-ink);font:550 13px/1.5 var(--font-ui)}
   @media(max-width:600px){
-   .beam-command-bar{grid-template-columns:auto minmax(0,1fr) 44px;gap:6px;padding:8px 25px 13px;border-radius:999px}
+   .beam-command-bar{grid-template-columns:auto minmax(0,1fr) 44px;gap:var(--beam-pill-gap);padding:var(--beam-pill-inset-compact) var(--beam-pill-inset-roomy) var(--beam-pill-inset);border-radius:var(--beam-radius-pill)}
    #beamCommand .beam-command-mark{grid-row:1;grid-column:1;justify-self:start;margin-inline-start:7px}
    html[data-theme] body #beamCommand #beamCommandClose{grid-row:1;grid-column:3}
-   html[data-theme] body #beamCommand #beamCommandChoose{grid-row:2;grid-column:1;padding:0 9px}
-   .beam-command-input{grid-row:2;grid-column:2/-1;padding-inline-start:8px;gap:4px}
+   html[data-theme] body #beamCommand #beamCommandChoose{grid-row:2;grid-column:1}
+   .beam-command-input{grid-row:2;grid-column:2/-1;padding-inline-start:var(--beam-pill-inset-compact);gap:var(--beam-pill-cluster-gap)}
    .beam-command-input>svg{display:none}
    .beam-command-bar:has(.beam-command-box:not([hidden])){
     grid-template-columns:32px minmax(0,1fr) 44px;border-radius:40px
@@ -149,7 +160,7 @@
   background:var(--command-surface);color:var(--command-ink)
  }
  #beamCommandClue{box-sizing:border-box;min-width:0;width:min(34vw,170px);height:44px;border:0;color:inherit;font:inherit}
- #beamCommandReturnFilters label{display:flex;align-items:center;min-height:44px;gap:3px;white-space:nowrap}
+ #beamCommandReturnFilters label{display:flex;align-items:center;min-height:var(--beam-pill-action-size);gap:var(--beam-pill-gap);white-space:nowrap}
  html[data-theme] body #beamCommand #beamCommandFeedback{
   color:var(--command-ink);background:var(--command-surface);
   border-radius:var(--beam-radius-pill);width:fit-content;max-width:100%;margin:0 auto 4px;
@@ -181,13 +192,13 @@
  html[data-theme] body #beamCommandCartons .outbound-reel-card{color:var(--beam-type)}
  @media(max-width:600px){
   #beamCommand[data-dock] #beamCommandResults{max-height:min(49dvh,400px)}
-  #beamCommandReturnFilters label{font-size:11px;padding-inline:5px}
+  #beamCommandReturnFilters label{font-size:11px;padding-inline:var(--beam-pill-inset-compact)}
   #beamCommandClue{font-size:12px}
  }
 }
 @media screen {
  #beamCommand:is([data-home],[data-launcher-home]) #beamCommandReturnFilters:not([hidden]){
-  display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px;margin-block-start:8px;color:var(--beam-type);
+  display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:var(--beam-pill-rail-gap);margin-block-start:var(--beam-pill-stack-gap);color:var(--beam-type);
  }
  #beamCommand .launcher-return-card{
   display:grid;align-content:start;justify-items:stretch;padding:0;
@@ -258,11 +269,11 @@
  #beamCommand[data-dock][open]::backdrop{animation:beam-dock-frost-in .28s ease-out both}
  @keyframes beam-dock-frost-in{from{opacity:0}to{opacity:1}}
  #beamCommand[data-dock] #beamCommandClue{box-shadow:none;border:0}
- #beamCommand .launcher-reel-tools{display:grid;justify-items:center;gap:5px}
+ #beamCommand .launcher-reel-tools{display:grid;justify-items:center;gap:var(--beam-pill-rail-gap)}
  .launcher-return-reel:has(+ .launcher-reel-tools .launcher-reel-pager:not([hidden])){padding-block-end:6px}
- .launcher-reel-actions{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:5px}
+ .launcher-reel-actions{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:var(--beam-pill-rail-gap)}
  #beamCommand .launcher-reel-pager:not([hidden]){
-  display:grid;grid-template-columns:44px minmax(3.5rem,auto) 44px;align-items:center;text-align:center;
+  display:grid;grid-template-columns:var(--beam-pill-action-size) minmax(3ch,auto) var(--beam-pill-action-size);align-items:center;text-align:center;gap:var(--beam-pill-gap);padding-inline:var(--beam-pill-cluster-inset);
   border-radius:var(--beam-radius-pill);
   background:color-mix(in srgb,var(--beam-type) 6%,var(--beam-canvas));
   color:var(--muted);font:650 11px/1.3 var(--font-terminal);font-variant-numeric:tabular-nums;
@@ -275,7 +286,7 @@
  @media(forced-colors:active){#beamCommand .launcher-reel-arrow:focus-visible{outline:1px solid Highlight}}
 
  html[data-theme] body #beamCommand .launcher-reel-tools .launcher-reel-open{
-  background:color-mix(in srgb,var(--beam-type) 8%,var(--beam-canvas));padding-inline:20px;
+  background:color-mix(in srgb,var(--beam-type) 8%,var(--beam-canvas));padding-inline:var(--beam-pill-inset-roomy);
  }
  #beamCommand .launcher-return-card .beam-file{border-radius:16px;box-shadow:none;border:0}
  #beamCommand[data-dock] #beamCommandResults > :not([hidden]){animation:beam-dock-paper-in .29s cubic-bezier(.22,.81,.25,1) both}

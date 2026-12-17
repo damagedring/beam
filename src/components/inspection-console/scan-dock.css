@@ -11,8 +11,8 @@
  html:has([data-scan-keyboard]:not([hidden])){overflow-anchor:none}
  .inspection-workbench :is(button,summary,a,[tabindex="0"],tbody tr){scroll-margin-block-end:var(--scan-dock-reserve)}
  html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#physicalActive .physical-dock-zone,#returnIntakeForm).inspection-scan-dock{
-  --inspection-action-radius:var(--beam-radius-pill);--scan-dock-gap:5px;position:fixed;z-index:var(--beam-stack-scan-dock);inset:auto auto calc(7px + env(safe-area-inset-bottom) + var(--scan-viewport-inset,0px)) 50%;transform:translateX(-50%);
-  box-sizing:border-box;width:min(570px,calc(100% - 22px));max-width:none;margin:0;padding:var(--scan-dock-gap);gap:var(--scan-dock-gap);align-items:center;
+  --inspection-action-radius:var(--beam-radius-pill);--scan-dock-gap:var(--beam-pill-gap);position:fixed;z-index:var(--beam-stack-scan-dock);inset:auto auto calc(7px + env(safe-area-inset-bottom) + var(--scan-viewport-inset,0px)) 50%;transform:translateX(-50%);
+  box-sizing:border-box;width:min(570px,calc(100% - 22px));max-width:none;margin:0;padding:var(--beam-pill-cluster-inset);gap:var(--scan-dock-gap);align-items:center;
   grid-template-columns:minmax(0,1fr) 54px var(--touch-target-size);border-radius:27px;background:var(--scan-dock-background,var(--console-blend));box-shadow:var(--scan-dock-shadow,0 4px 16px var(--console-cast));
  }
  html[data-theme] body #returnIntakeForm.inspection-scan-dock{display:grid;grid-template-columns:minmax(0,1fr);}
@@ -22,7 +22,7 @@
   grid-template-columns:auto minmax(0,1fr) auto var(--touch-target-size)
  }
  #cartonScanForm .carton-scan-modes:not([hidden]){
-  display:flex;grid-row:1;grid-column:1;align-items:center;padding:2px;
+  display:flex;grid-row:1;grid-column:1;align-items:center;gap:var(--beam-pill-cluster-inset);padding:var(--beam-pill-cluster-inset);
   border-radius:var(--beam-radius-pill);background:var(--scope-idle,var(--console-blend));
  }
  #cartonWorkspace[data-mode=outbound] #cartonScanForm .beam-scan-entry{grid-column:2;grid-row:1}
@@ -71,7 +71,7 @@
  /* A dock may wrap status and the scan controls without adding a second backing panel. */
  html[data-theme] body .inspection-scan-dock .inspection-scan-fields:not([hidden]){
   display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto var(--touch-target-size);gap:var(--scan-dock-gap);
-  width:100%;margin:4px auto 0;padding:5px;box-sizing:border-box;border-radius:var(--beam-radius-pill);
+  width:100%;margin:var(--beam-pill-block-compact) auto 0;padding:var(--beam-pill-cluster-inset);box-sizing:border-box;border-radius:var(--beam-radius-pill);
   background:var(--console-blend);box-shadow:0 4px 16px var(--console-cast);position:relative;
  }
  .inspection-scan-fields :is(input,button){border-radius:var(--beam-radius-pill);font-family:var(--font-terminal);min-height:var(--touch-target-size)}
@@ -121,14 +121,14 @@
 /* The Beam mark is the fixed origin: reveal the work name while the scan well yields. */
 @media screen {
  html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#returnIntakeForm,#physicalScanForm)[data-launch-dock]{
-  --dock-nav-space:52px;--dock-nav-width:44px;--dock-nav-duration:240ms;
+  --dock-nav-space:calc(var(--beam-pill-action-size) + var(--beam-pill-cluster-inset) + var(--beam-pill-gap));--dock-nav-width:var(--beam-pill-action-size);--dock-nav-duration:240ms;
   --dock-nav-ease:cubic-bezier(.22,.75,.22,1);
   --dock-nav-fill:var(--beam-type);--dock-nav-ink:var(--beam-canvas);
   padding-inline-start:var(--dock-nav-space);
   transition:padding-inline-start var(--dock-nav-duration) var(--dock-nav-ease);
  }
  html[data-theme] body [data-launch-dock] button.beam-dock-launch{
-  position:absolute;inset:5px auto auto 4px;z-index:1;isolation:isolate;box-sizing:border-box;
+  position:absolute;inset:var(--beam-pill-cluster-inset) auto auto var(--beam-pill-cluster-inset);z-index:1;isolation:isolate;box-sizing:border-box;
   width:var(--dock-nav-width);height:44px;min-height:44px;padding:0;border:0;
   display:flex;align-items:center;overflow:hidden;border-radius:var(--beam-radius-pill);
   cursor:pointer;white-space:nowrap;
@@ -148,7 +148,7 @@
   fill:var(--dock-nav-fill);pointer-events:none;opacity:0;
  }
  .beam-dock-launch>span{
-  position:absolute;inset-inline-start:65px;display:flex;align-items:center;gap:5px;
+  position:absolute;inset-inline-start:65px;display:flex;align-items:center;gap:var(--beam-pill-gap);
   font:630 13px/1 var(--font-display);letter-spacing:-.025em;color:inherit;
   pointer-events:none;opacity:0;transform:translateX(-4px);
  }
@@ -214,12 +214,12 @@
   position:fixed;z-index:var(--beam-stack-scan-dock);box-sizing:border-box;
   inset:auto auto calc(10px + env(safe-area-inset-bottom) + var(--scan-viewport-inset) + var(--scan-dock-height)) 50%;
   transform:translateX(-50%);width:min(570px,calc(100% - 22px));max-width:none;margin:0;
-  display:flex;justify-content:flex-end;align-items:center;gap:2px 5px;
-  padding:5px 8px;min-height:54px;border-radius:22px
+  display:flex;justify-content:flex-end;align-items:center;gap:var(--beam-pill-block-compact) var(--beam-pill-gap);
+  padding:var(--beam-pill-block-compact) var(--beam-pill-inset-compact);min-height:54px;border-radius:22px
  }
  html[data-theme] body :is(#sheetWorkspace,#cartonWorkspace,#physicalActive)
   :is(#returnPrimaryActions,#cartonPrimaryActions,#physicalPrimaryActions) .inspection-action-progress{
-  flex:1 1 80px;width:auto;justify-content:flex-start;align-content:center;gap:0 5px;padding:0;
+  flex:1 1 80px;width:auto;justify-content:flex-start;align-content:center;gap:0 var(--beam-pill-gap);padding:0;
   min-width:0;max-width:100%;font-variant-numeric:tabular-nums;
  }
  .inspection-dock-count-label{
@@ -227,5 +227,5 @@
  }
  html[data-theme] .inspection-action-widget .inspection-action-progress:not(.inspection-results-progress)::after{display:none}
  html[data-theme] #returnPrimaryActions #returnReasonCodes{margin-inline-start:0}
- html[data-theme] #cartonWorkspace[data-stage=inspection] #cartonPrimaryActions .carton-sheet-tools{margin:0;gap:3px}
+ html[data-theme] #cartonWorkspace[data-stage=inspection] #cartonPrimaryActions .carton-sheet-tools{margin:0;gap:var(--beam-pill-cluster-inset)}
 }

@@ -63,9 +63,7 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  test.setTimeout(75000);
  await profile(page);
  await launch(page);
- await expect(page.locator('#physicalStore')).toBeHidden();
- await clip(page,'operator');
- await page.locator('#physicalSetupWorker').fill('김하늘');
+ await expect(page.locator('#physicalStore')).toBeFocused();
  await page.locator('#physicalSetupReference').setInputFiles(reference);
  await expect(page.locator('#physicalSetupStatus')).toContainText(realDemo?'매장 40':'매장 2');
  await clip(page,'stores');
@@ -179,7 +177,6 @@ test('linked source starts and restores exactly one grade order when a store has
  const orderA=sample?'CL-LEG-01-01':'ORD-001',orderB=sample?'CL-LEG-01-02':'ORD-002',gradeB=sample?'0009':'B';
  await profile(page);
  await launch(page);
- await page.locator('#physicalSetupWorker').fill('김하늘');
  await page.locator('#physicalSetupReference').setInputFiles(sample||fileURLToPath(new URL('../fixtures/legacy-return-stores-linked-valid.xlsx',import.meta.url)));
  await expect(page.locator('#physicalSetupStatus')).toContainText(sample?'매장 40':'매장 2');
  const store=page.locator('#physicalStore'),choice=page.locator('#physicalSetupOrder'),preview=page.locator('#physicalSetupPlanned');
@@ -206,7 +203,6 @@ test('ASN-less import reuses the active Returns Excel headers and restores the p
  const headers={seller:'대상지점 명칭',sku:'물품 관리키',qty:'반품예정수량',name:'사내 표기',barcode:'현장 스캔키'};
  await profile(page,headers);
  await launch(page);
- await page.locator('#physicalSetupWorker').fill('김하늘');
  const file=workbook([{name:'통합자료',header:[headers.name,headers.qty,headers.sku,headers.seller,headers.barcode],
   rows:[['가상 소프트 니트',3,'007X','한남','000391'],['가상 파우치',0,'008X','한남','000392'],['가상 벨트',7,'009X','성수','000393']],numeric:new Set([1])}]);
  await page.locator('#physicalSetupReference').setInputFiles({name:'통합된 기준.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
@@ -233,7 +229,6 @@ test('ASN-less import reuses the active Returns Excel headers and restores the p
 test('manual column mapping attaches unfamiliar headings without changing the active profile',async({beam:page})=>{
  await profile(page);
  await launch(page);
- await page.locator('#physicalSetupWorker').fill('김하늘');
  const before=await page.evaluate(()=>Object.entries(localStorage).filter(([,v])=>v.includes('Cry Later · Demo')&&v.includes('Expected Units')));
  const file=workbook([{name:'통합자료',header:['표기값','수량값','코드값','목적지','Scan Key'],
   rows:[['수동 연결 제품',2,'000R','한남','009100'],['다른 매장 제품',5,'001R','성수','009101']],numeric:new Set([1])}]);
@@ -268,7 +263,6 @@ test('manual column mapping attaches unfamiliar headings without changing the ac
 
 test('manual mapping uses the selected exact heading and ignores rows containing only unrelated notes',async({beam:page})=>{
  await launch(page);
- await page.locator('#physicalSetupWorker').fill('데모 작업자');
  const file=workbook([{name:'통합자료',header:['표지','참고용','','목적지'],
   rows:[['목적지','코드값','대조수량','메모'],['동쪽점→2층','SKU-223→B',2,'창고 → 매장'],
    ['','','','자료 검토 담당 메모'],...Array.from({length:3100},()=>['','','',''])],numeric:new Set()}]);
@@ -290,7 +284,6 @@ test('manual mapping uses the selected exact heading and ignores rows containing
 
 test('manual mapping identifies duplicate store and SKU by row without exposing raw values',async({beam:page})=>{
  await launch(page);
- await page.locator('#physicalSetupWorker').fill('데모 작업자');
  const file=workbook([{name:'통합자료',header:['목적지','코드값','대조수량','메모'],
   rows:[['비공개 가상 매장','DUP-SECRET',2,''],['비공개 가상 매장','DUP-SECRET',3,'']],numeric:new Set([2])}]);
  await page.locator('#physicalSetupReference').setInputFiles({name:'duplicate.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
@@ -310,7 +303,6 @@ test('manual mapping identifies duplicate store and SKU by row without exposing 
 test('a mapped Excel grade stays in the reference and never grades the physical scans',async({beam:page})=>{
  await profile(page);
  await launch(page);
- await page.locator('#physicalSetupWorker').fill('데모 작업자');
  const file=workbook([{name:'통합자료',header:['목적지','코드값','대조수량','원본 구분'],
   rows:[['한남','EXCEL-GRADE-SKU',2,'0009'],['한남','EXCEL-GRADE-SKU',3,'가상 B']],numeric:new Set([2])}]);
  await page.locator('#physicalSetupReference').setInputFiles({name:'mapped-grade.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
@@ -344,8 +336,9 @@ test('a mapped Excel grade stays in the reference and never grades the physical 
  await expect(page.locator('#physicalLastGrade')).toHaveText('');
  await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 2 EA');
  await page.locator('#physicalResultsTrigger').press('Enter');
- await expect(page.locator('#physicalLegacyReference')).toHaveAttribute('open','');
- await expect(page.locator('#physicalLegacyCompare')).toContainText('0009 2 EA');
+ await expect(page.locator('#physicalLegacyReference')).toBeHidden();
+ await expect(page.locator('#physicalReferenceResults')).toBeVisible();
+ await expect(page.locator('#physicalReferenceResults')).toContainText('0009 2 EA');
  await page.locator('#physicalResultsClose').click();
  await page.locator('#physicalSelectProfileGrade').click();
  await expect(page.locator('#physicalFinishGradeCode option')).toHaveText(['프로필 등급 선택','0009 · 불용','A · 가용']);
@@ -356,7 +349,6 @@ test('a mapped Excel grade stays in the reference and never grades the physical 
 
 test('mapping a grade does not silently combine the same store, SKU and grade',async({beam:page})=>{
  await launch(page);
- await page.locator('#physicalSetupWorker').fill('데모 작업자');
  const file=workbook([{name:'통합자료',header:['목적지','코드값','대조수량','원본 등급'],
   rows:[['한남','REPEAT',2,'A'],['한남','REPEAT',3,'Ａ']],numeric:new Set([2])}]);
  await page.locator('#physicalSetupReference').setInputFiles({name:'ambiguous-grade.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
@@ -372,7 +364,6 @@ test('mapping a grade does not silently combine the same store, SKU and grade',a
 test('a single 2,200-row flat store workbook maps and restores the complete reference',async({beam:page})=>{
  await profile(page);
  await launch(page);
- await page.locator('#physicalSetupWorker').fill('데모 작업자');
  const file=workbook([{name:'통합자료',header:['목적지','코드값','수량값','참고'],
   rows:Array.from({length:2200},(_,i)=>['한남','LARGE-'+(i+1),1,i%2?'':'메모']),numeric:new Set([2])}]);
  await page.locator('#physicalSetupReference').setInputFiles({name:'2200-row.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
@@ -403,7 +394,6 @@ test('a single 2,200-row flat store workbook maps and restores the complete refe
 
 test('oversized store workbook reports its actual row limit instead of a mapping warning',async({beam:page})=>{
  await launch(page);
- await page.locator('#physicalSetupWorker').fill('데모 작업자');
  const file=workbook([{name:'통합자료',header:['매장','SKU','확인수량'],
   rows:Array.from({length:3001},(_,i)=>['한남','LARGE-'+(i+1),1]),numeric:new Set([2])}]);
  await page.locator('#physicalSetupReference').setInputFiles({name:'over-limit.xlsx',mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
@@ -415,7 +405,6 @@ test('one-off column profile transfers headings without records or changing eith
  const first=workbook([{name:'통합자료',header:[columns.seller,columns.sku,columns.qty,columns.name],
   rows:[['한남','CUSTOM-X9',3,'비공개 가상 품목']],numeric:new Set([2])}]);
  await launch(page);
- await page.locator('#physicalSetupWorker').fill('데모 작성자');
  await page.locator('#physicalSetupReference').setInputFiles({name:'내부제목.xlsx',mimeType:first.type,buffer:Buffer.from(await first.arrayBuffer())});
  await expect(page.locator('#physicalSetupStatus')).toContainText('확실히 읽지 못했어요');
  const manual=page.locator('#physicalSetupManual');
@@ -440,7 +429,6 @@ test('one-off column profile transfers headings without records or changing eith
   await launch(other);
   const second=workbook([{name:'다른 시트',header:[columns.name,columns.sku,columns.qty,columns.seller],
    rows:[['다른 가상 품목','SECOND-A',7,'성수']],numeric:new Set([2])}]);
-  await other.locator('#physicalSetupWorker').fill('데모 수신자');
   await other.locator('#physicalSetupReference').setInputFiles({name:'별도.xlsx',mimeType:second.type,buffer:Buffer.from(await second.arrayBuffer())});
   await expect(other.locator('#physicalSetupStatus')).toContainText('확실히 읽지 못했어요');
   await other.locator('#physicalSetupManual > summary').click();
@@ -462,7 +450,6 @@ test('one-off column profile transfers headings without records or changing eith
 test('flat Excel grade mapping needs no order number and restores the chosen grade',async({beam:page})=>{
  await page.setViewportSize({width:1024,height:600});
  await launch(page);
- await page.locator('#physicalSetupWorker').fill('가상 작업자');
  const file=workbook([{name:'가상 상세',header:['매장','SKU','수량 기록','오더번호','상품 상태','상품바코드'],
   rows:[
    ['한남','SHARED-SKU',2,'','A',1234567890123],
@@ -497,7 +484,6 @@ test('flat Excel grade mapping needs no order number and restores the chosen gra
 
 test('blind recent input compares legacy quantities live and restores matched, excess and unknown states',async({beam:page},info)=>{
  await launch(page);
- await page.locator('#physicalSetupWorker').fill('가상 작업자');
  const file=workbook([{name:'가상 기준',header:['매장','SKU','확인수량','상품바코드'],
   rows:[['엑셀 전용 매장','CL-LEG-ONE',2,'0012345600012'],['엑셀 전용 매장','CL-LEG-UNK',null,'0012345600029']],
   numeric:new Set([2])}]);
@@ -546,7 +532,90 @@ test('blind recent input compares legacy quantities live and restores matched, e
  await expect(pins.locator('[data-reference-state=unknown]')).toHaveText('?');
  await expect(compare('complete')).toHaveText('2 / 2');
  await page.locator('#physicalResultsTrigger').press('Enter');
- await expect(page.locator('#physicalLegacyReference')).toHaveAttribute('open','');
- await expect(page.locator('#physicalLegacyCompare tr[data-reference-state=excess]')).toContainText('+1');
- await expect(page.locator('#physicalLegacyCompare tr[data-reference-state=review]')).toContainText('수량 미정');
+ await expect(page.locator('#physicalLegacyReference')).toBeHidden();
+ await expect(page.locator('#physicalReferenceResults')).toBeVisible();
+ await expect(page.locator('#physicalReferenceResults tr[data-reference-state=excess]')).toContainText('+1');
+ await expect(page.locator('#physicalReferenceResults tr[data-reference-state=review]')).toContainText('수량 미정');
+});
+
+test('field-style store report uses connected Cry Later catalog, then resumes the selected no-ASN return',async({beam:page})=>{
+ test.setTimeout(60000);
+ const help=await openHelp(page);
+ await help.getByRole('button',{name:'Cry Later 예제 체험'}).click();
+ if(await page.locator('#beamActionConfirmation').isVisible())await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
+ await expect(help.getByRole('status')).toContainText('예제를 불러왔습니다');
+ await help.getByRole('button',{name:'닫기',exact:true}).click();
+ await launch(page);
+ await page.locator('#physicalSetupReference').setInputFiles(fileURLToPath(new URL('../fixtures/legacy-return-stores-linked-field-report.xlsx',import.meta.url)));
+ await expect(page.locator('#physicalSetupStatus')).toContainText('매장 40');
+ const store=page.locator('#physicalStore');
+ await store.fill('한남');await store.press('Enter');
+ const reasons=page.locator('#physicalSetupOrder');
+ await expect(reasons.locator('option')).toHaveText(['등급 오더 선택','Season Out · CL-LEG-R01-01','DP Cycle · CL-LEG-R01-02','Damaged']);
+ await reasons.selectOption('CL-LEG-R01-01');
+ await expect(page.locator('#physicalSetupPlanned')).toContainText('18 EA');
+ await expect(page.locator('#physicalSetupPlanned')).toContainText('Longline Button Coat');
+ await page.locator('#physicalWaybillNone').check();
+ await page.locator('#physicalStart').click();
+ await expect(page.locator('#physicalActive')).toHaveAttribute('data-reference-returns','');
+ await enterScan(page.locator('#physicalScan'),'CLB00101');
+ await expect(page.locator('#physicalLastSku')).toHaveText('RO001-BLK-IT46');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 18 EA');
+ const receipt=page.locator('#physicalResultsPopover'), trigger=page.locator('#physicalResultsTrigger');
+ await trigger.click();
+ await expect(receipt.getByText('Results',{exact:true})).toBeVisible();
+ await expect(page.locator('#physicalLegacyForm')).toBeHidden();
+ const counts=page.locator('#physicalReferenceResults');
+ await expect(counts.getByRole('row',{name:/Longline Button Coat.*CLB00101.*RO001-BLK-IT46/})).toContainText('부족');
+ await page.locator('#physicalReferenceFilter').selectOption('ok');
+ await expect(counts).toContainText('일치한 품목이 없어요.');
+ await page.locator('#physicalReferenceFilter').selectOption('mismatch');
+ await expect(counts).toContainText('CLB00101');
+ await expect(counts).toContainText('기준 엑셀: legacy-return-stores-linked-field-report.xlsx');
+ if(process.env.BEAM_RESULTS_CAPTURE)await page.screenshot({path:process.env.BEAM_RESULTS_CAPTURE});
+ await page.keyboard.press('Escape');
+ await expect(receipt).toBeHidden();
+ await expect(trigger).toBeFocused();
+ await page.reload();await launch(page);
+ await page.locator('#physicalHistory summary').click();
+ await page.locator('#physicalSaved').getByRole('button',{name:/한남.*Season Out.*CL-LEG-R01-01/}).click();
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 18 EA');
+});
+
+test('connecting Cry Later after scanning refreshes pinned product names without reclassifying saved scans',async({beam:page})=>{
+ test.setTimeout(60000);
+ await profile(page);
+ await launch(page);
+ await page.locator('#physicalSetupReference').setInputFiles(fileURLToPath(new URL('../fixtures/legacy-return-stores-linked-field-report.xlsx',import.meta.url)));
+ await expect(page.locator('#physicalSetupStatus')).toContainText('매장 40');
+ const store=page.locator('#physicalStore');
+ await store.fill('삼성');await store.press('Enter');
+ await page.locator('#physicalSetupOrder').selectOption('Damaged');
+ await page.locator('#physicalWaybill').fill('1234123411234');
+ await page.locator('#physicalStart').click();
+ await enterScan(page.locator('#physicalScan'),'CLB00301');
+ const pin=page.locator('#physicalActive .inspection-pinned-exceptions [data-sequence-row]');
+ await expect(pin).toContainText('CLB00301');
+ await expect(pin).not.toContainText('Crisp Poplin Shirt');
+ await expect(page.locator('#physicalReferencePercent')).toHaveText('0%');
+ const settings=await referenceSettings(page);
+ await chooseReferenceFile(page,settings,fileURLToPath(new URL('../../src/features/examples/cry-later-demo.xlsx',import.meta.url)));
+ await expect(page.locator('#beamRawAnnounce')).toContainText('기준 데이터 연결 완료');
+ if(await settings.isVisible())await settings.locator('#dataClose').click();
+ await expect(pin).toHaveCount(1);
+ await expect(pin).toContainText('Crisp Poplin Shirt / Off White / 2');
+ await expect(pin.getByLabel('미확인 바코드')).toBeVisible();
+ await expect(page.locator('#physicalReferencePercent')).toHaveText('0%');
+ await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 11 EA · 미확인 1 EA');
+ await page.reload();await launch(page);
+ await page.locator('#physicalHistory summary').click();
+ await page.locator('#physicalSaved').getByRole('button',{name:/삼성.*Damaged/}).click();
+ // This preview doesn't keep the RAW in browser storage across a page load.
+ await expect(pin).toContainText('CLB00301');
+ const restoredSettings=await referenceSettings(page);
+ await chooseReferenceFile(page,restoredSettings,fileURLToPath(new URL('../../src/features/examples/cry-later-demo.xlsx',import.meta.url)));
+ await expect(page.locator('#beamRawAnnounce')).toContainText('기준 데이터 연결 완료');
+ if(await restoredSettings.isVisible())await restoredSettings.locator('#dataClose').click();
+ await expect(pin).toContainText('Crisp Poplin Shirt / Off White / 2');
+ await expect(page.locator('#physicalReferencePercent')).toHaveText('0%');
 });

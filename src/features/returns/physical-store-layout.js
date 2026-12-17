@@ -3,18 +3,17 @@ export function bindPhysicalStoreLayout({$, window, l, focus, refresh, repaintSt
  const dialog=$('physicalReturns'),manual=$('physicalSetupManual'),profile=$('physicalSetupProfile');
  const wide=window.matchMedia('(min-width:761px) and (any-pointer:fine)');
  const search=$('physicalStore'),history=$('physicalHistory'),overview=$('physicalSetupPlanned');
- let field=false,review=false,waiting=false,sourceOpen=false,attached=false,storePage=0,storeQuery='',planPage=0,planKey='';
+ let field=false,review=false,sourceOpen=false,attached=false,storePage=0,storeQuery='',planPage=0,planKey='';
  let fields=[];
  const storeSize=4,planSize=3;
  const active=()=>field&&wide.matches;
- const phase=()=>!active()?'':history.open?'history':waiting?'operator':manual.open?'reference':sourceOpen?'source':review?'review':'store';
+ const phase=()=>!active()?'':history.open?'history':manual.open?'reference':sourceOpen?'source':review?'review':'store';
  function paintPhase(){
   const view=phase();
   if(view)dialog.dataset.setupPhase=view;else delete dialog.dataset.setupPhase;
   dialog.toggleAttribute('data-setup-reference-attached',active()&&attached);
   if(!field)return;
   const titles={
-   operator:['작업자 이름 입력','Enter operator name'],
    history:['저장된 반송장','Saved waybills'],
    reference:['엑셀 열 연결','Connect Excel columns'],
    source:['기준 엑셀','Reference workbook'],
@@ -43,8 +42,8 @@ export function bindPhysicalStoreLayout({$, window, l, focus, refresh, repaintSt
   for(const [index,row] of fields.entries())row.hidden=active()&&Math.floor(index/planSize)!==planPage;
   pager('physicalSetupPlanPager',planPage,overview.hidden?0:fields.length,planSize);
  }
- function render({isField,hasSelection,needWorker,hasReference,store}){
-  field=isField;review=hasSelection;waiting=needWorker;attached=hasReference;
+ function render({isField,hasSelection,hasReference,store}){
+  field=isField;review=hasSelection;attached=hasReference;
   paintPhase();paintPlan(store);
  }
  function moveStore(step){
@@ -76,7 +75,7 @@ export function bindPhysicalStoreLayout({$, window, l, focus, refresh, repaintSt
  profile.addEventListener('toggle',()=>{if(active()&&profile.open&&dialog.open)focus(profile.querySelector('summary'));});
  wide.addEventListener('change',()=>{if(dialog.open){refresh();repaintStores();}});
  function reset(isField){
-  field=isField;review=false;waiting=false;sourceOpen=false;attached=false;storeQuery='';storePage=0;planKey='';planPage=0;
+  field=isField;review=false;sourceOpen=false;attached=false;storeQuery='';storePage=0;planKey='';planPage=0;
   if(isField)history.open=false;
   paintPhase();
  }

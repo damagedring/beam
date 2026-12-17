@@ -32,3 +32,112 @@ test('recent outbound row opens the same carton with its scan retained',async({b
  await expect(page.locator('#cartonCurrent')).toHaveText('BOX-1');
  await expect(page.locator('#cartonScanSequence [aria-current=true]')).toHaveText('1');
 });
+
+test('home wordmark and launcher labels use the shared spacing and explicit type weights',async({beam:page})=>{
+ const wordmark=page.locator('#beamHomeTitle'), current=page.locator('#beamCommandSelection strong');
+ await expect(wordmark).toHaveCSS('gap','15.84px');
+ await expect(current).toHaveCSS('font-weight','650');
+ await expect(current).toHaveCSS('font-family',/^Geist,/);
+ await expect(page.locator('#beamCommandSelection small')).toHaveCSS('font-family',/^Pretendard,/);
+ await page.locator('#beamCommandChoose').click();
+ const choices=page.locator('#beamCommandChoices [data-command-mode] strong');
+ for(const choice of await choices.all())await expect(choice).toHaveCSS('font-weight','650');
+ await page.keyboard.press('Escape');
+ await page.setViewportSize({width:390,height:844});
+ await expect(wordmark).toBeVisible();
+ await expect(current).toBeHidden(); // Korean mobile intentionally shows the short Korean label.
+ await expect(page.locator('#beamCommandSelection small')).toBeVisible();
+});
+
+test('launcher opens before recent history renders and closes back to the same scanner',async({beam:page})=>{
+ await returnsInspection(page,{singleOrder:true});
+ await enterScan(page.locator('#barcode'),'0012345678901');
+ await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
+ for(let opening=0;opening<2;opening++){
+  const initial=await page.evaluate(()=>{
+   document.querySelector('#scanform [data-launch-anchor]').click();
+   const search=document.getElementById('beamCommandValue'),recent=document.getElementById('beamHomeRecentList');
+   return {focus:document.activeElement===search,searchEnabled:!search.disabled,
+    newWork:!!document.getElementById('beamCommandNewTask').getClientRects().length,
+    pending:recent.getAttribute('aria-busy'),empty:!document.getElementById('beamHomeRecentEmpty').hidden};
+  });
+  expect(initial).toEqual({focus:true,searchEnabled:true,newWork:true,pending:'true',empty:false});
+  await expect(page.locator('#beamHomeRecentList').getByRole('button',{name:/Fictional store.*1 EA/})).toBeVisible();
+  await expect(page.locator('#beamHomeRecentList')).toHaveAttribute('aria-busy','false');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#barcode')).toBeFocused();
+  await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
+ }
+});
+
+test('capsule spacing separates contents, insets and siblings across desktop and phones',async({beam:page},info)=>{
+ const root=page.locator('#beamCommand'), bar=root.locator('.beam-command-bar');
+ const choose=page.locator('#beamCommandChoose'), input=root.locator('.beam-command-input');
+ const newTask=page.locator('#beamCommandNewTask');
+ for(const width of [1440,390,320]){
+  await page.setViewportSize({width,height:width===1440?900:844});
+  await expect(bar).toHaveCSS('column-gap','8px');
+  await expect(bar).toHaveCSS('padding-block-start','8px');
+  await expect(choose).toHaveCSS('column-gap','6px');
+  await expect(choose).toHaveCSS('padding-inline-start',width===1440?'12px':'8px');
+  await expect(choose).toHaveCSS('padding-inline-end','8px');
+  await expect(choose.locator('svg')).toHaveCSS('width','16px');
+  const go=page.locator('#beamCommandGo');
+  await expect(go).toBeDisabled();
+  await expect(go).toHaveCSS('width','44px');
+  await expect(go.locator('svg')).toHaveCSS('width','18px');
+  if(width===1440){
+   await expect(newTask).toHaveCSS('column-gap','8px');
+   await expect(newTask).toHaveCSS('padding-inline-start','12px');
+   await expect(newTask).toHaveCSS('padding-inline-end','16px');
+   const idle=await newTask.boundingBox();
+   await newTask.hover();
+   expect(await newTask.boundingBox()).toEqual(idle);
+   await page.mouse.move(0,0);
+  }
+  await expect(input).toHaveCSS('padding-inline-end','4px');
+  const [outer,...items]=await Promise.all([bar,choose,input,newTask].map(e=>e.boundingBox()));
+  for(const item of items){
+   expect(item.height).toBeGreaterThanOrEqual(44);
+   expect(item.x).toBeGreaterThanOrEqual(outer.x+7);
+   expect(item.x+item.width).toBeLessThanOrEqual(outer.x+outer.width-7);
+  }
+  expect(items[0].x+items[0].width).toBeLessThanOrEqual(items[1].x-7);
+  expect(items[1].x+items[1].width).toBeLessThanOrEqual(items[2].x-7);
+  if(width!==320)await page.screenshot({path:info.outputPath('capsule-home-'+width+'.png')});
+ }
+ await page.setViewportSize({width:390,height:844});
+ await returnsInspection(page,{singleOrder:true});
+ await expect(page.locator('#returnActiveAsn')).toHaveCSS('column-gap','6px');
+ await expect(page.locator('#scanform')).toHaveCSS('column-gap','6px');
+ await enterScan(page.locator('#barcode'),'0012345678901');
+ await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
+});
+
+test('touch New work uses a centered SVG without a persistent backing disc',async({beam:page},info)=>{
+ const button=page.getByRole('button',{name:'새 작업',exact:true});
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:844});
+  await expect(button.locator('span')).toBeHidden();
+  const svg=button.locator('svg');
+  await expect(svg).toBeVisible();
+  const [hit,icon]=await Promise.all([button.boundingBox(),svg.boundingBox()]);
+  expect([hit.width,hit.height,icon.width,icon.height]).toEqual([44,44,18,18]);
+  expect(icon.x+icon.width/2).toBeCloseTo(hit.x+hit.width/2,0);
+  expect(icon.y+icon.height/2).toBeCloseTo(hit.y+hit.height/2,0);
+  await expect(button).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ }
+ await button.click();
+ await expect(page.locator('#returnAddDialog')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await page.mouse.move(0,0);
+ await button.focus();
+ await expect(button).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await page.keyboard.press('Enter');
+ await expect(page.locator('#returnAddDialog')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(button).toBeFocused();
+ await page.screenshot({path:info.outputPath('mobile-new-work-return.png')});
+ await page.setViewportSize({width:1440,height:900});
+ await expect(button.locator('span')).toBeVisible();
+});

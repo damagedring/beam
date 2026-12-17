@@ -158,7 +158,8 @@ for(const width of [390,1440]){
   await expect(newWork).toBeFocused();
   await open();
   await chooser.locator('#physicalReturnsChoose').click();
-  await expect(page.locator('#physicalSetupWorker')).toBeVisible();
+  await expect(page.locator('#physicalStore')).toBeFocused();
+  await expect(page.locator('#physicalSetupWorker')).toHaveCount(0);
   await page.locator('#physicalClose').click();
   await expect(newWork).toBeFocused();
   await open();

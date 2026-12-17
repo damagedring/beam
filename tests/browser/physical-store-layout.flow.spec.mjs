@@ -29,10 +29,10 @@ test('desktop selects among 40 stores and reviews the mapped plan without dialog
  await page.setViewportSize({width:1024,height:600});
  await launch(page);
  const dialog=page.locator('#physicalReturns'),store=page.locator('#physicalStore');
- await expect(dialog).toHaveAttribute('data-setup-phase','operator');
  await measured(dialog);
- await page.locator('#physicalSetupWorker').fill('데모 작업자');
  await expect(dialog).toHaveAttribute('data-setup-phase','store');
+ await expect(store).toBeFocused();
+ await expect(dialog.getByLabel('작업자 이름',{exact:true})).toHaveCount(0);
  await page.locator('#physicalSetupReference').setInputFiles(await synthetic());
  const manual=page.locator('#physicalSetupManual');
  await manual.locator(':scope > summary').click();
@@ -110,7 +110,6 @@ test('mobile keeps existing store search and full preview without desktop paging
  await launch(page);
  const dialog=page.locator('#physicalReturns'),store=page.locator('#physicalStore');
  await expect(dialog).not.toHaveAttribute('data-setup-phase');
- await page.locator('#physicalSetupWorker').fill('데모 작업자');
  await page.locator('#physicalSetupReference').setInputFiles(await synthetic(true));
  await expect(page.locator('#physicalSetupStatus')).toContainText('매장 40');
  await expect(page.locator('#physicalSetupStoresPager')).toBeHidden();
@@ -126,7 +125,6 @@ test('mobile keeps existing store search and full preview without desktop paging
 test('a failed reference checkpoint explains why Start did not open and can be retried',async({beam:page})=>{
  await page.setViewportSize({width:390,height:700});
  await launch(page);
- await page.locator('#physicalSetupWorker').fill('데모 작업자');
  const xlsx=workbook([{name:'가상 매장',header:['매장명','SKU','확인수량'],
    rows:[['가상 매장 40 별관','SKU-1',2],['가상 매장 40','SKU-1',36]],numeric:new Set([2])}]);
  await page.locator('#physicalSetupReference').setInputFiles({name:'similar-stores.xlsx',mimeType:xlsx.type,buffer:Buffer.from(await xlsx.arrayBuffer())});

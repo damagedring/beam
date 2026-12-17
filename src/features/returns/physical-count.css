@@ -29,7 +29,7 @@
  #physicalActive .physical-waybill-header{margin-block-start:3px}
  #physicalActive .beam-inspect-identity{min-width:0;margin:0;padding:0;overflow-wrap:anywhere}
  #physicalActive .inspection-waybill-values{font:675 clamp(13px,2vw,19px)/1.25 var(--font-terminal);color:var(--beam-type);user-select:text}
- #physicalActive .physical-review-status{border-radius:999px;padding:5px var(--beam-pill-inset-compact);background:var(--term-head);color:var(--beam-type);font:620 11px/1.3 var(--font-ui)}
+ #physicalActive .physical-review-status{border-radius:var(--beam-radius-pill);padding:var(--beam-pill-block-compact) var(--beam-pill-inset-compact);background:var(--term-head);color:var(--beam-type);font:620 11px/1.3 var(--font-ui)}
  #physicalActive .physical-review-status[data-review=true]{background:var(--shortage-bg);color:var(--shortage-ink)}
  #physicalActive .physical-workbench{margin:0}
  #physicalActive #physicalRows{margin:0;padding:0 9px}
@@ -109,16 +109,16 @@
 #physicalNewSetup,#physicalSetupPlanned{padding-block:.65rem}
 #physicalNewSetup label,#physicalFinishGradeForm label{display:grid;gap:.25rem;margin-block:.5rem;font-size:.88rem}
 #physicalSetupPlanned ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));padding-inline-start:1.2rem;gap:.25rem 1rem}
-#physicalNextActions button{min-block-size:44px;border-radius:999px;padding-inline:1rem}
+#physicalNextActions button{min-block-size:var(--beam-pill-action-size);border-radius:var(--beam-radius-pill);padding:var(--beam-pill-block-inset) var(--beam-pill-inset-roomy)}
 
 /* Field-only setup and completion reuse the existing frosted dialog surface. */
 #physicalReturns[data-field-setup],#physicalNextActions{width:min(555px,calc(100vw - 24px));padding:clamp(16px,3vw,28px);border-radius:26px}
 #physicalNextActions::backdrop,#physicalReturns[data-field-setup]::backdrop{backdrop-filter:blur(8px)}
 #physicalReturns[data-field-setup] #physicalReturnsTitle,#physicalCompletedTitle{font-size:clamp(23px,3.2vw,32px);letter-spacing:-.05em;margin:0}
-#physicalReturns[data-field-setup] #physicalSetupIdentity,#physicalCompletedIdentity{font-size:13px;color:var(--muted)}
+#physicalCompletedIdentity{font-size:13px;color:var(--muted)}
 #physicalReturns[data-field-setup] #physicalNewSetup{display:grid;gap:8px}
 #physicalReturns[data-field-setup] #physicalSetupStatus:not(:empty),.physical-field-badge,#physicalResumeStatus:not([hidden]){
- display:inline-flex;inline-size:fit-content;max-width:100%;align-items:center;gap:8px;padding:7px 12px;
+ display:inline-flex;inline-size:fit-content;max-width:100%;align-items:center;gap:var(--beam-pill-gap);padding:var(--beam-pill-block-inset) var(--beam-pill-inset);
  border-radius:var(--beam-radius-pill);background:var(--beam-rule);font-size:13px;font-weight:650;
 }
 #physicalReturns[data-field-setup] #physicalStore{border-radius:15px}
@@ -129,7 +129,7 @@
 #physicalWaybillMode:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;flex:1 0 100%;margin:0;padding:0;border:0}
 #physicalReturns #physicalWaybillMode label{display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-block-size:32px;font-size:13px}
 #physicalReturns #physicalWaybillMode input{inline-size:16px;min-block-size:0;min-height:0}
-#physicalReturns[data-field-setup] #physicalWaybillForm #physicalStart{margin-inline-start:auto;border-radius:var(--beam-radius-pill)}
+#physicalReturns[data-field-setup] #physicalWaybillForm #physicalStart{margin-inline-start:auto;min-block-size:var(--beam-btn-size);padding:var(--beam-btn-block) var(--beam-btn-end) var(--beam-btn-block) var(--beam-btn-start);border-radius:var(--beam-radius-pill)}
 #physicalSetupPlanned dl{margin:7px 0 0}
 #physicalSetupPlanned dl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px 0;border-block-end:1px solid var(--beam-rule)}
 #physicalSetupPlanned dd{margin:0;text-align:end;font-weight:650}
@@ -141,9 +141,9 @@
 #physicalResumeDetails{font-weight:500}
 .physical-completed-summary{margin:17px 0;padding:12px 14px;border-radius:16px;background:var(--beam-rule)}
 #physicalCompletedCountLabel{display:block;font-size:12px}
-#physicalCompletedDifference{padding:6px 10px;border-radius:var(--beam-radius-pill);background:#f1eecf;color:#504708;font-weight:670}
+#physicalCompletedDifference{padding:var(--beam-pill-block-compact) var(--beam-pill-inset);border-radius:var(--beam-radius-pill);background:#f1eecf;color:#504708;font-weight:670}
 .physical-next-label{margin:0 0 7px;font-size:13px}
-#physicalNextActions :is(#physicalNextWorkspace,#physicalNextCount){display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;margin-block:7px;padding:10px 13px;border-radius:15px;min-height:53px;text-align:start}
+#physicalNextActions :is(#physicalNextWorkspace,#physicalNextCount){display:flex;width:100%;align-items:center;justify-content:space-between;gap:var(--beam-pill-rail-gap);margin-block:var(--beam-pill-rail-gap);padding:var(--beam-pill-inset-compact) var(--beam-pill-inset-roomy);border-radius:var(--beam-radius-pill);min-height:53px;text-align:start}
 #physicalNextActions button small{display:block;font-size:12px;margin-block-start:3px}
 #physicalCompletedOpen{border-radius:var(--beam-radius-pill)}
 
@@ -166,7 +166,6 @@
  #physicalReturns[data-setup-phase] #physicalNewSetup:not([hidden]){padding-block:4px;gap:4px}
  #physicalReturns[data-setup-phase] #physicalWaybillMode label{min-block-size:28px}
  #physicalReturns[data-setup-phase] #physicalNewSetup label{margin-block:3px}
- #physicalReturns[data-setup-phase] #physicalSetupIdentity{margin:0}
  #physicalReturns[data-setup-phase] #physicalStoreForm{margin-block:4px 8px}
  #physicalReturns[data-setup-phase] #physicalSetupStatus{margin:4px 0}
  #physicalReturns[data-setup-phase] #physicalSetupStatus:empty{display:none}
@@ -177,12 +176,11 @@
  #physicalReturns[data-setup-phase] .physical-setup-pager:not([hidden]){
   display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;
  }
- #physicalReturns[data-setup-phase] .physical-setup-pager button{border-radius:var(--beam-radius-pill)}
- #physicalReturns[data-setup-phase=operator] :is(#physicalStoreGate,#physicalWaybillGate),
+ #physicalReturns[data-setup-phase] .physical-setup-pager button{min-block-size:var(--beam-pill-action-size);padding:var(--beam-pill-block-inset) var(--beam-pill-inset);border-radius:var(--beam-radius-pill)}
  #physicalReturns:is([data-setup-phase=reference],[data-setup-phase=source]) :is(#physicalStoreGate,#physicalWaybillGate,#physicalHistory),
  #physicalReturns[data-setup-phase=history] :is(#physicalNewSetup,#physicalStoreGate,#physicalWaybillGate,#physicalHistory > summary),
  #physicalReturns[data-setup-phase=review] :is(#physicalNewSetup,#physicalHistory){display:none}
- #physicalReturns[data-setup-phase=reference] #physicalNewSetup > :is(label,#physicalSetupIdentity,#physicalSetupClearReference),
+ #physicalReturns[data-setup-phase=reference] #physicalNewSetup > :is(label,#physicalSetupClearReference),
  #physicalReturns[data-setup-phase=reference] #physicalSetupManual > summary,
  #physicalReturns[data-setup-phase=store][data-setup-reference-attached] #physicalNewSetup > :is(label,#physicalSetupClearReference,#physicalSetupManual){display:none}
  #physicalReturns[data-setup-phase] #physicalSetupManual:not([open]) > :not(summary),
@@ -191,7 +189,6 @@
  #physicalReturns[data-setup-phase=store][data-setup-reference-attached] #physicalNewSetup{
   grid-template-columns:minmax(0,1fr) auto;align-items:center;padding-block:0;gap:0 8px;
  }
- #physicalReturns[data-setup-phase=store][data-setup-reference-attached] #physicalSetupIdentity{grid-column:1/-1}
  #physicalReturns[data-setup-phase=store][data-setup-reference-attached] #physicalSetupSourceStep{
   display:inline-block;border-radius:var(--beam-radius-pill);justify-self:end;
  }
@@ -238,13 +235,12 @@
  #physicalReturns[data-setup-phase=reference] #physicalSetupMapStatus:empty{display:none}
  #physicalReturns[data-setup-phase=reference] #physicalSetupProfile,
  #physicalReturns[data-setup-phase=reference] #physicalSetupApplyMapping{margin-block:4px 0}
- #physicalReturns[data-setup-phase=store][data-setup-reference-attached] #physicalSetupIdentity{display:none}
 }
 
 @media screen and (forced-colors:none){
  #physicalActive .physical-reference-ratio{font-variant-numeric:tabular-nums;line-height:1.25;font-size:.8125rem}
  #physicalActive :is([data-reference-state=progress],[data-reference-state=complete]) .physical-reference-ratio{
-  display:inline-block;padding:.15em .42em;border-radius:var(--beam-radius-pill);
+  display:inline-block;padding:var(--beam-pill-detail-gap) var(--beam-pill-inset-compact);border-radius:var(--beam-radius-pill);
  }
  #physicalActive [data-reference-state=complete] .physical-reference-ratio{color:var(--complete-ink);background:var(--complete-bg)}
  #physicalActive [data-reference-state=progress] .physical-reference-ratio{color:var(--shortage-ink);background:var(--shortage-bg)}
@@ -257,3 +253,35 @@
  --ledger-verdict-track:clamp(52px,17vw,82px);
 }
 #physicalActive .inspection-pinned-ledger [data-reference-state]{white-space:normal;overflow-wrap:anywhere}
+
+#physicalReferenceResults{min-block-size:0;display:flex;flex-direction:column}
+#physicalReferenceResults[hidden],#physicalReferenceFilterWrap[hidden],#physicalLegacyReference[hidden],#physicalRows[hidden]{display:none}
+#physicalReferenceResults .comparison-ledger{min-block-size:0}
+.physical-results-meta{margin:.45rem var(--inspection-heading-inset);font-size:.8125rem;color:var(--results-muted,var(--results-ink))}
+.physical-results-source{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#physicalReferenceResults .comparison-ledger table{inline-size:100%;min-inline-size:0;table-layout:fixed}
+#physicalReferenceResults .comparison-ledger :is(td,th):first-child{display:none}
+#physicalReferenceResults .comparison-ledger td.name{min-inline-size:0;max-inline-size:none;overflow-wrap:break-word}
+#physicalReferenceResults .comparison-ledger .inspection-product-meta{gap:.2rem .65rem;color:var(--results-muted)}
+@media(max-width:760px){
+ html[data-theme] #physicalReview.inspection-results-filtered{
+  --results-filter-width:82px;--results-disclosure-gap:4px;
+ }
+ html[data-theme] #physicalReview>.inspection-ledger-filter{inset-inline-end:var(--scope-close-lane)}
+ html[data-theme] #physicalReview.inspection-results-filtered>summary{min-block-size:60px}
+ html[data-theme] #physicalReferenceResults .comparison-ledger tbody tr{
+  display:grid;grid-template-columns:minmax(0,1fr) repeat(3,40px);
+  align-items:center;padding:7px 8px;column-gap:4px;
+ }
+ html[data-theme] #physicalReferenceResults .comparison-ledger td.name{padding-inline-start:4px}
+ #physicalReferenceResults .comparison-ledger td.num{padding-inline:1px}
+ #physicalReferenceResults .comparison-ledger td.num::before{font-size:10px}
+}
+
+html[data-theme] #physicalReview.inspection-results-filtered>summary,
+html[data-theme] #physicalReview>.inspection-ledger-filter{min-block-size:56px;--ledger-heading-height:56px}
+@media(max-width:760px){
+ html[data-theme] #physicalReview.inspection-results-filtered>summary{
+  --ledger-heading-end:calc(var(--scope-close-lane) + var(--results-filter-width) + 12px);
+ }
+}

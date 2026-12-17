@@ -144,3 +144,17 @@ test('flat grade headings keep the same SKU separate by grade without order numb
  expect(duplicate).toEqual(['duplicate',4,'grade',2]);
  expect(conflict).toEqual(['missing',4,'grade',undefined]);
 });
+
+test('linked store summary reads 2,200 Cry Later detail rows and keeps same SKU in separate reasons',async({page})=>{
+ const {stores,message}=await importFixture(page,'linked-field-report');
+ expect(message).toBeUndefined();
+ expect(new Set(stores.map(s=>s.store)).size).toBe(40);
+ expect(stores.reduce((n,s)=>n+s.reference.rows.length,0)).toBe(2200);
+ const hannam=stores.filter(s=>s.store==='Cry Later 한남');
+ expect(hannam.map(s=>[s.grade,s.orderId,s.reference.rows.length])).toEqual([
+  ['Season Out','CL-LEG-R01-01',15],['DP Cycle','CL-LEG-R01-02',30],['Damaged',undefined,10],
+ ]);
+ expect(hannam[0].reference.rows[0]).toMatchObject({sku:'RO001-BLK-IT46',checked:2,source:'Cry Later 한남 (SEO-HN)!F14'});
+ expect(hannam[0].reference.rows.reduce((n,r)=>n+r.checked,0)).toBe(18);
+ expect(hannam[1].reference.rows[0].sku).toBe('RO001-BLK-IT46');
+});

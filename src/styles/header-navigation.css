@@ -9,7 +9,7 @@
   html[data-theme] :is(#beamHomeBack,#beamBack,#cartonBack):not([hidden]){all:unset!important;box-sizing:border-box!important;cursor:pointer!important}
   html[data-theme] #beamWorkNav>button:not([hidden]),#beamWorkStatus:not([hidden]){display:flex!important;align-items:center!important;justify-content:center!important;color:var(--nav-ink)!important;min-block-size:44px!important;position:relative!important}
   #beamWorkNav>button::before,#beamWorkNav>button::after{display:none!important}
-  html[data-theme] #beamWorkNav #beamHomeBack{inline-size:44px!important;border-radius:50%!important}
+  html[data-theme] #beamWorkNav #beamHomeBack{inline-size:var(--beam-circle-size)!important;border-radius:var(--beam-radius-circle)!important}
   #beamHomeBack>svg:not(.beam-nav-join){width:23px;height:auto;pointer-events:none}
   html[data-theme] #beamWorkNav :is(#beamBack,#cartonBack,#beamWorkStatus){padding-inline:var(--beam-work-pad,var(--beam-pill-inset-roomy))!important;border-radius:999px!important;font:630 13px/1 var(--font-display)!important;letter-spacing:-.025em!important}
   html[data-theme] #beamWorkNav #beamWorkStatus{padding-inline:var(--beam-work-pad,27px)!important}
@@ -45,11 +45,12 @@
 
 @layer beam-work-navigation {
  @media screen {
-  html[data-theme] body>header>.toolbar{--utility-fill:#f6f6f4;--utility-ink:#191919;--utility-on:#191919;--utility-on-ink:#fff;gap:4px!important}
+  html[data-theme] body>header>.toolbar{--utility-fill:#f6f6f4;--utility-ink:#191919;--utility-on:#191919;--utility-on-ink:#fff;gap:var(--beam-pill-cluster-gap)!important}
   html[data-theme=dark] body>header>.toolbar{--utility-fill:#2b2b2a;--utility-ink:#f4f4f4;--utility-on:#eee;--utility-on-ink:#191919}
   html[data-theme] body>header>.toolbar :is(#availabilityToggle,#theme,#fileMenuButton):not([hidden]){
    all:unset!important;box-sizing:border-box!important;display:grid!important;place-items:center!important;cursor:pointer!important;
-   inline-size:44px!important;block-size:44px!important;border:1px solid var(--utility-rule,transparent)!important;border-radius:50%!important;
+   inline-size:var(--beam-circle-size)!important;block-size:var(--beam-circle-size)!important;
+   border:1px solid var(--utility-rule,transparent)!important;border-radius:var(--beam-radius-circle)!important;
    color:var(--utility-ink)!important;background:var(--utility-fill)!important;touch-action:manipulation!important
   }
   html[data-theme] body>header>.toolbar #fileMenu{margin-inline:0}
@@ -75,7 +76,7 @@
   html[data-theme] #beamWorkNav:has(#beamInspectionContext:not([hidden])) :is(#beamWorkStatus,#beamBack,#cartonBack){background:var(--nav-fill)!important}
   #beamInspectionContext{position:relative;isolation:isolate;min-inline-size:0}
   .beam-context-join{position:absolute;inset-block-start:0;inset-inline-start:calc(-17px - var(--beam-nav-gap,5px) / 2);inline-size:34px;block-size:44px;z-index:-1;fill:var(--nav-fill);pointer-events:none}
-  html[data-theme] #beamContextToggle{all:unset!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;gap:7px!important;min-block-size:44px!important;max-inline-size:var(--beam-context-max,min(216px,44vw))!important;padding-inline:var(--beam-context-pad,var(--beam-pill-inset))!important;border-radius:999px!important;background:var(--nav-fill)!important;color:var(--nav-ink)!important;font:630 13px/1 var(--font-display)!important;cursor:pointer!important}
+  html[data-theme] #beamContextToggle{all:unset!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;gap:var(--beam-pill-gap)!important;min-block-size:var(--beam-pill-action-size)!important;max-inline-size:var(--beam-context-max,min(216px,44vw))!important;padding-inline:var(--beam-context-pad,var(--beam-pill-inset))!important;border-radius:999px!important;background:var(--nav-fill)!important;color:var(--nav-ink)!important;font:630 13px/1 var(--font-display)!important;cursor:pointer!important}
   #beamContextLabel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #beamContextToggle svg{inline-size:13px;block-size:13px;flex:none;pointer-events:none}
   #beamContextToggle[aria-expanded=true] svg{transform:rotate(180deg)}

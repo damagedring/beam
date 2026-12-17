@@ -845,7 +845,6 @@ const physicalReturns=attachPhysicalReturns({$,document,window,archives,l:beamL,
    admitted?referenceFingerprintState():{});
  },
  publicationQueued:completionDelivery.physicalQueued,
- allowAnonymous:()=>isOrganizationInspection()||!!driveExport?.authority(),
  getPhysicalGrades:()=>MappingUI.physicalGrades(),getReferenceHeaders:()=>MappingUI.returnReferenceHeaders(),
  openFiling:(record,options)=>workFolders.openBlindFiling(record,options),
  openFolders:(source,folderId)=>workFolders.openDirectory(source,folderId)});

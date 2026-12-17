@@ -83,6 +83,8 @@ export function createInspectionExceptionShelf(before,l,{onPage}={}) {
  narrow.addEventListener('change',()=>{index=0;paint();onPage?.();});
  return {root,visibleIds,update(key,entries,view){
   if(key!==scope){scope=key;index=0;}
+  // Product labels can change after a reference import without changing any scan.
+  if(presentation?.displayContext!==view.displayContext)signature='';
   items=entries;presentation=view;paint();
   return entries.length?new Set(entries.map(entry=>entry.event.id)):null;
  }};

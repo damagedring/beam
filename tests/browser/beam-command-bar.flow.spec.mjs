@@ -177,7 +177,7 @@ test('Returns launcher searches store and external identifiers without submittin
  await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
 });
 
-for(const width of [390,1440])test('the live dock becomes the contextual launcher and resumes the original input at '+width,async({beam:page},info)=>{
+for(const width of [320,390,1440])test('the live dock becomes the contextual launcher and resumes the original input at '+width,async({beam:page},info)=>{
  await page.setViewportSize({width,height:800});await page.emulateMedia({reducedMotion:'reduce'});
  await returnsInspection(page,{singleOrder:true});
  const scan=page.locator('#barcode'),anchor=page.locator('#scanform [data-launch-anchor]');
@@ -200,7 +200,22 @@ for(const width of [390,1440])test('the live dock becomes the contextual launche
  expect(createBox.height).toBeGreaterThanOrEqual(44);
  expect(createBox.x+createBox.width).toBeLessThan(barBox.x+barBox.width);
  expect(createBox.y).toBeGreaterThan(barBox.y);
- await expect(create).toHaveCSS('padding-top',width===390?'7px':'8px');
+ const glyph=create.locator('.beam-command-new-icon'),label=create.locator('span');
+ await expect(glyph).toBeVisible();
+ const glyphBox=await glyph.boundingBox();
+ expect(glyphBox.y+glyphBox.height/2).toBeCloseTo(createBox.y+createBox.height/2,0);
+ if(width<600){
+  await expect(label).toBeHidden();
+  await expect(create).toHaveAccessibleName('새 작업');
+  await expect(create).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  expect(createBox.width).toBe(createBox.height);
+  expect(glyphBox.x+glyphBox.width/2).toBeCloseTo(createBox.x+createBox.width/2,0);
+ }else{
+  await expect(label).toBeVisible();
+  await expect(create).toHaveCSS('padding-block-start','6px');
+  await expect(create).toHaveCSS('padding-inline-start','12px');
+  await expect(create).toHaveCSS('padding-inline-end','16px');
+ }
  await enterScan(field,'Fictional');
  const card=dialog.locator('#beamCommandMatches [data-center=true]');
  await expect(card).toContainText('Fictional store');
