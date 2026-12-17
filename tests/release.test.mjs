@@ -123,11 +123,11 @@ test('the static entry point exposes the packaged Beam release version', async (
   const { version, beamReleaseLabel } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   const html = await read('index.html');
   const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url), 'utf8'));
-  assert.equal(beamReleaseLabel, '0.162d');
+  assert.equal(beamReleaseLabel, '0.162');
   assert.equal(version, '0.16.3');
   assert.equal(lock.version, version);
   assert.equal(lock.packages[''].version, version);
-  assert.ok(html.includes('<title>Beam 0.162d</title>'));
+  assert.ok(html.includes('<title>Beam 0.162</title>'));
   assert.ok(html.includes(`<meta name="beam-version" content="${version}">`));
   assert.ok(html.includes(`<title>Beam ${beamReleaseLabel ?? version.split('.').slice(0, 2).join('.')}</title>`));
 });

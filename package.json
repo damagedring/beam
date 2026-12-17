@@ -1,7 +1,7 @@
 {
   "name": "beam",
   "version": "0.16.3",
-  "beamReleaseLabel": "0.162d",
+  "beamReleaseLabel": "0.162",
   "private": true,
   "type": "module",
   "engines": {

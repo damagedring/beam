@@ -17,7 +17,8 @@ const { version, beamReleaseLabel } = JSON.parse(await readFile(join(root, 'pack
 if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid Beam release version');
 if (beamReleaseLabel !== undefined && (typeof beamReleaseLabel !== 'string' ||
     (!/^\d+\.\d+[a-z]$/.test(beamReleaseLabel) &&
-     !(/^[0-9]+\.[0-9]+\.[1-9]$/.test(version) && beamReleaseLabel === version.replace(/\.(\d)$/, '$1'))))) {
+     !(/^\d+\.\d{2,}[1-9]$/.test(beamReleaseLabel) &&
+       beamReleaseLabel.slice(0,-1) === version.split('.').slice(0,2).join('.'))))) {
   throw Error('Invalid Beam release label');
 }
 const releaseLabel = beamReleaseLabel ?? version.split('.').slice(0, 2).join('.');
