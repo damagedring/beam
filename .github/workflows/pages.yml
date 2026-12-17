@@ -12,6 +12,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   scope:
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     outputs:
       mode: ${{ steps.classify.outputs.mode }}
@@ -25,8 +28,17 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.sha }}
           EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           mode=$(bash tools/ci-change-scope.sh "$BASE" "$HEAD_SHA" "$EVENT")
+          # A docs-only main push can cancel an older publishing run. Only skip
+          # when the preceding exact main push already finished successfully.
+          if [[ "$mode" == docs && "$EVENT" == push && "$REF_NAME" == refs/heads/main ]]; then
+            prior=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?branch=main&event=push&head_sha=$BASE&per_page=20" \
+              --jq '.workflow_runs[0] | .conclusion // "unknown"' 2>/dev/null || true)
+            [[ "$prior" == success ]] || mode=full
+          fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
   checks:
     needs: scope
