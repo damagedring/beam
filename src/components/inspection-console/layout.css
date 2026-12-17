@@ -1,0 +1,60 @@
+/* Layout contract: identity and readout in reading order, history in the second
+   lane when there is space, and scan/actions in the dock, outside the history. */
+.inspection-console{
+ --inspection-layout-gap:16px;
+ --inspection-layout-columns:minmax(0,1.56fr) minmax(384px,1fr);
+ --inspection-layout-readout-inset:clamp(12px,2.1vw,30px);
+ --inspection-layout-history-head:58px;
+}
+@media screen and (min-width:1061px){
+ html[data-theme] body #sheetWorkspace [data-console-layout=returns]{
+  display:grid;grid-template-columns:var(--inspection-layout-columns);
+  align-items:start;gap:var(--inspection-layout-gap);
+ }
+}
+@media screen and (min-width:960px){
+ html[data-theme] #physicalActive[data-reference-returns] [data-console-layout=reference-returns]{
+  display:grid;grid-template-columns:var(--inspection-layout-columns);
+  align-items:start;column-gap:var(--inspection-layout-gap);
+ }
+ html[data-theme] #physicalActive[data-reference-returns] .physical-scope-context{
+  grid-area:1/1;display:grid;grid-template-columns:minmax(0,1fr) auto;
+  align-items:end;column-gap:var(--inspection-layout-gap);
+ }
+ html[data-theme] #physicalActive[data-reference-returns] .physical-scope-context:has(#physicalGradeForm:not([hidden])){grid-template-columns:minmax(0,1fr)}
+ #physicalActive[data-reference-returns] .physical-waybill-header{
+  margin:0 0 5px var(--inspection-layout-readout-inset);
+ }
+ #physicalActive[data-reference-returns] .physical-console-head{padding:0 0 5px}
+ #physicalActive[data-reference-returns] .inspection-sheet-summary{padding:0}
+ #physicalActive[data-reference-returns] .physical-last-context{
+  grid-area:2/1;margin:0 0 0 var(--inspection-layout-readout-inset);
+ }
+ html[data-theme] #physicalActive[data-reference-returns] .physical-workbench[data-results-in-scope]{
+  grid-area:2/2;margin-block:calc(-1 * var(--inspection-layout-history-head)) 0;
+ }
+ #physicalActive[data-reference-returns] #physicalResumeStatus{grid-column:1/-1;grid-row:2}
+}
+@media screen and (min-width:1061px){
+ #physicalActive[data-reference-returns]{--inspection-layout-readout-inset:clamp(38px,calc(5vw - 21px),50px)}
+}
+@media screen and (960px <= width < 1061px){
+ #physicalActive[data-reference-returns]{--inspection-layout-columns:repeat(2,minmax(0,1fr))}
+}
+@media screen and (max-width:760px){
+ html[data-theme] #physicalActive[data-reference-returns] .physical-waybill-header{margin:3px 2px 2px}
+ html[data-theme] #physicalActive[data-reference-returns] .physical-last-context{margin:3px 2px 0}
+ html[data-theme] #physicalActive[data-reference-returns] #physicalLast.scan-folder{inline-size:100%}
+ html[data-theme] #physicalActive[data-reference-returns] #physicalLastProduct{font-size:clamp(23px,6.93vw,27px)}
+ #physicalActive[data-reference-returns] .physical-console-head{padding:0 2px}
+ #physicalActive[data-reference-returns] .inspection-sheet-summary{padding-block:0}
+ html[data-theme] #physicalActive[data-reference-returns] #physicalPrimaryActions .inspection-sheet-actions{order:0}
+ html[data-theme] #physicalActive[data-reference-returns] #physicalPrimaryActions .inspection-action-progress{flex-wrap:wrap}
+ html[data-theme] #physicalActive[data-reference-returns] .physical-reference-ratio{white-space:nowrap;padding-inline:3px}
+}
+@media screen and (361px <= width <= 760px){
+ html[data-theme] #physicalActive[data-reference-returns] .physical-scope-context:not(:has(#physicalGradeForm:not([hidden]))){
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;column-gap:var(--beam-pill-rail-gap);
+ }
+ #physicalActive[data-reference-returns] .physical-scope-context:not(:has(#physicalGradeForm:not([hidden]))) #physicalResumeStatus{grid-column:1/-1;grid-row:2}
+}

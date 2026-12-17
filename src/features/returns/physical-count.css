@@ -79,38 +79,23 @@
 }
 
 
-/* Same wide readout/ledger tracks as the order and carton consoles. */
+/* Keep blind no-reference layout independent of reference verification. */
 @media screen and (min-width:1061px){
- html[data-theme] #physicalCountSheet{
-  display:grid;grid-template-columns:minmax(0,1.56fr) minmax(384px,1fr);
-  align-items:start;column-gap:16px;--physical-ledger-lane:66px;
+ html[data-theme] #physicalActive:not([data-reference-returns]) #physicalCountSheet{
+  display:grid;grid-template-columns:var(--inspection-layout-columns);
+  align-items:start;column-gap:var(--inspection-layout-gap);--physical-ledger-lane:66px;
  }
- #physicalCountSheet>.physical-scope-context{grid-area:1/1}
- #physicalCountSheet>.physical-last-context{
-  grid-area:2/1;margin-block:0;
- }
- html[data-theme] #physicalCountSheet>.physical-workbench[data-results-in-scope]{
+ #physicalActive:not([data-reference-returns]) #physicalCountSheet>.physical-scope-context{grid-area:1/1}
+ #physicalActive:not([data-reference-returns]) #physicalCountSheet>.physical-last-context{grid-area:2/1;margin-block:0}
+ html[data-theme] #physicalActive:not([data-reference-returns]) #physicalCountSheet>.physical-workbench[data-results-in-scope]{
   grid-area:2/2;margin-block:calc(-1 * var(--physical-ledger-lane)) 0;
  }
  #physicalCountSheet>#physicalImport{grid-column:1}
  @media(min-width:1201px) and (min-height:760px){
-  #physicalPrimaryActions{max-inline-size:calc((100vw - 570px) / 2 - clamp(24px,4.8vw,75px) - 12px)}
+  #physicalActive:not([data-reference-returns]) #physicalPrimaryActions{
+   max-inline-size:calc((100vw - 570px) / 2 - clamp(24px,4.8vw,75px) - 12px);
+  }
  }
-
-}
-
-/* The reference ledger needs its own lane even on short desktop windows. */
-@media screen and (960px <= width < 1061px){
- html[data-theme] #physicalActive[data-reference-returns] #physicalCountSheet{
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(370px,1fr);
-  align-items:start;column-gap:16px;
- }
- #physicalActive[data-reference-returns] #physicalCountSheet>.physical-scope-context{grid-area:1/1}
- #physicalActive[data-reference-returns] #physicalCountSheet>.physical-last-context{grid-area:2/1;margin-block:0}
- html[data-theme] #physicalActive[data-reference-returns] #physicalCountSheet>.physical-workbench[data-results-in-scope]{
-  grid-area:2/2;margin-block:-66px 0;
- }
- #physicalActive[data-reference-returns] #physicalImport{grid-column:1}
 }
 @media screen and (min-width:1061px){
  #physicalRecentViewport :is(table,tbody){display:block;inline-size:100%}

@@ -11,7 +11,7 @@
   color:var(--scan-folder-text);
  }
  /* The ASN folder and its adjacent Location tile share the body start. */
- #beamTerminal #scanReadout{--scan-folder-shoulder:24px}
+ :is(#beamTerminal #scanReadout,#physicalActive[data-reference-returns] .physical-last-context){--scan-folder-shoulder:24px}
  html[data-theme] .inspection-console :is(#lastScanned,:where(#physicalActive[data-reference-returns])#physicalLast).scan-folder{
   --scan-folder-content-top:32px;
   --scan-folder-inset:22px;--scan-folder-radius:17px;
@@ -47,7 +47,7 @@
  html[data-theme] :is(#beamTerminal,#cartonInspection,#physicalActive,#returnIntake) .scan-folder .last-scanned-label{
   position:absolute;inset:7px auto auto var(--scan-folder-inset);color:var(--scan-folder-meta);font:670 13px/1.25 var(--font-ui);
  }
- html[data-theme] #beamTerminal :is(#lastScanned,:where(#physicalActive[data-reference-returns])#physicalLast).scan-folder .last-scanned-label{
+ html[data-theme] .inspection-console :is(#lastScanned,:where(#physicalActive[data-reference-returns])#physicalLast).scan-folder .last-scanned-label{
   inset-block-start:0;block-size:var(--scan-folder-shoulder);display:flex;align-items:center;
   font:690 15px/1.15 var(--font-ui);
  }

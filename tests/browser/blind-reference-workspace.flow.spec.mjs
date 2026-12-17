@@ -566,6 +566,7 @@ test('field-style store report uses connected Cry Later catalog, then resumes th
  await page.locator('#physicalWaybillNone').check();
  await page.locator('#physicalStart').click();
  await expect(page.locator('#physicalActive')).toHaveAttribute('data-reference-returns','');
+ await expect(page.locator('#physicalCountSheet')).toHaveAttribute('data-console-layout','reference-returns');
  await enterScan(page.locator('#physicalScan'),'CLB00101');
  await expect(page.locator('#physicalLastSku')).toHaveText('RO001-BLK-IT46');
  await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 18 EA');
@@ -589,8 +590,16 @@ test('field-style store report uses connected Cry Later catalog, then resumes th
      page.locator('#physicalRecent [data-sequence-row] .sheet-name').first().boundingBox()
     ]);
     if(!list||!header||!readout||!widget||!row||row.width<100)return false;
-    return header.x>=readout.x+readout.width-1&&list.y+list.height<=widget.y-8;
+    return header.x>=readout.x+readout.width-1&&Math.abs(list.y-readout.y)<=20&&list.y+list.height<=widget.y-8;
    }).toBe(true);
+  }else{
+   const [card,ledger,count,finish]=await Promise.all([
+    page.locator('#physicalLast').boundingBox(),page.locator('#physicalRecentScope').boundingBox(),
+    page.locator('#physicalTotal').boundingBox(),page.locator('#physicalFinish').boundingBox()
+   ]);
+   expect(card.width).toBeGreaterThan(width-24);
+   expect(card.y+card.height).toBeLessThanOrEqual(ledger.y);
+   expect(count.x+count.width).toBeLessThanOrEqual(finish.x);
   }
  }
  await page.setViewportSize({width:1180,height:720});

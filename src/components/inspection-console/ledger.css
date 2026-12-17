@@ -304,8 +304,7 @@
  }
  @media(min-width:1061px){
   html[data-theme] body #sheetWorkspace #beamTerminal{
-   --return-readout-inset:clamp(12px,2.1vw,30px);
-   display:grid;grid-template-columns:minmax(0,1.56fr) minmax(384px,1fr);align-items:start;gap:16px;
+   --return-readout-inset:var(--inspection-layout-readout-inset);
   }
   html[data-theme] body #sheetWorkspace #beamTerminal .inspection-workbench[data-results-in-scope]{
    grid-column:2;grid-row:1;grid-template-columns:minmax(0,1fr);min-inline-size:0;

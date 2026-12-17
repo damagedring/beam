@@ -237,10 +237,10 @@
  }
  @media(min-width:1061px){
   html[data-theme] #cartonWorkspace #cartonInspection:not([hidden]){
-   grid-template-columns:minmax(0,1.56fr) minmax(384px,1fr);
+   grid-template-columns:var(--inspection-layout-columns);
    grid-template-rows:auto;
    align-items:start;
-   column-gap:16px;
+   column-gap:var(--inspection-layout-gap);
   }
   html[data-theme] #cartonWorkspace #cartonInspection .carton-console[data-results-in-scope]{
    grid-area:1/2;align-self:start;
