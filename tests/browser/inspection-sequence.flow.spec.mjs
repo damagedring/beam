@@ -112,7 +112,11 @@ test('desktop Returns shows 18 distinct recent scans and scrolls inside the ledg
  const actionRow=page.locator('#returnPrimaryActions');
  await expect.poll(async()=>{
   const [list,actions,scanDock]=await Promise.all([ledger,actionRow,dock].map(e=>e.boundingBox()));
-  return actions.y>=list.y+list.height&&actions.y+actions.height<=scanDock.y+1;
+  // The action dock shares the bottom row with the scan dock, not the ledger.
+  return actions.y>=list.y+list.height
+   && actions.x>=scanDock.x+scanDock.width
+   && actions.y<scanDock.y+scanDock.height&&actions.y+actions.height>scanDock.y
+   && actions.y+actions.height<=650;
  }).toBe(true);
  await current.press('Home');
  await expect(current).toHaveText('7');

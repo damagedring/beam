@@ -52,6 +52,14 @@
   #cartonWorkspace[data-mode=inventory] #cartonScanForm #cartonUndo svg{display:block}
   #cartonWorkspace[data-mode=inventory] #cartonScanForm #cartonUndo span{display:none}
  }
+ @media (361px <= width <= 420px){
+  html[data-theme] body #cartonWorkspace[data-mode=outbound] #cartonScanForm.inspection-scan-dock{
+   --scan-dock-gap:var(--beam-pill-cluster-gap);
+  }
+  #cartonWorkspace[data-mode=outbound] #cartonScanForm .carton-scan-modes:not([hidden]){
+   gap:var(--beam-pill-detail-gap);
+  }
+ }
  @media(max-width:360px){
   #cartonWorkspace[data-mode=outbound] #cartonScanForm .beam-scan-entry{grid-column:2/-1;grid-row:1}
   #cartonWorkspace[data-mode=outbound] #cartonAdd{grid-column:3;grid-row:2}

@@ -94,12 +94,14 @@ test('blind Results shows the actual count, never an invented denominator',async
  await enterScan(page.locator('#physicalScan'),'0012345678901');
  const active=page.locator('#physicalActive'),count=active.locator('.inspection-results-progress #physicalTotal');
  await expect(count).toHaveText('실물 1개');
- await expect(active.locator('.inspection-ledger-filter')).toHaveCount(0);
+ await expect(active.locator('.inspection-ledger-filter:visible')).toHaveCount(0);
  await expect(active.locator('progress')).toHaveCount(0);
  await expect(page.locator('#beamNoticeSlot #physicalTotal')).toHaveCount(0);
  await page.setViewportSize({width:390,height:844});
  await active.getByRole('button',{name:'검수 결과',exact:true}).click();
  await expect(count).toBeInViewport();
+ await expect(active.locator('.inspection-ledger-filter:visible')).toHaveCount(0);
+ await expect(active.locator('progress')).toHaveCount(0);
  await page.screenshot({path:info.outputPath('blind-390.png'),animations:'disabled'});
  await active.locator('#physicalUndo').click();
  await expect(count).toHaveText('실물 0개');

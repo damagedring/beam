@@ -67,9 +67,13 @@ test('viewing another ASN from the mix-up notice does not switch the active scan
   await page.locator('#confirmDifferenceAccept').click();
   await expect(page.locator('#barcode')).toBeDisabled();
   await page.keyboard.press('Escape');
-  await expect(search).toBeVisible();
-  await search.fill('2222-3333-4444');
-  await search.press('Enter');
+  const launcher=page.locator('#beamCommand'),waybill=launcher.locator('#beamCommandValue');
+  await expect(launcher).toBeVisible();
+  await expect(search).toBeHidden();
+  await expect(waybill).toBeFocused();
+  await enterScan(waybill,'2222-3333-4444');
+  await expect(launcher).toBeHidden();
+  await expect(page.locator('#returnActiveAsn')).toContainText('REF-SECOND');
   const scan=page.locator('#barcode');
   await enterScan(scan,'0012345678901');
   await enterScan(scan,'0012345678901');
