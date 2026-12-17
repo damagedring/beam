@@ -6,6 +6,8 @@ The product label is the version shown in Beam. The package version is recorded 
 
 ## Recent public releases
 
+[December 18 maintenance](https://github.com/damagedring/beam/actions/runs/50095593691) updated the landing page and documentation for Beam 0.162 (package 0.16.3). The [maintenance source](https://github.com/damagedring/beam/commit/36cb96fbe27983f742a2d1df2a766ceede00ec35) kept the inspection application unchanged.
+
 | Product label | Package | Exact source | Pages date (KST) | Highlights |
 | --- | --- | --- | --- | --- |
 | 0.162 | 0.16.3 | [ccdc07c](https://github.com/damagedring/beam/commit/ccdc07c987d6d012d17e2ae1278db02b0ab0c648) · [Pages](https://github.com/damagedring/beam/actions/runs/50058571293) | 2026-12-17 | Reference-backed blind returns, shared inspection screens, launcher, workspace exports and optional protected inspection archives. |
@@ -20,7 +22,7 @@ The default public build remains local-first. Publication does not activate orga
 
 | Release | Deployed source | Changes | Pages date (KST) |
 | --- | --- | --- | --- |
-| 0.13 | [d189faf](https://github.com/damagedring/beam/tree/d189fafed508a6e5cc670663be012fff50aac515) | Original 0.13 release | 2026-11-27 |
-| 0.13 (maintenance) | [5d9b9a0](https://github.com/damagedring/beam/tree/5d9b9a00ebea4d1175a0242ce2f1f31d211b1ffd) | Subsequent 0.13 maintenance build | 2026-11-30 |
-| 0.14a | [29bf857](https://github.com/damagedring/beam/tree/29bf8576aa308de5a083fdca780dfe57a0554aec) | Branding and inspection PDF update, originally labeled 0.13 | 2026-12-01 |
-| 0.14b | [f078b9a](https://github.com/damagedring/beam/tree/f078b9a6a6cae82eeb4ce15558dd68049a24ea7e) | Unscanned barcode labels in product-name order | 2026-12-02 |
+| 0.13 | [5d9b9a0](https://github.com/damagedring/beam/tree/5d9b9a00ebea4d1175a0242ce2f1f31d211b1ffd) | [Maintenance build](https://github.com/damagedring/beam/actions/runs/46395323096) | 2026-11-30 |
+| 0.14a | [29bf857](https://github.com/damagedring/beam/tree/29bf8576aa308de5a083fdca780dfe57a0554aec) | [Branding and inspection PDF update](https://github.com/damagedring/beam/actions/runs/46644884376), displayed as 0.13 | 2026-12-01 |
+| 0.14b | [f078b9a](https://github.com/damagedring/beam/tree/f078b9a6a6cae82eeb4ce15558dd68049a24ea7e) | [Unscanned barcode labels in product-name order](https://github.com/damagedring/beam/actions/runs/46788990099) | 2026-12-02 |
+| 0.14 | [5d7efa0](https://github.com/damagedring/beam/tree/5d7efa0ed41524940771cedd5544e3c113c80b14) | [Final 0.14 build](https://github.com/damagedring/beam/actions/runs/46939577118), package 0.14.0 | 2026-12-03 |
