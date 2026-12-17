@@ -1,5 +1,5 @@
 import {expect} from '@playwright/test';
-import {enterScan,test} from './beam-fixture.mjs';
+import { openLegacyReturnsSearch,enterScan,test} from './beam-fixture.mjs';
 
 const rows=[
  {receipt:'INT-A',external:'EXT-A',seller:'Fictional store',company:'Cry Demo',address:'East',returnTracking:'0100-2345-6789'},
@@ -22,12 +22,12 @@ test('Enter opens a unique waybill directly, without mixing saved stores or losi
  await expect(orders).toHaveText(['EXT-A']);
  await expect(progress).toHaveText('0%');
  await enterScan(page.locator('#barcode'),'0012345678901');
- await page.locator('#beamBack').click();
+ await openLegacyReturnsSearch(page);
  await enterScan(query,'0200-2345-6789');
  await expect(orders).toHaveText(['EXT-B']);
  await expect(progress).toHaveText('0%');
  await expect(tabs).toHaveCount(1);
- await page.locator('#beamBack').click();
+ await openLegacyReturnsSearch(page);
  await enterScan(query,'0100-2345-6789');
  await expect(orders).toHaveText(['EXT-A']);
  await expect(progress).toHaveText('33%');

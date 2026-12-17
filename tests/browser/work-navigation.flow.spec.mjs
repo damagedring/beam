@@ -30,8 +30,11 @@ test('Returns uses the same navigation and bilingual order, while narrow Invento
   const nav = page.locator('#beamWorkNav');
   await expect(nav.locator('#beamBack')).toContainText('Returns');
   await nav.locator('#beamBack').click();
-  await expect(page.locator('#beamQuery')).toBeVisible();
-  await expect(nav.locator('#beamWorkStatus')).toContainText('반품');
+  await expect(page.locator('#beamCommand')).toBeVisible();
+  await expect(page.locator('#beamQuery')).toBeHidden();
+  await page.locator('#beamCommandResume').click();
+  await expect(page.locator('#barcode')).toBeFocused();
+  await expect(nav.locator('#beamBack')).toContainText('반품');
   await goBeamHome(page);
   await openCartons(page, 'Inventory');
   await page.setViewportSize({width:320,height:800});

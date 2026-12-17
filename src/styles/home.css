@@ -49,7 +49,7 @@
  #beamCommand:is([data-home],[data-launcher-home]) .beam-command-output{position:relative;inset:auto;margin-block-start:8px}
  #beamCommand:is([data-home],[data-launcher-home]) .beam-command-output:has(#beamCommandResults > :not([hidden])){background:none}
  #beamCommand:is([data-home],[data-launcher-home]) #beamCommandReturnFilters:not([hidden]){justify-content:flex-start;color:var(--beam-type);margin:0 0 6px}
- #beamCommandHomeTools:not([hidden]){display:flex;justify-content:flex-end;gap:var(--beam-pill-rail-gap);margin-top:var(--beam-pill-block-compact)}
+ #beamCommandHomeTools:not([hidden]){display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--beam-pill-rail-gap);margin-top:var(--beam-pill-block-compact)}
  html[data-theme] body #beamCommand:is([data-home],[data-launcher-home]) #beamCommandHomeTools button{
   color:var(--beam-muted);padding-inline:8px;min-height:44px;font-size:13px;
  }

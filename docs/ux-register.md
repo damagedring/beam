@@ -319,6 +319,10 @@ Home opens at the launcher without a separate category carousel. The launcher us
 
 An operator can select one explicit detail sheet, row range and two columns from a local .xlsx. Results previews exact SKU and source cells before applying the earlier checked units as expected for that waybill. This does not create scans, an ASN, or a completion. Unknown expected quantities remain unknown. The selected values stay with the local inspection; no workbook or reference rows are added to existing outbound deliveries or portable formats by this change. Never claim that an older portable file includes this comparison.
 
+### Contextual Returns navigation
+
+During standard Returns inspection, the header Returns button, dock Beam mark and Escape open the same launcher without unloading the active worksheet. A B2B store search starts from the active store and stays editable. Escape closes the closest open layer first (including a receipt deck); “Return to inspection” or closing the launcher restores the scanner and any unsubmitted text. A pending product input must be resolved before switching work. The explicit “Open search screen” fallback remains available after resolving that input; B2C intake still goes back to its waybill or its original search, and physical counts retain their separate guard.
+
 ### 0.162d · ASN-less returns from the launcher
 
 - New work in the launcher opens the same return-work menu as the search + button. It offers both Record intake and Inspect without an ASN. The latter enters the existing physical inspection console. Setup starts at store selection, without a separate name field. Existing local names and connected organization/Drive attribution are preserved. No ASN or real waybill is fabricated: no-waybill work uses a distinct internal identity, and reports leave tracking blank.

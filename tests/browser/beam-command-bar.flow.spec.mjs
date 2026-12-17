@@ -493,3 +493,62 @@ test('native launcher dismissals return the actual Home hero and keep the scan i
  await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('2');
  await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(2);
 });
+
+for(const opener of ['header','dock','Escape'])test('Returns '+opener+' opens contextual search and unwinds to the same working scanner',async({beam:page})=>{
+ const raw=[
+  {receipt:'R1',seller:'Fictional store',barcode:'0012345678901',sku:'SKU-A',name:'Field jacket',qty:8,returnTracking:'1111-2222-3333'},
+  {receipt:'R2',seller:'Fictional store',barcode:'0012345678901',sku:'SKU-A',name:'Field jacket',qty:8,returnTracking:'2222-3333-4444'},
+ ];
+ await page.locator('#backup').setInputFiles({name:'fictional-work.json',mimeType:'application/json',
+  buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[]}))});
+ await enterScan(page.locator('#beamQuery'),'1111-2222-3333');
+ const scan=page.locator('#barcode'),dialog=page.locator('#beamCommand'),field=dialog.locator('#beamCommandValue');
+ const count=page.locator('#returnScanSequence [aria-current=true]');
+ await enterScan(scan,'0012345678901');
+ await enterScan(scan,'0012345678901');
+ await expect(count).toHaveText('2');
+ if(opener==='Escape')await page.keyboard.press('Escape');
+ else await page.locator(opener==='header'?'#beamBack':'#scanform [data-launch-anchor]').click();
+ await expect(dialog).toBeVisible();
+ await expect(page.locator('#beamSearch')).toBeHidden();
+ await expect(field).toHaveValue('Fictional store');
+ await expect(field).toBeFocused();
+ await field.press('Enter');
+ await expect(dialog.locator('.launcher-return-card[data-center=true]')).toBeFocused();
+ await page.keyboard.press('Enter');
+ await expect(dialog.getByRole('button',{name:'매장 폴더로'})).toBeVisible();
+ await page.keyboard.down('Escape');
+ await expect(dialog.getByRole('button',{name:'매장 폴더로'})).toBeHidden();
+ await page.keyboard.down('Escape'); // held key is not a second back action
+ await page.keyboard.up('Escape');
+ await expect(dialog).toBeVisible();
+ if(opener==='dock')await dialog.locator('#beamCommandResume').click();
+ else await page.keyboard.press('Escape');
+ await expect(dialog).toBeHidden();
+ await expect(scan).toBeFocused();
+ await expect(count).toHaveText('2');
+ await page.keyboard.type('0012345678901');
+ await page.keyboard.press('Enter');
+ await expect(count).toHaveText('3');
+ await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(3);
+});
+
+test('Returns launcher does not switch with an unsubmitted product or consume composition Escape',async({beam:page})=>{
+ await returnsInspection(page,{singleOrder:true});
+ const scan=page.locator('#barcode'),dialog=page.locator('#beamCommand');
+ await scan.fill('0012345');
+ await scan.dispatchEvent('keydown',{key:'Escape',isComposing:true});
+ await expect(dialog).toBeHidden();
+ await expect(scan).toBeFocused();
+ await page.locator('#beamBack').click();
+ const field=dialog.locator('#beamCommandValue');
+ await enterScan(field,'1111-2222-3333');
+ await expect(dialog.locator('#beamCommandFeedback')).toContainText('진행 중인 입력');
+ await expect(dialog).toBeVisible();
+ await field.dispatchEvent('keydown',{key:'Escape',isComposing:true});
+ await expect(dialog).toBeVisible();
+ await dialog.locator('#beamCommandResume').click();
+ await expect(scan).toBeFocused();
+ await expect(scan).toHaveValue('0012345');
+ await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(0);
+});

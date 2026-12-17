@@ -19,7 +19,6 @@ test('catalog identity is kept separate from being on the current plan', async (
   await expect(returnRow.locator('.store-unregistered-mark')).toBeVisible();
   await expect(returnRow.locator('.comparison-status')).toHaveAttribute('aria-label','매장 전체 ASN에 없음');
   await closeScopeReceipt(page);
-  await page.locator('#beamBack').click();
   await goBeamHome(page);
 
   for (const kind of ['Outbound','Inventory']) {

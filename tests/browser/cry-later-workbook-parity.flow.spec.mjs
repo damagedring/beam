@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { buffer } from 'node:stream/consumers';
-import { test } from './beam-fixture.mjs';
+import { openLegacyReturnsSearch, test } from './beam-fixture.mjs';
 import {
   chooseReference, confirmProfileImport, demoButtonName, openHelp, openReference, scanCryLaterOrder,
 } from './examples-fixture.mjs';
@@ -35,7 +35,7 @@ test('Cry Later built-in and distributed RAW preserve the same ASN, SKU, scan an
   await page.locator('#beamQuery').press('Enter');
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*6/);
 
-  await page.locator('#beamBack').click();
+  await openLegacyReturnsSearch(page);
   await page.getByRole('button', { name: 'B2C', exact: true }).click();
   await page.locator('#beamQuery').fill('임민서 (데모)');
   await expect(page.locator('#beamSearchStatus')).toHaveText('검색 결과 2건');

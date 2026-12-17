@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { encodeReceiptCode128 } from '../../src/domain/code128.js';
-import { openScopeReceipt, closeScopeReceipt, test, loadCartons, chooseOutboundCarton, enterScan } from './beam-fixture.mjs';
+import { openLegacyReturnsSearch, openScopeReceipt, closeScopeReceipt, test, loadCartons, chooseOutboundCarton, enterScan } from './beam-fixture.mjs';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -264,7 +264,7 @@ test('mobile Outbound docks scanning and aligns the inline camera once', async (
 
 test('physical Returns scans the waybill after store selection without starting inspection or leaving the camera on', async ({beam:page})=>{
   await openReturns(page);
-  await page.locator('#beamBack').click();
+  await openLegacyReturnsSearch(page);
   const waybill='00012345678901234567';
   await mockCamera(page,waybill);
   await page.locator('#physicalReturnsLaunch').click();

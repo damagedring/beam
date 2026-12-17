@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { loadCartons, test } from './beam-fixture.mjs';
+import { openLegacyReturnsSearch, loadCartons, test } from './beam-fixture.mjs';
 import { cartonWorkload, codes, returnWorkload } from '../fixtures/scan-workload.mjs';
 
 const windowSize = 200;
@@ -34,7 +34,7 @@ async function navigateReceipt(page, carts) {
     await expect(page.locator('.outbound-ticket-dialog .outbound-carton').filter({hasText:'BOX-0'})).toBeVisible();
     return performance.now() - start;
   }
-  await page.locator('#beamBack').click();
+  await openLegacyReturnsSearch(page);
   const start = performance.now();
   const query = page.locator('#beamQuery');
   await query.fill('Fictional store 0');

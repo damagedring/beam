@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { buffer } from 'node:stream/consumers';
-import {clickReceiptAction, goBeamHome, chooseOutboundCarton, enterScan, openCartons, returnsInspection, seedOtherPhysicalCounts, test } from './beam-fixture.mjs';
+import { openLegacyReturnsSearch,clickReceiptAction, goBeamHome, chooseOutboundCarton, enterScan, openCartons, returnsInspection, seedOtherPhysicalCounts, test } from './beam-fixture.mjs';
 
 import { demoButtonName, openHelp, openReference, chooseReference, profileImportDialog, confirmProfileImport, installFixtureProfile, scanCryLaterOrder, savedProfile } from './examples-fixture.mjs';
 
@@ -50,7 +50,7 @@ test('Cry Later example loads fictional B2B and B2C orders and preserves the act
   await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*6/);
   expect(await savedProfile(page)).toBe(profileBefore);
 
-  await page.locator('#beamBack').click();
+  await openLegacyReturnsSearch(page);
   await page.getByRole('button', { name: 'B2C', exact: true }).click();
   await page.locator('#beamQuery').fill('임민서 (데모)');
   await expect(page.locator('#beamSearchStatus')).toHaveText('검색 결과 2건');

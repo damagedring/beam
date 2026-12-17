@@ -16,6 +16,7 @@ test('the 51st Returns inspection preserves and restores the first 50', async ({
   const upload=buffer=>page.locator('#backup').setInputFiles({name:'fictional-work.json',mimeType:'application/json',buffer});
   await upload(Buffer.from(JSON.stringify(checkpoint)));
   await page.locator("#barcode").press("Escape");
+  await page.locator("#beamCommandBrowse").click();
   await openReturnsFixtureOrder(page);
   await expect(page.locator('#workTabs .work-tab')).toHaveCount(51);
   await enterScan(page.locator('#barcode'),'0012345678901');

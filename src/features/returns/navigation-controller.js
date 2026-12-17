@@ -2,7 +2,7 @@ import {MAX_RETURN_WORK_SHEETS,returnWorkCapacityMessage,returnsSheetScope,saved
 
 export function createReturnsNavigation({ $, document, navigation, beam, beamL, beamResetSelection, beamView, getState, isImportBusy,
  rawRows, uiIndex, returnProgressMarkers, closeFileMenu, endQuestPeek, closeOrderInfo,
- closeDiscrepancyPreview, closeReceiptList, closeStoreList, workHasEntries, pauseReinspection=()=>false, switchWorkTab,
+ closeDiscrepancyPreview, closeReceiptList, closeStoreList, workHasEntries, pauseReinspection=()=>false, openLauncher, switchWorkTab,
  switchOrderTab, setSearchMode, assignReceipt, notice, focusBeamInput }) {
 function beamKnownJobs(){return [...(getState().workSheets||[]),getState()].sort((a,b)=>a.workNumber-b.workNumber);}
 function beamKnownAsns(work){
@@ -29,7 +29,7 @@ function beamInspectionEscape(e){
  if(!$('receiptList').classList.contains('hidden')){closeReceiptList();return;}
  if(!$('storeList').classList.contains('hidden')){closeStoreList();return;}
  if(pauseReinspection())return;
- beamNewSearch();
+ openLauncher();
 }
 
 function beamEnter(){

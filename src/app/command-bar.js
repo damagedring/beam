@@ -15,7 +15,7 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  const viewport=window.visualViewport;
  const homeAnchor=$('beamHomeLauncher'),hero=homeAnchor.parentElement,panel=form.parentElement;
  const dockAnchor=document.createComment('beam-command-dock'),heroAnchor=document.createComment('beam-home-hero');
- const close=$('beamCommandClose'),workFolders=$('beamWorkFolder');
+ const close=$('beamCommandClose'),resume=$('beamCommandResume'),workFolders=$('beamWorkFolder');
  hero.before(heroAnchor);
  dialog.before(dockAnchor);
  $('beamHomeTitle').prepend($('beamHomeCommand'));
@@ -108,7 +108,8 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   }
   const inventory=selected?.kind==='inventory';
   const returns=selected?.kind==='returns';
-  tools.hidden=!homeLayout()||!selected;
+  resume.hidden=inline()||!navigation.isInspection();
+  tools.hidden=!homeLayout()||(!selected&&resume.hidden);
   filterToggle.hidden=!returns;
   filterToggle.setAttribute('aria-expanded',String(returns&&homeFilters));
   returnsFilters.hidden=!returns||homeLayout()&&!homeFilters;
@@ -183,7 +184,8 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  navigation.watchView(view=>{presentation++;placeHome(view==='home');});
  menu.append(home);
  function scanOrigin(){
-  return trigger?.closest('[data-launch-dock]')?.querySelector('input:not(:disabled)');
+  return trigger?.closest('[data-launch-dock]')?.querySelector('input:not(:disabled)')??
+   (navigation.isInspection()&&!$('barcode').disabled?$('barcode'):null);
  }
  function fit(){
   if(inline()||!dialog.open||!viewport||Math.abs(viewport.scale-1)>.02)return;
@@ -191,11 +193,11 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   dialog.style.setProperty('--command-top',viewport.offsetTop+'px');
  }
  for(const type of ['resize','scroll'])viewport?.addEventListener(type,fit);
- function open(event){
-  if(document.querySelector('dialog:modal'))return;
-  if(inline()){choose.focus({preventScroll:true});return;}
-  if(dialog.open){if(event.currentTarget===$('beamHomeCommand'))dialog.close();return;}
-  epoch++;presentation++;leaving=false;inventoryLocation='';trigger=event.currentTarget;
+ function openFrom(source){
+  if(document.querySelector('dialog:modal'))return false;
+  if(inline()){choose.focus({preventScroll:true});return true;}
+  if(dialog.open)return false;
+  epoch++;presentation++;leaving=false;inventoryLocation='';trigger=source;
   const dock=trigger.closest('[data-launch-dock]'),context=active(dock);
   const mark=dock&&trigger.querySelector('svg').getBoundingClientRect();
   selected=modes.find(item=>item.kind===context.kind)??null;
@@ -203,7 +205,8 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   putHomeInLauncher();
   if(dock)dialog.dataset.dock='';else delete dialog.dataset.dock;
   returnMode=context.returnMode;clue.value='';received.checked=context.includeReceived;channels();
-  input.value='';box.value='';clearMatches();dropdown(false);announce('');update();
+  input.value=selected?.kind==='returns'?context.store??'':'';
+  box.value='';clearMatches();dropdown(false);announce('');update();
   dialog.showModal();fit();
   if(mark&&window.matchMedia('(hover:hover) and (min-width:761px) and (prefers-reduced-motion:no-preference)').matches){
    const bar=form.querySelector('.beam-command-bar'),target=bar.getBoundingClientRect();
@@ -216,34 +219,48 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
    ],{duration:330,easing:'cubic-bezier(.22,.81,.25,1)'});
   }
   if(selected)input.focus({preventScroll:true});else choose.focus({preventScroll:true});
+  if(input.value){input.select();void submit(null,true);}
+  return true;
  }
+ const open=event=>openFrom(event.currentTarget);
  for(const id of ['beamHomeBack','beamHomeCommand'])$(id).onclick=open;
  for(const node of document.querySelectorAll('[data-launch-dock] button[data-launch-anchor]'))node.onclick=open;
  choose.onclick=()=>dropdown(menu.hidden);
- close.onclick=()=>dialog.close();
+ close.onclick=resume.onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{
   if(dialog.open)return; // A newer launch may precede the native close event.
   restoreHome();
   epoch++;clearMatches();
   dialog.style.removeProperty('--command-height');dialog.style.removeProperty('--command-top');
-  if(!leaving&&trigger?.closest('[data-launch-dock]')){
-   (scanOrigin()??trigger).focus({preventScroll:true});
+  if(!leaving){
+   const source=scanOrigin()??trigger;
+   if(source?.getClientRects().length)source.focus({preventScroll:true});
   }
  });
  dialog.addEventListener('click',e=>{if(e.target===dialog&&!inline())dialog.close();});
  document.addEventListener('pointerdown',e=>{
   if(inline()&&!menu.hidden&&!dialog.contains(e.target))dropdown(false);
  });
- form.addEventListener('keydown',e=>{
-  if(inline()&&e.key==='Escape'){
-   if(!menu.hidden){e.preventDefault();dropdown(false);choose.focus({preventScroll:true});}
-   else if((cartonResults&&picker.back())||reel.back())e.preventDefault();
+ function dismissLayer(){
+  if(!menu.hidden){dropdown(false);choose.focus({preventScroll:true});return true;}
+  if((cartonResults&&picker.back())||reel.back())return true;
+  if(homeFilters){homeFilters=false;update();filterToggle.focus({preventScroll:true});return true;}
+  return false;
+ }
+ dialog.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||e.defaultPrevented)return;
+  if(e.repeat||e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey){
+   if(!inline())e.preventDefault();
+   return;
+  }
+  const nestedDismissed=dismissLayer();
+  if(nestedDismissed||!inline()){
+   e.preventDefault();e.stopPropagation();
+   // dismissLayer may have just unfurled the parent folder. Only a later Escape should close the launcher.
+   if(!nestedDismissed)dialog.close();
   }
  });
- dialog.addEventListener('cancel',e=>{
-  if(!menu.hidden){e.preventDefault();dropdown(false);choose.focus({preventScroll:true});}
-  else if((cartonResults&&picker.back())||reel.back())e.preventDefault();
- });
+ dialog.addEventListener('cancel',e=>{if(dismissLayer())e.preventDefault();});
  form.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&(e.repeat||e.isComposing||e.keyCode===229)){e.preventDefault();return;}
   if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
@@ -256,15 +273,16 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  box.addEventListener('input',()=>{epoch++;clearMatches();announce('');});
  function openResult(result){
   // Close synchronously so the destination may focus its own scanner.
-  const source=inline()?input:trigger;leavePanel();
-  void Promise.resolve().then(result.open).then(opened=>{
-   if(opened!==false||dialog.open||!source?.getClientRects().length)return;
-   source.focus({preventScroll:true});
-  }).catch(()=>{if(source?.getClientRects().length)source.focus({preventScroll:true});});
+  const source=inline()?input:scanOrigin()??trigger;leavePanel();
+  const revision=presentation;
+  const restore=()=>{
+   if(revision===presentation&&!dialog.matches(':modal')&&source?.getClientRects().length)source.focus({preventScroll:true});
+  };
+  void Promise.resolve().then(result.open).then(opened=>{if(opened===false)restore();}).catch(restore);
  }
  async function submit(chosenId=null,previewOnly=false,advance=false){
   if(!dialog.open||!selected||!input.value.trim()||!menu.hidden)return;
-  if(!canLeave()){announce(blocked());return;}
+  if(!previewOnly&&!canLeave()){announce(blocked());return;}
   const generation=++epoch,kind=selected.kind,value=input.value.trim(),label=kind==='inventory'?box.value.trim():'';
   const options={mode:returnMode,clue:clue.value,includeReceived:received.checked,previewOnly};
   const result=await resolve(kind,value,label,chosenId,options);
@@ -309,4 +327,5 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   void submit(null,false,true);
  });
 
+ return {openFrom};
 }

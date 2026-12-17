@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { goBeamHome, test, returnsInspection } from './beam-fixture.mjs';
+import { openLegacyReturnsSearch, goBeamHome, test, returnsInspection } from './beam-fixture.mjs';
 
 for (const width of [320, 390, 1200]) {
   test(`Returns channel controls stay inside the search line at ${width}px`, async ({ beam: page }) => {
@@ -52,7 +52,7 @@ test('Returns inspection back and Edit search restore the inline channel control
   await returnsInspection(page);
   const selector = page.locator('#beamReturnChannels');
   await expect(selector).toBeHidden();
-  await page.locator('#beamBack').click();
+  await openLegacyReturnsSearch(page);
   const edit = page.locator('#beamEditSearch');
   if (await edit.isVisible()) await edit.click();
   await expect(selector).toBeVisible();

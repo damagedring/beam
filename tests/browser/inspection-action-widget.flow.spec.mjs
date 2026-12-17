@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { goBeamHome, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
+import { openLegacyReturnsSearch, goBeamHome, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
 
 const fill=node=>node.evaluate(e=>getComputedStyle(e).backgroundColor);
 const glyph=node=>node.evaluate(e=>getComputedStyle(e).getPropertyValue('--inspection-signal-ring').trim());
@@ -47,7 +47,7 @@ for(const width of [390,1440]){
   expect(buttons[0].x).toBeLessThan(buttons[1].x);
   expect(buttons[1].x).toBeLessThan(buttons[2].x);
   await page.screenshot({path:info.outputPath('returns-widget.png')});
-  await page.locator('#beamBack').click();
+  await openLegacyReturnsSearch(page);
   await expect(page.locator('#beamSearch')).toBeVisible();
   await expect(page.locator('#inspectionSignalSlot')).toBeHidden();
   await expect(cap).toBeHidden();

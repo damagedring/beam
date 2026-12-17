@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { openScopeReceipt, closeScopeReceipt, test, returnsInspection, openReturnsFixtureOrder, enterScan, loadCartons, chooseOutboundCarton } from './beam-fixture.mjs';
+import { openLegacyReturnsSearch, openScopeReceipt, closeScopeReceipt, test, returnsInspection, openReturnsFixtureOrder, enterScan, loadCartons, chooseOutboundCarton } from './beam-fixture.mjs';
 
 for(const workflow of ['Returns','Outbound']){
  test(workflow+' keeps one inspection layout in both themes and fits the camera inside the phone field',async({beam:page})=>{
@@ -214,7 +214,7 @@ test('Returns scan dock stays at the viewport bottom during animated entry and w
  await page.locator('#backup').setInputFiles(saved);
  await expect(root).toBeVisible();
  await expectDock();
- await page.locator('#beamBack').click();
+ await openLegacyReturnsSearch(page);
  await enterScan(page.locator('#beamQuery'),'1111-2222-3333');
  await expect(root).toBeVisible();
  await expectDock();

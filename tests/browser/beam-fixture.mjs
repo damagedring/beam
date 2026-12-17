@@ -37,6 +37,12 @@ export async function returnsInspection(page, { singleOrder = false } = {}) {
   await openReturnsFixtureOrder(page);
 }
 
+export async function openLegacyReturnsSearch(page) {
+  await page.locator('#beamBack').click();
+  await page.locator('#beamCommandBrowse').click();
+  await expect(page.locator('#beamQuery')).toBeVisible();
+}
+
 export async function openReturnsFixtureOrder(page) {
   const query = page.locator('#beamQuery');
   await query.fill('1111-2222-3333');
