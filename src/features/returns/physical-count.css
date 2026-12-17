@@ -96,6 +96,23 @@
  @media(min-width:1201px) and (min-height:760px){
   #physicalPrimaryActions{max-inline-size:calc((100vw - 570px) / 2 - clamp(24px,4.8vw,75px) - 12px)}
  }
+
+}
+
+/* The reference ledger needs its own lane even on short desktop windows. */
+@media screen and (960px <= width < 1061px){
+ html[data-theme] #physicalActive[data-reference-returns] #physicalCountSheet{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(370px,1fr);
+  align-items:start;column-gap:16px;
+ }
+ #physicalActive[data-reference-returns] #physicalCountSheet>.physical-scope-context{grid-area:1/1}
+ #physicalActive[data-reference-returns] #physicalCountSheet>.physical-last-context{grid-area:2/1;margin-block:0}
+ html[data-theme] #physicalActive[data-reference-returns] #physicalCountSheet>.physical-workbench[data-results-in-scope]{
+  grid-area:2/2;margin-block:-66px 0;
+ }
+ #physicalActive[data-reference-returns] #physicalImport{grid-column:1}
+}
+@media screen and (min-width:1061px){
  #physicalRecentViewport :is(table,tbody){display:block;inline-size:100%}
  #physicalRecentViewport colgroup{display:none}
  #physicalRecentViewport .sheet-status{font:650 var(--inspection-decision-size)/1.2 var(--font-ui)}
@@ -103,6 +120,20 @@
  #physicalRecentViewport .activity-code-pair>span{display:inline-block}
  html[data-theme] #physicalRecentViewport .compact-activity tr[data-sequence-row]>td{padding-block:2px}
  #physicalRecentViewport .activity-code-pair{line-height:1.15}
+}
+@media screen and (960px <= width < 1061px){
+ #physicalActive[data-reference-returns] #physicalRecentViewport :is(table,tbody){display:block;inline-size:100%}
+ #physicalActive[data-reference-returns] #physicalRecentViewport colgroup{display:none}
+ #physicalActive[data-reference-returns] #physicalRecentViewport .sheet-status{font:650 var(--inspection-decision-size)/1.2 var(--font-ui)}
+ #physicalActive[data-reference-returns] #physicalRecentViewport .sheet-name .product-name-inline{font-size:var(--inspection-decision-size)}
+ #physicalActive[data-reference-returns] #physicalRecentViewport .activity-code-pair>span{display:inline-block}
+ html[data-theme] #physicalActive[data-reference-returns] #physicalRecentViewport .compact-activity tr[data-sequence-row]>td{padding-block:2px}
+ #physicalActive[data-reference-returns] #physicalRecentViewport .activity-code-pair{line-height:1.15}
+}
+@media screen and (min-width:960px){
+ html[data-theme] #physicalActive[data-reference-returns] #physicalRecentViewport{
+  max-block-size:var(--inspection-ledger-available,420px);
+ }
 }
 
 #physicalNewSetup,#physicalSetupPlanned{padding-block:.65rem}

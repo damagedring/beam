@@ -362,3 +362,5 @@ A store-linked re-registration report can use a merged store block, several retu
 For a field inspection started with a reference workbook, the progress capsule opens the standard Results receipt, with an all/differences/matches filter, product identity, expected and counted quantities, differences, and status. The linked file is visible as source metadata. Legacy range selection remains in the separate earlier-Excel comparison flow, not in the attached workbook’s receipt.
 
 Connecting a product catalog after a blind scan refreshes its product label in the recent and pinned logs. The stored barcode, original scan classification, and comparison totals are not rewritten by a label lookup.
+
+- Reference-backed blind Returns uses the split readout and recent ledger on desktop down to 960 px. The history scrolls within the space above the fixed action dock, so a short workstation window does not cover its rows. Unreferenced counts and phone layouts retain their own presentation.

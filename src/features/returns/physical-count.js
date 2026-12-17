@@ -329,9 +329,11 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   }
   const recentViewport=$('physicalRecentViewport'), actions=$('physicalPrimaryActions');
   const pins=createInspectionExceptionShelf(recentViewport,l);
+  const referenceRecentLane=window.matchMedia('(min-width:960px)');
   function sizeRecent(){
+    const bounded=wideRecent.matches||(referenceRecentLane.matches&&screen.hasAttribute('data-reference-returns'));
     const available='--inspection-ledger-available';
-    if(!wideRecent.matches||!recentViewport.getClientRects().length||window.getComputedStyle(actions).position!=='fixed'){
+    if(!bounded||!recentViewport.getClientRects().length||actions.hidden||window.getComputedStyle(actions).position!=='fixed'){
       recentViewport.style.removeProperty(available);return;
     }
     const height=Math.max(48,Math.floor(actions.getBoundingClientRect().top-recentViewport.getBoundingClientRect().top-12))+'px';

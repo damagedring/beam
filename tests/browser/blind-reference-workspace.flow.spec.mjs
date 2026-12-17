@@ -581,6 +581,17 @@ test('field-style store report uses connected Cry Later catalog, then resumes th
    return onScreen&&a.y+a.height<=b.y;
   }).toBe(true);
   await expect(page.locator('#physicalScan')).toBeInViewport();
+  if(width>=960){
+   await expect.poll(async()=>{
+    const [list,header,readout,widget,row]=await Promise.all([
+     page.locator('#physicalRecentViewport').boundingBox(),page.locator('#physicalRecentScope').boundingBox(),
+     page.locator('#physicalLast').boundingBox(),page.locator('#physicalPrimaryActions').boundingBox(),
+     page.locator('#physicalRecent [data-sequence-row] .sheet-name').first().boundingBox()
+    ]);
+    if(!list||!header||!readout||!widget||!row||row.width<100)return false;
+    return header.x>=readout.x+readout.width-1&&list.y+list.height<=widget.y-8;
+   }).toBe(true);
+  }
  }
  await page.setViewportSize({width:1180,height:720});
  const receipt=page.locator('#physicalResultsPopover'), trigger=page.locator('#physicalResultsTrigger');
