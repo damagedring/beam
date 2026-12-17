@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compareLegacyChecks,validLegacyReference} from '../src/features/returns/physical-legacy-comparison.js';
+import {compareLegacyChecks,summarizeLegacyComparison,validLegacyReference} from '../src/features/returns/physical-legacy-comparison.js';
 const source = '상세!E8';
 test('compares previous checks to the new scan ledger without conflating zeros and unknowns', () => {
   const result=compareLegacyChecks([{sku:'001',checked:6,source},{sku:'1',checked:0,source},{sku:'2',checked:null,source}],
@@ -11,6 +11,7 @@ test('compares previous checks to the new scan ledger without conflating zeros a
     {sku:'2',planned:null,actual:3,delta:null,source},
     {sku:'other',planned:null,actual:1,delta:null,source:null},
   ],unresolvedUnits:2});
+  assert.deepEqual(summarizeLegacyComparison(result),{short:1,extra:1,unplanned:1,unknownPlanRows:1,unresolved:2});
 });
 test('missing or duplicate reference values are not silently counted', () => {
   assert.throws(()=>compareLegacyChecks([{sku:'x',source}],[]));

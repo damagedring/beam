@@ -5,7 +5,7 @@ import {coverageReadout,inspectionResultsUnits,paintInspectionCapsule} from '../
 export function bindReferenceReturnsConsole({$,screen,l}) {
  const capsule=$('physicalScopeCapsule'), percent=$('physicalReferencePercent'), bar=$('physicalReferenceBar');
  const results=$('physicalResultsTrigger'), last=$('physicalLastQuantity').parentElement;
- const comparison=$('physicalLegacyReference'), counted=$('physicalReview');
+ const comparison=$('physicalLegacyReference'), counted=$('physicalReview'), heading=$('physicalRecentStatusHeading');
  const lastClasses=last.classList;
  bar.remove();
  let reference=null, key=null;
@@ -13,6 +13,9 @@ export function bindReferenceReturnsConsole({$,screen,l}) {
  function scope(record) {
   const next=record?.legacyReference??null;
   screen.toggleAttribute('data-reference-returns',!!next);
+  const ko=next?'상태':'등급',en=next?'Status':'Grade';
+  if(heading.dataset.ko!==ko){heading.dataset.ko=ko;heading.dataset.en=en;}
+  if(heading.textContent!==l(ko,en))heading.textContent=l(ko,en);
   percent.hidden=!next;
   if(next&&!bar.isConnected){percent.after(bar);bar.hidden=false;}
   else if(!next)bar.remove();

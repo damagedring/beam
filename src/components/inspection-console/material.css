@@ -185,10 +185,13 @@
  }
 }
 
+/* The fixed action dock shares the display edge with the identity widget. */
+.inspection-console{--inspection-action-edge:clamp(24px,4.8vw,75px);--inspection-action-bottom:calc(22px + env(safe-area-inset-bottom))}
+
 /* A separate action dock on wide workstations; compact screens keep it in reading order. */
 @media screen and (min-width:1201px) and (min-height:760px){
  html[data-theme] .inspection-console :is(#returnLedgerFooter,#cartonPrimaryActions,#physicalPrimaryActions){
-  position:fixed;z-index:4;inset:auto clamp(24px,4.8vw,75px) calc(22px + env(safe-area-inset-bottom)) auto;
+  position:fixed;z-index:4;inset:auto var(--inspection-action-edge) var(--inspection-action-bottom) auto;
   box-sizing:border-box;inline-size:clamp(262px,25vw,368px);
  }
  #returnLedgerFooter:has(#returnPrimaryActions[hidden]){display:none}

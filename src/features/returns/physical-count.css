@@ -93,7 +93,6 @@
   grid-area:2/2;margin-block:calc(-1 * var(--physical-ledger-lane)) 0;
  }
  #physicalCountSheet>#physicalImport{grid-column:1}
- #physicalCountSheet>#physicalPrimaryActions{grid-column:2}
  @media(min-width:1201px) and (min-height:760px){
   #physicalPrimaryActions{max-inline-size:calc((100vw - 570px) / 2 - clamp(24px,4.8vw,75px) - 12px)}
  }

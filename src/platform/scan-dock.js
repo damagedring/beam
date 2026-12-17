@@ -12,7 +12,8 @@ export function watchScanDock(form,space,signal){
  function updateDock(){
   const height=form.offsetHeight;
   if(height)space.style.setProperty('--scan-dock-height',height+'px');
-  if(actions)space.style.setProperty('--scan-action-height',compact.matches&&height?actions.offsetHeight+'px':'0px');
+  if(actions)space.style.setProperty('--scan-action-height',
+   (compact.matches||space.hasAttribute('data-reference-returns'))&&height?actions.offsetHeight+'px':'0px');
   const focused=form.contains(document.activeElement),wasOpen=space.hasAttribute('data-scan-keyboard');
   const unzoomed=viewport&&Math.abs(viewport.scale-1)<.02;
   if(lastWidth!==window.innerWidth){

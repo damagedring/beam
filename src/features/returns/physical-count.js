@@ -1,4 +1,4 @@
-import {compareLegacyChecks} from './physical-legacy-comparison.js';
+import {compareLegacyChecks,summarizeLegacyComparison} from './physical-legacy-comparison.js';
 import {bindPhysicalStoreProducts} from './physical-store-product.js';
 import {bindPhysicalStoreGate} from './physical-store-gate.js';
 import {bindPhysicalStoreLayout} from './physical-store-layout.js';
@@ -404,7 +404,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       const skuTotal=preview?last.qty:last ? units(last) : 0;
       $('physicalLastQuantity').textContent=last ? skuTotal.toLocaleString()+' EA' : '';
       $('physicalLastCountScope').textContent=preview?l('이 스캔의 수량','Units in this scan'):selectedGrade ? l('이 등급 실물','Counted in this grade') : l('실물','Counted');
-      const comparison=last&&currentProjection.comparison(last);
+      const comparison=!preview&&last&&currentProjection.comparison(last);
       referenceConsole.quantity(comparison);
       if(comparison){
         const {actual,expected}=comparison;
@@ -839,10 +839,14 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   function showFieldCompletion(record,total){
     const planned=physicalPlannedTotal(record.legacyReference);
     const comparisons=record.legacyReference?compareLegacyChecks(record.legacyReference.rows,record.events):null;
-    const deltas=comparisons?.rows.flatMap(row=>row.delta===null?[]:[row.delta])??[];
-    const short=deltas.reduce((n,v)=>n+Math.max(0,-v),0),extra=deltas.reduce((n,v)=>n+Math.max(0,v),0);
     const difference=$('physicalCompletedDifference');
-    const labels=[short?l('부족 ','Short: ')+short+' EA':'',extra?l('초과 ','Excess: ')+extra+' EA':''].filter(Boolean);
+    const labels=[];
+    if(comparisons){
+      const {short,extra,unplanned,unknownPlanRows,unresolved}=summarizeLegacyComparison(comparisons);
+      for(const [qty,label] of [[short,l('부족','Short')],[extra,l('초과','Excess')],[unplanned,l('예정 외','Unplanned')],[unresolved,l('미확인','Unverified')]])
+        if(qty)labels.push(label+' '+qty.toLocaleString()+' EA');
+      if(unknownPlanRows)labels.push(l('예정수량 미정 ','Expected quantity unknown: ')+unknownPlanRows.toLocaleString()+ ' SKU');
+    }
     difference.hidden=!labels.length;difference.textContent=labels.join(' · ');
     $('physicalCompletedTitle').textContent=record.store+l(' 검수 완료',' inspection complete');
     $('physicalCompletedIdentity').textContent=[l('ASN 없는 반품','Returns without ASN'),record.legacyReference?.order?.grade,record.legacyReference?.order?.id,record.operatorName].filter(Boolean).join(' · ');

@@ -29,6 +29,19 @@ export function compareLegacyChecks(reference, observations) {
   return {rows, unresolvedUnits};
 }
 
+// A missing plan is evidence to report, not zero or excess.
+export function summarizeLegacyComparison({rows,unresolvedUnits}){
+ const totals={short:0,extra:0,unplanned:0,unknownPlanRows:0,unresolved:unresolvedUnits};
+ for(const row of rows){
+  if(row.delta===null){
+   if(row.source)totals.unknownPlanRows++;
+   else totals.unplanned+=row.actual;
+  }else if(row.delta<0)totals.short-=row.delta;
+  else totals.extra+=row.delta;
+ }
+ return totals;
+}
+
 // Source grades describe the Excel lines only, never the physical events.
 export function referenceGradesText(rows,l){
   return rows.map(row=>[row.grade??l('등급 미기재','Grade not recorded'),row.checked===null?l('수량 미확인','Unknown quantity'):row.checked.toLocaleString()+' EA'].join(' ')).join(' · ');

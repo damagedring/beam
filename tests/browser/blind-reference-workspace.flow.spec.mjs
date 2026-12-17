@@ -503,6 +503,13 @@ test('blind recent input compares legacy quantities live and restores matched, e
  await expect(last).toHaveText('2 / 2 EA');
  await expect(compare('complete')).toHaveText('2 / 2');
  await expect(compare('complete').locator('span')).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await expect(page.locator('#physicalRecentStatusHeading')).toHaveText('상태');
+ const first=page.locator('#physicalRecentViewport button[data-scan-ordinal="1"]');
+ await first.click();
+ await expect(last).toHaveText('1 EA');
+ await expect(page.locator('#physicalLastCountScope')).toHaveText('이 스캔의 수량');
+ await first.press('End');
+ await expect(last).toHaveText('2 / 2 EA');
  await enterScan(input,'0012345600012');
  await expect(last).toHaveText('3 / 2 EA');
  const pins=page.locator('#physicalActive .inspection-pinned-exceptions');
@@ -562,6 +569,20 @@ test('field-style store report uses connected Cry Later catalog, then resumes th
  await enterScan(page.locator('#physicalScan'),'CLB00101');
  await expect(page.locator('#physicalLastSku')).toHaveText('RO001-BLK-IT46');
  await expect(page.locator('#physicalTotal')).toHaveText('실물 1 EA / 예정 18 EA');
+ const widget=page.locator('#physicalPrimaryActions'),dock=page.locator('.physical-dock-zone');
+ for(const [width,height] of [[1180,720],[1440,900],[1024,600],[390,844]]){
+  await page.setViewportSize({width,height});
+  await expect(widget).toHaveCSS('position','fixed');
+  await expect.poll(async()=>{
+   const [a,b]=await Promise.all([widget.boundingBox(),dock.boundingBox()]);
+   if(!a||!b)return false;
+   const onScreen=a.x>=0&&a.x+a.width<=width&&a.y>=height/2&&a.y+a.height<=height;
+   if(width>=1061)return onScreen&&a.x>=b.x+b.width-1&&height-a.y-a.height<32;
+   return onScreen&&a.y+a.height<=b.y;
+  }).toBe(true);
+  await expect(page.locator('#physicalScan')).toBeInViewport();
+ }
+ await page.setViewportSize({width:1180,height:720});
  const receipt=page.locator('#physicalResultsPopover'), trigger=page.locator('#physicalResultsTrigger');
  await trigger.click();
  await expect(receipt.getByText('Results',{exact:true})).toBeVisible();
