@@ -60,7 +60,8 @@
    gap:var(--beam-pill-detail-gap);
   }
  }
- @media(max-width:360px){
+ /* Leave room for the longer mode labels without covering the scan well with the camera target. */
+ @media (width < 398px){
   #cartonWorkspace[data-mode=outbound] #cartonScanForm .beam-scan-entry{grid-column:2/-1;grid-row:1}
   #cartonWorkspace[data-mode=outbound] #cartonAdd{grid-column:3;grid-row:2}
   #cartonWorkspace[data-mode=outbound] #cartonUndo{grid-column:4;grid-row:2}

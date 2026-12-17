@@ -1,6 +1,6 @@
 # Selected inspection archives
 
-A `.beam` file is a protected, read-only copy of one selected completed inspection. It is not a backup, a delivery receipt, or permission to restore, finish, or change work. The live console, JSON and XLSX reports, and provider destinations keep their existing rules.
+A `.beam` file is a read-only copy of one selected completed inspection. It is unencrypted by default: anyone with a plain file can read it. Encrypted files require the approved reader or recovery credential. It is not a backup, a delivery receipt, or permission to restore, finish, or change work. The live console, JSON and XLSX reports, and provider destinations keep their existing rules.
 
 ## Prepare keys only for encrypted files
 

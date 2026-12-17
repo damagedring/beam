@@ -144,6 +144,39 @@ test('coarse-pointer Outbound keeps its scoped actions and scanner reachable', a
   await page.screenshot({path: info.outputPath('outbound-comparison-card.png'),fullPage:true});
 });
 
+test('coarse-pointer Outbound can tap the scan well through the two-row breakpoint', async ({beam:page})=>{
+  await loadCartons(page,'Outbound');
+  await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
+  await page.locator('.outbound-carton').filter({hasText:'BOX-1'}).first().click();
+  const scanner=page.locator('#cartonScan');
+  const camera=page.locator('#cartonScanForm .beam-camera-toggle');
+  await expect(camera).toBeVisible();
+  const verifyWidths=async(language,widths)=>{
+    for(const width of widths){
+      await test.step(language+' '+width+'px keeps the scan well tappable',async()=>{
+        await page.setViewportSize({width,height:812});
+        await scanner.blur();
+        await expect(scanner).not.toBeFocused();
+        await expect.poll(async()=> (await scanner.boundingBox()).width).toBeGreaterThan(95);
+        const target=await camera.boundingBox();
+        expect(target.width).toBeGreaterThanOrEqual(44);
+        expect(target.height).toBeGreaterThanOrEqual(44);
+        await scanner.tap({timeout:2000});
+        await expect(scanner).toBeFocused();
+        await expect(camera).toHaveAttribute('aria-expanded','false');
+      });
+    }
+  };
+  await verifyWidths('ko',[320,361,375,380,388,390,397,398,420,421]);
+  await page.locator('#fileMenuButton').click();
+  await page.locator('#language').click();
+  await page.locator('#fileMenuButton').click();
+  await expect(page.locator('html')).toHaveAttribute('lang','en');
+  await verifyWidths('en',[375,389,390,397,398,420,421]);
+  await enterScan(scanner,'0001234567890');
+  await expect(page.locator('#cartonInspectionCount')).toHaveText('1 / 3 EA');
+});
+
 test('coarse-pointer Outbound keeps case quantity editing and inner-box controls usable', async ({beam: page}, info) => {
   await page.locator('#fileMenuButton').click();
   await page.locator('#helpLauncher').click();
