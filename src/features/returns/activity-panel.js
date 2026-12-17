@@ -22,9 +22,24 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
  const status=element('overviewStatus');
  const identity=[element('beamWorkName'),element('returnExceptionStack'),element('overviewTracking'),element('asnPosition'),element('orderWorkspaceHint'),status.querySelector('.receipt-title')];
  const paired=browser.matchMedia('(min-width:1061px)');
+ const compactDesktop=browser.matchMedia('(761px <= width < 1061px)');
+ const shortDesktop=browser.matchMedia('(max-height:700px)');
  const startOffset='--return-scan-start-offset';
  let lastRows,lastComparison,showPinnedTail=false,resizeFrame=0,wideRows=null,revealOnOpen=false;
  function sizeRecentViewport(){
+  if(compactDesktop.matches){
+   if(shortDesktop.matches){
+    recentViewport.style.removeProperty('--return-compact-history-available');
+    return;
+   }
+   if(recentViewport.hidden||!recentViewport.getClientRects().length||!footer.getClientRects().length)return;
+   // Reserve the dock's right-hand footprint even when history spans the screen.
+   const top=recentViewport.getBoundingClientRect().top+browser.scrollY;
+   const available=Math.max(44,Math.floor(footer.getBoundingClientRect().top-top-8))+'px';
+   if(recentViewport.style.getPropertyValue('--return-compact-history-available')!==available)
+    recentViewport.style.setProperty('--return-compact-history-available',available);
+   return;
+  }
   const firstLedger=pins.root.hidden?recentViewport:pins.root;
   if(!wide.matches||firstLedger.hidden||!firstLedger.getClientRects().length)return;
   const scannerBox=scanner.getBoundingClientRect(),firstTop=firstLedger.getBoundingClientRect().top;
@@ -67,7 +82,7 @@ export function attachReturnsActivityPanel({element,getState,getLanguage,tr,esc,
   }
  }
  function scheduleRecentSize(){
-  if(resizeFrame||!wide.matches)return;
+  if(resizeFrame||(!wide.matches&&!compactDesktop.matches))return;
   resizeFrame=browser.requestAnimationFrame(()=>{resizeFrame=0;sizeRecentViewport();});
  }
  const recentResize=new browser.ResizeObserver(scheduleRecentSize);

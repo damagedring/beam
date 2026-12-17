@@ -220,8 +220,8 @@ test('Returns scan dock stays at the viewport bottom during animated entry and w
  await expectDock();
 });
 
-for(const width of [320,390,1440])test('Returns footer actions and capsule Results follow the selected ASN at '+width,async({beam:page},info)=>{
- await page.setViewportSize({width,height:850});
+for(const [width,height] of [[320,850],[390,850],[1024,600],[1024,850],[1180,850],[1201,850],[1440,850]])test('Returns footer actions and capsule Results follow the selected ASN at '+width+'×'+height,async({beam:page},info)=>{
+ await page.setViewportSize({width,height});
  const item={seller:'Fictional store',sku:'A',barcode:'0012345678901',name:'Field jacket',qty:3,returnChannel:'b2b'};
  const raw=['FIRST','SECOND','THIRD'].map((receipt,i)=>({...item,receipt,external:'ASN-0'+(i+1),returnTracking:'0000-'+(i+1)+'-0101'}));
  await page.locator('#backup').setInputFiles({name:'sheet-tools.json',mimeType:'application/json',
@@ -230,6 +230,22 @@ for(const width of [320,390,1440])test('Returns footer actions and capsule Resul
  const barcode=page.locator('#returnPrimaryActions #receiptBarcode');
  await expect(barcode).toHaveCount(1);
  const stableBarcode=await barcode.elementHandle();
+ if(width>=761){
+  const footer=page.locator('#returnLedgerFooter');
+  await expect(footer).toHaveCSS('position','fixed');
+  const [action,scanner]=await Promise.all([footer.boundingBox(),page.locator('#scanform').boundingBox()]);
+  expect(action.x).toBeGreaterThan(width/2);
+  expect(action.y+action.height).toBeGreaterThan(height-120);
+  expect(width>=1061?action.x>=scanner.x+scanner.width-1:action.y+action.height<=scanner.y+1).toBe(true);
+  if(width<1061){
+   await enterScan(page.locator('#barcode'),'0012345678901');
+   await expect.poll(async()=>{
+    const recent=await page.locator('#scanActivityViewport').boundingBox();
+    return !!recent&&(recent.y+recent.height<=action.y||recent.x+recent.width<=action.x);
+   }).toBe(true);
+  }
+ }
+
  const results=sheet.locator('.return-scope-progress #activeOrderInfo');
  await expect(results).toBeVisible();
  await expect(results).toHaveAttribute('aria-controls','orderInfoPopover');

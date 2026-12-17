@@ -230,23 +230,44 @@
  html[data-theme] #cartonWorkspace[data-stage=inspection] #cartonPrimaryActions .carton-sheet-tools{margin:0;gap:var(--beam-pill-cluster-inset)}
 }
 
-/* Match the Returns action dock for reference-backed physical Returns, including
-   short workstation viewports. Never infer a match or change no-reference counts. */
+/* Returns comparison action dock: independent from recent history. */
+.inspection-console{
+ --inspection-returns-action-edge:clamp(20px,calc((100vw - 1120px) / 2),75px);
+ --inspection-returns-action-gap:12px;
+ --inspection-returns-compact-edge:22px;
+ --inspection-returns-compact-width:340px;
+ --inspection-returns-action-width:min(clamp(262px,25vw,368px),calc((100vw - 570px) / 2 - var(--inspection-returns-action-edge) - var(--inspection-returns-action-gap)));
+}
+@media screen and (min-width:1201px) and (min-height:760px){
+ .inspection-console{
+  --inspection-returns-action-edge:var(--inspection-action-edge);
+  --inspection-returns-action-gap:4px;
+ }
+}
 @media screen and (min-width:1061px){
- html[data-theme] #physicalActive[data-reference-returns] #physicalPrimaryActions{
-  --inspection-action-edge:clamp(20px,calc((100vw - 1120px) / 2),75px);
-  position:fixed;z-index:4;inset:auto var(--inspection-action-edge) var(--inspection-action-bottom) auto;
-  box-sizing:border-box;inline-size:min(clamp(262px,25vw,368px),calc((100vw - 570px) / 2 - var(--inspection-action-edge) - 12px));
-  max-inline-size:none;
+ html[data-theme] :is(#sheetWorkspace #beamTerminal,#physicalActive[data-reference-returns]) [data-returns-action-dock]{
+  position:fixed;z-index:4;inset:auto var(--inspection-returns-action-edge) var(--inspection-action-bottom) auto;
+  box-sizing:border-box;inline-size:var(--inspection-returns-action-width);max-inline-size:none;
  }
 }
 @media screen and (761px <= width < 1061px){
- html[data-theme] #physicalActive[data-reference-returns]:not([data-complete=true]){
+ html[data-theme] #sheetWorkspace #beamTerminal #scanActivityViewport{
+  --return-compact-history-available:420px;max-block-size:var(--return-compact-history-available);
+ }
+ html[data-theme] :is(#sheetWorkspace,#physicalActive[data-reference-returns]:not([data-complete=true])){
   --scan-dock-reserve:calc(var(--scan-dock-height) + var(--scan-action-height) + 20px + env(safe-area-inset-bottom));
  }
- html[data-theme] #physicalActive[data-reference-returns]:not([data-complete=true]) #physicalPrimaryActions{
+ html[data-theme] :is(#sheetWorkspace #beamTerminal,#physicalActive[data-reference-returns]:not([data-complete=true])) [data-returns-action-dock]{
   position:fixed;z-index:4;box-sizing:border-box;
-  inset:auto 22px calc(10px + env(safe-area-inset-bottom) + var(--scan-viewport-inset) + var(--scan-dock-height)) auto;
-  inline-size:min(340px,calc(100% - 44px));max-inline-size:none;margin:0;
+  inset:auto var(--inspection-returns-compact-edge) calc(10px + env(safe-area-inset-bottom) + var(--scan-viewport-inset) + var(--scan-dock-height)) auto;
+  inline-size:min(var(--inspection-returns-compact-width),calc(100% - 2 * var(--inspection-returns-compact-edge)));max-inline-size:none;margin:0;
+ }
+}
+
+@media screen and (761px <= width < 1061px) and (max-height:700px){
+ /* Short desktops need a separate lane; a vertical cap can hide rows behind the dock. */
+ html[data-theme] :is(#sheetWorkspace #beamTerminal #scanActivitySection,#physicalActive[data-reference-returns] .inspection-recent-panel)
+  :is(#scanActivityViewport,#physicalRecentViewport,.inspection-pinned-exceptions){
+  inline-size:min(100%,calc(100vw - var(--inspection-returns-compact-width) - var(--inspection-returns-compact-edge) - 44px));
  }
 }
