@@ -16,6 +16,8 @@ jobs:
     outputs:
       shard1: ${{ steps.plan.outputs.shard1 }}
       shard2: ${{ steps.plan.outputs.shard2 }}
+      shard3: ${{ steps.plan.outputs.shard3 }}
+      shard4: ${{ steps.plan.outputs.shard4 }}
       distribution: ${{ steps.plan.outputs.distribution }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -47,8 +49,8 @@ jobs:
           dir=evidence/default-flow
           mkdir -p "$dir"
           PLAYWRIGHT_JSON_OUTPUT_FILE="$dir/plan-0.json" npx playwright test flow.spec.mjs --list --reporter=json > "$dir/plan-0.log"
-          for shard in 1 2; do
-            PLAYWRIGHT_JSON_OUTPUT_FILE="$dir/plan-$shard.json" npm run test:flow -- --list --shard="$shard/2" --reporter=json > "$dir/plan-$shard.log"
+          for shard in 1 2 3 4; do
+            PLAYWRIGHT_JSON_OUTPUT_FILE="$dir/plan-$shard.json" npm run test:flow -- --list --shard="$shard/4" --reporter=json > "$dir/plan-$shard.log"
           done
           node tools/ci-gates.mjs plan "$dir" | tee "$dir/plan.log"
         shell: bash
@@ -139,11 +141,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     # Each child sets only its own output; runner completion order does not matter.
     outputs:
       shard1: ${{ steps.proof.outputs.shard1 }}
       shard2: ${{ steps.proof.outputs.shard2 }}
+      shard3: ${{ steps.proof.outputs.shard3 }}
+      shard4: ${{ steps.proof.outputs.shard4 }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -162,7 +166,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p evidence/default-flow
-          npm run test:flow -- --shard="$SHARD/2" --output=evidence/default-flow/results --reporter=list,html,json 2>&1 | tee evidence/default-flow/check.log
+          npm run test:flow -- --shard="$SHARD/4" --output=evidence/default-flow/results --reporter=list,html,json 2>&1 | tee evidence/default-flow/check.log
           node tools/ci-gates.mjs flow "$SHARD" evidence/default-flow/results.json | tee evidence/default-flow/proof.log
         env:
           SHARD: ${{ matrix.shard }}
@@ -191,15 +195,19 @@ jobs:
         with:
           node-version: '24.22.3'
           package-manager-cache: false
-      - name: Require both complete shards and every independent check
+      - name: Require all four complete shards and every independent check
         run: node tools/ci-gates.mjs verify
         env:
           CHECKS: ${{ needs.checks.result }}
           FLOWS: ${{ needs.flows.result }}
           PLAN_1: ${{ needs.checks.outputs.shard1 }}
           PLAN_2: ${{ needs.checks.outputs.shard2 }}
+          PLAN_3: ${{ needs.checks.outputs.shard3 }}
+          PLAN_4: ${{ needs.checks.outputs.shard4 }}
           ACTUAL_1: ${{ needs.flows.outputs.shard1 }}
           ACTUAL_2: ${{ needs.flows.outputs.shard2 }}
+          ACTUAL_3: ${{ needs.flows.outputs.shard3 }}
+          ACTUAL_4: ${{ needs.flows.outputs.shard4 }}
       - name: Build the same unconfigured release from this checkout
         run: |
           npm ci

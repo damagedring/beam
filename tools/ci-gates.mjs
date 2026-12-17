@@ -35,6 +35,8 @@ const stages = {
   configured: [drive, skips.get(drive).length],
 };
 
+const shardNumbers = [1, 2, 3, 4];
+
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export function distribution(root = 'dist') {
@@ -61,7 +63,7 @@ function* specs(suites) {
 export function rows(report, { shard, list = false, stage } = {}) {
   assert.deepEqual(report.errors, []);
   assert.equal(report.config.workers, 1);
-  assert.deepEqual(report.config.shard, shard ? { current: shard, total: 2 } : null);
+  assert.deepEqual(report.config.shard, shard ? { current: shard, total: shardNumbers.length } : null);
   const seen = new Set();
   const cases = [];
   for (const { id, file, title, tests, ok } of specs(report.suites)) {
@@ -96,31 +98,37 @@ export function rows(report, { shard, list = false, stage } = {}) {
 
 const fingerprint = (cases, digest) => hash(JSON.stringify([digest, cases.toSorted()]));
 
-export function plan(full, first, second, digest) {
+export function plan(full, reports, digest) {
+  assert.equal(reports.length, shardNumbers.length, 'incorrect number of planned shards');
   const all = rows(full, { list: true });
-  const a = rows(first, { list: true, shard: 1 });
-  const b = rows(second, { list: true, shard: 2 });
+  const parts = shardNumbers.map(n => rows(reports[n - 1], { list: true, shard: n }));
   const expected = [...skips].flatMap(([file, titles]) => titles.map(title => [file, title]));
   const skipped = all.filter(row => row[3] === 'skipped').map(([, file, title]) => [file, title]);
   assert.deepEqual(skipped.sort(), expected.sort());
-  return partition(all, a, b, digest);
+  return partition(all, parts, digest);
 }
 
-export function partition(all, a, b, digest) {
-  for (const part of [a, b]) assert.ok(part.some(row => row[3] === 'passed'), 'empty default shard');
-  assert.equal(fingerprint([...a, ...b], digest), fingerprint(all, digest), 'shards must exactly partition the suite');
-  return { shard1: fingerprint(a, digest), shard2: fingerprint(b, digest), distribution: digest };
+export function partition(all, parts, digest) {
+  assert.equal(parts.length, shardNumbers.length, 'incorrect number of planned shards');
+  for (const part of parts) assert.ok(part.some(row => row[3] === 'passed'), 'empty default shard');
+  assert.equal(fingerprint(parts.flat(), digest), fingerprint(all, digest), 'shards must exactly partition the suite');
+  return {
+    ...Object.fromEntries(shardNumbers.map(n => ['shard' + n, fingerprint(parts[n - 1], digest)])),
+    distribution: digest,
+  };
 }
 
 export function verify(env) {
   assert.equal(env.CHECKS, 'success');
   assert.equal(env.FLOWS, 'success');
-  for (const n of [1, 2]) {
+  const distinct = new Set();
+  for (const n of shardNumbers) {
     const planned = env['PLAN_' + n];
     assert.match(planned, /^[a-f0-9]{64}$/);
     assert.equal(env['ACTUAL_' + n], planned, 'missing or different flow proof: shard ' + n);
+    assert.ok(!distinct.has(planned), 'duplicate shard proof: ' + n);
+    distinct.add(planned);
   }
-  assert.notEqual(env.PLAN_1, env.PLAN_2);
 }
 
 function output(proof) {
@@ -131,7 +139,7 @@ function output(proof) {
 }
 
 export function flow(report, shard, digest) {
-  assert.ok(shard === 1 || shard === 2);
+  assert.ok(shardNumbers.includes(shard), 'invalid shard number');
   const cases = rows(report, { shard });
   return { ['shard' + shard]: fingerprint(cases, digest) };
 }
@@ -140,8 +148,8 @@ if (import.meta.main) {
   const [command, arg, file] = process.argv.slice(2);
   const read = path => JSON.parse(readFileSync(path, 'utf8'));
   if (command === 'plan') {
-    const [all, a, b] = [0, 1, 2].map(i => read(join(arg, 'plan-' + i + '.json')));
-    output(plan(all, a, b, distribution()));
+    const [all, ...parts] = [0, ...shardNumbers].map(i => read(join(arg, 'plan-' + i + '.json')));
+    output(plan(all, parts, distribution()));
   } else if (command === 'flow') {
     output(flow(read(file), Number(arg), distribution()));
   } else if (command === 'verify') {
