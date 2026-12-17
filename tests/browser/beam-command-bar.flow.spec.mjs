@@ -543,6 +543,9 @@ test('Returns launcher does not switch with an unsubmitted product or consume co
  await page.locator('#beamBack').click();
  const field=dialog.locator('#beamCommandValue');
  await enterScan(field,'1111-2222-3333');
+ const result=dialog.locator('.launcher-return-card[data-center=true]');
+ await expect(result).toBeFocused();
+ await result.press('Enter');
  await expect(dialog.locator('#beamCommandFeedback')).toContainText('진행 중인 입력');
  await expect(dialog).toBeVisible();
  await field.dispatchEvent('keydown',{key:'Escape',isComposing:true});
