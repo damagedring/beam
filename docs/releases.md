@@ -6,7 +6,7 @@ The product label is the version shown in Beam. The package version is recorded 
 
 ## Recent public releases
 
-[December 18 maintenance](https://github.com/damagedring/beam/actions/runs/50095593691) updated the landing page and documentation for Beam 0.162 (package 0.16.3). The [maintenance source](https://github.com/damagedring/beam/commit/36cb96fbe27983f742a2d1df2a766ceede00ec35) kept the inspection application unchanged.
+[2026-12-18 maintenance](https://github.com/damagedring/beam/actions/runs/50095593691) updated the landing page and documentation for Beam 0.162 (package 0.16.3). The [maintenance source](https://github.com/damagedring/beam/commit/36cb96fbe27983f742a2d1df2a766ceede00ec35) kept the inspection application unchanged.
 
 | Product label | Package | Exact source | Pages date (KST) | Highlights |
 | --- | --- | --- | --- | --- |
@@ -20,10 +20,10 @@ The default public build remains local-first. Publication does not activate orga
 
 ## Earlier verified deployments
 
-| Release | Deployed source | Changes | Pages date (KST) |
-| --- | --- | --- | --- |
-| 0.13 | [5d9b9a0](https://github.com/damagedring/beam/tree/5d9b9a00ebea4d1175a0242ce2f1f31d211b1ffd) | [Maintenance build](https://github.com/damagedring/beam/actions/runs/46395323096) | 2026-11-30 |
-| 0.14a | [29bf857](https://github.com/damagedring/beam/tree/29bf8576aa308de5a083fdca780dfe57a0554aec) | [Branding and inspection PDF update](https://github.com/damagedring/beam/actions/runs/46644884376), displayed as 0.13 | 2026-12-01 |
-| 0.14b | [f078b9a](https://github.com/damagedring/beam/tree/f078b9a6a6cae82eeb4ce15558dd68049a24ea7e) | [Unscanned barcode labels in product-name order](https://github.com/damagedring/beam/actions/runs/46788990099) | 2026-12-02 |
-| 0.14 | [5d7efa0](https://github.com/damagedring/beam/tree/5d7efa0ed41524940771cedd5544e3c113c80b14) | [0.14 release build](https://github.com/damagedring/beam/actions/runs/46939577118), package 0.14.0 | 2026-12-03 |
-| 0.14 (maintenance) | [83f7128](https://github.com/damagedring/beam/tree/83f71283de507a3891d4f986655dea59545b01ff) | [Updated location printouts and inspection ledger](https://github.com/damagedring/beam/actions/runs/47016705073) | 2026-12-03 |
+| Release | Package | Deployed source | Changes | Pages date (KST) |
+| --- | --- | --- | --- | --- |
+| 0.13 (maintenance) | 0.13.0 | [5d9b9a0](https://github.com/damagedring/beam/tree/5d9b9a00ebea4d1175a0242ce2f1f31d211b1ffd) | [Maintenance build](https://github.com/damagedring/beam/actions/runs/46395323096) | 2026-11-30 |
+| 0.14a | 0.13.0 | [29bf857](https://github.com/damagedring/beam/tree/29bf8576aa308de5a083fdca780dfe57a0554aec) | [Branding and inspection PDF update](https://github.com/damagedring/beam/actions/runs/46644884376), displayed as 0.13 | 2026-12-01 |
+| 0.14b | 0.13.0 | [f078b9a](https://github.com/damagedring/beam/tree/f078b9a6a6cae82eeb4ce15558dd68049a24ea7e) | [Unscanned barcode labels in product-name order](https://github.com/damagedring/beam/actions/runs/46788990099) | 2026-12-02 |
+| 0.14 | 0.14.0 | [5d7efa0](https://github.com/damagedring/beam/tree/5d7efa0ed41524940771cedd5544e3c113c80b14) | [0.14 release build](https://github.com/damagedring/beam/actions/runs/46939577118) | 2026-12-03 |
+| 0.14 (maintenance) | 0.14.0 | [83f7128](https://github.com/damagedring/beam/tree/83f71283de507a3891d4f986655dea59545b01ff) | [Updated location printouts and inspection ledger](https://github.com/damagedring/beam/actions/runs/47016705073) | 2026-12-03 |
