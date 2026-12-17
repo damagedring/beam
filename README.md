@@ -1,10 +1,31 @@
 # Beam
 
-Warehouse work asks people to reconcile what’s in front of them with what’s on record. The information they need may be scattered across spreadsheets, messages, and systems, with a different identifier for the same order in each place. When something doesn’t match, finding out why can take longer than checking the goods.
+Beam is a browser workspace for warehouse inspection. It brings order references, barcode scans, quantity checks, and inspection history together without replacing your warehouse management system.
 
-That burden falls unevenly. New operators have to learn where to look before they can do the work, while experienced operators become the people everyone turns to for answers. Beam is built around a different starting point: less time piecing records together, more attention on the work in front of you.
+**[Open Beam](https://damagedring.github.io/beam/)** · [About Beam](https://damagedring.github.io/beam/landing/) · [Public releases](docs/releases.md)
 
-Beam runs in the browser. Returns can resume work from a saved ASN checkpoint, and Outbound can resume an unfinished carton from its saved picking data. Completed Outbound and Inventory inspections reopen with the matching reference and run. B2C Intake has its own local history. See the [workflow contracts](docs/ux-register.md) and [architecture](docs/architecture.md).
+## Workflows
+
+- **Returns:** Find return orders, verify quantities against an ASN or an attached legacy workbook, or count without a reference.
+- **Outbound:** Find an order or carton, compare scans with picking data, and review saved inspections.
+- **B2C Intake:** Record incoming return parcels and review intake history.
+- **Inventory:** Compare physical counts with reference data by location and, where applicable, by carton.
+
+## Data and recovery
+
+The default build processes reference files in the browser and uses browser storage for local work. Use supported exports for records you need to keep outside that browser profile. Inspection archives support plain and protected exports; protected files require a registered key. The separately configured organization mode has its own access and provider requirements.
+
+## Documentation
+
+- [Workflow behavior and limits](docs/ux-register.md)
+- [Inspection archives](docs/inspection-archive.md)
+- [Security and data handling](docs/security.md)
+- [Architecture](docs/architecture.md) and [design system](docs/design-system.md)
+- [Report an issue](https://github.com/damagedring/beam/issues). Use synthetic examples and leave out customer records and credentials.
+
+## Development
+
+Use Node.js 24 or later. Run `npm ci`, `npm run build`, then `npm run serve`; the server prints the local URL. Run `npm run check:maintenance` and `npm run test:unit` for local checks. For browser tests, install the test browser with `npx playwright install chromium` before running `npm test`.
 
 ## License
 

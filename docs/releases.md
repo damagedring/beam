@@ -2,7 +2,21 @@
 
 The [Pages link](https://damagedring.github.io/beam/) serves the latest public build. Earlier entries record what was published at that address; they do not have separate live URLs. Dates are the original deployment dates in Korea Standard Time, not the dates when release labels were assigned.
 
-The final 0.14 build uses the title **Beam 0.14** and the packaged version **0.14.0**. The table records verified Pages deployments.
+The product label is the version shown in Beam. The package version is recorded separately where verified. This is a selection of deployments with retained evidence, not a list of candidate builds.
+
+## Recent public releases
+
+| Product label | Package | Exact source | Pages date (KST) | Highlights |
+| --- | --- | --- | --- | --- |
+| 0.162 | 0.16.3 | [ccdc07c](https://github.com/damagedring/beam/commit/ccdc07c987d6d012d17e2ae1278db02b0ab0c648) · [Pages](https://github.com/damagedring/beam/actions/runs/50058571293) | 2026-12-17 | Reference-backed blind returns, shared inspection screens, launcher, workspace exports and optional protected inspection archives. |
+| 0.162d | 0.16.3 | [944f49f](https://github.com/damagedring/beam/commit/944f49f3f3f173b9c873ab59c726a068ec08a429) · [Pages](https://github.com/damagedring/beam/actions/runs/49753932741) | 2026-12-16 | Legacy-workbook store and grade selection, recovery and reference-based quantity comparison. |
+| 0.162c | 0.16.2 | [8369df6](https://github.com/damagedring/beam/commit/8369df658c807785b4b3cfe530b2dafe1f623264) · [Pages](https://github.com/damagedring/beam/actions/runs/49561626895) | 2026-12-15 | Shared inspection layout, contextual launcher and receipt controls, and smoother long Returns sessions. |
+| 0.162b | 0.16.2 | [0f36766](https://github.com/damagedring/beam/commit/0f36766553a42ec517ec06739cb6429f5587f9fa) · [Pages](https://github.com/damagedring/beam/actions/runs/49464010104) | 2026-12-15 | Legacy workbook comparison for blind counts and clearer unverified-quantity totals after recovery. |
+| 0.162a | 0.16.2 | [2435499](https://github.com/damagedring/beam/commit/2435499b80c85bcd638ff1675cc1ae3240b24107) · [Pages](https://github.com/damagedring/beam/actions/runs/49191692173) | 2026-12-14 | Updated inspection screens and initial inspection archives. |
+
+The default public build remains local-first. Publication does not activate organization providers or establish compatibility with every managed workstation, scanner, or recovery device.
+
+## Earlier verified deployments
 
 | Release | Deployed source | Changes | Pages date (KST) |
 | --- | --- | --- | --- |
@@ -10,28 +24,3 @@ The final 0.14 build uses the title **Beam 0.14** and the packaged version **0.1
 | 0.13 (maintenance) | [5d9b9a0](https://github.com/damagedring/beam/tree/5d9b9a00ebea4d1175a0242ce2f1f31d211b1ffd) | Subsequent 0.13 maintenance build | 2026-11-30 |
 | 0.14a | [29bf857](https://github.com/damagedring/beam/tree/29bf8576aa308de5a083fdca780dfe57a0554aec) | Branding and inspection PDF update, originally labeled 0.13 | 2026-12-01 |
 | 0.14b | [f078b9a](https://github.com/damagedring/beam/tree/f078b9a6a6cae82eeb4ce15558dd68049a24ea7e) | Unscanned barcode labels in product-name order | 2026-12-02 |
-
-### 0.15a release candidate
-
-Package version: **0.15.0**; built title: **Beam 0.15a**. Adds ASN-free Returns inspection and local work folders, includes shared inspection presentation and preserves local/offline recovery. The default Pages artifact stays local-first. The separately configured organization build uses the organization's Google Drive; live organization verification and activation are not implied by publishing the default artifact.
-
-The deployment record above is updated only after the public Pages deployment and live version are verified.
-
-### 0.16a integration candidate
-
-Package version: **0.16.0**; built title: **Beam 0.16a**. Based on the public 0.15 baseline, including its 500-work hotfix. Carries forward the intake history calendar and receipt states, Location lookup and draft recovery, mobile Results, and the Last Scanned layout. Returns now distinguishes an editable exact match from a saved, read-only confirmation.
-
-This is a branch candidate, not a public Pages deployment or a Google Drive activation.
-
-### 0.161 inspection evidence candidate
-
-Package version: **0.16.1**; built title: **Beam 0.161**. Carries forward the complete 0.16a candidate, including local Returns ASN splitting with original completed evidence intact. Outbound cartons and B2C Intake retain original inspection details within the existing browser retention period. No public deployment, portable archive, key management or provider changes are implied.
-
-### Inspection-layout preflight
-
-Use `npm run test:inspection-layout` after building for a focused inspection
-layout and recovery pass. A push to `candidate/beam-*-layout` runs that
-read-only preflight and the existing Returns visual checks on Linux, without
-building a publishable Pages artifact. Opening a PR (including from that
-branch) and merging to `main` still require the full Beam Pages workflow.
-A successful preflight is not a release approval or an authorization to deploy.

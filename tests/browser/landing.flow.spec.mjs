@@ -8,7 +8,7 @@ test('UX-38 the landing scrolls through 35 source portraits and opens Beam', asy
   await expect(page.locator('#workSidebarToggle')).toBeAttached();
   await expect(page.locator('[data-records]')).toHaveCount(0);
   await page.goto('landing/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Without Beam');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Beam field notes');
   const stage = page.locator('.record-stage');
   await expect(stage).toBeInViewport({ ratio: .99 });
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -21,10 +21,10 @@ test('UX-38 the landing scrolls through 35 source portraits and opens Beam', asy
   });
   expect(new Set(portraits.map(({ src }) => src)).size).toBe(35);
   expect(portraits.every(({ width, height }) => width === 512 && height === 640)).toBe(true);
-  await expect(page.locator('.fire-cell')).toHaveCount(11);
+  await expect(page.locator('.fire-cell')).toHaveCount(10);
   await expect(page.locator('.type-wall')).toHaveCount(0);
   await expect(current).toHaveId('record-01');
-  await expect(current).toContainText('STILL SHIPPED THE WRONG ITEM.');
+  await expect(current).toContainText('Match carton identifiers to destination stores');
   await page.mouse.wheel(0, 610);
   await expect(current).toHaveId('record-02');
   const next = page.getByRole('button', { name: 'Next record' });
@@ -32,7 +32,7 @@ test('UX-38 the landing scrolls through 35 source portraits and opens Beam', asy
   await next.focus();
   await page.keyboard.press('ArrowRight');
   await expect(current).toHaveId('record-03');
-  await expect(current).toContainText('no scan time');
+  await expect(current).toContainText('A scan timestamp helps identify');
   await page.getByRole('button', { name: 'Previous record' }).click();
   await expect(current).toHaveId('record-02');
   await expect.poll(() => current.locator('.portrait img').first().evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -60,7 +60,7 @@ test('UX-38 mobile untrapped scrolling exits after the final record', async ({ p
 
 test.describe('touch-screen placards', () => {
 test.use({ isMobile: true, hasTouch: true });
-test('phone placards fit above the fold with readable charge and case context', async ({ page }, info) => {
+test('phone placards fit above the fold with readable scenario and case context', async ({ page }, info) => {
   for (const [width,height] of [[390, 690], [320, 568]]) {
     await page.setViewportSize({width,height});
     await page.goto('landing/');
@@ -239,16 +239,15 @@ test('grounded case copy stays readable across all 35 records on a narrow phone'
     await markers.nth(i).evaluate(node => node.scrollIntoView({ behavior: 'instant' }));
     await expect(current).toHaveId('record-'+String(i+1).padStart(2,'0'));
     await expect(current.locator('.record-note')).toBeInViewport({ ratio: 1 });
-    if (i===9) await expect(current).toContainText("sent the wrong customer's order number");
-    if (i===12) await expect(current).toContainText('multiple return orders');
-    if (i===18) await expect(current).toContainText('went pallet to pallet looking for labeled cartons');
-    if (i===19) await expect(current).toContainText('The new cases held eight');
-    if (i===20) await expect(current).toContainText('open every carton or scan everything again');
+    if (i===9) await expect(current).toContainText("original order identifier");
+    if (i===12) await expect(current).toContainText('several return orders');
+    if (i===18) await expect(current).toContainText('pallet identifiers from carton labels');
+    if (i===19) await expect(current).toContainText('pack size for that item');
+    if (i===20) await expect(current).toContainText('narrow down a discrepancy');
     if (i===32) {
-      await expect(current).toContainText('The label fell off');
-      await expect(current).toContainText("logistics provider's rep");
-      await expect(current).toContainText('my desk');
+      await expect(current).toContainText('If a carton label is missing');
+      await expect(current).toContainText('recover the carton identifier');
     }
   }
-  await expect(current).toContainText('the shortage as an overage');
+  await expect(current).toContainText('shortages and excess quantities');
 });
