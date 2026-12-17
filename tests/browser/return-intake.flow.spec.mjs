@@ -308,6 +308,14 @@ test('intake uses a compact party header, actual progress and a readable receipt
   await expect(scope.locator('#returnIntakePercent')).toHaveText('50%');
   await expect(scope).toHaveCSS('--scope-fill', '50%');
   await expect(page.locator('#returnIntakeProduct .inspection-product-code')).toHaveCount(2);
+  const [meta,product,quantity]=await Promise.all([
+    readout.locator('.inspection-product-meta').boundingBox(),
+    readout.locator('.product-name-inline').boundingBox(),
+    readout.locator('#returnIntakeProgress').boundingBox(),
+  ]);
+  expect(meta.y+meta.height).toBeLessThanOrEqual(product.y);
+  expect(product.y+product.height).toBeLessThanOrEqual(quantity.y);
+
   const receipt = page.locator('.return-intake-receipt');
   await page.locator('#intakeResultsTrigger').click();
   await expect(page.locator('#intakeResultsPopover')).toBeVisible();

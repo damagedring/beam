@@ -44,8 +44,6 @@
 @media screen and (max-width:760px){
  html[data-theme] #physicalActive[data-reference-returns] .physical-waybill-header{margin:3px 2px 2px}
  html[data-theme] #physicalActive[data-reference-returns] .physical-last-context{margin:3px 2px 0}
- html[data-theme] #physicalActive[data-reference-returns] #physicalLast.scan-folder{inline-size:100%}
- html[data-theme] #physicalActive[data-reference-returns] #physicalLastProduct{font-size:clamp(23px,6.93vw,27px)}
  #physicalActive[data-reference-returns] .physical-console-head{padding:0 2px}
  #physicalActive[data-reference-returns] .inspection-sheet-summary{padding-block:0}
  html[data-theme] #physicalActive[data-reference-returns] #physicalPrimaryActions .inspection-sheet-actions{order:0}

@@ -14,7 +14,7 @@
     "test": "npm run build && npm run test:unit && playwright test",
     "test:unit": "node --test --test-timeout=20000 tests/*.test.mjs tests/*.test.cjs",
     "test:flow": "playwright test flow.spec.mjs",
-    "test:inspection-layout": "playwright test blind-reference-workspace.flow.spec.mjs physical-surface.flow.spec.mjs inspection-layout.flow.spec.mjs inspection-recovery-input.flow.spec.mjs",
+    "test:inspection-layout": "playwright test blind-reference-workspace.flow.spec.mjs physical-surface.flow.spec.mjs inspection-layout.flow.spec.mjs inspection-recovery-input.flow.spec.mjs returns-last-scanned-layout.flow.spec.mjs location-last-scanned.flow.spec.mjs carton-shared-console.flow.spec.mjs",
     "test:visual": "playwright test appearance.visual.spec.mjs",
     "test:perf": "playwright test --config playwright.perf.config.mjs",
     "check:types": "tsc --project tools/tsconfig.completions.json"

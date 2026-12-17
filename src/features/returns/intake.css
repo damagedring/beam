@@ -80,8 +80,11 @@
  }
 
  .return-intake-readout{min-inline-size:0}
- html[data-theme] #returnIntake #returnIntakeLast.scan-folder:not([hidden]){display:block;inline-size:100%}
+ html[data-theme] #returnIntake #returnIntakeLast.scan-folder:not([hidden]){inline-size:100%}
  html[data-theme] #returnIntakeLast .scan-product-identity{display:block;padding-block:10px 12px}
+ @media(min-width:761px){
+  html[data-theme] #returnIntake #returnIntakeLast.scan-folder:not([hidden]){display:block}
+ }
  #returnIntakeProduct .inspection-product-meta{
   --inspection-code-fill:var(--scan-folder-text);--inspection-code-ink:var(--scan-folder-paper);
   margin-block-end:3px;

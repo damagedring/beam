@@ -26,8 +26,13 @@ for (const viewport of [{width:320,height:700},{width:390,height:844},{width:144
     const quantity=card.locator('#lastScannedProgress');
     await expect(quantity).toHaveText(/1\s*\/\s*3 EA/);
     const band=await quantity.boundingBox();
-    expect(name.y+name.height).toBeLessThan(sku.y);
-    expect(sku.y+sku.height).toBeLessThan(band.y);
+    if(viewport.width<=760){
+      expect(sku.y+sku.height).toBeLessThanOrEqual(name.y);
+      expect(name.y+name.height).toBeLessThanOrEqual(band.y);
+    }else{
+      expect(name.y+name.height).toBeLessThan(sku.y);
+      expect(sku.y+sku.height).toBeLessThan(band.y);
+    }
     expect(await input.boundingBox()).toEqual(scanBox);
     await page.locator('#undo').click();
     await expect(card.locator('.last-scanned-empty')).toBeVisible();

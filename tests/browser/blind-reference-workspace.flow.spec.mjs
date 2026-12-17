@@ -598,6 +598,8 @@ test('field-style store report uses connected Cry Later catalog, then resumes th
     page.locator('#physicalTotal').boundingBox(),page.locator('#physicalFinish').boundingBox()
    ]);
    expect(card.width).toBeGreaterThan(width-24);
+   const [sku,product]=await Promise.all([page.locator('#physicalLastSku').boundingBox(),page.locator('#physicalLastProduct').boundingBox()]);
+   expect(sku.y+sku.height).toBeLessThanOrEqual(product.y);
    expect(card.y+card.height).toBeLessThanOrEqual(ledger.y);
    expect(count.x+count.width).toBeLessThanOrEqual(finish.x);
   }

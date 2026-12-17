@@ -66,6 +66,8 @@ The desktop scan column keeps its natural row heights when the Results list open
 | Control accent | `--beam-control-accent` and `--beam-control-accent-ink` | Reuse the exact accent pair. Neutral action, high-contrast, and frosted overrides are separate cascade roles, not duplicates of this pair. |
 | Scan stacking | `--beam-stack-scan-dock` | Keep the fixed control above content and below native modal dialogs. |
 
+Mobile Last Scanned uses one compact layout in `last-scan.css`: brand and available identifiers first, then product name, then the quantity or warning band. At 360 px and below, identifiers get a separate line; intake does not invent identifiers. Desktop retains each workflow's existing readout.
+
 Last Scanned groups the brand, SKU and barcode directly above the product name in the same identity block. The card label and quantity band remain distinct. Row and scope glyph actions use a quiet hit area without their own glass; the parent paints scope or row status. Preserve visible focus and the mobile hit area independently of the glyph.
 
 The Results title and its helper form one reading group. Collapse and filter remain separate controls. Compact screens omit the redundant helper so the controls and real results keep their space.
