@@ -31,4 +31,6 @@ For changes limited to this README, `AGENTS.md`, or Markdown in `docs/`, CI repo
 
 ## License
 
-Beam-authored software and tests are available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Third-party assets and dependencies retain their own terms and notices.
+**Free for personal and internal business use.** Individuals and companies can use unmodified Beam without asking for permission. Using Beam to inspect client inventory and share your own results is allowed. The license does not grant permission to modify, redistribute, or sell Beam, or offer Beam itself as a service.
+
+Beam is source-available under the [Beam Internal Use License 1.0](LICENSE). Third-party assets and dependencies retain their own terms and notices. Earlier copies retain the [terms they were originally distributed under](https://github.com/damagedring/beam/blob/82227458317f39761993cd62d145d471209c4806/LICENSE).
