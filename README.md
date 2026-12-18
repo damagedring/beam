@@ -27,6 +27,8 @@ The default build processes reference files in the browser and uses browser stor
 
 Use Node.js 24 or later. Run `npm ci`, `npm run build`, then `npm run serve`; the server prints the local URL. Run `npm run check:maintenance` and `npm run test:unit` for local checks. For browser tests, install the test browser with `npx playwright install chromium` before running `npm test`.
 
+For changes limited to this README, `AGENTS.md`, or Markdown in `docs/`, CI reports the documentation check without running application tests. Changes to the app, workflows, or the packaged `LICENSE` still run the full checks.
+
 ## License
 
 Beam-authored software and tests are available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Third-party assets and dependencies retain their own terms and notices.
