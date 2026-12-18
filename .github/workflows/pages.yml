@@ -2,7 +2,7 @@ name: Beam Pages
 on:
   pull_request:
   push:
-    # Layout candidates have a non-publishing preflight; every PR and main still run all gates.
+    # Layout candidates have a separate, non-publishing preflight.
     branches-ignore: ["candidate/beam-*-layout"]
   workflow_dispatch:
 permissions:
@@ -11,7 +11,38 @@ concurrency:
   group: beam-pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  scope:
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    outputs:
+      mode: ${{ steps.classify.outputs.mode }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: classify
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mode=$(bash tools/ci-change-scope.sh "$BASE" "$HEAD_SHA" "$EVENT")
+          # A docs-only main push can cancel an older publishing run. Only skip
+          # when the preceding exact main push already finished successfully.
+          if [[ "$mode" == docs && "$EVENT" == push && "$REF_NAME" == refs/heads/main ]]; then
+            prior=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?branch=main&event=push&head_sha=$BASE&per_page=20" \
+              --jq '.workflow_runs[0] | .conclusion // "unknown"' 2>/dev/null || true)
+            [[ "$prior" == success ]] || mode=full
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
   checks:
+    needs: scope
+    if: needs.scope.outputs.mode == 'full'
     runs-on: ubuntu-24.04
     outputs:
       shard1: ${{ steps.plan.outputs.shard1 }}
@@ -135,6 +166,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   flows:
+    needs: scope
+    if: needs.scope.outputs.mode == 'full'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -180,18 +213,32 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   verify:
-    needs: [checks, flows]
+    needs: [scope, checks, flows]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Require a valid change classification
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          MODE: ${{ needs.scope.outputs.mode }}
+        run: |
+          test "$SCOPE_RESULT" = success
+          case "$MODE" in
+            docs) echo 'Documentation only: application checks and deployment skipped.' ;;
+            full) ;;
+            *) exit 1 ;;
+          esac
+      - if: needs.scope.outputs.mode == 'full'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - if: needs.scope.outputs.mode == 'full'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.22.3'
           package-manager-cache: false
       - name: Require both complete shards and every independent check
+        if: needs.scope.outputs.mode == 'full'
         run: node tools/ci-gates.mjs verify
         env:
           CHECKS: ${{ needs.checks.result }}
@@ -201,6 +248,7 @@ jobs:
           ACTUAL_1: ${{ needs.flows.outputs.shard1 }}
           ACTUAL_2: ${{ needs.flows.outputs.shard2 }}
       - name: Build the same unconfigured release from this checkout
+        if: needs.scope.outputs.mode == 'full'
         run: |
           npm ci
           npm run build
@@ -209,13 +257,13 @@ jobs:
         env:
           EXPECTED_DIST: ${{ needs.checks.outputs.distribution }}
         timeout-minutes: 5
-      - if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - if: success() && needs.scope.outputs.mode == 'full' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: dist
   publish:
-    if: needs.verify.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: verify
+    if: needs.verify.result == 'success' && needs.scope.outputs.mode == 'full' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [scope, verify]
     runs-on: ubuntu-24.04
     permissions:
       pages: write
