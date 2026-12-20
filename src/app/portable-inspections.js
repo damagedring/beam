@@ -4,8 +4,8 @@ import { drawPortableInspection } from '../components/inspection-console/portabl
 const storedProtection='beam-inspection-archive-protection-v1';
 const knownMode=value=>value==='plain'||value==='encrypted';
 
-export function attachPortableInspections({document,window,l,download,canUse,exportPreference=false}){
- const exchange=createLocalArchiveExchange({origin:window.location.origin,credentials:window.navigator.credentials,canUse});
+export function attachPortableInspections({document,window,l,download,canUse,exportPreference=false,sharedExchange}){
+ const exchange=sharedExchange??createLocalArchiveExchange({origin:window.location.origin,credentials:window.navigator.credentials,canUse});
  const el=(tag,text,cls='')=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;node.className=cls;return node;};
  const dialog=el('dialog',undefined,'beam-portable-dialog'),head=el('div',undefined,'dialog-heading');
  const title=el('h2'),close=el('button','×'),body=el('div',undefined,'beam-portable-body'),status=el('p',undefined,'beam-portable-status');

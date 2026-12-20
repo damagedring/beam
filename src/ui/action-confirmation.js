@@ -127,3 +127,18 @@ export function createActionConfirmation(document, label) {
     });
   };
 }
+
+// For a marked action on a mixed form, leave the neighbouring editors and
+// filters alone. Only the deliberate modified shortcut activates this button.
+export function guardFocusedAction(button) {
+  registerConfirmationAction(button);
+  const guard=event=>{
+    if(event.key!=='Enter'&&event.key!==' ')return;
+    event.preventDefault();
+    event.stopPropagation();
+    if(event.type==='keydown'&&event.key==='Enter'&&event.ctrlKey&&!event.altKey&&
+       !event.metaKey&&!event.shiftKey&&!event.repeat&&!event.isComposing&&!button.disabled)button.click();
+  };
+  button.addEventListener('keydown',guard);
+  button.addEventListener('keyup',guard);
+}

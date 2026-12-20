@@ -368,3 +368,13 @@ For a field inspection started with a reference workbook, the progress capsule o
 Connecting a product catalog after a blind scan refreshes its product label in the recent and pinned logs. The stored barcode, original scan classification, and comparison totals are not rewritten by a label lookup.
 
 - Reference-backed blind Returns uses the split readout and recent ledger on desktop down to 960 px. The history scrolls within the space above the fixed action dock, so a short workstation window does not cover its rows. Unreferenced counts and phone layouts retain their own presentation.
+
+### Local master archive reader
+
+The prepared archive reader can build or reopen one local workspace master.
+Keep per-file outcomes, accepted revision, duplicate representations, locked
+originals and unresolved scope separate. A new generation is a separately
+verified download; neither importing nor leaving the standalone reader changes
+the live inspection, its draft, references, or delivery. Exact extracted bytes
+remain readable as ordinary selected-inspection files. A protected child in an
+unencrypted master does not contribute searchable facts or quantities.

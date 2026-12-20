@@ -26,9 +26,9 @@ export function isHybridRecipient(value) {
 // Reject unsupported envelopes before requesting a credential and again at open.
 // This recognizer is suite policy only; Typage authenticates the entire age
 // header and every payload chunk, including the final-chunk marker.
-export async function checkHybridEnvelope(blob,signal) {
+export async function checkHybridEnvelope(blob,signal,maxBodyBytes=maxArchiveBodyBytes) {
   signal?.throwIfAborted();
-  if (!(blob instanceof Blob) || !blob.size || blob.size>maxArchiveBodyBytes) fail('size');
+  if (!(blob instanceof Blob) || !blob.size || blob.size>maxBodyBytes) fail('size');
   const prefix = new Uint8Array(await blob.slice(0,maxHeaderBytes).arrayBuffer());
   const lines = [];
   let start=0;
@@ -46,7 +46,7 @@ export async function checkHybridEnvelope(blob,signal) {
   signal?.throwIfAborted();
 }
 
-export function createHybridAgeSuite({readAudience,withIdentity,recipient}={}) {
+export function createHybridAgeSuite({readAudience,withIdentity,recipient,maxBodyBytes}={}) {
   return Object.freeze({
     id: archiveFormat.suite,
     async seal(bytes,{signal}={}) {
@@ -62,7 +62,7 @@ export function createHybridAgeSuite({readAudience,withIdentity,recipient}={}) {
       return encrypter.encrypt(bytes);
     },
     async open(blob,{signal}={}) {
-      await checkHybridEnvelope(blob,signal);
+      await checkHybridEnvelope(blob,signal,maxBodyBytes);
       if (!isHybridRecipient(recipient) || typeof withIdentity!=='function') fail('locked');
       // 'withIdentity' controls explicit unlock and expiry. Its output is
       // scoped to this read; it must never expose the key to the renderer.

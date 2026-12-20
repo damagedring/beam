@@ -96,3 +96,14 @@ Checkpoint changes and Finish admission share a per-carton, same-origin Web Lock
 A known damaged action stream retains valid effective scans and the identifiable prefix; its exact draft revision governs repair. Device quota blocks Finish without reclassifying the error as a delivery failure. No comparison or historical action is replayed against a later workbook.
 
 `features/returns/intake-store.js` writes the original product-only plan once, with the first accepted event. Its ledger still uses the existing workspace/profile/run and newest-first event pages. The last accepted product is the existing completion boundary; the original labels, accepted sequence and captured values remain separate from live lookup and stamps. Evidence-bearing receipts use a new compatible-reader schema to fence older writers. History validates the selected revision and product membership and reads at most 100 events in a selected page. Missing, outdated, clipped, expired and partial details are not treated as fresh or completed work. Existing local retention and provider projections are unchanged.
+
+### Local master archive
+
+The standalone archive reader owns the manager entry and read-only navigation.
+`src/master-archive/manager.js` is the operation boundary; it does not open
+IndexedDB, change profiles, or send provider work. Its format, journal,
+reconciliation, projection and bounded ZIP reader are independent of the UI
+and of live scan state. Keep native single-inspection validation in the
+existing local archive exchange. The master may retain a byte-exact child
+representation without admitting any facts, and a journal decision cannot
+replace validation of the selected original.

@@ -20,6 +20,9 @@ const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js',
   'platform/inspection-history.js', 'platform/inspection-action-history.js',
   'inspection-archive/age-library.js','inspection-archive/age-suite.js','inspection-archive/audience.js','inspection-archive/canonical-json.js',
   'platform/inventory-observation.js','inspection-archive/inventory.js','inspection-archive/blind-returns.js','inspection-archive/returns.js', 'inspection-archive/outbound.js', 'inspection-archive/local-exchange.js','app/portable-inspections.js','components/inspection-console/portable-view.js', 'inspection-archive/deflate.js','inspection-archive/frame.js','inspection-archive/passkey-vault.js','inspection-archive/protected-file.js',
+  'archive-reader/master-catalog.js','archive-reader/master-panel.js',
+  'master-archive/container.js','master-archive/facts.js','master-archive/journal.js','master-archive/manager.js',
+  'master-archive/master-frame.js','master-archive/reconcile.js','master-archive/zip-stored.js',
   'assets/LICENSE-inspection-archive.txt', 'archive-reader/index.html','archive-reader/start.js','archive-reader/reader.css','archive-reader/offline-worker.js',
   'ui/notice-strip.js','ui/action-confirmation.js','ui/translations.js','vendor/xml-parser.js','platform/camera-scan.js','platform/scan-dock.js','platform/camera-decoder.js','platform/camera-session.js','vendor/camera-zxing.js','vendor/LICENSE-camera-zxing.txt',
   'app/browser-recovery.js','app/chrome.js','app/cloud-sync-status.js','app/drive-completion-log.js','app/completion-delivery.js','app/drive-export.js','app/drive-session-client.js','app/example-workbook.js','app/home.js','app/home-recent.js','app/onedrive-export.js','app/organization-drive.js','app/organization-history-view.js','app/organization.js','app/printing.js','app/reference-import.js','app/reference-panel.js','app/work-list.js', 'app/local-inspection-export.js', 'export/local-inspection-json.js',
@@ -196,6 +199,8 @@ test('separate offline reader caches only hash-verified static files outside the
   assert.equal(createHash('sha256').update(await readFile(new URL(name,dist))).digest('hex'),digest);
  }
  assert.ok(names.includes('archive-reader/index.html'));
+ assert.ok(names.includes('archive-reader/master-panel.js'));
+ assert.ok(names.includes('master-archive/manager.js'));
  assert.equal(names.some(name=>/^(index\.html|app\.js)$|indexed-recovery|drive-export|config(?:uration)?\.json|cry-later|workbook/i.test(name)),false);
  assert.equal((worker.match(/\bfetch\s*\(/g)||[]).length,1);
  assert.match(worker,/fetch\(url,\{cache:'reload',credentials:'same-origin',redirect:'error'\}\)/);

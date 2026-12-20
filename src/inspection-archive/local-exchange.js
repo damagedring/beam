@@ -10,6 +10,8 @@ import { createArchivePasskeyVault } from './passkey-vault.js';
 import { createInspectionFileCodec } from './protected-file.js';
 import { validatePortableIntake } from '../features/returns/intake-portable.js';
 
+import { maxMasterBytes,maxMasterCiphertext } from '../master-archive/master-frame.js';
+
 const shortSessionMs=8*60*60*1000;
 const validMode=mode=>mode==='plain'||mode==='encrypted';
 const validGeneration=value=>Number.isSafeInteger(value)&&value>=1&&value<=0x7fffffff;
@@ -119,30 +121,34 @@ export function createLocalArchiveExchange({origin,canUse,credentials,now=Date.n
     return (await readInspectionFrame(file)).mode;
   }
 
-  async function open({file,key,representation=false,signal}){
+  async function withProtectedFile({key,approve,signal},read){
+    if(!(key instanceof Blob)||!key.size||key.size>16*1024)fail('invalid-key');
+    const prepared=readArchiveCanonical(new Uint8Array(await key.arrayBuffer()));
+    if(!validScope(prepared?.scope)||!validGeneration(prepared.generation)||!['reader','recovery'].includes(prepared.role))fail('invalid-key');
+    const keyVault=getVault(),{scope,generation,role,recipient}=prepared;
+    try{
+      const session=await keyVault.unlock(prepared,{scope,generation,role,recipient,authorize:approve,signal});
+      return await read({session,scope,generation,role});
+    }finally{keyVault.lock();}
+  }
+
+  async function open({file,key,representation=false,verified=false,signal}){
     return perform(signal,async approve=>{
       opened=null;
       // Read the validated file mode, regardless of the current save choice.
       // Foreign frames and structurally invalid ciphertext stop before key use.
       const frame=await readInspectionFrame(file);
-      let result,role=null;
+      let result,role=null,scope=null,generation=null;
       if(frame.mode==='plain'){
         const codec=createInspectionFileCodec({validateProjection});
         result=await codec.open(file,{mode:'plain',authorize:approve,representation:true,signal});
       }else{
         await checkHybridEnvelope(frame.body,signal);
-        if(!(key instanceof Blob)||!key.size||key.size>16*1024)fail('invalid-key');
-        const prepared=readArchiveCanonical(new Uint8Array(await key.arrayBuffer()));
-        if(!validScope(prepared?.scope)||!validGeneration(prepared.generation)||!['reader','recovery'].includes(prepared.role))fail('invalid-key');
-        role=prepared.role;
-        const keyVault=getVault();
-        try{
-          const session=await keyVault.unlock(prepared,{scope:prepared.scope,generation:prepared.generation,role,
-            recipient:prepared.recipient,authorize:approve,signal});
-          const codec=createInspectionFileCodec({suite:createHybridAgeSuite(session),validateProjection});
-          result=await codec.open(file,{mode:'encrypted',scope:prepared.scope,generation:prepared.generation,
-            authorize:approve,representation:true,signal});
-        }finally{keyVault.lock();}
+        result=await withProtectedFile({key,approve,signal},async unlocked=>{
+          ({scope,generation,role}=unlocked);
+          const codec=createInspectionFileCodec({suite:createHybridAgeSuite(unlocked.session),validateProjection});
+          return codec.open(file,{mode:'encrypted',scope,generation,authorize:approve,representation:true,signal});
+        });
       }
       if(!approve())fail();
       // Conversion is bound to this exact verified view, not to page input
@@ -155,7 +161,8 @@ export function createLocalArchiveExchange({origin,canUse,credentials,now=Date.n
         return value;
       };
       opened=freeze(result);
-      return {record:opened.record,role,...(representation?{representation:opened.representation}:{})};
+      return {record:opened.record,role,...(representation?{representation:opened.representation}:{}),
+        ...(verified?{contentHash:opened.contentHash,scope,generation}:{})};
     });
   }
 
@@ -170,8 +177,43 @@ export function createLocalArchiveExchange({origin,canUse,credentials,now=Date.n
     });
   }
 
+  async function sealMaster({body,scope,generation,authorize,signal}){
+    return perform(signal,async approve=>{
+      if(!(body instanceof Blob)||!body.size||body.size>maxMasterBytes)fail('size');
+      if(!authority||audience?.scope!==scope||audience.generation!==generation)fail();
+      const current=()=>approve()&&authorize?.()===true;
+      const lease=authority.exportLease(current);
+      if(await lease.authorize()!==true)fail();
+      const suite=createHybridAgeSuite({readAudience:lease.readAudience});
+      const bytes=new Uint8Array(await body.arrayBuffer());
+      let sealed;
+      try{
+        sealed=await suite.seal(bytes,{signal});
+        if(await lease.authorize()!==true)fail();
+        return new Blob([sealed]);
+      }finally{bytes.fill(0);sealed?.fill(0);}
+    });
+  }
+
+  async function openMaster({body,key,authorize,signal}){
+    return perform(signal,async approve=>{
+      const current=()=>approve()&&authorize?.()===true;
+      if(!current())fail();
+      await checkHybridEnvelope(body,signal,maxMasterCiphertext);
+      return withProtectedFile({key,approve:current,signal},async ({session,scope,generation})=>{
+        const suite=createHybridAgeSuite({...session,maxBodyBytes:maxMasterCiphertext});
+        const bytes=await suite.open(body,{signal});
+        try{
+          if(!current())fail();
+          if(bytes.length>maxMasterBytes)fail('size');
+          return {body:new Blob([bytes]),scope,generation};
+        }finally{bytes.fill(0);}
+      });
+    });
+  }
+
   return Object.freeze({
-    newScope,provision,enroll,inspect,save,open,convert,lock,clearAudience,
+    newScope,provision,enroll,inspect,save,open,convert,lock,clearAudience,sealMaster,openMaster,
     audience:()=>canUse()===true&&audience?.validUntil>now()?{...audience}:null,
   });
 }

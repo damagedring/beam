@@ -1,4 +1,6 @@
 import { attachPortableInspections } from '../app/portable-inspections.js';
+import { createLocalArchiveExchange } from '../inspection-archive/local-exchange.js';
+import { attachMasterPanel } from './master-panel.js';
 
 const byId=id=>document.getElementById(id);
 const isEnglish=navigator.language.toLowerCase().startsWith('en');
@@ -8,6 +10,8 @@ const version=document.querySelector('meta[name=beam-offline-build]').content;
 const scheme=matchMedia('(prefers-color-scheme: dark)');
 const theme=()=>{document.documentElement.dataset.theme=scheme.matches?'dark':'light';};
 theme();scheme.addEventListener('change',theme);
+const master=byId('portableReaderMaster');
+master.textContent=l('통합 .beam 보관함','Master .beam archive');
 const worker=new URL('./offline-worker.js',document.baseURI);
 worker.searchParams.set('build',version);
 
@@ -24,7 +28,10 @@ function download(name,bytes,type){
  link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 // This page never initializes the main workbench, its IndexedDB, or a provider.
-const archive=attachPortableInspections({document,window,l,download,canUse:()=>true});
+const canUse=()=>true;
+const exchange=createLocalArchiveExchange({origin:window.location.origin,credentials:window.navigator.credentials,canUse});
+const archive=attachPortableInspections({document,window,l,download,canUse,sharedExchange:exchange});
+attachMasterPanel({document,window,exchange,l,download,opener:master});
 open.onclick=()=>archive.open(open);
 settings.onclick=()=>archive.settings(settings);
 
