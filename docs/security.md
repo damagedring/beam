@@ -4,10 +4,10 @@ Beam’s public site is static. Default runtime policy denies connections and fo
 
 The optional [offline archive reader](inspection-archive.md) prepares a separate, explicitly scoped static cache only on request. Its installer verifies the release hashes before caching; it never caches RAW, keys, or opened inspections and does not intercept the live workspace. Opening online or offline still depends on a separately protected, origin-bound credential. There is no live revocation of distributed copies and successful decryption is not a statement of authorship.
 
-## November 2026 review
+## November and December 2026 review
 
 - **Chrome and Microsoft Edge:** [Google’s November 9 desktop update](https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_018223192.html) reports in-the-wild exploitation of CVE-2026-125350. See the [Microsoft Edge security release notes](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnotes-security) for Edge. Keep the approved browser channel current, including on shared workstations. A Beam deployment or its content security policy does not apply browser engine security patches.
-- **Node.js:** the [November 2026 security releases](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases/) include Node.js 24.22.3. Use the current patched 24 LTS version for CI, development, and any separately operated Beam service. The public Pages site does not run Node.js when an operator uses it.
+- **Node.js:** CI pins Node.js 24.24.0, which includes the December 2026 Node.js 24 security fixes. Use the current patched 24 LTS version for CI, development, and any separately operated Beam service. The public Pages site does not run Node.js when an operator uses it.
 - **Git:** the [November 2026 Git advisory](https://github.blog/open-source/git/git-security-vulnerabilities-announced-7/) covers build and source-control tools; keep self-managed Git clients and runners patched. The public browser app does not execute Git.
 
 Continue applying browser, operating-system and build-tool updates. This review did not assess corporate workstations or optional integrations in a live tenant.
@@ -24,6 +24,27 @@ from update PRs. Do not auto-merge them. Keep Actions pinned to full commit SHAs
 and check the upstream release, lockfile or action diff, and the exact
 candidate's CI before merging. Continue checking Node, OS and browser updates
 independently.
+
+Full pull request checks and the inspection layout preflight run
+`npm audit --package-lock-only --audit-level=high`. High and critical
+advisories fail the check.
+
+CI uses `npm ci --ignore-scripts`. Before each install,
+`node tools/check-install-scripts.mjs` rejects any lockfile package other
+than esbuild marked with `hasInstallScript`. Lockfile changes that introduce
+install scripts require explicit review.
+
+## Workflow and agent configuration review
+
+Require explicit code review before merging changes to `.github/**` (including
+workflows, `dependabot.yml` and `CODEOWNERS`) or any agent or MCP configuration.
+This includes `.claude/`, `.codex/`, `.cursor/`, `.gemini/`, `.agents/`, `.mcp.json`
+and `AGENTS.md` instructions that grant execution. Agents must never
+automatically start repository-defined MCP servers.
+
+Confirm Dependabot alerts and security updates in repository settings.
+Confirm that the `main` ruleset requires a pull request and the `verify`
+status check and blocks force pushes and branch deletion.
 
 ## Build variants and pending delivery
 

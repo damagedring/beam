@@ -55,9 +55,11 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.22.3'
+          node-version: '24.24.0'
           package-manager-cache: false
-      - run: npm ci
+      - run: node tools/check-install-scripts.mjs
+      - run: npm ci --ignore-scripts
+      - run: npm audit --package-lock-only --audit-level=high
       - run: npm run check:maintenance
         env:
           BEAM_SIZE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -183,9 +185,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.22.3'
+          node-version: '24.24.0'
           package-manager-cache: false
-      - run: npm ci
+      - run: node tools/check-install-scripts.mjs
+      - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium
       - id: build
         run: npm run build
@@ -235,7 +238,7 @@ jobs:
       - if: needs.scope.outputs.mode == 'full'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.22.3'
+          node-version: '24.24.0'
           package-manager-cache: false
       - name: Require both complete shards and every independent check
         if: needs.scope.outputs.mode == 'full'
@@ -250,7 +253,8 @@ jobs:
       - name: Build the same unconfigured release from this checkout
         if: needs.scope.outputs.mode == 'full'
         run: |
-          npm ci
+          node tools/check-install-scripts.mjs
+          npm ci --ignore-scripts
           npm run build
           node tools/ci-gates.mjs rebuild
           node --test --test-name-pattern='no runtime network submissions|packaged Beam release version' tests/release.test.mjs
