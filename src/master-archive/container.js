@@ -1,11 +1,15 @@
-import {masterFormat,readMasterFrame,wrapMasterFrame,checkedMasterScope,fail,digestPattern,guard,hashBlob,hashBytes,shape} from './master-frame.js';
+import {masterFormat,readMasterFrame,wrapMasterFrame,checkedMasterScope,fail,digestPattern,guard,hashBlob,hashBytes,maxMasterMetadata,shape} from './master-frame.js';
 import {keyForMember,metadataBlob,readJournal,readMetadata,snapshotJournal} from './journal.js';
 import {archiveCanonicalBytes} from '../inspection-archive/canonical-json.js';
-import {archiveWorkFacts} from './facts.js';
+import {archiveWorkFacts,reconcileMaster} from './reconcile.js';
 import {writeStoredZip,readStoredZip} from './zip-stored.js';
-import {reconcileMaster} from './reconcile.js';
 const digest=value=>typeof value==='string'&&digestPattern.test(value);
 const positive=n=>Number.isSafeInteger(n)&&n>=1&&n<=0x7fffffff;
+const catalogFor=state=>reconcileMaster(state.entries.values(),state.selections,state.decisions,state.damage)
+ .map(({claims,claimable,chosenLineage,...row})=>({
+  ...row,history:claims.length,representations:claims.reduce((n,c)=>n+c.files.length,0),
+ }));
+
 
 function validateManifest(m,mode){
  if(!shape(m,'catalogHash,cryptoGeneration,journalHash,kind,mode,scope,version')||
@@ -15,6 +19,7 @@ function validateManifest(m,mode){
  checkedMasterScope(m.scope);
 }
 async function checkedMeta(zip,name,expected){
+ if((zip.size(name)??0)>maxMasterMetadata)fail('bounds');
  const blob=await zip.member(name);
  if(expected&&await hashBlob(blob)!==expected)fail('damaged-metadata');
  return readMetadata(blob);
@@ -35,11 +40,11 @@ export async function readMasterContainer({file,key,exchange,scope,authorize,sig
  for(const hash of state.entries.keys()){
   if(zip.size(keyForMember(hash))===undefined&&!state.damage.has(hash))state.damage.add(hash);
  }
- const nextCatalog=reconcileMaster(state.entries.values(),state.selections,state.decisions,state.damage);
+ const nextCatalog=catalogFor(state);
  let indexRebuilt=false;
  try{
-  const catalog=await checkedMeta(zip,'catalog.json',manifest.catalogHash);
-  indexRebuilt=JSON.stringify(catalog)!==JSON.stringify(await readMetadata(metadataBlob(nextCatalog)));
+  await checkedMeta(zip,'catalog.json',manifest.catalogHash);
+  indexRebuilt=await hashBlob(metadataBlob(nextCatalog))!==manifest.catalogHash;
  }catch(error){
   signal?.throwIfAborted();
   indexRebuilt=true;
@@ -64,7 +69,7 @@ async function createZip(state,{scope,mode,signal,authorize,exchange}){
  await guard(authorize,signal);
  const generation=mode==='encrypted'?exchange.audience()?.generation:null;
  if(mode==='encrypted'&&(!positive(generation)||exchange.audience()?.scope!==scope))fail('locked');
- const catalog=metadataBlob(reconcileMaster(state.entries.values(),state.selections,state.decisions,state.damage));
+ const catalog=metadataBlob(catalogFor(state));
  const journalValue=snapshotJournal(state);
  readJournal(journalValue,mode);
  const journal=metadataBlob(journalValue);
@@ -106,8 +111,12 @@ export async function saveMasterContainer(state,options){
 
 // An Off master is editable, not an authorship proof. Rebuilding or asking
 // to verify also compares the recorded plain summary to the actual child.
+export async function compareOriginalFacts(verified,entry){
+ if(verified.representation.packageId!==entry.packageId||
+   await hashBytes(archiveCanonicalBytes(await archiveWorkFacts(verified)))!==await hashBytes(archiveCanonicalBytes(entry.facts)))fail('damaged-member');
+}
 export async function checkOriginals(state,{exchange,member,authorize,signal}){
- const bad=[];
+ const bad=[],good=[];
  for(const [hash,entry] of state.entries){
   await guard(authorize,signal);
   if(state.damage.has(hash)){bad.push(hash);continue;}
@@ -116,10 +125,9 @@ export async function checkOriginals(state,{exchange,member,authorize,signal}){
    if(!bytes||await hashBlob(bytes)!==hash)fail('damaged-member');
    if(entry.mode==='plain'){
     const verified=await exchange.open({file:bytes,verified:true,representation:true,signal});
-    const facts=await archiveWorkFacts(verified);
-    if(verified.representation.packageId!==entry.packageId||
-      await hashBytes(archiveCanonicalBytes(facts))!==await hashBytes(archiveCanonicalBytes(entry.facts)))fail('damaged-member');
+    await compareOriginalFacts(verified,entry);
    }
+   good.push(hash);
   }catch(error){
    await guard(authorize,signal);
    if(['busy','locked'].includes(error?.code))throw error;
@@ -127,6 +135,7 @@ export async function checkOriginals(state,{exchange,member,authorize,signal}){
   }
  }
  await guard(authorize,signal);
- for(const hash of bad)state.damage.add(hash);
+ for(const hash of bad){state.damage.add(hash);state.unverified?.delete(hash);}
+ for(const hash of good)state.unverified?.delete(hash);
  return bad;
 }

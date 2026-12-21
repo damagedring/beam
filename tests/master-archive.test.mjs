@@ -31,6 +31,7 @@ test('single readable master, offline projection and original bytes for all five
  const first=await m.save(),cold=master();
  await cold.reopen({file:first.file});
  assert.equal(cold.summary().indexRebuilt,false);
+ assert.equal(cold.summary().accepted,0);assert.equal(cold.summary().provisional,5);
  assert.equal(cold.search({query:'000123'}).total,1);
  assert.equal(cold.search({query:'가상 블라인드점',workflow:'blind-returns'}).total,1);
  assert.equal(cold.search({query:'00123'}).total,1); // literal substring; zeroes are never rewritten
@@ -67,6 +68,8 @@ test('two FULL events count twice; repackaging counts once; confirmed correction
  assert.equal(m.summary().units.outbound,6);
  const file=await m.save(),cold=master();
  await cold.reopen(file);
+ assert.equal(cold.summary().provisional,1);assert.equal(cold.summary().accepted,0);
+ await cold.verify();
  assert.equal(cold.summary().units.outbound,6);
  const old=await cold.extract({hash:before.results[0].hash,view:true});
  assert.equal(old.record.effective.length,2);
@@ -99,6 +102,42 @@ test('same revision conflict and missing parents never displace trusted evidence
  assert.equal(cold.summary().accepted,0);
 });
 
+test('confirmed correction pins exact ancestral evidence despite a later conflicting parent',async()=>{
+ const [base]=fixtureBlobs(),[record]=await records();
+ const corrected=await saveRecord(correctionOf(record));
+ const changed=structuredClone(record);changed.rules[0][3]=8;
+ const conflict=await saveRecord(changed);
+ const m=master();start(m);await add(m,[base,corrected]);
+ const [row]=m.search().rows,data=m.detail(row.work),revision=data.claims.find(c=>c.facts.units===6);
+ m.select({work:row.work,claim:revision.key,reason:'Verified child and parent'});
+ assert.equal(m.summary().units.outbound,6);
+ await add(m,[conflict]);
+ assert.equal(m.summary().units.outbound,6);
+ assert.ok(m.search().rows[0].reasons.includes('revision-conflict'));
+ const saved=await m.save(),cold=master();await cold.reopen(saved);
+ assert.equal(cold.summary().provisional,1);await cold.verify();assert.equal(cold.summary().units.outbound,6);
+ const reimport=await add(cold,[conflict,corrected,base]);
+ assert.equal(reimport.summary.units.outbound,6);
+ assert.equal(cold.detail(row.work).decisions[0].value.lineage.length,2);
+});
+
+test('batch results retain input name and exact observed versus unprocessed counts',async()=>{
+ const m=master();start(m);
+ const [base]=fixtureBlobs();
+ const a=new File([base],'first submitted.beam'),b=new File(['unreadable'],'second submitted.beam');
+ const result=await add(m,[a,b]);
+ assert.deepEqual(result.results.map(r=>r.source.name),[a.name,b.name]);
+ assert.equal(result.batch.rejected,1);
+ assert.equal(result.batch.checked,2);
+ assert.equal(result.batch.notReadFiles,0);
+ const inner=await m.save(),other=master();start(other);
+ const nested=await add(other,[new File([inner.file],'outer submission.beam')]);
+ assert.equal(nested.results[0].source.name,'outer submission.beam');
+ assert.equal(nested.results[0].source.member,1);
+ assert.equal(nested.batch.notReadMembers,0);
+ assert.equal(nested.summary.accepted,1);
+});
+
 test('same location whole and carton do not double count; explicit winner survives reopening',async()=>{
  const [,part]=fixtureBlobs(),[,record]=await records();
  const all=structuredClone(record);all.workId='2'.repeat(64);all.carton=null;all.method='location';
@@ -112,7 +151,7 @@ test('same location whole and carton do not double count; explicit winner surviv
  const keep=rows.find(row=>row.facts.refs.carton===null).work;
  m.resolve({pair:relation.pair,choice:'scope-winner',keep,reason:'Count the entire location once'});
  assert.equal(m.summary().accepted,1);
- const s=await m.save(),c=master();await c.reopen(s);
+ const s=await m.save(),c=master();await c.reopen(s);await c.verify();
  assert.equal(c.summary().units.inventory,2);
  assert.equal(c.search().rows.find(row=>row.work===keep).status,'accepted');
  assert.ok(c.search().rows.some(row=>row.status==='excluded'));
@@ -148,11 +187,14 @@ test('valid bytes survive corrupt catalog or individual member; cancellation and
  const memberPos=bytes.indexOf(Buffer.from(await one.arrayBuffer()));
  assert.ok(memberPos>=16);damagedMember[memberPos+100]^=1;
  await c.reopen({file:new Blob([damagedMember])});
+ assert.equal(c.summary().accepted,0);assert.equal(c.summary().provisional,2);
+ await assert.rejects(()=>c.extract({hash:imported.results[0].hash}),{code:'damaged-member'});
+ assert.equal(c.summary().damaged,1);assert.equal(c.summary().provisional,1);
  assert.equal((await c.verify()).damaged,1);
  assert.equal(c.summary().accepted,1);
  await assert.rejects(()=>c.extract({hash:imported.results[0].hash}),{code:'damaged-member'});
  await equal((await c.extract({hash:imported.results[1].hash})).file,two);
- const rebuilt=await c.save(),other=master();await other.reopen(rebuilt);
+ const rebuilt=await c.save(),other=master();await other.reopen(rebuilt);await other.verify();
  assert.equal(other.summary().damaged,1);assert.equal(other.summary().accepted,1);
  await assert.rejects(()=>c.reopen({file:new Blob([bytes.subarray(0,-20)])}),{code:'damaged-master'});
  assert.equal(c.summary().accepted,1);

@@ -28,21 +28,21 @@ export function attachMasterPanel({document,window,exchange,l,download,opener}){
  const title=el('h2',l('통합 .beam 보관함','Master .beam archive')),body=el('div',undefined,'beam-portable-body');
  const status=el('p',undefined,'beam-portable-status');
  status.setAttribute('role','status');title.id='beamMasterArchiveTitle';title.tabIndex=-1;dialog.setAttribute('aria-labelledby',title.id);
- let lifetime=null,busy=false;
+ let lifetime=null,busy=false,refreshCurrent=null;
  const manager=createMasterManager({exchange,canUse:()=>dialog.open&&!!lifetime&&!lifetime.signal.aborted});
- const dismiss=()=>{lifetime?.abort();manager.lock();if(dialog.open)dialog.close();};
+ const dismiss=()=>{lifetime?.abort();refreshCurrent=null;manager.lock();if(dialog.open)dialog.close();};
  const close=button(l('닫기','Close'),dismiss);
- heading.append(title,close);dialog.append(heading,body,status);document.body.append(dialog);
+ heading.append(title,close);dialog.append(heading,body,status);
  dialog.addEventListener('cancel',event=>{event.preventDefault();dismiss();});
- dialog.addEventListener('close',()=>{if(!dialog.open){body.replaceChildren();status.textContent='';opener.focus();}});
+ dialog.addEventListener('close',()=>{if(!dialog.open){body.replaceChildren();status.textContent='';dialog.remove();opener.focus();}});
  window.addEventListener('pagehide',dismiss);
- const {label}=masterWords(l);
+ const {label,workflow}=masterWords(l);
  async function perform(work){
   if(busy||!dialog.open||!lifetime||lifetime.signal.aborted)return;
   busy=true;body.inert=true;status.textContent=l('확인하는 중…','Verifying…');
   const {signal}=lifetime;
   try{const note=await work(signal);if(!signal.aborted)status.textContent=note??'';}
-  catch(error){if(!signal.aborted)status.textContent=label(error?.code??'invalid');}
+  catch(error){if(!signal.aborted){if(error?.code==='damaged-member')refreshCurrent?.();status.textContent=label(error?.code??'invalid');}}
   finally{if(!signal.aborted){busy=false;body.inert=false;}}
  }
  const keyField=name=>field(name,{type:'file',accept:'.beam-key'});
@@ -69,22 +69,25 @@ export function attachMasterPanel({document,window,exchange,l,download,opener}){
  }
  function workspace(){
   const counts=el('p',undefined,'beam-portable-protection');
+  const quantities=el('p');
   const hint=el('p'),summary=manager.summary();
   const key=keyField(l('통합 파일 열람·검증 키','Master reading and verification key'));
   const child=keyField(l('제출 원본 열람 키','Submitted original reading key'));
   const file=field(l('추가할 제출 파일 (.beam)','Submitted files to add (.beam)'),{type:'file',multiple:true});
   const assign=field(l('암호화가 꺼진 제출 파일을 이 작업공간에 배정해요','Assign unencrypted submissions to this workspace'),{type:'checkbox'});
   const importLog=el('section');
-  let batchResults=[],batchCursor=0,batchCounts=null,batchTruncated=false;
+  let batchResults=[],batchCursor=0,batchCounts=null;
   const showImportLog=()=>{
    if(!batchCounts){importLog.replaceChildren();return;}
    const report=el('p',l('이번 묶음 ','This batch: ')+batchCounts.submitted+' · '+
-    l('중복 ','Duplicates ')+batchCounts.duplicates+' · '+l('보류 ','Pending ')+batchCounts.pending+
+    l('개별 확인 ','Checked ')+batchCounts.checked+' · '+l('중복 ','Duplicates ')+batchCounts.duplicates+' · '+l('보류 ','Pending ')+batchCounts.pending+
     ' · '+l('제외 ','Rejected ')+batchCounts.rejected+
-    (batchTruncated?' · '+l('일부 파일은 읽지 않았어요.','Some files were not read.'):''));
+    ((batchCounts.notReadFiles||batchCounts.notReadMembers)?' · '+l('읽지 않은 선택 파일 ','Unprocessed selected files ')+batchCounts.notReadFiles+
+     ' · '+l('읽지 않은 내부 기록 ','Unprocessed extracted members ')+batchCounts.notReadMembers:''));
    const list=el('ol',undefined,'beam-portable-list');list.start=batchCursor+1;
    for(const r of batchResults.slice(batchCursor,batchCursor+50)){
-    list.append(el('li',label(r.status)+(r.hash?' · '+r.hash.slice(0,10):'')));
+    list.append(el('li',[r.source.name??l('선택 파일 ','Selected file ')+r.source.input,
+     r.source.member?l('내부 기록 ','Member ')+r.source.member:null,label(r.status),r.hash?.slice(0,10)].filter(Boolean).join(' · ')));
    }
    const before=button(l('가져오기 이전','Previous import results'),()=>{batchCursor-=50;showImportLog();});
    const after=button(l('가져오기 다음','Next import results'),()=>{batchCursor+=50;showImportLog();});
@@ -96,7 +99,7 @@ export function attachMasterPanel({document,window,exchange,l,download,opener}){
   const onAdd=button(l('제출 파일 추가','Add submitted files'),()=>perform(async signal=>{
    const result=await manager.importFiles({files:file.input.files,key:child.input.files[0],masterKey:key.input.files[0],
     assignPlain:assign.input.checked,signal});
-   batchResults=result.results;batchCounts=result.batch;batchTruncated=result.truncated;batchCursor=0;showImportLog();
+   batchResults=result.results;batchCounts=result.batch;batchCursor=0;showImportLog();
    file.input.value='';assign.input.checked=false;refresh();
   }),true);
   const showLocked=()=>{
@@ -140,13 +143,17 @@ export function attachMasterPanel({document,window,exchange,l,download,opener}){
   function refresh(){
    const s=manager.summary();
    counts.textContent=l('파일 ','Files ')+s.files+' · '+l('집계 ','Counted ')+s.accepted+' · '+
-    l('중복 ','Duplicates ')+s.duplicates+' · '+l('검토 ','Review ')+s.pending+' · '+l('잠김 ','Locked ')+s.locked+
+    l('확인 전 ','Unverified ')+s.provisional+' · '+l('중복 ','Duplicates ')+s.duplicates+' · '+l('검토 ','Review ')+s.pending+' · '+l('잠김 ','Locked ')+s.locked+
     ' · '+l('손상 ','Damaged ')+s.damaged;
+   quantities.textContent=l('확인된 수량','Verified units')+': '+(Object.entries(s.units).map(([id,units])=>
+    workflow[id]+' '+(units===null?l('안전한 합계 범위 초과','Total exceeds safe range'):units.toLocaleString()+' EA')).join(' · ')||
+    l('원본 확인 후 표시','Available after verifying originals'));
    hint.textContent=[s.scope,s.mode==='plain'?l('암호화 꺼짐 · 작성자/출처 미확인','Unencrypted · author and origin unverified'):
     l('암호화 켜짐','Encrypted'),s.indexRebuilt?l('판정 기록으로 목록을 다시 만들었어요.','Catalog rebuilt from the decision journal.'):''].filter(Boolean).join(' · ');
    directory.render();showLocked();
   }
-  body.replaceChildren(hint,counts,file.wrap,assign.wrap,child.wrap,key.wrap,onAdd,importLog,
+  refreshCurrent=refresh;
+  body.replaceChildren(hint,counts,quantities,file.wrap,assign.wrap,child.wrap,key.wrap,onAdd,importLog,
    el('hr'),...directory.nodes,locked,verify,save,el('p',summary.mode==='plain'?
     l('집계는 지금 선택한 범위에 한해요. 잠긴 파일은 집계하지 않아요.','Counts apply only to this scope. Locked files are not counted.'):
     l('기존 열람 키가 필요한 개별 제출 파일은 해당 키로 열어요.','Protected submissions still require their own reading keys.')));
@@ -155,6 +162,6 @@ export function attachMasterPanel({document,window,exchange,l,download,opener}){
  opener.onclick=()=>{
   if(dialog.open)return;
   lifetime=new AbortController();busy=false;status.textContent='';
-  openForm();dialog.showModal();title.focus();
+  openForm();document.body.append(dialog);dialog.showModal();title.focus();
  };
 }

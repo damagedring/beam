@@ -8,7 +8,7 @@ export function masterWords(l){
   'b2c-intake':l('반품 입고','Returns intake'),
  };
  const status={
-  accepted:l('집계 중','Counted'),held:l('검토 보류','Held'),excluded:l('집계 제외','Excluded'),
+  accepted:l('집계 중','Counted'),provisional:l('원본 확인 전','Original not yet verified'),held:l('검토 보류','Held'),excluded:l('집계 제외','Excluded'),
   admitted:l('읽음','Read'),duplicate:l('중복 표현','Duplicate representation'),locked:l('잠김','Locked'),
   'locked-or-damaged':l('키 불일치 또는 손상','Key mismatch or damage'),
   'invalid-key':l('키를 확인해 주세요.','Check the key.'),'wrong-scope':l('다른 작업공간','Different workspace'),
@@ -56,7 +56,8 @@ export function makeMasterCatalog({l,ui,manager,key,download,perform,refresh}){
   results.replaceChildren(...page.rows.map(row=>{
    const li=el('li'),title=workflow[row.facts.workflow]+' · '+factsLabel(row.facts);
    li.append(button(title,()=>showDetail(row.work)),
-    el('span',row.facts.completedAt.slice(0,10)+' · '+label(row.status)+' · '+row.facts.units+' EA'));
+    el('span',row.facts.completedAt.slice(0,10)+' · '+label(row.status)+' · '+
+     (row.status==='accepted'?l('집계 ','Counted '):l('기록 수량 ','Recorded '))+row.facts.units+' EA'));
    return li;
   }));
  }
@@ -81,6 +82,7 @@ export function makeMasterCatalog({l,ui,manager,key,download,perform,refresh}){
     const mode=row.representations.find(x=>x.hash===hash)?.mode;
     const show=button(l('읽기 전용으로 열기','Open read only'),()=>perform(async signal=>{
      const result=await manager.extract({hash,key:key(),signal,view:true});
+     refresh();
      if(signal.aborted)return;
      const view=el('section'),returnHere=button(l('목록 상세로 돌아가기','Back to record detail'),()=>showDetail(work));
      drawPortableInspection({root:view,record:result.record,l});
@@ -89,6 +91,7 @@ export function makeMasterCatalog({l,ui,manager,key,download,perform,refresh}){
     }));
     const extract=button(l('제출 원본 저장','Save submitted original'),()=>perform(async signal=>{
      const result=await manager.extract({hash,key:key(),signal});
+     refresh();
      if(signal.aborted)return;
      download(result.filename,result.file,'application/octet-stream');
      return result.mode==='plain'?

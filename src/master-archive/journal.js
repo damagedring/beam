@@ -1,6 +1,5 @@
 import {archiveCanonicalBytes,readArchiveCanonical} from '../inspection-archive/canonical-json.js';
-import {validFacts} from './facts.js';
-import {claimKey,overlapPair} from './reconcile.js';
+import {validFacts,claimKey,overlapPair} from './reconcile.js';
 import {digestPattern,fail,maxMasterMembers,maxMasterMetadata,modes,safeText,shape} from './master-frame.js';
 
 const digest=value=>typeof value==='string'&&digestPattern.test(value);
@@ -18,7 +17,10 @@ function checkEntry(e,mode){
  return e.admission===(e.mode==='plain'?'operator-assigned':'authenticated-scope')&&
   validFacts(e.facts)&&packageId(e.packageId)&&validSource(e.source,e.mode)&&e.source?.packageId!==e.packageId;
 }
-const review=(value)=>shape(value,'claim,reason')&&claim(value.claim)&&safeText(value.reason,400);
+const review=value=>shape(value,'claim,lineage,reason')&&claim(value.claim)&&safeText(value.reason,400)&&
+ Array.isArray(value.lineage)&&value.lineage.length<=maxMasterMembers&&value.lineage[0]===value.claim&&
+ value.lineage.every(claim)&&new Set(value.lineage).size===value.lineage.length;
+
 export const overlapChoices=new Set(['separate-round','split','duplicate','scope-winner']);
 export function validOverlap(value,key){
  if(!pair(key)||!shape(value,'a,b,choice,keep,reason')||!claim(value.a)||!claim(value.b)||
@@ -50,8 +52,12 @@ export function readJournal(data,mode){
   !Array.isArray(data.damage)||data.damage.length>maxMasterMembers||!data.damage.every(digest)||
   new Set(data.damage).size!==data.damage.length)fail('invalid-journal');
  const entries=keyed(data.entries.map(value=>[value?.hash,value]),e=>checkEntry(e,mode));
- const available=new Set(Array.from(entries.values()).filter(e=>e.facts).map(e=>e.facts.work+':'+claimKey(e.facts)));
- const selections=keyed(data.selections,(value,key)=>digest(key)&&review(value)&&available.has(key+':'+value.claim));
+ const available=new Map(Array.from(entries.values()).filter(e=>e.facts).map(e=>[e.facts.work+':'+claimKey(e.facts),e.facts]));
+ const checkSelection=(value,key)=>digest(key)&&review(value)&&value.lineage.every((claim,i)=>{
+  const facts=available.get(key+':'+claim);
+  return !!facts&&(i+1===value.lineage.length?!facts.parents.length:facts.parents[0]===value.lineage[i+1].slice(0,64));
+ });
+ const selections=keyed(data.selections,checkSelection);
  const checkPair=(value,key)=>{
   if(!validOverlap(value,key))return false;
   const [a,b]=key.split(':');
@@ -61,13 +67,13 @@ export function readJournal(data,mode){
  if(!Array.isArray(data.history)||data.history.length>maxMasterMembers)fail('invalid-journal');
  const latest=new Map();
  for(const item of data.history){
-  if(!shape(item,'key,type,value')||!(item.type==='selection'?digest(item.key)&&review(item.value)&&
-    available.has(item.key+':'+item.value.claim):item.type==='overlap'&&checkPair(item.value,item.key)))fail('invalid-journal');
+  if(!shape(item,'key,type,value')||!(item.type==='selection'?checkSelection(item.value,item.key):item.type==='overlap'&&checkPair(item.value,item.key)))fail('invalid-journal');
   latest.set(item.type+':'+item.key,item.value);
  }
  for(const [key,selection] of selections){
   const item=latest.get('selection:'+key);
-  if(item?(item.claim!==selection.claim||item.reason!==selection.reason):selection.reason!=='unique-root')fail('invalid-journal');
+  if(item?(item.claim!==selection.claim||item.reason!==selection.reason||item.lineage.join(',')!==selection.lineage.join(',')):
+    selection.reason!=='unique-root'||selection.lineage.length!==1)fail('invalid-journal');
  }
  for(const [key,decision] of decisions){
   const item=latest.get('overlap:'+key);

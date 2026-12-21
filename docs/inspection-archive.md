@@ -50,8 +50,8 @@ decision journal and derived catalog, and opaque digest-named original child
 objects. There are no external links or nested child masters; adding another
 master reconciles its individual originals without importing its decisions. The
 manifest records catalog and journal digests. A corrupt derived catalog can be
-rebuilt from the intact journal and verified members. Verify originals on demand
-to identify damaged members; when a sole accepted representation is lost its
+rebuilt from the intact journal and verified members. A reopened directory labels accepted history as unverified until
+its original bytes are checked. Verify originals on demand to identify damaged members; when a sole accepted representation is lost its
 evidence no longer contributes. Preserve the input, report partial evidence,
 and recover from the predecessor when the directory or journal cannot be
 verified. Plain checksums are not signatures or proof of worker identity.

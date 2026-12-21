@@ -1,5 +1,66 @@
-import {hasDistinctSplit,overlapKind} from './facts.js';
-import {fail} from './master-frame.js';
+import {archiveCanonicalBytes} from '../inspection-archive/canonical-json.js';
+import {digestPattern,fail,hashBytes,safeText,shape,workflows} from './master-frame.js';
+
+const id=(type,...parts)=>hashBytes(archiveCanonicalBytes(['beam-master-v1',type,...parts]));
+const validDigest=value=>typeof value==='string'&&digestPattern.test(value);
+const refsShape='asnWaybill,carton,location,order,receipt,store,waybill';
+const refsKeys=refsShape.split(',');
+const stamp=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString()===x;
+const readRef=record=>({
+ asnWaybill:record.asnWaybill??null,carton:record.carton??null,location:record.location??null,
+ order:record.order??null,receipt:record.receipt??null,store:record.store||null,
+ waybill:record.untracked?null:record.waybill??record.physicalWaybill??null,
+});
+export const validFacts=f=>shape(f,'completedAt,events,evidence,parents,refs,revision,run,units,work,workflow')&&
+ workflows.includes(f.workflow)&&[f.evidence,f.revision,f.work].every(validDigest)&&
+ (f.run===null||validDigest(f.run))&&stamp(f.completedAt)&&Array.isArray(f.parents)&&f.parents.length<=1&&
+ f.parents.every(x=>validDigest(x)&&x!==f.revision)&&
+ Number.isSafeInteger(f.events)&&f.events>0&&Number.isSafeInteger(f.units)&&f.units>=0&&
+ shape(f.refs,refsShape)&&refsKeys.every(k=>f.refs[k]===null||safeText(f.refs[k],512));
+
+export async function archiveWorkFacts({record,contentHash}){
+ if(!record||!validDigest(contentHash)||!workflows.includes(record.workflow))fail('invalid-record');
+ const key=await id('work',record.workflow,record.workId);
+ const revision=await id('revision',key,record.revisionId);
+ const parents=await Promise.all((record.parentRevisionIds??[]).map(parent=>id('revision',key,parent)));
+ const refs=readRef(record);
+ const actual=record.workflow==='blind-returns'?item=>item.quantity:
+  record.workflow==='b2c-intake'?item=>item[5]:item=>item[4];
+ const units=record.items.reduce((sum,item)=>sum+actual(item),0);
+ const facts={
+  work:key,revision,parents,refs,workflow:record.workflow,
+  run:record.runId===undefined?null:await id('run',record.workflow,record.runId),
+  evidence:contentHash,completedAt:new Date(record.completedAt).toISOString(),
+  events:(record.effective??record.events).length,units,
+ };
+ if(!validFacts(facts))fail('invalid-record');
+ return facts;
+}
+export function overlapKind(a,b){
+ const x=a.refs,y=b.refs;
+ if(a.workflow==='inventory'&&b.workflow==='inventory'&&x.location&&x.location===y.location){
+  if((x.carton===null)!==(y.carton===null))return a.run!==b.run?'possible-whole-round':'whole-and-carton';
+  return x.carton===y.carton?'same-location-scope':null;
+ }
+ if(a.workflow==='outbound'&&b.workflow==='outbound')return x.order&&x.order===y.order&&x.carton===y.carton?'same-carton':null;
+ const returns=new Set(['returns','blind-returns']);
+ if(returns.has(a.workflow)&&returns.has(b.workflow)){
+  if(x.receipt&&x.receipt===y.receipt)return 'same-receipt';
+  if(x.waybill&&x.waybill===y.waybill&&x.store===y.store)return 'same-waybill';
+ }
+ if(a.workflow==='b2c-intake'&&b.workflow==='b2c-intake'&&x.receipt&&x.receipt===y.receipt)return 'same-receipt';
+ return null;
+}
+
+export function hasDistinctSplit(a,b){
+ // The current single-inspection schema proves a split only when each ASN
+ // or blind return names a different physical waybill. Unknown and same-box
+ // references cannot override an overlapping physical count.
+ const returns=new Set(['returns','blind-returns']);
+ return returns.has(a.workflow)&&returns.has(b.workflow)&&
+  !!a.refs.waybill&&!!b.refs.waybill&&a.refs.waybill!==b.refs.waybill;
+}
+
 
 const append=(map,key,value)=>{
  const list=map.get(key);
@@ -28,20 +89,34 @@ function workClaims(entries,damaged){
  return works;
 }
 
-function connected(claim,byRevision){
- let next=claim;
- const seen=new Set();
- while(next?.intact.length){
-  const {revision,parents}=next.facts;
-  if(seen.has(revision))return false;
-  seen.add(revision);
-  if(!parents.length)return true;
-  const candidates=byRevision.get(parents[0])?.filter(x=>x.intact.length);
-  if(candidates?.length!==1)return false;
-  next=candidates[0];
- }
- return false;
+function ancestorLookup(byRevision,trusted){
+ const preferred=new Map(trusted.map(key=>[key.slice(0,64),key]));
+ const available=new Map([...byRevision].map(([revision,claims])=>[revision,claims.filter(c=>c.intact.length)]));
+ return parent=>{
+  const options=available.get(parent)??[];
+  const anchor=preferred.get(parent);
+  return anchor?options.find(c=>c.key===anchor):options.length===1?options[0]:null;
+ };
 }
+function walkClaim(claim,parent,memo){
+ let node=claim,valid=false;
+ const visited=new Set(),proof=[];
+ while(node?.intact.length){
+  if(memo?.has(node.key)){valid=memo.get(node.key);break;}
+  const revision=node.facts.revision;
+  if(visited.has(revision))break;
+  visited.add(revision);proof.push(node.key);
+  if(!node.facts.parents.length){valid=true;break;}
+  node=parent(node.facts.parents[0]);
+ }
+ if(memo)for(const key of proof)memo.set(key,valid);
+ return {valid,proof};
+}
+const completeChain=(claim,parent)=>{
+ const {valid,proof}=walkClaim(claim,parent);
+ return valid?proof:null;
+};
+const sameChain=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((key,i)=>key===b[i]);
 
 function model(works,selections){
  const rows=[];
@@ -58,25 +133,27 @@ function model(works,selections){
   if(roots.length>1)reasons.add('multiple-roots');
   if([...byRevision.values()].some(values=>values.length>1))reasons.add('revision-conflict');
   if([...byParent].some(([key,values])=>key!==null&&new Set(values.map(v=>v.facts.revision)).size>1))reasons.add('fork');
+  const selection=selections.get(work);
+  const parentOf=ancestorLookup(byRevision,selection?.lineage??[]),memo=new Map();
   for(const c of claims){
    const parent=c.facts.parents[0];
    if(parent&&!byRevision.has(parent))reasons.add('missing-parent');
-   if(c.intact.length&&!connected(c,byRevision))reasons.add('ancestry-conflict');
+   if(c.intact.length&&!walkClaim(c,parentOf,memo).valid)reasons.add('ancestry-conflict');
   }
-  const selection=selections.get(work);
   const saved=selection&&group.get(selection.claim);
-  const inherited=!!saved&&connected(saved,byRevision);
+  const previous=selection?.lineage;
+  const inherited=!!saved&&sameChain(completeChain(saved,parentOf),previous);
   // A previously verified chosen root/revision is never changed by an
   // unrelated later arrival. A damaged/invalid chosen chain is not counted.
   const representative=inherited?saved:selection?null:
    roots.length===1&&roots[0].intact.length?roots[0]:null;
   const chosen=representative&&((inherited&&selection)||{
-   claim:representative.key,reason:'unique-root',
+   claim:representative.key,reason:'unique-root',lineage:[representative.key],
   });
   if(representative&&claims.some(c=>c.facts.parents[0]===representative.facts.revision&&c.intact.length)){
    reasons.add('correction');
   }
-  rows.push({work,claims,byRevision,chosen,accepted:representative,prior:inherited,reasons});
+  rows.push({work,claims,chosen,accepted:representative,prior:inherited,reasons,claimable:claims.filter(c=>memo.get(c.key)).map(c=>c.key)});
  }
  return rows.sort((a,b)=>order(a.work,b.work));
 }
@@ -144,7 +221,9 @@ export function reconcileMaster(entries,selections,decisions,damaged=new Set()){
   return {work:row.work,status:row.suppressed?'excluded':selected?'accepted':'held',
    reasons:[...row.reasons].sort((a,b)=>reasonRank.get(a)-reasonRank.get(b)),relations:row.relations??[],
    facts:preview.facts,selected:selected?.key??null,chosen:current?.key??null,
-   reason:row.chosen?.reason??null,claimable:row.claims.filter(claim=>connected(claim,row.byRevision)).map(claim=>claim.key),
+   reason:row.chosen?.reason??null,
+   claimable:row.claimable,chosenLineage:row.chosen?.lineage??[],
+
    claims:row.claims.map(({files,intact,facts,key})=>({files:files.slice().sort(),intact:intact.slice().sort(),facts,key})),
   };
  });
@@ -153,5 +232,9 @@ export function reconcileMaster(entries,selections,decisions,damaged=new Set()){
 export function verifyDecision({work,claim,reason},catalog){
  const row=catalog.find(value=>value.work===work);
  if(!row?.claimable.includes(claim)||typeof reason!=='string'||!reason.trim()||reason.length>400||!reason.isWellFormed())fail('unresolved-claim');
- return {claim,reason:reason.trim()};
+ const byRevision=new Map();
+ for(const evidence of row.claims)append(byRevision,evidence.facts.revision,evidence);
+ const lineage=completeChain(row.claims.find(e=>e.key===claim),ancestorLookup(byRevision,row.chosenLineage));
+ if(!lineage)fail('unresolved-claim');
+ return {claim,reason:reason.trim(),lineage};
 }

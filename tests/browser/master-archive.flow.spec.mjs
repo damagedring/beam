@@ -56,7 +56,10 @@ test('built manager imports five workflows, reopens clean offline, and hands byt
   await page.goto(url);await prepared(page);
   await reader.setOffline(true);await page.reload();
   const reopened=await openView(page);await openExisting(reopened,saved);
+  await expect(clearCounts(reopened)).toContainText('파일 5 · 집계 0 · 확인 전 5');
+  await reopened.getByRole('button',{name:'원본 무결성 확인'}).click();
   await expect(clearCounts(reopened)).toContainText('파일 5 · 집계 5');
+  await expect(reopened.getByText('확인된 수량:',{exact:false})).toContainText('출고 12 EA');
   const queries=['CARTON-0001','ZONE-0001','000123','가상 블라인드점','ASN-IN-0001'];
   for(const [i,query] of queries.entries()){
    await findBox(reopened).fill(query);
@@ -153,6 +156,8 @@ test('built master encrypts plain and protected originals, fails closed and perm
   await openExisting(locked,saved);
   await expect(dstatus(locked)).toContainText('키를 확인');
   await openExisting(locked,saved,recovery.key);
+  await expect(clearCounts(locked)).toContainText('파일 2 · 집계 0 · 확인 전 2');
+  await locked.getByRole('button',{name:'원본 무결성 확인'}).click();
   await expect(clearCounts(locked)).toContainText('파일 2 · 집계 2');
   await findBox(locked).fill(record.receipt);
   await locked.getByRole('button',{name:new RegExp(record.receipt)}).click();
