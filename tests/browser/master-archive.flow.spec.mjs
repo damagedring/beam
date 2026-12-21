@@ -87,6 +87,32 @@ test('built manager imports five workflows, reopens clean offline, and hands byt
  }finally{await author.close();await reader.close();}
 });
 
+test('dismiss during asynchronous admission leaves the next archive form interactive',async({browser,baseURL})=>{
+ const context=await browser.newContext({locale:'ko-KR'});
+ try{
+  const page=await context.newPage();await page.goto(archivePage(baseURL));
+  const d=await openView(page);await create(d);
+  await page.evaluate(()=>{
+   const read=Blob.prototype.arrayBuffer;
+   Blob.prototype.arrayBuffer=function(){
+    if(this.size!==16)return read.call(this);
+    Blob.prototype.arrayBuffer=read;
+    return new Promise(resolve=>{window.allowMasterHeader=()=>resolve(read.call(this));});
+   };
+  });
+  await addPlain(d,[examples[0]]);
+  await expect(d.locator('.beam-portable-body')).toHaveAttribute('inert','');
+  await page.keyboard.press('Escape');
+  await expect(d).toBeHidden();
+  await openView(page);
+  await expect(d.getByLabel(scopeLabel,{exact:true})).toBeEditable();
+  await expect(d.locator('.beam-portable-body')).not.toHaveAttribute('inert','');
+  await page.evaluate(()=>window.allowMasterHeader());
+  await create(d);
+  await expect(clearCounts(d)).toContainText('파일 0 · 집계 0');
+ }finally{await context.close();}
+});
+
 async function attachVirtual(context,page,transport){
  const cdp=await context.newCDPSession(page);
  await cdp.send('WebAuthn.enable');

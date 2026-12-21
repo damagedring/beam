@@ -30,7 +30,7 @@ export function attachMasterPanel({document,window,exchange,l,download,opener}){
  status.setAttribute('role','status');title.id='beamMasterArchiveTitle';title.tabIndex=-1;dialog.setAttribute('aria-labelledby',title.id);
  let lifetime=null,busy=false,refreshCurrent=null;
  const manager=createMasterManager({exchange,canUse:()=>dialog.open&&!!lifetime&&!lifetime.signal.aborted});
- const dismiss=()=>{lifetime?.abort();refreshCurrent=null;manager.lock();if(dialog.open)dialog.close();};
+ const dismiss=()=>{lifetime?.abort();body.inert=false;refreshCurrent=null;manager.lock();if(dialog.open)dialog.close();};
  const close=button(l('닫기','Close'),dismiss);
  heading.append(title,close);dialog.append(heading,body,status);
  dialog.addEventListener('cancel',event=>{event.preventDefault();dismiss();});
@@ -168,7 +168,7 @@ export function attachMasterPanel({document,window,exchange,l,download,opener}){
  }
  opener.onclick=()=>{
   if(dialog.open)return;
-  lifetime=new AbortController();busy=false;status.textContent='';
+  lifetime=new AbortController();busy=false;body.inert=false;status.textContent='';
   openForm();document.body.append(dialog);dialog.showModal();title.focus();
  };
 }
