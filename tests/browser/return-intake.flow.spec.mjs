@@ -45,6 +45,7 @@ test('normal B2C import records only expected product scans, resumes after reloa
   await enterScan(field, '0000003');
   await expect(state).toContainText('입고 기록 완료');
 
+  await page.locator('#beamCommandFinishedNext').click();
   const history = page.locator('#returnIntakeLog');
   await expect(history.locator('details')).toHaveCount(2);
   await page.locator('#returnIntakeFilter').fill('RET-101');
@@ -176,6 +177,7 @@ test('completed local intake stamps the exact B2C ASN in search and survives rel
   await enterScan(field, '0000001');
   await expect(page.locator('#beamNoticeStrip')).toContainText('입고 기록 완료 · 2 / 2 EA');
   await expect(page.locator('#returnIntakeTarget')).toHaveText('반송장번호 스캔');
+  await page.locator('#beamCommandFinishedNext').click();
   await expect(field).toBeFocused();
   await page.locator('#beamWorkNav #beamBack').click();
   await expect(stamp).toHaveAttribute('datetime', '2026-04-20T15:00:08.000Z');
@@ -369,12 +371,13 @@ test('mobile intake filters saved records by local day, shows receipt identity a
   await expect(page.locator('#returnIntakeNotice')).toContainText('입고 기록 완료');
 
   await page.clock.setFixedTime(new Date('2026-04-20T15:05:00Z'));
-  await enterScan(field, '001234');
+  await enterScan(page.locator('#beamCommandValue'), '001234');
   await expect(wheel).toBeHidden();
   await enterScan(field, '0000001');
   await expect(page.locator('#returnIntakeProgress')).toContainText('1 / 2 EA');
   await enterScan(field, '0000001');
   await expect(page.locator('#returnIntakeNotice')).toContainText('입고 기록 완료');
+  await page.locator('#beamCommandFinishedNext').click();
   await expect(wheel.locator('[aria-current=date]')).toHaveAttribute('data-day', '2026-04-21');
   await expect(count).toHaveText('1건');
   const result = log.locator('details > summary');
@@ -444,7 +447,7 @@ test('tied-time B2C receipts keep A-B-A versus A-A-B and original names without 
   await expect(page.locator('#returnIntakeProgress')).toContainText('2 / 3 EA');
   await enterScan(field,firstCode);
   await expect(target).toHaveText('반송장번호 스캔');
-  await enterScan(field,'001235');
+  await enterScan(page.locator('#beamCommandValue'),'001235');
   await expect(target).toHaveText('상품 바코드 스캔');
   for(const [index,code] of [firstCode,firstCode,secondCode].entries()){
     await enterScan(field,code);

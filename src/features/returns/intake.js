@@ -186,7 +186,11 @@ export function attachReturnIntake({ store, document, isEnglish, scope, archives
         const label=l('입고 기록 완료', 'Intake recorded');
         notifyComplete(label+' · '+quantity,panel);
         completion={scope:previous?.waybill,quantity,label,matched:true,next:()=>field.focus({preventScroll:true}),
-          rows:[...(previous?.counts??[])].map(([code,count])=>[code,String(count)])};
+          barcode:previous?.waybill,rows:[...(previous?.counts??[])].map(([code,count])=>[code,String(count)+' EA']),
+          scanNextWaybill(value){
+            if(!current()||!matchesContext(capture)||active||busy)return;
+            field.value=value;inputSource=undefined;field.focus({preventScroll:true});form.requestSubmit();
+          }};
       }
     } catch { if (matchesContext(capture)) status = 'storage'; }
     finally {

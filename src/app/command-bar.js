@@ -67,7 +67,7 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  const returnsFilters=$('beamCommandReturnFilters'),clue=$('beamCommandClue'),received=$('beamCommandReceived');
  const cartonHost=$('beamCommandCartons');
  let selected=null,trigger=null,returnMode='b2b',epoch=0,leaving=false,cartonResults=false;
- let inventoryLocation='',presentation=0;
+ let inventoryLocation='',presentation=0,completionWaybill=null;
  const reel=commandReturnReel(matches,{l,choose:item=>submit(item.id),paint:root=>paintReturns(root,returnMode)});
  const picker=createOutboundReceipts(cartonHost,{l,inline:true,
   onChoose:(group,box)=>{
@@ -122,7 +122,7 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
     ?returnMode==='b2c'?l('고객명 · 전화 · 송장 · 원주문','Name · phone · tracking · order'):l('매장명 · 원주문 · ASN','Store · original order · ASN'):l('스캔하거나 입력','Scan or type');
   label.textContent=selected?.kind==='returns'?
    l('매장명, 고객명, 원주문번호, 외부식별자, 반송장 번호','Store, customer, original order, external ID, or return waybill'):prompt;
-  input.placeholder=!completion.hidden&&returns?l('다음 반송장 스캔 또는 검색','Scan or search the next return waybill'):prompt;input.enterKeyHint=inventory?'next':selected?.kind==='returns'?'search':'go';
+  input.placeholder=!completion.hidden&&(returns||completionWaybill&&selected?.kind==='inbound')?l('다음 반송장 스캔 또는 검색','Scan or search the next return waybill'):prompt;input.enterKeyHint=inventory?'next':selected?.kind==='returns'?'search':'go';
   box.placeholder=l('박스라벨 (선택)','Carton (optional)');
   boxField.hidden=!inventory||!inventoryLocation;box.disabled=boxField.hidden;
   input.disabled=!selected;go.disabled=!selected||!input.value.trim();
@@ -324,6 +324,10 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  form.addEventListener('submit',event=>{
   event.preventDefault();
   const value=input.value.trim();
+  if(selected?.kind==='inbound'&&completionWaybill&&value&&menu.hidden&&canLeave()){
+   const openIntake=completionWaybill;
+   leavePanel();openIntake(value);return;
+  }
   if(selected?.kind==='inventory'&&value&&menu.hidden&&canLeave()){
    if(inventoryLocation===value&&document.activeElement!==input){
     void submit(null,true,true);return;
@@ -339,6 +343,7 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
 
  function showFinished(finished){
   completion.hidden=!finished;
+  completionWaybill=finished?.scanNextWaybill??null;
   completion.toggleAttribute('data-matched',finished?.matched===true);
   receipt.textContent=finished?.scope??'';
   const stamp=$('beamCommandFinishedIdentifier'),lines=$('beamCommandFinishedLines');

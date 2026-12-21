@@ -828,7 +828,8 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if (await save(completed.record,active.revision,completed.entries)) {
       if(screen.hidden)return;
       render();
-      const current=()=>navigation.isPhysical()&&records===source&&active?.revision===completed.record.revision;
+      const saved=active;
+      const current=()=>navigation.isPhysical()&&records===source&&active===saved;
       const next=()=>{
         if(!current())return;
         if(completed.record.fieldInspection)showFieldCompletion(completed.record,total);
