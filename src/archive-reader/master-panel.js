@@ -41,9 +41,16 @@ export function attachMasterPanel({document,window,exchange,l,download,opener}){
   if(busy||!dialog.open||!lifetime||lifetime.signal.aborted)return;
   busy=true;body.inert=true;status.textContent=l('확인하는 중…','Verifying…');
   const {signal}=lifetime;
-  try{const note=await work(signal);if(!signal.aborted)status.textContent=note??'';}
+  let restore=null;
+  try{
+   const result=await work(signal);
+   if(!signal.aborted){
+    status.textContent=typeof result==='string'?result:result?.message??'';
+    restore=result?.focus??null;
+   }
+  }
   catch(error){if(!signal.aborted){if(error?.code==='damaged-member')refreshCurrent?.();status.textContent=label(error?.code??'invalid');}}
-  finally{if(!signal.aborted){busy=false;body.inert=false;}}
+  finally{if(!signal.aborted){busy=false;body.inert=false;if(restore?.isConnected)restore.focus();}}
  }
  const keyField=name=>field(name,{type:'file',accept:'.beam-key'});
  function openForm(){

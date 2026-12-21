@@ -18,16 +18,17 @@ export async function stageInspectionBatch({s,session:{exchange,authorize,signal
  const results=[],pending=new Map(),blobs=new Map();
  const knownClaims=new Set(Array.from(s.entries.values()).filter(x=>x.facts)
   .map(x=>x.facts.work+':'+x.facts.revision+':'+x.facts.evidence));
- let budget=s.bytes,notReadFiles=0,notReadMembers=0;
+ let budget=s.bytes,novel=0,notReadFiles=0,notReadMembers=0;
  function mark(source,status,hash=null){
   const result={source,status,hash};
   results.push(result);onResult?.(structuredClone(result));
  }
  const priorSize=hash=>blobs.get(hash)?.size??s.files.get(hash)?.size??s.prior?.size(hash)??0;
  const ensureSpace=(hash,bytes,already)=>{
-  if((!already&&pending.size+s.entries.size>=maxMasterMembers)||budget+bytes.size-priorSize(hash)>objectBudget)fail('bounds');
+  if((!already&&novel+s.entries.size>=maxMasterMembers)||budget+bytes.size-priorSize(hash)>objectBudget)fail('bounds');
  };
  const stage=(e,bytes)=>{
+  if(!pending.has(e.hash)&&!s.entries.has(e.hash))novel++;
   budget+=bytes.size-priorSize(e.hash);
   pending.set(e.hash,e);blobs.set(e.hash,bytes);
  };

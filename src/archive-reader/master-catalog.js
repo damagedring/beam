@@ -63,7 +63,9 @@ export function makeMasterCatalog({l,ui,manager,key,download,perform,refresh}){
  }
  function showDetail(work){
   const row=manager.detail(work),section=el('section');
-  section.append(el('h3',workflow[row.facts.workflow]+' · '+factsLabel(row.facts)),
+  const title=el('h3',workflow[row.facts.workflow]+' · '+factsLabel(row.facts));
+  title.tabIndex=-1;
+  section.append(title,
    el('p',[label(row.status),...row.reasons.map(label),row.reason==='unique-root'?l('원본 1건','Single original'):row.reason].filter(Boolean).join(' · ')));
   const decision=field(l('판정 사유','Decision reason'),{area:true,maxLength:400});
   const revision=picker(l('집계할 버전','Count this revision'),
@@ -71,7 +73,8 @@ export function makeMasterCatalog({l,ui,manager,key,download,perform,refresh}){
     [c.key,[c.facts.completedAt,c.facts.units+' EA',c.facts.evidence.slice(0,8)].join(' · ')])]);
   revision.input.value=row.chosen??'';
   const accept=button(l('집계 버전 확정','Confirm counted revision'),()=>perform(async()=>{
-   manager.select({work,claim:revision.input.value,reason:decision.input.value});refresh();showDetail(work);
+   manager.select({work,claim:revision.input.value,reason:decision.input.value});refresh();
+   return {focus:showDetail(work)};
   }),true);
   const history=el('ul',undefined,'beam-portable-list');
   for(const claim of row.claims){
@@ -87,7 +90,7 @@ export function makeMasterCatalog({l,ui,manager,key,download,perform,refresh}){
      const view=el('section'),returnHere=button(l('목록 상세로 돌아가기','Back to record detail'),()=>showDetail(work));
      drawPortableInspection({root:view,record:result.record,l});
      detail.replaceChildren(returnHere,view);
-     returnHere.focus();
+     return {focus:returnHere};
     }));
     const extract=button(l('제출 원본 저장','Save submitted original'),()=>perform(async signal=>{
      const result=await manager.extract({hash,key:key(),signal});
@@ -125,10 +128,10 @@ export function makeMasterCatalog({l,ui,manager,key,download,perform,refresh}){
    section.append(el('h4',l('겹치는 기록','Overlapping record')+' · '+factsLabel(otherRow.facts)),kind.wrap,winner.wrap,reason.wrap,
     button(l('범위 판정 저장','Record scope decision'),()=>perform(async()=>{
      manager.resolve({pair:relation.pair,choice:kind.input.value,keep:winner.input.value,reason:reason.input.value});
-     refresh();showDetail(work);
+     refresh();return {focus:showDetail(work)};
     }),true));
   }
-  detail.replaceChildren(section);
+  detail.replaceChildren(section);title.focus();return title;
  }
  for(const input of [box.input,type.input,date.input])input.oninput=()=>{cursor=0;detail.replaceChildren();render();};
  return {nodes:[box.wrap,type.wrap,date.wrap,results,controls,detail],render};

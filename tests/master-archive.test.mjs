@@ -3,6 +3,9 @@ import {test} from 'node:test';
 import {createMasterManager} from '../src/master-archive/manager.js';
 import {readMasterContainer} from '../src/master-archive/container.js';
 import {readMasterFrame} from '../src/master-archive/master-frame.js';
+import {stageInspectionBatch} from '../src/master-archive/admission.js';
+import {archiveWorkFacts} from '../src/master-archive/reconcile.js';
+import {maxMasterMembers} from '../src/master-archive/master-frame.js';
 import {readStoredZip} from '../src/master-archive/zip-stored.js';
 import {archiveCanonicalBytes} from '../src/inspection-archive/canonical-json.js';
 import {createHybridAgeSuite} from '../src/inspection-archive/age-suite.js';
@@ -136,6 +139,24 @@ test('batch results retain input name and exact observed versus unprocessed coun
  assert.equal(nested.results[0].source.member,1);
  assert.equal(nested.batch.notReadMembers,0);
  assert.equal(nested.summary.accepted,1);
+});
+
+test('near-cap replacement does not consume the last distinct representation slot',async()=>{
+ const files=fixtureBlobs(),ex=exchange(),before=await ex.open({file:files[0],representation:true,verified:true});
+ const hash=before.representation.fileHash;
+ const entries=new Map(Array.from({length:maxMasterMembers-2},(_,i)=>{
+  const h=i.toString(16).padStart(64,'0');
+  return [h,{hash:h,mode:'encrypted',admission:'locked',facts:null,packageId:null,source:null}];
+ }));
+ entries.set(hash,{hash,mode:'plain',admission:'operator-assigned',facts:await archiveWorkFacts(before),
+  packageId:before.representation.packageId,source:null});
+ const s={entries,scope,mode:'plain',bytes:1_000_000,files:new Map([[hash,files[0]]]),
+  damage:new Set([hash]),unverified:new Set()};
+ const update=await stageInspectionBatch({s,session:{exchange:ex,authorize:approve},files:files.slice(0,3),
+  assignPlain:true,retry:[],member:async()=>null});
+ assert.deepEqual(update.results.map(r=>r.status),['duplicate','admitted','bounds']);
+ assert.equal(update.pending.size,2);
+ assert.equal(new Set([...entries.keys(),...update.pending.keys()]).size,maxMasterMembers);
 });
 
 test('same location whole and carton do not double count; explicit winner survives reopening',async()=>{

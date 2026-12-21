@@ -67,6 +67,7 @@ test('built manager imports five workflows, reopens clean offline, and hands byt
    const detail=reopened.getByRole('region',{name:'기록 상세'});
    await detail.getByRole('button',{name:'읽기 전용으로 열기'}).click();
    await expect(detail.getByText('읽기 전용 · 현재 검수나 기준데이터는 바뀌지 않아요.')).toBeVisible();
+   await expect(detail.getByRole('button',{name:'목록 상세로 돌아가기'})).toBeFocused();
    await detail.getByRole('button',{name:'목록 상세로 돌아가기'}).click();
    const extracted=await download(page,()=>detail.getByRole('button',{name:'제출 원본 저장'}).click());
    expect(extracted.equals(fixtureBytes(examples[i]))).toBe(true);
