@@ -368,3 +368,5 @@ For a field inspection started with a reference workbook, the progress capsule o
 Connecting a product catalog after a blind scan refreshes its product label in the recent and pinned logs. The stored barcode, original scan classification, and comparison totals are not rewritten by a label lookup.
 
 - Reference-backed blind Returns uses the split readout and recent ledger on desktop down to 960 px. The history scrolls within the space above the fixed action dock, so a short workstation window does not cover its rows. Unreferenced counts and phone layouts retain their own presentation.
+
+- A persisted completion opens the contextual launcher with its receipt, Results, and scoped print action. Closing it does not reopen the work. The existing next-carton check remains available from the launcher. Applicable launcher search options are directly visible. B2B Outbound Alt+B changes the scan unit only when the scan input is idle and no modal or editor has focus.

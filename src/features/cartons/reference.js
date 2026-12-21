@@ -4,7 +4,7 @@ export const cartonModes = ['outbound', 'inventory'];
 const clean = value => codeKey(value).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const names = {
  outbound: ['shipmentcartons', 'outboundcartons', '출고박스', '출고박스자료', '출고검수'],
- inventory: ['inventorycartons', 'locationcartons', 'stockcartons', '재고박스', '재고박스자료', '재고실사'],
+ inventory: ['inventorycarton', 'inventorycartons', 'locationcarton', 'locationcartons', 'stockcarton', 'stockcartons', '재고박스', '재고박스자료', '재고실사'],
 };
 const pickingSheets=['pickingresults','pickingexport','outboundpicks','pickedcartons','피킹결과','피킹실적','피킹내역'];
 const inventoryOnly = field => !outboundOnlyFields.includes(field);
@@ -31,7 +31,7 @@ export function cartonSheetChoice(mode, sheets, saved, strict=false) {
  const picking=mode==='outbound'?sheets.filter(x=>pickingSheets.includes(clean(x.name))):[];
  if(picking.length)return picking.length===1?{sheet:picking[0]}:{status:'mapping'};
  const options = sheets.filter(x => names[mode].includes(clean(x.name)));
- return options.length === 1 ? { sheet: options[0] } : { status: options.length || saved ? 'mapping' : 'missing' };
+ return options.length === 1 ? { sheet: options[0], ...(mode==='inventory'&&saved?{ fallbackSaved:saved }:{}) } : { status: options.length || saved ? 'mapping' : 'missing' };
 }
 
 export function matchCartonHeaders(mode, rows, saved) {
@@ -138,7 +138,10 @@ export async function prepareCartonReferences(file, mappings, readWorkbook, env)
      return [{ kind: 'cartonLines', sheetIndex: chosen.sheet.index }];
     },
     selectColumns: ({ rows }) => {
-     const mapping = matchCartonHeaders(mode, rows, chosen.saved);
+     const saved=chosen.saved??chosen.fallbackSaved;
+     const savedMatch=saved&&matchCartonHeaders(mode,rows,saved);
+     const mapping=savedMatch??(!chosen.saved?matchCartonHeaders(mode,rows):null);
+     if(savedMatch)chosen.saved=saved;
      if (!mapping) cancel('mapping');
      // A composite Location needs an explicit separator rather than silently counting by the whole field.
      if (mode === 'inventory' && !chosen.saved?.separator && mapping.columns.id === undefined &&

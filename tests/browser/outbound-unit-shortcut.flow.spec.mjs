@@ -1,0 +1,24 @@
+import {expect} from '@playwright/test';
+import {cartonEvidenceWorkbook} from '../fixtures/carton-evidence-workbook.mjs';
+import {chooseOutboundCarton, enterScan, loadCartons, test} from './beam-fixture.mjs';
+test('Alt+B toggles only idle B2B Outbound scanner input',async({beam:page})=>{
+ await loadCartons(page,'Outbound',cartonEvidenceWorkbook());
+ await chooseOutboundCarton(page,'EVIDENCE-ORDER','CARTON-1');
+ const field=page.locator('#cartonScan'),unit=page.locator('#cartonScanCase');
+ await field.focus();
+ await page.keyboard.press('Alt+b');
+ await expect(unit).toHaveAttribute('aria-pressed','true');
+ await expect(field).toBeFocused();
+ await field.fill('B123');
+ await page.keyboard.press('Alt+b');
+ await expect(field).toHaveValue('B123');
+ await expect(unit).toHaveAttribute('aria-pressed','true');
+ await field.clear();
+ await field.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',altKey:true,repeat:true,bubbles:true})));
+ await field.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',altKey:true,isComposing:true,bubbles:true})));
+ await expect(unit).toHaveAttribute('aria-pressed','true');
+ await enterScan(field,'CASE-0006');
+ await expect(page.locator('#cartonInspectionCount')).toContainText('6');
+ await page.keyboard.press('Alt+b');
+ await expect(unit).toHaveAttribute('aria-pressed','false');
+});

@@ -1,5 +1,4 @@
 import { attachInspectionSignalPlacement, clearInspectionUndo, paintInspectionCount } from './components/inspection-console/status-summary.js';
-import { showInspectionCompletion } from './components/inspection-console/completion-feedback.js';
 import { bindProductCodeCopy } from './components/product-identity/copy.js';
 import { isInnerBoxCommand } from './domain/scanner-input.js';
 import { attachMobileCamera } from './platform/camera-scan.js';
@@ -313,10 +312,7 @@ const {inspectionReportState, referenceFingerprintState, awaitReferenceFingerpri
  selectedWorkStoreKey, readScanIndex, rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport,
  MappingUI, ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
  confirmationFingerprintGuard, audit, changed, draw, focusBeamInput,
- completionFeedback:record=>showInspectionCompletion($('returnPrimaryActions'),{
-  scope:receiptDisplay(record.receipt),quantity:$('returnInspectionCount').textContent,label:completionLabel(record),
-  matched:record.outcome==='matched',
- }),delivery:completionDelivery.returns(Engine),
+ completionFeedback:openReturnsCompletion,delivery:completionDelivery.returns(Engine),
 });
 
 const inspectionView=createInspectionView({
@@ -581,7 +577,7 @@ const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingL
  getIndex:Engine.getIndex,masterInfo:Engine.masterInfo,isEnglish:()=>language==='en',tr,esc,
 });
 const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,askToConfirm,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',openLabels:printing.openLabels,
- openReport:printing.openReport,openDispatch:printing.openDispatch,delivery:completionDelivery.cartons,openScanHistory:activity.openExternalHistory,
+ openReport:printing.openReport,openCompleted:(kind,source,details)=>openFinishedLauncher(kind,source,details),openDispatch:printing.openDispatch,delivery:completionDelivery.cartons,openScanHistory:activity.openExternalHistory,
  canReinspectLocal:()=>!isOrganizationInspection()&&completionDelivery.personal(),
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,organizationCartonProfile:MappingUI.organizationCartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
  showHome:()=>beamShowHome(),notice:showImportNotice,
@@ -626,10 +622,7 @@ returnReinspection=attachReturnReinspection({
  saved:()=>inspectionCompletion(),savedEvidence:()=>savedReturnConfirmation(state,state.receipt),
  render:()=>draw(true),syncLocation:syncAvailabilitySetting,closeResults:()=>closeOrderInfo(),scanSaved:scanAudio.play,
  focusScan:()=>{if(navigation.isInspection())focusBeamInput('barcode','returnRecheckClose');},
- completed:record=>showInspectionCompletion($('returnPrimaryActions'),{
-  scope:receiptDisplay(record.receipt),quantity:$('returnInspectionCount').textContent,label:completionLabel(record),
-  matched:record.outcome==='matched',
- }),
+ completed:openReturnsCompletion,
  scan(scope,barcode,events){
   const event={id:makeId(),barcode,kind:'code',qty:1,inputSource:'unified',at:new Date().toISOString(),
    sequence:1+[state.scans,events].reduce((max,list)=>list.reduce((n,item)=>Math.max(n,item.sequence||0),max),0),
@@ -836,9 +829,10 @@ $('beamOpenPortableArchive').onclick=()=>{
  archives.open($('fileMenuButton'));
 };
 const returnIntake=attachReturnIntake({archives,store:createIntakeStore({workspaceId:defaultInspectionWorkspace}),document,isEnglish:()=>language==='en',scope:()=>({raw:state.data.raw,catalog:state.data.sku,profile:MappingUI.cartonProfile().id}),findWaybills:value=>trackingMatches(value,()=>true,true),lookupRows:rawRows,customerFor:id=>uiIndex().orderSearch.get(id)?.names?.join(' / ')||rawRows(id)[0]?.seller,historyCustomerFor:id=>uiIndex().orderSearch.get(id)?.names?.join(' / '),orderFacts:PhoneOrderUI.intakeDetails,
- notifyComplete:(text,origin)=>noticeStrips.show(text,{tone:'complete',key:'return-intake-complete',origin}),focus:focusBeamInput,refreshLookup:()=>beamRender(),setIntakeNavigation:navigation.setReturnsIntake,allowed:id=>uiIndex().modeSets.b2c.has(id),isVisible:()=>!$('beamSearch').hidden});
+ notifyComplete:(text,origin)=>noticeStrips.show(text,{tone:'complete',key:'return-intake-complete',origin}),focus:focusBeamInput,refreshLookup:()=>beamRender(),setIntakeNavigation:navigation.setReturnsIntake,openCompleted:(details,current)=>openAuxiliaryCompletion('inbound',$('beamBack'),details,current),allowed:id=>uiIndex().modeSets.b2c.has(id),isVisible:()=>!$('beamSearch').hidden});
 const physicalReturns=attachPhysicalReturns({$,document,window,archives,l:beamL,getState:()=>state,Engine,trackingMatches,
  openUtilityDialog,askToConfirm,navigation,audio:scanAudio,drawPhysicalPickingLocation,workspaceId:defaultInspectionWorkspace,openScanHistory:activity.openExternalHistory,
+ openCompleted:(details,current)=>openAuxiliaryCompletion('returns',$('beamBack'),details,current),
  capturePublication(){
   const admitted=MappingUI.referenceAdmission(state.data.raw);
   return completionDelivery.physicalCapture(admitted??MappingUI.organizationCartonProfile()?.admission,
@@ -902,6 +896,29 @@ function beamShowHome(focus=true){return beamHome.showHome(focus);}
 const quickNotFound=()=>beamL('일치하는 대상을 찾지 못했어요. 검색어를 다시 확인해 주세요.','No match. Check your search and try again.');
 const quickAmbiguous=()=>beamL('같은 번호가 여러 대상에 있어요. 해당 작업의 검색 화면에서 선택해 주세요.','Several scopes share that identifier. Choose one in the work search.');
 const canLeaveForLauncher=()=>!dataImportBusy&&!returnReinspection.isBusy()&&!returnIntake.hasActiveProduct()&&navigation.canQuickLeave()&&cartonWorkspace.canQuickLeave()&&!(navigation.isInspection()&&$('barcode').value.trim());
+async function openReturnsCompletion(record){
+ const receipt=state.receipt,batch=state.currentBatch,data=state.data;
+ const current=()=>navigation.isInspection()&&state.receipt===receipt&&state.currentBatch===batch&&state.data===data;
+ if(!current()||receipt!==record.receipt||!await browserRecovery.flushSaved()||!current())return;
+ const meta=rawRows(receipt),store=state.searchMode==='b2c'?'':state.storeSelection?.name||state.store;
+ const waybill=state.searchMode==='b2c'?meta[0]?.returnTracking:state.workWaybill;
+ const rows=reconcileView(data,receipt,state.scans).filter(row=>row.actual>0)
+  .map(row=>[row.name||row.sku||row.barcode,row.actual.toLocaleString()+' EA']);
+ openFinishedLauncher('returns',$('beamBack'),{
+  scope:store||receiptDisplay(receipt),identifier:[waybill,receiptDisplay(receipt)].filter(Boolean).join(' · '),
+  barcode:waybill||receiptDisplay(receipt),rows,quantity:$('returnInspectionCount').textContent,label:completionLabel(record),matched:record.outcome==='matched',
+  print:()=>{if(current())printing.printReturnsComparison();},
+ });
+}
+function openAuxiliaryCompletion(kind,source,details,current){
+ if(!current())return false;
+ return openFinishedLauncher(kind,source,{
+  ...details,print:()=>{if(current())printing.printCompletionReceipt(details,current);},
+ });
+}
+function openFinishedLauncher(kind,source,details){
+ return commandBar.openCompleted(source,{kind,...details});
+}
 const commandBar=attachCommandBar({$,document,window,l:beamL,navigation,showHome:beamShowHome,
  openSearch:kind=>kind==='returns'?beamNewSearch():beamHome.openSearch(kind),openWorkspace:source=>workFolders.openDirectory(source),openNewTask:openReturnAdd,
  canLeave:canLeaveForLauncher,

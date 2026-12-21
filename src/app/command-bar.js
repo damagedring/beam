@@ -1,3 +1,4 @@
+import {encodeReceiptCode128} from '../domain/code128.js';
 import {createOutboundReceipts} from '../features/cartons/outbound-receipts.js';
 import {commandReturnReel} from './command-return-reel.js';
 const modes=[
@@ -17,17 +18,21 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  const dockAnchor=document.createComment('beam-command-dock'),heroAnchor=document.createComment('beam-home-hero');
  const close=$('beamCommandClose'),resume=$('beamCommandResume'),workFolders=$('beamWorkFolder');
  hero.before(heroAnchor);
+ const workMark=$('beamHomeCommand').querySelector('svg').cloneNode(true);
+ workMark.querySelector('defs')?.remove();
+ workMark.classList.add('beam-work-mark');
+ hero.append(workMark);
  dialog.before(dockAnchor);
  $('beamHomeTitle').prepend($('beamHomeCommand'));
  $('beamHomeCommand').removeAttribute('aria-haspopup');
- const browse=$('beamCommandBrowse'),tools=$('beamCommandHomeTools'),filterToggle=$('beamCommandFilterToggle');
- let homeFilters=false;
+ const browse=$('beamCommandBrowse'),tools=$('beamCommandHomeTools');
+ const completion=$('beamCommandCompletion'),receipt=$('beamCommandFinishedReceipt'),result=$('beamCommandFinishedResult'),pdf=$('beamCommandFinishedPdf');
  const inline=()=>dialog.hasAttribute('data-home');
  const homeLayout=()=>inline()||dialog.hasAttribute('data-launcher-home');
  function putHomeInLauncher(){
   if(dialog.hasAttribute('data-launcher-home'))return;
   dialog.dataset.launcherHome='';
-  dialog.append(hero,close);
+  dialog.append(hero,close,workMark);
   homeAnchor.append(panel);
   document.dispatchEvent(new window.CustomEvent('beam-launcher-home',{detail:true}));
  }
@@ -37,6 +42,7 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   dialog.append(panel);
   form.querySelector('.beam-command-bar').insertBefore(close,create);
   heroAnchor.after(hero);
+  hero.append(workMark);
   document.dispatchEvent(new window.CustomEvent('beam-launcher-home',{detail:false}));
  }
  function leaveForHomeControl(){
@@ -110,15 +116,13 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   const returns=selected?.kind==='returns';
   resume.hidden=inline()||!navigation.isInspection();
   tools.hidden=!homeLayout()||(!selected&&resume.hidden);
-  filterToggle.hidden=!returns;
-  filterToggle.setAttribute('aria-expanded',String(returns&&homeFilters));
-  returnsFilters.hidden=!returns||homeLayout()&&!homeFilters;
+  returnsFilters.hidden=!returns;
   const prompt=selected?.kind==='outbound'?l('박스 라벨','Carton label'):inventory
    ?l('로케이션 / 라벨','Location / carton'):selected?.kind==='returns'
     ?returnMode==='b2c'?l('고객명 · 전화 · 송장 · 원주문','Name · phone · tracking · order'):l('매장명 · 원주문 · ASN','Store · original order · ASN'):l('스캔하거나 입력','Scan or type');
   label.textContent=selected?.kind==='returns'?
    l('매장명, 고객명, 원주문번호, 외부식별자, 반송장 번호','Store, customer, original order, external ID, or return waybill'):prompt;
-  input.placeholder=prompt;input.enterKeyHint=inventory?'next':selected?.kind==='returns'?'search':'go';
+  input.placeholder=!completion.hidden&&returns?l('다음 반송장 스캔 또는 검색','Scan or search the next return waybill'):prompt;input.enterKeyHint=inventory?'next':selected?.kind==='returns'?'search':'go';
   box.placeholder=l('박스라벨 (선택)','Carton (optional)');
   boxField.hidden=!inventory||!inventoryLocation;box.disabled=boxField.hidden;
   input.disabled=!selected;go.disabled=!selected||!input.value.trim();
@@ -133,7 +137,7 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
    button.append(note);
   }
   button.onclick=()=>{
-   epoch++;inventoryLocation='';homeFilters=false;selected=item;input.value='';box.value='';clue.value='';clearMatches();dropdown(false);announce('');update();input.focus({preventScroll:true});
+   epoch++;inventoryLocation='';selected=item;input.value='';box.value='';clue.value='';clearMatches();dropdown(false);announce('');update();input.focus({preventScroll:true});
   };
   menu.append(button);
  }
@@ -157,7 +161,6 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  const home=document.createElement('button');home.type='button';home.id='beamCommandHome';
  home.dataset.ko='홈으로';home.dataset.en='Go to Home';home.textContent=l(home.dataset.ko,home.dataset.en);
  home.onclick=()=>{if(!canLeave()){dropdown(false);announce(blocked());return;}leavePanel();showHome();};
- filterToggle.onclick=()=>{homeFilters=!homeFilters;update();};
  browse.onclick=()=>{
   if(!selected)return;
   if(!canLeave()){announce(blocked());return;}
@@ -172,7 +175,7 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   if(isHome===inline()&&(!isHome||dialog.open))return;
   if(dialog.open)dialog.close();
   restoreHome();
-  epoch++;leaving=false;trigger=null;inventoryLocation='';homeFilters=false;
+  epoch++;leaving=false;trigger=null;inventoryLocation='';
   if(isHome){
    dialog.dataset.home='';delete dialog.dataset.dock;dialog.setAttribute('role','region');
    homeAnchor.append(dialog);bar.append(create);
@@ -197,19 +200,19 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   dialog.style.setProperty('--command-top',viewport.offsetTop+'px');
  }
  for(const type of ['resize','scroll'])viewport?.addEventListener(type,fit);
- function openFrom(source){
-  if(document.querySelector('dialog:modal'))return false;
+ function openFrom(source,finished=null){
+  if(!source||document.querySelector('dialog:modal'))return false;
   if(inline()){choose.focus({preventScroll:true});return true;}
   if(dialog.open)return false;
   epoch++;presentation++;leaving=false;inventoryLocation='';trigger=source;
   const dock=trigger.closest('[data-launch-dock]'),context=active(dock);
-  const mark=dock&&trigger.querySelector('svg').getBoundingClientRect();
-  selected=modes.find(item=>item.kind===context.kind)??null;
-  homeFilters=false;
+  const mark=dock&&trigger.querySelector('svg')?.getBoundingClientRect();
+  selected=modes.find(item=>item.kind===(finished?.kind??context.kind))??null;
+  showFinished(finished);
   putHomeInLauncher();
   if(dock)dialog.dataset.dock='';else delete dialog.dataset.dock;
   returnMode=context.returnMode;clue.value='';received.checked=context.includeReceived;channels();
-  input.value=selected?.kind==='returns'?context.store??'':'';
+  input.value=selected?.kind==='returns'&&!finished?context.store??'':'';
   box.value='';clearMatches();dropdown(false);announce('');update();
   dialog.showModal();fit();
   if(mark&&window.matchMedia('(hover:hover) and (min-width:761px) and (prefers-reduced-motion:no-preference)').matches){
@@ -234,6 +237,7 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  dialog.addEventListener('close',()=>{
   if(dialog.open)return; // A newer launch may precede the native close event.
   restoreHome();
+  showFinished(null);
   epoch++;clearMatches();
   dialog.style.removeProperty('--command-height');dialog.style.removeProperty('--command-top');
   if(!leaving){
@@ -248,7 +252,6 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  function dismissLayer(){
   if(!menu.hidden){dropdown(false);choose.focus({preventScroll:true});return true;}
   if((cartonResults&&picker.back())||reel.back())return true;
-  if(homeFilters){homeFilters=false;update();filterToggle.focus({preventScroll:true});return true;}
   return false;
  }
  dialog.addEventListener('keydown',e=>{
@@ -334,5 +337,39 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   void submit(null,false,true);
  });
 
- return {openFrom};
+ function showFinished(finished){
+  completion.hidden=!finished;
+  completion.toggleAttribute('data-matched',finished?.matched===true);
+  receipt.textContent=finished?.scope??'';
+  const stamp=$('beamCommandFinishedIdentifier'),lines=$('beamCommandFinishedLines');
+  stamp.textContent=finished?.identifier??'';
+  lines.replaceChildren();
+  for(const [name,count] of (finished?.rows??[]).slice(0,4)){
+   const line=document.createElement('li'),item=document.createElement('span'),qty=document.createElement('b');
+   item.textContent=name;qty.textContent=count;line.append(item,qty);lines.append(line);
+  }
+  const code=$('beamCommandFinishedBarcode');
+  code.replaceChildren();code.hidden=true;
+  if(finished?.barcode&&/^[\x20-\x7e]{1,80}$/.test(finished.barcode)){
+   const {runs,modules}=encodeReceiptCode128(finished.barcode);
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+   svg.setAttribute('viewBox','0 0 '+modules+' 24');
+   let offset=10;
+   runs.forEach((width,index)=>{
+    if(index%2===0){
+     const bar=document.createElementNS(svg.namespaceURI,'rect');
+     bar.setAttribute('x',String(offset));bar.setAttribute('width',String(width));bar.setAttribute('height','24');svg.append(bar);
+    }
+    offset+=width;
+   });
+   code.append(svg);code.hidden=false;
+  }
+  result.textContent=finished?[finished.label,finished.quantity].filter(Boolean).join(' · '):'';
+  pdf.hidden=!finished?.print;
+  pdf.onclick=finished?.print?()=>{if(dialog.open)finished.print();}:null;
+  const next=$('beamCommandFinishedNext');
+  next.hidden=!finished?.next;
+  next.onclick=finished?.next?()=>{leavePanel();finished.next();}:null;
+ }
+ return {openFrom,openCompleted:(source,finished)=>openFrom(source,finished)};
 }

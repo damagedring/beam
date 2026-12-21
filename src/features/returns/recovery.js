@@ -187,7 +187,12 @@ export function createBrowserRecovery(api){
   if(!scoped||entry?.key!==scoped.key||current?.revision!==previousRevision||current.draft||!still(current.context))return;
   current.revision=entry.revision;
  }
- return {schedule,flush,recover,replace,discard,restoreCorrection,adoptCorrection,refresh:()=>api.paint(display),stop(){stopped=true;clearTimeout(timer);}};
+ return {schedule,flush,async flushSaved(){
+  const requested=version;
+  await flush();
+  if(savedVersion<requested&&inflight)await inflight;
+  return savedVersion>=requested;
+ },recover,replace,discard,restoreCorrection,adoptCorrection,refresh:()=>api.paint(display),stop(){stopped=true;clearTimeout(timer);}};
 }
 
 const scopesOf=work=>{

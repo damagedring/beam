@@ -140,12 +140,12 @@
   background:color-mix(in srgb,var(--beam-canvas) 74%,transparent);
   backdrop-filter:blur(13px) saturate(.48);
  }
- html[data-theme=dark] body #beamCommand[data-dock]::backdrop{
+ html[data-theme=dark] body #beamCommand:is([data-dock],[data-launcher-home])::backdrop{
   background:color-mix(in srgb,var(--beam-canvas) 74%,transparent);
   backdrop-filter:blur(13px) saturate(.48);
  }
  @media(prefers-reduced-transparency:reduce){
-  html[data-theme] body #beamCommand[data-dock]::backdrop{background:var(--beam-canvas);backdrop-filter:none}
+  html[data-theme] body #beamCommand:is([data-dock],[data-launcher-home])::backdrop{background:var(--beam-canvas);backdrop-filter:none}
  }
  html[data-theme] body #beamCommand[data-launcher-home][open]{align-items:start;overflow:auto;padding-bottom:max(20px,env(safe-area-inset-bottom))}
  #beamCommand .beam-command-output:has(#beamCommandFeedback:empty):has(#beamCommandMatches[hidden]):has(#beamCommandCartons[hidden]){display:none}
@@ -263,7 +263,7 @@
 
 /* Contextual launch: the dock stays put, paper floats above it. Home is unchanged. */
 @media screen {
- html[data-theme=light] body #beamCommand[data-dock]::backdrop{
+ html[data-theme=light] body #beamCommand:is([data-dock],[data-launcher-home])::backdrop{
   background:rgb(247 247 243 / .59);backdrop-filter:blur(15px) saturate(.38)
  }
  #beamCommand[data-dock][open]::backdrop{animation:beam-dock-frost-in .28s ease-out both}
@@ -300,7 +300,7 @@
   #beamCommand[data-dock] #beamCommandResults{max-height:min(400px,max(120px,calc(var(--command-height,100dvh) - 150px)))}
   #beamCommand[data-dock] #beamCommandValue{font-weight:550}
  }
- @media(prefers-reduced-transparency:reduce){html[data-theme] body #beamCommand[data-dock]::backdrop{background:var(--beam-canvas);backdrop-filter:none}}
+ @media(prefers-reduced-transparency:reduce){html[data-theme] body #beamCommand:is([data-dock],[data-launcher-home])::backdrop{background:var(--beam-canvas);backdrop-filter:none}}
  @media(prefers-reduced-motion:reduce){
   #beamCommand[data-dock][open]::backdrop,#beamCommand[data-dock] #beamCommandResults > :not([hidden]){animation:none}
  }

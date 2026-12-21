@@ -204,6 +204,7 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
   const cartons=await prepareCartonReferences(file,canonical?tx.cartonMappings:MappingUI.cartonProfile().mappings,readSpreadsheet,{
    Engine,language:isEnglish()?'en':'ko',productCatalog:cartonDestination.data.sku,workbookSource,canonical:!!canonical,
   });
+  if(cartons.results.inventory?.status==='ready')await cartonWorkspace.flushInventoryReference();
   tx.assertAuthority();
   const retained=currentWork(cartonDestination)?cartonWorkspace.applyCombined({...cartons,admission:canonical},cartonContext):Object.keys(cartons.results);
   if(retained.includes('outbound')&&cartons.results.outbound?.status==='ready'){MappingUI.offerWorkbookRetry();MappingUI.refresh();}

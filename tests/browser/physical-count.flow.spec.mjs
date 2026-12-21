@@ -107,7 +107,8 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await page.setViewportSize({ width:1440, height:900 });
   await page.screenshot({path:testInfo.outputPath('desktop.png')});
   await clickReceiptAction(page,'#physicalFinish');
-  await expect(page.locator('.inspection-completion-feedback:popover-open')).toContainText('4 EA');
+  await expect(page.locator('#beamCommandCompletion')).toContainText('4 EA');
+  await page.locator('#beamCommandFinishedNext').click();
   await expect(inspection).toBeHidden();
   await expect(dialog).toBeVisible();
   await expect(page.locator('#physicalWaybill')).toBeFocused();

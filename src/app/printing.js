@@ -142,6 +142,13 @@ for(const [id,kind] of [['print','comparison'],['evidence','history']]){
    });
   },
   printReturnsComparison:()=>openPrintDocument('comparison'),
+  printCompletionReceipt({scope,quantity,label,rows=[]},stillCurrent){
+   const line=(name,value)=>'<tr><th scope="row">'+esc(name)+'</th><td>'+esc(value)+'</td></tr>';
+   const markup='<article class="print-report"><h1>'+esc(label)+'</h1><table><tbody>'+
+    line(printL('작업','Work'),scope)+line(printL('수량','Quantity'),quantity)+
+    rows.map(([name,value])=>line(name,value)).join('')+'</tbody></table></article>';
+   printSession.open({paper:'portrait',markup},{title:'Beam · '+scope,stillCurrent});
+  },
   openReport:(context,stillCurrent,options)=>openCartonPrint(renderInspectionReport(context),context.orderId,stillCurrent,options),
   openDispatch:(context,stillCurrent)=>openCartonPrint(renderOutboundDispatch(context),context.orderId,stillCurrent),
  };

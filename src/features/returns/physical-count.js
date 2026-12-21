@@ -25,7 +25,7 @@ import {physicalAdmission, physicalRevision, physicalWorkspaceFor} from './physi
 import {createInspectionExceptionShelf} from '../../components/inspection-console/exception-shelf.js';
 import { showInspectionCompletion } from '../../components/inspection-console/completion-feedback.js';
 
-export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, archives, capturePublication, publicationQueued, getPhysicalGrades=()=>[], getReferenceHeaders=()=>undefined, openFiling=()=>{}, openFolders=()=>{} }) {
+export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, archives, capturePublication, publicationQueued, openCompleted=()=>false, getPhysicalGrades=()=>[], getReferenceHeaders=()=>undefined, openFiling=()=>{}, openFolders=()=>{} }) {
   const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
   if (!dialog || !launch) return { update: () => {}, readiness: () => ({ mayReload: true }) };
   const screen = $('physicalActive'), wideRecent=window.matchMedia(desktopRecentQuery);
@@ -826,8 +826,21 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const at = new Date().toISOString();
     const completed = physicalRevision({...active,finishedAt:at},at);
     if (await save(completed.record,active.revision,completed.entries)) {
+      if(screen.hidden)return;
+      render();
+      const current=()=>navigation.isPhysical()&&records===source&&active?.revision===completed.record.revision;
+      const next=()=>{
+        if(!current())return;
+        if(completed.record.fieldInspection)showFieldCompletion(completed.record,total);
+        else returnToSetup(l('완료했어요. 다음 반송장을 스캔하세요.', 'Finished. Scan the next waybill.'));
+      };
+      const opened=openCompleted({
+        scope:scopeLabel(completed.record),quantity:total.toLocaleString()+' EA',
+        label:l('검수 완료','Inspection complete'),next,
+        rows:summarizePhysicalCount(completed.record).rows.map(row=>[[row.sku||row.code,row.grade].filter(Boolean).join(' · '),row.qty.toLocaleString()+' EA']),
+      },current);
+      if(opened)return;
       if(completed.record.fieldInspection){
-        if(screen.hidden)return;
         render();
         showFieldCompletion(completed.record,total);
       }else{

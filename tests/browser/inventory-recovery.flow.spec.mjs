@@ -136,3 +136,27 @@ test('checkpoint revisions serialize tabs, preserve unfinished work on Clear, an
   expect(results).toMatchObject({ won:true, staleSave:false, wrongMethod:false, staleFinish:'stale',
     afterClear:{ revision:'first', events:[{ value:'00010' }] }, generationRotated:true, retiredWrite:false, fresh:null, expired:null });
 });
+
+test('combined reference replacement isolates saved inventory draft by workbook', async ({beam:page})=>{
+  const {referenceSettings,chooseReferenceFile,mapWorkbook,mapConfirm,annexMapping}=await import('./reference-fixture.mjs');
+  const {goBeamHome}=await import('./beam-fixture.mjs');
+  await load(page,2);
+  await chooseInventoryScope(page,location,boxA);
+  await enterScan(input(page),code);
+  await expect.poll(async()=> (await checkpointEvents(page))[0]?.length).toBe(1);
+  await chooseReferenceFile(page,await referenceSettings(page),workbook(5));
+  await mapConfirm(await mapWorkbook(page,'Fictional Annex',annexMapping)).click();
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+  await goBeamHome(page);
+  await openCartons(page,'Inventory');
+  await chooseInventoryScope(page,location,boxA);
+  await expect(input(page)).toBeEnabled();
+  await expect(sequence(page)).toHaveCount(0);
+  await expect(page.locator('#cartonInspectionCount')).toContainText('5');
+  await chooseReferenceFile(page,await referenceSettings(page),workbook(2));
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+  await goBeamHome(page);
+  await openCartons(page,'Inventory');
+  await chooseInventoryScope(page,location,boxA);
+  await expect(sequence(page)).toHaveCount(1);
+});

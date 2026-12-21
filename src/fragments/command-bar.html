@@ -28,9 +28,23 @@
    <div id="beamCommandChoices" class="beam-command-choices" role="group" aria-labelledby="beamCommandTitle" hidden></div>
    <div id="beamCommandHomeTools" hidden>
     <button type="button" id="beamCommandResume" hidden data-ko="검수로 돌아가기" data-en="Return to inspection">검수로 돌아가기</button>
-    <button type="button" id="beamCommandFilterToggle" aria-controls="beamCommandReturnFilters" aria-expanded="false" data-ko="검색 옵션" data-en="Search options">검색 옵션</button>
     <button id="beamCommandBrowse" type="button" data-ko="검색 화면 열기" data-en="Open search screen">검색 화면 열기</button>
    </div>
+   <section id="beamCommandCompletion" aria-label="Results" hidden>
+    <article class="beam-finished-receipt">
+     <small data-ko="방금 완료한 영수증" data-en="Just completed">방금 완료한 영수증</small>
+     <strong id="beamCommandFinishedReceipt"></strong>
+     <span id="beamCommandFinishedIdentifier"></span>
+     <span id="beamCommandFinishedBarcode" aria-hidden="true" hidden></span>
+     <ul id="beamCommandFinishedLines"></ul>
+     <button id="beamCommandFinishedPdf" type="button" data-ko="PDF 저장" data-en="Save PDF" hidden>PDF 저장</button>
+    </article>
+    <article class="beam-finished-result">
+     <small>Results</small>
+     <strong id="beamCommandFinishedResult"></strong>
+     <button id="beamCommandFinishedNext" type="button" data-ko="다음 작업" data-en="Next task" hidden>다음 작업</button>
+    </article>
+   </section>
    <div id="beamCommandReturnFilters" hidden>
     <button type="button" data-launch-channel="b2b" aria-pressed="true">B2B</button>
     <button type="button" data-launch-channel="b2c" aria-pressed="false">B2C</button>

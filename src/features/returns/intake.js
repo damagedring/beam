@@ -7,7 +7,7 @@ import { createIntakeHistory } from './intake-history.js';
 import { createIntakeStamps } from './intake-stamps.js';
 import { intakeWaybill, makeIntakeCatalog, makeIntakePlan, resolveIntakeScan, intakeRecordMatches } from './intake-model.js';
 
-export function attachReturnIntake({ store, document, isEnglish, scope, archives, findWaybills, lookupRows, focus, refreshLookup, setIntakeNavigation = () => {}, allowed, isVisible, customerFor, historyCustomerFor = () => '', orderFacts, notifyComplete }) {
+export function attachReturnIntake({ store, document, isEnglish, scope, archives, findWaybills, lookupRows, focus, refreshLookup, setIntakeNavigation = () => {}, allowed, isVisible, customerFor, historyCustomerFor = () => '', orderFacts, notifyComplete, openCompleted=()=>false }) {
   const $ = id => document.getElementById(id);
   const search = $('returnAsnLookup'), finder = $('beamFindFold'), panel = $('returnIntake'), form = $('returnIntakeForm'), field = $('returnIntakeScan');
   const title = $('returnIntakeTarget'), notice = $('returnIntakeNotice');
@@ -176,6 +176,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, archives
     const previous = active; update();
     if (previous && !active) return;
     const capture = lastContext;
+    let completion=null;
     field.value = ''; busy = true; status = ''; render();
     try {
       const response = await scan(value, capture, source);
@@ -184,7 +185,8 @@ export function attachReturnIntake({ store, document, isEnglish, scope, archives
         const quantity=completed.toLocaleString()+' / '+completed.toLocaleString()+' EA';
         const label=l('입고 기록 완료', 'Intake recorded');
         notifyComplete(label+' · '+quantity,panel);
-        void showInspectionCompletion(form,{scope:previous?.waybill,quantity,label});
+        completion={scope:previous?.waybill,quantity,label,matched:true,next:()=>field.focus({preventScroll:true}),
+          rows:[...(previous?.counts??[])].map(([code,count])=>[code,String(count)])};
       }
     } catch { if (matchesContext(capture)) status = 'storage'; }
     finally {
@@ -192,6 +194,9 @@ export function attachReturnIntake({ store, document, isEnglish, scope, archives
       if (!current()) active = null;
       if (current()) {
         render();
+        if(completion&&!openCompleted(completion,()=>current()&&matchesContext(capture)&&!active)){
+          void showInspectionCompletion(form,completion);
+        }
         // Scanner focus remains in the same input across product and waybill steps.
         if (document.activeElement === field || document.activeElement === form.querySelector('button[type=submit]')) field.focus({ preventScroll: true });
       }

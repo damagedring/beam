@@ -28,7 +28,7 @@ import { catalogCasePacks, codeKey, exactInventoryScope, inventoryCandidates, ma
 import {activeExceptionKeys,createExceptionIndex,createInspectionExceptionShelf} from '../../components/inspection-console/exception-shelf.js';
 import { showInspectionCompletion } from '../../components/inspection-console/completion-feedback.js';
 
-export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,engine,isEnglish,openLabels,openReport,openDispatch,openScanHistory,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,drawCartonPickingLocation,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery,canReinspectLocal=()=>false}){
+export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,engine,isEnglish,openLabels,openReport,openCompleted=()=>false,openDispatch,openScanHistory,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,drawCartonPickingLocation,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery,canReinspectLocal=()=>false}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
  const history=$('cartonHistory'),wideRecent=window.matchMedia(desktopRecentQuery);
  bindScanSequence($('cartonScanSequence'),history);
@@ -747,6 +747,17 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   renderSearch();
  };
  $('cartonBoxQuery').oninput=()=>{inventoryReceipt=false;renderSearch();};
+ document.addEventListener('keydown',event=>{
+  if(event.code!=='KeyB'||!event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.repeat||
+     event.isComposing||event.keyCode===229||event.defaultPrevented||mode!=='outbound'||
+     !inspectionActive()||pendingCase||document.querySelector('dialog:modal'))return;
+  const field=$('cartonScan'), target=event.target;
+  if(field.disabled||field.value||!(target===field||target===document.body||
+     root.contains(target)&&!target.closest('input,textarea,select,[contenteditable]:not([contenteditable=false])')))return;
+  const button=$(scanUnit==='case'?'cartonScanEach':'cartonScanCase');
+  if(button.disabled||button.hidden)return;
+  event.preventDefault();button.click();
+ });
  for(const [id,unit] of [['cartonScanEach','each'],['cartonScanCase','case']]){
   $(id).onclick=()=>{
    if($(id).disabled||!inspectionActive()||scanUnit===unit)return;
@@ -814,12 +825,20 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   const correcting=reinspection.active();
   const saved=correcting?await reinspection.finish(s):await persistence.finish(s,hasDifference,rows);
   if(!saved||!inspectionActive()||!matchesSelection(s))return;
-  const feedback=showInspectionCompletion($('cartonPrimaryActions'),{
+  const completion={
    scope:s.box??s.group.id,
    quantity:$('cartonInspectionCount').textContent,matched:!hasDifference,
    label:hasDifference?l('실물 확인 완료 · 차이 있음','Physical count confirmed · discrepancies remain'):l('검수 완료','Inspection complete'),
-  });
-  if(!correcting&&s.mode==='outbound'){
+  };
+  const reportAfter=reportAvailable()?snapshotReport():null;
+  const canNext=!correcting&&s.mode==='outbound';
+  if(openCompleted(s.mode,$('cartonScanForm').querySelector('[data-launch-anchor]'),{
+   ...completion,
+   print:reportAfter?()=>void printReport(reportAfter):null,
+   next:canNext?()=>{if(inspectionActive()&&matchesSelection(s))nextCarton.open(s);}:null,
+  }))return;
+  const feedback=showInspectionCompletion($('cartonPrimaryActions'),completion);
+  if(canNext){
    await feedback;
    if(inspectionActive()&&matchesSelection(s)&&!document.querySelector('dialog[open]'))nextCarton.open(s);
   }
@@ -936,6 +955,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    if(!target||row.box!==null&&!target.boxes.has(row.box))return false;
    return this.openQuickScope(row.kind,{group:target,box:row.box},show);
   },
+  flushInventoryReference:()=>inventoryDrafts.flush(),
   connectionContext:()=>['outbound','inventory'].map(kind=>work.reference(kind)),
   applyCombined({file,results,packs,productCatalog,outboundDemand:demand,admission},previous){
    combinedReference={file,packs,productCatalog};
@@ -950,7 +970,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
     combinedStatus.set(kind,result.status);
     if(result.status!=='ready'){if(work.reference(kind))retained.push(kind);continue;}
     // A new combined workbook never implicitly discards this workflow's scans.
-    if(reinspection.hasEdits(kind)||(kind!=='outbound'&&work.hasJobs(kind))||(admission&&work.hasScans(kind))){combinedStatus.set(kind,'preserved');retained.push(kind);continue;}
+    if(reinspection.hasEdits(kind)||(kind==='inventory'&&inventoryDrafts.unsaved())||(admission&&work.hasScans(kind))){combinedStatus.set(kind,'preserved');retained.push(kind);continue;}
     installReference(kind,file,result.index,admission);
    }
    if(!root.hidden)render();

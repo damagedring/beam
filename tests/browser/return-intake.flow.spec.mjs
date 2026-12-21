@@ -35,7 +35,8 @@ test('normal B2C import records only expected product scans, resumes after reloa
   await enterScan(field, '0000001');
   await expect(target).toHaveText('반송장번호 스캔');
   await expect(state).toContainText('입고 기록 완료');
-  await expect(page.locator('.inspection-completion-feedback:popover-open')).toContainText('2 / 2 EA');
+  await expect(page.locator('#beamCommandCompletion')).toContainText('2 / 2 EA');
+  await page.locator('#beamCommandFinishedNext').click();
   await expect(field).toBeFocused();
   await enterScan(field, '001234');
   await expect(state).toContainText('이미 입고 기록을 완료');
@@ -242,7 +243,6 @@ test('B2C launcher shows the real receipt barcode without local intake confirmat
   await page.locator('#beamHomeBack').click();
   const dialog=page.locator('#beamCommand');
   await expect(dialog).toBeVisible();
-  await dialog.locator('#beamCommandFilterToggle').click();
   await dialog.locator('[data-launch-channel=b2c]').click();
   await enterScan(dialog.locator('#beamCommandValue'), 'Intake Demo');
   const receipt=dialog.locator('#beamCommandMatches [data-center=true]');
