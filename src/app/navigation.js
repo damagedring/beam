@@ -60,5 +60,5 @@ export function createNavigation(doc, cartons) {
     syncReturnControls();
   }
 
-  return { show, setReturnsIntake, canQuickLeave:()=>!intakeSaving&&(view!=='physical'||mayLeavePhysical()), isPhysical: () => view === 'physical', protectPhysical(leave) { mayLeavePhysical = leave; }, isInspection: () => view === 'inspection', watchView(listener) { viewListeners.add(listener); listener(view); } };
+  return { show, refreshLanguage:syncReturnControls, setReturnsIntake, canQuickLeave:()=>!intakeSaving&&(view!=='physical'||mayLeavePhysical()), isPhysical: () => view === 'physical', protectPhysical(leave) { mayLeavePhysical = leave; }, isInspection: () => view === 'inspection', watchView(listener) { viewListeners.add(listener); listener(view); } };
 }

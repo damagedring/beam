@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { enterScan, openScopeReceipt, returnsInspection, test } from './beam-fixture.mjs';
+import { enterScan, openScopeReceipt, returnsInspection, loadCartons, chooseInventoryScope, test } from './beam-fixture.mjs';
 
 // The Playwright clock replaces Event.timeStamp. Keep actual input stamps here.
 test.use({fixedInspectionClock:false});
@@ -135,4 +135,54 @@ test('scan dock focus uses a surface cue while preserving forced-color focus',as
  await expect.poll(async()=>(await readFocus()).outline).toBe('solid');
  await enterScan(field,barcode);
  await expect(page.locator('#scanActivity [data-sequence-row]')).toHaveCount(1);
+});
+
+test('discrepancy summaries copy exact SKU and barcode without duplicate text or changing inspection',async({beam:page},info)=>{
+ await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+ await returnsInspection(page,{singleOrder:true});
+ const pane=page.locator('#discrepancyPopover'),scan=page.locator('#barcode'),read=()=>page.evaluate(()=>navigator.clipboard.readText());
+ for(const mode of ['missing','excess']){
+  if(mode==='excess'){await page.setViewportSize({width:390,height:844});for(let i=0;i<4;i++)await enterScan(scan,barcode);}
+  await page.locator('#'+mode+'Details').click();
+  const row=pane.locator('.discrepancy-product').first(),sku=row.locator('[data-copy-product-code=sku]'),code=row.locator('[data-copy-product-code=barcode]');
+  await expect(sku).toHaveCount(1);await expect(code).toHaveCount(1);
+  await expect(row.locator('small')).not.toContainText('SKU-A');await expect(row.locator('small')).not.toContainText(barcode);
+  await sku.click();await expect.poll(read).toBe('SKU-A');
+  await code.press('Space');await expect.poll(read).toBe(barcode);
+  await expect(row.locator('b')).toHaveText(mode==='missing'?'-3':'+1');
+  if(mode==='missing')await expect(row.locator('[data-return-label]')).toBeVisible();
+  const p=await pane.boundingBox();for(const badge of [sku,code]){const b=await badge.boundingBox();expect(b.x).toBeGreaterThanOrEqual(p.x);expect(b.x+b.width).toBeLessThanOrEqual(p.x+p.width);}
+  await page.screenshot({path:info.outputPath('discrepancy-'+mode+'.png')});
+  await pane.locator('#discrepancyClose').click();
+ }
+ await enterScan(scan,'UNKNOWN-000012');
+ await page.locator('#outsideDetails').click();
+ const row=pane.locator('.discrepancy-product').filter({hasText:'UNKNOWN-000012'});
+ await expect(row.locator('[data-copy-product-code=sku]')).toHaveCount(0);
+ const unknown=row.locator('[data-copy-product-code=barcode]');await expect(unknown).toHaveCount(1);
+ const total=await page.locator('#actual').textContent();
+ await unknown.click();await expect.poll(read).toBe('UNKNOWN-000012');
+ await expect(page.locator('#actual')).toHaveText(total);
+});
+
+test('carton discrepancy summaries reuse exact clipboard badges in the selected locale',async({beam:page})=>{
+ await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+ await loadCartons(page,'Inventory');await chooseInventoryScope(page,'LOC-1');
+ await page.locator('#fileMenuButton').click();await page.locator('#language').click();if(await page.locator('#fileMenuPanel').isVisible())await page.locator('#fileMenuButton').click();
+ const pane=page.locator('#cartonDiscrepancyPopover');
+ await page.locator('#inventoryExceptions [data-kind=short]').click();
+ const row=pane.locator('.discrepancy-product').first(),read=()=>page.evaluate(()=>navigator.clipboard.readText());
+ const sku=row.locator('[data-copy-product-code=sku]'),barcode=row.locator('[data-copy-product-code=barcode]');
+ await expect(sku).toBeVisible();await expect(barcode).toBeVisible();
+ const s=await sku.getAttribute('data-copy-value'),b=await barcode.getAttribute('data-copy-value');
+ await sku.click();await expect.poll(read).toBe(s);await expect(sku).toHaveAttribute('data-copy-feedback','Copied');
+ await barcode.click();await expect.poll(read).toBe(b);
+ await expect(barcode).toHaveAttribute('title', 'Barcode: '+b);
+ await expect(row.locator('small')).toHaveCount(0);
+ await pane.locator('#cartonDiscrepancyClose').click();
+ await enterScan(page.locator('#cartonScan'),'UNVERIFIED-DEMO-999');
+ await page.locator('#inventoryExceptions [data-kind=unknown]').click();
+ const unknown=pane.locator('.discrepancy-product').filter({hasText:'UNVERIFIED-DEMO-999'});
+ await expect(unknown.locator('[data-copy-product-code=sku]')).toHaveCount(0);
+ await unknown.locator('[data-copy-product-code=barcode]').click();await expect.poll(read).toBe('UNVERIFIED-DEMO-999');
 });

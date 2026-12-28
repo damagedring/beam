@@ -56,3 +56,16 @@
  }
  #physicalActive[data-reference-returns] .physical-scope-context:not(:has(#physicalGradeForm:not([hidden]))) #physicalResumeStatus{grid-column:1/-1;grid-row:2}
 }
+
+/* Native fullscreen has more visual breathing room. Move only the identity/
+   readout lane down a modest amount; short viewports retain their exact flow. */
+@media screen{
+ :fullscreen{--inspection-fullscreen-reading-offset:clamp(0px,calc(7dvh - 45px),32px)}
+ :is(#beamTerminal,#cartonInspection)>.inspection-glass-head,
+ #physicalCountSheet>.physical-scope-context{
+  margin-block-start:var(--inspection-fullscreen-reading-offset,0px);
+ }
+}
+@media screen and (display-mode:fullscreen){
+ :root{--inspection-fullscreen-reading-offset:clamp(0px,calc(7dvh - 45px),32px)}
+}

@@ -1,4 +1,4 @@
-export function createMappingDialog({document,node,t,getProfileName,getNotify}) {
+export function createMappingDialog({document,node,t,getProfileName,getNotify,localizeError=value=>value}) {
  let active=null;
  function cancelled(changeProfile=false){
   const error=Error(t('매핑을 취소했습니다. 기존 데이터와 프로필을 유지합니다.','Mapping cancelled. Existing data and profiles retained.'));
@@ -49,9 +49,9 @@ export function createMappingDialog({document,node,t,getProfileName,getNotify}) 
     try{finish(await getValue());}
     catch(error){
      if(settled)return;
-     errorMessage.textContent=error.message;
+     errorMessage.textContent=localizeError(error.message);
      const notify=getNotify();
-     if(notify){errorMessage.classList.add('beam-notice-source');notify(error.message,'error',false);}
+     if(notify){errorMessage.classList.add('beam-notice-source');notify(localizeError(error.message),'error',false);}
     }finally{confirm.disabled=false;}
    };
    cancel.onclick=()=>finish(null,cancelled());

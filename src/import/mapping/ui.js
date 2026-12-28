@@ -12,13 +12,18 @@ export function createMappingUI({
  returnReportFields, validateReturnReportProfile, dispatchFields,
  validateDispatchProfile, validateLabelPapers, locationTypeKey,
  Engine, readWorkbook, applyLiveChannelProfile, runCombinedWorkbook,
- uiConfirm, download, draw, readRawSource=()=>null, readLocationRows=()=>[],
+ uiConfirm, download, draw, localizeError=value=>value, readRawSource=()=>null, readLocationRows=()=>[],
 }) {
  const KEY='logistics-local-mapping-v1',kinds=['raw','sku','loc','phoneOrders'];
  const copy=x=>JSON.parse(JSON.stringify(x));
  const blank=()=>({version:1,active:'default',profiles:{default:{name:t('기본 프로필','Default profile'),file:{},paste:{}}}});
  const en=()=>isEnglish();
  const t=(ko,english)=>en()?english:ko;
+ function displayProfileName(id,profile=db.profiles[id]){
+  const name=profile?.name||'';
+  return id==='default'&&['기본 프로필','Default profile'].includes(name)?t('기본 프로필','Default profile'):name;
+ }
+ function protectedNames(){return [...Object.values(db.profiles).map(p=>p.name),activeWorkbook?.name,lastWorkbook?.file?.name,readRawSource()].filter(v=>typeof v==='string');}
  const roles={raw:'Return ASN',sku:'SKU Master',loc:'Inventory Locations',phoneOrders:'Original Outbound Orders'};
  const role=k=>roles[k];
  function resolveSavedSheets(sheets,selectedKinds,profiles){
@@ -147,11 +152,11 @@ export function createMappingUI({
   try{return validateStore(parsed);}
   catch{throw Error(profileDiagnostic('PROFILE-FORMAT','이 파일에 유효한 데이터 연결 프로필이 없어요. 작업 백업과 별도인 프로필 JSON을 선택해 주세요.','No valid data connection profile. Select the profile JSON, not a work backup.'));}
  }
- const modal=createMappingDialog({document,node,t,getProfileName:()=>db.profiles[db.active].name,getNotify:()=>notifyProfile});
+ const modal=createMappingDialog({document,node,t,getProfileName:()=>displayProfileName(db.active),getNotify:()=>notifyProfile,localizeError});
  function option(select,value,label){select.append(node('option',label,{value:String(value)}));}
  const {validateLocationRules,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,
   editLocationRules,editLabelPapers,editReturnReportProfile,editDispatchProfile,workPreferences,editWorkPreferences}=createMappingPreferences({
-  getStore:()=>db,isBusy:()=>busy,copy,modal,node,t,option,persist,refresh,draw,onError:message=>{storageNote=message;refresh();},
+  getStore:()=>db,isBusy:()=>busy,copy,modal,node,t,option,persist,refresh,draw,onError:message=>{storageNote=localizeError(message);refresh();},
   defaultInspectionWorkspace,cartonProfiles,validateCartonMappings,returnReportFields,validateReturnReportProfile,
   dispatchFields,validateDispatchProfile,validateLabelPapers,locationTypeKey,readLocationRows,
  });
@@ -189,7 +194,7 @@ export function createMappingUI({
    if(value.length)next.profiles[active].physicalGrades=value;
    else delete next.profiles[active].physicalGrades;
    persist(next);
-  }catch(error){if(error.name!=='AbortError'){storageNote=error.message;refresh();}}
+  }catch(error){if(error.name!=='AbortError'){storageNote=localizeError(error.message);refresh();}}
  }
  function colLetter(i){let s='';for(i++;i;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s;}
  async function sameWorkbookBytes(a,b){
@@ -311,7 +316,7 @@ export function createMappingUI({
      });
     }
     const mapping=await review('columns',()=>modal(role(k)+' · '+t('열 연결','Column mapping'),body=>{
-     if(sheetName)body.append(node('p',sheetName));if(k==='raw'&&reconnect?.ok)body.append(node('p',profileDiagnostic('MAP-CHANNEL','저장한 열은 연결했어요. B2B/B2C 구분 열만 확인해 주세요.','Saved columns are mapped. Review only the B2B/B2C category column.')));if(reconnect&&!reconnect.ok)body.append(node('p','[MAP-COLUMNS] '+reconnect.reason,{className:'mapping-error'}));if(!known)body.append(node('p',profileDiagnostic('MAP-NO-COLUMNS','이 자료에 저장된 열 연결이 없어요. 제목 행과 사용할 열을 한 번 선택해 주세요.','This role has no saved columns. Select a header row and map the columns once.')));
+     if(sheetName)body.append(node('p',sheetName));if(k==='raw'&&reconnect?.ok)body.append(node('p',profileDiagnostic('MAP-CHANNEL','저장한 열은 연결했어요. B2B/B2C 구분 열만 확인해 주세요.','Saved columns are mapped. Review only the B2B/B2C category column.')));if(reconnect&&!reconnect.ok)body.append(node('p','[MAP-COLUMNS] '+localizeError(reconnect.reason),{className:'mapping-error'}));if(!known)body.append(node('p',profileDiagnostic('MAP-NO-COLUMNS','이 자료에 저장된 열 연결이 없어요. 제목 행과 사용할 열을 한 번 선택해 주세요.','This role has no saved columns. Select a header row and map the columns once.')));
      if(!preview.length)throw Error(t('미리볼 행이 없습니다.','No rows to preview.'));
      const label=node('label',t('헤더 행','Header row')),header=node('select');header.setAttribute('aria-label',t('헤더 행','Header row'));option(header,'',t('헤더 행 선택','Select header row'));
      preview.forEach((r,i)=>option(header,i,t('행 ','Row ')+(rowNumbers?.[i]??i+1)+' · '+r.map(v=>String(v??'')).filter(Boolean).slice(0,4).join(' | ').slice(0,180)));label.append(header);body.append(label);
@@ -406,7 +411,7 @@ export function createMappingUI({
     return ()=>{const value=input.value.trim();if(!value)throw Error(t('이름을 입력하세요.','Enter a name.'));if(Object.entries(db.profiles).some(([id,p])=>id!==db.active&&p.name===value))throw Error(t('같은 이름의 프로필이 있습니다.','A profile with that name exists.'));return value;};
    });
    const next=copy(db);next.profiles[next.active].name=name;persist(next);
-  }catch(e){if(e.name!=='AbortError')storageNote=e.message;}finally{busy=false;refresh();}
+  }catch(e){if(e.name!=='AbortError')storageNote=localizeError(e.message);}finally{busy=false;refresh();}
  }
  async function inspectProfileSource(file,kind,profile,columnName=null){
   return readWorkbook(file,kind,null,{
@@ -477,7 +482,7 @@ export function createMappingUI({
      if(!now||entry.kind!=='raw'||field.value!=='returnChannel'||!name||now.codes.has(name)&&!force)return;
      const token=++revision;loading=true;feedback.textContent=t('원본 구분값 읽는 중…','Reading source codes…');
      try{const result=now.file?await inspectProfileSource(now.file,entry.kind,entry.profile,name):pasteSourceCodes(now,name);if(token!==revision)return;now.codes.set(name,result.codes);feedback.textContent=t('원본 구분값을 불러왔어요.','Source codes loaded.');syncValues();}
-     catch(error){if(token===revision){feedback.textContent=error.message;loadSource.hidden=entry.source!=='file';pasteSource.hidden=entry.source!=='paste';}}
+     catch(error){if(token===revision){feedback.textContent=localizeError(error.message);loadSource.hidden=entry.source!=='file';pasteSource.hidden=entry.source!=='paste';}}
      finally{if(token===revision)loading=false;}
     }
     function populateColumns(preferred){
@@ -498,14 +503,14 @@ export function createMappingUI({
      const input=event.clipboardData?.getData('text/plain')||'';if(!input.trim())return;
      const entry=selected(),preferred=chosenName()||undefined;revision++;loading=false;
      try{const rows=Engine.parseDelimited(input),match=MappingCore.reconnectRows(entry.profile,rows),headerRow=match.mapping?.headerRow??match.headerRow;if(!Number.isInteger(headerRow))throw Error(t('복사한 표의 제목 행을 찾지 못했어요. 제목 행을 포함해 주세요.','Could not find a header. Copy the table with its header.'));stateBySource.set(entry,{rows,headerRow,header:rows[headerRow],codes:new Map()});populateColumns(preferred);feedback.textContent=t('원본의 열 목록을 불러왔어요.','Source columns loaded.');void readCodes();}
-     catch(error){feedback.textContent=error.message;}
+     catch(error){feedback.textContent=localizeError(error.message);}
     });
     loadSource.onclick=()=>file.click();
     file.onchange=async()=>{
      const picked=file.files[0];file.value='';if(!picked)return;
      const entry=selected(),preferred=chosenName()||undefined,token=++revision;loading=true;feedback.textContent=t('원본 열 읽는 중…','Reading workbook columns…');
      try{const result=await inspectProfileSource(picked,entry.kind,entry.profile);if(token!==revision)return;stateBySource.set(entry,{file:picked,header:result.header,codes:new Map()});populateColumns(preferred);feedback.textContent=t('원본의 열 목록을 불러왔어요.','Workbook columns loaded.');}
-     catch(error){if(token===revision)feedback.textContent=error.message;}
+     catch(error){if(token===revision)feedback.textContent=localizeError(error.message);}
      finally{if(token===revision)loading=false;}
      if(token===revision)await readCodes();
     };
@@ -535,7 +540,7 @@ export function createMappingUI({
    const next=copy(db);next.profiles[next.active][updated.sourceType][updated.kind]=updated.revised;
    let applied=false,applyError='';
    if(updated.liveSource?.activeRaw){storageNote=t('B2B/B2C 검색을 갱신하는 중…','Updating B2B/B2C search…');refresh();
-    try{applied=await applyLiveChannelProfile(updated.liveSource,updated.revised);}catch(error){applyError=error.message;}
+    try{applied=await applyLiveChannelProfile(updated.liveSource,updated.revised);}catch(error){applyError=localizeError(error.message);}
    }
    if(applied&&activeWorkbook?.file&&updated.liveSource?.file===activeWorkbook.file){
     activeWorkbook.connection=profileConnectionSignature(next.profiles[next.active]);
@@ -545,7 +550,7 @@ export function createMappingUI({
    if(reconnect)offerWorkbookRetry();
    persist(next,!reconnect&&!applyError&&!applied?t('선택한 연결을 저장했어요.','Mapping saved.'):applied?t('저장했어요. B2B/B2C 검색에 적용됐고, 검수 기록은 유지했어요.','Saved and applied to B2B/B2C search. Inspection records are unchanged.'):applyError?t('설정만 저장했어요. 기준 데이터는 그대로예요. 보관된 RAW를 다시 연결해 주세요.','Profile saved, reference data unchanged. Reconnect the retained workbook.')+' · '+applyError:t('선택한 연결을 저장했어요. 보관된 원본을 다시 연결하면 적용돼요.','Mapping saved. Reconnect the retained source to apply it.'));
    return true;
-  }catch(e){if(e.name!=='AbortError')storageNote=e.message;return false;}finally{busy=false;refresh();}
+  }catch(e){if(e.name!=='AbortError')storageNote=localizeError(e.message);return false;}finally{busy=false;refresh();}
  }
  async function archiveProfile(){
   if(busy||organizationMode||visibleProfileCount(db.profiles)<2)return false;
@@ -568,7 +573,7 @@ export function createMappingUI({
    if(lastWorkbook&&activeWorkbook?.isCurrent())lastWorkbook.offer=activeProfileChanged(next);
    persist(next,t('프로필을 목록에서 삭제했어요. 이전 검수는 유지됩니다.','Profile removed from the list. Previous inspections are retained.'));
    return true;
-  }catch(error){if(error.name!=='AbortError')storageNote=error.message;return false;}
+  }catch(error){if(error.name!=='AbortError')storageNote=localizeError(error.message);return false;}
   finally{busy=false;refresh();}
  }
  async function restoreProfile(){
@@ -587,7 +592,7 @@ export function createMappingUI({
    const next=copy(db);delete next.profiles[id].archived;
    persist(next,t('프로필을 복원했어요.','Profile restored.'));
    return true;
-  }catch(error){if(error.name!=='AbortError')storageNote=error.message;return false;}
+  }catch(error){if(error.name!=='AbortError')storageNote=localizeError(error.message);return false;}
   finally{busy=false;refresh();}
  }
  function chooseProfile(id){
@@ -648,7 +653,7 @@ export function createMappingUI({
     else if(lastWorkbook?.file===activeWorkbook.file)lastWorkbook.offer=false;
     const count=fileMappingCount(incoming.profiles[incoming.active]);
     persist(merged.store,count?t('프로필 적용 완료 · 저장된 Excel 시트 '+count+'개','Profile applied · '+count+' saved Excel worksheets'):t('프로필을 적용했어요. 첫 파일에서 연결할 시트를 골라 주세요.','Profile applied. Choose the worksheets on the first import.'));
-   }catch(e){storageNote=e.name==='AbortError'?t('가져오기를 취소했어요. 기존 프로필을 유지합니다.','Import cancelled. Existing profiles retained.'):e.message;}
+   }catch(e){storageNote=e.name==='AbortError'?t('가져오기를 취소했어요. 기존 프로필을 유지합니다.','Import cancelled. Existing profiles retained.'):localizeError(e.message);}
    finally{busy=false;profileImport=null;settleImport(applied);refresh();if(applied&&!withWorkbook)document.getElementById(lastWorkbook?.offer?'retryCombinedWorkbook':'openWorkbook')?.focus({preventScroll:true});}
    return applied;
  }
@@ -656,7 +661,7 @@ export function createMappingUI({
   notifyProfile=onNotice;
   load();
   attachProfileShelf({
-   document, performance, getStore:()=>db, storeForExport, isBusy:()=>busy, getLastWorkbook:()=>lastWorkbook, isImportBusy,
+   document, performance, getStore:()=>db, storeForExport,displayProfileName, isBusy:()=>busy, getLastWorkbook:()=>lastWorkbook, isImportBusy,
    node, t, role, chooseProfile, fileMappingCount, savedConnections,
    organization:()=>organizationMode?{name:organizationProfile?.name}:null,
    getProfileOrigin:()=>driveProfiles.has(db.active)?'drive':'device',getActiveWorkbook:()=>{if(activeWorkbook?.isCurrent())return {...activeWorkbook,needsReconnect:activeProfileChanged()};const name=readRawSource();return typeof name==='string'&&/\.xls[xm]$/iu.test(name)?{name,origin:'unknown'}:null;},
@@ -666,6 +671,11 @@ export function createMappingUI({
   });
  }
 
- return {begin,init,refresh,importProfile,setOrganizationProfile,referenceAdmission,admitReference,organizationCartonProfile,
+ function refreshLanguage(){
+  storageNote=storageAvailable===true?t('이 브라우저에 저장됨 · 작업 JSON과 별도','Saved in this browser · separate from work JSON'):
+   storageAvailable===false?profileDiagnostic('PROFILE-SESSION','브라우저 저장 불가. 현재 창에서는 적용되고, 창을 다시 열면 JSON을 불러와야 해요.','Browser storage unavailable. This window can still use the profile. Import the JSON again after reopening.'):'';
+  refresh();
+ }
+ return {begin,init,refresh,refreshLanguage,protectedNames,importProfile,setOrganizationProfile,referenceAdmission,admitReference,organizationCartonProfile,
   organizationMode:()=>organizationMode,activeWorkbookUsesOtherProfile:()=>activeProfileChanged(),exampleConnection,editConnection,forgetSources,physicalGrades,returnReferenceHeaders,locationRules,labelPapers,returnReportProfile,workPreferences:()=>organizationMode?validateWorkPreferences(activeInspectionProfile()?.workPreferences):workPreferences(),dispatchProfile,cartonProfile,saveCartonMapping,rememberWorkbook,rememberFileOrigin,referenceFileOrigin,setActiveWorkbook,offerWorkbookRetry,reportReferenceConflict,waitForProfileImport,isBusy:()=>busy};
 }

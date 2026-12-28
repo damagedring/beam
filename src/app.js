@@ -146,7 +146,7 @@ const MappingUI=createMappingUI({
  returnReportFields, validateReturnReportProfile, dispatchFields,
  validateDispatchProfile, validateLabelPapers, locationTypeKey,
  Engine, readWorkbook, applyLiveChannelProfile, runCombinedWorkbook,
- uiConfirm, download, draw,
+ uiConfirm, download, draw,localizeError:text=>uiData(text,MappingUI.protectedNames()),
 });
 
 
@@ -244,7 +244,7 @@ function inspectionNoticeTone(node){
  return /초과|excess|over expected|오류|error/i.test(node.textContent)?'error':'warning';
 }
 function showImportNotice(message,tone='info',announce=true){
- noticeStrips.show(tr(message),{tone,scope:'ui',key:'reference-import',announce});
+ noticeStrips.show(uiData(message,MappingUI.protectedNames()),{tone,scope:'ui',key:'reference-import',announce});
 }
 function notice(msg,severity='info',reason=''){
  const message=$('message'),dialog=$('dialogNotice');
@@ -577,7 +577,7 @@ const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingL
  $,document,getState:()=>state,getLocationRules:raw=>exampleWorkbook?.getLocationRules(raw)??MappingUI.locationRules(),
  getIndex:Engine.getIndex,masterInfo:Engine.masterInfo,isEnglish:()=>language==='en',tr,esc,
 });
-const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,askToConfirm,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',openLabels:printing.openLabels,
+const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,askToConfirm,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',localizeError:text=>uiData(text,MappingUI.protectedNames()),openLabels:printing.openLabels,
  openReport:printing.openReport,openCompleted:(kind,source,details)=>openFinishedLauncher(kind,source,details),openDispatch:printing.openDispatch,delivery:completionDelivery.cartons,openScanHistory:activity.openExternalHistory,
  canReinspectLocal:()=>!isOrganizationInspection()&&completionDelivery.personal(),
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,organizationCartonProfile:MappingUI.organizationCartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
@@ -646,7 +646,7 @@ let theme='light';try{const pref=localStorage.getItem('returns-app-theme');theme
 function applyTheme(value){theme=value;document.documentElement?.setAttribute('data-theme',theme);$('theme').ariaPressed=String(theme==='dark');$('theme').setAttribute?.('aria-label',tr(theme==='dark'?'라이트 모드로 전환':'다크 모드로 전환'));$('theme').setAttribute?.('title',tr(theme==='dark'?'라이트 모드로 전환':'다크 모드로 전환'));try{localStorage.setItem('returns-app-theme',theme);}catch{}}
 $('theme').onclick=()=>applyTheme(theme==='dark'?'light':'dark');applyTheme(theme);
 
-function switchLanguage(nextLanguage){const asnDraft=$('receipt').value;closeStoreList();language=nextLanguage==='en'?'en':'ko';try{localStorage.setItem('returns-app-language',language);}catch{}localizeStatic();refreshUI();draw();if(asnDraft!==receiptDisplay(state.receipt)){$('receipt').value=asnDraft;renderReceiptList();}applyTheme(theme);updateLanguageToggle();MappingUI.refresh();browserRecovery?.refresh();cartonWorkspace.refresh();}$('language').onclick=()=>switchLanguage(language==='ko'?'en':'ko');$('language').onchange=()=>switchLanguage($('language').value);function updateLanguageToggle(){$('beamLanguageLabel').textContent=language==='ko'?'한국어':'English';const label=language==='ko'?'현재 한국어 · 영어로 변경':'Currently English · Switch to Korean';$('language').setAttribute('aria-label',label);$('language').setAttribute('title',label);$('language').value=language;}localizeStatic();draw();updateLanguageToggle();
+function switchLanguage(nextLanguage){const asnDraft=$('receipt').value;closeStoreList();language=nextLanguage==='en'?'en':'ko';try{localStorage.setItem('returns-app-language',language);}catch{}noticeStrips.refreshLanguage();localizeStatic();refreshUI();draw();if(asnDraft!==receiptDisplay(state.receipt)){$('receipt').value=asnDraft;renderReceiptList();}applyTheme(theme);updateLanguageToggle();MappingUI.refreshLanguage();browserRecovery?.refresh();cartonWorkspace.refresh();navigation.refreshLanguage();physicalReturns.refreshReference();commandBar.refreshLanguage();PhoneOrderUI.refreshLanguage();}$('language').onclick=()=>switchLanguage(language==='ko'?'en':'ko');$('language').onchange=()=>switchLanguage($('language').value);function updateLanguageToggle(){$('beamLanguageLabel').textContent=language==='ko'?'한국어':'English';const label=language==='ko'?'현재 한국어 · 영어로 변경':'Currently English · Switch to Korean';$('language').setAttribute('aria-label',label);$('language').setAttribute('title',label);$('language').value=language;}localizeStatic();draw();updateLanguageToggle();
 
 const openInspectionConfirm=bindReturnCompletionDialog({
  $,getState:()=>state,completionState,confirmationSignature,returnReadOnly,beamL,openUtilityDialog,
@@ -796,14 +796,14 @@ const referenceImport=attachReferenceImport({
   if(settings.open){skipWorkbookDataDialogFocusRestore=true;settings.close();}
  },
  Engine,MappingUI,MappingCore,PhoneOrderCore,PhoneOrderUI,readWorkbook,readSpreadsheet,prepareCartonReferences,cartonWorkspace,
- noticeStrips,notice,showImportNotice,tr,closeReceiptList,closeStoreList,changed,draw,replaceData,updateDataRows,updateDataApply,
+ noticeStrips,notice,showImportNotice,localizeError:(text,extra=[])=>uiData(text,[...MappingUI.protectedNames(),...extra]),tr,closeReceiptList,closeStoreList,changed,draw,replaceData,updateDataRows,updateDataApply,
  finishDataImport,dataImportError,refreshPhysicalReference:()=>physicalReturns.refreshReference(),beamResetSelection:()=>beamResetSelection(),beamView:(...args)=>beamView(...args),beamRender:()=>beamRender(),openUtilityDialog,navigation,focusBeamInput,dataDefinitions,showImportProgress,
 });
 function applyLiveChannelProfile(...args){return referenceImport.applyLiveChannelProfile(...args);}
 function prepareReferencePhones(parsed){return referenceImport.prepareReferencePhones(parsed);}
 function runCombinedWorkbook(...args){return referenceImport.runCombinedWorkbook(...args);}
 MappingUI.init((message,tone,announce=false)=>showImportNotice(message,tone,announce));
-PhoneOrderUI.init({getContext:()=>({data:state.data.raw,raw:state.data.raw,catalog:state.data.sku,batch:state.currentBatch,b2c:isB2C(),receipt:state.receipt,store:JSON.stringify([state.store||'',state.storeSelection||null])}),getRows:rawRows,isEnglish:()=>language==='en',parseDelimited:Engine.parseDelimited,readWorkbook});
+PhoneOrderUI.init({getContext:()=>({data:state.data.raw,raw:state.data.raw,catalog:state.data.sku,batch:state.currentBatch,b2c:isB2C(),receipt:state.receipt,store:JSON.stringify([state.store||'',state.storeSelection||null])}),getRows:rawRows,isEnglish:()=>language==='en',parseDelimited:Engine.parseDelimited,readWorkbook,localizeError:text=>uiData(text,MappingUI.protectedNames())});
 {const button=$('phoneLookupLauncher'),dialog=$('phoneLookupSettings'),open=button.onclick;button.onclick=()=>{closeFileMenu(true);open();};dialog.addEventListener('close',()=>$('fileMenuButton').focus());}
 $('newWorkTab').onclick=()=>{if(switchWorkTab('',true))notice(language==='en'?'New work sheet opened.':'새 작업 시트를 열었어요.');};
 $('workTabs').onclick=e=>{const b=e.target.closest?.('[data-work-tab]');if(b)switchWorkTab(b.dataset.workTab);};

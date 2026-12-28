@@ -2,7 +2,7 @@ import { aliases, cartonAdapter, cartonQuantityAliases, codeKey, createCartonInd
 import { createWorkbookSource } from '../../import/workbook.js';
 import { cartonSheetChoice, matchCartonHeaders, cartonMappingFor, readOutboundDemand } from './reference.js';
 
-export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine, isEnglish }) {
+export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine, isEnglish, localizeError=value=>value }) {
  function chooseSheet(title,build,signal){
   return new Promise((resolve,reject)=>{
    if(signal.aborted){reject(signal.reason);return;}
@@ -17,7 +17,7 @@ export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine
     dialog.onclose=null;body.replaceChildren();
     if(selected)resolve(selected);else reject(new DOMException('Cancelled','AbortError'));
    };
-   $('cartonImportApply').onclick=()=>{try{selected=read();dialog.close();}catch(e){err.textContent=e.message;}};
+   $('cartonImportApply').onclick=()=>{try{selected=read();dialog.close();}catch(e){err.textContent=localizeError(e.message);}};
    $('cartonImportCancel').onclick=()=>dialog.close();
    dialog.showModal();
   });

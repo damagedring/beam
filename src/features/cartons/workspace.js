@@ -28,7 +28,7 @@ import { catalogCasePacks, codeKey, exactInventoryScope, inventoryCandidates, ma
 import {activeExceptionKeys,createExceptionIndex,createInspectionExceptionShelf} from '../../components/inspection-console/exception-shelf.js';
 import { showInspectionCompletion } from '../../components/inspection-console/completion-feedback.js';
 
-export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,engine,isEnglish,openLabels,openReport,openCompleted=()=>false,openDispatch,openScanHistory,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,drawCartonPickingLocation,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery,canReinspectLocal=()=>false}){
+export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,engine,isEnglish,localizeError=value=>value,openLabels,openReport,openCompleted=()=>false,openDispatch,openScanHistory,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,drawCartonPickingLocation,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery,canReinspectLocal=()=>false}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
  const history=$('cartonHistory'),wideRecent=window.matchMedia(desktopRecentQuery);
  bindScanSequence($('cartonScanSequence'),history);
@@ -290,7 +290,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  function make(tag,value,attrs={}){
   const {dataset,...props}=attrs,el=document.createElement(tag);Object.assign(el,props);if(dataset)Object.assign(el.dataset,dataset);if(value!==null)el.textContent=value;return el;
  }
- const referenceImporter=createCartonReferenceImporter({$,l,make,readWorkbook,engine,isEnglish});
+ const referenceImporter=createCartonReferenceImporter({$,l,make,readWorkbook,engine,isEnglish,localizeError});
  let referenceRequest=null,demandRequest=null;
  async function load(file,references){
   if(loading||!file)return;

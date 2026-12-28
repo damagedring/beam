@@ -51,7 +51,7 @@ return async (selection,{origin}={})=>{
 
 export function attachReferenceImport({
  $,document,isEnglish,getState,isBusy,setBusy,closeSettings,Engine,MappingUI,MappingCore,PhoneOrderCore,PhoneOrderUI,
- readWorkbook,readSpreadsheet,prepareCartonReferences,cartonWorkspace,noticeStrips,notice,showImportNotice,
+ readWorkbook,readSpreadsheet,prepareCartonReferences,cartonWorkspace,noticeStrips,notice,showImportNotice,localizeError=(value)=>value,
  closeReceiptList,closeStoreList,changed,draw,replaceData,updateDataRows,updateDataApply,finishDataImport,dataImportError,
  beamResetSelection,beamView,beamRender,openUtilityDialog,navigation,focusBeamInput,dataDefinitions,showImportProgress,refreshPhysicalReference,
 }){
@@ -235,7 +235,7 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
   const cancelled=error.name==='AbortError';
   const code=cancelled?'MAP-CANCEL':phase==='apply'?'RAW-APPLY':'RAW-READ';
   const detail=reviewConflict?l(' · 작업 기록은 지우지 말고 이 RAW와 프로필 조합을 확인해 주세요.',' Keep your work records and check the RAW and profile pairing.'):'';
-  beamRawStatus(cancelled?'cancelled':'error','['+code+'] '+error.message+detail,false);
+  beamRawStatus(cancelled?'cancelled':'error','['+code+'] '+localizeError(error.message,[file.name])+detail,false);
  }finally{
   workbookSource?.dispose();
   mappingBusyUI(false);beamRender();

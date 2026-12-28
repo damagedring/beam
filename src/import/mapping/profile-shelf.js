@@ -1,5 +1,5 @@
 export function attachProfileShelf({
- document, performance, getStore, storeForExport, isBusy, getLastWorkbook, isImportBusy,
+ document, performance, getStore, storeForExport, displayProfileName=(id,p)=>p.name, isBusy, getLastWorkbook, isImportBusy,
  node, t, role, chooseProfile, fileMappingCount, savedConnections,
  editConnection, editName, archiveProfile, restoreProfile, editLocationRules, editReturnReportProfile, editPhysicalGrades,
  editDispatchProfile, editLabelPapers, editWorkPreferences, download, runCombinedWorkbook,
@@ -114,14 +114,14 @@ export function attachProfileShelf({
   }
   dialog.addEventListener('toggle',()=>{if(dialog.open)refresh();});
   localizers.push(()=>{
-   const list=entries(),index=activeIndex(list),profile=list[index][1],files=fileMappingCount(profile);
+   const list=entries(),index=activeIndex(list),profile=list[index][1],name=displayProfileName(list[index][0],profile),files=fileMappingCount(profile);
    retry.hidden=!getLastWorkbook()?.offer;retry.disabled=isBusy();
-   retry.title=t('현재 프로필: ','Selected profile: ')+profile.name;
+   retry.title=t('현재 프로필: ','Selected profile: ')+name;
    retry.textContent=getLastWorkbook()?.offer?t('이 프로필로 다시 연결: ','Reconnect with this profile: ')+getLastWorkbook().file.name:'';
    title.textContent=t('사용 중인 파일','Active files');
    const shared=organization();
    row.hidden=activeInfo.hidden=details.hidden=!!shared;
-   paintSource('profile',shared?shared.name:profile.name,shared?(shared.name?'drive':null):getProfileOrigin());
+   paintSource('profile',shared?shared.name:name,shared?(shared.name?'drive':null):getProfileOrigin());
    const workbook=getActiveWorkbook();paintSource('raw',workbook?.name,workbook?.origin);
    page.textContent=list.length>1?(index+1)+' / '+list.length:'';page.hidden=!!shared||list.length===1;
    const workbookLabel=shared?t('RAW 불러오기','Import workbook'):t('RAW 또는 프로필 불러오기','Import workbook or profile');
@@ -146,22 +146,22 @@ export function attachProfileShelf({
     if(!item&&list.length===1)continue;
     const slot=node('div',undefined,{className:'profile-document-slot'});
     if(item){
-     const [id,p]=item,active=id===getStore().active;
+     const [id,p]=item,active=id===getStore().active,name=displayProfileName(id,p);
      const button=node('button',undefined,{type:'button',className:'profile-document'});
      const glyph=node('span',undefined,{className:'profile-file-icon'});
      glyph.setAttribute('aria-hidden','true');glyph.append(node('span','JSON',{className:'profile-file-type'}));
-     button.append(glyph,node('span',p.name,{className:'profile-document-name'}));button.title=p.name;
+     button.append(glyph,node('span',name,{className:'profile-document-name'}));button.title=name;
      if(active)button.setAttribute('aria-current','true');
      button.disabled=isBusy();button.onclick=()=>activate(index+offset,true);slot.append(button);
     }
     rail.append(slot);
    }
    if(direction){const selected=rail.querySelector('[aria-current="true"]');selected?.classList.add(direction>0?'profile-doc-from-right':'profile-doc-from-left');direction=0;}
-   activeInfo.replaceChildren(node('span',profile.name+' · ',{className:'beam-sr'}),node('span',files?t('저장된 시트 '+files+'개',files+' saved worksheets'):t('저장된 시트 연결 없음','No saved worksheet mappings')));
+   activeInfo.replaceChildren(node('span',name+' · ',{className:'beam-sr'}),node('span',files?t('저장된 시트 '+files+'개',files+' saved worksheets'):t('저장된 시트 연결 없음','No saved worksheet mappings')));
    if(!shared&&workbook?.profileName&&(workbook.needsReconnect||workbook.profileId!==getStore().active))
     activeInfo.append(node('span',t(' · 현재 RAW는 ', ' · Active RAW uses ')+workbook.profileName+
      t('에 연결됨. 변경한 설정을 적용하려면 보관된 RAW를 다시 연결하세요.','; reconnect the retained RAW to apply the changed settings.')));
-   named.textContent=profile.name;mappings.replaceChildren();
+   named.textContent=name;mappings.replaceChildren();
    const saved=savedConnections();
    for(const {source,kind,profile:mapping} of saved){
     const line=node('li');line.append(node('span',role(kind)),node('small',source==='file'?(mapping.sheetName||'Excel'):t('붙여넣기','Paste')));mappings.append(line);

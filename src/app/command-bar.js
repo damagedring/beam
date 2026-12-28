@@ -383,5 +383,10 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   if(!mode)return false;
   epoch++;selected=mode;inventoryLocation='';input.value='';box.value='';clue.value='';clearMatches();dropdown(false);announce('');update();input.focus({preventScroll:true});return true;
  }
- return {selectHomeMode,openFrom,openCompleted:(source,finished)=>openFrom(source,finished)};
+ function refreshLanguage(){
+  channels();update();
+  if(dialog.open&&input.value.trim()&&selected&&completion.hidden)void submit(null,true);
+  else if(!input.value.trim())announce('');
+ }
+ return {refreshLanguage,selectHomeMode,openFrom,openCompleted:(source,finished)=>openFrom(source,finished)};
 }
