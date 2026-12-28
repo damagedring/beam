@@ -551,3 +551,112 @@ test('Returns launcher does not switch with an unsubmitted product or consume co
  await expect(scan).toHaveValue('0012345');
  await expect(page.locator('#scanActivity .sheet-row')).toHaveCount(0);
 });
+
+test('existing Returns navigation preserves the task, Recent Input, and stored ASN assignment', async ({beam: page}, info) => {
+ const barcode = '0012345678901';
+ const raw = [
+  {receipt:'R1',external:'REF-1',returnTracking:'1111-2222-3333'},
+  {receipt:'R2',external:'REF-2',returnTracking:'2222-3333-4444'},
+ ].map(order => ({...order,seller:'Fictional store',barcode,sku:'SKU-A',name:'Field jacket',qty:8,returnChannel:'b2b'}));
+ await page.locator('#backup').setInputFiles({
+  name:'navigation-fixture.json',mimeType:'application/json',
+  buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans:[]})),
+ });
+ await enterScan(page.locator('#beamQuery'), raw[0].returnTracking);
+ await enterScan(page.locator('#barcode'), barcode);
+ await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+ const tabs = page.locator('#workTabs [data-work-tab]');
+ const active = page.locator('#workTabs [aria-current=true]');
+ const recent = page.locator('#scanActivity .sheet-row');
+ const launcher = page.locator('#beamCommand');
+ const anchor = page.locator('#scanform [data-launch-anchor]');
+ const field = launcher.locator('#beamCommandValue');
+ const activeAsn = page.locator('#returnActiveAsn');
+ const taskId = await active.getAttribute('data-work-tab');
+ const readStoredWork = () => page.evaluate(async () => {
+  const {createIndexedRecoveryStore} = await import(new URL('platform/indexed-recovery.js', document.baseURI));
+  const store = createIndexedRecoveryStore();
+  return store.transact('readonly', (drafts, done) => {
+   const read = drafts.getAll();
+   read.onsuccess = () => done(read.result.map(draft => {
+    const {envelope} = JSON.parse(draft.text);
+    const {currentBatch,receipt,scans,workSheets} = envelope.work;
+    return {key:draft.key,taskId:currentBatch,receipt,scans,siblings:(workSheets ?? []).map(work => work.currentBatch)};
+   }));
+  });
+ });
+ const assertTask = async () => {
+  await expect(tabs).toHaveCount(1);
+  await expect(active).toHaveAttribute('data-work-tab', taskId);
+ };
+ const record = async (name, recentInput) => {
+  const observed = {
+   taskId:await active.getAttribute('data-work-tab'),
+   taskTabs:await tabs.evaluateAll(nodes => nodes.map(node => node.dataset.workTab)),
+   stored:await readStoredWork(),recentInput,
+  };
+  await info.attach(name, {body:JSON.stringify(observed, null, 2),contentType:'application/json'});
+ };
+ await expect(activeAsn).toContainText('REF-1');
+ await expect(recent).toHaveCount(1);
+ const initialRecent = await recent.allTextContents();
+ const before = await readStoredWork();
+ expect(before).toEqual([{
+  key:'v2:returns',taskId,receipt:'R1',siblings:[],
+  scans:[expect.objectContaining({id:expect.any(String),batch:taskId,receipt:'R1',barcode,qty:1})],
+ }]);
+ await record('before-navigation', initialRecent);
+
+ const openStoreFolder = async () => {
+  await anchor.click();
+  await expect(launcher.getByRole('button',{name:'새 작업',exact:true})).toBeVisible();
+  await enterScan(field, 'Fictional store');
+  await launcher.locator('.launcher-return-card[data-center=true]').press('Enter');
+  await expect(launcher.getByRole('button',{name:'매장 폴더로'})).toBeVisible();
+ };
+ await test.step('Re-select the existing store through its folder without creating a task', async () => {
+  await openStoreFolder();
+  await expect(launcher.locator('.launcher-return-card[data-center=true]')).toContainText('REF-1');
+  await launcher.locator('.launcher-return-card[data-center=true]').press('Enter');
+  await expect(launcher).toBeHidden();
+  await assertTask();
+  expect(await readStoredWork()).toEqual(before);
+  await record('existing-store-reselected', await recent.allTextContents());
+ });
+
+ await test.step('View the sibling ASN receipt and preserve the stored scan assignment', async () => {
+  await openStoreFolder();
+  await expect(launcher.locator('.launcher-return-card[data-center=true]')).toContainText('REF-1');
+  await launcher.getByRole('button',{name:'다음 영수증'}).click();
+  await expect(launcher.locator('.launcher-return-card[data-center=true]')).toContainText('REF-2');
+  await expect(activeAsn).toContainText('REF-1');
+  expect(await readStoredWork()).toEqual(before);
+  await record('sibling-receipt-preview', await recent.allTextContents());
+ });
+
+ await test.step('Open the sibling ASN and return with the same task ID and Recent Input', async () => {
+  await launcher.locator('.launcher-return-card[data-center=true]').press('Enter');
+  await expect(launcher).toBeHidden();
+  await expect(activeAsn).toContainText('REF-2');
+  await expect.poll(async () => (await readStoredWork())[0]?.receipt).toBe('R2');
+  await record('sibling-asn-open', await recent.allTextContents());
+  await assertTask();
+  expect(await readStoredWork()).toEqual([{...before[0],receipt:'R2'}]);
+  await anchor.click();
+  await enterScan(field, raw[0].returnTracking);
+  await expect(launcher).toBeHidden();
+  await expect(activeAsn).toContainText('REF-1');
+  await assertTask();
+  await expect(recent).toHaveText(initialRecent);
+  await expect.poll(readStoredWork).toEqual(before);
+  await record('original-asn-reopened', await recent.allTextContents());
+ });
+
+ await test.step('The explicit New work action opens its own menu', async () => {
+  await anchor.click();
+  await launcher.getByRole('button',{name:'새 작업',exact:true}).click();
+  await expect(page.locator('#returnAddDialog')).toBeVisible();
+  await assertTask();
+  expect(await readStoredWork()).toEqual(before);
+ });
+});
