@@ -25,6 +25,9 @@ async function open(page,id='beamTerminal'){
 }
 const cell=(grid,row,col)=>grid.locator('[data-row="'+row+'"][data-col="'+col+'"]');
 async function openFilter(grid,col){await grid.locator('[data-filter-col="'+col+'"]').click();await expect(grid.locator('.inspection-table-filter')).toBeVisible();return grid.locator('.inspection-table-filter');}
+async function columnsPicker(grid){await grid.getByRole('button',{name:/^열 \d+\/\d+$/}).click();const picker=grid.locator('.inspection-table-filter');await expect(picker).toBeVisible();return picker;}
+async function showAllColumns(grid){const picker=await columnsPicker(grid);await picker.getByRole('button',{name:'모든 열 표시'}).click();await picker.getByRole('button',{name:'적용',exact:true}).click();}
+
 
 test('actual imported RAW columns and literals, duplicate ambiguity, filters, drag and keyboard selections',async({beam:page,context},info)=>{
  await page.setViewportSize({width:1440,height:900});
@@ -34,10 +37,14 @@ test('actual imported RAW columns and literals, duplicate ambiguity, filters, dr
  await openReturnsFixtureOrder(page);
  const scanner=page.locator('#barcode');
  for(const code of ['0001234567890','0001234567890','0001234567891','0001234567892','0001234567892'])await enterScan(scanner,code);
+ await expect(page.locator('#returnExternalIdentity')).toBeHidden();
  const count=await page.locator('#returnInspectionCount').textContent();
  const dockBefore=await page.locator('#scanform').boundingBox();
  await page.screenshot({path:info.outputPath('first-page.png')});
  const grid=await open(page);
+ await expect(grid.locator('.inspection-table-column>span')).toHaveText([header[0],header[1],header[3],header[4],header[5],header[6],header[7]]);
+ await expect(grid.locator('[data-source-column="8"]')).toHaveCount(0);
+ await showAllColumns(grid);
  await expect(grid.locator('.inspection-table-column>span')).toHaveText(header);
  await expect(cell(grid,0,8)).toHaveText('  Literal A  ',{useInnerText:false});
  await expect(cell(grid,2,8)).toHaveAttribute('data-unavailable','');
@@ -95,7 +102,13 @@ test('actual imported RAW columns and literals, duplicate ambiguity, filters, dr
  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:5});await page.mouse.up();
  await expect(cell(grid,1,4)).toHaveAttribute('data-selected','');
  await expect(cell(grid,0,3)).toHaveAttribute('data-selected','');
+ const outline=grid.locator('.inspection-table-selection-outline');
+ const bounds=await outline.boundingBox(),first=await cell(grid,0,3).boundingBox(),last=await cell(grid,1,4).boundingBox();
+ expect(bounds.x).toBeCloseTo(first.x,0);expect(bounds.y).toBeCloseTo(first.y,0);
+ expect(bounds.width).toBeCloseTo(last.x+last.width-first.x,0);expect(bounds.height).toBeCloseTo(last.y+last.height-first.y,0);
+ await expect(outline).toHaveCSS('border-top-width','2px');
  await page.screenshot({path:info.outputPath('source-grid-select.png')});
+ await page.locator('#theme').click();await page.screenshot({path:info.outputPath('source-grid-select-dark.png')});await page.locator('#theme').click();
  await enterScan(scanner,'0001234567890');
  await expect(grid.locator('[role=grid]')).toHaveAttribute('aria-rowcount','7');
  await page.locator('#undo').click();
@@ -129,6 +142,7 @@ for(const workflow of ['Inventory','Outbound'])test(workflow+' raw source column
  await loadCartons(page,workflow);
  if(workflow==='Inventory')await chooseInventoryScope(page,'LOC-1','BOX-1');else await chooseOutboundCarton(page,'OUT-1','BOX-1');
  await enterScan(page.locator('#cartonScan'),'0001234567890');
+ if(workflow==='Outbound')await expect(page.locator('#cartonExternalIdentity')).toContainText('EXT-1');else await expect(page.locator('#cartonExternalIdentity')).toBeHidden();
  const before=await page.locator('#cartonInspectionCount').textContent();
  const grid=await open(page,'cartonInspection');
  const headers=await grid.locator('.inspection-table-column>span').allTextContents();expect(headers.length).toBeGreaterThan(3);
@@ -162,15 +176,32 @@ test('3000 retained scans use a bounded virtual grid and keyboard range without 
  if(!await page.locator('#barcode').isVisible())await openReturnsFixtureOrder(page);
  const count=await page.locator('#returnInspectionCount').textContent();
  const start=Date.now();const grid=await open(page);await expect(grid.locator('[role=grid]')).toHaveAttribute('aria-rowcount','3001');
+ await showAllColumns(grid);
  expect(Date.now()-start).toBeLessThan(5000);
  expect(await grid.locator('.inspection-table-row').count()).toBeLessThan(100);
  await cell(grid,0,4).click();await grid.locator('[role=grid]').press('Control+Shift+ArrowDown');
  await expect(cell(grid,2999,4)).toHaveAttribute('data-selected','');
+ const outline=grid.locator('.inspection-table-selection-outline');
+ await expect(outline).toHaveCSS('height','102000px'); // actual 3,000-row range, not clipped window
+
  await context.grantPermissions(['clipboard-read','clipboard-write']);
  await grid.locator('[role=grid]').press('Control+c');
  const clipboard=await page.evaluate(()=>navigator.clipboard.readText());
  expect(clipboard.split('\n')).toHaveLength(3000);
  expect(clipboard.split('\n').every(x=>x==="'0001234567890")).toBe(true);
+ const viewport=grid.locator('.inspection-table-viewport');
+ await viewport.evaluate(e=>{e.scrollTop=0;e.scrollLeft=0;});
+ await grid.locator('[data-grid-row="0"]').click();
+ await viewport.evaluate(e=>e.scrollTop=e.scrollHeight);
+ await grid.locator('[data-grid-row="2999"]').click({modifiers:['Shift']});
+ await expect(grid.locator('.inspection-table-selection-outline')).toHaveCSS('height','102000px');
+ const handle=grid.locator('[data-resize-kind="row"][data-resize-index="2999"]'),b=await handle.boundingBox();
+ await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height/2+6,{steps:4});await page.mouse.up();
+ await expect(grid.locator('.inspection-table-body')).toHaveCSS('height','120000px');
+ await expect(grid.locator('.inspection-table-selection-outline')).toHaveCSS('height','120000px');
+ await viewport.evaluate(e=>e.scrollTop=e.scrollHeight);
+ await expect(grid.locator('[data-table-row="2999"]')).toHaveCSS('height','40px');
+
  expect(await grid.locator('.inspection-table-row').count()).toBeLessThan(100);
  await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();
  await expect(page.locator('#returnInspectionCount')).toHaveText(count);
@@ -183,6 +214,7 @@ test('RAW column drag moves in both directions, preserves filter identity and co
  for(const code of ['0001234567890','0001234567892'])await enterScan(page.locator('#barcode'),code);
  const count=await page.locator('#returnInspectionCount').textContent();
  const grid=await open(page),getHeaders=()=>grid.locator('.inspection-table-column>span').allTextContents();
+ await showAllColumns(grid);
  const drag=async(source,target,after)=>{
   const a=await grid.locator('[data-move-column="'+source+'"]').boundingBox(),b=await grid.locator('[data-source-column="'+target+'"]').boundingBox();
   await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();
@@ -198,9 +230,50 @@ test('RAW column drag moves in both directions, preserves filter identity and co
  await cell(grid,0,1).click();await context.grantPermissions(['clipboard-read','clipboard-write']);
  await grid.locator('[role=grid]').press('Control+c');await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe('SKU-B');
  await grid.locator('[data-move-column="3"]').press('Alt+ArrowRight');
+ await expect(grid.locator('[data-source-col="3"]')).toHaveAttribute('data-selected','');
+ await expect(grid.locator('.inspection-table-selection-outline')).toHaveCount(1);
+
  expect((await getHeaders()).slice(0,4)).toEqual([header[0],header[1],header[3],header[2]]);
  await grid.getByRole('button',{name:'열 순서 초기화'}).click();expect(await getHeaders()).toEqual(header);
  await expect(grid.locator('[data-source-col="3"]')).toHaveText('SKU-B');
+ const columnMenu=await columnsPicker(grid);await columnMenu.getByRole('checkbox',{name:'품번 raw · 4'}).uncheck();
+ await columnMenu.getByRole('button',{name:'적용',exact:true}).click();
+ await expect(grid.locator('[data-source-column="3"]')).toHaveCount(0);
+ await expect(grid.locator('[role=grid]')).toHaveAttribute('aria-rowcount','3');
+ await expect(grid.locator('.inspection-table-detail')).toContainText('숨긴 열의 필터');
  await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();
  await expect(page.locator('#returnInspectionCount')).toHaveText(count);
+});
+
+test('whole rows and columns resize together and double-click auto-fit measured content',async({beam:page},info)=>{
+ await page.setViewportSize({width:1440,height:900});const {profile,file}=await rawFixture();
+ await attachReference(page,profile,file);if(!await page.locator('#beamQuery').isVisible())await page.locator('#beamCommandBrowse').click();
+ await openReturnsFixtureOrder(page);for(const code of ['0001234567890','0001234567892'])await enterScan(page.locator('#barcode'),code);
+ const count=await page.locator('#returnInspectionCount').textContent(),grid=await open(page);await showAllColumns(grid);
+ const col=source=>grid.locator('[data-source-column="'+source+'"]'),row=index=>grid.locator('[data-table-row="'+index+'"]');
+ const resize=async(kind,index,delta)=>{
+  const handle=grid.locator('[data-resize-kind="'+kind+'"][data-resize-index="'+index+'"]'),bounds=await handle.boundingBox();
+  await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);await page.mouse.down();
+  await page.mouse.move(bounds.x+bounds.width/2+(kind==='column'?delta:0),bounds.y+bounds.height/2+(kind==='row'?delta:0),{steps:8});await page.mouse.up();
+ };
+ await col(3).locator(':scope>span').click();await col(4).locator(':scope>span').click({modifiers:['Shift']});
+ await expect(col(3)).toHaveAttribute('aria-selected','true');await expect(col(4)).toHaveAttribute('aria-selected','true');
+ const prior=(await col(3).boundingBox()).width;await resize('column',3,60);
+ const manual=(await col(3).boundingBox()).width;expect(manual).toBeCloseTo(prior+60,0);expect((await col(4).boundingBox()).width).toBeCloseTo(manual,0);
+ await grid.locator('[data-resize-kind="column"][data-resize-index="3"]').dblclick();
+ const fitted=(await col(3).boundingBox()).width;expect((await col(4).boundingBox()).width).toBeCloseTo(fitted,0);expect(fitted).toBeLessThan(manual);
+ await grid.locator('[data-grid-row="0"]').click();await grid.locator('[data-grid-row="1"]').click({modifiers:['Shift']});
+ await expect(cell(grid,0,0)).toHaveAttribute('data-selected','');await expect(cell(grid,1,0)).toHaveAttribute('data-selected','');
+ await resize('row',0,40);
+ const height=(await row(0).boundingBox()).height;expect(height).toBe(74);expect((await row(1).boundingBox()).height).toBe(height);
+ await page.screenshot({path:info.outputPath('resized-whole-rows.png')});
+ await grid.locator('[data-resize-kind="row"][data-resize-index="0"]').dblclick();
+ const fitHeight=(await row(0).boundingBox()).height;expect(fitHeight).toBeLessThan(height);expect((await row(1).boundingBox()).height).toBe(fitHeight);
+ await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();await expect(page.locator('#returnInspectionCount')).toHaveText(count);
+});
+test('common inspection displays a mapped external identifier without duplicate tracking',async({beam:page})=>{
+ const {loadReturnsFixture}=await import('./beam-fixture.mjs');await loadReturnsFixture(page);await openReturnsFixtureOrder(page);
+ await expect(page.locator('#returnExternalIdentity')).toHaveText('외부 식별자EX-01');
+ await page.locator('#fileMenuButton').click();await page.locator('#language').click();if(await page.locator('#fileMenuPanel').isVisible())await page.locator('#fileMenuButton').click();
+ await expect(page.locator('#returnExternalIdentity')).toHaveText('External IDEX-01');
 });

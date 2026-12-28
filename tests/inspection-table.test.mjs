@@ -52,3 +52,17 @@ test('display column move retains actual selected cells or clears a noncontiguou
  assert.equal(remapTableSelection({anchor:{row:0,col:0},end:{row:1,col:1}},original,moved),null);
  assert.equal(tableSelectionTSV([{join:'matched',cells:['A','B','C','D']}],{anchor:{row:0,col:0},end:{row:0,col:2}},moved),'B\tC\tA');
 });
+
+test('variable virtual offsets and important column roles remain positional even with duplicate literal labels',async()=>{
+ const {tableRowOffsets,tableRowAtOffset}=await import('../src/components/inspection-console/inspection-table-model.js');
+ const origin=sourceCapture(['Same label','Same label','Product','Extra'],{sku:1,name:2});
+ const raw=attach({receipt:'ASN',barcode:'Z',sku:'D'},['other','D','Name','secret'],2,origin);
+ const projected=inspectionTableProjection({accepted:[event('a','D','Z')],exceptions:[],audit:[]},[raw],r=>r.receipt,e=>e.scope);
+ assert.deepEqual(projected.headers,['Same label','Same label','Product','Extra']);
+ assert.deepEqual(projected.defaultColumns,[1,2]);
+ const rows=Array.from({length:3000},(_,i)=>({rowId:'row'+i}));
+ const offsets=tableRowOffsets(rows,new Map([['row0',104],['row1500',70]]));
+ assert.equal(offsets[1],104);assert.equal(offsets[1501]-offsets[1500],70);
+ assert.equal(tableRowAtOffset(offsets,offsets[2999]+1),2999);
+ assert.equal(offsets.at(-1),3000*34+106);
+});

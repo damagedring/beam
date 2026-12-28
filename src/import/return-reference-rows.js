@@ -46,7 +46,7 @@ export function createReferenceRowAdapter(phoneOrders) {
     const brandColumn = kind === 'raw' || kind === 'sku' ? optionalBrandColumn(rows[index], columns) : undefined;
     const receiptStatusColumn = kind === 'raw' ? optionalReturnReceiptStatusColumn(rows[index], columns) : undefined;
     const channel = channelReader(kind, columns, mapping);
-    const originalSource=kind==='raw'?sourceCapture(rows[index]):null;
+    const originalSource=kind==='raw'?sourceCapture(rows[index],columns):null;
     const records = [], phoneRecords = [], customerNames = Object.create(null);
     const summary = { missingIdentifier: 0, missingLocation: 0, skuOnly: 0 };
     for (let i = index + 1; i < rows.length; i++) {

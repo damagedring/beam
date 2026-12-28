@@ -30,30 +30,36 @@
  .inspection-table-viewport:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
  .inspection-table-grid{--source-grid-cols:76px minmax(220px,1fr);width:max-content;min-width:100%;position:relative}
  .inspection-table-head,.inspection-table-row{display:grid;grid-template-columns:var(--source-grid-cols);min-inline-size:100%;width:max-content}
- .inspection-table-head{position:sticky;top:0;z-index:2;block-size:44px;background:color-mix(in srgb,var(--beam-type) 6%,var(--surface-panel));font-weight:650;border-block-end:1px solid var(--source-grid-line)}
+ .inspection-table-head{position:sticky;top:0;z-index:3;block-size:44px;background:color-mix(in srgb,var(--beam-type) 6%,var(--surface-panel));font-weight:650;border-block-end:1px solid var(--source-grid-line)}
  .inspection-table-row{position:absolute;inset-inline-start:0;block-size:34px}
  .inspection-table-body{position:relative}
  .inspection-table-column,.inspection-table-cell,.inspection-table-number,.inspection-table-evidence{
   min-inline-size:0;display:flex;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-inline-end:1px solid var(--source-grid-line);border-block-end:1px solid var(--source-grid-line);padding:4px 10px;box-sizing:border-box
  }
- .inspection-table-column{justify-content:space-between;gap:3px}
- .inspection-table-column>span{display:block;white-space:pre;cursor:grab;overflow:hidden;text-overflow:ellipsis;min-inline-size:0}
+ .inspection-table-column{justify-content:space-between;gap:3px;position:relative}
+ .inspection-table-column>span{display:block;white-space:pre;cursor:cell;overflow:hidden;text-overflow:ellipsis;min-inline-size:0}
  .inspection-table-column .inspection-table-column-grab{padding:0;min-height:30px;inline-size:21px;flex:none;border:0;background:transparent;cursor:grab;touch-action:none;font-size:17px}
  .inspection-table-column[data-column-drag]{opacity:.55}
  .inspection-table-column[data-insert-before]{box-shadow:inset 3px 0 var(--beam-type)}
  .inspection-table-column[data-insert-after]{box-shadow:inset -3px 0 var(--beam-type)}
  .inspection-table-column .inspection-table-filter-button{padding:0 5px;min-height:30px;border:0;background:transparent;border-radius:5px;font-size:14px;flex:none}
  .inspection-table-filter-button[data-active]{box-shadow:inset 0 0 0 1px var(--ink)}
- .inspection-table-rowhead{min-inline-size:0;position:sticky;inset-inline-start:0;z-index:1}
+ .inspection-table-rowhead{min-inline-size:0;position:sticky;inset-inline-start:0;z-index:2;height:100%}
  .inspection-table-page .inspection-table-index{inline-size:100%;
-  border-radius:0;min-height:34px;block-size:34px;padding:4px 6px;border:0;border-inline-end:1px solid var(--source-grid-line);border-block-end:1px solid var(--source-grid-line);font-weight:500;color:var(--beam-muted);background:color-mix(in srgb,var(--beam-type) 4%,var(--surface-panel));
+  border-radius:0;min-height:0;block-size:100%;padding:4px 6px;border:0;border-inline-end:1px solid var(--source-grid-line);border-block-end:1px solid var(--source-grid-line);font-weight:500;color:var(--beam-muted);background:color-mix(in srgb,var(--beam-type) 4%,var(--surface-panel));
  }
  .inspection-table-index[data-unavailable]{text-decoration:underline dotted;text-underline-offset:3px}
  .inspection-table-number{justify-content:center;color:var(--muted);position:sticky;inset-inline-start:0;z-index:3;background:color-mix(in srgb,var(--beam-type) 6%,var(--surface-panel))}
- .inspection-table-cell{cursor:cell;font-variant-numeric:tabular-nums;display:block;white-space:pre;line-height:25px}
+ .inspection-table-cell{cursor:cell;font-variant-numeric:tabular-nums;display:block;white-space:pre-wrap;overflow-wrap:anywhere;line-height:20px;padding-block:6px}
  .inspection-table-cell[data-unavailable]{background-image:repeating-linear-gradient(135deg,transparent 0 7px,color-mix(in srgb,var(--ink) 3%,transparent) 7px 8px)}
+ .inspection-table-page :is(.inspection-table-resize-column,.inspection-table-resize-row){position:absolute;z-index:4;min-height:0;padding:0;border:0;border-radius:0;background:transparent;touch-action:none}
+ .inspection-table-page .inspection-table-resize-column{inset:0 0 0 auto;width:10px;cursor:col-resize}
+ .inspection-table-page .inspection-table-resize-row{inset:auto 0 0;height:9px;width:100%;cursor:row-resize}
+ .inspection-table-page .inspection-table-resize-column:hover,.inspection-table-page .inspection-table-resize-column:focus-visible{background:linear-gradient(to left,var(--beam-type) 2px,transparent 2px)}
+ .inspection-table-page .inspection-table-resize-row:hover,.inspection-table-page .inspection-table-resize-row:focus-visible{background:linear-gradient(to top,var(--beam-type) 2px,transparent 2px)}
+ .inspection-table-column[aria-selected=true]{background:color-mix(in srgb,var(--beam-type) 12%,var(--surface-panel))}
  .inspection-table-cell[data-selected]{background:color-mix(in srgb,var(--ink) 13%,var(--surface-raised,var(--paper)))}
- .inspection-table-cell[data-active]{box-shadow:inset 0 0 0 2px var(--ink)}
+ .inspection-table-selection-outline{position:absolute;z-index:1;border:2px solid var(--beam-type);box-sizing:border-box;pointer-events:none;background:transparent}
  .inspection-table-evidence{font-variant-numeric:tabular-nums;grid-column:2/-1;color:var(--beam-muted);font-size:13px}
  .inspection-table-footer{min-height:38px;justify-content:space-between;white-space:nowrap}
  .inspection-table-detail{flex:1;text-align:end;color:var(--beam-muted);overflow:auto;scrollbar-width:thin;white-space:nowrap}
@@ -79,7 +85,7 @@
   .inspection-table-page{padding-inline:10px;gap:6px}
   .inspection-table-toolbar{align-items:flex-start}
   .inspection-table-tabs{margin:0;flex:1;justify-content:flex-end}
-  .inspection-table-page button{min-height:44px}
+  .inspection-table-page button:not(.inspection-table-resize-column,.inspection-table-resize-row,.inspection-table-index){min-height:44px}
   .inspection-table-column .inspection-table-column-grab{padding:0;min-height:30px;inline-size:21px;flex:none;border:0;background:transparent;cursor:grab;touch-action:none;font-size:17px}
  .inspection-table-column[data-column-drag]{opacity:.55}
  .inspection-table-column[data-insert-before]{box-shadow:inset 3px 0 var(--beam-type)}

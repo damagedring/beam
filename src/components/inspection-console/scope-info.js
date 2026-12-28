@@ -75,3 +75,13 @@ export function setScopePaneOpen(pane,open){
   pane.showPopover();
  }
 }
+
+// Display a recorded external identifier only when it is unambiguous and not
+// already the visible identity/tracking value; never substitute an internal ID.
+export function paintInspectionExternalId(element,values,l,{excluded=[]}={}){
+ const ids=[...new Set(values.filter(value=>typeof value==='string'&&value.trim()))];
+ const id=ids.length===1&&!excluded.includes(ids[0])?ids[0]:'';
+ element.hidden=!id;
+ element.querySelector('span').textContent=l('외부 식별자','External ID');
+ element.querySelector('strong').textContent=id;
+}

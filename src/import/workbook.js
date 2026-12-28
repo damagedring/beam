@@ -481,6 +481,7 @@ export async function readWorkbook(
             if (col !== undefined && mapping.columns[field] !== col) optionalContacts.add(col);
           if (!optionalContacts.size) contactCols = null;
         }
+        if(originalSource)originalSource.roles={...mapping.columns};
         for (const [field, col] of Object.entries(mapping.columns))
           columnRoles.set(col, field);
         for (const item of preview) consume(item);

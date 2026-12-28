@@ -7,14 +7,14 @@ const signature=values=>JSON.stringify(values);
 const canonical=v=>v==null?'':String(v);
 const EMPTY=Object.freeze([]);
 export function inspectionTableProjection(history,records,recordScope,eventScope){
- const sources=new Map(),indices=new Map();
+ const sources=new Map(),indices=new Map(),sourceMappings=new Map();
  let hasRecords=false,missing=false,omitted=false;
  for(const record of records){
   hasRecords=true;
   const raw=sourceRow(record);
   if(raw){
    const header=signature(raw.source.headers);
-   sources.set(header,raw.source.headers);
+   sources.set(header,raw.source.headers);sourceMappings.set(raw.source,raw.source.roles??{});
    omitted||=raw.source.omitted;
   }else missing=true;
   for(const kind of ['barcode','sku']){
@@ -27,6 +27,10 @@ export function inspectionTableProjection(history,records,recordScope,eventScope
  const schema=sources.size===1?[...sources.keys()][0]:null;
  const headers=sources.size===1?[...sources.values()][0].slice():[];
  const state=sources.size>1?'mixed':!headers.length?'missing':missing?'partial':'ready';
+ const priorityRoles=['sku','barcode','name','brand','qty','receipt','id','external','loc','returnTracking','trackingNo','seller','store','company','storeCode','returnReasonCode','expectedInventoryStatus','returnReceiptStatus','grade','verificationUnit','unitsPerCase','caseBarcode'];
+ const mappings=[...sourceMappings.values()];
+ const defaultColumns=headers.map((_,i)=>i).filter(index=>priorityRoles.some(role=>mappings.length&&mappings.every(mapping=>mapping[role]===index)));
+
  const matchCache=new Map();
  function match(event){
   if(!schema||event.action)return {cells:EMPTY,join:'unavailable'};
@@ -54,7 +58,7 @@ export function inspectionTableProjection(history,records,recordScope,eventScope
   return {...item,...joined,rowId:JSON.stringify([item.id??'',item.sequence??'',i,item.status??'',item.action??''])};
  });
  const chron=items=>items.map((item,index)=>({item,index,at:typeof item.at==='number'?item.at:Date.parse(item.at)})).sort((a,b)=>(Number.isFinite(a.at)?a.at:Infinity)-(Number.isFinite(b.at)?b.at:Infinity)||a.index-b.index).map(x=>x.item);
- return {headers,state,omitted,hasRecords,coverage:history.coverage,accepted:project(chron(history.accepted)),exceptions:project(chron([...history.exceptions,...history.audit]))};
+ return {headers,defaultColumns,state,omitted,hasRecords,coverage:history.coverage,accepted:project(chron(history.accepted)),exceptions:project(chron([...history.exceptions,...history.audit]))};
 }
 const numeric=value=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)&&Number.isFinite(Number(value))&&!/^[+-]?0\d/.test(value);
 const date=value=>/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(Date.UTC(+value.slice(0,4),+value.slice(5,7)-1,+value.slice(8,10))).toISOString().slice(0,10)===value.slice(0,10);
@@ -131,4 +135,16 @@ export function remapTableSelection(selection,before,after){
  if(positions.some((position,i)=>position<0||i&&position!==positions[i-1]+1))return null;
  const left=positions[0],right=positions.at(-1),reversed=selection.anchor.col>selection.end.col;
  return {anchor:{...selection.anchor,col:reversed?right:left},end:{...selection.end,col:reversed?left:right}};
+}
+
+export function tableRowOffsets(rows,sizes,defaultHeight=34){
+ const offsets=new Float64Array(rows.length+1);
+ for(let i=0;i<rows.length;i++)offsets[i+1]=offsets[i]+(sizes.get(rows[i].rowId)??defaultHeight);
+ return offsets;
+}
+export function tableRowAtOffset(offsets,position){
+ if(offsets.length<2)return 0;
+ let lo=0,hi=offsets.length-1;
+ while(lo+1<hi){const mid=(lo+hi)>>1;if(offsets[mid]<=position)lo=mid;else hi=mid;}
+ return lo;
 }

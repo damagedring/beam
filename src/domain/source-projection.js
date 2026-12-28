@@ -2,8 +2,8 @@
 // inspection backups, local checkpoints, recovery or provider payloads.
 const metadata=new WeakMap(),cartonLines=new WeakMap();
 const text=value=>value==null?'':String(value);
-export function sourceCapture(header){
- return {headers:Array.from(header,text),valid:true,cells:0,chars:0,omitted:false};
+export function sourceCapture(header,roles={}){
+ return {headers:Array.from(header,text),roles:{...roles},valid:true,cells:0,chars:0,omitted:false};
 }
 export function captureSourceRow(row,source,values,number){
  const width=Math.max(source.headers.length,values.length);
