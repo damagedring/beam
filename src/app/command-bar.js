@@ -298,10 +298,10 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   const options={mode:returnMode,clue:clue.value,includeReceived:received.checked,previewOnly:preview};
   const result=await resolve(kind,value,label,chosenId,options);
   if(!dialog.open||generation!==epoch)return;
-  clearMatches();
+  if(!result.choices)clearMatches();
   if(result.open){if(canLeave())openResult(result);else announce(blocked());return;}
   if(result.choices){
-   reel.show(result.choices);announce(l(`검색 결과 ${result.choices.length}건`,`${result.choices.length} matches`));
+   cartonResults=false;picker.update(null);reel.show(result.choices);announce(l(`검색 결과 ${result.choices.length}건`,`${result.choices.length} matches`));
    if(advance)reel.focus();
    return;
   }
