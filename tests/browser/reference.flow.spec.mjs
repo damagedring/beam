@@ -636,3 +636,108 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await expect(boxCount).toHaveText('작은 박스 2개 · FULL 2 + 낱개 묶음 0');
 
 });
+
+test('UX-02 profile export/edit/reimport updates the same local identity without asking to reconnect unchanged RAW',async({beam:page})=>{
+ await importOriginal(page);
+ const before=await exportProfiles(page),id=before.active,profile=before.profiles[id];
+ expect(profile.lineage).toMatch(/^[0-9a-f-]{36}$/);
+ const modified=structuredClone(before);
+ modified.profiles[id].physicalGrades=[{code:'QA',condition:'SELLABLE'}];
+ const settings=await referenceSettings(page);
+ await chooseReferenceFile(page,settings,{name:'edited-profile.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(modified))});
+ await expect(profileImportDialog(page)).toContainText('같은 프로필을 업데이트할까요?');
+ await confirmProfileImport(page);
+ await expect(settings.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
+ await expect(settings.locator('#retryCombinedWorkbook')).toBeHidden();
+ const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('logistics-local-mapping-v1')));
+ expect(stored.active).toBe(id);expect(Object.keys(stored.profiles)).toEqual(Object.keys(before.profiles));
+ expect(stored.profiles[id].lineage).toBe(profile.lineage);
+ expect(stored.profiles[id].physicalGrades).toEqual(modified.profiles[id].physicalGrades);
+ await settings.getByRole('button',{name:'닫기',exact:true}).click();
+ await page.locator('#beamQuery').fill('Juniper Supply');
+ await expect(page.getByRole('button',{name:/Juniper Supply · 주문 1/})).toBeVisible();
+});
+for(const workflow of ['Outbound','Inventory'])test('UX-03 '+workflow+' reload reconnects exact saved sheet and columns without modal',async({beam:page})=>{
+ await loadCartons(page,workflow);
+ await page.reload();
+ await openCartons(page,workflow);
+ const dialogs=page.locator('#cartonImportDialog[open]');
+ await page.locator('#cartonFile').setInputFiles(fileURLToPath(new URL('../fixtures/cartons.xlsx',import.meta.url)));
+ await expect(page.locator('#cartonQuery')).toBeEnabled({timeout:60000});
+ await expect(dialogs).toHaveCount(0);
+ const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('logistics-local-mapping-v1')));
+ expect(stored.profiles[stored.active].cartonMappings[workflow.toLowerCase()].sheet).toBe(workflow+' Carton');
+});
+
+test('UX-02 duplicate profile deletion is recoverable and does not remove connected work or resurrect extra copies',async({beam:page})=>{
+ await importOriginal(page);
+ const before=await exportProfiles(page),id=before.active,profile=before.profiles[id];
+ const duplicate={version:1,active:'copy2',profiles:{copy2:{...profile,lineage:'44444444-4444-4444-8444-444444444444'}}};
+ const bytes={name:'duplicate.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(duplicate))};
+ let settings=await referenceSettings(page);
+ await chooseReferenceFile(page,settings,bytes);await confirmProfileImport(page);
+ await expect(settings.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
+ const profileList=await page.evaluate(()=>JSON.parse(localStorage.getItem('logistics-local-mapping-v1')));
+ const copyId=profileList.active;
+ expect(copyId).not.toBe(id);expect(profileList.profiles[copyId].name).toContain('(2)');
+ if(!await settings.locator('#archiveProfileButton').isVisible())await settings.getByText('연결 프로필 관리',{exact:true}).click();
+ await settings.locator('#archiveProfileButton').click();
+ const remove=page.getByRole('dialog',{name:'프로필 삭제'});
+ await expect(remove).toContainText('나중에 복원');
+ await remove.getByRole('button',{name:'삭제',exact:true}).click();
+ await expect(settings.locator('.profile-storage-note')).toContainText('목록에서 삭제');
+ await expect(settings.locator('#retryCombinedWorkbook')).toBeHidden();
+ const archived=await page.evaluate(()=>JSON.parse(localStorage.getItem('logistics-local-mapping-v1')));
+ expect(archived.active).toBe(id);expect(archived.profiles[copyId].archived).toBe(true);
+ expect(archived.profiles[copyId].lineage).toBe(duplicate.profiles.copy2.lineage);
+ await expect(settings.locator('#archiveProfileButton')).toBeDisabled();
+ await settings.getByRole('button',{name:'닫기',exact:true}).click();
+ await page.locator('#beamQuery').fill('Juniper Supply');
+ await expect(page.getByRole('button',{name:/Juniper Supply · 주문 1/})).toBeVisible();
+ const exported=await exportProfiles(page);
+ expect(Object.keys(exported.profiles)).toEqual([id]);
+ settings=await referenceSettings(page);
+ await chooseReferenceFile(page,settings,bytes);
+ await expect(profileImportDialog(page)).toContainText('삭제한 기존 프로필을 복원');
+ await confirmProfileImport(page);
+ await expect(settings.locator('.profile-storage-note')).toContainText('프로필 적용 완료');
+ const restored=await page.evaluate(()=>JSON.parse(localStorage.getItem('logistics-local-mapping-v1')));
+ expect(restored.active).toBe(copyId);expect(restored.profiles[copyId].archived).toBeUndefined();
+ expect(Object.keys(restored.profiles)).toHaveLength(2);
+ // The dedicated restore action also keeps the original local key without activating another work.
+ await settings.locator('#archiveProfileButton').click();
+ await page.getByRole('dialog',{name:'프로필 삭제'}).getByRole('button',{name:'삭제',exact:true}).click();
+ await expect(settings.locator('.profile-storage-note')).toContainText('목록에서 삭제');
+ await settings.locator('#restoreProfileButton').click();
+ const restore=page.getByRole('dialog',{name:'삭제한 프로필 복원'});
+ await restore.getByRole('button',{name:'복원',exact:true}).click();
+ await expect(settings.locator('.profile-storage-note')).toContainText('프로필을 복원했어요');
+ const restoredAgain=await page.evaluate(()=>JSON.parse(localStorage.getItem('logistics-local-mapping-v1')));
+ expect(restoredAgain.active).toBe(id);
+ expect(restoredAgain.profiles[copyId].archived).toBeUndefined();
+ expect(Object.keys(restoredAgain.profiles)).toHaveLength(2);
+ // Switching back to the connected RAW profile must not let us hide it.
+ if(!await settings.locator('#archiveProfileButton').isVisible())await settings.getByText('연결 프로필 관리',{exact:true}).click();
+ await settings.locator('#archiveProfileButton').click();
+ await expect(settings.locator('.profile-storage-note')).toContainText('현재 RAW와 연결된 프로필은 삭제할 수 없어요');
+ await expect(page.getByRole('dialog',{name:'프로필 삭제'})).toBeHidden();
+});
+
+test('UX-02 already connected byte-identical RAW skips profile pairing but different bytes still need a choice',async({beam:page})=>{
+ await importOriginal(page);
+ const before=await exportProfiles(page),id=before.active;
+ const multiple=structuredClone(before);
+ multiple.profiles.another={...structuredClone(before.profiles[id]),name:'Other warehouse',lineage:'55555555-5555-4555-8555-555555555555'};
+ let settings=await referenceSettings(page);
+ await chooseReferenceFile(page,settings,{name:'profiles.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(multiple))});
+ await confirmProfileImport(page);
+ await settings.getByRole('button',{name:'닫기',exact:true}).click();
+ await chooseWorkbook(page,'original');await expectImported(page);
+ await chooseWorkbook(page,'reordered');
+ const dialog=page.getByRole('dialog',{name:'RAW에 사용할 프로필'});
+ await expect(dialog).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(page.locator('#beamRawMessage')).toContainText('[MAP-CANCEL]');
+ await page.locator('#beamQuery').fill('Juniper Supply');
+ await expect(page.getByRole('button',{name:/Juniper Supply · 주문 1/})).toBeVisible();
+});

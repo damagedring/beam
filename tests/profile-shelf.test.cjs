@@ -336,3 +336,42 @@ test('grade editor persists exact code and condition without altering another pr
  assert.deepEqual(read().profiles.field.physicalGrades,definition);
  assert.deepEqual(read().profiles.other.physicalGrades,other.physicalGrades);
 });
+
+test('portable lineage updates the original local identity and protects distinct same-name profiles',async()=>{
+ const {mergeLocalProfiles}=await import('../src/import/mapping/profiles.js');
+ const lineage='11111111-1111-4111-8111-111111111111',otherLineage='22222222-2222-4222-8222-222222222222';
+ const current={version:1,active:'site',profiles:{
+  site:{...profile('Warehouse'),lineage,locationRules:{eligibleTypes:['RESERVE']}},
+  other:{...profile('Other'),lineage:otherLineage},
+ }};
+ const changed={version:1,active:'renamedKey',profiles:{renamedKey:{...profile('Updated Warehouse'),lineage,locationRules:{eligibleTypes:['HOLD']}}}};
+ const first=mergeLocalProfiles(current,changed);
+ assert.equal(first.store.active,'site');
+ assert.deepEqual(Object.keys(first.store.profiles),['site','other']);
+ assert.deepEqual(first.store.profiles.site.locationRules.eligibleTypes,['HOLD']);
+ assert.equal(first.store.profiles.site.name,'Updated Warehouse');
+ assert.deepEqual(first.store.profiles.other,current.profiles.other);
+ assert.deepEqual(mergeLocalProfiles(first.store,changed).store,first.store);
+ const conflict={version:1,active:'site',profiles:{site:{...changed.profiles.renamedKey,lineage:'33333333-3333-4333-8333-333333333333'}}};
+ const copy=mergeLocalProfiles(first.store,conflict);
+ assert.notEqual(copy.store.active,'site');
+ assert.deepEqual(copy.store.profiles.site,first.store.profiles.site);
+ assert.equal(Object.keys(copy.store.profiles).length,3);
+});
+test('legacy modified profile can be explicitly updated; default merge remains non-destructive',async()=>{
+ const {mergeLocalProfiles,legacyProfileUpdateCandidates}=await import('../src/import/mapping/profiles.js');
+ const current={version:1,active:'site',profiles:{site:{...profile('Warehouse'),locationRules:{eligibleTypes:['RESERVE'],zoneSeparator:''}}}};
+ const incoming={version:1,active:'site',profiles:{site:{...profile('Warehouse'),locationRules:{eligibleTypes:['HOLD'],zoneSeparator:''}}}};
+ assert.deepEqual(legacyProfileUpdateCandidates(current,incoming),[{id:'site',name:'Warehouse'}]);
+ assert.equal(mergeLocalProfiles(current,incoming).store.active,'site_import_2');
+ const changed=mergeLocalProfiles(current,incoming,{replaceLegacyIds:['site']});
+ assert.equal(changed.store.active,'site');
+ assert.deepEqual(Object.keys(changed.store.profiles),['site']);
+ assert.deepEqual(changed.store.profiles.site.locationRules.eligibleTypes,['HOLD']);
+ const {document,read,c}=boot(current.profiles,'site');
+ const pending=importProfile(c,async()=>new TextEncoder().encode(JSON.stringify(incoming)).buffer);
+ await respondToProfileImport(document,'불러오기');
+ assert.equal(await pending,true);
+ assert.deepEqual(Object.keys(read().profiles),['site']);
+ assert.deepEqual(read().profiles.site.locationRules.eligibleTypes,['HOLD']);
+});

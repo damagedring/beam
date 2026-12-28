@@ -66,13 +66,23 @@ export async function loadCartons(page, workflow, workbook, sheet) {
   await openCartons(page, workflow);
   const fixture = fileURLToPath(new URL('../fixtures/cartons.xlsx', import.meta.url));
   await page.locator('#cartonFile').setInputFiles(workbook || fixture);
-  const dialog = page.locator('#cartonImportDialog');
-  await expect(dialog).toBeVisible();
-  await dialog.locator('select').selectOption({ label: sheet ?? (workflow === 'Outbound' ? 'Outbound Carton' : 'Inventory Carton') });
-  await page.locator('#cartonImportApply').click();
-  await expect(dialog.locator('.mapping-fields')).toBeVisible();
-  await page.locator('#cartonImportApply').click();
-  await expect(page.locator('#cartonQuery')).toBeEnabled({ timeout: 60_000 });
+  const dialog = page.locator('#cartonImportDialog'), query=page.locator('#cartonQuery'), pending=page.locator('#cartonMapButton');
+  async function reviewPending(){
+    await expect.poll(async()=>await dialog.isVisible()?'review':
+      await query.isEnabled()&&await pending.isEnabled()?'connected':'pending',{timeout:60_000}).not.toBe('pending');
+    return dialog.isVisible();
+  }
+  if(await reviewPending()){
+    if(!await dialog.locator('.mapping-fields').isVisible()){
+      await dialog.locator('select').selectOption({ label: sheet ?? (workflow === 'Outbound' ? 'Outbound Carton' : 'Inventory Carton') });
+      await page.locator('#cartonImportApply').click();
+      // The sheet itself may be the only unresolved choice.
+      await expect.poll(async()=>await dialog.locator('.mapping-fields').isVisible()||await query.isEnabled()&&await pending.isEnabled(),{timeout:60_000}).toBe(true);
+    }
+    if(await dialog.locator('.mapping-fields').isVisible())await page.locator('#cartonImportApply').click();
+  }
+  await expect(query).toBeEnabled({ timeout: 60_000 });
+  await expect(pending).toBeEnabled({timeout:60_000});
 }
 
 export async function chooseInventoryScope(page, location, carton = '') {

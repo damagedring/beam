@@ -96,6 +96,7 @@ async function applyLiveChannelProfile(source,profile){
   const data={...state.data,raw};Engine.validateSession({...state,data});
   state.data=data;source.activeRaw=raw;PhoneOrderUI.rebindCategoryOnly(original);closeReceiptList();closeStoreList();changed();draw();
  }
+ source.isCurrent=()=>getState()===state&&state.data.raw===source.activeRaw;
  return true;
 }
 async function prepareReferencePhones(parsed){
@@ -201,12 +202,19 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
   if(pairedProfile)MappingUI.rememberWorkbook(file,reusable);
   const cartonContext=cartonWorkspace.connectionContext(),cartonDestination=captureWork();
   const canonical=tx.admission;
-  const cartons=await prepareCartonReferences(file,canonical?tx.cartonMappings:MappingUI.cartonProfile().mappings,readSpreadsheet,{
+  const cartonProfile=MappingUI.cartonProfile();
+  const cartons=await prepareCartonReferences(file,canonical?tx.cartonMappings:cartonProfile.mappings,readSpreadsheet,{
    Engine,language:isEnglish()?'en':'ko',productCatalog:cartonDestination.data.sku,workbookSource,canonical:!!canonical,
   });
   if(cartons.results.inventory?.status==='ready')await cartonWorkspace.flushInventoryReference();
   tx.assertAuthority();
   const retained=currentWork(cartonDestination)?cartonWorkspace.applyCombined({...cartons,admission:canonical},cartonContext):Object.keys(cartons.results);
+  if(!canonical&&currentWork(cartonDestination)){
+   for(const [kind,result] of Object.entries(cartons.results)){
+    if(result.status==='ready'&&!retained.includes(kind)&&result.savedMapping)
+     MappingUI.saveCartonMapping(cartonProfile.id,kind,result.savedMapping);
+   }
+  }
   if(retained.includes('outbound')&&cartons.results.outbound?.status==='ready'){MappingUI.offerWorkbookRetry();MappingUI.refresh();}
   const retainedNames=retained.map(kind=>kind==='outbound'?l('출고','Outbound'):l('재고','Inventory')).join(' / ');
   const partial=retainedNames?l(retainedNames+'는 이전 기준 데이터를 사용해요.',retainedNames+' still uses its previous reference data.'):'';

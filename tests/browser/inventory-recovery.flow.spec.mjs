@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { clickReceiptAction, chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseInventoryScope, enterScan, openCartons, loadCartons, test } from './beam-fixture.mjs';
 import { combinedWorkbook } from './reference-fixture.mjs';
 
 const location = 'LOC-RECOVERY', boxA = 'BOX-A', boxB = 'BOX-B';
@@ -9,14 +9,8 @@ const workbook = (quantity = 2) => combinedWorkbook({ inventory: [
   [location, boxA, code, 'SKU-A', 'Demo A', 'Synthetic', quantity],
   [location, boxB, '0001234567891', 'SKU-B', 'Demo B', 'Synthetic', 1],
 ] });
-async function load(page, quantity) {
-  await openCartons(page, 'Inventory');
-  await page.locator('#cartonFile').setInputFiles(workbook(quantity));
-  const dialog = page.locator('#cartonImportDialog');
-  await dialog.locator('select').selectOption({ label: 'Inventory Cartons' });
-  await page.locator('#cartonImportApply').click();
-  await expect(dialog.locator('.mapping-fields')).toBeVisible();
-  await page.locator('#cartonImportApply').click();
+async function load(page, quantity){
+  await loadCartons(page,'Inventory',workbook(quantity),'Inventory Cartons');
 }
 const input = page => page.locator('#cartonScan');
 const sequence = page => page.locator('#cartonHistory .inspection-scan-ordinal');

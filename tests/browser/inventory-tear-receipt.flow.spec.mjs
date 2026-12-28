@@ -1,5 +1,5 @@
 import {expect} from '@playwright/test';
-import {enterScan,openCartons,test} from './beam-fixture.mjs';
+import {enterScan,openCartons, loadCartons,test} from './beam-fixture.mjs';
 import {combinedWorkbook} from './reference-fixture.mjs';
 
 const location='27 102 A';
@@ -15,13 +15,7 @@ const workbook=combinedWorkbook({inventory:[
  ['27 103 A',other,'0001234567890','SKU-A','Longline Button Coat / Black / IT 46','SICK OWENS',9],
 ]});
 async function load(page){
- await openCartons(page,'Inventory');
- await page.locator('#cartonFile').setInputFiles(workbook);
- const mapping=page.locator('#cartonImportDialog');
- await mapping.locator('select').selectOption({label:'Inventory Cartons'});
- await page.locator('#cartonImportApply').click();
- await expect(mapping.locator('.mapping-fields')).toBeVisible();
- await page.locator('#cartonImportApply').click();
+  await loadCartons(page,'Inventory',workbook,'Inventory Cartons');
 }
 async function lookup(page,label=''){
  const query=page.locator('#cartonQuery'),box=page.locator('#cartonBoxQuery');

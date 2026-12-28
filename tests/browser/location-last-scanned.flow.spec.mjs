@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { goBeamHome, clickReceiptAction, chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, chooseInventoryScope, enterScan, openCartons, loadCartons, test } from './beam-fixture.mjs';
 import { annexMapping, chooseReferenceFile, combinedWorkbook, expectImported, mapConfirm, mapWorkbook, referenceSettings } from './reference-fixture.mjs';
 
 const location = 'A-27-REPLENISHMENT-ANNEX';
@@ -20,14 +20,8 @@ async function expectCanvasBehindCards(page) {
   await expect(head).toHaveCSS('background-image', 'none');
 }
 
-async function loadLocationWorkbook(page) {
-  await openCartons(page, 'Inventory');
-  await page.locator('#cartonFile').setInputFiles(workbook);
-  const dialog = page.locator('#cartonImportDialog');
-  await dialog.locator('select').selectOption({ label: 'Inventory Cartons' });
-  await page.locator('#cartonImportApply').click();
-  await expect(dialog.locator('.mapping-fields')).toBeVisible();
-  await page.locator('#cartonImportApply').click();
+async function loadLocationWorkbook(page){
+  await loadCartons(page,'Inventory',workbook,'Inventory Cartons');
 }
 
 test.describe('touch Location layout', () => {
