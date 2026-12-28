@@ -1,3 +1,4 @@
+import {sourceFromRow} from '../domain/source-projection.js';
 import { createOriginalOrderReturnSearch } from '../domain/original-order-return-candidates.js';
 import { referenceConnected } from './reference-panel.js';
 import { createWorkbookSource } from '../import/workbook.js';
@@ -88,9 +89,9 @@ async function applyLiveChannelProfile(source,profile){
   return previous.length===next.length&&previous.every(k=>Object.hasOwn(parsed[i],k)&&row[k]===parsed[i][k]);
  }))return false;
  const raw=original.map((row,i)=>{
-  const next=parsed[i];if(Object.hasOwn(next,'returnChannel'))return row.returnChannel===next.returnChannel?row:{...row,returnChannel:next.returnChannel};
-  if(!Object.hasOwn(row,'returnChannel'))return row;
-  const {returnChannel,...rest}=row;return rest;
+  const next=parsed[i];if(Object.hasOwn(next,'returnChannel'))return sourceFromRow(next,row.returnChannel===next.returnChannel?row:{...row,returnChannel:next.returnChannel});
+  if(!Object.hasOwn(row,'returnChannel'))return sourceFromRow(next,row);
+  const {returnChannel,...rest}=row;return sourceFromRow(next,rest);
  });
  if(!raw.every((row,i)=>row===original[i])){
   const data={...state.data,raw};Engine.validateSession({...state,data});

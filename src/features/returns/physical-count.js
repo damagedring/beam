@@ -1,3 +1,6 @@
+import {attachInspectionTable} from '../../components/inspection-console/inspection-table.js';
+import {inspectionTableProjection} from '../../components/inspection-console/inspection-table-model.js';
+import {physicalScanHistory} from '../../export/scan-history-xlsx.js';
 import {compareLegacyChecks,summarizeLegacyComparison} from './physical-legacy-comparison.js';
 import {bindPhysicalStoreProducts} from './physical-store-product.js';
 import {bindPhysicalStoreGate} from './physical-store-gate.js';
@@ -38,6 +41,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       if(!active||screen.hidden)return false;
       referenceConsole.showResults(active.fieldInspection);legacy.openReceipt();return true;
     },onClose:()=>{referenceConsole.hideResults();legacy.closeReceipt();}});
+  let sourceTable;
   let active = null, historical = false, resumeCorrection = false, busy = false, draining = false, composingStore = false;
   let scheduledGrade = null;
   let selectedStore = '', selectedGrade = '', knownStores = [], storeButtons = [];
@@ -354,6 +358,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   }
   function render() {
     share.closeWhenStale();
+    sourceTable?.update();
     const waybillStep = !active && !!selectedStore;
     $('physicalStoreGate').hidden = !!active;
     $('physicalWaybillGate').hidden = !waybillStep;
@@ -967,6 +972,18 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
         ?l('이 검수를 기본 검수 양식으로 저장했어요.','Downloaded this count in the summary format.')
         :l('이 검수만 저장했어요.','Downloaded this count only.'));
     }),
+  });
+  sourceTable=attachInspectionTable({
+   root:screen,identity:()=>$('physicalCountSheet').querySelector('.physical-scope-context'),
+   docks:()=>[screen.querySelector('.physical-dock-zone'),$('physicalPrimaryActions')],scanner:()=>input,l,
+   capture:()=>active&&navigation.isPhysical()&&!screen.hidden?{key:JSON.stringify([active.key,historical]),token:active.revision,source:getState().data.raw,record:active}:null,
+   project({record}){
+    // Blind counts intentionally have no assigned planned RAW. Only a positively
+    // known waybill matching one ASN can provide an actual source row.
+    const ids=record.fieldInspection?[]:trackingMatches(record.waybill,()=>true,true);
+    const rows=ids.length===1?getState().data.raw.filter(row=>row.receipt===ids[0]):[];
+    return inspectionTableProjection(physicalScanHistory(record),rows,()=>record.waybill,()=>record.waybill);
+   }
   });
   function exportScanHistory(target){
     return run(async()=>{

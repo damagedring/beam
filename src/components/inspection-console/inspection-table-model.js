@@ -1,0 +1,121 @@
+import {sourceRow} from '../../domain/source-projection.js';
+
+// Each projected row remains a scan or an actual action, never a planned
+// source row or aggregate. Raw cells are populated only on a unique join.
+const key=(scope,kind,code)=>JSON.stringify([scope,kind,typeof code==='string'?code:'']);
+const signature=values=>JSON.stringify(values);
+const canonical=v=>v==null?'':String(v);
+const EMPTY=Object.freeze([]);
+export function inspectionTableProjection(history,records,recordScope,eventScope){
+ const sources=new Map(),indices=new Map();
+ let hasRecords=false,missing=false,omitted=false;
+ for(const record of records){
+  hasRecords=true;
+  const raw=sourceRow(record);
+  if(raw){
+   const header=signature(raw.source.headers);
+   sources.set(header,raw.source.headers);
+   omitted||=raw.source.omitted;
+  }else missing=true;
+  for(const kind of ['barcode','sku']){
+   if(!record[kind])continue;
+   const k=key(recordScope(record),kind,record[kind]);
+   let bucket=indices.get(k);if(!bucket)indices.set(k,bucket=[]);
+   bucket.push(record);
+  }
+ }
+ const schema=sources.size===1?[...sources.keys()][0]:null;
+ const headers=sources.size===1?[...sources.values()][0].slice():[];
+ const state=sources.size>1?'mixed':!headers.length?'missing':missing?'partial':'ready';
+ const matchCache=new Map();
+ function match(event){
+  if(!schema||event.action)return {cells:EMPTY,join:'unavailable'};
+  const scope=eventScope(event), barcode=event.barcode,sku=event.sku;
+  const cacheKey=JSON.stringify([scope,barcode,sku]);
+  if(matchCache.has(cacheKey))return matchCache.get(cacheKey);
+  let matches=barcode?indices.get(key(scope,'barcode',barcode))??EMPTY:EMPTY;
+  if(matches.length&&sku)matches=matches.filter(record=>!record.sku||record.sku===sku);
+  if(!matches.length&&sku)matches=(indices.get(key(scope,'sku',sku))??EMPTY).filter(record=>!barcode||!record.barcode||record.barcode===barcode);
+  let result={cells:EMPTY,join:matches.length?'unavailable':'unmatched'};
+  if(matches.length){
+   const values=matches.map(sourceRow);
+   if(values.every(raw=>raw&&signature(raw.source.headers)===schema)){
+    const first=values[0].cells;
+    // Identical duplicate rows can reproduce the exact same literal cells,
+    // but distinct duplicate rows cannot justify allocating the scan.
+    if(values.length===1||values.every(raw=>signature(raw.cells)===signature(first)))result={cells:first,join:'matched',sourceRows:values.map(raw=>raw.number)};
+    else result={cells:EMPTY,join:'ambiguous'};
+   }
+  }
+  matchCache.set(cacheKey,result);return result;
+ }
+ const project=items=>items.map((item,i)=>{
+  const joined=match(item);
+  return {...item,...joined,rowId:JSON.stringify([item.id??'',item.sequence??'',i,item.status??'',item.action??''])};
+ });
+ const chron=items=>items.map((item,index)=>({item,index,at:typeof item.at==='number'?item.at:Date.parse(item.at)})).sort((a,b)=>(Number.isFinite(a.at)?a.at:Infinity)-(Number.isFinite(b.at)?b.at:Infinity)||a.index-b.index).map(x=>x.item);
+ return {headers,state,omitted,hasRecords,coverage:history.coverage,accepted:project(chron(history.accepted)),exceptions:project(chron([...history.exceptions,...history.audit]))};
+}
+const numeric=value=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)&&Number.isFinite(Number(value))&&!/^[+-]?0\d/.test(value);
+const date=value=>/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(Date.UTC(+value.slice(0,4),+value.slice(5,7)-1,+value.slice(8,10))).toISOString().slice(0,10)===value.slice(0,10);
+const type=(values)=>{const nonempty=values.filter(Boolean);return nonempty.length&&nonempty.every(numeric)?'number':nonempty.length&&nonempty.every(date)?'date':'text';};
+export const cellAvailable=(row,col)=>row.join==='matched'&&row.cells[col]!==null;
+export const columnValue=(row,col)=>canonical(row.cells[col]);
+export function columnType(rows,col){return type(rows.flatMap(row=>cellAvailable(row,col)?[columnValue(row,col)]:[]));}
+function compareValue(a,b,kind){
+ if(a===b)return 0;if(!a)return -1;if(!b)return 1;
+ if(kind==='number'&&numeric(a)&&numeric(b))return Number(a)-Number(b);
+ if(kind==='date'&&date(a)&&date(b))return Date.parse(a)-Date.parse(b);
+ return a.localeCompare(b,undefined,{numeric:false,sensitivity:'base'});
+}
+export function applyTableFilters(rows,filters,sort){
+ let visible=rows.filter(row=>[...filters].every(([col,f])=>{
+  // Ambiguous/unavailable is distinct from a genuine blank source cell.
+  if(!cellAvailable(row,col))return !f.values&&(!f.op||f.op==='unavailable');
+  const v=columnValue(row,col);
+  if(f.values&&!f.values.has(v))return false;
+  switch(f.op){
+   case 'blank':return v==='';
+   case 'nonblank':return v!=='';
+   case 'unavailable':return false;
+   case 'contains':return v.toLocaleLowerCase().includes(f.term.toLocaleLowerCase());
+   case 'notcontains':return !v.toLocaleLowerCase().includes(f.term.toLocaleLowerCase());
+   case 'equals':return f.type!=='text'&&v!==''?compareValue(v,f.term,f.type)===0:v===f.term;
+   case 'before':case 'lt':return v!==''&&compareValue(v,f.term,f.type)<0;
+   case 'after':case 'gt':return v!==''&&compareValue(v,f.term,f.type)>0;
+   case 'lte':return v!==''&&compareValue(v,f.term,f.type)<=0;
+   case 'gte':return v!==''&&compareValue(v,f.term,f.type)>=0;
+   default:return true;
+  }
+ }));
+ if(sort)visible=visible.map((row,index)=>({row,index})).sort((a,b)=>{
+  if(!cellAvailable(a.row,sort.col)||!cellAvailable(b.row,sort.col))return Number(!cellAvailable(a.row,sort.col))-Number(!cellAvailable(b.row,sort.col))||a.index-b.index;
+  return compareValue(columnValue(a.row,sort.col),columnValue(b.row,sort.col),sort.type)*(sort.dir==='desc'?-1:1)||a.index-b.index;
+ }).map(x=>x.row);
+ return visible;
+}
+export function tableDistinct(rows,column){
+ return [...new Set(rows.filter(row=>cellAvailable(row,column)).map(row=>columnValue(row,column)))].sort((a,b)=>compareValue(a,b,'text'));
+}
+export function selectionBounds(a,b=a){
+ return {top:Math.min(a.row,b.row),bottom:Math.max(a.row,b.row),left:Math.min(a.col,b.col),right:Math.max(a.col,b.col)};
+}
+// Spreadsheet paste treats formula-like strings as literal, not executable.
+// Quote tabs/newlines and embedded quotes without changing visible cells.
+export function safeClipboardCell(value){
+ let text=canonical(value);
+ if(/^[\s\u0000-\u001f]*[=+\-@]/u.test(text)||/^0\d+$/u.test(text))text="'"+text;
+ return /[\t\r\n"]/.test(text)?'"'+text.replaceAll('"','""')+'"':text;
+}
+export function tableSelectionTSV(rows,selection){
+ const b=selectionBounds(selection.anchor,selection.end);
+ return rows.slice(b.top,b.bottom+1).map(row=>Array.from({length:b.right-b.left+1},(_,i)=>safeClipboardCell(cellAvailable(row,b.left+i)?columnValue(row,b.left+i):'')).join('\t')).join('\n');
+}
+export function controlDown(rows,start){
+ if(start.row>=rows.length-1)return start.row;
+ const occupied=i=>rows[i]&&cellAvailable(rows[i],start.col)&&columnValue(rows[i],start.col)!=='';
+ let at=start.row+1;
+ if(occupied(start.row)&&occupied(at)){while(at+1<rows.length&&occupied(at+1))at++;return at;}
+ while(at<rows.length-1&&!occupied(at))at++;
+ return at;
+}

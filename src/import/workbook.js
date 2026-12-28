@@ -1,3 +1,4 @@
+import { captureSourceRow,sourceCapture } from '../domain/source-projection.js';
 import { inferredReturnContacts, inferOriginalOrderMapping, looksLikeOriginalOrdersSheet } from "./original-order-inference.js";
 import { optionalBrandColumn } from "../domain/product-identity.js";
 import { optionalReturnReceiptStatusColumn } from "../domain/return-receipt-status.js";
@@ -198,7 +199,7 @@ export async function readWorkbook(
       const rawTotals = new Map(),
         customerNames = new Map(),
         phoneRecords = [], reverseContacts = [];
-      let contactCols;
+      let contactCols, originalSource;
       function flushRows() {
         if (!rows.length) return;
         let converted;
@@ -262,15 +263,20 @@ export async function readWorkbook(
           if (col > 16383) throw Error("Excel 열 범위를 벗어났습니다.");
           nextCol = col + 1;
           c.col = col;
-          if (mapping && !columnRoles.has(col) && !optionalContacts.has(col)) continue;
+          if (mapping && !columnRoles.has(col) && !optionalContacts.has(col) && !originalSource?.valid) continue;
           const v = c.v?.value || "";
           if (
             c.type === "s" &&
             (!/^\d+$/.test(v) ||
               !Number.isSafeInteger(+v) ||
               +v >= strings.length)
-          )
+          ) {
+            if(mapping&&originalSource?.valid&&!columnRoles.has(col)&&!optionalContacts.has(col)){
+              originalSource.valid=false;
+              continue;
+            }
             throw Error("공유 문자열 참조가 올바르지 않습니다.");
+          }
           values[col] = c.value =
             c.type === "s"
               ? strings[+v] || ""
@@ -382,6 +388,15 @@ export async function readWorkbook(
         dataRows++;
         if ((kind === "cartonLines" || choice.inferred) && dataRows > 200000)
           throw Error("Maximum 200,000 inspection lines.");
+        if(originalSource){
+          const literal=item.values.slice();
+          for(const c of item.cells){
+            if(c.formula||c.type==='e'){literal[c.col]=null;originalSource.omitted=true;}
+            else if(c.type==='b')literal[c.col]=c.value==='1'?'TRUE':'FALSE';
+            else if((!c.type||c.type==='n')&&codeFields.has(columnRoles.get(c.col))&&values[c.col]!==undefined)literal[c.col]=values[c.col];
+          }
+          captureSourceRow(values,originalSource,literal,item.number);
+        }
         rows.push(values);
         rowIds.push(item.number);
         if (rows.length >= 256) flushRows();
@@ -425,6 +440,10 @@ export async function readWorkbook(
         )
           throw Error("제목 행을 선택하세요.");
         headerRow = shown[selected.headerRow].values.slice();
+        if(!inspection&&!choice.inferred&&(kind==="raw"||kind==="cartonLines")){
+          originalSource=sourceCapture(headerRow);
+          if(shown[selected.headerRow].cells.some(c=>c.formula||c.type==="e"))originalSource.valid=false;
+        }
         if (inspection) {
           inspectSummary = { header: headerRow, codes: inspectionCodes };
           const col = hooks.inspectColumn({

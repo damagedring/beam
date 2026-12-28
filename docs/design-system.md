@@ -8,6 +8,7 @@ Beam uses shared tokens for color, typography and controls. Workflow views choos
 | Touch dimensions and circular control geometry | `styles/tokens/controls.css`, `styles/control-geometry.css` |
 | Navigation, inspector hierarchy and overview regions | `styles/header-navigation.css`, `styles/command-bar.css`, `styles/inspection-rail.css`, `styles/inspection-layout.css` |
 | Inspector material, readout, Results and scan dock | `components/inspection-console/`: `material.css` and `ledger.css` own surface and row material, `last-scan.css` owns the readout, `results.css` owns the Results card and actions, `mobile-density.css` owns compact layout and `scan-dock.css` owns the anchored input. |
+| Read-only RAW spreadsheet page and its local selection/filter state | `components/inspection-console/inspection-table.js`, `inspection-table-model.js`, `inspection-table.css`; the workflow supplies exact scan/action scope and source provenance. |
 | Active workspace baseline for shared controls and historical overrides | `styles/workspace-foundation.css`; the file retains its established cascade and is not removable legacy code. |
 | Dialog glass and reduced-effects behavior | `styles/frosted-surfaces.css`, `styles/glass.css` |
 | Receipt stock, expanded paper dialog and scrolling | `styles/receipt-paper.css`, `components/folder-reel/expanded-paper.css` |

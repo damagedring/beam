@@ -1,3 +1,6 @@
+import {attachInspectionTable} from './components/inspection-console/inspection-table.js';
+import {inspectionTableProjection} from './components/inspection-console/inspection-table-model.js';
+import {returnScanHistory} from './export/scan-history-xlsx.js';
 import { attachInspectionSignalPlacement, clearInspectionUndo, paintInspectionCount } from './components/inspection-console/status-summary.js';
 import { bindProductCodeCopy } from './components/product-identity/copy.js';
 import { isInnerBoxCommand } from './domain/scanner-input.js';
@@ -341,7 +344,7 @@ const activity=attachReturnsActivityPanel({element:$,getState:()=>state,getLangu
 });
 var browserRecovery;
 let workbenchReady=false;
-let workMutation=0,returnReinspection;
+let workMutation=0,returnReinspection,returnsTable;
 function correctionEvents(){return returnReinspection?.events()??null;}
 function visibleInspectionScans(){return correctionEvents()??state.scans;}
 function currentReturnDecision(){
@@ -408,6 +411,7 @@ function draw(scanOnly=false){
   drawAsnNavigation();
   if(!scanOnly){drawSuggestions();drawTargetLock();updateDataRows();PhoneOrderUI.sync();}
  }finally{renderReadCache=null;}
+ returnsTable?.update();
  if(workbenchReady){
   beamSaveState();
   if(!navigation.isInspection())beamRender();
@@ -878,6 +882,20 @@ const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWork
 });
 function beamView(search,animate=false){return returnsView(search,animate);}
 const returnsView=createReturnsView({$, navigation, returnIntake, beamRender, window, matchMedia, focusBeamInput});
+returnsTable=attachInspectionTable({
+ root:$('beamTerminal'),identity:()=>$('beamTerminal').querySelector('.beam-inspect-identity'),
+ docks:()=>[$('scanform'),$('returnPrimaryActions')],scanner:()=>$('barcode'),l:beamL,
+ capture:()=>navigation.isInspection()&&state.receipt?{key:JSON.stringify([state.currentBatch,state.receipt,!!correctionEvents()]),token:workMutation+':'+(correctionEvents()?.length??''),source:state.data.raw,state}:null,
+ project(){
+  const draft=correctionEvents(),events=draft??sheetEvents(true,'all'),allScans=draft??state.scans,audit=draft?[]:activeWorkAudit();
+  const receipts=new Set([state.receipt,...events.map(e=>e.receipt),...audit.map(a=>a.receipt)].filter(Boolean));
+  const history=returnScanHistory({data:state.data,events,allScans,audit});
+  if(draft)history.coverage='unavailable';
+  return inspectionTableProjection(history,state.data.raw.filter(row=>receipts.has(row.receipt)),row=>row.receipt,event=>event.scope);
+ }
+});
+returnsTable.update();
+
 
 const {beamKnownJobs,beamKnownAsns,beamNewSearch,beamInspectionEscape,enterInspection,openReturnScope}=createReturnsNavigation({
  $, document, navigation, beam, beamL, beamResetSelection, beamView, getState:()=>state,

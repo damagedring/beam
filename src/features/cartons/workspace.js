@@ -1,3 +1,7 @@
+import {attachInspectionTable} from '../../components/inspection-console/inspection-table.js';
+import {inspectionTableProjection} from '../../components/inspection-console/inspection-table-model.js';
+import {cartonSource} from '../../domain/source-projection.js';
+import {cartonScanHistory} from '../../export/scan-history-xlsx.js';
 import { createInspectionHistory } from '../../platform/inspection-history.js';
 import { actionsPerPage,validateActionCoverage } from '../../platform/inspection-action-history.js';
 import { bindInspectionShareMenu } from '../../components/inspection-console/share-menu.js';
@@ -32,6 +36,7 @@ import { showInspectionCompletion } from '../../components/inspection-console/co
 
 export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,engine,isEnglish,localizeError=value=>value,openLabels,openReport,openCompleted=()=>false,openDispatch,openScanHistory,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,drawCartonPickingLocation,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery,canReinspectLocal=()=>false}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
+ let sourceTable;
  const history=$('cartonHistory'),wideRecent=window.matchMedia(desktopRecentQuery);
  bindScanSequence($('cartonScanSequence'),history);
  const historyPanel=$('cartonHistoryPanel'),actions=$('cartonPrimaryActions');
@@ -182,6 +187,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  }
  function invalidateSelection(){
   clearInspectionUndo(root);
+  sourceTable?.close();
   share.close();
   nextCarton.dismiss();
   paste.close(false);
@@ -495,6 +501,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   $('cartonOrder').hidden=!group||!outbound;
   $('cartonOrderMeta').hidden=!outbound;
   panel.hidden=!ready;
+  if(!ready)sourceTable?.update();
   paste.update(ready&&!outbound,ready&&!outbound&&canPasteInventory(selection()));
   updateInspectionContext(document,{view:'carton',key:ready?JSON.stringify([mode,group.id,box]):'',label:outbound?(group?.external||group?.id||''):l('Location 정보','Location details'),title:group?.id,outbound,rows:outbound?[]:[[l('검수 범위','Inspection scope'),box??l('Location 전체','Whole location')]]});
   drawOutboundShipment(document,ready&&outbound?group:null,box,l);
@@ -514,6 +521,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   $('cartonPercent').hidden=!outbound;
   if(!ready||!outbound)markers.update(null,{events:[],expected:0});
   if(!ready){pins.update('',[]);paintInventoryExceptions($);paintInspectionCount($('cartonInspectionCount'),null,null,isEnglish(),{widget:actions});return;}
+  sourceTable?.update();
   const rows=rowList(),p=inspectionCoverage(rows);
   paintInspectionCount($('cartonResultsUnits'),p.covered,p.expected,isEnglish(),{excess:p.excess,results:true});
   const pct=p.percent===null?'—':p.percent+'%';
@@ -870,15 +878,11 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   },
   onStale:staleReport,
  });
- async function exportScanHistory(target){
-  const {s,revision}=target,current=()=>reportStillCurrent(target);
-  if(!current())return;
-  const events=work.activityEvents(s.mode,s.group,s.box).slice();
-  let actions,evidence;
-  try{
+ async function readHistoryActions(target,current){
+  const {s,revision}=target;let actions,evidence;
    if(s.mode==='outbound'){
     if(revision){
-     if(!await reinspection.printFresh(s,revision)||!current()){staleReport(target);return;}
+     if(!await reinspection.printFresh(s,revision)||!current())return null;
      const record=persistence.selectedCompletion(),summary=persistence.savedFor(s.source,s.group).find(e=>e.box===s.box&&e.revision===revision);
      evidence=record?.evidence;
      if(evidence){
@@ -887,7 +891,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
       actions=[];
       for(let page=0;page<Math.ceil(evidence.count/actionsPerPage);page++){
        const result=await source.readActions(summary,evidence,page);
-       if(!current())return;
+       if(!current())return null;
        if(result.status!=='ready')throw Error('Missing action history page');
        actions.push(...result.actions);
       }
@@ -898,7 +902,44 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
      evidence=capture?.manifest;actions=capture?.tail(0);
     }
    }
-   const {downloadScanHistory,cartonScanHistory}=await import('../../export/scan-history-xlsx.js');
+  return {actions,evidence};
+ }
+ sourceTable=attachInspectionTable({
+  root:$('cartonInspection'),identity:()=>$('cartonInspection').querySelector('.inspection-party-head'),
+  docks:()=>[$('cartonScanForm'),$('cartonPrimaryActions')],scanner:()=>$('cartonScan'),l,
+  capture(){
+   if(!inspectionActive()||persistence.checking()||persistence.detailEvicted(selection())||completionConflict())return null;
+   const target=snapshotReport();
+   if(reinspection.active())target.revision=undefined;
+   return {key:scopeKey(),source:target.s.source,token:JSON.stringify([target.last?.id,target.last?.qty,target.scanCount,target.revision,work.scopeProgress(mode,group,box)]),target};
+  },
+  async project({target},stillCurrent){
+   const {s,last,scanCount,revision}=target;
+   const current=()=>stillCurrent()&&matchesSelection(s)&&s.clearGeneration===persistence.generation()&&
+    last===work.latest(s.mode,s.group,s.box)&&scanCount===work.scanCount(s.mode,s.group,s.box)&&
+    (!revision||revision===persistence.selectedCompletion()?.revision);
+   if(!current())return null;
+   const events=work.activityEvents(s.mode,s.group,s.box).slice();
+   let recorded;
+   try{recorded=await readHistoryActions(target,current);}catch{recorded={};}
+   if(!current())return null;
+   const raw=cartonSource(s.source.index).filter(line=>line.group===s.group.id&&(s.box===null||line.box===s.box));
+   const eventBoxes=new Map(events.map(e=>[e.id,e.box]));
+   const history=cartonScanHistory({events,scope:s.group.id,mode:s.mode,...recorded});
+   return inspectionTableProjection(history,raw,row=>JSON.stringify([row.group,s.box===null?row.box:s.box]),
+    event=>JSON.stringify([s.group.id,s.box===null?eventBoxes.get(event.id):s.box]));
+  }
+ });
+ async function exportScanHistory(target){
+  const {s,revision}=target,current=()=>reportStillCurrent(target);
+  if(!current())return;
+  const events=work.activityEvents(s.mode,s.group,s.box).slice();
+  let actions,evidence;
+  try{
+   const recorded=await readHistoryActions(target,current);
+   if(!recorded||!current()){staleReport(target);return;}
+   ({actions,evidence}=recorded);
+   const {downloadScanHistory}=await import('../../export/scan-history-xlsx.js');
    const saved=await downloadScanHistory({host:root,scope:s.group.id+'-'+(s.box??'location'),english:isEnglish(),isCurrent:current,
     project:()=>cartonScanHistory({events,scope:s.group.id+' · '+(s.box??l('전체 로케이션','Whole location')),actions,evidence,mode:s.mode})});
    if(!saved)staleReport(target);

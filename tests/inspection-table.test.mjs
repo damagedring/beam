@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {captureSourceRow,sourceCapture,sourceFromRow,sourceRow} from '../src/domain/source-projection.js';
+import {inspectionTableProjection,applyTableFilters,cellAvailable,columnType,controlDown,tableDistinct,tableSelectionTSV,safeClipboardCell} from '../src/components/inspection-console/inspection-table-model.js';
+const headers=['고유 코드','Literal  title','숫자','Date','Blank','Formula'];
+const source=sourceCapture(headers);
+const attach=(record,cells,number,origin=source)=>{const row=[];captureSourceRow(row,origin,cells,number);return sourceFromRow(row,record);};
+const event=(id,sku,barcode,at=1000)=>({id,sku,barcode,at,scope:'ASN',quantity:1,status:'accepted'});
+test('source projection keeps original literals and never serializes additional RAW data',()=>{
+ const row=attach({receipt:'ASN',sku:'001',barcode:'0001'},['001','  exact  ','10','2026-01-10','',null],2);
+ assert.deepEqual(Object.keys(row),['receipt','sku','barcode']);
+ assert.equal(JSON.stringify(row),'{"receipt":"ASN","sku":"001","barcode":"0001"}');
+ assert.equal(sourceRow({...row}),null);
+ const events=[event('b','001','0001',2000),event('a','001','0001',1000)];
+ const r=inspectionTableProjection({accepted:events,exceptions:[],audit:[]},[row],r=>r.receipt,e=>e.scope);
+ assert.deepEqual(r.headers,headers);assert.deepEqual(r.accepted.map(e=>e.id),['a','b']);
+ assert.equal(r.accepted[0].cells[1],'  exact  ');assert.equal(cellAvailable(r.accepted[0],4),true);assert.equal(cellAvailable(r.accepted[0],5),false);
+ assert.deepEqual(tableDistinct(r.accepted,4),['']);assert.deepEqual(tableDistinct(r.accepted,5),[]);
+ const filters=new Map([[4,{op:'blank'}]]);assert.equal(applyTableFilters(r.accepted,filters).length,2);
+ assert.equal(applyTableFilters(r.accepted,new Map([[5,{op:'blank'}]])).length,0);
+ assert.equal(applyTableFilters(r.accepted,new Map([[5,{op:'unavailable'}]])).length,2);
+});
+test('repeated product source rows with different literal cells remain explicitly ambiguous',()=>{
+ const a=attach({receipt:'ASN',sku:'D',barcode:'Z'},['D','one'],3),b=attach({receipt:'ASN',sku:'D',barcode:'Z'},['D','two'],4);
+ const same=attach({receipt:'OTHER',sku:'D',barcode:'Z'},['D','one'],5);
+ const r=inspectionTableProjection({accepted:[event('a','D','Z')],exceptions:[],audit:[{id:'undo',scope:'ASN',sku:'D',barcode:'Z',action:'undo',at:2000}]},[a,b,same],r=>r.receipt,e=>e.scope);
+ assert.equal(r.accepted.length,1);assert.equal(r.accepted[0].join,'ambiguous');assert.equal(r.accepted[0].cells.length,0);assert.equal(r.exceptions.length,1);
+ assert.equal(applyTableFilters(r.accepted,new Map([[1,{op:'blank'}]])).length,0);
+ const missing=inspectionTableProjection({accepted:[event('a','D','Z')],exceptions:[],audit:[]},[{...a}],r=>r.receipt,e=>e.scope);
+ assert.equal(missing.state,'missing');assert.deepEqual(missing.headers,[]);
+});
+test('filters, typed sorting, literal TSV and Ctrl Shift Down do not mutate source or event order',()=>{
+ const cols=['Code','Name','Amount','When'],origin=sourceCapture(cols);
+ const rows=[['001','=TEST','12','2026-02-01'],['002','a\tb','2','2026-01-01'],['003','Normal','20','2026-03-01']].map((cells,i)=>attach({receipt:'ASN',sku:cells[0],barcode:cells[0]},cells,i+2,origin));
+ const events=rows.map((row,i)=>event(String(i),row.sku,row.barcode,i));
+ const r=inspectionTableProjection({accepted:events,exceptions:[],audit:[]},rows,x=>x.receipt,e=>e.scope);
+ assert.equal(columnType(r.accepted,0),'text');assert.equal(columnType(r.accepted,2),'number');assert.equal(columnType(r.accepted,3),'date');
+ const filtered=applyTableFilters(r.accepted,new Map([[2,{op:'gt',term:'2',type:'number'}]]),{col:2,dir:'desc',type:'number'});
+ assert.deepEqual(filtered.map(x=>x.id),['2','0']);assert.deepEqual(r.accepted.map(x=>x.id),['0','1','2']);
+ assert.equal(controlDown(r.accepted,{row:0,col:0}),2);
+ assert.equal(tableSelectionTSV(r.accepted,{anchor:{row:0,col:0},end:{row:1,col:1}}),"'001\t'=TEST\n'002\t\"a\tb\"");
+ assert.equal(safeClipboardCell('  +1+1'),"'  +1+1");
+});

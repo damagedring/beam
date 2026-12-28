@@ -160,6 +160,14 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
    return [...sheet.getElementsByTagNameNS('*','row')].map(row=>[...row.children].map(cell=>cell.textContent));
   },historyBytes);
   expect(historyRows.slice(1).map(row=>[row[4],row[5],row[8]])).toEqual([[sku,'1','001-A'],[sku,'1','001-A'],[sku,'1','001-A'],[sku,'1','002-D']]);
+  await page.locator('.inspection-table-toggle:visible').click();
+  const sourceGrid=page.locator('#physicalActiveSourceTable');
+  await expect(sourceGrid).toBeVisible();
+  await expect(sourceGrid.locator('.inspection-table-evidence')).toHaveCount(4);
+  await expect(sourceGrid.locator('.inspection-table-source-note')).toContainText('원본 RAW가');
+  await sourceGrid.getByRole('button',{name:'↓ 검수 화면'}).click();
+  await expect(sourceGrid).toBeHidden();
+  await expect(page.locator('#physicalTotal')).toHaveText('실물 4개');
   await page.locator('#beamBack').click();
   await openReturnsFixtureOrder(page);
   await expect(page.locator('#barcode')).toBeEnabled();

@@ -1,0 +1,172 @@
+import {expect} from '@playwright/test';
+import {workbook} from '../../src/export/physical-returns-xlsx.js';
+import {chooseInventoryScope,chooseOutboundCarton,enterScan,loadCartons,test,returnsInspection,openReturnsFixtureOrder} from './beam-fixture.mjs';
+import {attachReference} from './intake-fixture.mjs';
+
+async function rawFixture(planned=3){
+ const mapping={receipt:'업체 ASN',returnTracking:'Waybill / 원본',returnChannel:'채널 원문',sku:'품번 raw',barcode:'BarCode EXACT',name:'제품 이름 original',qty:'Planned Count',seller:'매장 원문'};
+ const header=[...Object.values(mapping),'사용자 추가 열','검수 수치','Literal date','Blank'];
+ const rows=[
+  ['ASN-1','1111-2222-3333','B2B','SKU-A','0001234567890','Product A',String(planned),'Synthetic Store','  Literal A  ','12','2026-01-01',''],
+  ['ASN-1','1111-2222-3333','B2B','SKU-D','0001234567891','Duplicate D','1','Synthetic Store','first duplicate','2','2026-02-01',''],
+  ['ASN-1','1111-2222-3333','B2B','SKU-D','0001234567891','Duplicate D','1','Synthetic Store','second duplicate','5','2026-03-01',''],
+  ['ASN-1','1111-2222-3333','B2B','SKU-B','0001234567892','Product B','3','Synthetic Store','=SAFE','20','2026-03-01','text'],
+  ['ASN-OTHER','9999-9999-9999','B2B','SKU-A','0001234567890','Product A','1','Other Store','DO NOT SHOW','99','2026-12-01',''],
+ ];
+ const profile={version:1,active:'intake-test',profiles:{'intake-test':{name:'Intake fixture',file:{raw:{version:1,kind:'raw',sheetName:'Literal RAW',headerNames:mapping,signature:[...header].sort(),returnChannelReviewed:true,returnChannelValues:{b2b:['B2B'],b2c:['B2C'],exact:true}}},paste:{}}}};
+ return {header,profile:{name:'source-profile.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(profile))},file:{name:'literal.xlsX',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(await workbook([{name:'Literal RAW',header,rows,numeric:new Set()}]).arrayBuffer())}};
+}
+const panel=(page,id='beamTerminal')=>page.locator('#'+id+'SourceTable');
+async function open(page,id='beamTerminal'){
+ const grid=panel(page,id);
+ await page.locator('.inspection-table-toggle:visible').click();
+ await expect(grid).toBeVisible();await expect(grid.locator('[role=grid]')).not.toHaveAttribute('aria-busy','true');
+ return grid;
+}
+const cell=(grid,row,col)=>grid.locator('[data-row="'+row+'"][data-col="'+col+'"]');
+async function openFilter(grid,col){await grid.locator('[data-filter-col="'+col+'"]').click();await expect(grid.locator('.inspection-table-filter')).toBeVisible();return grid.locator('.inspection-table-filter');}
+
+test('actual imported RAW columns and literals, duplicate ambiguity, filters, drag and keyboard selections',async({beam:page,context},info)=>{
+ await page.setViewportSize({width:1440,height:900});
+ const {header,profile,file}=await rawFixture();
+ await attachReference(page,profile,file);
+ if(!await page.locator('#beamQuery').isVisible())await page.locator('#beamCommandBrowse').click();
+ await openReturnsFixtureOrder(page);
+ const scanner=page.locator('#barcode');
+ for(const code of ['0001234567890','0001234567890','0001234567891','0001234567892','0001234567892'])await enterScan(scanner,code);
+ const count=await page.locator('#returnInspectionCount').textContent();
+ const dockBefore=await page.locator('#scanform').boundingBox();
+ await page.screenshot({path:info.outputPath('first-page.png')});
+ const grid=await open(page);
+ await expect(grid.locator('.inspection-table-column>span')).toHaveText(header);
+ await expect(cell(grid,0,8)).toHaveText('  Literal A  ',{useInnerText:false});
+ await expect(cell(grid,2,8)).toHaveAttribute('data-unavailable','');
+ await expect(grid).not.toContainText('DO NOT SHOW');
+ await expect(grid.locator('.inspection-table-source-note')).toContainText('중복');
+ await expect(page.locator('#scanform')).toBeVisible();
+ expect((await page.locator('#scanform').boundingBox()).y).toBeCloseTo(dockBefore.y,0);
+ await expect(page.locator('#returnInspectionCount')).toHaveText(count);
+ await page.screenshot({path:info.outputPath('source-grid-wide.png')});
+ let picker=await openFilter(grid,3);
+ await picker.locator('.inspection-filter-search').fill('SKU-B');
+ await page.screenshot({path:info.outputPath('source-grid-filter.png')});
+ await picker.getByRole('button',{name:'검색 결과 해제'}).click();
+ await picker.locator('.inspection-filter-search').clear();
+ await picker.getByRole('button',{name:'검색 결과 해제'}).click();
+ await picker.locator('.inspection-filter-search').fill('SKU-B');
+ await picker.getByRole('button',{name:'검색 결과 전체 선택'}).click();
+ await picker.getByRole('button',{name:'적용',exact:true}).click();
+ await expect(grid.locator('[data-row][data-col="3"]')).toHaveText(['SKU-B','SKU-B']);
+ await expect(grid.locator('.inspection-table-footer')).toContainText('2');
+ await grid.getByRole('button',{name:'필터 초기화'}).click();
+ picker=await openFilter(grid,9);
+ await picker.getByRole('combobox',{name:'조건',exact:true}).selectOption('gt');
+ await picker.locator('input[aria-label="조건 값"]').fill('12');
+ await picker.getByRole('button',{name:'적용',exact:true}).click();
+ await expect(grid.locator('[data-row][data-col="3"]')).toHaveText(['SKU-B','SKU-B']);
+ await grid.getByRole('button',{name:'필터 초기화'}).click();
+ picker=await openFilter(grid,10);
+ await picker.getByRole('combobox',{name:'조건',exact:true}).selectOption('before');
+ await picker.locator('input[aria-label="조건 값"]').fill('2026-02-01');
+ await picker.getByRole('button',{name:'적용',exact:true}).click();
+ await expect(grid.locator('[data-row][data-col="3"]')).toHaveText(['SKU-A','SKU-A']);
+ await grid.getByRole('button',{name:'필터 초기화'}).click();
+ picker=await openFilter(grid,9);
+ await picker.getByRole('button',{name:'내림차순 ↓'}).click();
+ await expect(grid.locator('[data-row][data-col="9"]')).toHaveText(['20','20','12','12','']);
+ await grid.getByRole('button',{name:'필터 초기화'}).click();
+ picker=await openFilter(grid,11);
+ await picker.getByRole('combobox',{name:'조건',exact:true}).selectOption('blank');
+ await picker.getByRole('button',{name:'적용',exact:true}).click();
+ await expect(grid.locator('[data-row][data-col="3"]')).toHaveText(['SKU-A','SKU-A']);
+ await grid.getByRole('button',{name:'필터 초기화'}).click();
+ await cell(grid,0,4).click();
+ await grid.locator('[role=grid]').press('Control+Shift+ArrowDown');
+ await expect(cell(grid,1,4)).toHaveAttribute('data-selected','');
+ await context.grantPermissions(['clipboard-read','clipboard-write']);
+ await grid.locator('[role=grid]').press('Control+c');
+ await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe("'0001234567890\n'0001234567890");
+ await cell(grid,3,8).click();
+ await grid.locator('[role=grid]').press('Control+c');
+ await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe("'=SAFE");
+ await grid.locator('.inspection-table-viewport').evaluate(e=>e.scrollLeft=0);
+
+ const a=await cell(grid,0,3).boundingBox(),b=await cell(grid,1,4).boundingBox();
+ await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:5});await page.mouse.up();
+ await expect(cell(grid,1,4)).toHaveAttribute('data-selected','');
+ await expect(cell(grid,0,3)).toHaveAttribute('data-selected','');
+ await page.screenshot({path:info.outputPath('source-grid-select.png')});
+ await enterScan(scanner,'0001234567890');
+ await expect(grid.locator('[role=grid]')).toHaveAttribute('aria-rowcount','7');
+ await page.locator('#undo').click();
+ await expect(grid.locator('[role=grid]')).toHaveAttribute('aria-rowcount','6');
+ await grid.getByRole('button',{name:/예외 · 작업 이력/}).click();
+ await expect(grid.locator('.inspection-table-evidence').filter({hasText:'취소'})).toBeVisible();
+ await grid.getByRole('button',{name:/최종 유효/}).click();
+ await expect(grid.locator('[role=grid]')).toHaveAttribute('aria-rowcount','6');
+ await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();
+ await expect(page.locator('#returnInspectionCount')).toHaveText(count);
+ await expect(scanner).toBeFocused();
+ await page.mouse.move(720,550);await page.mouse.wheel(0,150);
+ await expect(grid).toBeVisible();
+ await grid.getByRole('button',{name:'↓ 검수 화면'}).hover();await page.mouse.wheel(0,-150);
+ await expect(grid).toBeHidden();
+ await page.setViewportSize({width:390,height:844});
+ const phone=await open(page);await expect(phone.locator('.inspection-table-viewport')).toBeVisible();
+ await page.screenshot({path:info.outputPath('source-grid-mobile.png')});
+ await page.locator('#theme').click();await page.screenshot({path:info.outputPath('source-grid-mobile-dark.png')});
+ await expect(page.locator('#scanform')).toBeInViewport();
+ await phone.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(phone).toBeHidden();
+});
+
+for(const workflow of ['Inventory','Outbound'])test(workflow+' raw source columns and accepted scan evidence survive table navigation',async({beam:page},info)=>{
+ await page.setViewportSize({width:1440,height:900});
+ await loadCartons(page,workflow);
+ if(workflow==='Inventory')await chooseInventoryScope(page,'LOC-1','BOX-1');else await chooseOutboundCarton(page,'OUT-1','BOX-1');
+ await enterScan(page.locator('#cartonScan'),'0001234567890');
+ const before=await page.locator('#cartonInspectionCount').textContent();
+ const grid=await open(page,'cartonInspection');
+ const headers=await grid.locator('.inspection-table-column>span').allTextContents();expect(headers.length).toBeGreaterThan(3);
+ await expect(grid.locator('[data-row="0"][data-col]')).toContainText(['0001234567890']);
+ await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();
+ await expect(page.locator('#cartonInspectionCount')).toHaveText(before);
+ await expect(page.locator('#cartonScan')).toBeFocused();
+ await page.screenshot({path:info.outputPath(workflow+'-first-page.png')});
+});
+
+test('legacy recovered work without original RAW displays provenance absence and retains actual events',async({beam:page})=>{
+ await returnsInspection(page,{singleOrder:true});
+ await enterScan(page.locator('#barcode'),'0012345678901');
+ const grid=await open(page);
+ await expect(grid.locator('.inspection-table-source-note')).toContainText('원본 RAW가');
+ await expect(grid.locator('.inspection-table-column')).toHaveText('기록된 입력 · 원본 열 없음');
+ await expect(grid.locator('.inspection-table-evidence')).toContainText('0012345678901');
+ await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();
+ await expect(page.locator('#returnInspectionCount')).toContainText('1 / 3');
+});
+
+
+test('3000 retained scans use a bounded virtual grid and keyboard range without altering work',async({beam:page,context})=>{
+ test.setTimeout(90_000);
+ await page.setViewportSize({width:1440,height:900});
+ const raw=[{receipt:'ASN-1',barcode:'0001234567890',sku:'SKU-A',name:'Product A',qty:3000,seller:'Synthetic Store',returnTracking:'1111-2222-3333',returnChannel:'b2b'}];
+ const scans=Array.from({length:3000},(_,i)=>({id:'SCAN-'+i,batch:'TABLE-3000',receipt:'ASN-1',barcode:'0001234567890',kind:'barcode',qty:1,at:new Date(1700000000000+i).toISOString(),sequence:i+1,scanOutcome:'accepted'}));
+ await page.locator('#backup').setInputFiles({name:'synthetic-3000.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,data:{raw,sku:[],loc:[]},scans,currentBatch:'TABLE-3000',receipt:'ASN-1',workNumber:1}))});
+ const {profile,file}=await rawFixture(3000);
+ await attachReference(page,profile,file);
+ if(!await page.locator('#barcode').isVisible())await openReturnsFixtureOrder(page);
+ const count=await page.locator('#returnInspectionCount').textContent();
+ const start=Date.now();const grid=await open(page);await expect(grid.locator('[role=grid]')).toHaveAttribute('aria-rowcount','3001');
+ expect(Date.now()-start).toBeLessThan(5000);
+ expect(await grid.locator('.inspection-table-row').count()).toBeLessThan(100);
+ await cell(grid,0,4).click();await grid.locator('[role=grid]').press('Control+Shift+ArrowDown');
+ await expect(cell(grid,2999,4)).toHaveAttribute('data-selected','');
+ await context.grantPermissions(['clipboard-read','clipboard-write']);
+ await grid.locator('[role=grid]').press('Control+c');
+ const clipboard=await page.evaluate(()=>navigator.clipboard.readText());
+ expect(clipboard.split('\n')).toHaveLength(3000);
+ expect(clipboard.split('\n').every(x=>x==="'0001234567890")).toBe(true);
+ expect(await grid.locator('.inspection-table-row').count()).toBeLessThan(100);
+ await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();
+ await expect(page.locator('#returnInspectionCount')).toHaveText(count);
+});
