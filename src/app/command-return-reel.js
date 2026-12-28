@@ -48,7 +48,9 @@ export function commandReturnReel(root,{l,choose,paint}){
    };
    const button=press('',invoke);button.className='launcher-return-card';
    button.dataset.center=String(!offset);button.setAttribute('aria-current',String(!offset));button.tabIndex=offset?-1:0;
-   button.innerHTML=folderShellMarkup(0,entry.items.length,item.paper());
+   const quick=!offset&&item.mode==='b2c';
+   button.dataset.quick=String(quick);
+   button.innerHTML=folderShellMarkup(0,entry.items.length,item.paper({quick}));
    const caption=document.createElement('span'),title=document.createElement('strong'),meta=document.createElement('span');
    caption.className='beam-file-caption';title.textContent=title.title=entry.title;
    const orders=entry.items.length.toLocaleString();

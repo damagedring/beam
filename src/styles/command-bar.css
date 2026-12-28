@@ -209,6 +209,14 @@
  #beamCommand .launcher-return-card .beam-file-window{inset:0 7% 3%}
  #beamCommand .launcher-return-card .beam-paper-ticket{display:flex;zoom:.72}
  #beamCommand .launcher-return-card .beam-file-paper{top:7px}
+ /* The selected B2C stub is a scan target, not a scaled folder thumbnail. */
+ #beamCommand .launcher-return-card[data-quick=true]{width:min(100%,clamp(210px,24.5vw,322px))}
+ #beamCommand .launcher-return-card[data-quick=true] .beam-ticket-quick{zoom:1}
+ #beamCommand #beamCommandMatches .launcher-return-card[data-quick=true]:focus-visible{filter:none}
+ @media(max-width:760px){
+  #beamCommand .launcher-return-card[data-quick=true]{width:min(100%,260px,70vw)}
+  #beamCommand .launcher-return-card[data-quick=true] .beam-file-window{inset-inline:5%}
+ }
  #beamCommand .launcher-inline-paper .outbound-dialog-heading{margin:0 auto;width:min(100%,440px)}
  #beamCommand .launcher-inline-paper .outbound-ticket-scroll{height:auto}
  #beamCommand .outbound-carton:focus-visible{outline-offset:-3px}

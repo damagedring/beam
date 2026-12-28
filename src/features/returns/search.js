@@ -120,7 +120,7 @@ async function quickReturnMatches(q,{mode=beam.mode,clue='',includeReceived=fals
  const matches=visible.map(id=>{
   const title=beamPartyLabel(id,mode),external=receiptDisplay(id);
   return {id,mode,title,detail:external&&external!==id?external+' · '+id:id,
-   group:mode==='b2b'?asnStoreKey(id)||id:id,paper:()=>beamTicketFace(id,mode,false,{search:true})};
+   group:mode==='b2b'?asnStoreKey(id)||id:id,paper:({quick=false}={})=>beamTicketFace(id,mode,false,{quick:mode==='b2c'&&quick,search:true})};
  });
  return {matches,directId:!clue&&matches.some(x=>x.id===result.uniqueTrackingId)?result.uniqueTrackingId:null};
 }
