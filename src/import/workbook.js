@@ -80,7 +80,6 @@ export async function readWorkbook(
       onProgress,
     });
     const xml = reader.xml;
-    const visitXml = reader.visit;
     const wb = await xml("xl/workbook.xml"),
       rels = await xml("xl/_rels/workbook.xml.rels");
     if (!wb || !rels) throw Error("Excel 통합문서를 찾지 못했습니다.");
@@ -116,13 +115,26 @@ export async function readWorkbook(
     );
     const sheets = nodes(wb, "sheet"),
       headerOnlyKinds = [];
+    // Profile selection can inspect the same bounded header preview before the
+    // full import. Its separately bounded read leaves the main import budget intact.
+    let previewReader;
+    const previewsBySheet=new Map();
+    async function previewSheet(sheetIndex){
+      if(!Number.isInteger(sheetIndex)||sheetIndex<0||sheetIndex>=sheets.length)throw Error("Invalid worksheet preview");
+      if(!previewsBySheet.has(sheetIndex)){
+        if(!previewReader){previewReader=await source.openRead({language,MetadataParser,onProgress:null});strings=await previewReader.strings();}
+        previewsBySheet.set(sheetIndex,await readChoice({kind:"raw",sheetIndex,previewOnly:true},previewReader));
+      }
+      return previewsBySheet.get(sheetIndex);
+    }
     const selection = await hooks.selectSheets({
       sheets: sheets.map((s, index) => ({
         index,
         name: s.getAttribute("name") || "",
       })),
-      wantedKind,
+      wantedKind,previewSheet,
     });
+    previewsBySheet.clear();
     reader.ensureOpen();
     if (!Array.isArray(selection) || !selection.length)
       throw Error("가져올 시트를 선택하세요.");
@@ -166,7 +178,8 @@ export async function readWorkbook(
         sheetIds.add(detected.sheetIndex);
       }
     }
-    async function readChoice(choice) {
+    async function readChoice(choice,reading=reader) {
+      const visitXml=reading.visit;
       const kind = choice.kind,
         sheet = sheets[choice.sheetIndex],
         name = sheet.getAttribute("name") || "";
@@ -426,8 +439,9 @@ export async function readWorkbook(
       async function resolvePreview(final) {
         if (mapping || (!final && preview.length < 100)) return;
         const shown = preview.slice(0, 100);
-        if (!shown.length) throw Error("시트에 제목 행이 없습니다.");
         const previews = shown.map((x) => x.values.slice());
+        if(choice.previewOnly){inspectSummary=previews;throw inspectionDone;}
+        if (!shown.length) throw Error("시트에 제목 행이 없습니다.");
         const selected = choice.inferred ? inferOriginalOrderMapping(previews) : await hooks.selectColumns({
           kind, sheetName: name, rows: previews, rowNumbers: shown.map((x) => x.number),
         });
@@ -507,6 +521,7 @@ export async function readWorkbook(
       } catch (error) {
         if (error !== inspectionDone) throw error;
       }
+      if(choice.previewOnly)return inspectSummary??[];
       if (inspection)
         return { header: inspectSummary.header, codes: [...inspectionCodes] };
       flushRows();

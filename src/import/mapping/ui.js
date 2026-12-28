@@ -231,7 +231,7 @@ export function createMappingUI({
   function remember(k,sheetName,preview,mapping){captured.set(k,{sheetName,header:preview[mapping.headerRow].slice(),headerRow:mapping.headerRow});return mapping;}
   function end(){if(finished)return;finished=true;busy=false;refresh();}
   async function review(reason,open){onReview?.(reason,true);try{return await open();}finally{onReview?.(reason,false);}}
-  async function reviewProfilePair(sheets,selectedKinds){
+  async function reviewProfilePair(sheets,selectedKinds,previewSheet){
    // Worksheet names suggest a profile; they do not establish which operation owns the workbook.
    if(!workbookFile||!canChangeProfile||canonical||pairedProfile)return;
    const connected=activeWorkbook?.isCurrent()&&activeWorkbook.profileId===mode&&!activeProfileChanged(sourceStore)&&activeWorkbook.file;
@@ -239,11 +239,23 @@ export function createMappingUI({
    const choices=Object.entries(sourceStore.profiles).filter(([id,profile])=>id!==mode&&!profile.archived&&profile.file.raw&&
     !resolveSavedSheets(sheets,selectedKinds,profile.file).confirmKinds.length);
    if(!choices.length)return;
-   const currentFits=!!previous.file.raw&&!resolveSavedSheets(sheets,selectedKinds,previous.file).confirmKinds.length;
+   const current=resolveSavedSheets(sheets,selectedKinds,previous.file);
+   const currentFits=!!previous.file.raw&&!current.confirmKinds.length;
+   if(currentFits&&typeof previewSheet==='function'){
+    let compatible=true;
+    for(const {kind,sheetIndex} of current.reused){
+     const saved=previous.file[kind];
+     let match;
+     try{match=MappingCore.reconnectRows(saved,await previewSheet(sheetIndex));}
+     catch(error){if(error?.name==='AbortError')throw error;compatible=false;break;}
+     if(!match.ok||kind==='raw'&&saved.returnChannelReviewed!==true&&!Object.hasOwn(match.mapping.columns,'returnChannel')){compatible=false;break;}
+    }
+    if(compatible)return;
+   }
    const id=await review('profile',()=>modal(t('RAW에 사용할 프로필','Profile for this RAW'),body=>{
     const summary=node('p',undefined,{className:'mapping-pair-file'});
     summary.append(node('span','RAW'),node('strong',workbookFile.name));body.append(summary);
-    body.append(node('p',currentFits?t('맞는 시트 이름을 가진 프로필이 여러 개예요. 이 RAW가 어느 작업용인지 선택해 주세요.','More than one profile matches the worksheet names. Choose the profile for this workbook.'):
+    body.append(node('p',currentFits?t('현재 프로필의 열 연결을 확인해야 해요. 이 RAW에 사용할 프로필을 선택해 주세요.','The current profile columns need review. Choose a profile for this workbook.'):
      t('현재 프로필과 시트 이름이 달라요. 이 RAW에 사용할 프로필을 확인해 주세요.','Worksheet names differ from the current profile. Confirm which profile to use.')));
     const label=node('label',t('사용할 프로필','Profile to use')),select=node('select');
     select.setAttribute('aria-label',t('사용할 프로필','Profile to use'));
@@ -261,9 +273,9 @@ export function createMappingUI({
    profileNote=t('선택한 프로필로 연결 완료','Connected with the selected profile');
   }
   const hooks={
-   async selectSheets({sheets,wantedKind}){
+   async selectSheets({sheets,wantedKind,previewSheet}){
     const selectedKinds=wantedKind?[wantedKind]:kinds;
-    if(!wantedKind&&workbookFile&&visibleProfileCount(sourceStore.profiles)>1)await reviewProfilePair(sheets,selectedKinds);
+    if(!wantedKind&&workbookFile&&visibleProfileCount(sourceStore.profiles)>1)await reviewProfilePair(sheets,selectedKinds,previewSheet);
     // Optional roles not configured in an existing profile remain unselected.
     const {reused,confirmKinds}=resolveSavedSheets(sheets,selectedKinds,profiles);
     if(reused.length&&!confirmKinds.length)return reused;

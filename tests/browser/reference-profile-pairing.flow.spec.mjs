@@ -8,13 +8,14 @@ const raw = url('cry-later-demo.xlsx').pathname;
 const profilePath = url('cry-later-profile.json').pathname;
 const pairingTitle = 'RAW에 사용할 프로필';
 
-async function installProfiles(page, sameSheetNames = false) {
+async function installProfiles(page, sameSheetNames = false, incompatibleColumns = sameSheetNames) {
  const profiles = JSON.parse(await readFile(profilePath, 'utf8'));
  const correct = profiles.profiles[profiles.active];
  correct.name = 'Cry Later 가상';
  const field = structuredClone(correct);
  field.name = '현장';
  if (!sameSheetNames) field.file.raw.sheetName = '현장 반품 예정';
+ if(incompatibleColumns){const old=field.file.raw.headerNames.sku;field.file.raw.headerNames.sku='Different literal SKU';field.file.raw.signature=field.file.raw.signature.map(value=>value===old?'Different literal SKU':value);}
  profiles.active = 'field';
  profiles.profiles.field = field;
  const dialog = await openReference(page);
@@ -35,7 +36,7 @@ for (const [width, height, sameSheetNames] of [[1440,900,false],[320,720,true]])
   const pairing = page.getByRole('dialog', {name:pairingTitle});
   await expect(pairing).toBeVisible();
   await expect(pairing).toContainText('cry-later-demo.xlsx');
-  await expect(pairing).toContainText(sameSheetNames?'프로필이 여러 개':'현재 프로필과 시트 이름이 달라요');
+  await expect(pairing).toContainText(sameSheetNames?'현재 프로필의 열 연결을 확인해야':'현재 프로필과 시트 이름이 달라요');
   const choice=pairing.getByRole('combobox',{name:'사용할 프로필'});
   await expect(choice).toHaveValue('');
   await expect(choice).toBeFocused();
@@ -95,4 +96,25 @@ test('identity conflict returns to Reference Data, keeps the active inspection a
  await settings.getByRole('button',{name:'닫기',exact:true}).click();
  await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*6/);
  await expect(page.locator('#lastScannedSku')).toContainText('LEGACY-SKU');
+});
+
+
+test('verified current profile wins among identical worksheet and column mappings across reconnect and renamed RAW',async({beam:page})=>{
+ const {dialog}=await installProfiles(page,true,false);
+ const imported=JSON.parse(await savedProfile(page));
+ const initialKeys=Object.keys(imported.profiles).sort();
+ await chooseReference(page,dialog,raw);
+ await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+ await expect(page.getByRole('dialog',{name:pairingTitle})).toBeHidden();
+ expect(JSON.parse(await savedProfile(page)).active).toBe('field');
+ const another=await openReference(page);
+ await chooseReference(page,another,raw);
+ await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+ await page.reload();
+ const settings=await openReference(page);
+ await chooseReference(page,settings,{name:'renamed-synthetic.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:await readFile(raw)});
+ await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+ await expect(page.getByRole('dialog',{name:pairingTitle})).toBeHidden();
+ const after=JSON.parse(await savedProfile(page));
+ expect(after.active).toBe('field');expect(Object.keys(after.profiles).sort()).toEqual(initialKeys);
 });

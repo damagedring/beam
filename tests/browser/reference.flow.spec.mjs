@@ -723,7 +723,7 @@ test('UX-02 duplicate profile deletion is recoverable and does not remove connec
  await expect(page.getByRole('dialog',{name:'프로필 삭제'})).toBeHidden();
 });
 
-test('UX-02 already connected byte-identical RAW skips profile pairing but different bytes still need a choice',async({beam:page})=>{
+test('UX-02 compatible current profile survives byte-identical and reordered RAW without a choice',async({beam:page})=>{
  await importOriginal(page);
  const before=await exportProfiles(page),id=before.active;
  const multiple=structuredClone(before);
@@ -733,11 +733,9 @@ test('UX-02 already connected byte-identical RAW skips profile pairing but diffe
  await confirmProfileImport(page);
  await settings.getByRole('button',{name:'닫기',exact:true}).click();
  await chooseWorkbook(page,'original');await expectImported(page);
- await chooseWorkbook(page,'reordered');
- const dialog=page.getByRole('dialog',{name:'RAW에 사용할 프로필'});
- await expect(dialog).toBeVisible();
- await page.keyboard.press('Escape');
- await expect(page.locator('#beamRawMessage')).toContainText('[MAP-CANCEL]');
+ await chooseWorkbook(page,'reordered');await expectImported(page);
+ await expect(page.getByRole('dialog',{name:'RAW에 사용할 프로필'})).toBeHidden();
+ const after=await exportProfiles(page);expect(after.active).toBe(id);expect(Object.keys(after.profiles).sort()).toEqual(Object.keys(multiple.profiles).sort());
  await page.locator('#beamQuery').fill('Juniper Supply');
  await expect(page.getByRole('button',{name:/Juniper Supply · 주문 1/})).toBeVisible();
 });
