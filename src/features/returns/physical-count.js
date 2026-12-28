@@ -956,7 +956,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   const canShare=({record,source,reference})=>active===record&&records===source&&getState().data===reference&&!screen.hidden;
   const share=bindInspectionShareMenu({
     trigger:$('physicalExportCurrent'),pane:$('physicalShareDialog'),closeButton:$('physicalShareClose'),
-    action:$('physicalShareDownload'),scopeLabel:$('physicalShareScope'),isCurrent:canShare,
+    action:$('physicalShareDownload'),extraAction:$('physicalScanXlsx'),onExtraAction:exportScanHistory,scopeLabel:$('physicalShareScope'),isCurrent:canShare,
     capture:()=>active?.finishedAt&&!screen.hidden
       ?{record:active,source:records,reference:getState().data,label:active.waybill}:null,
     onAction:target=>run(async()=>{
@@ -968,6 +968,14 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
         :l('이 검수만 저장했어요.','Downloaded this count only.'));
     }),
   });
+  function exportScanHistory(target){
+    return run(async()=>{
+      const {downloadScanHistory,physicalScanHistory}=await import('../../export/scan-history-xlsx.js');
+      const saved=await downloadScanHistory({host:screen,scope:target.record.waybill,english:l(false,true),
+        isCurrent:()=>canShare(target),project:()=>physicalScanHistory(target.record)});
+      if(!saved)notice(l('검수 기록이 바뀌었어요. 공유를 다시 열어 주세요.','Inspection changed. Reopen Share.'));
+    });
+  }
   $('physicalPortableExport').onclick=()=>{
     const record=active,source=records,pane=$('physicalShareDialog'),earlier=historical;
     if(!pane.open||!record?.finishedAt||!archives?.enabled())return;

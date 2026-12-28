@@ -1,6 +1,6 @@
 // The workflow captures and revalidates the share subject. This controller owns
 // only the scanner-safe menu's visibility, scope label and focus return.
-export function bindInspectionShareMenu({trigger,pane,closeButton,action,scopeLabel,capture,isCurrent,onAction,onStale=()=>{}}){
+export function bindInspectionShareMenu({trigger,pane,closeButton,action,extraAction,onExtraAction,scopeLabel,capture,isCurrent,onAction,onStale=()=>{}}){
  let target=null;
  const close=()=>{if(pane.open)pane.close();};
  trigger.onclick=()=>{
@@ -17,12 +17,14 @@ export function bindInspectionShareMenu({trigger,pane,closeButton,action,scopeLa
   const closedTarget=target;target=null;
   if(closedTarget&&isCurrent(closedTarget)&&trigger.getClientRects().length&&!trigger.disabled)trigger.focus({preventScroll:true});
  });
- action.onclick=()=>{
+ const select=handler=>()=>{
   const selected=pane.open&&target;
   if(!selected)return;
   close();
-  if(isCurrent(selected))void onAction(selected);
+  if(isCurrent(selected))void handler(selected);
   else onStale(selected);
  };
+ action.onclick=select(onAction);
+ if(extraAction)extraAction.onclick=select(onExtraAction);
  return {close,closeWhenStale(){if(pane.open&&target&&!isCurrent(target))close();}};
 }

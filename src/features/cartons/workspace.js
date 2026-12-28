@@ -1,3 +1,5 @@
+import { createInspectionHistory } from '../../platform/inspection-history.js';
+import { actionsPerPage,validateActionCoverage } from '../../platform/inspection-action-history.js';
 import { bindInspectionShareMenu } from '../../components/inspection-console/share-menu.js';
 import { bindNextCarton } from './next-carton.js';
 import { exactOutboundCarton } from '../../domain/outbound-order-search.js';
@@ -860,7 +862,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  }
  const share=bindInspectionShareMenu({
   trigger:$('cartonReport'),pane:$('cartonShareDialog'),closeButton:$('cartonShareClose'),
-  action:$('cartonSharePrint'),scopeLabel:$('cartonShareScope'),isCurrent:reportStillCurrent,onAction:printReport,
+  action:$('cartonSharePrint'),extraAction:$('cartonScanXlsx'),onExtraAction:exportScanHistory,scopeLabel:$('cartonShareScope'),isCurrent:reportStillCurrent,onAction:printReport,
   capture(){
    if(!reportAvailable())return null;
    const target=snapshotReport(),{s}=target;
@@ -868,6 +870,40 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   },
   onStale:staleReport,
  });
+ async function exportScanHistory(target){
+  const {s,revision}=target,current=()=>reportStillCurrent(target);
+  if(!current())return;
+  const events=work.activityEvents(s.mode,s.group,s.box).slice();
+  let actions,evidence;
+  try{
+   if(s.mode==='outbound'){
+    if(revision){
+     if(!await reinspection.printFresh(s,revision)||!current()){staleReport(target);return;}
+     const record=persistence.selectedCompletion(),summary=persistence.savedFor(s.source,s.group).find(e=>e.box===s.box&&e.revision===revision);
+     evidence=record?.evidence;
+     if(evidence){
+      if(!summary)throw Error('Missing completion summary');
+      const source=createInspectionHistory(workspaceId);
+      actions=[];
+      for(let page=0;page<Math.ceil(evidence.count/actionsPerPage);page++){
+       const result=await source.readActions(summary,evidence,page);
+       if(!current())return;
+       if(result.status!=='ready')throw Error('Missing action history page');
+       actions.push(...result.actions);
+      }
+      if(!validateActionCoverage(actions,evidence,record.events))throw Error('Invalid action history');
+     }
+    }else{
+     const capture=work.outboundActionCapture(s.group,s.box);
+     evidence=capture?.manifest;actions=capture?.tail(0);
+    }
+   }
+   const {downloadScanHistory,cartonScanHistory}=await import('../../export/scan-history-xlsx.js');
+   const saved=await downloadScanHistory({host:root,scope:s.group.id+'-'+(s.box??'location'),english:isEnglish(),isCurrent:current,
+    project:()=>cartonScanHistory({events,scope:s.group.id+' · '+(s.box??l('전체 로케이션','Whole location')),actions,evidence,mode:s.mode})});
+   if(!saved)staleReport(target);
+  }catch{if(current())warn(l('스캔 이력을 저장하지 못했어요.','Could not download scan history.'));}
+ }
  function staleReport({s}){
   if(matchesSelection(s))warn(l('검수 기록이 바뀌었어요. 공유를 다시 열고 출력해 주세요.','The inspection changed. Reopen Share before printing.'));
  }

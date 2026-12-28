@@ -150,6 +150,16 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   ]);
   expect([...await readFile(await single.path())]).toEqual(bytes);
   await expect(page.locator('#physicalTotal')).toHaveText('실물 4개');
+  await page.locator('#physicalExportCurrent').click();
+  const [historyDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#physicalScanXlsx').click()]);
+  const historyBytes=[...await readFile(await historyDownload.path())];
+  const historyRows=await page.evaluate(async bytes=>{
+   const {createWorkbookSource}=await import(new URL('import/workbook-source.js',document.baseURI));
+   const reader=await createWorkbookSource(new File([new Uint8Array(bytes)],'history.xlsx')).openRead({language:'en',MetadataParser:DOMParser});
+   const sheet=await reader.xml('xl/worksheets/sheet1.xml');
+   return [...sheet.getElementsByTagNameNS('*','row')].map(row=>[...row.children].map(cell=>cell.textContent));
+  },historyBytes);
+  expect(historyRows.slice(1).map(row=>[row[4],row[5],row[8]])).toEqual([[sku,'1','001-A'],[sku,'1','001-A'],[sku,'1','001-A'],[sku,'1','002-D']]);
   await page.locator('#beamBack').click();
   await openReturnsFixtureOrder(page);
   await expect(page.locator('#barcode')).toBeEnabled();
