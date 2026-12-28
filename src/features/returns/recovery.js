@@ -1,3 +1,4 @@
+import {mappedRecoveryLabels,attachRecoveredHeaderLabels} from '../../domain/source-projection.js';
 import { attachReturnArchive } from '../../inspection-archive/returns.js';
 import { defaultInspectionWorkspace } from '../../platform/inspection-completion-record.js';
 import { utf8ByteLength } from "./work-size.js";
@@ -163,6 +164,7 @@ export function createBrowserRecovery(api){
    if(scoped)active.context=api.context();
    active.draft=null;savedVersion=version;tell('restored');
    if(accepted.correction)api.resumeCorrection?.(accepted);
+   else if(!selected)api.afterRestore?.();
    return true;
   }catch(error){if(still(active.context))tell('restore-error',draft);return false;}
   finally{acting=false;if(rerun){rerun=false;void flush();}}
@@ -283,7 +285,13 @@ export function createBrowserRecovery(api){
   if(!scoped||entry?.key!==scoped.key||current?.revision!==previousRevision||current.draft||!still(current.context))return;
   current.revision=entry.revision;
  }
- return {schedule,flush,recover,recoverSelection,listRecovery,replace,discard,restoreCorrection,adoptCorrection,
+ return {schedule,flush,async flushSaved(){
+  const requested=version, context=api.context();
+  if(!enabled()||!context)return false;
+  await flush();
+  if(savedVersion<requested&&inflight)await inflight;
+  return enabled()&&still(context)&&savedVersion>=requested;
+ },recover,recoverSelection,listRecovery,replace,discard,restoreCorrection,adoptCorrection,
   refresh:()=>enabled()&&displayOwner===api.context()?.owner?api.paint(display):tell('hidden'),
   stop(){stopped=true;clearTimeout(timer);}};
 }
@@ -407,7 +415,8 @@ export function createReturnsRecoveryScope({
     const keepsOriginal=frozen&&[envelope.work,...(envelope.work.workSheets||[])].some(sheet=>
      sheet.confirmations?.some(record=>record.signature.startsWith('v2:sha256-chunks:["'+frozen.root+'",')));
     const checkpoint=keepsOriginal?{...envelope,reference:frozen.reference}:envelope;
-    const text=JSON.stringify({format:'beam-return-recovery',version:2,workspaceId,source:'asn-baseline',envelope:checkpoint,rows});
+    const targets=scopesOf(envelope.work),tableHeaders=mappedRecoveryLabels(source.data.raw.filter(row=>targets.has(row.receipt)));
+    const text=JSON.stringify({format:'beam-return-recovery',version:2,workspaceId,source:'asn-baseline',envelope:checkpoint,rows,...(tableHeaders?{tableHeaders}:{})});
     if(text.length>50e6||utf8ByteLength(text)>50e6)throw Error('Return recovery exceeds local limit');
     return text;
    },{compact:true,includePortableArchive:true});
@@ -420,6 +429,7 @@ export function createReturnsRecoveryScope({
    const {envelope,rows}=snapshot;
    validateEnvelope(envelope);
    validateScopedRows(rows,envelope.work);
+   if(currentVersion&&snapshot.tableHeaders!==undefined)attachRecoveredHeaderLabels(rows,snapshot.tableHeaders);
    const current=state();
    const data=withScopedRows(current.data,rows,envelope.work,index?.(current.data));
    const candidate={...envelope.work,data,customerNames:current.customerNames,sources:current.sources||{}};

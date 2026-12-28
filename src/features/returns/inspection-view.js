@@ -42,7 +42,8 @@ function drawWorkspaceContext(){
  external.hidden=!selected;
  external.textContent=selected&&!receiptDisplay(getState().receipt)?(getLanguage()==='en'?'External order number missing or ambiguous':'외부 주문 번호를 확인하세요.'): '';
  $('receiptBarcode').disabled=!receiptBarcodeValue();
- drawOverviewTracking(rawRows(getState().receipt));
+ const raw=rawRows(getState().receipt);
+ drawOverviewTracking(raw);
 }
 function drawInspectionTotals(rows){
  const totals={expected:0,actual:0,missing:0,excess:0,matched:0,matchedTypes:0,types:0};

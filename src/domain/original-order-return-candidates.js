@@ -37,6 +37,16 @@ const intersects = (a,b) => [...a].some(value => b.has(value));
 
 export function createOriginalOrderReturnSearch(returns, orders, returnRecords = [], orderRecords = []) {
  const returnWaybills = byWaybill(returnRecords), orderWaybills = byWaybill(orderRecords);
+ const receiptWaybills = new Map();
+ for (const row of returnRecords) if (row.originalTracking) {
+  const values = receiptWaybills.get(row.id) ?? new Set();
+  values.add(row.originalTracking); receiptWaybills.set(row.id, values);
+ }
+ const originalWaybills = new Map();
+ for (const row of orderRecords) if (row.originalTracking) {
+  const values = originalWaybills.get(row.id) ?? new Set();
+  values.add(row.originalTracking); originalWaybills.set(row.id, values);
+ }
  const originalIds = new Map();
  for (const id of orders?.byId.keys() ?? []) {
   const key = referenceKey(id);
@@ -64,6 +74,10 @@ export function createOriginalOrderReturnSearch(returns, orders, returnRecords =
    }
    for (const receipt of hits) {
     if (out.has(receipt) || !allowedIds.has(receipt)) continue;
+    // A return explicitly belonging to a different known shipment is not a
+    // contact fallback, even when the phone and product are shared.
+    const linkedOrders = new Set([...(receiptWaybills.get(receipt) ?? [])].flatMap(value => [...orderWaybills(value)]));
+    if (linkedOrders.size && !linkedOrders.has(order)) continue;
     const contact = contactKeys(returns.byId.get(receipt) ?? []);
     if (contact.names.size > 1 || contact.phones.size > 1 ||
         (phones.size && contact.phones.size && !intersects(phones, contact.phones)) ||
@@ -75,11 +89,21 @@ export function createOriginalOrderReturnSearch(returns, orders, returnRecords =
    }
   }
  }
+ function matchesOriginalIdentifier(query) {
+  return originalIds.has(referenceKey(query)) || orderWaybills(query).size > 0;
+ }
  function candidates(query, allowedIds, rawRows) {
   const out = new Set([...returnWaybills(query)].filter(id => allowedIds.has(id)));
   const ids = originalIds.get(referenceKey(query)) ?? [];
   const selected = ids.length === 1 ? ids : ids.filter(id => id === String(query).trim());
-  addOrderCandidates(new Set([...selected,...orderWaybills(query)]), allowedIds, rawRows, out);
+  const selectedOrders = new Set([...selected,...orderWaybills(query)]);
+  // Actual return-side original tracking outranks a contact-based candidate.
+  for (const order of selectedOrders) {
+   const waybills = originalWaybills.get(order);
+   if (waybills?.size === 1) for (const id of returnWaybills([...waybills][0]))
+    if (allowedIds.has(id)) out.add(id);
+  }
+  if (!out.size) addOrderCandidates(selectedOrders, allowedIds, rawRows, out);
   return out;
  }
  function phoneCandidates(token, allowedIds, rawRows) {
@@ -92,5 +116,5 @@ export function createOriginalOrderReturnSearch(returns, orders, returnRecords =
   addOrderCandidates(ordersWithPhone, allowedIds, rawRows, out);
   return out;
  }
- return { candidates, phoneCandidates };
+ return { candidates, phoneCandidates, matchesOriginalIdentifier };
 }

@@ -35,7 +35,7 @@ test('recent outbound row opens the same carton with its scan retained',async({b
 
 test('home wordmark and launcher labels use the shared spacing and explicit type weights',async({beam:page})=>{
  const wordmark=page.locator('#beamHomeTitle'), current=page.locator('#beamCommandSelection strong');
- await expect(wordmark).toHaveCSS('gap','15.84px');
+ await expect(wordmark).toHaveCSS('gap','11.52px');
  await expect(current).toHaveCSS('font-weight','650');
  await expect(current).toHaveCSS('font-family',/^Geist,/);
  await expect(page.locator('#beamCommandSelection small')).toHaveCSS('font-family',/^Pretendard,/);
@@ -88,22 +88,24 @@ test('capsule spacing separates contents, insets and siblings across desktop and
   await expect(go.locator('svg')).toHaveCSS('width','18px');
   if(width===1440){
    await expect(newTask).toHaveCSS('column-gap','8px');
-   await expect(newTask).toHaveCSS('padding-inline-start','12px');
-   await expect(newTask).toHaveCSS('padding-inline-end','16px');
+   await expect(newTask).toHaveCSS('padding-inline-start','18px');
+   await expect(newTask).toHaveCSS('padding-inline-end','18px');
    const idle=await newTask.boundingBox();
    await newTask.hover();
    expect(await newTask.boundingBox()).toEqual(idle);
    await page.mouse.move(0,0);
   }
   await expect(input).toHaveCSS('padding-inline-end','4px');
-  const [outer,...items]=await Promise.all([bar,choose,input,newTask].map(e=>e.boundingBox()));
+  const [outer,...items]=await Promise.all([bar,choose,input].map(e=>e.boundingBox()));
   for(const item of items){
    expect(item.height).toBeGreaterThanOrEqual(44);
    expect(item.x).toBeGreaterThanOrEqual(outer.x+7);
    expect(item.x+item.width).toBeLessThanOrEqual(outer.x+outer.width-7);
   }
   expect(items[0].x+items[0].width).toBeLessThanOrEqual(items[1].x-7);
-  expect(items[1].x+items[1].width).toBeLessThanOrEqual(items[2].x-7);
+  const detached=await newTask.boundingBox();
+  expect(detached.y).toBeGreaterThan(outer.y+outer.height);
+  expect(detached.height).toBeGreaterThanOrEqual(44);
   if(width!==320)await page.screenshot({path:info.outputPath('capsule-home-'+width+'.png')});
  }
  await page.setViewportSize({width:390,height:844});
@@ -114,25 +116,25 @@ test('capsule spacing separates contents, insets and siblings across desktop and
  await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
 });
 
-test('touch New work uses a centered SVG without a persistent backing disc',async({beam:page},info)=>{
+test('touch New work uses a separate labeled floating action with accessible focus',async({beam:page},info)=>{
  const button=page.getByRole('button',{name:'새 작업',exact:true});
  for(const width of [320,390]){
   await page.setViewportSize({width,height:844});
-  await expect(button.locator('span')).toBeHidden();
+  await expect(button.locator('span')).toBeVisible();
   const svg=button.locator('svg');
   await expect(svg).toBeVisible();
   const [hit,icon]=await Promise.all([button.boundingBox(),svg.boundingBox()]);
-  expect([hit.width,hit.height,icon.width,icon.height]).toEqual([44,44,18,18]);
-  expect(icon.x+icon.width/2).toBeCloseTo(hit.x+hit.width/2,0);
+  expect(hit.height).toBeGreaterThanOrEqual(44);
+  expect(hit.width).toBeGreaterThan(44);
   expect(icon.y+icon.height/2).toBeCloseTo(hit.y+hit.height/2,0);
-  await expect(button).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  expect(hit.x+hit.width).toBeLessThanOrEqual(width);
+  await expect(button).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
  }
  await button.click();
  await expect(page.locator('#returnAddDialog')).toBeVisible();
  await page.keyboard.press('Escape');
  await page.mouse.move(0,0);
  await button.focus();
- await expect(button).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
  await page.keyboard.press('Enter');
  await expect(page.locator('#returnAddDialog')).toBeVisible();
  await page.keyboard.press('Escape');

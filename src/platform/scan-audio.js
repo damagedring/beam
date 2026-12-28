@@ -4,7 +4,9 @@ const cueRate = 48000;
 const retriggerFade = .006;
 
 export function createScanAudio(browser, getStorage) {
-  let audio, pending, resuming;
+  let audio, pending, resuming, privatePlaying;
+  const privateCues=typeof cues.unknown==='string';
+  const priority={accepted:0,excess:1,unknown:2};
   const buffers = new Map();
   const playing = new Map();
   function enabled() {
@@ -15,7 +17,7 @@ export function createScanAudio(browser, getStorage) {
     if (value) play('accepted');
     else {
       pending = undefined;
-      try { for (const cue of playing.values()) cue.fade(); } catch {}
+      try { privatePlaying?.fade(); for (const cue of playing.values()) cue.fade(); } catch {}
     }
   }
   function audioContext() {
@@ -38,7 +40,38 @@ export function createScanAudio(browser, getStorage) {
     buffers.set(outcome, buffer);
     return buffer;
   }
+  function emitPrivate(outcome) {
+    const now=audio.currentTime,current=privatePlaying;
+    if(current&&current.endAt>now&&!current.stopping&&priority[outcome]<priority[current.outcome])return;
+    // Sequence a replacement after the previous six-ms fade. One audible
+    // voice at a time preserves headroom; normal scans never mask a warning.
+    const start=current&&current.endAt>now?current.fade():now;
+    const volume=audio.createGain();
+    volume.gain.value=1;
+    volume.connect(audio.destination);
+    const source=audio.createBufferSource();
+    source.buffer=bufferFor(outcome);
+    source.connect(volume);
+    const cue={outcome,endAt:start+source.buffer.length/cueRate,stopping:false,
+      fade(){
+        if(cue.stopping)return cue.endAt;
+        cue.stopping=true;
+        cue.endAt=Math.min(cue.endAt,audio.currentTime+retriggerFade);
+        volume.gain.setTargetAtTime(0,audio.currentTime,.0015);
+        source.stop(cue.endAt);
+        return cue.endAt;
+      },
+    };
+    privatePlaying=cue;
+    source.onended=()=>{
+      source.disconnect();volume.disconnect();
+      if(privatePlaying===cue)privatePlaying=undefined;
+    };
+    source.start(start);
+  }
   function emit(outcome) {
+    if(privateCues){emitPrivate(outcome);return;}
+
     const at = audio.currentTime;
     playing.get(outcome)?.fade();
     const volume = audio.createGain();
@@ -104,7 +137,7 @@ export function createScanAudio(browser, getStorage) {
       if (!audioContext()) return;
       const cue = outcome === 'accepted' || outcome === 'excess' ? outcome : 'unknown';
       if (audio.state === 'running') { pending = undefined; emit(cue); }
-      else { pending = cue; resume(); }
+      else { if(!privateCues||!pending||priority[cue]>=priority[pending])pending=cue; resume(); }
     } catch { /* Audio is optional after scan recording. */ }
   }
   return { enabled, setEnabled, play, unlock };

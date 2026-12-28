@@ -1,3 +1,6 @@
+import {attachInspectionTable} from '../../components/inspection-console/inspection-table.js';
+import {inspectionTableProjection} from '../../components/inspection-console/inspection-table-model.js';
+import {physicalScanHistory} from '../../export/scan-history-xlsx.js';
 import {compareLegacyChecks,summarizeLegacyComparison} from './physical-legacy-comparison.js';
 import {bindPhysicalStoreProducts} from './physical-store-product.js';
 import {bindPhysicalStoreGate} from './physical-store-gate.js';
@@ -26,7 +29,7 @@ import {physicalAdmission, physicalRevision, physicalWorkspaceFor} from './physi
 import {createInspectionExceptionShelf} from '../../components/inspection-console/exception-shelf.js';
 import { showInspectionCompletion } from '../../components/inspection-console/completion-feedback.js';
 
-export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, archives, capturePublication, publicationQueued, prepareArchive, getPhysicalGrades=()=>[], getReferenceHeaders=()=>undefined, openFiling=()=>{}, openFolders=()=>{} }) {
+export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, archives, capturePublication, publicationQueued, prepareArchive,openCompleted=()=>false, getPhysicalGrades=()=>[], getReferenceHeaders=()=>undefined, openFiling=()=>{}, openFolders=()=>{} }) {
   const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
   if (!dialog || !launch) return { update: () => {}, readiness: () => ({ mayReload: true }) };
   const screen = $('physicalActive'), wideRecent=window.matchMedia(desktopRecentQuery);
@@ -39,6 +42,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       if(!active||screen.hidden)return false;
       referenceConsole.showResults(active.fieldInspection);legacy.openReceipt();return true;
     },onClose:()=>{referenceConsole.hideResults();legacy.closeReceipt();}});
+  let sourceTable;
   let active = null, historical = false, resumeCorrection = false, busy = false, draining = false, composingStore = false;
   let scheduledGrade = null;
   let selectedStore = '', selectedGrade = '', knownStores = [], storeButtons = [];
@@ -355,6 +359,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   }
   function render() {
     share.closeWhenStale();
+    sourceTable?.update();
     const waybillStep = !active && !!selectedStore;
     $('physicalStoreGate').hidden = !!active;
     $('physicalWaybillGate').hidden = !waybillStep;
@@ -842,8 +847,22 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
       },at,projection));
     }
     if (await save(completed.record,active.revision,completed.entries)) {
+      if(screen.hidden)return;
+      render();
+      const saved=active;
+      const current=()=>navigation.isPhysical()&&records===source&&active===saved;
+      const next=()=>{
+        if(!current())return;
+        if(completed.record.fieldInspection)showFieldCompletion(completed.record,total);
+        else returnToSetup(l('완료했어요. 다음 반송장을 스캔하세요.', 'Finished. Scan the next waybill.'));
+      };
+      const opened=openCompleted({
+        scope:scopeLabel(completed.record),quantity:total.toLocaleString()+' EA',
+        label:l('검수 완료','Inspection complete'),next,
+        rows:summarizePhysicalCount(completed.record).rows.map(row=>[[row.sku||row.code,row.grade].filter(Boolean).join(' · '),row.qty.toLocaleString()+' EA']),
+      },current);
+      if(opened)return;
       if(completed.record.fieldInspection){
-        if(screen.hidden)return;
         render();
         showFieldCompletion(completed.record,total);
       }else{
@@ -958,7 +977,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   const canShare=({record,source,reference})=>active===record&&records===source&&getState().data===reference&&!screen.hidden;
   const share=bindInspectionShareMenu({
     trigger:$('physicalExportCurrent'),pane:$('physicalShareDialog'),closeButton:$('physicalShareClose'),
-    action:$('physicalShareDownload'),scopeLabel:$('physicalShareScope'),isCurrent:canShare,
+    action:$('physicalShareDownload'),extraAction:$('physicalScanXlsx'),onExtraAction:exportScanHistory,scopeLabel:$('physicalShareScope'),isCurrent:canShare,
     capture:()=>active?.finishedAt&&!screen.hidden
       ?{record:active,source:records,reference:getState().data,label:active.waybill}:null,
     onAction:target=>run(async()=>{
@@ -970,6 +989,26 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
         :l('이 검수만 저장했어요.','Downloaded this count only.'));
     }),
   });
+  sourceTable=attachInspectionTable({
+   root:screen,identity:()=>$('physicalCountSheet').querySelector('.physical-scope-context'),
+   docks:()=>[screen.querySelector('.physical-dock-zone'),$('physicalPrimaryActions')],scanner:()=>input,l,
+   capture:()=>active&&navigation.isPhysical()&&!screen.hidden?{key:JSON.stringify([active.key,historical]),token:active.revision,source:getState().data.raw,record:active}:null,
+   project({record}){
+    // Blind counts intentionally have no assigned planned RAW. Only a positively
+    // known waybill matching one ASN can provide an actual source row.
+    const ids=record.fieldInspection?[]:trackingMatches(record.waybill,()=>true,true);
+    const rows=ids.length===1?getState().data.raw.filter(row=>row.receipt===ids[0]):[];
+    return inspectionTableProjection(physicalScanHistory(record),rows,()=>record.waybill,()=>record.waybill,{l});
+   }
+  });
+  function exportScanHistory(target){
+    return run(async()=>{
+      const {downloadScanHistory,physicalScanHistory}=await import('../../export/scan-history-xlsx.js');
+      const saved=await downloadScanHistory({host:screen,scope:target.record.waybill,english:l(false,true),
+        isCurrent:()=>canShare(target),project:()=>physicalScanHistory(target.record)});
+      if(!saved)notice(l('검수 기록이 바뀌었어요. 공유를 다시 열어 주세요.','Inspection changed. Reopen Share.'));
+    });
+  }
   $('physicalPortableExport').onclick=()=>{
     const record=active,source=records,pane=$('physicalShareDialog'),earlier=historical;
     if(!pane.open||!record?.finishedAt||!archives?.enabled())return;

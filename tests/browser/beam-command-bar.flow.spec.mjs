@@ -190,7 +190,8 @@ for(const width of [320,390,1440])test('the live dock becomes the contextual lau
  await expect(dialog.locator('[data-command-mode=returns]')).toHaveAttribute('aria-current','true');
  await expect(field).toBeFocused();
  await expect(dialog).toHaveAttribute('data-launcher-home','');
- await expect(dialog.locator('#beamHomeTitle')).toBeVisible();
+ await expect(dialog.locator('#beamHomeTitle')).toBeHidden();
+ await expect(dialog.locator('.beam-work-mark')).toBeVisible();
  await expect(dialog.locator('#beamHomeRecent')).toBeVisible();
  await expect(page.locator('#beamHome #beamHomeRecent')).toHaveCount(0);
  const bar=dialog.locator('.beam-command-bar'),create=dialog.locator('#beamCommandNewTask');

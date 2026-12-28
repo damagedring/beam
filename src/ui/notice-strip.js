@@ -130,5 +130,13 @@ export function createNoticeStrips(doc,globalStrip) {
  },true);
  // Changes of workflow should not replay announcements from the previous view.
  new MutationObserver(()=>{const s=playing(globalStrip);if(s.active&&s.active.view!==doc.body.dataset.beamView)reset(globalStrip);}).observe(doc.body,{attributes:true,attributeFilter:['data-beam-view']});
- return {show,bind,syncRecovery};
+ function refreshLanguage(){
+  // Old transient notices were presented in the previous locale. The
+  // authoritative status/record owners redraw separately; never mutate work.
+  clearRecoveryHandoff();
+  reset(globalStrip);
+  for(const strip of doc.querySelectorAll('dialog > .beam-notice-strip'))reset(strip);
+  doc.getElementById('beamNoticeAnnounce').textContent='';
+ }
+ return {show,bind,syncRecovery,refreshLanguage};
 }

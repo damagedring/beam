@@ -105,6 +105,23 @@ $('asnShare').onclick=()=>{
 };
 $('asnShareClose').onclick=()=>$('asnShareDialog').close();
 $('asnShareDialog').onclose=()=>{if(!$('reportDialog').open&&!isArchiveOpen?.())$('asnShare').focus({preventScroll:true});};
+$('asnScanXlsx').onclick=async()=>{
+ const state=getState(),d=$('asnShareDialog'),scope=JSON.stringify([state.currentBatch,state.receipt]);
+ if(!d.open||d.dataset.scope!==scope||$('asnShare').disabled)return;
+ d.close();
+ const events=sheetEvents(true,'all').slice(),allScans=state.scans.slice(),audit=activeWorkAudit().slice(),data=state.data;
+ const current=()=>{
+  const now=sheetEvents(true,'all');
+  return getState()===state&&JSON.stringify([state.currentBatch,state.receipt])===scope&&state.data===data&&!$('asnShare').disabled&&
+   allScans.length===state.scans.length&&allScans.every((e,i)=>e===state.scans[i])&&events.length===now.length&&events.every((e,i)=>e===now[i])&&audit.length===activeWorkAudit().length;
+ };
+ try{
+  const {downloadScanHistory,returnScanHistory}=await import('../export/scan-history-xlsx.js');
+  const saved=await downloadScanHistory({host:document.body,scope:state.currentBatch,english:isEnglish(),isCurrent:current,
+   project:()=>returnScanHistory({data,events,allScans,audit})});
+  if(!saved)notice(printL('검수 기록이 바뀌었어요. 공유를 다시 열어 주세요.','Inspection changed. Reopen Share.'));
+ }catch{notice(printL('스캔 이력을 저장하지 못했어요.','Could not download scan history.'),'error');}
+};
 $('asnPortableExport').onclick=()=>{
  const scope=archiveScope?.(),d=$('asnShareDialog');
  if(!d.open||!scope||d.dataset.scope!==JSON.stringify([scope.batch,scope.receipt]))return;
@@ -142,6 +159,13 @@ for(const [id,kind] of [['print','comparison'],['evidence','history']]){
    });
   },
   printReturnsComparison:()=>openPrintDocument('comparison'),
+  printCompletionReceipt({scope,quantity,label,rows=[]},stillCurrent){
+   const line=(name,value)=>'<tr><th scope="row">'+esc(name)+'</th><td>'+esc(value)+'</td></tr>';
+   const markup='<article class="print-report"><h1>'+esc(label)+'</h1><table><tbody>'+
+    line(printL('작업','Work'),scope)+line(printL('수량','Quantity'),quantity)+
+    rows.map(([name,value])=>line(name,value)).join('')+'</tbody></table></article>';
+   printSession.open({paper:'portrait',markup},{title:'Beam · '+scope,stillCurrent});
+  },
   openReport:(context,stillCurrent,options)=>openCartonPrint(renderInspectionReport(context),context.orderId,stillCurrent,options),
   openDispatch:(context,stillCurrent)=>openCartonPrint(renderOutboundDispatch(context),context.orderId,stillCurrent),
  };

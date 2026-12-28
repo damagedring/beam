@@ -1,8 +1,8 @@
 export function attachProfileShelf({
- document, performance, getStore, isBusy, getLastWorkbook, isImportBusy,
+ document, performance, getStore, storeForExport, displayProfileName=(id,p)=>p.name, isBusy, getLastWorkbook, isImportBusy,
  node, t, role, chooseProfile, fileMappingCount, savedConnections,
- editConnection, editName, editLocationRules, editReturnReportProfile, editPhysicalGrades,
- editDispatchProfile, editLabelPapers, download, runCombinedWorkbook,
+ editConnection, editName, archiveProfile, restoreProfile, editLocationRules, editReturnReportProfile, editPhysicalGrades,
+ editDispatchProfile, editLabelPapers, editWorkPreferences, download, runCombinedWorkbook,
  setStorageNote, localizers, statusNodes, refresh, getProfileOrigin, getActiveWorkbook, organization=()=>null,
 }) {
   const shelf=document.getElementById('profileShelf'),details=document.getElementById('dataProfileDetails'),dialog=document.getElementById('dataDialog');
@@ -25,7 +25,7 @@ export function attachProfileShelf({
   retry.onclick=()=>{if(getLastWorkbook()?.offer&&!isBusy())void runCombinedWorkbook(getLastWorkbook().file,{retry:true});};
   shelf.append(top,row,activeInfo,retry,status);
   let direction=0,gesture=null,suppressUntil=0,wheelAt=-Infinity,wheelDistance=0,wheelUsed=false;
-  const entries=()=>Object.entries(getStore().profiles);
+  const entries=()=>Object.entries(getStore().profiles).filter(([,p])=>!p.archived);
   const activeIndex=list=>list.findIndex(([id])=>id===getStore().active);
   function activate(index,focusDocument=false){
    const list=entries(),here=activeIndex(list),target=list[index];
@@ -87,13 +87,17 @@ export function attachProfileShelf({
   }
   action(actions,'열 연결 편집','Edit column mapping',editConnection,'columns','',()=>!savedConnections().length);
   action(actions,'이름 변경','Rename',editName,'rename');
+  action(actions,'프로필 삭제','Delete profile',archiveProfile,null,'archiveProfileButton',()=>!!organization()||entries().length<2);
+  const restore=action(actions,'삭제한 프로필 복원','Restore deleted profiles',restoreProfile,null,'restoreProfileButton',()=>!!organization()||entries().length>=50);
+  localizers.push(()=>{restore.hidden=!Object.values(getStore().profiles).some(p=>p.archived);});
+  action(actions,'기본 작업 및 복구 화면','Primary work and recovery',editWorkPreferences,null,'workPreferencesButton',()=>!!organization());
   action(actions,'위치 표시 규칙','Location display rules',editLocationRules,null,'locationRulesButton');
   action(actions,'반품 보고 메시지','Return report message',editReturnReportProfile,null,'returnReportProfileButton');
   action(actions,'실물 등급','Physical grades',editPhysicalGrades,null,'physicalGradesProfileButton',()=>!!organization());
   action(actions,'출고 명세서','Shipment summary',editDispatchProfile,null,'dispatchProfileButton');
   action(actions,'라벨 용지','Label paper',editLabelPapers);
   action(io,'JSON 내보내기','Export JSON',()=>{
-   if(isBusy())return;download('mapping-profiles.json',JSON.stringify(getStore(),null,2),'application/json');
+   if(isBusy())return;download('mapping-profiles.json',JSON.stringify(storeForExport(),null,2),'application/json');
    setStorageNote(t('프로필 다운로드 요청됨 · 파일 저장 여부를 확인하세요.','Profile download requested · verify the saved file.'));refresh();
   },'out');
   group.append(named,mappings,actions,io);details.append(group);
@@ -110,14 +114,14 @@ export function attachProfileShelf({
   }
   dialog.addEventListener('toggle',()=>{if(dialog.open)refresh();});
   localizers.push(()=>{
-   const list=entries(),index=activeIndex(list),profile=list[index][1],files=fileMappingCount(profile);
+   const list=entries(),index=activeIndex(list),profile=list[index][1],name=displayProfileName(list[index][0],profile),files=fileMappingCount(profile);
    retry.hidden=!getLastWorkbook()?.offer;retry.disabled=isBusy();
-   retry.title=t('현재 프로필: ','Selected profile: ')+profile.name;
+   retry.title=t('현재 프로필: ','Selected profile: ')+name;
    retry.textContent=getLastWorkbook()?.offer?t('이 프로필로 다시 연결: ','Reconnect with this profile: ')+getLastWorkbook().file.name:'';
    title.textContent=t('사용 중인 파일','Active files');
    const shared=organization();
    row.hidden=activeInfo.hidden=details.hidden=!!shared;
-   paintSource('profile',shared?shared.name:profile.name,shared?(shared.name?'drive':null):getProfileOrigin());
+   paintSource('profile',shared?shared.name:name,shared?(shared.name?'drive':null):getProfileOrigin());
    const workbook=getActiveWorkbook();paintSource('raw',workbook?.name,workbook?.origin);
    page.textContent=list.length>1?(index+1)+' / '+list.length:'';page.hidden=!!shared||list.length===1;
    const workbookLabel=shared?t('RAW 불러오기','Import workbook'):t('RAW 또는 프로필 불러오기','Import workbook or profile');
@@ -142,22 +146,22 @@ export function attachProfileShelf({
     if(!item&&list.length===1)continue;
     const slot=node('div',undefined,{className:'profile-document-slot'});
     if(item){
-     const [id,p]=item,active=id===getStore().active;
+     const [id,p]=item,active=id===getStore().active,name=displayProfileName(id,p);
      const button=node('button',undefined,{type:'button',className:'profile-document'});
      const glyph=node('span',undefined,{className:'profile-file-icon'});
      glyph.setAttribute('aria-hidden','true');glyph.append(node('span','JSON',{className:'profile-file-type'}));
-     button.append(glyph,node('span',p.name,{className:'profile-document-name'}));button.title=p.name;
+     button.append(glyph,node('span',name,{className:'profile-document-name'}));button.title=name;
      if(active)button.setAttribute('aria-current','true');
      button.disabled=isBusy();button.onclick=()=>activate(index+offset,true);slot.append(button);
     }
     rail.append(slot);
    }
    if(direction){const selected=rail.querySelector('[aria-current="true"]');selected?.classList.add(direction>0?'profile-doc-from-right':'profile-doc-from-left');direction=0;}
-   activeInfo.replaceChildren(node('span',profile.name+' · ',{className:'beam-sr'}),node('span',files?t('저장된 시트 '+files+'개',files+' saved worksheets'):t('저장된 시트 연결 없음','No saved worksheet mappings')));
-   if(!shared&&workbook?.profileName&&workbook.profileId!==getStore().active)
+   activeInfo.replaceChildren(node('span',name+' · ',{className:'beam-sr'}),node('span',files?t('저장된 시트 '+files+'개',files+' saved worksheets'):t('저장된 시트 연결 없음','No saved worksheet mappings')));
+   if(!shared&&workbook?.profileName&&(workbook.needsReconnect||workbook.profileId!==getStore().active))
     activeInfo.append(node('span',t(' · 현재 RAW는 ', ' · Active RAW uses ')+workbook.profileName+
-     t('에 연결됨. 새 프로필을 쓰려면 RAW를 다시 연결하세요.','; reconnect the RAW to use the selected profile.')));
-   named.textContent=profile.name;mappings.replaceChildren();
+     t('에 연결됨. 변경한 설정을 적용하려면 보관된 RAW를 다시 연결하세요.','; reconnect the retained RAW to apply the changed settings.')));
+   named.textContent=name;mappings.replaceChildren();
    const saved=savedConnections();
    for(const {source,kind,profile:mapping} of saved){
     const line=node('li');line.append(node('span',role(kind)),node('small',source==='file'?(mapping.sheetName||'Excel'):t('붙여넣기','Paste')));mappings.append(line);

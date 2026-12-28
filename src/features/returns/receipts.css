@@ -11,8 +11,8 @@
  }
  #beamSearch .beam-stage .beam-receipt[data-folder=true][data-quick=true] .beam-file-paper{transform:translateY(0)}
  #beamSearch .beam-file .beam-file-paper .beam-ticket-quick{zoom:1}
- #beamSearch .beam-ticket-quick .beam-paper-top{gap:7px}
- #beamSearch .beam-ticket-quick .beam-ticket-pda-caption b{font-size:12px}
+ :is(#beamSearch,#beamCommandMatches) .beam-ticket-quick .beam-paper-top{gap:7px}
+ :is(#beamSearch,#beamCommandMatches) .beam-ticket-quick .beam-ticket-pda-caption b{font-size:12px}
  #beamSearch .beam-ticket-quick .beam-ticket-code-plate,#beamSearch[data-return-mode=b2c] .beam-receipt[data-center]:not([data-folder=true]) .beam-ticket-code-plate{height:64px}
  #beamSearch .beam-ticket-quick .beam-ticket-code-plate svg,#beamSearch[data-return-mode=b2c] .beam-receipt[data-center]:not([data-folder=true]) .beam-ticket-code-plate svg{width:100%;height:64px}
  #beamFolderActions:not([hidden]){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px}
@@ -48,9 +48,9 @@
   font:820 clamp(19px,2vw,26px)/1.03 var(--font-ui);letter-spacing:-.055em;font-variant-numeric:tabular-nums;flex:none;
  }
  #beamSearch .beam-receipt:is([data-center=true],:not([data-folder=true])) .beam-center-paper .beam-paper-body{min-height:198px}
- #beamSearch .beam-receipt:is([data-center=true],:not([data-folder=true])) .beam-ticket-code-plate,
- #beamSearch .beam-receipt:is([data-center=true],:not([data-folder=true])) .beam-ticket-code-plate svg{height:57px}
- #beamSearch .beam-receipt:is([data-center=true],:not([data-folder=true])) .beam-ticket-code-plate svg{width:100%;max-width:270px}
+ :is(#beamSearch .beam-receipt:is([data-center=true],:not([data-folder=true])),#beamCommandMatches .launcher-return-card[data-quick=true]) .beam-ticket-code-plate,
+ :is(#beamSearch .beam-receipt:is([data-center=true],:not([data-folder=true])),#beamCommandMatches .launcher-return-card[data-quick=true]) .beam-ticket-code-plate svg{height:57px}
+ :is(#beamSearch .beam-receipt:is([data-center=true],:not([data-folder=true])),#beamCommandMatches .launcher-return-card[data-quick=true]) .beam-ticket-code-plate svg{width:100%;max-width:270px}
  .beam-receipt-stock{display:flex;min-width:0;flex-wrap:wrap;gap:3px 8px;align-items:baseline;
   color:var(--paper-ink);font:620 10px/1.3 var(--font-ui);padding-block-start:4px;border-block-start:1px solid #18181824}
  .beam-receipt-stock-label{color:var(--paper-muted);font-weight:550}

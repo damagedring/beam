@@ -31,7 +31,7 @@ export function appendInventoryScanRows(rows, scan) {
     try { status = scan(code,line); }
     catch { result.stoppedAt = line; break; }
     if (!status) { result.stoppedAt = line; break; }
-    if (['conflict', 'wrong-unit', 'case-size'].includes(status)) {
+    if (['conflict', 'wrong-unit', 'case-size', 'pack-locked'].includes(status)) {
       result.declined++;
       if (result.lines.length < 3) result.lines.push(line);
       continue;

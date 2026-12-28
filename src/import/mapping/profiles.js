@@ -17,42 +17,89 @@ export function returnChannelValues(value){
  return {b2b:b2b.length===1?b2b[0]:b2b,b2c:b2c.length===1?b2c[0]:b2c,...(exact?{exact:true}:{})};
 }
 
-// Importing a validated profile selects it; it never silently replaces a different saved profile.
-export function mergeLocalProfiles(current,incoming){
- const combined=Object.assign(Object.create(null),current.profiles),origins=new Set();
+// Lineage is portable, independent of a browser-local profile key and display name.
+const order=(key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?
+ Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value;
+const contents=({name,lineage,archived,...rest})=>JSON.stringify(rest,order);
+export const profileConnectionSignature=p=>JSON.stringify({
+ file:Object.fromEntries(Object.entries(p.file).map(([kind,{signature,...mapping}])=>[kind,mapping])),
+},order);
+export const cartonConnectionSignature=p=>JSON.stringify({...(p.dispatchProfile?.mapping?{outbound:p.dispatchProfile.mapping}:{}),...p.cartonMappings},order);
+// Navigation preference only: never participates in source mapping or work identity.
+export const primaryWorkModes=['returns','outbound','inventory'];
+export const recoveryLandingModes=['original','primary','ask'];
+export function validateWorkPreferences(value){
+ if(value===undefined)return {primary:'returns',recovery:'original'};
+ if(!value||typeof value!=='object'||Array.isArray(value)||
+  Object.keys(value).some(key=>!['primary','recovery'].includes(key))||
+  !primaryWorkModes.includes(value.primary)||!recoveryLandingModes.includes(value.recovery))throw Error('Invalid work preferences');
+ return {primary:value.primary,recovery:value.recovery};
+}
+export const visibleProfileCount=profiles=>Object.values(profiles).filter(p=>!p.archived).length;
+export const maxRetainedProfiles=200;
+export const sameProfileContents=(a,b)=>a.name===b.name&&contents(a)===contents(b);
+export const validProfileLineage=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(value);
+export function legacyProfileUpdateCandidates(current,incoming){
+ return Object.entries(incoming.profiles).filter(([id,p])=>{
+  const local=current.profiles[id];
+  return local&&local.name===p.name&&(!local.lineage||!p.lineage)&&
+   !Object.values(current.profiles).some(x=>p.lineage&&x.lineage===p.lineage)&&contents(local)!==contents(p);
+ }).map(([id,p])=>({id,name:p.name}));
+}
+
+// Matching lineage updates in place; a legacy collision needs an explicit choice.
+// The name alone, or an ID from another browser, is not sufficient identity.
+export function mergeLocalProfiles(current,incoming,{replaceLegacyIds=[]}={}){
+ const combined=Object.assign(Object.create(null),current.profiles),origins=new Set(),updated=new Set();
  const blank=combined.default;
- if(Object.keys(combined).length===1&&blank&&!Object.keys(blank.file).length&&!Object.keys(blank.paste).length&&Object.keys(blank).length===3&&['기본 프로필','Default profile'].includes(blank.name))delete combined.default;
- const order=(key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?
-  Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value;
- const contents=({name,...rest})=>JSON.stringify(rest,order);
- const fingerprints=new Map(Object.entries(combined).map(([id,p])=>[id,contents(p)]));
+ if(Object.keys(combined).length===1&&blank&&!Object.keys(blank.file).length&&!Object.keys(blank.paste).length&&Object.keys(blank).every(k=>['name','file','paste','lineage'].includes(k))&&['기본 프로필','Default profile'].includes(blank.name))delete combined.default;
  const names=new Set(Object.values(combined).map(p=>p.name));
+ const permittedLegacy=new Set(legacyProfileUpdateCandidates(current,incoming).filter(x=>replaceLegacyIds.includes(x.id)).map(x=>x.id));
  let active=current.active;
  for(const [original,p] of Object.entries(incoming.profiles)){
   const fingerprint=contents(p);
-  let id=Object.keys(combined).find(id=>combined[id].name===p.name&&fingerprints.get(id)===fingerprint);
-  if(!id){
-   let name=p.name;
-   for(let i=2;names.has(name);i++){
-    const suffix=' ('+i+')';
-    name=p.name.slice(0,100-suffix.length).trimEnd()+suffix;
-    id=Object.keys(combined).find(id=>combined[id].name===name&&fingerprints.get(id)===fingerprint);
-    if(id)break;
-   }
+  let id=p.lineage?Object.keys(combined).find(id=>combined[id].lineage===p.lineage):null;
+  if(!id&&permittedLegacy.has(original)&&Object.hasOwn(combined,original))id=original;
+  if(id){
+   const existing=combined[id];
+   if(existing.archived&&visibleProfileCount(combined)>=50)return null;
+   // A rename into a different existing profile is not grounds for overwriting it.
+   const name=Object.keys(combined).some(other=>other!==id&&combined[other].name===p.name)?existing.name:p.name;
+   names.delete(existing.name);names.add(name);
+   combined[id]={...p,name,...(p.lineage||existing.lineage?{lineage:p.lineage||existing.lineage}:{})};
+   updated.add(id);
+  }else{
+   const same=(id,name)=>combined[id].name===name&&contents(combined[id])===fingerprint&&
+    (!p.lineage||!combined[id].lineage||combined[id].lineage===p.lineage);
+   id=Object.keys(combined).find(id=>same(id,p.name));
    if(!id){
-    if(names.size>=50)return null;
-    id=original;
-    for(let i=2;Object.hasOwn(combined,id);i++){
-     const suffix='_import_'+i;
-     id=original.slice(0,80-suffix.length)+suffix;
+    let name=p.name;
+    for(let i=2;names.has(name);i++){
+     const suffix=' ('+i+')';
+     name=p.name.slice(0,100-suffix.length).trimEnd()+suffix;
+     id=Object.keys(combined).find(id=>same(id,name));
+     if(id)break;
     }
-    combined[id]={...p,name};fingerprints.set(id,fingerprint);names.add(name);
+    if(!id){
+     if(visibleProfileCount(combined)>=50||Object.keys(combined).length>=maxRetainedProfiles)return null;
+     id=original;
+     for(let i=2;Object.hasOwn(combined,id);i++){
+      const suffix='_import_'+i;
+      id=original.slice(0,80-suffix.length)+suffix;
+     }
+     combined[id]={...p,name};names.add(name);
+    }
    }
+   if(combined[id].archived){
+    if(visibleProfileCount(combined)>=50)return null;
+    const {archived,...rest}=combined[id];combined[id]=rest;
+   }
+   if(p.lineage&&!combined[id].lineage)combined[id]={...combined[id],lineage:p.lineage};
   }
   origins.add(id);
   if(original===incoming.active)active=id;
  }
- return {store:{version:1,active,profiles:combined},origins};
+ return {store:{version:1,active,profiles:combined},origins,updated};
 }
 
 export const MappingCore=(()=>{

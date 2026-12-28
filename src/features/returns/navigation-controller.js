@@ -18,7 +18,8 @@ function beamNewSearch(reset=false){
 function beamInspectionEscape(e){
  if(e.key!=='Escape'||!navigation.isInspection()||isImportBusy()||e.defaultPrevented||e.repeat||
     e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||
-    document.querySelector('dialog[open]')||e.target?.tagName==='SELECT')return;
+    document.querySelector('dialog[open]')||e.target?.tagName==='SELECT'||e.target?.closest('.inspection-table-page')||
+    e.target?.id==='barcode'&&document.querySelector('.inspection-table-page:not([hidden]):not([data-closing])'))return;
  e.preventDefault();e.stopPropagation();
  // Consume the nearest open layer before leaving the work screen.
  if(returnProgressMarkers.dismiss())return;
