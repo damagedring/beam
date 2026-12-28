@@ -25,6 +25,7 @@ import { attachProgressMarkers, coverageReadout, paintInspectionCapsule } from '
 import { createRoutedScannerBurst, createScanEventClock, inspectScanShape,isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { inspectionCoverage, masterInfo } from '../../domain/reconcile.js';
 import { createCartonProductReadout, createCartonWork } from './model.js';
+import { inventoryPackLock, sameInventoryPackProduct } from './inventory-pack-lock.js';
 import { appendInventoryScanRows, attachInventoryScanPaste } from './inventory-scan-paste.js';
 import { createInventoryReinspection } from './inventory-reinspection-controller.js';
 import { createInventoryCheckpoints } from './inventory-checkpoints.js';
@@ -217,6 +218,15 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   if (byBarcode?.conflict || (sku && byBarcode?.sku && codeKey(sku)!==codeKey(byBarcode.sku))) return null;
   return inventoryPacks.get(codeKey(sku||byBarcode?.sku));
  }
+ function activePackLock(kind=mode,current=group,target=box){
+  if(kind!=='inventory'||!inventoryLocationOn||!current)return null;
+  return inventoryPackLock(work.activityEvents(kind,current,target),()=>work.rows(kind,current,target),inventoryPack);
+ }
+ function blockedByPack(lock,current,target,code){
+  if(!lock)return false;
+  const match=matchCartonScan(current,target,code);
+  return !match.coverageEligible||!sameInventoryPackProduct(lock.product,match);
+ }
  const inspectionActive=()=>!root.hidden&&!!group&&(mode==='inventory'||(stage==='inspection'&&box!==null));
  const inspectionContext=()=>({
   mode,orderId:group.id,externalId:group.external,
@@ -259,7 +269,10 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    if(!canPasteInventory(s))return {issue:'scope'};
    if(rows.length+work.scanCount(s.mode,s.group,s.box)>maxCompletionEvents)return {issue:'capacity'};
    const importedAt=Date.now(),pasteId=crypto.randomUUID();
-   const result=appendInventoryScanRows(rows,(code,line)=>work.scan(s.mode,s.group,s.box,code,importedAt,'each',undefined,{pasteRow:line,pasteId}));
+   const result=appendInventoryScanRows(rows,(code,line)=>{
+    if(blockedByPack(activePackLock(s.mode,s.group,s.box),s.group,s.box,code))return 'pack-locked';
+    return work.scan(s.mode,s.group,s.box,code,importedAt,'each',undefined,{pasteRow:line,pasteId});
+   });
    if(result.added)checkpoint();
    return result;
   },
@@ -707,6 +720,14 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    render();
    warn(state==='already-open'?l('이미 열려 있어요. ]로 먼저 닫아 주세요.','An inner box is already open. Scan ] to close it.'):
     state==='not-open'?l('열린 작은 박스가 없어요. [로 열 수 있어요.','No inner box is open. Scan [ to open one.'):'');
+   return;
+  }
+  const packLock=activePackLock();
+  if(blockedByPack(packLock,group,box,code)){
+   field.value='';flashScanFormat(field,true);audio('conflict');
+   const item=packLock.product.sku||packLock.product.barcode||packLock.product.value,n=packLock.remaining.toLocaleString();
+   warn(l(item+' · 현재 묶음 '+n+'개를 먼저 스캔해 주세요.',item+' · Scan '+n+' more for the current group first.'));
+   if(matchMedia('(pointer:fine)').matches)focusStage('cartonScan');
    return;
   }
   const result=work.scan(mode,group,box,value,undefined,scanUnit,undefined,inputSource);
