@@ -92,3 +92,20 @@ window.addEventListener('pagehide',()=>{void browserRecovery.flush();});
 void browserRecovery.flush();
  return browserRecovery;
 }
+
+export async function listUnfinishedReturns(browserRecovery, {after, limit}, l, reconnect) {
+ const page=await browserRecovery.listRecovery({after,limit});
+ return {
+  next:page.next,
+  entries:page.rows.map(row=>({
+   id:row.key, label:row.summary?.receipt||l('반품 검수 기록','Returns checkpoint'), savedAt:row.savedAt,
+   detail:row.correction?l('재검수 진행 중','Correction in progress'):'',
+   progress:row.summary?[
+    row.summary.quantity?row.summary.quantity.toLocaleString()+' EA':'',
+    row.summary.pending?row.summary.pending.toLocaleString()+l('건 배정 필요',' awaiting assignment'):'',
+   ].filter(Boolean).join(' · '):'',
+   state:row.damaged?'damaged':row.reconnect?'reconnect':'saved',
+   resume:still=>row.reconnect?reconnect(row,still):browserRecovery.recoverSelection(row,still),
+  })),
+ };
+}

@@ -108,6 +108,18 @@ function completionState(){
  if(!raw.length||!rows.some(r=>r.expected>0)||rows.some(r=>r.status==='정보 충돌'||r.unresolved))return {blocked:true,mode:'blocked',message:getLanguage()==='en'?'Verify this ASN and its product identifiers first.':'ASN 기준 정보와 상품 식별 정보를 먼저 확인해 주세요.'};
  return result;
 }
+function captureConfirmationArchive(active,record,reference){
+ const receipt=record.receipt,storeKey=selectedWorkStoreKey(),assigned=readScanIndex(active.scans).byReceipt.get(receipt)||[];
+ const pending=(active.pending||[]).filter(event=>event.batch===record.batch&&event.holdOrigin===receipt&&event.holdForStore===storeKey);
+ const plan=rawRows(receipt),stores=new Set(plan.map(row=>row.seller||row.company).filter(Boolean));
+ const asnWaybills=new Set(plan.map(row=>row.returnTracking).filter(Boolean));
+ const waybills=active.searchMode==='b2c'?null:{physical:active.workWaybill,asn:asnWaybills.size===1?[...asnWaybills][0]:null};
+ const archive=capturePortableReturns({confirmation:record,reference,
+  rows:reconcileView(active.data,receipt,active.scans),assigned,pending,audit:active.audit??[],
+  store:active.searchMode!=='b2c'&&stores.size===1?[...stores][0]:'',
+  waybills,revisionId:crypto.randomUUID()});
+ return returnArchiveMatchesConfirmation(record,archive)?archive:null;
+}
 function completeLocalInspection(outcome){
  if(!confirmationFingerprintGuard())return false;if(returnReadOnly())return isInspectionConfirmed();
  const result=completionState();
@@ -116,22 +128,14 @@ function completeLocalInspection(outcome){
  const key=JSON.stringify([record.batch,record.receipt]);
  if(finishing.has(key))return false;
  const active=getState(),reference=confirmationContext().reference.root;
- const {routes,onLocalOnly}=delivery?.capture(MappingUI.referenceAdmission?.(active.data.raw))??{routes:[]};
+ const {routes,onLocalOnly}=delivery?.capture(MappingUI.referenceAdmission?.(active.data.raw),'returns')??{routes:[]};
  const requiresAdmission=routes.some(route=>route.provider==='organization-drive');
  if(!routes.length){
   // Organization fallback and provider payloads keep their existing fields.
   if(!onLocalOnly){
    try{
-    const receipt=record.receipt, storeKey=selectedWorkStoreKey(), assigned=readScanIndex(active.scans).byReceipt.get(receipt)||[];
-    const pending=(active.pending||[]).filter(event=>event.batch===record.batch&&event.holdOrigin===receipt&&event.holdForStore===storeKey);
-    const plan=rawRows(receipt), stores=new Set(plan.map(row=>row.seller||row.company).filter(Boolean));
-    const asnWaybills=new Set(plan.map(row=>row.returnTracking).filter(Boolean));
-    const waybills=active.searchMode==='b2c'?null:{physical:active.workWaybill,asn:asnWaybills.size===1?[...asnWaybills][0]:null};
-    const archive=capturePortableReturns({confirmation:record,reference,
-     rows:reconcileView(active.data,receipt,active.scans),assigned,pending,audit:active.audit??[],
-     store:active.searchMode!=='b2c'&&stores.size===1?[...stores][0]:'',
-     waybills,revisionId:crypto.randomUUID()});
-    if(returnArchiveMatchesConfirmation(record,archive))attachReturnArchive(record,archive);
+    const archive=captureConfirmationArchive(active,record,reference);
+    if(archive)attachReturnArchive(record,archive);
    }catch{/* Existing completion survives optional archive coverage gaps. */}
   }
   applyConfirmation(record);onLocalOnly?.();return true;
@@ -143,7 +147,8 @@ function completeLocalInspection(outcome){
  void (async()=>{
   let enrolled=false;
   try{
-   const saved=await delivery.persist(routes,record,events,reference);
+   const archive=routes.some(route=>route.provider==='archive-inbox')?captureConfirmationArchive(active,record,reference):undefined;
+   const saved=await delivery.persist(routes,record,events,reference,archive);
    enrolled=saved.enrolled;record.at=saved.at;
   }catch{/* Local work remains usable when the delivery store is unavailable. */}
   finally{finishing.delete(key);}

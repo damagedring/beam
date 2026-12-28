@@ -11,6 +11,13 @@ const parseAttempt=key=>{
 };
 const attemptKey=(base,id)=>attemptPrefix+JSON.stringify([base,id]);
 const pointerKey=base=>'physical-return-lineage-v1:'+JSON.stringify(base);
+const recoverySummary=draft=>({
+ id:draft.key, revision:draft.revision, store:draft.store, waybill:draft.waybill,
+ untracked:!!draft.untracked, referenceOrder:draft.legacyReference?.order,
+ updatedAt:draft.events.at(-1)?.at ?? new Date().toISOString(),
+ quantity:draft.events.reduce((total,event)=>total+event.qty,0), correction:true,
+ binding:draft.publication?.route && {destination:draft.publication.route.destination,profile:draft.publication.route.profile},
+});
 
 export function physicalAttemptBase(key){return parseAttempt(key)?.[0]??null;}
 
@@ -64,7 +71,8 @@ export function createPhysicalAttempts({db,legacy,local,workspace,baseKey,valid,
      store.put(latest);putOriginal(store,latest);
     }
     store.add(draft);
-    store.put({key:pointerKey(base),kind:'blind-return-lineage',version:1,base,latest:key,draft:draft.key});
+    store.put({key:pointerKey(base),kind:'blind-return-lineage',version:1,base,latest:key,draft:draft.key,
+     recovery:recoverySummary(draft)});
     done(draft);
    });
   }));
@@ -81,7 +89,10 @@ export function createPhysicalAttempts({db,legacy,local,workspace,baseKey,valid,
      deliver(store,entries,enrolled=>{
       if(!enrolled){done('capacity');return;}
       store.put(entry);
-      if(entry.finishedAt)store.put({...lineage,latest:entry.key,draft:null});
+      if(entry.finishedAt){
+       const {recovery:_draftSummary,...prior}=lineage;
+       store.put({...prior,latest:entry.key,draft:null});
+      }else store.put({...lineage,recovery:recoverySummary(entry)});
       done('saved');
      });
     });
@@ -110,6 +121,40 @@ export function createPhysicalAttempts({db,legacy,local,workspace,baseKey,valid,
    done(lineage?.latest===source.key&&!!lineage.draft);
   }));
  }
+ function readDraft(key,revision){
+  const base=physicalAttemptBase(key);
+  if(!base)return Promise.resolve(null);
+  return db.transact('readonly',(store,done)=>pointer(store,base,lineage=>{
+   if(lineage?.draft!==key){done(null);return;}
+   readKey(store,key,draft=>{
+    if(!validFor(draft,key,base)||draft.finishedAt||draft.predecessor!==lineage.latest)throw Error('Invalid active count correction');
+    done(draft.revision===revision?draft:null);
+   });
+  }));
+ }
+ function pageDrafts({rawPrefix,after=null,limit=10}){
+  const prefix=pointerKey(rawPrefix).slice(0,-1);
+  return db.transact('readonly',(store,finish)=>{
+   const request=store.openCursor(IDBKeyRange.bound(after??prefix,prefix+'\uffff',!!after));
+   const rows=[];
+   request.onsuccess=()=>{
+    const cursor=request.result;
+    if(!cursor||rows.length===limit){finish({rows,next:cursor?rows.at(-1).key:null});return;}
+    const line=cursor.value;
+    if(!line.draft){cursor.continue();return;}
+    const done=summary=>{
+     rows.push({...summary,key:cursor.key});
+     cursor.continue();
+    };
+    if(line.recovery?.id===line.draft&&physicalAttemptBase(line.draft)===line.base){done(line.recovery);return;}
+    // Existing active lineage may predate the summary. Read only its draft.
+    readKey(store,line.draft,draft=>{
+     if(!validFor(draft,line.draft,line.base)||draft.finishedAt||draft.predecessor!==line.latest)throw Error('Invalid active count correction');
+     done(recoverySummary(draft));
+    });
+   };
+  });
+ }
  // Snapshot only the selected record, original, and immediate predecessor.
  async function portable({base,key,revision,historical}){
   const legacyRoot=local&&base===key?await legacy.read(base):null;
@@ -133,5 +178,5 @@ export function createPhysicalAttempts({db,legacy,local,workspace,baseKey,valid,
    });
   }));
  }
- return {read,open,resume:source=>open(source,'seed',true),save,history,hasDraft,portable};
+ return {read,open,resume:source=>open(source,'seed',true),save,history,hasDraft,portable,pageDrafts,readDraft};
 }

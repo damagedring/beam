@@ -1,5 +1,10 @@
 # Beam design ownership
 
+The Home unfinished-work action uses the shared utility dialog and completion
+controls. Each workflow supplies its authorized scope label, progress, resume
+and reconnect actions. The organization reference panel owns inbox delivery
+status and the manager's collection and publication controls.
+
 Beam uses shared tokens for color, typography and controls. Workflow views choose which facts to show and where their controls sit. The status palette in `src/styles/tokens/status.css` distinguishes a recorded scan verdict, current quantity coverage and work that needs review. Recorded excess rows and their progress markers share one warning fill. The recent ledger and comparison tables use their own surfaces and dividers.
 
 | Role | Source owner |

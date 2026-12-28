@@ -160,7 +160,7 @@ function hexSha256(bytes) {
 }
 
 export function createCartonReferenceIdentity(hash = hexSha256) {
-  const files = new WeakMap(), workbookHashes = new WeakMap(), revisions = new WeakMap();
+  const files = new WeakMap(), workbookHashes = new WeakMap(), revisions = new WeakMap(), recovered = new WeakMap();
   const encoder = new TextEncoder();
   const hashValue = value => hash(encoder.encode(JSON.stringify(value)));
 
@@ -171,7 +171,10 @@ export function createCartonReferenceIdentity(hash = hexSha256) {
       workbookHashes.set(file, workbookHash);
       workbookHash.catch(() => workbookHashes.delete(file));
     }
-    const workbookId = await workbookHash;
+    const workbook = await workbookHash;
+    const admission=source.organizationAdmission;
+    const workbookId=admission?.destination?await hashValue(['organization-carton-reference-v1',workbook,
+      admission.destination,admission.identity.fileId,admission.identity.revision]):workbook;
     const legacyChunks = [], interpretedChunks = [];
     let legacyRows = [], interpretedRows = [];
     async function hashChunk() {
@@ -209,7 +212,11 @@ export function createCartonReferenceIdentity(hash = hexSha256) {
 
   return {
     associate: (source, file, workflow = 'outbound') => files.set(source, { file, workflow }),
+    associateRecovered(source, { workbookId, referenceId }) {
+      recovered.set(source, { workbookId, referenceId });
+    },
     reference(source) {
+      if (recovered.has(source)) return Promise.resolve(recovered.get(source));
       if (!files.has(source)) return Promise.reject(Error('No completion fingerprint'));
       if (!revisions.has(source)) {
         const revision = identify(source, files.get(source));

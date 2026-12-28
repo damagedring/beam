@@ -2,8 +2,8 @@ import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
 import { createCartonIndex } from '../../domain/carton-verification.js';
 import { maxCompletionEvents } from '../../platform/inspection-completion-record.js';
 import { decodeOutboundDraft, outboundActionDraftVersion, outboundDraftKey, outboundDraftVersion } from './draft-record.js';
-import { discardOutboundCheckpoint, readOutboundCheckpoint, withOutboundDraftLock,
-  writeOutboundCheckpoint, verifyOutboundDraftCoordination } from './draft-evidence.js';
+import { discardOutboundCheckpoint, outboundDraftSummaryKey, readOutboundCheckpoint, withOutboundDraftLock,
+  writeOutboundCheckpoint, verifyOutboundDraftCoordination, sealOutboundCopy, restoreOutboundCopy } from './draft-evidence.js';
 
 export const createOutboundDraftRepository = () => createIndexedRecoveryStore(undefined, 'beam-outbound-drafts');
 
@@ -16,7 +16,7 @@ export const captureCarton=(group,box)=>[...group.boxes.get(box).values()].map(r
 export function draftCarton(entry){
   if(!entry?.rows?.length||entry.rows.length>maxCompletionEvents||
     entry.rows.some(row=>row.box!==entry.box||row.group!==entry.order||!Number.isSafeInteger(row.qty)||row.qty<1))return null;
-  try{return createCartonIndex(entry.rows).groups.get(entry.order)||null;}catch{return null;}
+  try{return createCartonIndex(entry.rows,{inferBarcode:false}).groups.get(entry.order)||null;}catch{return null;}
 }
 export function matchingDraftCarton(index,order,box,baseline){
   const matches=index?.boxes.get(box);
@@ -37,10 +37,11 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     const {actionCapture, ...effective}=state;
     if(effective.events.length>maxCompletionEvents)throw Error('Too many draft scans');
     e.actionCapture=actionCapture;
-    const {group,box,key,jobId,revision,savedAt,run}=e;
+    const {group,box,key,jobId,revision,savedAt,run,controls}=e;
     return e.entry={
       schemaVersion:actionCapture?outboundActionDraftVersion:outboundDraftVersion,workspaceId:workspace,...effective,order:group.id,box,key,jobId,revision,savedAt,
       ...(actionCapture?{actionManifest:actionCapture.manifest}:{}),
+      ...controls,
       ...(run?{run}:{}),rows:captureCarton(group,box),
     };
   };
@@ -85,7 +86,7 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
   };
   const conflictKey=(group,box)=>JSON.stringify([group.id,box,group.external||'']);
   const agrees=(first,second)=>!first||!second||first===second;
-  function queue(group,box,snapshot,run){
+  function queue(group,box,snapshot,run,controls){
     const key=outboundDraftKey(workspace,group.id,box);
     const state=typeof snapshot==='function';
     const old=known.get(key);
@@ -114,6 +115,7 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     pending.set(key,state?{
       snapshot,key,group,box,jobId,revision:crypto.randomUUID(),savedAt:Date.now(),
       run:run??pending.get(key)?.run??known.get(key)?.run,
+      controls:controls??pending.get(key)?.controls??(old?{localRecovery:old.localRecovery,scanUnit:old.scanUnit}:undefined),
     }:null);
     dirty.add(key);
     if(!timer)timer=setTimeout(()=>void flush(),350);
@@ -122,6 +124,58 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     const all=new Map(known);
     for(const [key,change] of pending){try{all.set(key,materialize(change));}catch{}}
     return [...all.values()].filter(entry=>entry&&!retiredRevisions.has(entry.revision)).sort((a,b)=>b.savedAt-a.savedAt);
+  }
+  async function directory({after,limit=10}={}){
+    await flush();
+    const lower=JSON.stringify(['outbound-draft',workspace]).slice(0,-1)+',';
+    const upper=lower+'\uffff';
+    const start=typeof after==='string'&&after.startsWith(lower)&&after<upper?after:lower;
+    const cap=Math.min(50,Math.max(1,Math.trunc(limit)||1));
+    const page=await store.transact('readonly',(records,finish)=>{
+      const cursor=records.openKeyCursor(IDBKeyRange.bound(start,upper,true));
+      const rows=[];
+      cursor.onsuccess=()=>{
+        const item=cursor.result;
+        if(!item||rows.length===cap){finish({rows,next:item?rows.at(-1).key:null});return;}
+        const key=item.primaryKey;
+        try{
+          const [, , order, box]=JSON.parse(key);
+          if(typeof order==='string'&&typeof box==='string'&&key===outboundDraftKey(workspace,order,box)){
+            const summary=records.get(outboundDraftSummaryKey(key));
+            summary.onsuccess=()=>{
+              const {revision,savedAt,progress,run,localRecovery}=summary.result??{};
+              rows.push({key,order,box,revision,savedAt,progress,run,localRecovery});
+              item.continue();
+            };
+            return;
+          }
+        }catch{}
+        item.continue();
+      };
+    });
+    const {completed,retired}=await disposition(page.rows.filter(row=>typeof row.revision==='string'));
+    return {entries:page.rows.filter(row=>!completed.has(row.revision)&&!retired.has(row.revision)),next:page.next};
+  }
+  async function readSelected(row){
+    if(pending.has(row.key))return null;
+    const entry=decodeOutboundDraft(await store.read(row.key),workspace,row.key);
+    if(!entry||(row.revision!==undefined&&row.revision!==entry.revision)||!draftCarton(entry))return null;
+    const {completed,retired}=await disposition([entry]);
+    if(completed.has(entry.revision)||retired.has(entry.revision))return null;
+    return entry.actionManifest===undefined?entry:readOutboundCheckpoint(store,entry);
+  }
+
+  function copyCurrent(entry, generation, current, effect) {
+    return withOutboundDraftLock(entry.key,async()=>{
+      if(!current()||pending.has(entry.key))return false;
+      const exact={...entry,run:{...entry.run,generation}};
+      const check=()=>disposition([exact],{requireCurrent:true});
+      const {completed,retired}=await check();
+      if(completed.has(entry.revision)||retired.has(entry.revision)||!current())return false;
+      if(!await effect())return false;
+      const after=await check();
+      return current()&&!after.completed.has(entry.revision)&&!after.retired.has(entry.revision);
+    });
   }
   function load({refresh=false}={}){
     if(loading)return loading;
@@ -254,8 +308,10 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     const saved=known.get(key);
     return saved&&saved.revision===owned.get(key)&&agrees(saved.rows[0]?.external,group.external)?saved.jobId:null;
   }
-  return {load,list,flush,queue,get,resolve,workId,lockFinish,finishCheckpoints,finishCommitted,discardCheckpoint,
-    claim:entry=>{owned.set(entry.key,entry.revision);blocked.delete(entry.key);},
+  return {load,list,directory,readSelected,flush,queue,get,resolve,workId,lockFinish,finishCheckpoints,finishCommitted,discardCheckpoint,
+    sealCopy:(entry,generation,digest,current)=>copyCurrent(entry,generation,current,()=>sealOutboundCopy(store,entry,digest,current)),
+    restoreCopy:(entry,actions,generation,digest,current)=>copyCurrent(entry,generation,current,()=>restoreOutboundCopy(store,entry,actions,digest,current)),
+    claim:entry=>{known.set(entry.key,entry);owned.set(entry.key,entry.revision);blocked.delete(entry.key);},
     unsaved:()=>pending.size>0||blocked.size>0||identityConflicts.size>0,
   };
 }

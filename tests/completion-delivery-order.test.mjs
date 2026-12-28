@@ -127,6 +127,25 @@ test('an inverted legacy queue remains readable and waits for its original desti
   assert.equal(successor.route.generation, renewed.generation);
 });
 
+test('a competing package and consent change cannot replace in-flight bytes',async()=>{
+  const binding={...route,provider:'archive-inbox'};
+  const owner={workspaceId:'worker',workflow:'inventory',runId:'run',revision:revision(45)};
+  const entry=completionDelivery(binding,owner,later,'immutable evidence');
+  const storage=database([entry]),store=createCompletionDeliveryStore(storage);
+  const first={body:new Blob(['first bytes']),digest:'a'.repeat(64),revision:'child-1',workflow:'inventory'};
+  const second={...first,body:new Blob(['second bytes']),digest:'b'.repeat(64)};
+  assert.equal((await store.packArchive(entry,first)).archivePackage.digest,first.digest);
+  const reopened=createCompletionDeliveryStore(storage);
+  const selected=await reopened.packArchive(entry,second);
+  assert.equal(await selected.archivePackage.body.text(),'first bytes');
+  assert.equal(await reopened.next({...binding,generation:'new-consent'}),null);
+  assert.equal(await reopened.next({...binding,destination:'new-account'}),null);
+  assert.deepEqual(await reopened.archiveStatus(binding),{pending:1,bytes:first.body.size,oldest:later,lastReceipt:null});
+  assert.equal(await reopened.acknowledgeArchive({...selected,archivePackage:second},later),false);
+  assert.equal(await reopened.acknowledgeArchive(selected,later),true);
+  assert.deepEqual(await reopened.archiveStatus(binding),{pending:0,bytes:0,oldest:null,lastReceipt:later});
+});
+
 test('enqueue order, not wall clock or revision ID, selects unrelated organization work', async () => {
   const storage = database();
   const store = createCompletionDeliveryStore(storage);

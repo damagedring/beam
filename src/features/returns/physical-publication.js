@@ -13,12 +13,13 @@ export function physicalWorkspaceFor(route, fallback) {
 export function physicalAdmission(record, routes, reference) {
   const route = routes.find(candidate => candidate.provider === 'organization-drive');
   if (!route) return record;
+  const archive=routes.find(candidate=>candidate.provider==='archive-inbox');
   return {...record, publication: {
     route,
     reference: isDigest(reference) ? reference : null,
     runId: crypto.randomUUID(),
     previous: null,
-  }};
+  },...(archive?{archiveDelivery:{destination:archive.destination,generation:archive.generation}}:{})};
 }
 
 export function physicalRevision(record, at, id = crypto.randomUUID()) {

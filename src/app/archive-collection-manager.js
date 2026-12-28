@@ -1,0 +1,212 @@
+import {createLocalArchiveExchange} from '../inspection-archive/local-exchange.js';
+import {createArchiveCollection} from '../master-archive/collection.js';
+import {createArchiveCollectionJournal} from '../master-archive/collection-journal.js';
+import {validArchiveCheckpointReference} from '../master-archive/publication.js';
+import {guardFocusedAction} from '../ui/action-confirmation.js';
+
+async function configuration(file,limit=16*1024){
+  if(!file||!file.size||file.size>limit)throw Error('archive-configuration');
+  return JSON.parse(await file.text());
+}
+
+export function attachArchiveCollectionManager({$,window,l}){
+  const panel=$('organizationArchiveManager'),status=$('organizationArchiveManagerStatus');
+  const results=$('organizationArchiveResults'),query=$('organizationArchiveQuery');
+  const check=$('organizationArchiveCollect'),publish=$('organizationArchivePublish');
+  const more=$('organizationArchiveMore'),trust=$('organizationArchiveTrust');
+  const exportFile=$('organizationArchiveExport'),proof=$('organizationArchiveProof');
+  const signer=$('organizationArchiveSigningKey'),reader=$('organizationArchiveReaderKey');
+  const {document}=window;
+  let client=null,grant=null,collection=null,exchange=null,publicKey=null,signingKey=null,key=null;
+  let stop=null,recipients=null,checkpointReference=null,opening=null,version=0,busy=false,cursor=0,next=null,problem=null;
+
+  function make(tag,text){
+    const element=document.createElement(tag);
+    element.textContent=text;
+    return element;
+  }
+  function protect(button){
+    guardFocusedAction(button);
+    button.title=l('키보드: Ctrl+Enter','Keyboard: Ctrl+Enter');
+    return button;
+  }
+  function announce(result){
+    const out=[];
+    if(result?.master){
+      out.push(l('검수 '+result.master.accepted+'건','Accepted inspections: '+result.master.accepted));
+      for(const [workflow,quantity] of Object.entries(result.master.units))out.push(workflow+' '+quantity);
+      if(result.changes.length)out.push(l('발행 대기 '+result.changes.length+'건','Awaiting publication: '+result.changes.length));
+      if(result.master.pending)out.push(l('검토 대기 '+result.master.pending+'건','Awaiting review: '+result.master.pending));
+      const oldest=result.changes.reduce((time,row)=>Math.min(time,Date.parse(row.receivedAt)),Infinity);
+      if(Number.isFinite(oldest))out.push(l('가장 오래된 대기 ','Oldest pending since ')+new Date(oldest).toLocaleString());
+    }
+    if(result?.lastSync)out.push(l('마지막 확인 ','Last checked ')+new Date(result.lastSync).toLocaleString());
+    if(result?.publication)out.push(l('검증된 발행 ','Verified publication ')+result.publication.generation);
+    if(result?.freshness==='unknown'&&result.publication)out.push(l('최신 발행 여부 미확인','Publication freshness unknown'));
+    if(['publication-signature','invalid-key','locked','locked-or-damaged'].includes(result?.lastIssue)||grant?.mode==='encrypted'&&!key){
+      out.push(l('신뢰 설정과 열람 키를 확인하세요.','Check the trusted configuration and reading key.'));
+    }
+    if(result?.issues?.length||result?.changes?.some(row=>!['admitted','duplicate'].includes(row.status))){
+      out.push(l('인박스에 확인이 필요한 기록이 있어요.','Some inbox records need attention.'));
+    }
+    if(problem)out.push(problem);
+    status.textContent=out.join(' · ');
+  }
+
+  async function perform(run){
+    if(!collection||busy)return;
+    const active=collection;
+    busy=true;check.disabled=publish.disabled=true;problem=null;
+    try{await run(active);}
+    catch(error){
+      if(active===collection)problem=error?.code==='bounds'?l('보관함의 용량 한도에 도달했어요.','The archive size limit has been reached.'):
+        l('권한, 저장 공간과 연결 상태를 확인하고 다시 시도하세요.',
+        'Check access, storage and the connection, then retry.');
+    }finally{
+      if(active===collection){busy=false;paint(active.snapshot());}
+    }
+  }
+
+  function download(file,name){
+    const link=document.createElement('a'),url=URL.createObjectURL(file);
+    link.href=url;link.download=name;link.click();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+
+  function detail(active,row){
+    const view=active.detail(row.work);
+    const actions=make('div','');
+    for(const claim of view.claims){
+      for(const hash of claim.files){
+        const original=make('button',l('원본 저장 ','Save original ')+hash.slice(0,12));
+        original.type='button';
+        original.onclick=()=>void perform(async current=>{
+          const {file,filename}=await current.extract({hash});
+          if(current===collection)download(file,filename);
+        });
+        actions.append(protect(original));
+      }
+      if(claim.key!==view.selected&&view.claimable.includes(claim.key)){
+        const editor=make('label',l('검토 사유','Review reason'));
+        const input=document.createElement('input');input.maxLength=400;
+        const approve=make('button',l('이 결과 채택 ','Accept this result ')+claim.facts.units);
+        approve.type='button';approve.disabled=true;
+        input.oninput=()=>{approve.disabled=!input.value.trim();};
+        approve.onclick=()=>void perform(current=>current.select({work:row.work,claim:claim.key,reason:input.value.trim()}));
+        editor.append(input);actions.append(editor,protect(approve));
+      }
+    }
+    return actions;
+  }
+
+  function paint(result){
+    if(!client)return;
+    announce(result);
+    check.disabled=busy||!collection;
+    publish.disabled=busy||!signingKey||!publicKey||!result?.publicationReady||!result?.canPublish;
+    exportFile.disabled=busy||!result?.master?.files;
+    proof.disabled=busy||!result?.publication;
+    if(!result?.master||!collection){results.replaceChildren();more.hidden=true;return;}
+    const active=collection,page=active.search({cursor,query:query.value});
+    next=page.next;more.hidden=next===null;
+    const open=new Set([...results.querySelectorAll('details[open]')].map(entry=>entry.dataset.work));
+    const rows=page.rows.map(row=>{
+      const entry=make('details','');
+      entry.dataset.work=row.work;
+      entry.open=open.has(row.work);
+      const ref=Object.values(row.facts.refs).find(Boolean)??row.work.slice(0,12);
+      entry.append(make('summary',[ref,row.facts.units,row.reasons.length?l('검토 대기','Awaiting review'):''].filter(Boolean).join(' · ')));
+      entry.addEventListener('toggle',()=>{
+        if(entry.open&&entry.children.length===1&&collection===active)entry.append(detail(active,row));
+      });
+      return entry;
+    });
+    const stalls=result.changes.filter(row=>!['admitted','duplicate'].includes(row.status)).slice(0,25);
+    for(const row of stalls){
+      const explanation=row.status==='bounds'?l('보관함 한도','Archive limit'):
+        row.status==='locked'?l('열람 키 필요','Reading key required'):l('확인 후 다시 시도','Check and retry');
+      rows.push(make('p',row.inbox+' · '+row.id.slice(0,12)+' · '+explanation));
+    }
+    results.replaceChildren(...rows);
+  }
+
+  async function start(){
+    const mine=++version,selected=client,profile=grant;
+    stop?.();stop=null;exchange?.clearAudience();exchange=null;collection=null;busy=false;
+    if(!selected||!profile)return;
+    const canUse=()=>version===mine&&client===selected;
+    const nextExchange=createLocalArchiveExchange({origin:window.location.origin,canUse,credentials:window.navigator.credentials});
+    if(recipients&&profile.mode==='encrypted'){
+      try{await nextExchange.enroll({scope:profile.scope,...recipients});}
+      catch{if(canUse())problem=l('보관 설정을 확인하세요.','Check the archive configuration.');}
+    }
+    if(!canUse()){nextExchange.clearAudience();return;}
+    exchange=nextExchange;
+    const approved=publicKey;
+    collection=createArchiveCollection({client:selected,journal:createArchiveCollectionJournal(profile),
+      exchange,canUse,grant:profile,key,checkpointReference,trustedKey:({scope,keyId})=>scope===profile.scope&&keyId===profile.keyId?approved:null});
+    stop=collection.activate(window,paint);
+    paint(collection.snapshot());
+  }
+
+  async function connect(selected){
+    if(selected===client)return opening;
+    disconnect();client=selected;
+    opening=(async()=>{
+      try{
+        const nextGrant=await selected.manager();
+        if(selected!==client||!nextGrant)return;
+        grant=nextGrant;panel.hidden=false;
+        $('organizationArchiveReaderField').hidden=grant.mode!=='encrypted';
+        await start();
+      }catch{
+        if(selected===client){
+          disconnect();
+        }
+      }finally{if(selected===client)opening=null;}
+    })();
+    return opening;
+  }
+  function disconnect(){
+    ++version;stop?.();exchange?.clearAudience();
+    stop=exchange=client=grant=collection=publicKey=signingKey=key=recipients=checkpointReference=opening=null;
+    trust.value=signer.value=reader.value=query.value='';cursor=0;busy=false;problem=null;
+    panel.hidden=true;results.replaceChildren();status.textContent='';
+  }
+  trust.onchange=async()=>{
+    const active=client,profile=grant,chosen=trust.files[0];
+    try{
+      const value=await configuration(chosen);
+      if(!profile||value.scope!==profile.scope||value.keyId!==profile.keyId||value.verificationKey?.d!==undefined||
+        value.checkpoint!=null&&!validArchiveCheckpointReference(value.checkpoint))throw Error();
+      const approved=await crypto.subtle.importKey('jwk',value.verificationKey,'Ed25519',false,['verify']);
+      if(active!==client)return;
+      publicKey=approved;recipients=value.recipients??null;checkpointReference=value.checkpoint??null;problem=null;cursor=0;
+      await start();
+    }catch{
+      if(active===client){problem=l('신뢰 설정 파일을 확인하세요.','Check the trusted configuration file.');paint(collection?.snapshot());}
+    }finally{if(active===client&&chosen===trust.files[0])trust.value='';}
+  };
+  signer.onchange=async()=>{
+    const active=client,chosen=signer.files[0];
+    try{
+      const imported=await crypto.subtle.importKey('jwk',await configuration(chosen),'Ed25519',false,['sign']);
+      if(active===client){signingKey=imported;problem=null;paint(collection?.snapshot());}
+    }catch{
+      if(active===client){signingKey=null;problem=l('서명 키 파일을 확인하세요.','Check the signing key file.');paint(collection?.snapshot());}
+    }finally{if(active===client&&chosen===signer.files[0])signer.value='';}
+  };
+  reader.onchange=()=>{key=reader.files[0];void start();};
+  query.oninput=()=>{cursor=0;paint(collection?.snapshot());};
+  more.onclick=()=>{cursor=next??0;paint(collection?.snapshot());};
+  check.onclick=()=>void perform(current=>current.refresh());
+  async function downloadResult(current,result){
+    const {file,filename}=await result;
+    if(current===collection)download(file,filename);
+  }
+  protect(publish);protect(exportFile);protect(proof);
+  publish.onclick=()=>void perform(current=>current.publish({signingKey}));
+  exportFile.onclick=()=>void perform(current=>downloadResult(current,current.completeExport()));
+  proof.onclick=()=>void perform(current=>downloadResult(current,current.publicationProof()));
+  return Object.freeze({connect,disconnect,refresh:()=>collection?.refresh().catch(()=>null).then(paint)});
+}

@@ -53,7 +53,7 @@ export function attachReferenceImport({
  $,document,isEnglish,getState,isBusy,setBusy,closeSettings,Engine,MappingUI,MappingCore,PhoneOrderCore,PhoneOrderUI,
  readWorkbook,readSpreadsheet,prepareCartonReferences,cartonWorkspace,noticeStrips,notice,showImportNotice,
  closeReceiptList,closeStoreList,changed,draw,replaceData,updateDataRows,updateDataApply,finishDataImport,dataImportError,
- beamResetSelection,beamView,beamRender,openUtilityDialog,navigation,focusBeamInput,dataDefinitions,showImportProgress,refreshPhysicalReference,
+ beamResetSelection,beamView,beamRender,openUtilityDialog,navigation,focusBeamInput,dataDefinitions,showImportProgress,refreshPhysicalReference,onWorkbookConnected=()=>{},
 }){
  const l=(ko,en)=>isEnglish()?en:ko;
  function showAppliedWorkbook(file,mixed){
@@ -171,7 +171,7 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
  }
  if(retry&&!reusable){notice(l('오더 추가 모드에서는 파일을 다시 선택해 주세요.','In append mode, select the workbook again.'),'warning');return;}
  if(!pairedProfile)MappingUI.rememberWorkbook(file,reusable);
- let tx,workbookSource,phase='read',changeProfile=false,reviewConflict=false;
+ let tx,workbookSource,phase='read',changeProfile=false,reviewConflict=false,connected=false;
  const keepPhysicalCount=navigation.isPhysical();
  mappingBusyUI(true);
  try{
@@ -210,7 +210,7 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
   const retainedNames=retained.map(kind=>kind==='outbound'?l('출고','Outbound'):l('재고','Inventory')).join(' / ');
   const partial=retainedNames?l(retainedNames+'는 이전 기준 데이터를 사용해요.',retainedNames+' still uses its previous reference data.'):'';
   const detail=partial||warning;
-  const connected=applied||Object.entries(cartons.results).some(([kind,result])=>result.status==='ready'&&!retained.includes(kind));
+  connected=applied||Object.entries(cartons.results).some(([kind,result])=>result.status==='ready'&&!retained.includes(kind));
   if(connected&&!rawChanged&&!retained.length&&!getState().data.raw.length)showAppliedWorkbook(file,false);
   if(connected&&!keepPhysicalCount){
    if($('beamFindFold'))beamResetSelection();
@@ -231,6 +231,7 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
   workbookSource?.dispose();
   mappingBusyUI(false);beamRender();
   if(changeProfile||reviewConflict){$('dataProfileDetails').open=true;openUtilityDialog('dataDialog','dataLauncher','openWorkbook');return;}
+  if(connected)await onWorkbookConnected();
   const focused=document.activeElement;
   if(!focused||focused===document.body||focused===$('dataLauncher')||focused===$('fileMenuButton')){
    if(keepPhysicalCount&&navigation.isPhysical()&&!$('physicalScan').disabled)focusBeamInput('physicalScan');

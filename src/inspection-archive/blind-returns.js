@@ -94,7 +94,7 @@ const digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('
  byte=>byte.toString(16).padStart(2,'0')).join('');
 const revisionId=(work,source)=>digest(['beam-blind-revision-v1',work,source.key,source.revision,source.finishedAt]);
 
-async function projection({record,original,parent}){
+export async function projectPortableBlind({record,original,parent}){
  if(![1,2].includes(record.version)||record.partial===true||record.clipped===true||
     !utc(record.finishedAt)||!utc(original?.finishedAt)||
     (parent&&!utc(parent.finishedAt))||!Array.isArray(record.events)||!record.events.length||
@@ -130,7 +130,7 @@ export async function portableSelection(selected,{signal}={}){
   const source=await identify();
   signal?.throwIfAborted();
   if(source.status!=='ready')return {status:source.status};
-  const projected=await projection(source),record=projected&&preparePortableBlind(projected);
+  const projected=await projectPortableBlind(source),record=projected&&preparePortableBlind(projected);
   if(!record)return {status:'unsupported'};
   const fingerprint=await digest(record);
   const isCurrent=async()=>{
@@ -139,7 +139,7 @@ export async function portableSelection(selected,{signal}={}){
    try{
     const refreshed=await identify();
     if(refreshed.status!=='ready')return false;
-    const next=await projection(refreshed);
+    const next=await projectPortableBlind(refreshed);
     const same=next&&await digest(next)===fingerprint;
     signal?.throwIfAborted();
     return !!same&&!!await isSelected();

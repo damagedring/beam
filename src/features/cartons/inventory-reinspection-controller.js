@@ -1,8 +1,8 @@
 import { createCartonReinspectionDrafts } from '../../platform/carton-reinspection.js';
 import { captureInventoryInspection, captureOutboundInspection } from '../../platform/inspection-history.js';
 
-export function createInventoryReinspection({allowed,scopeEligible=()=>true,work,selection,matches,scope,record,confirm,warn,render,verify,readEffective,l}){
- const storage=createCartonReinspectionDrafts({isLocal:allowed});
+export function createInventoryReinspection({allowed,scopeEligible=()=>true,work,selection,matches,scope,record,confirm,warn,render,verify,readEffective,l,archiveRoute=()=>null,delivery,recoveryAuthority}){
+ const storage=createCartonReinspectionDrafts({isLocal:allowed,recoveryAuthority});
  const edits=new Map();
  let timer=0,running=null,busy=false,resumeKey=null,resuming=null;
  const key=s=>JSON.stringify([s.mode,s.group?.id,s.box,scope(s)?.generation]);
@@ -30,6 +30,7 @@ export function createInventoryReinspection({allowed,scopeEligible=()=>true,work
   try{
    const result=await storage.resume(current,{predecessor:selected.revision});
    if(resuming!==token||busy||edit(s)||!allowed()||!matches(s)||record()?.revision!==selected.revision)return;
+   if(s.recovery?.correctionRevision&&result.draft?.revision!==s.recovery.correctionRevision){warn(changed());return;}
    resumeKey=result.status==='resumed'?key(s):null;
    if(result.draft)activate(s,current,result);
    else if(!['missing-draft','denied'].includes(result.status))warn(changed());
@@ -111,12 +112,19 @@ export function createInventoryReinspection({allowed,scopeEligible=()=>true,work
    if(state.events&&!state.conflict)await flush();
    if(state.events||state.conflict||!matches(s))return false;
    const rows=work.rows(s.mode,s.group,s.box);
+   const route=archiveRoute();
    const result=await storage.publish(state.scope,{attempt:state.draft.attempt,revision:state.draft.revision,
+    prepareDeliveries:route?(saved,capture)=>delivery.prepare([route],state.scope,saved,capture):undefined,
     build:()=>{
      const capture=s.mode==='outbound'?captureOutboundInspection:captureInventoryInspection;
      return {...capture({group:s.group,box:s.box,rows}),outcome:rows.some(row=>row.conflict||row.expected!==row.actual)?'difference':'matched'};
     }});
-   if(result.status!=='published'){warn(result.status==='stale'?changed():unsaved());return false;}
+   if(result.status!=='published'){
+    if(route&&result.status==='delivery-full')delivery.queued(false,[route]);
+    else warn(result.status==='stale'?changed():unsaved());
+    return false;
+   }
+   if(route)delivery.queued(true,[route]);
    edits.delete(key(s));
    work.finish(s.mode,s.group,s.box);
    if(matches(s))await verify(s);
@@ -134,5 +142,6 @@ export function createInventoryReinspection({allowed,scopeEligible=()=>true,work
    return !result.issue&&result.record?.revision===revision;
   }catch{return false;}
  }
- return {refresh,control,start,queue,flush,finish,active,busy:()=>busy,hasEdits:mode=>[...edits.values()].some(state=>!mode||state.scope.workflow===mode),unsaved:()=>[...edits.values()].some(state=>state.events),printFresh};
+ return {refresh,control,start,queue,flush,finish,active,busy:()=>busy,hasEdits:mode=>[...edits.values()].some(state=>!mode||state.scope.workflow===mode),unsaved:()=>[...edits.values()].some(state=>state.events),printFresh,
+  directory:storage.directory,read:storage.read};
 }

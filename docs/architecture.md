@@ -37,6 +37,23 @@ Scoped Returns checkpoints retain the working ASN baseline, work envelope and wo
 
 ## Scoped delivery and the camera
 
+The organization archive adapter is optional and explicitly bound to an approved
+worker, scope, profile revision, inbox, storage destination, protection mode and
+consent generation. The completion transaction can enroll its archive obligation
+alongside existing summary delivery. The shared outbox reserves bytes for the
+evidence, then replaces it with exact packaged bytes before sending. A receipt
+must match the captured binding, delivery ID, workflow, revision, size and digest.
+Configured Intake uses a scoped workspace in the completion database so the
+last accepted scan and its obligation can commit together. The existing local
+Intake database remains the source for local work.
+
+The manager keeps per-inbox receipts and cursors in its collection journal.
+Verified publication uses the existing master container, an independently
+configured verification key, staged readback and a conditional head switch.
+The isolated provider implements the storage condition and retains previous
+generations. Provider support for unattended publication requires separate
+qualification.
+
 `app/completion-delivery.js` captures the authorized destination and projects an inspection to a provider log or an organization summary. `platform/completion-deliveries.js` owns the versioned local outbox. Carton Finish and delivery enrollment commit in the same IndexedDB transaction. Returns records an exact completion journal and its pending delivery together, then reconciles the journal against matching work evidence when restoring the inspection. The queue is bounded by entry count and bytes. Enrollment failure keeps the local result and surfaces a warning.
 
 Only the captured provider, account, destination and consent generation can send an entry automatically. Explicit retry after reconnection can select old entries for the same verified destination. An organization entry also carries its original assignment and actor in that destination key. Stable event IDs survive transport loss. Local Finish, provider readiness and provider acknowledgment are separate states. Delivery retention across loss of authorization lasts as long as browser storage retains the pending record.

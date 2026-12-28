@@ -25,6 +25,22 @@ export function offerRecoveryDraft(draft){
  }catch{return true;}
 }
 
+function unfinishedReturnSummary(work) {
+ if(!work || !Array.isArray(work.scans) || work.workSheets && !Array.isArray(work.workSheets)) return null;
+ let quantity=0, pending=0, first='';
+ for(const sheet of [work,...(work.workSheets??[])]){
+  const closed=new Set([...(sheet.confirmations??[]),...(sheet.confirmationCommitments??[])]
+   .map(row=>JSON.stringify([row.batch,row.receipt])));
+  for(const row of sheet.scans??[]){
+   if(closed.has(JSON.stringify([row.batch,row.receipt])))continue;
+   quantity+=row.qty??1;
+   first ||= row.receipt??'';
+  }
+  pending+=sheet.pending?.length??0;
+ }
+ return quantity||pending?{receipt:work.receipt||first,quantity,pending}:null;
+}
+
 /* Fingerprint-scoped Returns checkpoints, with storage and view effects supplied by the app. */
 export function createBrowserRecovery(api){
  const scoped=api.scoped;
@@ -70,7 +86,8 @@ export function createBrowserRecovery(api){
   const prepared=await (active.key===scoped?.key?scoped.prepare():api.prepare());
   if(!still(active.context)||current!==active)return;
   prepared.assertCurrent();
-  const entry={key:active.key,revision:api.id(),savedAt:api.now(),text:prepared.text,hasRecords:true};
+  const entry={key:active.key,revision:api.id(),savedAt:api.now(),text:prepared.text,hasRecords:true,
+   ...(Object.hasOwn(prepared,'summary')?{summary:prepared.summary}:{})};
   const committed=await api.store.write(entry,active.revision);
   if(!still(active.context)||current!==active)return;
   if(!committed){
@@ -108,7 +125,7 @@ export function createBrowserRecovery(api){
   if(display.kind==='saved')tell('saving');
   if(timer===null)timer=setTimeout(()=>void flush(),delay);
  }
- async function recover(){
+ async function recover(selected, permitted=()=>true){
   const shown=display.draft;
   if(scoped&&!acting&&shown&&(inflight||current&&!still(current.context))){
    if(inflight)await inflight;
@@ -116,7 +133,8 @@ export function createBrowserRecovery(api){
    if(display.draft?.revision!==shown.revision)return false;
   }
   const active=current,draft=active?.draft,started=version;
-  if(inflight||acting||!validity(draft)||!still(active.context))return false;
+  if(inflight||acting||!permitted()||!validity(draft)||!still(active.context))return false;
+  if(selected&&(active.key!==selected.key||draft.revision!==selected.revision))return false;
   acting=true;
   try{
    const plan=await (active.key===scoped?.key?scoped.prepareRestore:api.prepareRestore)(JSON.parse(draft.text));
@@ -128,7 +146,7 @@ export function createBrowserRecovery(api){
    if(live?.revision!==draft.revision){current=null;await load(active.context);return false;}
    if(!await api.confirmRestore()||stopped||current!==active||version!==started||!still(active.context))return false;
    const accepted=await api.store.read(active.key);
-   if(stopped||current!==active||version!==started||!still(active.context))return false;
+   if(stopped||current!==active||version!==started||!still(active.context)||!permitted())return false;
    if(accepted?.revision!==draft.revision){current=null;await load(active.context);return false;}
    (active.key===scoped?.key?scoped.finishRestore:api.finishRestore)(plan);
    // Scoped restore can replace the data object with its saved ASN subset.
@@ -140,6 +158,69 @@ export function createBrowserRecovery(api){
    return true;
   }catch(error){if(still(active.context))tell('restore-error',draft);return false;}
   finally{acting=false;if(rerun){rerun=false;void flush();}}
+ }
+ async function recoverSelection(selected,permitted){
+  if(!scoped?.accepts(selected.key)||!permitted()||acting)return false;
+  if(inflight)await inflight;
+  const context=api.context();
+  if(!permitted()||!still(context)||!context)return false;
+  if(selected.key!==scoped.key){
+   if(!scoped.hasReference())return false;
+   const reference=await api.reference();
+   if(!permitted()||!still(context)||selected.key!=='v1:'+reference.root+':'+reference.customerRoot)return false;
+  }
+  const draft=await api.store.read(selected.key);
+  if(!permitted()||!still(context)||acting||inflight||!validity(draft)||draft.revision!==selected.revision)return false;
+  // Recover the selected checkpoint even if another compatible checkpoint
+  // would have taken precedence in the automatic notice.
+  const previous=current, before=display, chosen={context,key:selected.key,revision:draft.revision,draft};
+  current=chosen;
+  tell('offer',draft);
+  const opened=await recover(selected,permitted);
+  if(!opened&&current===chosen){
+   current=previous;display=before;api.paint(display);
+  }
+  return opened;
+ }
+ async function listRecovery({after,limit}){
+  if(!scoped)return {rows:[],next:null};
+  const context=api.context();
+  const page=await api.store.transact('readonly',(records,finish)=>{
+   const start=scoped.acceptsLegacy?'v1:':scoped.key;
+   const request=records.openCursor(IDBKeyRange.bound(after??start,scoped.key,!!after));
+   const rows=[];
+   request.onsuccess=()=>{
+    const cursor=request.result;
+    if(!cursor){finish({rows,next:null});return;}
+    const draft=cursor.value;
+    if(scoped.accepts(draft.key)&&shouldOffer(draft)){
+     if(rows.length===limit){finish({rows,next:rows.at(-1).key});return;}
+     let summary=draft.summary, damaged=!validity(draft);
+     if(summary===undefined&&!damaged){
+      try{
+       const body=JSON.parse(draft.text);
+       const work=draft.key===scoped.key?body.envelope?.work:body.work;
+       summary=unfinishedReturnSummary(work);
+       damaged=!work;
+      }catch{damaged=true;}
+     }
+     if(summary||draft.correction||damaged){
+      rows.push({key:draft.key,revision:draft.revision,savedAt:draft.savedAt,summary,correction:!!draft.correction,
+       reconnect:draft.key!==scoped.key&&!scoped.hasReference(),damaged});
+     }
+    }
+    cursor.continue();
+   };
+  });
+  if(!still(context))return {rows:[],next:null};
+  const legacy=page.rows.filter(row=>row.key!==scoped.key&&!row.damaged);
+  if(legacy.length&&scoped.hasReference()){
+   const reference=await api.reference();
+   if(!still(context))return {rows:[],next:null};
+   const exact='v1:'+reference.root+':'+reference.customerRoot;
+   for(const row of legacy)row.reconnect=row.key!==exact;
+  }
+  return page;
  }
  async function replace(){
   const active=current,started=version;
@@ -187,7 +268,7 @@ export function createBrowserRecovery(api){
   if(!scoped||entry?.key!==scoped.key||current?.revision!==previousRevision||current.draft||!still(current.context))return;
   current.revision=entry.revision;
  }
- return {schedule,flush,recover,replace,discard,restoreCorrection,adoptCorrection,refresh:()=>api.paint(display),stop(){stopped=true;clearTimeout(timer);}};
+ return {schedule,flush,recover,recoverSelection,listRecovery,replace,discard,restoreCorrection,adoptCorrection,refresh:()=>api.paint(display),stop(){stopped=true;clearTimeout(timer);}};
 }
 
 const scopesOf=work=>{
@@ -299,8 +380,10 @@ export function createReturnsRecoveryScope({
   acceptsLegacy,
   accepts:storedKey=>storedKey===key||acceptsLegacy&&typeof storedKey==='string'&&storedKey.startsWith('v1:'),
   hasReference:()=>!!state().data.raw.length,
-  prepare(){
-   return preparePayload(envelope=>{
+  async prepare(){
+   let summary;
+   const prepared=await preparePayload(envelope=>{
+    summary=unfinishedReturnSummary(envelope.work);
     const source=state();
     const rows=minimizedRows(source.data.raw,envelope.work,index?.(source.data));
     const frozen=frozenReturnReference(source.data);
@@ -311,6 +394,7 @@ export function createReturnsRecoveryScope({
     if(text.length>50e6||utf8ByteLength(text)>50e6)throw Error('Return recovery exceeds local limit');
     return text;
    },{compact:true,includePortableArchive:true});
+   return {...prepared,summary};
   },
   prepareRestore(snapshot){
    const legacy=acceptsLegacy&&snapshot?.version===1;

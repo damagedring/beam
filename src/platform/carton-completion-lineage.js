@@ -2,6 +2,7 @@
 // Their reserved run slot never advances the workbook's actual run pointer.
 const key = (kind,s,run=s.runId) => JSON.stringify([kind,s.workspaceId,s.workflow,s.referenceId,run,s.groupId,s.box]);
 export const correctionDraftKind = 'inspection-correction-draft';
+export const correctionDraftSummaryKind = 'inspection-correction-draft-summary';
 export const correctionHeadKind = 'inspection-correction-effective';
 export const correctionHeadKey = scope => key(correctionHeadKind,scope);
 export const correctionRecordKey = (scope,attempt) => key('inspection-record',scope,'correction:'+attempt);

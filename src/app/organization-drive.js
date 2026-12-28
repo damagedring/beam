@@ -1,5 +1,8 @@
 import {isDigest, isDriveId, profileBytes, validProfileIdentity, validStreamBinding} from '../platform/organization-history.js';
 import {attachOrganizationHistory, readHistoryWindow} from './organization-history-view.js';
+import {createArchiveCollectionClient} from '../master-archive/collection-client.js';
+import {createArchiveDelivery, verifiedArchiveRoute} from './archive-delivery.js';
+import {attachArchiveCollectionManager} from './archive-collection-manager.js';
 
 export const organizationDriveAvailable = true;
 const prefix = '/integrations/organization-drive/';
@@ -39,6 +42,60 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
   let nearingCapacity = false;
   let publication = '', lastSuccess = null, timer = null, attempts = 0;
   let historyRequest = null, historyCursor = 0, historyTrail = [];
+  const archiveStatus=$('organizationArchiveStatus');
+  const archiveManager=attachArchiveCollectionManager({$,window,l});
+  let archiveClient, archiveSession, archiveProfile, archiveProgress=null;
+  const archiveDelivery=createArchiveDelivery({store:delivery,changed:value=>{archiveProgress=value;paintArchive();}});
+
+  function paintArchive(){
+    const {pending,oldest,lastReceipt,cause}=archiveProgress??{};
+    const time=at=>new Date(at).toLocaleString(l('ko-KR','en-US'));
+    const problem={
+      access:l('조직 권한과 인박스 설정을 확인하세요.','Check organization access and inbox settings.'),
+      capacity:l('전송 공간이 부족해요. 대기 기록을 확인하세요.','Delivery storage is full. Check pending inspections.'),
+      receipt:l('인박스 영수증을 확인할 수 없어요.','The inbox receipt could not be verified.'),
+      evidence:l('인박스 파일을 만들 수 없어요. 검수 기록은 대기 중이에요.','Could not prepare the inbox file. The inspection is still pending.'),
+      retry:l('연결을 확인한 뒤 다시 시도하세요.','Check the connection and retry.'),
+    };
+    archiveStatus.textContent=[
+      pending?l('인박스 전송 대기 '+pending+'건','Awaiting inbox delivery: '+pending):'',
+      oldest?l('가장 오래된 대기 ','Oldest pending since ')+time(oldest):'',
+      lastReceipt?l('마지막 인박스 수신 ','Last received by inbox ')+time(lastReceipt):'',
+      problem[cause],
+    ].filter(Boolean).join(' · ');
+    archiveStatus.hidden=!archiveStatus.textContent;
+  }
+
+  function clearArchive(){
+    archiveSession=archiveProfile=archiveClient=null;
+    archiveDelivery.clear();
+    archiveManager.disconnect();
+  }
+
+  async function connectArchive(active,identity){
+    if(active.archiveCollection!==true){clearArchive();return;}
+    if(archiveSession!==active||archiveProfile!==identity.revision){
+      clearArchive();
+      archiveSession=active;
+      archiveProfile=identity.revision;
+      archiveClient=createArchiveCollectionClient({organization,generation:active.generation,fetch:window.fetch.bind(window),signal:sessionLifetime.signal});
+    }
+    const client=archiveClient;
+    if(active.manager){archiveManager.connect(client);return;}
+    try{
+      const binding=await client.binding();
+      const route=await verifiedArchiveRoute(organization,binding,identity);
+      if(client!==archiveClient||session!==active)return;
+      if(!route){archiveDelivery.clear();archiveProgress={cause:'access'};paintArchive();return;}
+      archiveDelivery.configure({route,binding,client});
+      void archiveDelivery.flush();
+    }catch{
+      if(client!==archiveClient||session!==active)return;
+      archiveDelivery.clear();
+      archiveProgress={cause:'access'};
+      paintArchive();
+    }
+  }
 
   const authority = () => session?.destination && linked ? {
     provider: 'organization-drive', destination: session.destination, generation: session.generation,
@@ -47,6 +104,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
 
   let starting = false, disconnecting = false, sessionLifetime = null;
   function paint() {
+    paintArchive();
     const states = {
       loading: l('조직 연결 확인 중…', 'Checking organization connection…'),
       connected: session?.name,
@@ -130,6 +188,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     sessionLifetime = null;
     nearingCapacity = false;
     scope = null; session = null; linked = false; publication = ''; lastSuccess = null; pending = false; attempts = 0;
+    clearArchive();
     applyProfile(null, !!organization);
     resetHistory();
   }
@@ -227,11 +286,13 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
         phase = 'linked';
         paint();
         flush();
+        void connectArchive(active,identity);
       } catch (error) {
         if (signal.aborted || session !== active) return;
         profileError = error;
         if ([401, 403, 404, 409, 422].includes(error.status)) {
           linked = false;
+          clearArchive();
           applyProfile(null, true);
         }
       }
@@ -250,6 +311,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       } else if (error.status === 403 || error.status === 404) {
         if (!sessionVerified) detach();
         linked = false;
+        clearArchive();
         applyProfile(null, true);
         phase = 'denied';
       } else if (error.status === 422) {
@@ -266,6 +328,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
 
   function flush() {
     if (!authority() || document.hidden || starting || disconnecting) return;
+    void archiveDelivery.flush();
     dirty = true;
     if (draining) return;
     clearTimeout(timer);
@@ -372,6 +435,9 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
   window.addEventListener('online', refresh);
   window.addEventListener('focus', () => {if (!document.hidden) void refresh();});
   document.addEventListener('visibilitychange', () => {if (!document.hidden) void refresh();});
+  if(organization)window.setInterval(()=>{
+    if(session?.archiveCollection===true&&!document.hidden)void refresh();
+  },30_000);
   document.addEventListener('change', event => {
     if (event.target?.id === 'language') {paint(); history.render();}
   });
@@ -381,6 +447,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     if (returning || entry.searchParams.has('organization')) openReference('beamOrganizationLauncher');
     void refresh();
   }
-  return {inOrganization, authority, flush, pausedNotice: () => () => notice(
+  return {inOrganization, authority, flush, archiveRoute:(workflow,profile)=>linked?archiveDelivery.route(workflow,profile):null,
+    flushArchive:route=>{if(linked&&!document.hidden)void archiveDelivery.flush(route);},pausedNotice: () => () => notice(
     l('검수 이력이 이 브라우저에만 있어요. 조직 프로필과 연결을 확인하세요.', 'This inspection stays on this browser. Check the organization profile and connection.'), 'warning')};
 }

@@ -62,6 +62,9 @@
  #beamHomeRecentTitle{margin:0;color:inherit;font:700 20px/1.2 var(--font-ui);letter-spacing:-.028em}
  #beamHomeRecentList{margin:5px 0 0;padding:0;list-style:none}
  #beamHomeRecentEmpty,#beamHomeRecentStatus{color:var(--beam-muted);margin:10px 0;font:500 14px/1.4 var(--font-ui)}
+ #beamUnfinishedWork{justify-self:center;min-block-size:var(--ui-target);margin-block-start:var(--ui-space-3);font-size:var(--ui-text-input)}
+ #beamUnfinishedDialog :is(p,li,button){font-size:var(--ui-text-input)}
+ #beamUnfinishedSources li{overflow-wrap:anywhere;margin-block-end:var(--ui-space-2)}
  html[data-theme] body :is(#beamHome,#beamCommand[data-launcher-home]) .beam-home-recent-row,
  html[data-theme] body :is(#beamHome,#beamCommand[data-launcher-home]) #beamWorkFolder:not([hidden]){
   appearance:none;position:static;display:flex;align-items:center;min-height:var(--beam-pill-action-size);gap:var(--beam-pill-gap);

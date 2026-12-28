@@ -37,6 +37,10 @@ const driveSessionModule = 'app/drive-session-client.js';
 const driveSessionEnabled = process.env.BEAM_DRIVE_SESSION === '1';
 const organizationEnabled = process.env.BEAM_ORGANIZATION_MODE === '1';
 const files = Object.freeze([
+  'app/unfinished-work.js', 'app/archive-delivery.js', 'platform/work-copy-file.js',
+  'features/cartons/recovery.js', 'features/cartons/recovery-copy.js',
+  ...(organizationDriveEnabled?['app/archive-collection-manager.js', 'master-archive/collection-client.js',
+    'master-archive/collection-journal.js', 'master-archive/collection.js', 'master-archive/publication.js']:[]),
   'components/inspection-console/picking-location.js',
   'components/inspection-console/status-summary.js',
   'components/inspection-console/history-row.js',

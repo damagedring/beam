@@ -12,6 +12,7 @@
    <p id="beamHomeRecentStatus" role="status" hidden></p>
   </section>
  </div>
+ <button id="beamUnfinishedWork" type="button" aria-haspopup="dialog" aria-controls="beamUnfinishedDialog" data-ko="미완료 작업" data-en="Unfinished work">미완료 작업</button>
  <div id="workFolderActions" role="group" aria-label="작업폴더" data-ko-label="작업폴더" data-en-label="Work folders" hidden>
   <button type="button" id="workFolderSearchAction" aria-controls="workFolderDialog">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.75"/><path d="m15 15 4.5 4.5"/></svg>
@@ -24,3 +25,17 @@
  </div>
  <footer class="beam-about-footer"><a href="./landing/" lang="en">About Beam <span aria-hidden="true">↗</span></a></footer>
 </main>
+<dialog id="beamUnfinishedDialog" data-beam-confirmation aria-labelledby="beamUnfinishedTitle">
+ <div class="dialog-heading">
+  <h2 id="beamUnfinishedTitle" data-ko="미완료 작업" data-en="Unfinished work">미완료 작업</h2>
+  <button id="beamUnfinishedClose" type="button" aria-label="닫기" data-ko-label="닫기" data-en-label="Close"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-close"/></svg></button>
+ </div>
+ <p id="beamUnfinishedStatus" role="status"></p>
+ <div id="beamUnfinishedSources"></div>
+ <div class="toolbar">
+  <button type="button" id="beamUnfinishedRetry" data-ko="다시 불러오기" data-en="Refresh">다시 불러오기</button>
+  <button type="button" id="beamUnfinishedImport" hidden data-ko="작업 사본 열기" data-en="Open work copy">작업 사본 열기</button>
+  <input type="file" id="beamUnfinishedFile" hidden accept=".json,application/json">
+ </div>
+ <p class="beam-confirmation-key-help" data-ko="키보드: Ctrl+Enter로 선택, Esc로 닫기" data-en="Keyboard: Ctrl+Enter to activate, Esc to close">키보드: Ctrl+Enter로 선택, Esc로 닫기</p>
+</dialog>

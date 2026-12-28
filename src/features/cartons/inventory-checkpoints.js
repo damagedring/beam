@@ -1,21 +1,25 @@
 import { inventoryCheckpointKey } from '../../platform/inventory-checkpoint-record.js';
 
+export class InventoryRecoveryAccessError extends Error {}
+
 // Hold a lazy snapshot until the batch flush. A 2,500-row paste is one write;
 // a scan stream cannot postpone the next batch indefinitely.
-export function createInventoryCheckpoints(repository, onError) {
+export function createInventoryCheckpoints(repository, onError, recoveryBinding = () => undefined) {
   const revisions = new Map(), pending = new Map(), unavailable = new Set();
   let timer, running = null;
   const keyFor = selection => JSON.stringify([selection.group.id, selection.box]);
 
-  async function read(scope) {
+  async function read(scope, revision) {
     await flush();
     const key = inventoryCheckpointKey(scope);
-    const record = await repository.readInventoryCheckpoint(scope);
+    const record = await (revision === undefined ? repository.readInventoryCheckpoint(scope) :
+      repository.currentInventoryCheckpoint(scope, revision));
+    if (record?.recoveryBinding && record.recoveryBinding !== recoveryBinding()) throw new InventoryRecoveryAccessError();
     if (!pending.has(key)) revisions.set(key, record?.revision ?? null);
     return record;
   }
 
-  function queue(selection, scope, snapshot) {
+  function queue(selection, scope, snapshot, reference, binding) {
     const selectionKey = keyFor(selection);
     if (!scope) {
       if (snapshot) unavailable.add(selectionKey);
@@ -24,16 +28,19 @@ export function createInventoryCheckpoints(repository, onError) {
     }
     unavailable.delete(selectionKey);
     const key = inventoryCheckpointKey(scope);
-    pending.set(key, { scope, snapshot });
+    pending.set(key, { scope, snapshot, reference, binding });
     if (!timer) timer = setTimeout(() => void flush(), 350);
   }
 
   async function saveBatch() {
     for (const [key, entry] of [...pending]) {
       if (pending.get(key) !== entry) continue;
+      entry.attempted = true;
       try {
-        const checkpoint = entry.snapshot ? { revision: crypto.randomUUID(), events: entry.snapshot() } : null;
-        const saved = await repository.saveInventoryCheckpoint(entry.scope, revisions.get(key) ?? null, checkpoint);
+        if (entry.binding && entry.binding !== recoveryBinding()) throw Error('Inventory recovery authorization changed');
+        const checkpoint = entry.snapshot ? { revision: crypto.randomUUID(), events: entry.snapshot(),
+          reference: entry.reference?.() } : null;
+        const saved = await repository.saveInventoryCheckpoint(entry.scope, revisions.get(key) ?? null, checkpoint, entry.binding);
         if (!saved) { entry.conflict = true; onError('conflict'); continue; }
         revisions.set(key, checkpoint?.revision ?? null);
         if (pending.get(key) === entry) pending.delete(key);
@@ -44,7 +51,9 @@ export function createInventoryCheckpoints(repository, onError) {
   function flush() {
     clearTimeout(timer);
     timer = null;
-    if (running) return running.then(() => pending.size ? flush() : undefined);
+    if (running) return running.then(() => {
+      if ([...pending.values()].some(entry => !entry.attempted)) return flush();
+    });
     if (!pending.size) return Promise.resolve();
     running = saveBatch().finally(() => { running = null; });
     return running;

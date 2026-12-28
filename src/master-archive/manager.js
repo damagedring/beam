@@ -114,7 +114,7 @@ export function createMasterManager({exchange,canUse}){
   if(!s.entries.has(hash)||s.damage.has(hash))fail('damaged-member');
   return s.files.get(hash)??s.prior?.member(hash,options);
  }
- async function save({key,signal}={}){
+ async function save({key,signal,snapshotOnly=false}={}){
   return exclusive(signal,async authorize=>{
    const s=get();
    if(!s.entries.size)fail('no-files');
@@ -139,7 +139,7 @@ export function createMasterManager({exchange,canUse}){
    // Accept this verified successor only as a usable in-memory base. This
    // does not assert that a browser download was written to a device.
    await guard(authorize,signal);
-   s.prior=read;s.prepared=true;s.generation=generation;s.files.clear();
+   if(!snapshotOnly){s.prior=read;s.prepared=true;s.generation=generation;s.files.clear();}
    return {...result,generation};
   });
  }

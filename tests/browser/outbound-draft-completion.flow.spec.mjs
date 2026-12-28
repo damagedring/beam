@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
+import { clickReceiptAction, chooseOutboundCarton, enterScan, goBeamHome, loadCartons, openCartons, test } from './beam-fixture.mjs';
 import { combinedWorkbook } from './reference-fixture.mjs';
 
 async function draftExists(page) {
@@ -21,6 +21,81 @@ async function openCaseFixture(page) {
   await loadCartons(page, 'Outbound', caseWorkbook);
   await chooseOutboundCarton(page, 'OUT-FULL', 'BOX-FULL');
 }
+
+test('Outbound opens the saved carton and FULL control from unfinished work after reload', async ({beam: page}) => {
+  await openCaseFixture(page);
+  await page.locator('#cartonScanCase').click();
+  await enterScan(page.locator('#cartonScan'),'CASE-TEN');
+  await expect.poll(() => draftExists(page)).toBe(true);
+  await page.reload();
+  await page.locator('#beamUnfinishedWork').click();
+  const row=page.locator('#beamUnfinishedDialog li').filter({hasText:'BOX-FULL'});
+  await expect(row).toContainText('OUT-FULL');
+  await row.getByRole('button',{name:'이어서 작업'}).click();
+  await expect(page.locator('#cartonCurrent')).toHaveText('BOX-FULL');
+  await expect(page.locator('#cartonScanCase')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#cartonLastDetail')).toContainText('FULL +10 EA');
+  await expect(page.locator('#cartonFinish')).toBeDisabled();
+  await page.locator('#cartonFile').setInputFiles(caseWorkbook);
+  const dialog=page.locator('#cartonImportDialog');
+  await dialog.locator('select').selectOption({label:'Outbound Carton'});
+  await page.locator('#cartonImportApply').click();
+  await expect(dialog.locator('.mapping-fields')).toBeVisible();
+  await page.locator('#cartonImportApply').click();
+  await expect(page.locator('#cartonFinish')).toBeEnabled();
+  await clickReceiptAction(page,'#cartonFinish');
+  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
+  await expect.poll(() => draftExists(page)).toBe(false);
+});
+
+test('a local Outbound work copy restores the current attempt and cannot restore after Finish', async ({beam: page},testInfo) => {
+  await openCaseFixture(page);
+  await page.locator('#cartonScanCase').click();
+  await enterScan(page.locator('#cartonScan'),'CASE-TEN');
+  await expect.poll(()=>draftExists(page)).toBe(true);
+  await goBeamHome(page);
+  await page.locator('#beamUnfinishedWork').click();
+  const dialog=page.locator('#beamUnfinishedDialog');
+  const download=page.waitForEvent('download');
+  await dialog.locator('li').filter({hasText:'BOX-FULL'}).getByRole('button',{name:'작업 사본 저장'}).click();
+  const path=testInfo.outputPath('outbound-work.json');
+  await (await download).saveAs(path);
+  await page.reload();
+  await page.evaluate(async()=>{
+    const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+    const store=createIndexedRecoveryStore(undefined,'beam-outbound-drafts');
+    return store.transact('readwrite',(records,finish)=>{
+      const request=records.getAllKeys();
+      request.onsuccess=()=>{
+        for(const key of request.result)
+          if(key.startsWith('["outbound-draft",')||key.startsWith('["outbound-actions",'))records.delete(key);
+        finish();
+      };
+    });
+  });
+  await loadCartons(page,'Outbound',caseWorkbook);
+  await chooseOutboundCarton(page,'OUT-FULL','BOX-FULL');
+  await expect(page.locator('#cartonScan')).toBeEnabled();
+  await goBeamHome(page);
+  await page.locator('#beamUnfinishedWork').click();
+  const restore=async()=>{
+    await page.locator('#beamUnfinishedFile').setInputFiles(path);
+    await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
+  };
+  await restore();
+  await dialog.locator('li').filter({hasText:'BOX-FULL'}).getByRole('button',{name:'이어서 작업'}).click();
+  await expect(page.locator('#cartonLastDetail')).toContainText('FULL +10 EA');
+  await expect(page.locator('#cartonScanCase')).toHaveAttribute('aria-pressed','true');
+  await clickReceiptAction(page,'#cartonFinish');
+  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
+  await expect.poll(()=>draftExists(page)).toBe(false);
+  await page.locator('#outboundNextClose').click();
+  await goBeamHome(page);
+  await page.locator('#beamUnfinishedWork').click();
+  await restore();
+  await expect(page.locator('#beamUnfinishedStatus')).toContainText('열 수 없어요');
+  expect(await draftExists(page)).toBe(false);
+});
 
 test('a durable Finish never reopens the exact checkpoint left by interrupted cleanup', async ({ beam: page }) => {
   await loadCartons(page, 'Outbound');

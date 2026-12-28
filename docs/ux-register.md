@@ -23,6 +23,18 @@ Use these stable IDs when reviewing changes to observable behavior. Check the af
 
 ## Inspection records and recovery
 
+**Unfinished work.** Home opens a paged view of authorized saved work. Selecting
+a row verifies the durable revision and opens that scope. A saved local
+Inventory Location or carton can retain its selected working reference. When
+the input needed to resume is unavailable, the row offers reconnection. A source
+read error is visible separately from its available rows.
+
+**Archive delivery.** A configured organization inbox reports pending work, the
+oldest pending time and the last verified inbox receipt. The manager's controls
+distinguish the collection view from a read-back verified publication. Inventory
+reinspection retains the previous accepted result until the new revision is
+reviewed. Local work continues through the existing workflow controls.
+
 | ID | Observable behavior |
 | --- | --- |
 | UX-09 | The first excess scan stays on the selected order even if another order has room. Earlier scans keep their accepted verdicts; a nonblocking notice asks workers to separate all counted units of the SKU. If the same scan opens a possible-mix notice, use that one top bar and keep the separation instruction in its review dialog. |

@@ -1,7 +1,7 @@
 import { intakeLocalDay, intakeWaybill } from './intake-model.js';
 import { createIntakeCalendar } from './intake-calendar.js';
 
-export function createIntakeHistory({ document, store, l, customerName, matchesContext, archives }) {
+export function createIntakeHistory({ document, storeFor, l, customerName, matchesContext, archives }) {
   const $ = id => document.getElementById(id);
   const panel = $('returnIntakeHistory'), filter = $('returnIntakeFilter'), log = $('returnIntakeLog');
   const count = $('returnIntakeCount'), tip = $('returnIntakeReference');
@@ -62,7 +62,7 @@ export function createIntakeHistory({ document, store, l, customerName, matchesC
       const load = async () => {
         more.disabled = true;
         try {
-          const page = await store.historyEvents(owner.profile, record, { before });
+          const page = await storeFor(owner).historyEvents(owner.profile, record, { before });
           if (!relevant()) return;
           if (page.plan) {
             products = page.plan.products;
@@ -106,7 +106,7 @@ export function createIntakeHistory({ document, store, l, customerName, matchesC
       if(record.recorded===record.expected&&archives?.enabled()){
         const exportButton=node('button',l('이 검수만 내보내기','Export this inspection'),'work-folder-tertiary');
         exportButton.type='button';exportButton.onclick=()=>archives.exportSelected(exportButton,
-          options=>store.portableSelection(owner.profile,record,options),()=>relevant()&&detail.open);
+          options=>storeFor(owner).portableSelection(owner.profile,record,options),()=>relevant()&&detail.open);
         detail.append(exportButton);
       }
       await load();
@@ -120,7 +120,7 @@ export function createIntakeHistory({ document, store, l, customerName, matchesC
     const query = filter.value.trim().toUpperCase(), key = intakeWaybill(query);
     if (after === null) { shown = 0; next = null; count.textContent = ''; log.replaceChildren(); }
     const relevant = () => request === version && visible && panel.open && matchesContext(owner);
-    const start = () => Promise.resolve().then(() => store.historyPage(owner.profile, { after, matches: record =>
+    const start = () => Promise.resolve().then(() => storeFor(owner).historyPage(owner.profile, { after, matches: record =>
       intakeLocalDay(record.at) === day && (!query || record.receipt.toUpperCase().includes(query) || (key && record.waybill.includes(key))) }))
       .then(result => {
         if (!relevant()) return;
@@ -164,7 +164,7 @@ export function createIntakeHistory({ document, store, l, customerName, matchesC
     const request = markerVersion, owner = context;
     markersReading = true;
     const relevant = () => request === markerVersion && visible && matchesContext(owner);
-    void Promise.resolve().then(() => store.historyDayCounts(owner.profile, relevant)).then(result => {
+    void Promise.resolve().then(() => storeFor(owner).historyDayCounts(owner.profile, relevant)).then(result => {
       if (!relevant()) return;
       countsReady = true;
       dayCounts = result;

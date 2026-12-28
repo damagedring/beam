@@ -53,6 +53,8 @@ export function decodeOutboundDraft(value, workspace, key) {
   const actionBacked = value.schemaVersion === outboundActionDraftVersion;
   if (value.schemaVersion !== undefined && ((!actionBacked && value.schemaVersion !== outboundDraftVersion) ||
       value.workspaceId !== workspace)) return null;
+  if (value.localRecovery !== undefined && typeof value.localRecovery !== 'boolean') return null;
+  if (value.scanUnit !== undefined && value.scanUnit !== 'each' && value.scanUnit !== 'case') return null;
   const run = value.run;
   if (run !== undefined && (!record(run) || !text(run.referenceId) || !run.referenceId || !text(run.runId) || !run.runId)) return null;
   const events = Array.isArray(value.events) && !value.events.length &&

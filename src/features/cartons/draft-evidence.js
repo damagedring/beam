@@ -3,6 +3,7 @@ import { actionBudget, actionSize, isActionManifest, isInspectionAction, validat
 const actionPrefix = entry => JSON.stringify(['outbound-actions', entry.workspaceId, entry.jobId]).slice(0, -1) + ',';
 const actionKey = (entry, sequence) => actionPrefix(entry) + JSON.stringify(String(sequence).padStart(8, '0')) + ']';
 const actionRange = entry => IDBKeyRange.bound(actionPrefix(entry), actionPrefix(entry) + '\uffff');
+export const outboundDraftSummaryKey = key => 'outbound-draft-summary:' + key;
 
 export function verifyOutboundDraftCoordination() {
   if (globalThis.indexedDB && !globalThis.navigator?.locks?.request) {
@@ -46,6 +47,9 @@ export function writeOutboundCheckpoint(storage, entry, expected, capture) {
         records.add({ key: actionKey(entry, action.sequence), action });
       }
       records.put(entry);
+      records.put({ key: outboundDraftSummaryKey(entry.key), revision: entry.revision, savedAt: entry.savedAt,
+        progress: entry.events.length, ...(entry.run ? { run: entry.run } : {}),
+        localRecovery: entry.localRecovery === true });
       finish(true);
     };
   });
@@ -59,10 +63,57 @@ export function discardOutboundCheckpoint(storage, key, revision) {
     const request = records.get(key);
     request.onsuccess = () => {
       const saved = request.result;
-      if (!saved || saved.revision !== revision) { finish(false); return; }
+      if (!saved) {
+        const summary = records.get(outboundDraftSummaryKey(key));
+        summary.onsuccess = () => {
+          if (summary.result?.revision === revision) records.delete(outboundDraftSummaryKey(key));
+          finish(false);
+        };
+        return;
+      }
+      if (saved.revision !== revision) { finish(false); return; }
       if (saved.actionManifest !== undefined || saved.schemaVersion === 3) records.delete(actionRange(saved));
       records.delete(key);
+      records.delete(outboundDraftSummaryKey(key));
       finish(true);
+    };
+  });
+}
+
+export function sealOutboundCopy(storage, entry, digest, current) {
+  return storage.transact('readwrite',(records,finish)=>{
+    const body=records.get(entry.key);
+    body.onsuccess=()=>{
+      if(!current()||body.result?.jobId!==entry.jobId||body.result?.revision!==entry.revision){
+        finish(false);return;
+      }
+      const summary=records.get(outboundDraftSummaryKey(entry.key));
+      summary.onsuccess=()=>{
+        const row=summary.result;
+        if(!current()||row?.revision!==entry.revision||!row.localRecovery){finish(false);return;}
+        records.put({...row,copyDigest:digest,copyJob:entry.jobId});
+        finish(true);
+      };
+    };
+  });
+}
+
+export function restoreOutboundCopy(storage, entry, actions, digest, current) {
+  return storage.transact('readwrite',(records,finish)=>{
+    const summary=records.get(outboundDraftSummaryKey(entry.key));
+    summary.onsuccess=()=>{
+      const row=summary.result;
+      if(!current()||row?.revision!==entry.revision||row.copyDigest!==digest||
+         row.copyJob!==entry.jobId||row.localRecovery!==true){finish(false);return;}
+      const body=records.get(entry.key);
+      body.onsuccess=()=>{
+        if(!current()){finish(false);return;}
+        if(body.result){finish(body.result.revision===entry.revision&&body.result.jobId===entry.jobId);return;}
+        records.delete(actionRange(entry));
+        for(const action of actions)records.add({key:actionKey(entry,action.sequence),action});
+        records.add(entry);
+        finish(true);
+      };
     };
   });
 }

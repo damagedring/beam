@@ -127,6 +127,49 @@ for(const workflow of ['inventory','outbound']){
  });
 }
 
+test('configured correction drafts require the original verified grant for summaries and resume',async({page})=>{
+ await page.goto('./');
+ const result=await page.evaluate(async()=>{
+  const {createCartonReinspectionDrafts}=await import('./platform/carton-reinspection.js');
+  const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+  const storage=createIndexedRecoveryStore(undefined,'beam-correction-recovery-scope-test');
+  const scope={workspaceId:'reinspection-scope-test',workflow:'inventory',referenceId:'ref',workbookId:'book',
+   runId:'run',generation:'generation',groupId:'Synthetic Location',box:null};
+  const binding='a'.repeat(64),other='b'.repeat(64);
+  const {workspaceId,workflow,referenceId,runId,groupId,box}=scope;
+  await storage.transact('readwrite',(records,finish)=>{
+   records.put({key:JSON.stringify(['inspection-run',workspaceId,workflow,referenceId]),kind:'run',run:scope});
+   records.put({key:JSON.stringify(['inspection-record',workspaceId,workflow,referenceId,runId,groupId,box]),
+    schemaVersion:2,id:'orig',revision:'A',completedAt:'2026-12-13T00:00:00Z',status:'complete',outcome:'matched',
+    events:[{id:'old',value:'000123',at:17,unit:'each'}],
+    archive:{version:1,external:'',items:[['S','000123','Demo',1,1,'']]},
+    archiveDelivery:{destination:'fixture',generation:binding}});
+   finish();
+  });
+  let current=binding;
+  const corrections=createCartonReinspectionDrafts({storage,now:()=>Date.parse('2026-12-14T00:00:00Z'),
+   isLocal:()=>true,recoveryAuthority:()=>current});
+  const started=await corrections.begin(scope,{predecessor:'A',method:'recount'});
+  const own=await corrections.directory(workspaceId,workflow);
+  current=other;
+  const switched=await corrections.directory(workspaceId,workflow);
+  const wrong=await corrections.read(scope,other);
+  current=null;
+  const local=await corrections.directory(workspaceId,workflow);
+  const localRead=await corrections.read(scope);
+  current=binding;
+  const resumed=await corrections.read(scope,binding);
+  await storage.transact('readwrite',(records,finish)=>{
+   records.delete(JSON.stringify(['inspection-correction-draft-summary',workspaceId,workflow,referenceId,runId,groupId,box]));
+   finish();
+  });
+  const unknown=await corrections.directory(workspaceId,workflow);
+  return {started:started.status,own:own.entries.length,switched:switched.entries.length,wrong:wrong.status,
+   local:local.entries.length,localRead:localRead.status,resumed:resumed.draft?.events,unknown:unknown.entries.length};
+ });
+ expect(result).toEqual({started:'started',own:1,switched:0,wrong:'denied',local:0,localRead:'denied',resumed:[],unknown:0});
+});
+
 test('v2 writers cannot open the revised completion database',async({page})=>{
  await page.goto('./');
  const result=await page.evaluate(async()=>{
@@ -209,6 +252,7 @@ test('Inventory reinspection seeds, resumes after reload, finishes, and download
 
 test('Inventory recount on touch starts at zero only after explicit consent',async({page})=>{
  const {loadCartons,chooseInventoryScope,enterScan,clickReceiptAction}=await import('./beam-fixture.mjs');
+ const {fileURLToPath}=await import('node:url');
  await page.setViewportSize({width:390,height:840});
  await page.goto('./');
  await loadCartons(page,'Inventory');
@@ -225,8 +269,17 @@ test('Inventory recount on touch starts at zero only after explicit consent',asy
  await expect(page.locator('#cartonScan')).toBeEnabled();
  await expect(page.locator('#cartonCount')).toContainText('0 / 3');
  await page.reload();
- await loadCartons(page,'Inventory');
- await chooseInventoryScope(page,'LOC-1','BOX-1');
+ await page.locator('#beamUnfinishedWork').click();
+ const row=page.locator('#beamUnfinishedDialog li').filter({hasText:'LOC-1'}).filter({hasText:'BOX-1'});
+ const chooser=page.waitForEvent('filechooser');
+ await row.getByRole('button',{name:'기준 자료 연결'}).click();
+ await (await chooser).setFiles(fileURLToPath(new URL('../fixtures/cartons.xlsx',import.meta.url)));
+ const reconnect=page.locator('#cartonImportDialog');
+ await reconnect.locator('select').selectOption({label:'Inventory Carton'});
+ await page.locator('#cartonImportApply').click();
+ await expect(reconnect.locator('.mapping-fields')).toBeVisible();
+ await page.locator('#cartonImportApply').click();
+ await expect(page.locator('#cartonCurrent')).toHaveText('BOX-1');
  await expect(page.locator('#cartonScan')).toBeEnabled();
  await expect(page.locator('#cartonCount')).toContainText('0 / 3');
 });

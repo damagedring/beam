@@ -1,11 +1,12 @@
 import { showInspectionCompletion } from '../../components/inspection-console/completion-feedback.js';
 import { watchScanDock } from '../../platform/scan-dock.js';
+import { saveWorkCopy } from '../../platform/work-copy-file.js';
 import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { updateInspectionContext } from '../../app/inspection-context.js';
 import { createIntakeView } from './intake-view.js';
 import { createIntakeHistory } from './intake-history.js';
 import { createIntakeStamps } from './intake-stamps.js';
-import { intakeWaybill, makeIntakeCatalog, makeIntakePlan, resolveIntakeScan, intakeRecordMatches } from './intake-model.js';
+import { intakeWaybill, makeIntakeCatalog, makeIntakePlan, recoverIntakePlan, resolveIntakeScan, intakeRecordMatches } from './intake-model.js';
 
 export function attachReturnIntake({ store, document, isEnglish, scope, archives, findWaybills, lookupRows, focus, refreshLookup, setIntakeNavigation = () => {}, allowed, isVisible, customerFor, historyCustomerFor = () => '', orderFacts, notifyComplete }) {
   const $ = id => document.getElementById(id);
@@ -16,9 +17,12 @@ export function attachReturnIntake({ store, document, isEnglish, scope, archives
   let inputSource;
   let lastContext = null, loadedCatalog = null, catalog = null, status = '', completed = 0;
   const current = () => enabled && isVisible();
+  const storeFor = context => context?.intakeStore ?? store;
+  const sameContext = (left,right) => !!left && left.raw===right.raw && left.catalog===right.catalog &&
+    left.profile===right.profile && storeFor(left)===storeFor(right);
   const matchesContext = context => {
     const latest = scope();
-    return lastContext === context && latest.raw === context.raw && latest.catalog === context.catalog && latest.profile === context.profile;
+    return lastContext === context && sameContext(latest,context);
   };
 
   const view = createIntakeView(document, l);
@@ -38,9 +42,9 @@ export function attachReturnIntake({ store, document, isEnglish, scope, archives
     }
     return { ...makeIntakePlan(receipt, waybill, rows, catalog), label };
   }
-  const stamps = createIntakeStamps({ store, scope, planFor, current, document });
+  const stamps = createIntakeStamps({ storeFor, scope, planFor, current, document });
 
-  const history = createIntakeHistory({ document, store, l, matchesContext, archives, customerName(record) {
+  const history = createIntakeHistory({ document, storeFor, l, matchesContext, archives, customerName(record) {
     if (!allowed(record.receipt)) return '';
     const matches = findWaybills(record.waybill);
     return matches.length === 1 && matches[0] === record.receipt ? historyCustomerFor(record.receipt) : '';
@@ -75,6 +79,8 @@ export function attachReturnIntake({ store, document, isEnglish, scope, archives
       paused: l('기록을 보관했어요. 이어서 하려면 같은 반송장을 다시 스캔해 주세요.', 'Scans saved. Scan the same waybill to resume.'),
       advanced: l('다른 입력이 먼저 저장됐어요. 수량을 확인한 뒤 다시 스캔해 주세요.', 'An earlier input was saved first. Review the count, then rescan.'),
       storage: l('이 기기에 기록을 저장하지 못했어요. 다시 시도해 주세요.', 'Could not save the record on this device. Try again.'),
+      'delivery-full': l('전송 대기열이 가득 찼어요. 대기 기록을 보낸 뒤 마지막 스캔을 다시 해 주세요.', 'The delivery queue is full. Send pending inspections and retry the last scan.'),
+      'delivery-unavailable': l('인박스 설정을 확인한 뒤 마지막 스캔을 다시 해 주세요.', 'Check the inbox setup and retry the last scan.'),
       busy: l('저장 중이라 다음 스캔은 받지 못했어요. 현재 단계에서 다시 스캔해 주세요.', 'The next scan arrived during a save. Scan it again on this step.'),
       doneBusy: l('입고 기록 완료 · 저장 중에 스캔한 다음 반송장은 다시 스캔해 주세요.', 'Intake complete. Rescan the next waybill if scanned during the save.'),
     };
@@ -96,10 +102,10 @@ export function attachReturnIntake({ store, document, isEnglish, scope, archives
     }
     if (!next) { history.update(lastContext, false); updateInspectionContext(document,{view:'search',key:''}); return false; }
     const nextContext = scope();
-    if (lastContext && (lastContext.raw !== nextContext.raw || lastContext.catalog !== nextContext.catalog || lastContext.profile !== nextContext.profile)) {
+    if (lastContext && !sameContext(lastContext,nextContext)) {
       active = null; field.value = ''; status = 'changed'; completed = 0;
     }
-    if (!lastContext || lastContext.raw !== nextContext.raw || lastContext.catalog !== nextContext.catalog || lastContext.profile !== nextContext.profile) lastContext = nextContext;
+    if (!sameContext(lastContext,nextContext)) lastContext = nextContext;
     render();
     return true;
   }
@@ -124,7 +130,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, archives
       if (!allowed(id)) return 'notB2c';
       const plan = planFor(id, modeContext, false);
       if (!plan || plan.status !== 'ready') return plan?.status || 'missing';
-      const previous = await store.read(modeContext.profile, plan);
+      const previous = await storeFor(modeContext).read(modeContext.profile, plan);
       if (!matchesContext(modeContext) || !current()) return;
       if (previous && !intakeRecordMatches(plan, previous)) return 'revised';
       if (previous?.recorded === plan.expected) return 'duplicate';
@@ -135,7 +141,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, archives
     const target = active;
     const { status, code } = resolveIntakeScan(target, value);
     if (status !== 'resolved') return status;
-    const result = await store.append(modeContext.profile, target, code, {
+    const result = await storeFor(modeContext).append(modeContext.profile, target, code, {
       expected: { runId: target.runId, revision: target.revision },
       input: { value, source },
     });
@@ -162,6 +168,7 @@ export function attachReturnIntake({ store, document, isEnglish, scope, archives
     history.invalidate();
     if (active.recorded !== active.expected) return 'saved';
     completed = active.recorded;
+    modeContext.intakeQueued?.();
     active = null;
     return 'done';
   }
@@ -198,7 +205,63 @@ export function attachReturnIntake({ store, document, isEnglish, scope, archives
     }
   }
 
-  function open() { select(true); if(lastContext)void store.prune(lastContext.profile).catch(() => {}); }
+  function open() { select(true); if(lastContext)void storeFor(lastContext).prune(lastContext.profile).catch(() => {}); }
+  async function listRecovery({after, limit}, show, authorized, requestReference) {
+    const context = scope();
+    if (!authorized()) return {entries: [], next: null};
+    const source = storeFor(context);
+    const page = await source.historyPage(context.profile, {after, limit, matches: row => row.recorded < row.expected});
+    if (!authorized() || scope().profile !== context.profile || storeFor(scope()) !== source) return {entries: [], next: null};
+    return {
+      next: page.next,
+      entries: page.rows.map(summary => ({
+        id: summary.id, label: summary.waybill, detail: summary.receipt, savedAt: summary.at,
+        progress: summary.recorded + ' / ' + summary.expected + ' EA',
+        state: !context.raw.length&&summary.offlineReady===false ? 'reconnect' : 'saved',
+        resume: still => resumeSaved(summary, context.profile, source, show, () => authorized() && still(), requestReference),
+        ...(!context.intakeStore&&summary.offlineReady?{saveCopy:async still=>{
+          const current=()=>still()&&authorized()&&scope().profile===context.profile&&storeFor(scope())===source;
+          const copy=await source.editableCopy(context.profile,summary,current);
+          if(!copy||!current())return false;
+          saveWorkCopy('beam-intake-work',copy);
+          return true;
+        }}:{}),
+      })),
+    };
+  }
+  async function resumeSaved(summary, profile, source, show, still, requestReference) {
+    const context = scope();
+    const unchanged = () => {
+      const latest = scope();
+      return still() && !busy && !active && latest.profile === profile && storeFor(latest) === source &&
+        latest.raw === context.raw && latest.catalog === context.catalog;
+    };
+    if (!unchanged()) return false;
+    const saved = await source.recoverySelection(profile, summary, unchanged);
+    if (!saved || !unchanged()) return false;
+    const {record, plan: snapshot, lastCode} = saved;
+    if (snapshot?.status === 'missing' || snapshot?.status === 'unsupported') return false;
+    if (!context.raw.length && ['legacy','omitted'].includes(snapshot?.status)) {
+      return requestReference?.(() => resumeSaved(summary, profile, source, show, still)) ?? false;
+    }
+    const live = context.raw.length ? planFor(record.receipt, context) : null;
+    const plan = context.raw.length ? live : recoverIntakePlan(record, snapshot);
+    if (plan?.status !== 'ready' || !intakeRecordMatches(plan, record) || show() === false) return false;
+    open();
+    active = {...plan, customer: live ? customerFor(record.receipt) || record.receipt : record.receipt,
+      recorded: record.recorded, counts: new Map(record.counts), lastCode,
+      runId: record.runId, revision: record.revision};
+    status = 'saved';
+    render();
+    focus('returnIntakeScan', 'returnIntake');
+    return true;
+  }
+  function restoreWorkCopy(copy,still){
+    const context=scope();
+    const current=()=>still()&&sameContext(scope(),context)&&!busy&&!active;
+    if(context.intakeStore||!current())return false;
+    return store.restoreCopy(context.profile,copy,current);
+  }
   form.onsubmit = submit;
   field.oncompositionstart = () => { composing = true; };
   field.oncompositionend = () => { composing = false; };
@@ -220,6 +283,6 @@ export function attachReturnIntake({ store, document, isEnglish, scope, archives
     // Storage is asynchronous. Only the accepted record updates the shared readout.
     return false;
   }
-  return { update, current, open, back, hasActiveProduct:()=>current()&&!!active, paintStamps: stamps.paint, leave: () => select(false),
+  return { update, current, open, back, listRecovery, restoreWorkCopy, hasActiveProduct:()=>current()&&!!active, paintStamps: stamps.paint, leave: () => select(false),
     submitCamera, cameraScope: () => current() ? active ? 'intake:' + active.waybill : 'intake:waybill' : null };
 }

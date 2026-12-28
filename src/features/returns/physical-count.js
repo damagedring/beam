@@ -13,7 +13,8 @@ import { isInnerBoxCommand } from '../../domain/scanner-input.js';
 import { paintScanIdentity } from '../../components/product-identity/view.js';
 import { attachMobileCamera } from '../../platform/camera-scan.js';
 import { watchScanDock } from '../../platform/scan-dock.js';
-import { portableSelection as portableBlindSelection } from '../../inspection-archive/blind-returns.js';
+import { saveWorkCopy } from '../../platform/work-copy-file.js';
+import { portableSelection as portableBlindSelection, projectPortableBlind } from '../../inspection-archive/blind-returns.js';
 import { downloadPhysicalCounts } from './physical-count-export.js';
 import { appendPhysicalEvents, correctPhysicalAllocations, newPhysicalCount, physicalGrade, physicalGradeSheets, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
 import { createPhysicalCountStore, scopedPhysicalCountKey } from './physical-count-store.js';
@@ -25,7 +26,7 @@ import {physicalAdmission, physicalRevision, physicalWorkspaceFor} from './physi
 import {createInspectionExceptionShelf} from '../../components/inspection-console/exception-shelf.js';
 import { showInspectionCompletion } from '../../components/inspection-console/completion-feedback.js';
 
-export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, archives, capturePublication, publicationQueued, getPhysicalGrades=()=>[], getReferenceHeaders=()=>undefined, openFiling=()=>{}, openFolders=()=>{} }) {
+export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, archives, capturePublication, publicationQueued, prepareArchive, getPhysicalGrades=()=>[], getReferenceHeaders=()=>undefined, openFiling=()=>{}, openFolders=()=>{} }) {
   const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
   if (!dialog || !launch) return { update: () => {}, readiness: () => ({ mayReload: true }) };
   const screen = $('physicalActive'), wideRecent=window.matchMedia(desktopRecentQuery);
@@ -825,6 +826,21 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if(!accepted||active!==original||source!==records||!navigation.isPhysical()||queue.length||input.value.trim())return;
     const at = new Date().toISOString();
     const completed = physicalRevision({...active,finishedAt:at},at);
+    if(original.archiveDelivery){
+      const archiveRoute=()=>capturePublication?.().routes.find(route=>route.provider==='archive-inbox'&&
+        route.destination===original.archiveDelivery.destination&&route.generation===original.archiveDelivery.generation);
+      const route=archiveRoute();
+      const previous=original.predecessor?await source.history(scopedPhysicalCountKey(original.waybill,scope)):[];
+      const record={...completed.record,revision:original.revision+1};
+      const projection=route&&await projectPortableBlind({record,original:previous.at(-1)??record,parent:previous[0]});
+      if(!projection||!archiveRoute()||active!==original||source!==records){
+        notice(l('인박스 연결을 확인한 뒤 다시 완료해 주세요. 스캔은 유지돼요.','Check the inbox connection and retry Finish. Your scans are kept.'));return;
+      }
+      completed.entries.push(prepareArchive(route,{
+        workspaceId:scope,workflow:'blind-return',runId:completed.record.publication.runId,
+        revision:completed.record.publication.previous,
+      },at,projection));
+    }
     if (await save(completed.record,active.revision,completed.entries)) {
       if(completed.record.fieldInspection){
         if(screen.hidden)return;
@@ -973,6 +989,71 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   function currentScope(publication = capturePublication?.()) {
     return physicalWorkspaceFor(publication?.routes?.find(route=>route.provider==='organization-drive'),workspaceId);
   }
+  const recoveryRoute = () => capturePublication?.()?.routes?.find(route=>route.provider==='organization-drive');
+  function sameRecoveryBinding(actual, expected) {
+    return !expected ? !actual : actual?.destination === expected.destination &&
+      actual.profile?.fileId === expected.profile?.fileId && actual.profile?.revision === expected.profile?.revision;
+  }
+  async function listRecovery({after, limit}, correction, authorized, configured) {
+    const route = configured ? recoveryRoute() : null;
+    const workspace = physicalWorkspaceFor(route, workspaceId);
+    if (!authorized() || configured && workspace === workspaceId) throw Error('Unavailable blind recovery scope');
+    const source = createPhysicalCountStore(workspace);
+    const current = () => authorized() && (!configured || sameRecoveryBinding(recoveryRoute(),route));
+    const matches = entry => !entry.finishedAt && sameRecoveryBinding(entry.binding, route);
+    const page = correction ? await source.correctionPage({after, limit}) : await source.page({after, limit, matches});
+    if (!current()) return {entries: [], next: null};
+    return {
+      next: page.next,
+      entries: page.rows.filter(matches).map(row => ({
+        id: row.id, label: row.store, savedAt: row.updatedAt,
+        detail: row.untracked ? [l('ASN 없음','No ASN'),row.waybill.slice(-8)].join(' · ') : row.waybill,
+        progress: Number.isSafeInteger(row.quantity) ? row.quantity.toLocaleString()+' EA' : '',
+        resume: still => openRecovery(row, source, workspace, route, () => current() && still(), correction),
+        ...(!configured&&!correction&&!row.referenceOrder?{saveCopy:async still=>{
+          const record=await source.read(row.id,row.revision);
+          if(!current()||!still()||!record||record.revision!==row.revision||record.finishedAt||
+             record.legacyReference||record.publication||!record.events.length)return false;
+          saveWorkCopy('beam-blind-work',{record:blindCopy(record)});
+          return true;
+        }}:{}),
+      })),
+    };
+  }
+  function blindCopy(record){
+    return {key:record.key,version:2,workspaceId,kind:'physical-return-count',revision:record.revision,
+      waybill:record.waybill,store:record.store,finishedAt:null,
+      ...(record.fieldInspection?{fieldInspection:true}:{}),...(record.untracked?{untracked:true}:{}),
+      events:record.events.map(({id,sku,code,grade,qty,at,source})=>({id,sku,code,grade,qty,at,...(source?{source}:{})})),
+      gradeSheets:(record.gradeSheets??[]).map(({code,condition})=>({code,condition}))};
+  }
+  async function restoreWorkCopy(copy,still) {
+    if(!still()||!mayLeave()||currentScope()!==workspaceId)return false;
+    const record=copy?.record;
+    if(!record||record.workspaceId!==workspaceId||record.finishedAt!==null||record.predecessor||
+       record.legacyReference||record.publication||!Array.isArray(record.events)||!record.events.length||
+       record.key!==scopedPhysicalCountKey(record.waybill,workspaceId))return false;
+    const source=createPhysicalCountStore(workspaceId);
+    if(await source.read(record.key)||!still()||currentScope()!==workspaceId)return false;
+    return await source.save(blindCopy(record),null,[],still)==='saved';
+  }
+  async function openRecovery(row, source, workspace, route, still, correction) {
+    if (!mayLeave() || !still() || dialog.open) return false;
+    const token=++openGeneration, prior=active;
+    const current=()=>still()&&token===openGeneration&&active===prior&&mayLeave()&&!document.querySelector('dialog:modal');
+    const read=()=>correction?source.readCorrectionDraft(row.id,row.revision):source.read(row.id,row.revision);
+    const record=await read();
+    if(!current()||!record||record.finishedAt||record.key!==row.id||record.revision!==row.revision||
+       record.store!==row.store||!sameRecoveryBinding(record.publication?.route,route))return false;
+    const catalog=record.fieldInspection?await recoverCatalog(record,workspace,current):true;
+    if(!current())return false;
+    const latest=await read();
+    if(!current()||!latest||latest.finishedAt||latest.revision!==record.revision||latest.key!==record.key)return false;
+    active=record;records=source;scope=workspace;historical=false;resumeCorrection=false;filedFolder=null;targetFolder=null;
+    selectedStore=record.store;selectedGrade='';editGrade(false);input.value='';
+    notice(catalog?'':referenceRecoveryNote());openInspection(true);
+    return true;
+  }
   let recentStore;
   async function recentCompleted(){
     const workspace=currentScope();
@@ -983,5 +1064,5 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     if(currentScope()!==workspace)return [];
     return rows.map(row=>({...row,recordKey:row.id,workspace}));
   }
-  return { open, openFiled, recentCompleted, exportFiled, update, readiness, currentScope, refreshReference:()=>{if(navigation.isPhysical()&&active)render();} };
+  return { open, openFiled, recentCompleted, listRecovery, restoreWorkCopy, exportFiled, update, readiness, currentScope, refreshReference:()=>{if(navigation.isPhysical()&&active)render();} };
 }
