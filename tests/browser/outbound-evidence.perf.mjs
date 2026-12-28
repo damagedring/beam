@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { cartonEvidenceWorkbook } from '../fixtures/carton-evidence-workbook.mjs';
-import { goBeamHome, clickReceiptAction, closeScopeReceipt, chooseOutboundCarton, enterScan, loadCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, closeScopeReceipt, chooseOutboundCarton, enterScan, leaveFinishedLauncher, loadCartons, test } from './beam-fixture.mjs';
 
 const cartons=4, perCarton=300, units=6, pauseMs=12;
 const isBaseline=process.env.BEAM_PERF_BASELINE==='1';
@@ -86,6 +86,7 @@ test('paced Outbound evidence keeps only new action writes and reopens the origi
    await closeScopeReceipt(page,'outbound');
    await page.locator('#cartonBack').click();
   }else{
+   await leaveFinishedLauncher(page,{next:true,receipt:'CARTON-'+carton});
    const next=page.getByRole('dialog',{name:'다음 박스'});
    await expect(next).toContainText('CARTON-'+carton);
    await next.getByRole('button',{name:'출고 검색으로'}).click();

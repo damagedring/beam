@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { buffer } from 'node:stream/consumers';
-import { goBeamHome, clickReceiptAction,openWorkFolderManager,test } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction,leaveFinishedLauncher,openWorkFolderManager,test } from './beam-fixture.mjs';
 
 const at='2026-04-20T02:30:00Z';
 const raw=['A','B'].map(receipt=>({receipt:'ASN-'+receipt,external:'REF-'+receipt,seller:'Fixture store',
@@ -113,6 +113,7 @@ test('reinspection never exports a pending correction or changes the sibling ASN
   await page.locator('#confirmDifferenceAccept').click();
   await expect(page.locator('#barcode')).toBeDisabled();
   await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+  await leaveFinishedLauncher(page,{receipt:'Fixture store',identifier:'REF-A'});
   await clickReceiptAction(page,'#returnRecheck');
   await page.locator('#returnRecheckStart').click();
   await page.locator('#undo').click();
@@ -159,6 +160,7 @@ test('reinspection never exports a pending correction or changes the sibling ASN
   await page.locator('#returnCorrectionFinish').click();
   await expect(page.locator('#actual')).toHaveText('1');
   await expect(page.locator('#workTabs button')).toHaveCount(1);
+  await leaveFinishedLauncher(page,{receipt:'Fixture store',identifier:'REF-A'});
   await openFolders();
   await action(/One linked work/).click();
   await verifyExports(2);
@@ -177,6 +179,7 @@ test('a work with held pending scans explicitly refuses correction instead of cr
   await page.locator('#confirmDifferenceAccept').click();
   await expect(page.locator('#barcode')).toBeDisabled();
   await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+  await leaveFinishedLauncher(page,{receipt:'Fixture store',identifier:'REF-A'});
   await clickReceiptAction(page,'#returnRecheck');
   await expect(page.locator('#returnCorrectionNotice')).toContainText('보류된 스캔');
   await expect(page.locator('#returnRecheckStart')).toBeHidden();

@@ -148,12 +148,13 @@ export async function clickReceiptAction(page, id, input = 'click') {
 
 // A completed inspection deliberately opens the contextual launcher. Tests that
 // continue on the same work or advance use its actual receipt and action.
-export async function leaveFinishedLauncher(page,{next=false,receipt,result,keyboard=false}={}){
+export async function leaveFinishedLauncher(page,{next=false,receipt,identifier,result,keyboard=false}={}){
   const launcher=page.locator('#beamCommand');
   await expect(launcher).toBeVisible();
   await expect(launcher.locator('#beamCommandCompletion')).toBeVisible();
   const identity=launcher.locator('#beamCommandFinishedReceipt'),status=launcher.locator('#beamCommandFinishedResult');
   if(receipt)await expect(identity).toContainText(receipt);else await expect(identity).not.toHaveText('');
+  if(identifier)await expect(launcher.locator('#beamCommandFinishedIdentifier')).toContainText(identifier);
   if(result)await expect(status).toContainText(result);else await expect(status).toContainText(/검수 완료|실물 확인 완료|입고 기록 완료|Inspection complete|Physical count confirmed|Intake recorded/);
   if(next){const advance=launcher.locator('#beamCommandFinishedNext');await expect(advance).toBeVisible();await advance.click();}
   else if(keyboard)await page.keyboard.press('Escape');

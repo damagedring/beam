@@ -7,7 +7,7 @@ import {digest} from '../../server/organization-drive-provider.mjs';
 import {organization,origin,config,profile,workerA,workerB,syntheticProvider} from '../fixtures/organization-drive.mjs';
 import {scope} from '../fixtures/master-archive.mjs';
 import {zip} from '../fixtures/scan-workload.mjs';
-import {chooseInventoryScope,chooseOutboundCarton,clickReceiptAction,enterScan,openCartons,closeScopeReceipt} from './beam-fixture.mjs';
+import {chooseInventoryScope,chooseOutboundCarton,clickReceiptAction,enterScan,openCartons,closeScopeReceipt,leaveFinishedLauncher} from './beam-fixture.mjs';
 import {combinedWorkbook} from './reference-fixture.mjs';
 
 const enabled=process.env.BEAM_ORGANIZATION_DRIVE==='1';
@@ -212,6 +212,7 @@ for(const mode of ['plain','encrypted'])test(mode+' configured archive catches u
     await prepareInventory(a.page);await prepareInventory(b.page);
     await finish(a.page,'LOC-A',12);
     await finish(b.page,'LOC-B',3);
+    await leaveFinishedLauncher(b.page,{receipt:'LOC-B'});
     await chooseInventoryScope(b.page,'LOC-C');
     await scans(b.page,2,before);
     await expect(b.page.locator('#cartonCount')).toContainText('2 / 4');
