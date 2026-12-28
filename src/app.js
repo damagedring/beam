@@ -548,6 +548,7 @@ $('backup').onchange=async e=>{
  if(state!==before){
   browserRecovery?.schedule();
   openRestoredWork();
+  navigateRecoveredReturns();
  }
 };
 function showImportProgress(){showImportNotice(language==='en'?'Reading reference data…':'기준 자료 읽는 중…');}
@@ -919,7 +920,7 @@ function openAuxiliaryCompletion(kind,source,details,current){
 function openFinishedLauncher(kind,source,details){
  return commandBar.openCompleted(source,{kind,...details});
 }
-const commandBar=attachCommandBar({$,document,window,l:beamL,navigation,showHome:beamShowHome,
+const commandBar=attachCommandBar({$,document,window,l:beamL,navigation,showHome:beamShowHome,defaultMode:()=>MappingUI.workPreferences().primary,
  openSearch:kind=>kind==='returns'?beamNewSearch():beamHome.openSearch(kind),openWorkspace:source=>workFolders.openDirectory(source),openNewTask:openReturnAdd,
  canLeave:canLeaveForLauncher,
  blocked:()=>beamL('진행 중인 입력이나 저장을 마친 뒤 이동해 주세요.','Finish the current input or save before switching work.'),
@@ -1005,6 +1006,24 @@ function openRestoredWork(){
  if(state.receipt){beamView(false);focusBeamInput('barcode');}
  else beamNewSearch(true);
 }
+// Post-recovery navigation is independent of the restored work and its reference.
+async function navigateRecoveredWork(kind,isCurrent){
+ const {primary,recovery}=MappingUI.workPreferences();
+ if(recovery==='original')return;
+ let go=recovery==='primary';
+ if(recovery==='ask'){
+  const names={returns:beamL('반품','Returns'),outbound:beamL('출고','Outbound'),inventory:beamL('재고관리','Inventory')};
+  go=await askToConfirm(beamL(names[kind]+' 작업을 복구했어요. 검수 기록은 그대로 저장되어 있어요.',names[kind]+' work is recovered. Inspection records are unchanged.'),{
+   title:beamL('복구 후 이동할 화면','After recovery'),accept:beamL('기본 작업 런처 · ','Primary launcher · ')+names[primary],alternate:beamL('복구한 작업 계속','Continue recovered work')});
+  go=go===true;
+ }
+ if(!go||!isCurrent()||!canLeaveForLauncher())return;
+ if(beamShowHome(false))commandBar.selectHomeMode(primary);
+}
+function navigateRecoveredReturns(){
+ const recovered=state,revision=workMutation;
+ void navigateRecoveredWork('returns',()=>state===recovered&&workMutation===revision);
+}
 function finishBrowserRecovery(next,clearLookup=true){
  if(clearLookup)PhoneOrderUI.clear();state=normalizedActiveWork({...next,pending:next.pending||[],store:next.store||'',sources:next.sources||{},audit:next.audit||[]});
  lastBarcode='';dirty=false;draw();setUI('saved','작업 복구 완료',false,false);openRestoredWork();
@@ -1012,7 +1031,7 @@ function finishBrowserRecovery(next,clearLookup=true){
 browserRecovery=attachReturnsRecovery({
  $,document,window,beamL,isEnglish:()=>language==='en',getState:()=>state,noticeStrips,store:returnsRecoveryStore,
  workspaceId:defaultInspectionWorkspace,WorkDelta,validateSession:Engine.validateSession,index:data=>Engine.getIndex(data).rawByReceipt,finishBrowserRecovery,
- uiConfirm,makeId,openUtilityDialog,resumeCorrection:returnReinspection.resume,
+ uiConfirm,makeId,openUtilityDialog,resumeCorrection:returnReinspection.resume,afterRestore:()=>{navigateRecoveredReturns();},
 });
 const driveExport=attachDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave, importReference:referenceImport.importReferenceFiles,delivery:completionDelivery.store,personal:completionDelivery.personal,onAuthorityChange:archives.clear});
 const oneDriveExport=attachOneDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave,delivery:completionDelivery.store,personal:completionDelivery.personal,onAuthorityChange:archives.clear});

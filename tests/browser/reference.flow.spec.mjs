@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { buffer } from 'node:stream/consumers';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { goBeamHome, clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, openCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, openCartons, returnsInspection, test } from './beam-fixture.mjs';
 import { annexMapping, chooseReferenceFile, combinedWorkbook, expectImported, mapConfirm, mapWorkbook, referenceSettings } from './reference-fixture.mjs';
 
 const originalMapping = {
@@ -740,4 +740,104 @@ test('UX-02 already connected byte-identical RAW skips profile pairing but diffe
  await expect(page.locator('#beamRawMessage')).toContainText('[MAP-CANCEL]');
  await page.locator('#beamQuery').fill('Juniper Supply');
  await expect(page.getByRole('button',{name:/Juniper Supply · 주문 1/})).toBeVisible();
+});
+
+async function setRecoveryLanding(page,primary,recovery){
+ const settings=await referenceSettings(page);
+ if(!await settings.locator('#workPreferencesButton').isVisible())await settings.getByText('연결 프로필 관리',{exact:true}).click();
+ await settings.locator('#workPreferencesButton').click();
+ const dialog=page.getByRole('dialog',{name:'기본 작업 및 복구 화면'});
+ await expect(dialog).toBeVisible();
+ await dialog.locator('#profilePrimaryWork').selectOption(primary);
+ await dialog.locator('#profileRecoveryLanding').selectOption(recovery);
+ await dialog.getByRole('button',{name:'저장',exact:true}).click();
+ await expect(dialog).toBeHidden();
+ await settings.getByRole('button',{name:'닫기',exact:true}).click();
+}
+for(const primary of ['returns','outbound','inventory'])test('primary launcher recovery '+primary+' preserves original Returns work and scan identity',async({beam:page})=>{
+ await returnsInspection(page,{singleOrder:true});
+ await enterScan(page.locator('#barcode'),'0012345678901');
+ const active=page.locator('#workTabs [aria-current=true]');
+ const batch=await active.getAttribute('data-work-tab');
+ await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+ await setRecoveryLanding(page,primary,'primary');
+ const exported=await exportProfiles(page);
+ expect(exported.profiles[exported.active].workPreferences).toEqual({primary,recovery:'primary'});
+ await page.reload();
+ await expect(page.locator('[data-command-mode='+primary+']')).toHaveAttribute('aria-current','true');
+ await page.locator('#beamRecoverDraft').click();
+ await expect(page.locator('body')).toHaveAttribute('data-beam-view','home');
+ await expect(page.locator('[data-command-mode='+primary+']')).toHaveAttribute('aria-current','true');
+ await expect(page.locator('#beamHomeRecentList .beam-home-recent-row')).toHaveCount(1);
+ await page.locator('#beamHomeRecentList .beam-home-recent-row').click();
+ await expect(page.locator('#barcode')).toBeEditable();
+ await expect(page.locator('#workTabs [aria-current=true]')).toHaveAttribute('data-work-tab',batch);
+ await expect(page.locator('#actual')).toHaveText('1');
+});
+test('ask recovery landing: original or primary with no change to restored work',async({beam:page})=>{
+ await returnsInspection(page,{singleOrder:true});
+ await enterScan(page.locator('#barcode'),'0012345678901');
+ const batch=await page.locator('#workTabs [aria-current=true]').getAttribute('data-work-tab');
+ await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+ await setRecoveryLanding(page,'inventory','ask');
+ await page.reload();
+ await page.locator('#beamRecoverDraft').click();
+ const choice=page.getByRole('dialog',{name:'복구 후 이동할 화면'});
+ await expect(choice).toBeVisible();
+ await choice.getByRole('button',{name:'복구한 작업 계속',exact:true}).click();
+ await expect(page.locator('#barcode')).toBeEditable();
+ await expect(page.locator('#workTabs [aria-current=true]')).toHaveAttribute('data-work-tab',batch);
+ await expect(page.locator('#actual')).toHaveText('1');
+ await page.reload();await page.locator('#beamRecoverDraft').click();
+ await choice.getByRole('button',{name:'기본 작업 런처 · 재고관리',exact:true}).click();
+ await expect(page.locator('body')).toHaveAttribute('data-beam-view','home');
+ await expect(page.locator('[data-command-mode=inventory]')).toHaveAttribute('aria-current','true');
+ await page.locator('#beamHomeRecentList .beam-home-recent-row').click();
+ await expect(page.locator('#workTabs [aria-current=true]')).toHaveAttribute('data-work-tab',batch);
+ await expect(page.locator('#actual')).toHaveText('1');
+});
+test('legacy search trigger stays in top-left on home and work launcher and preserves action',async({beam:page})=>{
+ for(const viewport of [{width:390,height:844},{width:1280,height:760}]){
+  await page.setViewportSize(viewport);
+  const browse=page.locator('#beamCommandBrowse'),bar=page.locator('.beam-command-bar');
+  await expect(browse).toBeVisible();
+  let b=await browse.boundingBox(),a=await bar.boundingBox();
+  expect(b.x).toBeLessThanOrEqual(24);expect(b.y+b.height).toBeLessThanOrEqual(a.y+1);
+ }
+ await returnsInspection(page,{singleOrder:true});
+ await page.locator('#beamBack').click();
+ const browse=page.locator('#beamCommandBrowse');
+ await expect(browse).toBeVisible();
+ const b=await browse.boundingBox(),a=await page.locator('.beam-command-bar').boundingBox();
+ expect(b.x).toBeLessThanOrEqual(24);expect(b.y+b.height).toBeLessThanOrEqual(a.y+1);
+ await browse.click();await expect(page.locator('#beamQuery')).toBeVisible();
+});
+
+test('independent new-work action works without workflow selection on mobile and desktop',async({beam:page},info)=>{
+ for(const view of [{width:390,height:844},{width:1280,height:760}]){
+  await page.setViewportSize(view);
+  for(const theme of ['light','dark']){
+   await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+   const create=page.locator('#beamCommandNewTask'),bar=page.locator('.beam-command-bar');
+   await expect(create).toBeVisible();
+   expect(await create.evaluate(el=>!!el.closest('.beam-command-bar'))).toBe(false);
+   const b=await create.boundingBox(),a=await bar.boundingBox();
+   expect(b.height).toBeGreaterThanOrEqual(44);expect(b.y).toBeGreaterThan(a.y+a.height);
+   expect(b.x+b.width).toBeLessThanOrEqual(view.width);
+   await page.evaluate(()=>document.fonts.ready);
+   const balance=await page.evaluate(()=>{
+    const word=document.querySelector('#beamHomeTitle>span'),mark=document.querySelector('#beamHomeTitle .beam-masthead-mark');
+    const c=document.createElement('canvas').getContext('2d'),style=getComputedStyle(word);
+    c.font=style.fontWeight+' '+style.fontSize+' Geist';const cap=c.measureText('B').actualBoundingBoxAscent;
+    return {cap,symbol:mark.getBoundingClientRect().height};
+   });
+   expect(balance.cap/balance.symbol).toBeGreaterThan(.8);
+   expect(balance.cap/balance.symbol).toBeLessThan(1.25);
+   await page.screenshot({path:info.outputPath('launcher-'+view.width+'-'+theme+'.png')});
+  }
+ }
+ await page.locator('#beamCommandChoose').click();
+ await page.locator('[data-command-mode=outbound]').click();
+ await page.locator('#beamCommandNewTask').click();
+ await expect(page.locator('#returnAddDialog')).toBeVisible();
 });

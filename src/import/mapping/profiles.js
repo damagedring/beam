@@ -25,6 +25,16 @@ export const profileConnectionSignature=p=>JSON.stringify({
  file:Object.fromEntries(Object.entries(p.file).map(([kind,{signature,...mapping}])=>[kind,mapping])),
 },order);
 export const cartonConnectionSignature=p=>JSON.stringify({...(p.dispatchProfile?.mapping?{outbound:p.dispatchProfile.mapping}:{}),...p.cartonMappings},order);
+// Navigation preference only: never participates in source mapping or work identity.
+export const primaryWorkModes=['returns','outbound','inventory'];
+export const recoveryLandingModes=['original','primary','ask'];
+export function validateWorkPreferences(value){
+ if(value===undefined)return {primary:'returns',recovery:'original'};
+ if(!value||typeof value!=='object'||Array.isArray(value)||
+  Object.keys(value).some(key=>!['primary','recovery'].includes(key))||
+  !primaryWorkModes.includes(value.primary)||!recoveryLandingModes.includes(value.recovery))throw Error('Invalid work preferences');
+ return {primary:value.primary,recovery:value.recovery};
+}
 export const visibleProfileCount=profiles=>Object.values(profiles).filter(p=>!p.archived).length;
 export const maxRetainedProfiles=200;
 export const sameProfileContents=(a,b)=>a.name===b.name&&contents(a)===contents(b);

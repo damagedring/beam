@@ -3,7 +3,7 @@ import { createBrowserRecovery, createReturnsRecoveryScope, hasRecoveryRecords, 
 
 export function attachReturnsRecovery({
  $,document,window,beamL,isEnglish,getState,noticeStrips,store,workspaceId,WorkDelta,validateSession,index,
- finishBrowserRecovery,resumeCorrection,uiConfirm,makeId,openUtilityDialog,
+ finishBrowserRecovery,resumeCorrection,afterRestore,uiConfirm,makeId,openUtilityDialog,
 }){
 function hasBrowserRecoveryWork(){return hasRecoveryRecords(getState());}
 let lastRecoveryNotice='';
@@ -75,7 +75,7 @@ const browserRecovery=createBrowserRecovery({
  confirmDiscard:confirmBrowserRecoveryDiscard,
  confirmReplace:()=>uiConfirm(beamL('이 기준 자료의 이전 복구본을 현재 검수 기록으로 바꿀까요?','Replace the previous recovery for this reference data with the current inspection records?')),
  finishRestore:plan=>finishBrowserRecovery(WorkDelta.finalizeRestore(plan)),
- resumeCorrection,
+ resumeCorrection,afterRestore,
  id:makeId,now:()=>new Date().toISOString(),paint:paintBrowserRecovery,
 });
 $('beamRecoverDraft').onclick=()=>browserRecovery.recover();

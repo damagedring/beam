@@ -375,3 +375,20 @@ test('legacy modified profile can be explicitly updated; default merge remains n
  assert.deepEqual(Object.keys(read().profiles),['site']);
  assert.deepEqual(read().profiles.site.locationRules.eligibleTypes,['HOLD']);
 });
+
+test('work preference is validated, defaults to original recovery, and does not affect source mapping identity',async()=>{
+ const {validateWorkPreferences,profileConnectionSignature,cartonConnectionSignature,mergeLocalProfiles}=await import('../src/import/mapping/profiles.js');
+ assert.deepEqual(validateWorkPreferences(undefined),{primary:'returns',recovery:'original'});
+ for(const primary of ['returns','outbound','inventory'])for(const recovery of ['original','primary','ask'])
+  assert.deepEqual(validateWorkPreferences({primary,recovery}),{primary,recovery});
+ for(const value of [null,{},[],{primary:'inbound',recovery:'ask'},{primary:'returns',recovery:'different'},{primary:'returns',recovery:'original',hidden:true}])
+  assert.throws(()=>validateWorkPreferences(value));
+ const p={name:'QA',file:{},paste:{},lineage:'12345678-1234-4234-8234-123456789abc'};
+ const changed={...p,workPreferences:{primary:'inventory',recovery:'ask'}};
+ assert.equal(profileConnectionSignature(p),profileConnectionSignature(changed));
+ assert.equal(cartonConnectionSignature(p),cartonConnectionSignature(changed));
+ const current={version:1,active:'qa',profiles:{qa:p}},incoming={version:1,active:'other',profiles:{other:changed}};
+ const result=mergeLocalProfiles(current,incoming).store;
+ assert.deepEqual(Object.keys(result.profiles),['qa']);
+ assert.deepEqual(result.profiles.qa.workPreferences,changed.workPreferences);
+});

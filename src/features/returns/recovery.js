@@ -137,6 +137,7 @@ export function createBrowserRecovery(api){
    if(scoped)active.context=api.context();
    active.draft=null;savedVersion=version;tell('restored');
    if(accepted.correction)api.resumeCorrection?.(accepted);
+   else api.afterRestore?.();
    return true;
   }catch(error){if(still(active.context))tell('restore-error',draft);return false;}
   finally{acting=false;if(rerun){rerun=false;void flush();}}

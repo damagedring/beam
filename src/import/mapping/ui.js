@@ -1,4 +1,4 @@
-import { mergeLocalProfiles, legacyProfileUpdateCandidates, validProfileLineage, sameProfileContents, profileConnectionSignature, cartonConnectionSignature, visibleProfileCount, maxRetainedProfiles, validatePhysicalGrades } from './profiles.js';
+import { mergeLocalProfiles, legacyProfileUpdateCandidates, validProfileLineage, sameProfileContents, profileConnectionSignature, cartonConnectionSignature, visibleProfileCount, maxRetainedProfiles, validatePhysicalGrades, validateWorkPreferences } from './profiles.js';
 import { recognizedColumns, planColumnRecognition } from './column-recognition.js';
 import { createMappingPreferences } from './profile-preferences.js';
 import { createMappingDialog } from './dialog.js';
@@ -83,7 +83,7 @@ export function createMappingUI({
  function validateStore(input,{local=false}={}){
   if(!input||input.version!==1||typeof input.active!=='string'||!input.profiles||typeof input.profiles!=='object'||Array.isArray(input.profiles))throw Error(t('지원하지 않는 프로필 파일입니다.','Unsupported profile file.'));
   const lineages=new Set();const entries=Object.entries(input.profiles);if(!entries.length||entries.length>(local?maxRetainedProfiles:50)||visibleProfileCount(input.profiles)>50)throw Error(t('프로필은 1~50개까지 가능합니다.','Between 1 and 50 profiles are supported.'));const out={version:1,active:input.active,profiles:Object.create(null)},names=new Set();
-  for(const [id,profile] of entries){if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id)||['__proto__','prototype','constructor'].includes(id)||!profile||typeof profile.name!=='string'||!profile.name.trim()||profile.name.length>100)throw Error('Invalid profile identity');if(names.has(profile.name))throw Error('Duplicate profile names');names.add(profile.name);if(profile.archived!==undefined&&(!local||profile.archived!==true))throw Error('Invalid archived profile');if(profile.lineage!==undefined){if(!validProfileLineage(profile.lineage)||lineages.has(profile.lineage))throw Error('Invalid profile lineage');lineages.add(profile.lineage);}const dest={name:profile.name,file:{},paste:{},...(profile.lineage?{lineage:profile.lineage}:{}),...(profile.archived?{archived:true}:{}),...(profile.locationRules===undefined?{}:{locationRules:validateLocationRules(profile.locationRules)}),...(profile.labelPapers===undefined?{}:{labelPapers:validateLabelPapers(profile.labelPapers)}),...(profile.returnReport===undefined?{}:{returnReport:validateReturnReportProfile(profile.returnReport)}),...(profile.dispatchProfile===undefined?{}:{dispatchProfile:validateDispatchProfile(profile.dispatchProfile)}),...(profile.cartonMappings===undefined?{}:{cartonMappings:validateCartonMappings(profile.cartonMappings)})};
+  for(const [id,profile] of entries){if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id)||['__proto__','prototype','constructor'].includes(id)||!profile||typeof profile.name!=='string'||!profile.name.trim()||profile.name.length>100)throw Error('Invalid profile identity');if(names.has(profile.name))throw Error('Duplicate profile names');names.add(profile.name);if(profile.archived!==undefined&&(!local||profile.archived!==true))throw Error('Invalid archived profile');if(profile.lineage!==undefined){if(!validProfileLineage(profile.lineage)||lineages.has(profile.lineage))throw Error('Invalid profile lineage');lineages.add(profile.lineage);}const dest={name:profile.name,file:{},paste:{},...(profile.lineage?{lineage:profile.lineage}:{}),...(profile.archived?{archived:true}:{}),...(profile.workPreferences===undefined?{}:{workPreferences:validateWorkPreferences(profile.workPreferences)}),...(profile.locationRules===undefined?{}:{locationRules:validateLocationRules(profile.locationRules)}),...(profile.labelPapers===undefined?{}:{labelPapers:validateLabelPapers(profile.labelPapers)}),...(profile.returnReport===undefined?{}:{returnReport:validateReturnReportProfile(profile.returnReport)}),...(profile.dispatchProfile===undefined?{}:{dispatchProfile:validateDispatchProfile(profile.dispatchProfile)}),...(profile.cartonMappings===undefined?{}:{cartonMappings:validateCartonMappings(profile.cartonMappings)})};
    for(const source of ['file','paste']){const profiles=profile[source];if(!profiles||typeof profiles!=='object'||Array.isArray(profiles))throw Error('Invalid profile collection');for(const [kind,p] of Object.entries(profiles)){if(!kinds.includes(kind))throw Error('Invalid mapping role');dest[source][kind]=validateProfile(p,kind);}}
    if(profile.physicalGrades!==undefined)dest.physicalGrades=validatePhysicalGrades(profile.physicalGrades);
    out.profiles[id]=dest;
@@ -150,7 +150,7 @@ export function createMappingUI({
  const modal=createMappingDialog({document,node,t,getProfileName:()=>db.profiles[db.active].name,getNotify:()=>notifyProfile});
  function option(select,value,label){select.append(node('option',label,{value:String(value)}));}
  const {validateLocationRules,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,
-  editLocationRules,editLabelPapers,editReturnReportProfile,editDispatchProfile}=createMappingPreferences({
+  editLocationRules,editLabelPapers,editReturnReportProfile,editDispatchProfile,workPreferences,editWorkPreferences}=createMappingPreferences({
   getStore:()=>db,isBusy:()=>busy,copy,modal,node,t,option,persist,refresh,draw,onError:message=>{storageNote=message;refresh();},
   defaultInspectionWorkspace,cartonProfiles,validateCartonMappings,returnReportFields,validateReturnReportProfile,
   dispatchFields,validateDispatchProfile,validateLabelPapers,locationTypeKey,readLocationRows,
@@ -661,11 +661,11 @@ export function createMappingUI({
    organization:()=>organizationMode?{name:organizationProfile?.name}:null,
    getProfileOrigin:()=>driveProfiles.has(db.active)?'drive':'device',getActiveWorkbook:()=>{if(activeWorkbook?.isCurrent())return {...activeWorkbook,needsReconnect:activeProfileChanged()};const name=readRawSource();return typeof name==='string'&&/\.xls[xm]$/iu.test(name)?{name,origin:'unknown'}:null;},
    editConnection, editName, archiveProfile, restoreProfile, editLocationRules, editReturnReportProfile, editPhysicalGrades,
-   editDispatchProfile, editLabelPapers, download, runCombinedWorkbook,
+   editDispatchProfile, editLabelPapers, editWorkPreferences, download, runCombinedWorkbook,
    setStorageNote:value=>{storageNote=value;}, localizers, statusNodes, refresh,
   });
  }
 
  return {begin,init,refresh,importProfile,setOrganizationProfile,referenceAdmission,admitReference,organizationCartonProfile,
-  organizationMode:()=>organizationMode,activeWorkbookUsesOtherProfile:()=>activeProfileChanged(),exampleConnection,editConnection,forgetSources,physicalGrades,returnReferenceHeaders,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,rememberWorkbook,rememberFileOrigin,referenceFileOrigin,setActiveWorkbook,offerWorkbookRetry,reportReferenceConflict,waitForProfileImport,isBusy:()=>busy};
+  organizationMode:()=>organizationMode,activeWorkbookUsesOtherProfile:()=>activeProfileChanged(),exampleConnection,editConnection,forgetSources,physicalGrades,returnReferenceHeaders,locationRules,labelPapers,returnReportProfile,workPreferences:()=>organizationMode?validateWorkPreferences(activeInspectionProfile()?.workPreferences):workPreferences(),dispatchProfile,cartonProfile,saveCartonMapping,rememberWorkbook,rememberFileOrigin,referenceFileOrigin,setActiveWorkbook,offerWorkbookRetry,reportReferenceConflict,waitForProfileImport,isBusy:()=>busy};
 }

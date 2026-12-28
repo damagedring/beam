@@ -1,5 +1,6 @@
 <main id="beamHome" aria-labelledby="beamHomeTitle" tabindex="-1">
  <div class="beam-home-hero">
+  <button id="beamCommandBrowse" type="button" data-ko="검색 화면 열기" data-en="Open search screen">검색 화면 열기</button>
   <h1 id="beamHomeTitle" aria-label="Beam"><span lang="en">Beam</span></h1>
   <div id="beamHomeLauncher"></div>
   <section id="beamHomeRecent" aria-labelledby="beamHomeRecentTitle">
@@ -11,6 +12,7 @@
    <p id="beamHomeRecentEmpty" hidden data-ko="아직 최근 작업이 없어요." data-en="No recent work yet.">아직 최근 작업이 없어요.</p>
    <p id="beamHomeRecentStatus" role="status" hidden></p>
   </section>
+   <button id="beamCommandNewTask" data-button-content="leading" type="button" aria-haspopup="dialog" aria-controls="returnAddDialog" data-ko-label="새 작업" data-en-label="New work" aria-label="새 작업"><svg class="beam-command-new-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-add"/></svg><span data-ko="새 작업" data-en="New work">새 작업</span></button>
  </div>
  <div id="workFolderActions" role="group" aria-label="작업폴더" data-ko-label="작업폴더" data-en-label="Work folders" hidden>
   <button type="button" id="workFolderSearchAction" aria-controls="workFolderDialog">

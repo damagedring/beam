@@ -2,7 +2,7 @@ export function attachProfileShelf({
  document, performance, getStore, storeForExport, isBusy, getLastWorkbook, isImportBusy,
  node, t, role, chooseProfile, fileMappingCount, savedConnections,
  editConnection, editName, archiveProfile, restoreProfile, editLocationRules, editReturnReportProfile, editPhysicalGrades,
- editDispatchProfile, editLabelPapers, download, runCombinedWorkbook,
+ editDispatchProfile, editLabelPapers, editWorkPreferences, download, runCombinedWorkbook,
  setStorageNote, localizers, statusNodes, refresh, getProfileOrigin, getActiveWorkbook, organization=()=>null,
 }) {
   const shelf=document.getElementById('profileShelf'),details=document.getElementById('dataProfileDetails'),dialog=document.getElementById('dataDialog');
@@ -90,6 +90,7 @@ export function attachProfileShelf({
   action(actions,'프로필 삭제','Delete profile',archiveProfile,null,'archiveProfileButton',()=>!!organization()||entries().length<2);
   const restore=action(actions,'삭제한 프로필 복원','Restore deleted profiles',restoreProfile,null,'restoreProfileButton',()=>!!organization()||entries().length>=50);
   localizers.push(()=>{restore.hidden=!Object.values(getStore().profiles).some(p=>p.archived);});
+  action(actions,'기본 작업 및 복구 화면','Primary work and recovery',editWorkPreferences,null,'workPreferencesButton',()=>!!organization());
   action(actions,'위치 표시 규칙','Location display rules',editLocationRules,null,'locationRulesButton');
   action(actions,'반품 보고 메시지','Return report message',editReturnReportProfile,null,'returnReportProfileButton');
   action(actions,'실물 등급','Physical grades',editPhysicalGrades,null,'physicalGradesProfileButton',()=>!!organization());

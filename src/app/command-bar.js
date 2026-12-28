@@ -8,7 +8,7 @@ const modes=[
  {kind:'returns',word:'Returns',ko:'반품'},
 ];
 // The command bar sends identifiers to the existing workflows, never to product scan handlers.
-export function attachCommandBar({$,document,window,l,resolve,navigation,showHome,openSearch,openWorkspace,openNewTask,canLeave,blocked,active,cartons,openCarton,paintReturns}){
+export function attachCommandBar({$,document,window,l,resolve,navigation,showHome,openSearch,openWorkspace,openNewTask,canLeave,blocked,active,cartons,openCarton,paintReturns,defaultMode=()=>'returns'}){
  const dialog=$('beamCommand'),form=$('beamCommandForm'),choose=$('beamCommandChoose');
  const input=$('beamCommandValue'),label=$('beamCommandLabel'),go=$('beamCommandGo');
  const selection=$('beamCommandSelection'),menu=$('beamCommandChoices'),feedback=$('beamCommandFeedback');
@@ -40,7 +40,7 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   if(!dialog.hasAttribute('data-launcher-home'))return;
   delete dialog.dataset.launcherHome;
   dialog.append(panel);
-  form.querySelector('.beam-command-bar').insertBefore(close,create);
+  form.querySelector('.beam-command-bar').append(close);
   heroAnchor.after(hero);
   hero.append(workMark);
   document.dispatchEvent(new window.CustomEvent('beam-launcher-home',{detail:false}));
@@ -115,7 +115,8 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   const inventory=selected?.kind==='inventory';
   const returns=selected?.kind==='returns';
   resume.hidden=inline()||!navigation.isInspection();
-  tools.hidden=!homeLayout()||(!selected&&resume.hidden);
+  browse.hidden=!homeLayout()||!selected;
+  tools.hidden=!homeLayout()||resume.hidden;
   returnsFilters.hidden=!returns;
   const prompt=selected?.kind==='outbound'?l('박스 라벨','Carton label'):inventory
    ?l('로케이션 / 라벨','Location / carton'):selected?.kind==='returns'
@@ -150,8 +151,8 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   leavePanel();openWorkspace(source);
  };
  menu.append(workspace);
- const create=$('beamCommandNewTask'),bar=form.querySelector('.beam-command-bar');
- bar.append(create);
+ const create=$('beamCommandNewTask');
+
  create.onclick=()=>{
   if(!canLeave()){dropdown(false);announce(blocked());return;}
   const source=inline()?create:scanOrigin()??trigger;
@@ -178,14 +179,14 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   epoch++;leaving=false;trigger=null;inventoryLocation='';
   if(isHome){
    dialog.dataset.home='';delete dialog.dataset.dock;dialog.setAttribute('role','region');
-   homeAnchor.append(dialog);bar.append(create);
-   selected=modes.find(item=>item.kind==='returns');
+   homeAnchor.append(dialog);
+   selected=modes.find(item=>item.kind===defaultMode()&&item.kind!=='inbound')??modes.find(item=>item.kind==='returns');
    const context=active(null);
    returnMode=context.returnMode;received.checked=context.includeReceived;channels();
    input.value='';box.value='';clue.value='';clearMatches();dropdown(false);announce('');update();
    dialog.show();
   }else{
-   delete dialog.dataset.home;dialog.removeAttribute('role');dockAnchor.after(dialog);bar.append(create);
+   delete dialog.dataset.home;dialog.removeAttribute('role');dockAnchor.after(dialog);
   }
  }
  navigation.watchView(view=>{presentation++;placeHome(view==='home');});
@@ -376,5 +377,11 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   next.hidden=!finished?.next;
   next.onclick=finished?.next?()=>{leavePanel();finished.next();}:null;
  }
- return {openFrom,openCompleted:(source,finished)=>openFrom(source,finished)};
+ function selectHomeMode(kind){
+  if(!inline()||!dialog.open)return false;
+  const mode=modes.find(item=>item.kind===kind&&kind!=='inbound');
+  if(!mode)return false;
+  epoch++;selected=mode;inventoryLocation='';input.value='';box.value='';clue.value='';clearMatches();dropdown(false);announce('');update();input.focus({preventScroll:true});return true;
+ }
+ return {selectHomeMode,openFrom,openCompleted:(source,finished)=>openFrom(source,finished)};
 }
