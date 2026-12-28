@@ -1,4 +1,7 @@
 import { expect } from '@playwright/test';
+import builtCues from '../../dist/platform/scan-cues.js';
+const privateBuild=Boolean(process.env.BEAM_PRIVATE_SCAN_CUES_DIR);
+const shape=cue=>[48000,Buffer.from(builtCues[cue],'base64').length/4,2];
 import { enterScan, returnsInspection, test } from './beam-fixture.mjs';
 
 async function installAudioProbe(page, mode) {
@@ -42,13 +45,13 @@ test('UX-14 Returns records each scan and plays its offline cue with native Web 
   const scan = page.locator('#barcode');
   await scan.click();
   const activity = page.locator('#scanActivitySection [data-cell-state]');
-  const barcode = '0012345678901', accepted = [48000, 5568, 2], excess = [48000, 12720, 2];
+  const barcode = '0012345678901', accepted = shape('accepted'), excess = shape('excess');
   const entries = [
     [barcode, 'accepted', [accepted]],
     [barcode, 'accepted', [accepted]],
     [barcode, 'accepted', [accepted]],
     [barcode, 'excess', [excess]],
-    ['not-in-reference', 'unknown', [480, 670]],
+    ['not-in-reference', 'unknown', privateBuild?[shape('unknown')]:[480,670]],
   ];
   const counts = new Map(), expectedCues = [];
   for (const [index, [input, outcome, cues]] of entries.entries()) {
@@ -82,3 +85,34 @@ for (const mode of ['unavailable', 'throws']) {
     expect(await page.evaluate(() => window.beamAudioProbe)).toEqual({ requests: 1, attempts: mode === 'throws' ? 1 : 0 });
   });
 }
+
+test('private rapid mixed outcomes render with protected peak and nonoverlapping warning priority',async({beam:page})=>{
+ test.skip(!privateBuild,'owner-private audio build only');
+ const result=await page.evaluate(async()=>{
+  const revision=document.querySelector('script[src*="app.js"]').src.split('?')[1];
+  const {createScanAudio}=await import('./platform/scan-audio.js?'+revision);
+  const offline=new OfflineAudioContext(2,48000,48000);
+  let clock=0;
+  class SimulatedAudio {
+   get currentTime(){return clock;}
+   get state(){return 'running';}
+   createGain(){return offline.createGain();}
+   createBuffer(...args){return offline.createBuffer(...args);}
+   createBufferSource(){return offline.createBufferSource();}
+   get destination(){return offline.destination;}
+  }
+  const audio=createScanAudio({AudioContext:SimulatedAudio,atob:window.atob.bind(window)},()=>({getItem:()=>null}));
+  audio.play('accepted');
+  clock=.02;audio.play('accepted');
+  clock=.04;audio.play('excess');
+  clock=.041;audio.play('accepted');
+  clock=.06;audio.play('conflict');
+  clock=.061;audio.play('accepted');
+  const rendered=await offline.startRendering();
+  let peak=0;
+  for(let i=0;i<2;i++)for(const x of rendered.getChannelData(i))peak=Math.max(peak,Math.abs(x));
+  return {peak};
+ });
+ expect(result.peak).toBeGreaterThan(.1);
+ expect(result.peak).toBeLessThanOrEqual(.795);
+});

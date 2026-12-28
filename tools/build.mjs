@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateModuleGraph, versionModule } from './module-graph.mjs';
@@ -79,12 +79,31 @@ const exampleBytes = Buffer.from(
   'export const workbookBase64 = ' + JSON.stringify(exampleWorkbook.toString('base64')) + ';\n' +
   'export const profileText = ' + JSON.stringify(exampleProfile.toString('utf8')) + ';\n',
 );
-// Embed first-party PCM as a local module; playing it never needs a media fetch.
-const scanCueBytes = Buffer.from('export default ' + JSON.stringify(Object.fromEntries(
-  await Promise.all(['accepted', 'excess'].map(async cue => [
-    cue, (await readSource(`assets/scan/${cue}.pcm`)).toString('base64'),
-  ])),
-)) + ';\n');
+// Default distribution keeps the first-party offline samples. Licensed local
+// UI samples are accepted only by an explicit owner-private build, never CI.
+const privateCueDir=process.env.BEAM_PRIVATE_SCAN_CUES_DIR;
+let scanCues;
+if(privateCueDir!==undefined){
+ if(!privateCueDir||process.env.BEAM_PRIVATE_STAGE!=='1'||process.env.CI||process.env.GITHUB_ACTIONS)
+  throw Error('Private cue assets are not allowed in release/CI builds');
+ const dir=await realpath(privateCueDir),rootReal=await realpath(root),info=await lstat(privateCueDir);
+ if(!info.isDirectory()||info.isSymbolicLink()||(info.mode&0o077)||dir===rootReal||dir.startsWith(rootReal+'/'))
+  throw Error('Private cue assets must use a separate owner-only directory');
+ scanCues=Object.fromEntries(await Promise.all(['accepted','excess','unknown'].map(async cue=>{
+  const path=join(dir,cue+'.pcm'),stat=await lstat(path);
+  if(!stat.isFile()||stat.isSymbolicLink()||(stat.mode&0o077)||stat.size<1920||stat.size>192000||stat.size%4)
+   throw Error('Invalid private cue input');
+  const pcm=await readFile(path);
+  let peak=0;for(let i=0;i<pcm.length;i+=2)peak=Math.max(peak,Math.abs(pcm.readInt16LE(i)));
+  if(!peak||peak>26029||pcm.readInt32LE(0)||pcm.readInt32LE(pcm.length-4))throw Error('Private cue headroom/fade validation failed');
+  return [cue,pcm.toString('base64')];
+ })));
+}else{
+ scanCues=Object.fromEntries(await Promise.all(['accepted','excess'].map(async cue=>[
+  cue,(await readSource(`assets/scan/${cue}.pcm`)).toString('base64'),
+ ])));
+}
+const scanCueBytes=Buffer.from('export default '+JSON.stringify(scanCues)+';\n');
 const archiveAssets=await archiveBuildAssets(root);
 const jsSources=new Map(await Promise.all(files.filter(name=>name.endsWith('.js')).map(async name=>[
   name, name===archiveLibrary ? archiveAssets.module : name===scanCueModule ? scanCueBytes : name===exampleModule ? exampleBytes : name===organizationModule&&!organizationEnabled ?
