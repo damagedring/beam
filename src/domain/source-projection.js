@@ -24,3 +24,29 @@ export function sourceFromRow(row,record,fallback,number){
 export const sourceRow=record=>{const value=metadata.get(record);return value?.source.valid?value:null;};
 export const keepCartonSource=(index,lines)=>{cartonLines.set(index,lines);return index;};
 export const cartonSource=index=>cartonLines.get(index)??[];
+
+// Only known product/planned-quantity labels may accompany a local normalized
+// recovery baseline. They are display metadata, never reference values or proof.
+const recoveredLabels=new WeakMap();
+const labelRoles=['sku','barcode','name','brand','qty'];
+const safeLabel=value=>typeof value==='string'&&value.length>0&&value.length<=96&&value.isWellFormed()&&/^[\p{L}\p{N} _./()\-·]+$/u.test(value)&&/\p{L}/u.test(value)&&!/[0-9]{7,}|[0-9]{2,4}[- ][0-9]{3,4}[- ][0-9]{4}/u.test(value);
+export function checkedRecoveredHeaderLabels(value){
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!labelRoles.includes(k)||!safeLabel(value[k])))return null;
+ return Object.fromEntries(labelRoles.filter(k=>Object.hasOwn(value,k)).map(k=>[k,value[k]]));
+}
+export function mappedRecoveryLabels(records){
+ let agreed=null;const visited=new Set();
+ for(const row of records){
+  const source=sourceRow(row)?.source,stored=recoveredLabels.get(row),identity=source??stored;
+  if(!identity)return null;if(visited.has(identity))continue;visited.add(identity);
+  const labels=source?Object.fromEntries(labelRoles.flatMap(role=>safeLabel(source.headers[source.roles[role]])?[[role,source.headers[source.roles[role]]]]:[])):stored;
+  if(!labels)return null;
+  if(!agreed)agreed={...labels};else for(const role of Object.keys(agreed))if(agreed[role]!==labels[role])delete agreed[role];
+ }
+ return agreed&&Object.keys(agreed).length?agreed:null;
+}
+export function attachRecoveredHeaderLabels(records,value){
+ const labels=checkedRecoveredHeaderLabels(value);if(!labels)return false;
+ for(const row of records)if(row&&typeof row==='object')recoveredLabels.set(row,labels);
+ return true;
+}

@@ -1,4 +1,4 @@
-import {sourceRow} from '../../domain/source-projection.js';
+import {sourceRow,mappedRecoveryLabels} from '../../domain/source-projection.js';
 
 // Each projected row remains a scan or an actual action, never a planned
 // source row or aggregate. Raw cells are populated only on a unique join.
@@ -6,7 +6,7 @@ const key=(scope,kind,code)=>JSON.stringify([scope,kind,typeof code==='string'?c
 const signature=values=>JSON.stringify(values);
 const canonical=v=>v==null?'':String(v);
 const EMPTY=Object.freeze([]);
-export function inspectionTableProjection(history,records,recordScope,eventScope){
+export function inspectionTableProjection(history,records,recordScope,eventScope,{l=(ko,en)=>en}={}){
  const sources=new Map(),indices=new Map(),sourceMappings=new Map();
  let hasRecords=false,missing=false,omitted=false;
  for(const record of records){
@@ -25,21 +25,27 @@ export function inspectionTableProjection(history,records,recordScope,eventScope
   }
  }
  const schema=sources.size===1?[...sources.keys()][0]:null;
- const headers=sources.size===1?[...sources.values()][0].slice():[];
+ let headers=sources.size===1?[...sources.values()][0].slice():[];
  const state=sources.size>1?'mixed':!headers.length?'missing':missing?'partial':'ready';
  const priorityRoles=['sku','barcode','name','brand','qty','receipt','id','external','loc','returnTracking','trackingNo','seller','store','company','storeCode','returnReasonCode','expectedInventoryStatus','returnReceiptStatus','grade','verificationUnit','unitsPerCase','caseBarcode'];
  const mappings=[...sourceMappings.values()];
- const defaultColumns=headers.map((_,i)=>i).filter(index=>priorityRoles.some(role=>mappings.length&&mappings.every(mapping=>mapping[role]===index)));
+ let defaultColumns=headers.map((_,i)=>i).filter(index=>priorityRoles.some(role=>mappings.length&&mappings.every(mapping=>mapping[role]===index)));
 
  const matchCache=new Map();
+ function matchingRecords(event){
+  if(event.action)return EMPTY;
+  const scope=eventScope(event),barcode=event.barcode,sku=event.sku;
+  let matches=barcode?indices.get(key(scope,'barcode',barcode))??EMPTY:EMPTY;
+  if(matches.length&&sku)matches=matches.filter(record=>!record.sku||record.sku===sku);
+  if(!matches.length&&sku)matches=(indices.get(key(scope,'sku',sku))??EMPTY).filter(record=>!barcode||!record.barcode||record.barcode===barcode);
+  return matches;
+ }
  function match(event){
   if(!schema||event.action)return {cells:EMPTY,join:'unavailable'};
   const scope=eventScope(event), barcode=event.barcode,sku=event.sku;
   const cacheKey=JSON.stringify([scope,barcode,sku]);
   if(matchCache.has(cacheKey))return matchCache.get(cacheKey);
-  let matches=barcode?indices.get(key(scope,'barcode',barcode))??EMPTY:EMPTY;
-  if(matches.length&&sku)matches=matches.filter(record=>!record.sku||record.sku===sku);
-  if(!matches.length&&sku)matches=(indices.get(key(scope,'sku',sku))??EMPTY).filter(record=>!barcode||!record.barcode||record.barcode===barcode);
+  const matches=matchingRecords(event);
   let result={cells:EMPTY,join:matches.length?'unavailable':'unmatched'};
   if(matches.length){
    const values=matches.map(sourceRow);
@@ -58,12 +64,41 @@ export function inspectionTableProjection(history,records,recordScope,eventScope
   return {...item,...joined,rowId:JSON.stringify([item.id??'',item.sequence??'',i,item.status??'',item.action??''])};
  });
  const chron=items=>items.map((item,index)=>({item,index,at:typeof item.at==='number'?item.at:Date.parse(item.at)})).sort((a,b)=>(Number.isFinite(a.at)?a.at:Infinity)-(Number.isFinite(b.at)?b.at:Infinity)||a.index-b.index).map(x=>x.item);
- return {headers,defaultColumns,state,omitted,hasRecords,coverage:history.coverage,accepted:project(chron(history.accepted)),exceptions:project(chron([...history.exceptions,...history.audit]))};
+ const accepted=chron(history.accepted),exceptions=chron([...history.exceptions,...history.audit]);
+ if(!headers.length){
+  const saved=mappedRecoveryLabels(records)??{},workflow=history.workflow??history.coverage;
+  const fields=[['sku',saved.sku||l('상품 코드','SKU')],['barcode',saved.barcode||l('상품 바코드','Product barcode')],['name',saved.name||l('상품명','Product name')],['brand',saved.brand||l('브랜드','Brand')],
+   ['quantity',l('기록 수량','Recorded quantity')],['expectedQuantity',saved.qty?`${saved.qty} · ${l('예정','Expected')}`:l('예정 수량','Expected quantity')],
+   ['scope',workflow==='inventory'?l('로케이션','Location'):workflow==='physical'?l('반송장번호','Return waybill'):workflow==='outbound'?l('출고 주문','Outbound order'):l('ASN','ASN')],['carton',l('박스','Carton')],['tracking',l('반송장번호','Return tracking')],['grade',l('등급','Grade')],['input',l('입력값','Scanned input')],['status',l('기록 상태','Recorded status')],['action',l('기록 동작','Recorded action')],['at',l('기록 시각','Recorded time')]];
+  const present=value=>typeof value==='string'&&value.length>0||Number.isSafeInteger(value)&&value>=0;
+  const shared=(rows,field)=>{const values=new Set(rows.map(row=>row[field]??null));return values.size===1?[...values][0]:null;};
+  const recoveredDetails=new Map();
+  function details(event){
+   if(event.action)return {};
+   const id=JSON.stringify([eventScope(event),event.sku,event.barcode]);
+   if(!recoveredDetails.has(id)){const matches=matchingRecords(event);recoveredDetails.set(id,{name:shared(matches,'name'),brand:shared(matches,'brand'),tracking:shared(matches,'returnTracking')});}
+   return recoveredDetails.get(id);
+  }
+  const captured=items=>items.map((event,i)=>{
+   const identity=event.recordedIdentity??{},retained=details({...event,...identity}),values={...event,...identity,name:event.name||retained.name,brand:event.brand||retained.brand,tracking:retained.tracking};
+   if(values.status)values.status=({accepted:l('정상','Accepted'),excess:l('초과','Excess'),unknown:l('미확인','Unknown'),held:l('보류','Held'),conflict:l('정보 충돌','Conflict'),unverified:l('미검증','Unverified'),canceled:l('취소','Canceled'),retained:l('잔존','Retained'),removed:l('제거','Removed')})[values.status]??values.status;
+   if(typeof values.at==='number'&&Number.isFinite(values.at)&&Math.abs(values.at)<=8.64e15)values.at=new Date(values.at).toISOString();
+   return {...event,values,rowId:JSON.stringify([event.id??'',event.sequence??'',i,event.status??'',event.action??''])};
+  });
+  const a=captured(accepted),b=captured(exceptions),all=[...a,...b];
+  const available=fields.filter(([field])=>all.some(row=>present(row.values[field])));
+  headers=available.map(([,label])=>label);
+  defaultColumns=available.flatMap(([field],i)=>['sku','barcode','name','brand','quantity','expectedQuantity','scope','carton','tracking','grade','status'].includes(field)?[i]:[]);
+  if(!defaultColumns.length)defaultColumns=headers.map((_,i)=>i);
+  const fill=items=>items.map(({values,...event})=>({...event,cells:available.map(([field])=>present(values[field])?canonical(values[field]):null),join:'recorded'}));
+  return {headers,defaultColumns,state,recorded:true,omitted:false,hasRecords,coverage:history.coverage,accepted:fill(a),exceptions:fill(b)};
+ }
+ return {headers,defaultColumns,state,recorded:false,omitted,hasRecords,coverage:history.coverage,accepted:project(accepted),exceptions:project(exceptions)};
 }
 const numeric=value=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)&&Number.isFinite(Number(value))&&!/^[+-]?0\d/.test(value);
 const date=value=>/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(Date.UTC(+value.slice(0,4),+value.slice(5,7)-1,+value.slice(8,10))).toISOString().slice(0,10)===value.slice(0,10);
 const type=(values)=>{const nonempty=values.filter(Boolean);return nonempty.length&&nonempty.every(numeric)?'number':nonempty.length&&nonempty.every(date)?'date':'text';};
-export const cellAvailable=(row,col)=>row.join==='matched'&&row.cells[col]!==null;
+export const cellAvailable=(row,col)=>(row.join==='matched'||row.join==='recorded')&&row.cells[col]!==null;
 export const columnValue=(row,col)=>canonical(row.cells[col]);
 export function columnType(rows,col){return type(rows.flatMap(row=>cellAvailable(row,col)?[columnValue(row,col)]:[]));}
 function compareValue(a,b,kind){

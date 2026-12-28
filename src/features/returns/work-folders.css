@@ -150,3 +150,9 @@ html[data-theme=dark] #workFolderDialog .work-folder-primary {background:rgb(239
 #workFolderDialog .work-folder-export label:has(input:focus-visible){outline:2px solid var(--beam-focus,currentColor);outline-offset:2px}
 #workFolderDialog .work-folder-export label:has(input:disabled){opacity:.53;cursor:default}
 #workFolderDialog .work-folder-export label[hidden]{display:none}
+
+.beam-portable-recovered{max-width:100%;overflow:auto;margin-block-start:8px;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px}
+.beam-portable-field-grid{border-collapse:collapse;width:max-content;min-width:100%;font-size:13px;font-variant-numeric:tabular-nums;user-select:text}
+.beam-portable-field-grid :is(th,td){padding:8px 10px;max-width:360px;min-width:84px;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;border-block-end:1px solid var(--line);border-inline-end:1px solid var(--line)}
+.beam-portable-field-grid th{font-weight:650;background:color-mix(in srgb,currentColor 5%,transparent)}
+.beam-portable-field-grid td.unavailable{background:color-mix(in srgb,currentColor 3%,transparent)}

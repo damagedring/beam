@@ -948,7 +948,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    const eventBoxes=new Map(events.map(e=>[e.id,e.box]));
    const history=cartonScanHistory({events,scope:s.group.id,mode:s.mode,...recorded});
    return inspectionTableProjection(history,raw,row=>JSON.stringify([row.group,s.box===null?row.box:s.box]),
-    event=>JSON.stringify([s.group.id,s.box===null?eventBoxes.get(event.id):s.box]));
+    event=>JSON.stringify([s.group.id,s.box===null?eventBoxes.get(event.id):s.box]),{l});
   }
  });
  async function exportScanHistory(target){

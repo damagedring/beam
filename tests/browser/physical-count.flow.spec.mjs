@@ -163,8 +163,9 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await page.locator('.inspection-table-toggle:visible').click();
   const sourceGrid=page.locator('#physicalActiveSourceTable');
   await expect(sourceGrid).toBeVisible();
-  await expect(sourceGrid.locator('.inspection-table-evidence')).toHaveCount(4);
-  await expect(sourceGrid.locator('.inspection-table-source-note')).toContainText('원본 RAW가');
+  await expect(sourceGrid.locator('[data-table-row]')).toHaveCount(4);
+  await expect(sourceGrid.locator('.inspection-table-column>span')).toContainText(['상품 코드','기록 수량','등급']);
+  await expect(sourceGrid.locator('.inspection-table-source-note')).toContainText('보존된 검수 필드');
   await sourceGrid.locator('[role=grid]').press('Escape');
   await expect(sourceGrid).toBeHidden();
   await expect(page.locator('#physicalTotal')).toHaveText('실물 4개');

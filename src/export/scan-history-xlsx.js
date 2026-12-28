@@ -22,21 +22,21 @@ export function returnScanHistory({data,events,allScans,audit}) {
   const covered=known?Math.min(units(e),Math.max(0,product.expected-previous)):0;
   if(known)counts.set(key,previous+units(e));
   if(!included.has(e))continue;
-  const b={...base(e,receipt),barcode:product?.barcode??(e.kind==='sku'?'':e.barcode),sku:product?.sku??e.sku,observed:e.scanOutcome};
+  const b={...base(e,receipt),barcode:product?.barcode??(e.kind==='sku'?'':e.barcode),sku:product?.sku??e.sku,observed:e.scanOutcome,expectedQuantity:known?product.expected:null,carton:e.carton,recordedIdentity:known?{sku:product.sku,barcode:product.barcode}:{sku:e.sku,barcode:null}};
   if(covered)accepted.push({...b,quantity:covered,status:'accepted'});
   if(covered<units(e))exceptions.push({...b,quantity:units(e)-covered,status:known?'excess':ambiguous||product?.conflict||product?.unresolved||e.scanOutcome==='conflict'?'conflict':'unknown'});
  }
- for(const e of events)if(!e.receipt||!retained.has(e))exceptions.push({...base(e,e.holdOrigin),status:'held',observed:e.scanOutcome});
+ for(const e of events)if(!e.receipt||!retained.has(e))exceptions.push({...base(e,e.holdOrigin),status:'held',observed:e.scanOutcome,recordedIdentity:{sku:e.sku,barcode:null}});
  const auditRows=audit.flatMap(a=>(a.events?.length?a.events:[{}]).map(e=>({
   ...base(e,a.receipt),quantity:e.qty,at:a.at,id:e.id,originalAt:e.at,action:a.action,
-  note:a.note,status:/(취소|초기화)/.test(a.action)?'canceled':'',sequence:a.id,actor:a.operator??a.actor,source:e.inputSource,observed:e.scanOutcome
+  note:a.note,status:/(취소|초기화)/.test(a.action)?'canceled':'',sequence:a.id,actor:a.operator??a.actor,source:e.inputSource,observed:e.scanOutcome,recordedIdentity:{sku:e.sku,barcode:null}
  })));
- return {accepted,exceptions,audit:auditRows,coverage:'returns'};
+ return {accepted,exceptions,audit:auditRows,coverage:'returns',workflow:'returns'};
 }
 export function cartonScanHistory({events,scope,actions,evidence,mode}) {
  const accepted=[],exceptions=[],finalIds=new Set(events.map(e=>e.id)), scans=new Map();
  for(const e of events){
-  const b={...base(e,scope),observed:e.observation?.result??e.result,originalAt:e.observation?.physicalAt}, covered=e.covered??0;
+  const b={...base(e,scope),observed:e.observation?.result??e.result,originalAt:e.observation?.physicalAt,name:e.coverageEligible?e.name:e.observation?.product?.name,brand:e.coverageEligible?e.brand:undefined,expectedQuantity:e.coverageEligible?e.expected:null,carton:e.box}, covered=e.covered??0;
   if(covered)accepted.push({...b,quantity:covered,status:'accepted'});
   if(covered<e.qty)exceptions.push({...b,quantity:e.qty-covered,status:e.key===null?'unknown':e.coverageEligible?'excess':'unverified'});
  }
@@ -48,7 +48,7 @@ export function cartonScanHistory({events,scope,actions,evidence,mode}) {
    action:a.kind,status:a.kind==='scan'?(finalIds.has(a.scanId)?'retained':'removed'):a.kind==='undo'?'canceled':'',
    observed:a.outcome,note:a.kind==='adjust'?'Before: '+a.before:a.innerBox===undefined?'':'Inner carton: '+a.innerBox,sequence:a.sequence};
  });
- return {accepted,exceptions,audit,coverage:mode==='inventory'?'inventory':evidence?.partial===false?'complete':actions?.length?'partial':'unavailable'};
+ return {accepted,exceptions,audit,coverage:mode==='inventory'?'inventory':evidence?.partial===false?'complete':actions?.length?'partial':'unavailable',workflow:mode};
 }
 export function physicalScanHistory(record){
  const accepted=[],exceptions=[];
@@ -57,7 +57,7 @@ export function physicalScanHistory(record){
   if(e.sku&&e.grade)accepted.push({...b,status:'accepted'});
   else exceptions.push({...b,status:'unverified'});
  }
- return {accepted,exceptions,audit:[],coverage:'physical'};
+ return {accepted,exceptions,audit:[],coverage:'physical',workflow:'physical'};
 }
 const labels={
  returns:['저장된 반품 작업 감사 기록 · 미기록 상세는 추가하지 않음','Recorded returns work audit; unavailable details are not reconstructed'],

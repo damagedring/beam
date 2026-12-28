@@ -1,5 +1,6 @@
 import {attachInspectionTable} from './components/inspection-console/inspection-table.js';
 import {inspectionTableProjection} from './components/inspection-console/inspection-table-model.js';
+import {mappedRecoveryLabels,attachRecoveredHeaderLabels} from './domain/source-projection.js';
 import {returnScanHistory} from './export/scan-history-xlsx.js';
 import { attachInspectionSignalPlacement, clearInspectionUndo, paintInspectionCount } from './components/inspection-console/status-summary.js';
 import { bindProductCodeCopy } from './components/product-identity/copy.js';
@@ -524,7 +525,7 @@ function checkedWorkJSONSize(value,limit){return checkWorkJSONSize(value,limit,l
 const WorkDelta=createWorkDelta({getState:()=>state, isEnglish:()=>language==='en', workFields, Engine, MappingCore, ReferenceFingerprint, awaitReferenceFingerprint, checkedWorkJSONSize});
 $('save').onclick=async()=>{
  try{
-  const work={...state,savedAt:new Date().toISOString()};WorkDelta.validateWorkSheets(work);checkedWorkJSONSize(work);download('반품검수-작업-'+date()+'.json',JSON.stringify(work,null,2),'application/json');setUI('saved','다운로드 요청됨',false,false);notice('작업파일 다운로드를 확인하세요.');
+  const tableHeaders=mappedRecoveryLabels(state.data.raw);const work={...state,savedAt:new Date().toISOString(),...(tableHeaders?{tableHeaders}:{})};WorkDelta.validateWorkSheets(work);checkedWorkJSONSize(work);download('반품검수-작업-'+date()+'.json',JSON.stringify(work,null,2),'application/json');setUI('saved','다운로드 요청됨',false,false);notice('작업파일 다운로드를 확인하세요.');
  }catch(error){
   if(error?.code!=='WORK_SIZE_LIMIT'){notice(error.message,'error');return;}
   const prompt=language==='en'?'The complete backup exceeds 50 MB. Save inspection records only? Reference data, customer names and source labels will not be included. To restore, load the same original reference files and mappings first. Legacy confirmation text becomes unverified hash commitments. Scans at the end of saving are included.':'전체 작업파일이 50MB를 넘습니다. 검수 기록만 저장할까요? 기준자료·고객명·출처는 제외합니다. 복원하려면 동일한 원본 기준자료와 열 연결을 먼저 불러와야 합니다. 이전 확정 원문은 확정 권한 없는 참고 해시로 보관하며, 저장 완료 시점의 스캔까지 포함합니다.';
@@ -544,6 +545,7 @@ $('backup').onchange=async e=>{
    if(!await uiConfirm(language==='en'?'Reference data and customer lookup data match. Restore these inspection records and replace the current work? Current source data stays in place. Hash commitments do not grant inspection confirmation.':'기준자료와 고객명 조회 자료가 일치합니다. 현재 검수 기록을 이 파일로 바꿔 복원할까요? 현재 기준자료는 유지되며 참고 해시는 검수 확정 권한이 없습니다.'))return;
    next=WorkDelta.finalizeRestore(prepared);
   }else{
+   if(parsed?.tableHeaders!==undefined){attachRecoveredHeaderLabels(parsed.data?.raw||[],parsed.tableHeaders);delete parsed.tableHeaders;}
    next=Engine.validateSession(parsed);if(next.workSheets!==undefined)WorkDelta.validateWorkSheets(next);if(dirty&&!await uiConfirm('현재 작업을 불러온 작업파일로 바꿀까요? 저장하지 않은 변경은 사라집니다.'))return;
   }
   if(state!==before||revision!==workMutation)return;
@@ -891,7 +893,7 @@ returnsTable=attachInspectionTable({
   const receipts=new Set([state.receipt,...events.map(e=>e.receipt),...audit.map(a=>a.receipt)].filter(Boolean));
   const history=returnScanHistory({data:state.data,events,allScans,audit});
   if(draft)history.coverage='unavailable';
-  return inspectionTableProjection(history,state.data.raw.filter(row=>receipts.has(row.receipt)),row=>row.receipt,event=>event.scope);
+  return inspectionTableProjection(history,state.data.raw.filter(row=>receipts.has(row.receipt)),row=>row.receipt,event=>event.scope,{l:beamL});
  }
 });
 returnsTable.update();

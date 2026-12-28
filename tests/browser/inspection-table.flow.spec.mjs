@@ -157,9 +157,10 @@ test('legacy recovered work without original RAW displays provenance absence and
  await returnsInspection(page,{singleOrder:true});
  await enterScan(page.locator('#barcode'),'0012345678901');
  const grid=await open(page);
- await expect(grid.locator('.inspection-table-source-note')).toContainText('원본 RAW가');
- await expect(grid.locator('.inspection-table-column')).toHaveText('기록된 입력 · 원본 열 없음');
- await expect(grid.locator('.inspection-table-evidence')).toContainText('0012345678901');
+ await expect(grid.locator('.inspection-table-source-note')).toContainText('보존된 검수 필드');
+ await expect(grid.locator('.inspection-table-column>span')).toContainText(['상품 코드','상품 바코드','상품명','기록 수량','예정 수량']);
+ await expect(grid.locator('[data-table-row="0"]')).toContainText('0012345678901');
+ await expect(grid.locator('[data-table-row="0"]')).toContainText('Field jacket');
  await grid.locator('[role=grid]').press('Escape');await expect(grid).toBeHidden();
  await expect(page.locator('#returnInspectionCount')).toContainText('1 / 3');
 });
@@ -327,4 +328,28 @@ test('reverse table gesture is top-only, restores selected view and supports a t
  for(const delta of [20,40,65,90])await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+delta}]});
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();
  await expect(again).toBeHidden();await expect(page.locator('#returnInspectionCount')).toHaveText(count);
+});
+
+
+test('actual browser recovery after RAW import restores safe mapped header labels and retained normalized grid without relinking',async({beam:page,browser})=>{
+ const {profile,file}=await rawFixture();await attachReference(page,profile,file);if(!await page.locator('#beamQuery').isVisible())await page.locator('#beamCommandBrowse').click();
+ await openReturnsFixtureOrder(page);await enterScan(page.locator('#barcode'),'0001234567890');
+ await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+ const checkpoint=await page.evaluate(async()=>{const {createIndexedRecoveryStore}=await import(new URL('platform/indexed-recovery.js',document.baseURI));return JSON.parse((await createIndexedRecoveryStore().read('v2:returns')).text);});
+ const labels={sku:'품번 raw',barcode:'BarCode EXACT',name:'제품 이름 original',qty:'Planned Count'};
+ expect(checkpoint.tableHeaders).toEqual(labels);expect(JSON.stringify(checkpoint)).not.toContain('사용자 추가 열');expect(JSON.stringify(checkpoint)).not.toContain('Literal A');
+ await page.locator('#fileMenuButton').click();
+ const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#save').click()]);
+ const {readFile}=await import('node:fs/promises');const saved=JSON.parse(await readFile(await download.path(),'utf8'));expect(saved.tableHeaders).toEqual(labels);
+
+ await page.reload();await expect(page.locator('#beamRecoverDraft')).toBeVisible();await expect(page.locator('#beamRecoveryConnect')).toBeHidden();await page.locator('#beamRecoverDraft').click();
+ await expect(page.locator('#barcode')).toBeEnabled();const grid=await open(page);
+ const check=async view=>{
+  await expect(view.locator('.inspection-table-source-note')).toContainText('보존된 검수 필드');
+  const names=await view.locator('.inspection-table-column>span').allTextContents();expect(names).toContain('품번 raw');expect(names).toContain('BarCode EXACT');expect(names).toContain('제품 이름 original');
+  expect(names).not.toContain('사용자 추가 열');expect(names).not.toContain('Literal date');
+  await expect(view.locator('[data-table-row="0"]')).toContainText('SKU-A');await expect(view.locator('[data-table-row="0"]')).toContainText('0001234567890');await expect(view.locator('[data-table-row="0"]')).toContainText('Product A');await expect(view).not.toContainText('Literal A');
+ };
+ await check(grid);await grid.locator('[role=grid]').press('Escape');await expect(page.locator('#returnInspectionCount')).toContainText('1 / 8');
+ const fresh=await browser.newContext();try{const reader=await fresh.newPage();await reader.goto(page.url());await reader.locator('#backup').setInputFiles(await download.path());await expect(reader.locator('#barcode')).toBeEnabled();await check(await open(reader));}finally{await fresh.close();}
 });

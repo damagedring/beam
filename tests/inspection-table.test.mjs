@@ -27,7 +27,7 @@ test('repeated product source rows with different literal cells remain explicitl
  assert.equal(r.accepted.length,1);assert.equal(r.accepted[0].join,'ambiguous');assert.equal(r.accepted[0].cells.length,0);assert.equal(r.exceptions.length,1);
  assert.equal(applyTableFilters(r.accepted,new Map([[1,{op:'blank'}]])).length,0);
  const missing=inspectionTableProjection({accepted:[event('a','D','Z')],exceptions:[],audit:[]},[{...a}],r=>r.receipt,e=>e.scope);
- assert.equal(missing.state,'missing');assert.deepEqual(missing.headers,[]);
+ assert.equal(missing.state,'missing');assert.equal(missing.recorded,true);assert.ok(missing.headers.includes('SKU'));assert.ok(missing.headers.includes('Product barcode'));
 });
 test('filters, typed sorting, literal TSV and Ctrl Shift Down do not mutate source or event order',()=>{
  const cols=['Code','Name','Amount','When'],origin=sourceCapture(cols);
@@ -73,4 +73,19 @@ test('literal header-only and header-inclusive TSV preserve duplicate labels, vi
  assert.equal(tableSelectionTSV(rows,{anchor:{row:-1,col:0},end:{row:-1,col:2}},order,headers),"Same\tSame\t'=Header");
  assert.equal(tableSelectionTSV(rows,{anchor:{row:0,col:2},end:{row:-1,col:0}},order,headers),"Same\tSame\t'=Header\nDATA\t'0001\t'=FORMULA");
  assert.equal(tableSelectionTSV(rows,{anchor:{row:0,col:0},end:{row:0,col:1}},order,headers),"DATA\t'0001");
+});
+
+
+test('recovered grid preserves only genuinely recorded normalized fields and safe mapped product headers',async()=>{
+ const {mappedRecoveryLabels,attachRecoveredHeaderLabels,checkedRecoveredHeaderLabels}=await import('../src/domain/source-projection.js');
+ const row=attach({receipt:'ASN',sku:'0007',barcode:'000123',name:'Stored name',qty:4},['0007','000123','Stored name','4','Synthetic private value'],1,sourceCapture(['품번 raw','BARCODE','Product name original','Plan','Unmapped contact'],{sku:0,barcode:1,name:2,qty:3,customerPhone:4}));
+ const labels=mappedRecoveryLabels([row]);assert.deepEqual(labels,{sku:'품번 raw',barcode:'BARCODE',name:'Product name original',qty:'Plan'});
+ assert.equal(checkedRecoveredHeaderLabels({sku:'=DANGEROUS'}),null);assert.equal(checkedRecoveredHeaderLabels({customerPhone:'Phone'}),null);assert.equal(checkedRecoveredHeaderLabels({sku:'Phone 010-1234-5678'}),null);
+ const saved=JSON.parse(JSON.stringify(row));assert.equal(sourceRow(saved),null);assert.equal(attachRecoveredHeaderLabels([saved],labels),true);
+ const history={workflow:'returns',accepted:[{...event('1','0007','000123'),expectedQuantity:4}],exceptions:[{id:'2',scope:'ASN',input:'Unknown input',quantity:1,status:'unknown'}],audit:[],coverage:'returns'};
+ const grid=inspectionTableProjection(history,[saved],r=>r.receipt,e=>e.scope);
+ assert.equal(grid.recorded,true);assert.ok(grid.headers.includes('품번 raw'));assert.ok(grid.headers.includes('Plan · Expected'));assert.ok(grid.headers.includes('Recorded quantity'));
+ assert.ok(grid.accepted[0].cells.includes('Stored name'));assert.ok(grid.accepted[0].cells.includes('000123'));
+ assert.equal(grid.exceptions[0].cells[grid.headers.indexOf('Product name original')],null);
+ assert.equal(JSON.stringify(grid).includes('Synthetic private value'),false);assert.equal(JSON.stringify(labels).includes('Unmapped contact'),false);
 });

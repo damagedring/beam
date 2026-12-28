@@ -982,7 +982,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     // known waybill matching one ASN can provide an actual source row.
     const ids=record.fieldInspection?[]:trackingMatches(record.waybill,()=>true,true);
     const rows=ids.length===1?getState().data.raw.filter(row=>row.receipt===ids[0]):[];
-    return inspectionTableProjection(physicalScanHistory(record),rows,()=>record.waybill,()=>record.waybill);
+    return inspectionTableProjection(physicalScanHistory(record),rows,()=>record.waybill,()=>record.waybill,{l});
    }
   });
   function exportScanHistory(target){

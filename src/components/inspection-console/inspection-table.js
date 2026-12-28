@@ -94,9 +94,9 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
    const next=await project(selected,()=>opened&&ticket===generation&&eligible()?.key===selected.key);
    if(!opened||ticket!==generation||eligible()?.key!==selected.key)return;
    if(!next)throw Error('unavailable projection');
-   if(model&&JSON.stringify(model.headers)!==JSON.stringify(next.headers)){filters.clear();sort=null;selection=null;clearPicker(false);}
+   if(model&&(model.recorded!==next.recorded||JSON.stringify(model.headers)!==JSON.stringify(next.headers))){filters.clear();sort=null;selection=null;clearPicker(false);}
    model=next;resizeDrag=null;columnDrag=null;headerSelect=null;
-   const nextSchema=JSON.stringify([next.headers,next.defaultColumns]);
+   const nextSchema=JSON.stringify([next.recorded,next.headers,next.defaultColumns]);
    if(schema!==nextSchema){
     schema=nextSchema;fullOrder=orders.get(schema)?.slice()??next.headers.map((_,i)=>i);
     const shown=columnVisibility.get(schema)??new Set(next.defaultColumns);columns=fullOrder.filter(col=>shown.has(col));
@@ -142,8 +142,8 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   exceptions.textContent=l('예외 · 작업 이력 ','Exceptions · Actions ')+model.exceptions.length;
   normal.setAttribute('aria-pressed',String(mode==='accepted'));exceptions.setAttribute('aria-pressed',String(mode==='exceptions'));
   clear.hidden=!filters.size&&!sort;clear.disabled=clear.hidden;resetColumns.hidden=fullOrder.every((col,i)=>col===i);columnPicker.hidden=!model.headers.length;columnPicker.textContent=l('열 ','Columns ')+columns.length+'/'+model.headers.length;
-  const info={missing:l('원본 RAW가 이 세션에 없어요. 원본을 연결하면 실제 열을 확인할 수 있어요. 기록된 스캔은 아래에서 확인하세요.','Original RAW is not available in this session. Reconnect the source to see its columns. Recorded scans remain below.'),
-   mixed:l('서로 다른 원본 열이 있어 한 표로 합치지 않았어요. 작업 기록은 아래에서 확인하세요.','Source headers differ; they are not combined. Recorded actions remain below.'),
+  const info={missing:l('원본 RAW 없음 · 보존된 검수 필드만 표시합니다.','Original RAW unavailable · Recovered fields only.'),
+   mixed:l('원본 열이 서로 달라 보존된 검수 필드를 표시합니다.','Source headers differ · Recorded fields only.'),
    partial:l('일부 원본 행만 확인할 수 있어요. 확인 불가 행은 빈 원본 셀로 표시해요.','Some source rows are unavailable. Unverified source cells are left empty.'),
    ready:''}[model.state];
   const uncertain=[...model.accepted,...model.exceptions].filter(r=>r.join==='ambiguous').length;
@@ -208,9 +208,9 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
    const row=visible[i],line=make('div','inspection-table-row');line.style.top=offsets[i]+'px';line.style.height=(offsets[i+1]-offsets[i])+'px';line.dataset.tableRow=String(i);line.setAttribute('role','row');line.setAttribute('aria-rowindex',String(i+2));
    const index=make('button','inspection-table-index',String(i+1));index.type='button';
    index.title=rowDescription(row);index.setAttribute('aria-label',l('기록 ','Record ')+(i+1)+' · '+rowDescription(row));index.dataset.gridRow=i;
-   if(row.join!=='matched')index.dataset.unavailable='';
+   if(row.join!=='matched'&&row.join!=='recorded')index.dataset.unavailable='';
    index.onclick=event=>{if(event.detail===0)selectWhole('row',i,event.shiftKey);detail.textContent=rowDescription(row);detail.title=detail.textContent;};const rowHead=make('div','inspection-table-rowhead');rowHead.setAttribute('role','rowheader');rowHead.setAttribute('aria-selected',String(selectionType==='row'&&bounds&&i>=bounds.top&&i<=bounds.bottom));rowHead.append(index,resizeHandle('row',i,String(i+1)));line.append(rowHead);
-   if(columns.length&&!(mode==='exceptions'&&row.join!=='matched')){
+   if(columns.length&&(model.recorded||!(mode==='exceptions'&&row.join!=='matched'))){
     for(let col=0;col<columns.length;col++){
      const sourceCol=columns[col],available=cellAvailable(row,sourceCol),value=available?columnValue(row,sourceCol):'';
      const cell=make('div','inspection-table-cell',value);cell.title=available?value:l('원본 셀 확인 불가','Source cell unavailable');if(!available)cell.dataset.unavailable='';cell.setAttribute('role','gridcell');cell.dataset.row=i;cell.dataset.col=col;cell.dataset.sourceCol=sourceCol;
@@ -367,7 +367,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  window.visualViewport?.addEventListener('resize',resized);
  window.visualViewport?.addEventListener('scroll',resized);
  new MutationObserver(update).observe(document.body,{attributes:true,attributeFilter:['data-beam-view']});
- new MutationObserver(()=>{updateLabels();if(opened&&model){clearPicker(false);paint();}update();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ new MutationObserver(()=>{updateLabels();if(opened&&model){clearPicker(false);if(model.recorded)void load(false);else paint();}update();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  new MutationObserver(update).observe(root,{attributes:true,attributeFilter:['hidden','inert']});
  function mutableSizes(kind){
   const outer=kind==='column'?columnSizes:rowSizes,key=kind==='column'?schema:currentScope;

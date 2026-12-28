@@ -70,13 +70,14 @@ export function drawPortableInspection({root,record,l}){
  const controls=make('div',undefined,'work-folder-nav');
  const compare=make('button',blind&&!record.comparison?l('실물 내역','Physical counts'):l('당시 대조','Original comparison'),'work-folder-tertiary');
  const scanHistory=make('button',l('스캔 기록','Scan history'),'work-folder-tertiary');
+ const fieldsButton=make('button',l('보존된 필드','Recovered fields'),'work-folder-tertiary');
  const results=make('section'),navigation=make('nav',undefined,'work-folder-nav');
  navigation.setAttribute('aria-label',l('기록 페이지','Record pages'));
  const previous=make('button',l('이전','Previous'),'work-folder-tertiary');
  const next=make('button',l('다음','Next'),'work-folder-tertiary');
  const position=make('span'); position.setAttribute('role','status');
- for(const button of [compare,scanHistory,previous,next])button.type='button';
- controls.append(compare,scanHistory);navigation.append(previous,position,next);
+ for(const button of [compare,scanHistory,fieldsButton,previous,next])button.type='button';
+ controls.append(compare,scanHistory,fieldsButton);navigation.append(previous,position,next);
  root.append(controls,results,navigation);
  const chunks=50;
  const intakeItems=cartonLayout||blind?null:new Map(record.items.map(item=>[item[0],item]));
@@ -97,7 +98,7 @@ export function drawPortableInspection({root,record,l}){
    bySku.get(sku).actual+=quantity;
   }
  }
- let history=false,page=0;
+ let view='comparison',page=0;
 
  function comparison(item){
   if(blind){
@@ -166,19 +167,42 @@ export function drawPortableInspection({root,record,l}){
   }
   return line;
  }
+ function recordedFields(items){
+  const wrapper=make('div',undefined,'beam-portable-recovered');wrapper.tabIndex=0;
+  wrapper.setAttribute('role','region');wrapper.setAttribute('aria-label',l('보존된 검수 필드','Recovered inspection fields'));
+  const info=make('p',l('원본 RAW 없음 · 보존된 검수 필드만 표시합니다.','Original RAW unavailable · Recovered fields only.'));
+  const grid=make('table',undefined,'beam-portable-field-grid'),head=make('thead'),heading=make('tr'),body=make('tbody');
+  const labels={sku:l('상품 코드','SKU'),barcode:l('상품 바코드','Product barcode'),name:l('상품명','Product name'),quantity:l('기록 수량','Recorded quantity'),before:l('수정 전 수량','Previous quantity'),grade:l('등급','Grade'),scope:l('검수 범위','Scope'),carton:l('박스','Carton'),observed:l('확인 ASN','Observed ASN'),input:l('입력값','Scanned input'),status:l('기록 상태','Recorded status'),action:l('기록 동작','Recorded action'),at:l('기록 시각','Recorded time')};
+  const keys=blind?['sku','quantity','grade','scope','at']:returns?['sku','barcode','name','quantity','grade','scope','observed','carton','status','at']:
+   outbound?['sku','barcode','name','quantity','before','scope','carton','action','at']:inventory?['sku','barcode','name','quantity','scope','carton','input','status','at']:['sku','barcode','name','quantity','scope','input','at'];
+  for(const key of keys){const th=make('th',labels[key]);th.scope='col';heading.append(th);}head.append(heading);
+  const valueOf=item=>{
+   if(blind)return {sku:item.sku,quantity:item.quantity,grade:item.grade,scope:record.untracked?null:record.waybill,at:item.at};
+   if(returns){const product=returnItems.get(item.sku||item.barcode);return {sku:item.sku,barcode:item.barcode,name:product?.[2],quantity:item.quantity,grade:item.grade,scope:item.assignedAsn,observed:item.observedAsn,carton:item.carton,status:item.result==='pending'?l('배정 보류','Pending assignment'):l('배정됨','Assigned'),at:item.at};}
+   if(outbound)return {sku:item.product?.sku,barcode:item.product?.barcode,name:item.product?.name,quantity:item.quantity,before:item.before,scope:record.order,carton:record.carton,action:({scan:l('스캔','Scan'),adjust:l('수량 수정','Count corrected'),undo:l('되돌림','Undo'),'box-open':l('작은 박스 열기','Inner box opened'),'box-close':l('작은 박스 닫기','Inner box closed')})[item.kind],at:new Date(item.at).toISOString()};
+   if(inventory){const observation=item.observation;return {sku:observation.product?.sku,barcode:observation.product?.barcode,name:observation.product?.name,quantity:item.quantity,scope:record.location,carton:record.carton,input:item.input,status:({accepted:l('정상','Accepted'),excess:l('초과','Excess'),unexpected:l('예정 외','Not planned')})[observation.result]??observation.result,at:new Date(observation.recordedAt).toISOString()};}
+   const [,,code,at,,input]=item,product=intakeItems.get(code);return {sku:product?.[1],barcode:code,name:product?.[2],quantity:1,scope:record.receipt,input,at};
+  };
+  for(const item of items){const value=valueOf(item),tr=make('tr');for(const key of keys){const field=value[key],td=make('td',field==null?'':String(field));if(field==null||field===''){td.classList.add('unavailable');td.setAttribute('aria-label',l('기록 없음','Not recorded'));}tr.append(td);}body.append(tr);}
+  grid.append(head,body);wrapper.append(grid);return [info,wrapper];
+ }
  function paint(){
+  const history=view!=='comparison';
   const source=history?(outbound?record.actions:record.events):(historicalRows??record.items);
   const pages=Math.max(1,Math.ceil(source.length/chunks));
   page=Math.min(pages-1,Math.max(0,page));
-  const list=make(history?'ol':'ul',undefined,'beam-portable-list');
-  list.append(...source.slice(page*chunks,(page+1)*chunks).map(history?chronology:comparison));
-  compare.setAttribute('aria-pressed',String(!history));
-  scanHistory.setAttribute('aria-pressed',String(history));
-  results.replaceChildren(list);previous.disabled=page===0;next.disabled=page+1===pages;
+  const slice=source.slice(page*chunks,(page+1)*chunks);
+  if(view==='fields')results.replaceChildren(...recordedFields(slice));
+  else{const list=make(history?'ol':'ul',undefined,'beam-portable-list');list.append(...slice.map(history?chronology:comparison));results.replaceChildren(list);}
+  compare.setAttribute('aria-pressed',String(view==='comparison'));
+  scanHistory.setAttribute('aria-pressed',String(view==='history'));
+  fieldsButton.setAttribute('aria-pressed',String(view==='fields'));
+  previous.disabled=page===0;next.disabled=page+1===pages;
   navigation.hidden=pages===1;position.textContent=(page+1)+' / '+pages;
  }
- compare.onclick=()=>{history=false;page=0;paint();};
- scanHistory.onclick=()=>{history=true;page=0;paint();};
+ compare.onclick=()=>{view='comparison';page=0;paint();};
+ scanHistory.onclick=()=>{view='history';page=0;paint();};
+ fieldsButton.onclick=()=>{view='fields';page=0;paint();};
  previous.onclick=()=>{page--;paint();};next.onclick=()=>{page++;paint();};
  paint();
 }
