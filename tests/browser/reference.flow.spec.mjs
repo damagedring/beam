@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import { expect } from '@playwright/test';
 import { buffer } from 'node:stream/consumers';
 import { readFile } from 'node:fs/promises';
@@ -520,7 +521,7 @@ test('combined RAW manual carton mapping reads its own SKU pack size and restore
   await expect(count).toContainText('정상 10 / 전체 예정 10');
   await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
-  await page.locator('#outboundNextClose').click();
+  await leaveFinishedLauncher(page);
   await page.setViewportSize({width:1440,height:900});
   await page.locator('#cartonBack').click();
   await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();

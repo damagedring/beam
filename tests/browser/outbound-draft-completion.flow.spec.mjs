@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import { expect } from '@playwright/test';
 import { clickReceiptAction, chooseOutboundCarton, enterScan, goBeamHome, loadCartons, openCartons, test } from './beam-fixture.mjs';
 import { combinedWorkbook } from './reference-fixture.mjs';
@@ -37,12 +38,9 @@ test('Outbound opens the saved carton and FULL control from unfinished work afte
   await expect(page.locator('#cartonLastDetail')).toContainText('FULL +10 EA');
   await expect(page.locator('#cartonFinish')).toBeDisabled();
   await page.locator('#cartonFile').setInputFiles(caseWorkbook);
-  const dialog=page.locator('#cartonImportDialog');
-  await dialog.locator('select').selectOption({label:'Outbound Carton'});
-  await page.locator('#cartonImportApply').click();
-  await expect(dialog.locator('.mapping-fields')).toBeVisible();
-  await page.locator('#cartonImportApply').click();
   await expect(page.locator('#cartonFinish')).toBeEnabled();
+  await expect(page.locator('#cartonImportDialog')).toBeHidden();
+  await expect(page.locator('#cartonCurrent')).toHaveText('BOX-FULL');
   await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
   await expect.poll(() => draftExists(page)).toBe(false);
@@ -89,7 +87,7 @@ test('a local Outbound work copy restores the current attempt and cannot restore
   await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
   await expect.poll(()=>draftExists(page)).toBe(false);
-  await page.locator('#outboundNextClose').click();
+  await leaveFinishedLauncher(page);
   await goBeamHome(page);
   await page.locator('#beamUnfinishedWork').click();
   await restore();

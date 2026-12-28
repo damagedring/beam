@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import { goBeamHome, clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, loadCartons, returnsInspection } from './beam-fixture.mjs';
@@ -77,6 +78,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  await expect.poll(()=>puts.length).toBe(1);
  expect(history.inspections[0].log).toMatchObject({workflow:'return',order:'TEST-1',outcome:'matched'});
  expect(JSON.stringify(history)).not.toContain('Fictional store');
+ await leaveFinishedLauncher(page);
  await goBeamHome(page);
  await loadCartons(page,'Outbound');
  await chooseOutboundCarton(page,'OUT-1','BOX-1');
@@ -87,8 +89,8 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  await page.locator('#dataClose').click();
  for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
  await clickReceiptAction(page,'#cartonFinish');
- await expect(page.locator('#outboundNextPrevious')).toContainText('BOX-1');
- await page.locator('#outboundNextClose').click();
+ await expect(page.locator('#beamCommandFinishedReceipt')).toContainText('BOX-1');
+ await leaveFinishedLauncher(page);
  await settings();
  await expect(page.locator('#beamCloudOneDriveSync')).toHaveText(/^마지막 동기화 \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
  await expect(page.locator('#beamOneDriveSyncStatus')).toHaveText('동기화 대기 중인 검수 이력이 있어요.');
@@ -115,6 +117,7 @@ test('private OneDrive setup and one file across multiple completed workflows',a
  expect(history.inspections.map(entry=>entry.log.workflow)).toEqual(['return','outbound','inventory']);
  expect(puts.map(x=>x.method)).toEqual(['create','update','update']);
  expect(puts.every(x=>x.origin===one)).toBe(true);
+ await leaveFinishedLauncher(page,{receipt:'BOX-1'});
  await settings();
  await page.locator('#beamOneDriveConnect').click();
  await expect(page.locator('#beamOneDriveAuto')).toHaveAttribute('aria-checked','false');

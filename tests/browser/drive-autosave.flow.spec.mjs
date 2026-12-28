@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import { goBeamHome, clickReceiptAction, chooseOutboundCarton, enterScan, loadCartons, returnsInspection } from './beam-fixture.mjs';
@@ -93,6 +94,7 @@ for(const shared of [false,true])test('inspection sync retains pending work and 
   for(let i=0;i<3;i++)await enterScan(page.locator('#barcode'),'0012345678901');
   await clickReceiptAction(page,'#confirmInspection');
   await page.locator('#confirmDifferenceAccept').click();
+  await leaveFinishedLauncher(page);
  };
  await page.goto(app);
  await returnsInspection(page,{singleOrder:true});
@@ -169,7 +171,7 @@ for(const shared of [false,true])test('inspection sync retains pending work and 
  for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
  await clickReceiptAction(page,'#cartonFinish');
  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
- await page.locator('#outboundNextClose').click();
+ await leaveFinishedLauncher(page);
  await settings();
  await expect(page.locator('#beamDriveSyncNote')).toContainText('갱신할 수 없어');
  await expect.poll(getPending).toHaveLength(1);

@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import {clickReceiptAction, goBeamHome, test, enterScan, openReturnsFixtureOrder, seedOtherPhysicalCounts } from './beam-fixture.mjs';
@@ -368,6 +369,7 @@ for (const mobile of [false, true]) {
       await row.getByRole('button',{name:'수정 저장'}).click();
       await expect(row).toContainText('001-A · × 1');
       await clickReceiptAction(page,'#physicalFinish');
+      await leaveFinishedLauncher(page,{next:true,result:'1 EA'});
       await expect(page.locator('#physicalActive')).toBeHidden();
     });
   });

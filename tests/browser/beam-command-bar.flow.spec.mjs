@@ -199,24 +199,19 @@ for(const width of [320,390,1440])test('the live dock becomes the contextual lau
  expect(barBox.y+barBox.height).toBeLessThan(390);
  expect(createBox.width).toBeGreaterThanOrEqual(44);
  expect(createBox.height).toBeGreaterThanOrEqual(44);
- expect(createBox.x+createBox.width).toBeLessThan(barBox.x+barBox.width);
- expect(createBox.y).toBeGreaterThan(barBox.y);
+ expect(createBox.x+createBox.width).toBeLessThanOrEqual(width-15);
+ expect(createBox.x).toBeGreaterThanOrEqual(0);
+ expect(createBox.y).toBeGreaterThan(barBox.y+barBox.height);
+ expect(createBox.y+createBox.height).toBeLessThanOrEqual(800-15);
  const glyph=create.locator('.beam-command-new-icon'),label=create.locator('span');
  await expect(glyph).toBeVisible();
  const glyphBox=await glyph.boundingBox();
  expect(glyphBox.y+glyphBox.height/2).toBeCloseTo(createBox.y+createBox.height/2,0);
- if(width<600){
-  await expect(label).toBeHidden();
-  await expect(create).toHaveAccessibleName('새 작업');
-  await expect(create).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  expect(createBox.width).toBe(createBox.height);
-  expect(glyphBox.x+glyphBox.width/2).toBeCloseTo(createBox.x+createBox.width/2,0);
- }else{
-  await expect(label).toBeVisible();
-  await expect(create).toHaveCSS('padding-block-start','6px');
-  await expect(create).toHaveCSS('padding-inline-start','12px');
-  await expect(create).toHaveCSS('padding-inline-end','16px');
- }
+ await expect(label).toBeVisible();
+ await expect(create).toHaveAccessibleName('새 작업');
+ await expect(create).toHaveCSS('position','fixed');
+ await expect(create).toHaveCSS('padding-inline-start','18px');
+ await expect(create).toHaveCSS('padding-inline-end','18px');
  await enterScan(field,'Fictional');
  const card=dialog.locator('#beamCommandMatches [data-center=true]');
  await expect(card).toContainText('Fictional store');

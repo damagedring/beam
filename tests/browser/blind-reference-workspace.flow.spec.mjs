@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import {expect} from '@playwright/test';
 import {fileURLToPath} from 'node:url';
 import {readFile,mkdir} from 'node:fs/promises';
@@ -108,6 +109,7 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await expect(page.locator('#physicalLastGrade')).toHaveText('0009');
  await page.locator('#physicalFinish').click();
  await page.locator('#beamActionConfirmation').getByRole('button',{name:'검수 완료',exact:true}).click();
+ await leaveFinishedLauncher(page,{next:true,receipt:'한남',result:'1 EA'});
  await expect(page.getByRole('dialog',{name:'한남 검수 완료'})).toBeVisible();
  await expect(page.locator('#physicalCompletedCount')).toHaveText('1 / 4 EA');
  await expect(page.locator('#physicalCompletedDifference')).toHaveText('부족 3 EA');
@@ -147,6 +149,7 @@ test('launcher attaches one mapped multi-store workbook, retains evidence throug
  await page.locator('#physicalFinishGradeApply').click();
  await page.locator('#physicalFinish').click();
  await page.locator('#beamActionConfirmation').getByRole('button',{name:'검수 완료',exact:true}).click();
+ await leaveFinishedLauncher(page,{next:true,receipt:'0081234567890',result:'1 EA'});
  await page.locator('#physicalNextWorkspace').click();
  await folder.getByRole('button',{name:'기록 담기'}).click();
  await expect(folder).toBeHidden();

@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
@@ -46,7 +47,7 @@ test('Outbound shows saved sibling totals and carton markers after opening one c
   await loadCartons(page, 'Outbound');
   await chooseOutboundCarton(page, 'OUT-1', 'BOX-1');
   await scanAndFinish(page, 3);
-  await page.locator('#outboundNextClose').click();
+  await leaveFinishedLauncher(page);
   await page.locator('#cartonBack').click();
   await page.locator('#outboundReceiptHost .outbound-reel-card[data-center=true]').click();
   await page.locator('.outbound-carton[title="BOX-2"]').click();

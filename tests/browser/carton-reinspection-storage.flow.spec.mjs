@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import { fileURLToPath } from 'node:url';
 import { expect,test } from '@playwright/test';
 
@@ -182,6 +183,7 @@ test('Home offers an earlier local correction after the exact original reference
  await chooseInventoryScope(page,'LOC-1','BOX-1');
  for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
  await clickReceiptAction(page,'#cartonFinish');
+ await leaveFinishedLauncher(page,{receipt:'BOX-1'});
  await clickReceiptAction(page,'#inventoryReinspect');
  await page.locator('#beamActionConfirmation').getByRole('button',{name:'처음부터 다시 세기'}).click();
  await expect(page.locator('#cartonCount')).toContainText('0 / 3');
@@ -243,6 +245,7 @@ test('Inventory reinspection seeds, resumes after reload, finishes, and download
  for(let index=0;index<3;index++)await enterScan(page.locator('#cartonScan'),'0001234567890');
  await clickReceiptAction(page,'#cartonFinish');
  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
+ await leaveFinishedLauncher(page,{receipt:'BOX-1'});
  const stale=await context.newPage();
  await stale.goto('./');
  await loadCartons(stale,'Inventory');
@@ -309,6 +312,7 @@ test('Inventory recount on touch starts at zero only after explicit consent',asy
  await chooseInventoryScope(page,'LOC-1','BOX-1');
  for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
  await clickReceiptAction(page,'#cartonFinish');
+ await leaveFinishedLauncher(page,{receipt:'BOX-1'});
  const confirm=page.locator('#beamActionConfirmation');
  await clickReceiptAction(page,'#inventoryReinspect');
  await confirm.getByRole('button',{name:'취소'}).click();
@@ -324,12 +328,8 @@ test('Inventory recount on touch starts at zero only after explicit consent',asy
  const chooser=page.waitForEvent('filechooser');
  await row.getByRole('button',{name:'기준 자료 연결'}).click();
  await (await chooser).setFiles(fileURLToPath(new URL('../fixtures/cartons.xlsx',import.meta.url)));
- const reconnect=page.locator('#cartonImportDialog');
- await reconnect.locator('select').selectOption({label:'Inventory Carton'});
- await page.locator('#cartonImportApply').click();
- await expect(reconnect.locator('.mapping-fields')).toBeVisible();
- await page.locator('#cartonImportApply').click();
  await expect(page.locator('#cartonCurrent')).toHaveText('BOX-1');
+ await expect(page.locator('#cartonImportDialog')).toBeHidden();
  await expect(page.locator('#cartonScan')).toBeEnabled();
  await expect(page.locator('#cartonCount')).toContainText('0 / 3');
 });
@@ -354,7 +354,7 @@ for(const width of [390,1440])test('Outbound correction preserves FULL quantity 
  await expect(page.locator('#cartonLastDetail')).toContainText('FULL +10 EA');
  await clickReceiptAction(page,'#cartonFinish');
  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
- await page.locator('#outboundNextClose').click();
+ await leaveFinishedLauncher(page);
  const confirmation=page.locator('#beamActionConfirmation');
  await clickReceiptAction(page,'#inventoryReinspect');
  await expect(confirmation).toContainText('OUT-CORR · BOX-1');
@@ -381,6 +381,7 @@ for(const width of [390,1440])test('Outbound correction preserves FULL quantity 
  await expect(page.locator('#cartonScan')).toBeEnabled();
  await clickReceiptAction(page,'#cartonFinish');
  await expect(page.locator('#cartonFeedback')).toContainText('실물 확인 완료');
+ await leaveFinishedLauncher(page,{receipt:'BOX-1',result:'실물 확인 완료'});
  const history=await page.evaluate(async()=>{
   const {createInspectionHistory}=await import('./platform/inspection-history.js');
   const {defaultInspectionWorkspace}=await import('./platform/inspection-completion-record.js');
