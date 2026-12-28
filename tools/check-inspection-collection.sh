@@ -5,52 +5,84 @@ unset BEAM_ORGANIZATION_DRIVE BEAM_TEST_ROOT
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 evidence=$(mktemp -d "${BEAM_CHECK_EVIDENCE:-${TMPDIR:-/tmp}}/beam-inspection-check.XXXXXXXX") || exit 1
 base_port=${BEAM_CHECK_PORT_START:-4173}
+shards=${BEAM_CHECK_FLOW_SHARDS:-2}
+browser_attempts=${BEAM_CHECK_BROWSER_ATTEMPTS:-1}
+[[ $shards =~ ^([2-9]|1[0-6])$ && $browser_attempts =~ ^[1-3]$ ]] || exit 2
 printf '%s\n' "$evidence"
 export GITHUB_OUTPUT="$evidence/gate-outputs"
 : > "$GITHUB_OUTPUT"
 { git rev-parse HEAD HEAD^{tree}; git status --porcelain=v1; node -v; npm -v; } > "$evidence/subject"
-failed=0
-stage() {
+capture() {
   local name=$1
   shift
   local command
   command=$(printf '%q ' "$@")
-  printf '%s\n' "$command" >> "$evidence/commands"
+  printf '%s %s\n' "$name" "$command" >> "$evidence/commands"
   "$@" > "$evidence/$name.log" 2>&1
   local result=$?
-  printf '%s %s\n' "$name" "$result" | tee -a "$evidence/status"
-  if (( result != 0 )); then failed=1; fi
+  printf '%s %s\n' "$name" "$result" >> "$evidence/attempt-status"
+  return "$result"
+}
+record() {
+  printf '%s %s\n' "$1" "$2" | tee -a "$evidence/status"
+}
+stage() {
+  capture "$@"
+  record "$1" "$?"
 }
 browser() {
   local name=$1 port=$2
   shift 2
-  stage "$name" env BEAM_TEST_PORT="$port" PLAYWRIGHT_JSON_OUTPUT_FILE="$evidence/$name.json" \
-    npx playwright test "$@" --output="$evidence/$name" --reporter=list,json
+  local attempt run result
+  for ((attempt=1; attempt<=browser_attempts; attempt++)); do
+    run="$name.attempt-$attempt"
+    capture "$run" env BEAM_TEST_PORT="$port" PLAYWRIGHT_JSON_OUTPUT_FILE="$evidence/$run.json" \
+      npx playwright test "$@" --output="$evidence/$run" --reporter=list,json
+    result=$?
+    if (( result == 0 || attempt == browser_attempts )); then break; fi
+    if ! capture "$run-timeout-check" node tools/ci-gates.mjs local-timeouts "$evidence/$run.json"; then break; fi
+  done
+  ln -s "$run.json" "$evidence/$name.json"
+  record "$name" "$result"
+}
+flow_lane() {
+  local shard
+  for ((shard=$1; shard<=shards; shard+=2)); do
+    browser "flow-$shard" "$2" flow.spec.mjs --shard="$shard/$shards"
+  done
 }
 stage install-policy node tools/check-install-scripts.mjs
 stage maintenance npm run check:maintenance
 stage build npm run build
 stage unit npm run test:unit
 stage plan-full env PLAYWRIGHT_JSON_OUTPUT_FILE="$evidence/plan-0.json" npx playwright test flow.spec.mjs --list --reporter=json
-for shard in 1 2; do
-  stage "plan-$shard" env PLAYWRIGHT_JSON_OUTPUT_FILE="$evidence/plan-$shard.json" npx playwright test flow.spec.mjs --list --shard="$shard/2" --reporter=json
+for ((shard=1; shard<=shards; shard++)); do
+  stage "plan-$shard" env PLAYWRIGHT_JSON_OUTPUT_FILE="$evidence/plan-$shard.json" npx playwright test flow.spec.mjs --list --shard="$shard/$shards" --reporter=json
 done
-stage partition node tools/ci-gates.mjs plan "$evidence"
+if (( shards == 2 )); then
+  stage partition node tools/ci-gates.mjs plan "$evidence"
+else
+  stage partition node tools/ci-gates.mjs local-plan "$evidence" "$shards"
+fi
 cp "$GITHUB_OUTPUT" "$evidence/plan-outputs"
 : > "$GITHUB_OUTPUT"
-browser flow-1 "$base_port" flow.spec.mjs --shard=1/2 &
+flow_lane 1 "$base_port" &
 first_shard=$!
-browser flow-2 "$((base_port+5))" flow.spec.mjs --shard=2/2 &
+flow_lane 2 "$((base_port+5))" &
 second_shard=$!
 wait "$first_shard"
 wait "$second_shard"
-for shard in 1 2; do
-  stage "proof-$shard" node tools/ci-gates.mjs flow "$shard" "$evidence/flow-$shard.json"
-done
 value() { sed -n "s/^$1=//p" "$2"; }
-stage combined-proof env CHECKS=success FLOWS=success \
-  PLAN_1="$(value shard1 "$evidence/plan-outputs")" PLAN_2="$(value shard2 "$evidence/plan-outputs")" \
-  ACTUAL_1="$(value shard1 "$GITHUB_OUTPUT")" ACTUAL_2="$(value shard2 "$GITHUB_OUTPUT")" node tools/ci-gates.mjs verify
+if (( shards == 2 )); then
+  for shard in 1 2; do
+    stage "proof-$shard" node tools/ci-gates.mjs flow "$shard" "$evidence/flow-$shard.json"
+  done
+  stage combined-proof env CHECKS=success FLOWS=success \
+    PLAN_1="$(value shard1 "$evidence/plan-outputs")" PLAN_2="$(value shard2 "$evidence/plan-outputs")" \
+    ACTUAL_1="$(value shard1 "$GITHUB_OUTPUT")" ACTUAL_2="$(value shard2 "$GITHUB_OUTPUT")" node tools/ci-gates.mjs verify
+else
+  stage combined-proof env EXPECTED_PLAN="$(value proof "$evidence/plan-outputs")" node tools/ci-gates.mjs local-flow "$evidence" "$shards"
+fi
 browser visual "$((base_port+1))" appearance.visual.spec.mjs
 stage visual-proof node tools/ci-gates.mjs visual "$evidence/visual.json"
 browser returns "$((base_port+2))" --config playwright.perf.config.mjs returns-longevity
@@ -61,8 +93,8 @@ stage configured-build env BEAM_ORGANIZATION_DRIVE=1 npm run build
 BEAM_ORGANIZATION_DRIVE=1 browser configured "$((base_port+4))" organization-drive.flow.spec.mjs
 stage configured-proof node tools/ci-gates.mjs configured "$evidence/configured.json" "$evidence/plan-0.json"
 BEAM_ORGANIZATION_DRIVE=1 browser s4-shift "$((base_port+4))" archive-collection.spec.mjs
+stage s4-shift-proof node tools/ci-gates.mjs s4-shift "$evidence/s4-shift.json"
 stage default-rebuild npm run build
 stage default-local node --test '--test-name-pattern=no runtime network submissions|packaged Beam release version' tests/release.test.mjs
 stage rebuild-proof env EXPECTED_DIST="$(value distribution "$evidence/plan-outputs")" node tools/ci-gates.mjs rebuild
-if awk '$2 != 0 { failure = 1 } END { exit !failure }' "$evidence/status"; then failed=1; fi
-exit "$failed"
+awk '$2 != 0 { failure = 1 } END { exit failure }' "$evidence/status"
