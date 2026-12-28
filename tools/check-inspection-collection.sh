@@ -33,13 +33,16 @@ stage() {
 browser() {
   local name=$1 port=$2
   shift 2
-  local attempt run result
-  for ((attempt=1; attempt<=browser_attempts; attempt++)); do
+  local attempt run result limit=1
+  case "$name" in
+    flow-*|returns) limit=$browser_attempts ;;
+  esac
+  for ((attempt=1; attempt<=limit; attempt++)); do
     run="$name.attempt-$attempt"
     capture "$run" env BEAM_TEST_PORT="$port" PLAYWRIGHT_JSON_OUTPUT_FILE="$evidence/$run.json" \
       npx playwright test "$@" --output="$evidence/$run" --reporter=list,json
     result=$?
-    if (( result == 0 || attempt == browser_attempts )); then break; fi
+    if (( result != 1 || attempt == limit )); then break; fi
     if ! capture "$run-timeout-check" node tools/ci-gates.mjs local-timeouts "$evidence/$run.json"; then break; fi
   done
   ln -s "$run.json" "$evidence/$name.json"

@@ -162,15 +162,22 @@ function localFlow(root, shardTotal, listOnly, read, digest) {
 
 function requireRunnerTimeouts(report) {
   assert.deepEqual(report.errors, []);
-  assert.equal(report.stats.flaky, 0);
-  const unexpected = [...specs(report.suites)].flatMap(spec => spec.tests).filter(test => test.status === 'unexpected');
-  assert.ok(unexpected.length > 0);
-  assert.equal(unexpected.length, report.stats.unexpected);
-  for (const test of unexpected) {
-    assert.equal(test.results.length, 1);
-    assert.equal(test.results[0].retry, 0);
-    assert.equal(test.results[0].status, 'timedOut');
+  const counts = { expected: 0, skipped: 0, unexpected: 0, flaky: 0 };
+  for (const { file, title, tests } of specs(report.suites)) {
+    assert.equal(tests.length, 1, title);
+    const [test] = tests;
+    assert.equal(test.results.length, 1, title);
+    const [result] = test.results;
+    assert.equal(result.retry, 0, title);
+    const plannedSkip = report.config.shard && skips.get(file)?.includes(title);
+    assert.equal(test.expectedStatus, plannedSkip ? 'skipped' : 'passed', title);
+    const disposition = plannedSkip ? 'skipped' : result.status === 'passed' ? 'expected' : 'unexpected';
+    assert.equal(test.status, disposition, title);
+    assert.equal(result.status, plannedSkip ? 'skipped' : disposition === 'expected' ? 'passed' : 'timedOut', title);
+    counts[disposition]++;
   }
+  assert.ok(counts.unexpected > 0);
+  for (const [status, count] of Object.entries(counts)) assert.equal(report.stats[status], count, status);
 }
 
 if (import.meta.main) {
