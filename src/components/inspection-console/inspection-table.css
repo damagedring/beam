@@ -23,7 +23,7 @@
  html[data-theme] .inspection-table-page button[aria-pressed=true],html[data-theme] .inspection-table-page .inspection-filter-apply{background:var(--beam-type);color:var(--beam-canvas);border-color:var(--beam-type)}
  /* Available to assistive technology; the table's down-pull and Escape are
     the normal navigation controls. No visible return button occupies the dock. */
- .inspection-table-page .inspection-table-back{position:absolute;width:1px;height:1px;min-height:0!important;padding:0;border:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+ .inspection-table-page .inspection-table-back{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
  .inspection-table-source-note{font-size:13px;color:var(--muted);padding:3px 0}
  .inspection-table-viewport{
   flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;border:1px solid var(--source-grid-line);border-radius:10px;background:var(--surface-panel);position:relative;
@@ -90,7 +90,7 @@
   .inspection-table-page{padding-inline:10px;gap:6px}
   .inspection-table-toolbar{align-items:flex-start}
   .inspection-table-tabs{margin:0;flex:1;justify-content:flex-end}
-  .inspection-table-page button:not(.inspection-table-resize-column,.inspection-table-resize-row,.inspection-table-index){min-height:44px}
+  .inspection-table-page button:not(.inspection-table-resize-column,.inspection-table-resize-row,.inspection-table-index,.inspection-table-back){min-height:44px}
   .inspection-table-column .inspection-table-column-grab{padding:0;min-height:30px;inline-size:21px;flex:none;border:0;background:transparent;cursor:grab;touch-action:none;font-size:17px}
  .inspection-table-column[data-column-drag]{opacity:.55}
  .inspection-table-column[data-insert-before]{box-shadow:inset 3px 0 var(--beam-type)}
