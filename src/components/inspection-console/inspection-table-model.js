@@ -111,9 +111,11 @@ export function safeClipboardCell(value){
  if(/^[\s\u0000-\u001f]*[=+\-@]/u.test(text)||/^0\d+$/u.test(text))text="'"+text;
  return /[\t\r\n"]/.test(text)?'"'+text.replaceAll('"','""')+'"':text;
 }
-export function tableSelectionTSV(rows,selection,columns=null){
- const b=selectionBounds(selection.anchor,selection.end);
- return rows.slice(b.top,b.bottom+1).map(row=>Array.from({length:b.right-b.left+1},(_,i)=>safeClipboardCell(cellAvailable(row,columns?.[b.left+i]??b.left+i)?columnValue(row,columns?.[b.left+i]??b.left+i):'')).join('\t')).join('\n');
+export function tableSelectionTSV(rows,selection,columns=null,headers=[]){
+ const b=selectionBounds(selection.anchor,selection.end),indices=Array.from({length:b.right-b.left+1},(_,i)=>columns?.[b.left+i]??b.left+i);
+ const lines=b.top<0?[indices.map(col=>safeClipboardCell(headers[col])).join('\t')]:[];
+ for(const row of rows.slice(Math.max(0,b.top),b.bottom+1))lines.push(indices.map(col=>safeClipboardCell(cellAvailable(row,col)?columnValue(row,col):'')).join('\t'));
+ return lines.join('\n');
 }
 export function controlDown(rows,start){
  if(start.row>=rows.length-1)return start.row;

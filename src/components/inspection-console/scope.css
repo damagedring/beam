@@ -278,7 +278,4 @@
 }
 
 @media screen{
- .inspection-party-head .inspection-external-id{display:flex;align-items:baseline;gap:6px;font:550 13px/1.35 var(--font-ui);min-width:0;color:var(--beam-muted);flex-wrap:wrap}
- .inspection-party-head .inspection-external-id[hidden]{display:none}
- .inspection-party-head .inspection-external-id strong{color:var(--beam-type);font-weight:650;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 }

@@ -165,7 +165,7 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await expect(sourceGrid).toBeVisible();
   await expect(sourceGrid.locator('.inspection-table-evidence')).toHaveCount(4);
   await expect(sourceGrid.locator('.inspection-table-source-note')).toContainText('원본 RAW가');
-  await sourceGrid.getByRole('button',{name:'↓ 검수 화면'}).click();
+  await sourceGrid.locator('[role=grid]').press('Escape');
   await expect(sourceGrid).toBeHidden();
   await expect(page.locator('#physicalTotal')).toHaveText('실물 4개');
   await page.locator('#beamBack').click();

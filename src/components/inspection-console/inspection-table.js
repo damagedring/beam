@@ -21,6 +21,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  const picker=make('div','inspection-table-filter');picker.hidden=true;picker.setAttribute('role','dialog');picker.setAttribute('aria-modal','false');picker.tabIndex=-1;
  panel.append(toolbar,sourceNote,viewport,footer,picker);document.body.append(toggle,panel);
  let target=null,model=null,visible=[],mode='accepted',filters=new Map(),sort=null,selection=null,drag=null,frame=0,generation=0,pending=false,pickerCol=null,lastWindow='';
+ let rememberedView=null,restoreView=null,gestureReadyAt=0;
  let currentScope=null,opened=false,closeTimer=0,loadedToken=null,loadedSource=null;const muted=new Map(),orders=new Map(),columnVisibility=new Map();let columns=[],fullOrder=[],schema='',columnDrag=null,displayWidths=[],baseWidths=[],offsets=new Float64Array(1),selectionType=null,headerSelect=null,resizeDrag=null,resizeTap=null;const columnSizes=new Map(),rowSizes=new Map();
  const rect=node=>node?.getClientRects().length?node.getBoundingClientRect():null;
  function geometry(){
@@ -37,7 +38,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  function updateLabels(){
   toggle.textContent=l('표 보기 ↑','Table ↑');
   toggle.setAttribute('aria-label',l('원본 표 페이지 열기','Open source table page'));
-  back.textContent=l('↓ 검수 화면','↓ Inspection');
+  back.textContent=l('검수 화면으로 돌아가기','Return to inspection');back.setAttribute('aria-keyshortcuts','Escape');
   clear.textContent=l('필터 초기화','Clear filters');resetColumns.textContent=l('열 순서 초기화','Reset column order');copy.textContent=l('복사','Copy');
   viewport.setAttribute('aria-label',l('읽기 전용 원본 표','Read-only source table'));
   panel.setAttribute('aria-label',l('검수 원본 표','Inspection source table'));
@@ -57,9 +58,24 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   const col=pickerCol;if(col==='columns')columnPicker.setAttribute('aria-expanded','false');head.querySelector('[data-filter-col="'+col+'"]')?.setAttribute('aria-expanded','false');picker.hidden=true;pickerCol=null;picker.replaceChildren();
   if(restore&&opened){const source=col==='columns'?columnPicker:head.querySelector('[data-filter-col="'+col+'"]');source?.focus({preventScroll:true});}
  }
+ const rowIdentity=row=>row===-1?-1:visible[row]?.rowId;
+ function rememberView(){
+  if(!model)return null;
+  const selected=selection&&{anchor:{row:rowIdentity(selection.anchor.row),col:selection.anchor.col},end:{row:rowIdentity(selection.end.row),col:selection.end.col}};
+  return {key:currentScope,source:loadedSource,headers:JSON.stringify(model.headers),filters:new Map(filters),sort,mode,selection:selected,selectionType,top:viewport.scrollTop,left:viewport.scrollLeft};
+ }
+ function restoreSelection(saved){
+  if(!saved?.selection)return;
+  const index=key=>key===-1?-1:visible.findIndex(row=>row.rowId===key);
+  const a=index(saved.selection.anchor.row),b=index(saved.selection.end.row);
+  if((a<0&&saved.selection.anchor.row!==-1)||(b<0&&saved.selection.end.row!==-1))return;
+  if(saved.selection.anchor.col>=columns.length||saved.selection.end.col>=columns.length)return;
+  selection={anchor:{row:a,col:saved.selection.anchor.col},end:{row:b,col:saved.selection.end.col}};selectionType=saved.selectionType;
+ }
  function close({focus=false,immediate=false}={}){
   if(!opened&&panel.hidden)return;
-  opened=false;generation++;pending=false;currentScope=null;loadedToken=null;loadedSource=null;target=null;model=null;columns=[];fullOrder=[];schema='';columnDrag=null;visible=[];selection=null;selectionType=null;headerSelect=null;resizeDrag=null;drag=null;filters.clear();sort=null;mode='accepted';lastWindow='';
+  rememberedView=focus?rememberView():null;restoreView=null;
+  gestureReadyAt=performance.now()+220;opened=false;generation++;pending=false;currentScope=null;loadedToken=null;loadedSource=null;target=null;model=null;columns=[];fullOrder=[];schema='';columnDrag=null;visible=[];selection=null;selectionType=null;headerSelect=null;resizeDrag=null;drag=null;filters.clear();sort=null;mode='accepted';lastWindow='';
   clearPicker(false);restoreUnderlying();toggle.setAttribute('aria-expanded','false');
   clearTimeout(closeTimer);
   const hide=()=>{if(!opened){panel.hidden=true;panel.removeAttribute('data-closing');head.replaceChildren();body.replaceChildren();}};
@@ -85,7 +101,12 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
     schema=nextSchema;fullOrder=orders.get(schema)?.slice()??next.headers.map((_,i)=>i);
     const shown=columnVisibility.get(schema)??new Set(next.defaultColumns);columns=fullOrder.filter(col=>shown.has(col));
    }
-   pending=false;viewport.removeAttribute('aria-busy');paint({reset});
+   const saved=restoreView;restoreView=null;
+   if(saved&&saved.key===selected.key&&saved.source===selected.source&&saved.headers===JSON.stringify(model.headers)){
+    filters=new Map(saved.filters);sort=saved.sort;mode=saved.mode;
+    pending=false;viewport.removeAttribute('aria-busy');paint({reset:true});restoreSelection(saved);
+    viewport.scrollTo(saved.left,saved.top);lastWindow='';drawWindow();updateFooter();
+   }else{pending=false;viewport.removeAttribute('aria-busy');paint({reset});}
   }catch{
    if(ticket!==generation||!opened)return;
    pending=false;viewport.removeAttribute('aria-busy');
@@ -95,9 +116,9 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  }
  function open({keyboard=false}={}){
   if(opened)return;const selected=eligible();if(!selected)return;
-  clearTimeout(closeTimer);currentScope=selected.key;opened=true;panel.hidden=false;panel.removeAttribute('data-closing');toggle.hidden=true;toggle.setAttribute('aria-expanded','true');
+  clearTimeout(closeTimer);currentScope=selected.key;restoreView=rememberedView;rememberedView=null;gestureReadyAt=performance.now()+220;reverseWheel=0;reverseAt=0;innerWheelAt=0;returnTouch=null;opened=true;panel.hidden=false;panel.removeAttribute('data-closing');toggle.hidden=true;toggle.setAttribute('aria-expanded','true');
   updateLabels();geometry();muteUnderlying();void load(true);
-  if(keyboard)back.focus({preventScroll:true});
+  if(keyboard)viewport.focus({preventScroll:true});
   else if(document.activeElement===toggle&&scanner()?.getClientRects().length&&!scanner().disabled)scanner().focus({preventScroll:true});
  }
  function update(){
@@ -116,7 +137,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  }
  function paint({reset=false}={}){
   if(!model)return;
-  const prior=selection&&visible[selection.anchor.row]?.rowId,end=selection&&visible[selection.end.row]?.rowId;
+  const prior=selection&&rowIdentity(selection.anchor.row),end=selection&&rowIdentity(selection.end.row);
   normal.textContent=l('최종 유효 ','Accepted ')+model.accepted.length;
   exceptions.textContent=l('예외 · 작업 이력 ','Exceptions · Actions ')+model.exceptions.length;
   normal.setAttribute('aria-pressed',String(mode==='accepted'));exceptions.setAttribute('aria-pressed',String(mode==='exceptions'));
@@ -130,9 +151,9 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   sourceNote.hidden=!sourceNote.textContent;
   const rows=model[mode];
   visible=applyTableFilters(rows,filters,sort);
-  if(!reset&&selection&&prior&&end){
-   const a=visible.findIndex(r=>r.rowId===prior),b=visible.findIndex(r=>r.rowId===end);
-   if(a>=0&&b>=0)selection={anchor:{row:a,col:selection.anchor.col},end:{row:b,col:selection.end.col}};else selection=null;
+  if(!reset&&selection&&prior!==undefined&&end!==undefined){
+   const a=prior===-1?-1:visible.findIndex(r=>r.rowId===prior),b=end===-1?-1:visible.findIndex(r=>r.rowId===end);
+   if((a>=0||prior===-1)&&(b>=0||end===-1))selection={anchor:{row:a,col:selection.anchor.col},end:{row:b,col:selection.end.col}};else selection=null;
   }else selection=null;
   if(!selection)selectionType=null;
   if(reset)viewport.scrollTo(0,0);
@@ -147,9 +168,9 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   });
   baseWidths=widths;applyColumnWidths();
   head.replaceChildren();
-  const number=make('span','inspection-table-number','#');number.setAttribute('role','columnheader');head.append(number);
+  const number=button('#','inspection-table-number');number.setAttribute('aria-label',l('제목 행 선택','Select header row'));number.onclick=()=>{viewport.focus({preventScroll:true});selectWhole('header',0);};head.append(number);
   if(columns.length)for(const [position,col]of columns.entries()){const name=model.headers[col];
-   const cell=make('div','inspection-table-column');cell.setAttribute('role','columnheader');cell.setAttribute('aria-colindex',String(position+2));cell.dataset.sourceColumn=String(col);
+   const cell=make('div','inspection-table-column');cell.setAttribute('role','columnheader');cell.setAttribute('aria-colindex',String(position+2));cell.dataset.sourceColumn=String(col);cell.id=panel.id+'-cell--1-'+position;cell.setAttribute('aria-rowindex','1');
    const label=make('span','',name);label.title=name;
    const filter=button('▾','inspection-table-filter-button');filter.dataset.filterCol=String(col);
    filter.setAttribute('aria-label',l('열 필터: ','Filter column: ')+(name||l('빈 제목','Blank header')));
@@ -162,7 +183,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
    handle.addEventListener('keydown',event=>{if(event.altKey&&['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();event.stopPropagation();reorder(moveTableColumn(columns,col,position+(event.key==='ArrowLeft'?-1:2)),col);}});
    handle.addEventListener('pointerdown',event=>startColumnDrag(event,col));
    label.tabIndex=0;label.setAttribute('role','button');label.setAttribute('aria-label',l('열 선택: ','Select column: ')+name);
-   label.addEventListener('pointerdown',event=>startHeaderSelect(event,position));label.addEventListener('click',event=>selectWhole('column',position,event.shiftKey));
+   label.addEventListener('pointerdown',event=>startHeaderSelect(event,position));label.addEventListener('click',event=>{if(event.detail===0||event.pointerType==='touch'){viewport.focus({preventScroll:true});if(event.shiftKey&&selection&&selectionType!=='column')choose({row:-1,col:position},true,false);else selectWhole('column',position,event.shiftKey);}});
    label.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();selectWhole('column',position,event.shiftKey);}});
    const resize=resizeHandle('column',col,name);
    cell.append(handle,label,filter,resize);head.append(cell);
@@ -205,9 +226,9 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   }
   // One actual rectangle across the entire selection, including virtual rows.
   // Viewport clipping never fabricates a perimeter at a window boundary.
-  if(bounds&&displayWidths.length){
+  if(bounds&&bounds.bottom>=0&&displayWidths.length){
    const edge=make('div','inspection-table-selection-outline');edge.setAttribute('aria-hidden','true');
-   edge.style.top=offsets[bounds.top]+'px';edge.style.height=(offsets[bounds.bottom+1]-offsets[bounds.top])+'px';
+   const top=Math.max(0,bounds.top);edge.style.top=offsets[top]+'px';edge.style.height=(offsets[bounds.bottom+1]-offsets[top])+'px';if(bounds.top<0)edge.dataset.includesHeader='';
    edge.style.left=(76+displayWidths.slice(0,bounds.left).reduce((n,w)=>n+w,0))+'px';
    edge.style.width=displayWidths.slice(bounds.left,bounds.right+1).reduce((n,w)=>n+w,0)+'px';
    docFragment.append(edge);
@@ -226,10 +247,10 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   detail.textContent=selection&&visible[selection.end.row]?rowDescription(visible[selection.end.row]):'';
  }
  function choose(next,extend=false,scroll=true){
-  if(!visible.length||!columns.length)return;
-  next={row:clamp(next.row,0,visible.length-1),col:clamp(next.col,0,columns.length-1)};
+  if(!columns.length)return;
+  next={row:clamp(next.row,-1,visible.length-1),col:clamp(next.col,0,columns.length-1)};
   selection={anchor:extend&&selection?selection.anchor:next,end:next};selectionType=null;
-  if(scroll){
+  if(scroll&&next.row>=0){
    const top=offsets[next.row]+HEAD,bottom=offsets[next.row+1]+HEAD;
    if(top<viewport.scrollTop+HEAD)viewport.scrollTop=top-HEAD;
    else if(bottom>viewport.scrollTop+viewport.clientHeight)viewport.scrollTop=bottom-viewport.clientHeight;
@@ -237,7 +258,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   lastWindow='';drawWindow();updateFooter();
   if(scroll)document.getElementById(panel.id+'-cell-'+next.row+'-'+next.col)?.scrollIntoView({block:'nearest',inline:'nearest'});
  }
- const cellPoint=target=>{const cell=target.closest?.('[data-row][data-col]');return cell&&body.contains(cell)?{row:Number(cell.dataset.row),col:Number(cell.dataset.col)}:null;};
+ const cellPoint=target=>{const cell=target?.closest?.('[data-row][data-col]');if(cell&&body.contains(cell))return {row:Number(cell.dataset.row),col:Number(cell.dataset.col)};const header=target?.closest?.('[data-source-column]');return header&&head.contains(header)&&!target.closest('button')?{row:-1,col:columns.indexOf(Number(header.dataset.sourceColumn))}:null;};
  viewport.addEventListener('pointerdown',event=>{
   if(event.button!==0)return;
   const rowHead=event.target.closest('[data-grid-row]');
@@ -257,35 +278,35 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   if(point)choose(point,true,false);
   else{
    const r=viewport.getBoundingClientRect();if(event.clientY<r.top+HEAD)viewport.scrollTop-=ROW;else if(event.clientY>r.bottom-14)viewport.scrollTop+=ROW;
-   const hit=document.elementFromPoint(clamp(event.clientX,r.left+2,r.right-2),clamp(event.clientY,r.top+HEAD+1,r.bottom-2)),p=hit&&cellPoint(hit);if(p)choose(p,true,false);
+   const hit=document.elementFromPoint(clamp(event.clientX,r.left+2,r.right-2),clamp(event.clientY,r.top+2,r.bottom-2)),p=hit&&cellPoint(hit);if(p)choose(p,true,false);
   }
  });
  for(const type of ['pointerup','pointercancel','lostpointercapture'])viewport.addEventListener(type,()=>{drag=null;});
- viewport.addEventListener('click',event=>{const point=cellPoint(event.target);if(point&&event.detail&&event.pointerType!=='mouse'){viewport.focus({preventScroll:true});choose(point,event.shiftKey,false);}});
+ viewport.addEventListener('click',event=>{const point=cellPoint(event.target);if(point&&point.row>=0&&event.detail&&event.pointerType!=='mouse'){viewport.focus({preventScroll:true});choose(point,event.shiftKey,false);}});
  viewport.addEventListener('scroll',()=>drawWindow(),{passive:true});
  async function copySelection(){
   if(!opened||!selection)return;
-  const text=tableSelectionTSV(visible,selection,columns);
+  const text=tableSelectionTSV(visible,selection,columns,model.headers);
   try{await window.navigator.clipboard.writeText(text);if(opened)detail.textContent=l('선택 셀 복사됨','Selected cells copied');}
   catch{if(opened)detail.textContent=l('복사 권한을 확인해 주세요.','Clipboard permission is unavailable.');}
  }
  viewport.addEventListener('keydown',event=>{
   if(event.target!==viewport)return;
   const control=event.ctrlKey||event.metaKey;
-  if(event.key===' '&&(control||event.shiftKey)&&columns.length){event.preventDefault();event.stopPropagation();const at=selection?.end??{row:0,col:0};selectWhole(control?'column':'row',control?at.col:at.row,false);return;}
+  if(event.key===' '&&(control||event.shiftKey)&&columns.length){event.preventDefault();event.stopPropagation();const at=selection?.end??{row:0,col:0};selectWhole(control?'column':at.row<0?'header':'row',control?at.col:at.row,false);return;}
   if(control&&event.key.toLowerCase()==='c'){event.preventDefault();event.stopPropagation();void copySelection();return;}
   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close({focus:true});return;}
-  if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(event.key)||!visible.length||!columns.length)return;
+  if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(event.key)||!columns.length)return;
   event.preventDefault();event.stopPropagation();
   const at=selection?.end??{row:0,col:0},next={...at};
   if(event.key==='ArrowDown')next.row=control?controlDown(visible,{...at,col:columns[at.col]}):at.row+1;
-  if(event.key==='ArrowUp')next.row=control?0:at.row-1;
+  if(event.key==='ArrowUp')next.row=control?-1:at.row-1;
   if(event.key==='ArrowLeft')next.col=control?0:at.col-1;
   if(event.key==='ArrowRight')next.col=control?columns.length-1:at.col+1;
-  if(event.key==='Home'){next.col=0;if(control)next.row=0;}
+  if(event.key==='Home'){next.col=0;if(control)next.row=-1;}
   if(event.key==='End'){next.col=columns.length-1;if(control)next.row=visible.length-1;}
-  if(event.key==='PageUp')next.row=tableRowAtOffset(offsets,Math.max(0,offsets[at.row]-viewport.clientHeight+HEAD));
-  if(event.key==='PageDown')next.row=tableRowAtOffset(offsets,offsets[at.row]+viewport.clientHeight-HEAD);
+  if(event.key==='PageUp')next.row=tableRowAtOffset(offsets,Math.max(0,offsets[Math.max(0,at.row)]-viewport.clientHeight+HEAD));
+  if(event.key==='PageDown')next.row=tableRowAtOffset(offsets,offsets[Math.max(0,at.row)]+viewport.clientHeight-HEAD);
   choose(next,event.shiftKey);
  });
  copy.onclick=()=>void copySelection();
@@ -293,9 +314,13 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  function switchMode(next){if(next===mode)return;mode=next;filters.clear();sort=null;clearPicker(false);paint({reset:true});}
  clear.onclick=()=>{filters.clear();sort=null;clearPicker(false);paint({reset:true});};
  back.onclick=()=>close({focus:true});
+ document.addEventListener('keydown',event=>{
+  if(!opened||event.key!=='Escape'||event.defaultPrevented||event.repeat||event.isComposing||event.ctrlKey||event.altKey||event.shiftKey||event.metaKey||document.querySelector('dialog[open]')||!(panel.contains(event.target)||event.target===scanner()))return;
+  event.preventDefault();event.stopImmediatePropagation();if(!picker.hidden)clearPicker();else close({focus:true});
+ },true);
  toggle.onclick=event=>open({keyboard:event.detail===0});
  function canGesture(event){
-  if(opened||!eligible()||document.querySelector('dialog[open]')||event.target.closest('.inspection-glass-ledger,.inspection-recent-ledger,.inspection-results-scroll,.inspection-results-body,.inspection-glass-head,.physical-scope-context,.inspection-scan-dock,.inspection-action-widget,.inspection-table-page,.scope-receipt-popover,.inspection-discrepancy-pane')||isEditable(event.target))return false;
+  if(opened||performance.now()<gestureReadyAt||!eligible()||document.querySelector('dialog[open]')||event.target.closest('.inspection-glass-ledger,.inspection-recent-ledger,.inspection-results-scroll,.inspection-results-body,.inspection-glass-head,.physical-scope-context,.inspection-scan-dock,.inspection-action-widget,.inspection-table-page,.scope-receipt-popover,.inspection-discrepancy-pane')||isEditable(event.target))return false;
   const identityBounds=rect(identity()),dockBounds=docks().map(rect).filter(Boolean);
   const low=dockBounds.length?Math.min(...dockBounds.map(r=>r.top)):window.innerHeight;
   if(event.clientY<(identityBounds?.bottom??56)||event.clientY>=low)return false;
@@ -316,10 +341,26 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  toggle.addEventListener('wheel',event=>{if(event.deltaY>0){event.preventDefault();open();}},{passive:false});
  toggle.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')touch={id:event.pointerId,x:event.clientX,y:event.clientY};});
  toggle.addEventListener('pointerup',event=>{if(touch?.id===event.pointerId&&touch.y-event.clientY>40)open();touch=null;});
- // A down swipe on the return handle (not the scrolling table) returns to page 1.
- back.addEventListener('wheel',event=>{if(event.deltaY<0){event.preventDefault();close({focus:true});}},{passive:false});
- back.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')touch={id:event.pointerId,y:event.clientY};});
- back.addEventListener('pointerup',event=>{if(touch?.id===event.pointerId&&event.clientY-touch.y>40)close({focus:true});touch=null;});
+ // A fresh down-pull at the table's top returns to the scan screen. Scrolling
+ // within the table, filtering, horizontal gestures or selecting never closes it.
+ let reverseWheel=0,reverseAt=0,innerWheelAt=0,returnTouch=null;
+ const canReturn=target=>opened&&performance.now()>=gestureReadyAt&&picker.hidden&&!drag&&!headerSelect&&!columnDrag&&!resizeDrag&&panel.contains(target)&&!isEditable(target)&&viewport.scrollTop<=1;
+ panel.addEventListener('wheel',event=>{
+  const now=performance.now();
+  if(event.ctrlKey||event.shiftKey||Math.abs(event.deltaX)>Math.abs(event.deltaY)||event.deltaY>=0||viewport.scrollTop>1){reverseWheel=0;innerWheelAt=now;return;}
+  if(!canReturn(event.target)||now-innerWheelAt<180)return;
+  const delta=-event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?viewport.clientHeight:1);
+  reverseWheel=now-reverseAt>350?delta:reverseWheel+delta;reverseAt=now;
+  if(reverseWheel>65){reverseWheel=0;event.preventDefault();close({focus:true});}
+ },{passive:false});
+ panel.addEventListener('touchstart',event=>{
+  const p=event.touches[0];returnTouch=event.touches.length===1&&canReturn(event.target)?{id:p.identifier,x:p.clientX,y:p.clientY}:null;
+ },{passive:true});
+ panel.addEventListener('touchend',event=>{
+  const start=returnTouch;returnTouch=null;const p=[...event.changedTouches].find(item=>item.identifier===start?.id);
+  if(p&&canReturn(event.target)&&p.clientY-start.y>65&&Math.abs(p.clientX-start.x)<50)close({focus:true});
+ },{passive:true});
+ panel.addEventListener('touchcancel',()=>returnTouch=null,{passive:true});
  let compact=window.innerWidth<=760;
  const resized=()=>{if(eligible()){geometry();const next=window.innerWidth<=760;if(opened&&model&&next!==compact)paint();else{lastWindow='';drawWindow();}compact=next;}};
  window.addEventListener('resize',resized);
@@ -343,10 +384,11 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   body.style.height=offsets.at(-1)+'px';
  }
  function selectWhole(kind,index,extend=false){
-  if(!columns.length||!visible.length)return;
-  if(kind==='column'){
+  if(!columns.length||kind==='row'&&!visible.length)return;
+  if(kind==='header'){selection={anchor:{row:-1,col:0},end:{row:-1,col:columns.length-1}};}
+  else if(kind==='column'){
    index=clamp(index,0,columns.length-1);const start=extend&&selectionType==='column'?selection.anchor.col:index;
-   selection={anchor:{row:0,col:start},end:{row:visible.length-1,col:index}};
+   selection={anchor:{row:-1,col:start},end:{row:visible.length-1,col:index}};
   }else{
    index=clamp(index,0,visible.length-1);const start=extend&&selectionType==='row'?selection.anchor.row:index;
    selection={anchor:{row:start,col:0},end:{row:index,col:columns.length-1}};
@@ -357,20 +399,27 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   const bounds=selection&&selectionBounds(selection.anchor,selection.end);
   for(const node of head.querySelectorAll('[data-source-column]')){
    const position=columns.indexOf(Number(node.dataset.sourceColumn));
-   node.setAttribute('aria-selected',String(!!(selectionType==='column'&&bounds&&position>=bounds.left&&position<=bounds.right)));
+   node.setAttribute('aria-selected',String(!!(bounds&&bounds.top<0&&position>=bounds.left&&position<=bounds.right)));
   }
+  head.querySelector('.inspection-table-header-selection-outline')?.remove();
+  if(bounds&&bounds.top<0&&displayWidths.length){const edge=make('div','inspection-table-header-selection-outline');edge.setAttribute('aria-hidden','true');if(bounds.bottom>=0)edge.dataset.includesBody='';edge.style.left=(76+displayWidths.slice(0,bounds.left).reduce((n,w)=>n+w,0))+'px';edge.style.width=displayWidths.slice(bounds.left,bounds.right+1).reduce((n,w)=>n+w,0)+'px';head.append(edge);}
  }
  function startHeaderSelect(event,position){
   if(event.button!==0||event.pointerType==='touch')return; // touch uses tap, not swallowed horizontal scroll
-  event.preventDefault();event.stopPropagation();viewport.focus({preventScroll:true});selectWhole('column',position,event.shiftKey);
-  headerSelect={id:event.pointerId};head.setPointerCapture(event.pointerId);
+  event.preventDefault();event.stopPropagation();viewport.focus({preventScroll:true});
+  const extend=event.shiftKey&&selection&&selectionType!=='column';
+  if(extend)choose({row:-1,col:position},true,false);else selectWhole('column',position,event.shiftKey);
+  headerSelect={id:event.pointerId,position,rect:!!extend};head.setPointerCapture(event.pointerId);
  }
  head.addEventListener('pointermove',event=>{
   if(!headerSelect||event.pointerId!==headerSelect.id)return;
   const r=viewport.getBoundingClientRect();if(event.clientX>r.right-28)viewport.scrollLeft+=32;else if(event.clientX<r.left+28)viewport.scrollLeft-=32;
   const positions=[...head.querySelectorAll('[data-source-column]')];
   const index=positions.findIndex(node=>event.clientX<node.getBoundingClientRect().right);
-  selectWhole('column',index<0?columns.length-1:index,true);
+  const point=cellPoint(document.elementFromPoint(event.clientX,event.clientY));
+  if(point&&point.row>=0){if(!headerSelect.rect){selection={anchor:{row:-1,col:headerSelect.position},end:{row:-1,col:headerSelect.position}};headerSelect.rect=true;}choose(point,true,false);}
+  else if(headerSelect.rect)choose({row:-1,col:index<0?columns.length-1:index},true,false);
+  else selectWhole('column',index<0?columns.length-1:index,true);
  });
  for(const type of ['pointerup','pointercancel','lostpointercapture'])head.addEventListener(type,()=>headerSelect=null);
  function resizeHandle(kind,index,name){

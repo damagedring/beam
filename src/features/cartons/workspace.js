@@ -1,4 +1,3 @@
-import {paintInspectionExternalId} from '../../components/inspection-console/scope-info.js';
 import {attachInspectionTable} from '../../components/inspection-console/inspection-table.js';
 import {inspectionTableProjection} from '../../components/inspection-console/inspection-table-model.js';
 import {cartonSource} from '../../domain/source-projection.js';
@@ -560,8 +559,6 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   paintInspectionCapsule($('cartonScopeCapsule'),coverage,p.phase,{completed});
   $('cartonPrimaryActions').style.setProperty('--action-widget-coverage',String(coverage.fill)+'%');
   $('cartonInspectionTitle').textContent=outbound?([...group.stores].filter(Boolean).join(' / ')||group.external||group.id):group.id;
-  paintInspectionExternalId($('cartonExternalIdentity'),outbound?[group.external]:[],l,
-    {excluded:[$('cartonInspectionTitle').textContent,...Array.from($('outboundShipment').querySelectorAll('.inspection-waybill-values'),node=>node.textContent)]});
   paintInspectionIdentity($('cartonInspectorIdentity'),$('cartonInspectionTitle').textContent,box??l('Location 전체','Whole location'));
   const verificationPlan=$('cartonVerificationPlan'),plan=outbound?cartonVerificationPlan(group,box):null;
   verificationPlan.hidden=!plan||!(plan.eachUnits||plan.caseCount);

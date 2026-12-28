@@ -66,3 +66,11 @@ test('variable virtual offsets and important column roles remain positional even
  assert.equal(tableRowAtOffset(offsets,offsets[2999]+1),2999);
  assert.equal(offsets.at(-1),3000*34+106);
 });
+
+
+test('literal header-only and header-inclusive TSV preserve duplicate labels, visible order and safe text',()=>{
+ const rows=[{join:'matched',cells:['0001','DATA','=FORMULA']}],headers=['Same','Same','=Header'],order=[1,0,2];
+ assert.equal(tableSelectionTSV(rows,{anchor:{row:-1,col:0},end:{row:-1,col:2}},order,headers),"Same\tSame\t'=Header");
+ assert.equal(tableSelectionTSV(rows,{anchor:{row:0,col:2},end:{row:-1,col:0}},order,headers),"Same\tSame\t'=Header\nDATA\t'0001\t'=FORMULA");
+ assert.equal(tableSelectionTSV(rows,{anchor:{row:0,col:0},end:{row:0,col:1}},order,headers),"DATA\t'0001");
+});

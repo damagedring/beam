@@ -1,4 +1,3 @@
-import {paintInspectionExternalId} from '../../components/inspection-console/scope-info.js';
 import { filterComparisonRows } from '../../components/inspection-console/ledger-deck.js';
 
 export function createInspectionView({ $, getState, getLanguage, setReceiptIds, enforceActiveMode, syncSearchMode, referenceFingerprintState,
@@ -45,8 +44,6 @@ function drawWorkspaceContext(){
  $('receiptBarcode').disabled=!receiptBarcodeValue();
  const raw=rawRows(getState().receipt);
  drawOverviewTracking(raw);
- paintInspectionExternalId($('returnExternalIdentity'),raw.map(row=>row.external),(ko,en)=>getLanguage()==='en'?en:ko,
-  {excluded:raw.map(row=>row.returnTracking).filter(Boolean)});
 }
 function drawInspectionTotals(rows){
  const totals={expected:0,actual:0,missing:0,excess:0,matched:0,matchedTypes:0,types:0};

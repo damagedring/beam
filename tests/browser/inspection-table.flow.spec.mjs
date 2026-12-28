@@ -37,7 +37,7 @@ test('actual imported RAW columns and literals, duplicate ambiguity, filters, dr
  await openReturnsFixtureOrder(page);
  const scanner=page.locator('#barcode');
  for(const code of ['0001234567890','0001234567890','0001234567891','0001234567892','0001234567892'])await enterScan(scanner,code);
- await expect(page.locator('#returnExternalIdentity')).toBeHidden();
+ await expect(page.locator('#returnExternalIdentity')).toHaveCount(0);
  const count=await page.locator('#returnInspectionCount').textContent();
  const dockBefore=await page.locator('#scanform').boundingBox();
  await page.screenshot({path:info.outputPath('first-page.png')});
@@ -117,24 +117,24 @@ test('actual imported RAW columns and literals, duplicate ambiguity, filters, dr
  await expect(grid.locator('.inspection-table-evidence').filter({hasText:'취소'})).toBeVisible();
  await grid.getByRole('button',{name:/최종 유효/}).click();
  await expect(grid.locator('[role=grid]')).toHaveAttribute('aria-rowcount','6');
- await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();
+ await grid.locator('[role=grid]').press('Escape');await expect(grid).toBeHidden();
  await expect(page.locator('#returnInspectionCount')).toHaveText(count);
  await expect(scanner).toBeFocused();
- await page.mouse.move(720,550);await page.mouse.wheel(0,150);
+ await page.waitForTimeout(250);await page.mouse.move(720,550);await page.mouse.wheel(0,150);
  await expect(grid).toBeVisible();
- await grid.getByRole('button',{name:'↓ 검수 화면'}).hover();await page.mouse.wheel(0,-150);
+ await page.waitForTimeout(250);await grid.locator('.inspection-table-viewport').hover();await page.mouse.wheel(0,-150);
  await expect(grid).toBeHidden();
  await page.setViewportSize({width:390,height:844});
  const phone=await open(page);await expect(phone.locator('.inspection-table-viewport')).toBeVisible();
  await page.screenshot({path:info.outputPath('source-grid-mobile.png')});
  await page.locator('#theme').click();await page.screenshot({path:info.outputPath('source-grid-mobile-dark.png')});
  await expect(page.locator('#scanform')).toBeInViewport();
- await phone.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(phone).toBeHidden();
+ await phone.locator('[role=grid]').press('Escape');await expect(phone).toBeHidden();
  const touchToggle=page.locator('.inspection-table-toggle:visible');
  await touchToggle.dispatchEvent('pointerdown',{pointerType:'touch',pointerId:7,clientX:190,clientY:650});
  await touchToggle.dispatchEvent('pointerup',{pointerType:'touch',pointerId:7,clientX:190,clientY:580});
  await expect(phone).toBeVisible();
- await phone.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(phone).toBeHidden();
+ await phone.locator('[role=grid]').press('Escape');await expect(phone).toBeHidden();
 });
 
 for(const workflow of ['Inventory','Outbound'])test(workflow+' raw source columns and accepted scan evidence survive table navigation',async({beam:page},info)=>{
@@ -142,12 +142,12 @@ for(const workflow of ['Inventory','Outbound'])test(workflow+' raw source column
  await loadCartons(page,workflow);
  if(workflow==='Inventory')await chooseInventoryScope(page,'LOC-1','BOX-1');else await chooseOutboundCarton(page,'OUT-1','BOX-1');
  await enterScan(page.locator('#cartonScan'),'0001234567890');
- if(workflow==='Outbound')await expect(page.locator('#cartonExternalIdentity')).toContainText('EXT-1');else await expect(page.locator('#cartonExternalIdentity')).toBeHidden();
+ await expect(page.locator('#cartonExternalIdentity')).toHaveCount(0);
  const before=await page.locator('#cartonInspectionCount').textContent();
  const grid=await open(page,'cartonInspection');
  const headers=await grid.locator('.inspection-table-column>span').allTextContents();expect(headers.length).toBeGreaterThan(3);
  await expect(grid.locator('[data-row="0"][data-col]')).toContainText(['0001234567890']);
- await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();
+ await grid.locator('[role=grid]').press('Escape');await expect(grid).toBeHidden();
  await expect(page.locator('#cartonInspectionCount')).toHaveText(before);
  await expect(page.locator('#cartonScan')).toBeFocused();
  await page.screenshot({path:info.outputPath(workflow+'-first-page.png')});
@@ -160,7 +160,7 @@ test('legacy recovered work without original RAW displays provenance absence and
  await expect(grid.locator('.inspection-table-source-note')).toContainText('원본 RAW가');
  await expect(grid.locator('.inspection-table-column')).toHaveText('기록된 입력 · 원본 열 없음');
  await expect(grid.locator('.inspection-table-evidence')).toContainText('0012345678901');
- await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();
+ await grid.locator('[role=grid]').press('Escape');await expect(grid).toBeHidden();
  await expect(page.locator('#returnInspectionCount')).toContainText('1 / 3');
 });
 
@@ -203,7 +203,7 @@ test('3000 retained scans use a bounded virtual grid and keyboard range without 
  await expect(grid.locator('[data-table-row="2999"]')).toHaveCSS('height','40px');
 
  expect(await grid.locator('.inspection-table-row').count()).toBeLessThan(100);
- await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();
+ await grid.locator('[role=grid]').press('Escape');await expect(grid).toBeHidden();
  await expect(page.locator('#returnInspectionCount')).toHaveText(count);
 });
 
@@ -241,7 +241,7 @@ test('RAW column drag moves in both directions, preserves filter identity and co
  await expect(grid.locator('[data-source-column="3"]')).toHaveCount(0);
  await expect(grid.locator('[role=grid]')).toHaveAttribute('aria-rowcount','3');
  await expect(grid.locator('.inspection-table-detail')).toContainText('숨긴 열의 필터');
- await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();
+ await grid.locator('[role=grid]').press('Escape');await expect(grid).toBeHidden();
  await expect(page.locator('#returnInspectionCount')).toHaveText(count);
 });
 
@@ -269,11 +269,62 @@ test('whole rows and columns resize together and double-click auto-fit measured 
  await page.screenshot({path:info.outputPath('resized-whole-rows.png')});
  await grid.locator('[data-resize-kind="row"][data-resize-index="0"]').dblclick();
  const fitHeight=(await row(0).boundingBox()).height;expect(fitHeight).toBeLessThan(height);expect((await row(1).boundingBox()).height).toBe(fitHeight);
- await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();await expect(page.locator('#returnInspectionCount')).toHaveText(count);
+ await grid.locator('[role=grid]').press('Escape');await expect(grid).toBeHidden();await expect(page.locator('#returnInspectionCount')).toHaveText(count);
 });
-test('common inspection displays a mapped external identifier without duplicate tracking',async({beam:page})=>{
+test('common inspection keeps original identity and removes duplicate external header',async({beam:page})=>{
  const {loadReturnsFixture}=await import('./beam-fixture.mjs');await loadReturnsFixture(page);await openReturnsFixtureOrder(page);
- await expect(page.locator('#returnExternalIdentity')).toHaveText('외부 식별자EX-01');
+ await expect(page.locator('#returnExternalIdentity')).toHaveCount(0);const original=await page.locator('#externalRef').textContent();expect(original).toContain('EX-01');
  await page.locator('#fileMenuButton').click();await page.locator('#language').click();if(await page.locator('#fileMenuPanel').isVisible())await page.locator('#fileMenuButton').click();
- await expect(page.locator('#returnExternalIdentity')).toHaveText('External IDEX-01');
+ await expect(page.locator('#returnExternalIdentity')).toHaveCount(0);await expect(page.locator('#externalRef')).toContainText('EX-01');
+});
+
+
+test('literal header cells can join a drag selection and copy in current visible order',async({beam:page,context},info)=>{
+ await page.setViewportSize({width:1440,height:900});const {header,profile,file}=await rawFixture();
+ await attachReference(page,profile,file);if(!await page.locator('#beamQuery').isVisible())await page.locator('#beamCommandBrowse').click();
+ await openReturnsFixtureOrder(page);for(const code of ['0001234567890','0001234567892'])await enterScan(page.locator('#barcode'),code);
+ const grid=await open(page);await showAllColumns(grid);const viewport=grid.locator('[role=grid]');
+ await context.grantPermissions(['clipboard-read','clipboard-write']);
+ const copy=async expected=>{await viewport.press('Control+c');await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe(expected);};
+ await grid.getByRole('button',{name:'제목 행 선택'}).click();await copy(header.join('\t'));
+ await expect(grid.locator('.inspection-table-header-selection-outline')).toHaveCSS('border-bottom-width','2px');
+ await expect(grid.locator('.inspection-table-selection-outline')).toHaveCount(0);
+ const head=grid.locator('[data-source-column="3"]>span'),target=cell(grid,1,4);
+ await head.scrollIntoViewIfNeeded();const a=await head.boundingBox(),b=await target.boundingBox();
+ await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:8});await page.mouse.up();
+ await copy("품번 raw\tBarCode EXACT\nSKU-A\t'0001234567890\nSKU-B\t'0001234567892");
+ const h=grid.locator('.inspection-table-header-selection-outline'),d=grid.locator('.inspection-table-selection-outline');
+ await expect(h).toHaveCSS('border-bottom-width','0px');await expect(d).toHaveCSS('border-top-width','0px');
+ const hr=await h.boundingBox(),dr=await d.boundingBox();expect(hr.x).toBeCloseTo(dr.x,0);expect(hr.width).toBeCloseTo(dr.width,0);expect(hr.y+hr.height).toBeCloseTo(dr.y,0);
+ await page.screenshot({path:info.outputPath('header-and-data-outline.png')});
+ await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(a.x+a.width/2,a.y+a.height/2,{steps:8});await page.mouse.up();
+ await copy("품번 raw\tBarCode EXACT\nSKU-A\t'0001234567890\nSKU-B\t'0001234567892");
+ await cell(grid,0,4).click();await viewport.press('Shift+ArrowUp');await copy("BarCode EXACT\n'0001234567890");
+ await cell(grid,0,4).click();await copy("'0001234567890");
+ await grid.locator('[data-source-column="4"]>span').click();await copy("BarCode EXACT\n'0001234567890\n'0001234567892");
+ await grid.locator('[data-move-column="4"]').press('Alt+ArrowRight');await copy("BarCode EXACT\n'0001234567890\n'0001234567892");
+ await expect(grid.getByRole('button',{name:'검수 화면으로 돌아가기'})).toHaveCSS('clip-path','inset(50%)');
+ await viewport.press('Escape');await expect(grid).toBeHidden();
+});
+
+test('reverse table gesture is top-only, restores selected view and supports a touch down-pull',async({beam:page,context})=>{
+ await page.setViewportSize({width:1440,height:850});const {profile,file}=await rawFixture(30);
+ await attachReference(page,profile,file);if(!await page.locator('#beamQuery').isVisible())await page.locator('#beamCommandBrowse').click();
+ await openReturnsFixtureOrder(page);for(let i=0;i<24;i++)await enterScan(page.locator('#barcode'),'0001234567890');
+ const count=await page.locator('#returnInspectionCount').textContent(),grid=await open(page),viewport=grid.locator('[role=grid]');
+ await cell(grid,0,3).click();await viewport.press('Shift+ArrowUp');
+ await expect(grid.locator('.inspection-table-header-selection-outline')).toBeVisible();
+ const picker=await openFilter(grid,3);await picker.locator('.inspection-filter-condition select').selectOption('equals');await picker.locator('input[aria-label="조건 값"]').fill('SKU-A');await picker.getByRole('button',{name:'적용',exact:true}).click();
+ await cell(grid,0,3).click();await viewport.press('Shift+ArrowUp');
+ await viewport.evaluate(node=>node.scrollTop=node.scrollHeight);await viewport.hover();await page.mouse.wheel(0,-120);await expect(grid).toBeVisible();
+ await viewport.evaluate(node=>node.scrollTop=0);await page.waitForTimeout(250);await page.mouse.wheel(120,0);await expect(grid).toBeVisible();
+ await page.waitForTimeout(250);await page.mouse.wheel(0,-20);await expect(grid).toBeVisible();await page.mouse.wheel(0,-120);await expect(grid).toBeHidden();
+ await expect(page.locator('#barcode')).toBeFocused();const again=await open(page);await expect(again.locator('[data-filter-col="3"]')).toHaveAttribute('data-active','');await expect(again.locator('.inspection-table-header-selection-outline')).toBeVisible();
+ await page.setViewportSize({width:390,height:844});await page.waitForTimeout(300);const body=again.locator('.inspection-table-viewport');await body.evaluate(node=>{node.scrollTop=0;node.scrollLeft=0;});
+ const cdp=await context.newCDPSession(page);await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+ const bounds=await body.boundingBox(),x=bounds.x+100,y=bounds.y+60;
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+ for(const delta of [20,40,65,90])await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+delta}]});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();
+ await expect(again).toBeHidden();await expect(page.locator('#returnInspectionCount')).toHaveText(count);
 });
