@@ -82,6 +82,11 @@ export function createOriginalOrderLookup(identifierValue){
   if(!fields)return {};
   return Object.fromEntries(Object.entries(fields).map(([key,values])=>[key,values.size===1?values.values().next().value:'']));
  }
+ function trackingRecords(index){
+  const entries=liveDetails.get(index);
+  if(!entries)return [];
+  return [...entries].flatMap(([id,fields])=>[...fields.originalTracking].map(originalTracking=>({id,originalTracking})));
+ }
  async function hash(role,value){
   const bytes=await crypto.subtle.digest('SHA-256',encoder.encode('beam-original-order-v1\0'+role+'\0'+value));
   return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
@@ -248,5 +253,5 @@ export function createOriginalOrderLookup(identifierValue){
   if(idMatched!==null)return {id:idMatched,reason:'phoneItems'};
   return null;
  }
- return {fields,normalizePhone,phoneSearchToken,excelPhone,validate,table,build,find,contactRecord,automaticMatch,itemCoverage,partialReturnLabel,displayDetails};
+ return {fields,normalizePhone,phoneSearchToken,excelPhone,validate,table,build,find,contactRecord,automaticMatch,itemCoverage,partialReturnLabel,displayDetails,trackingRecords};
 }

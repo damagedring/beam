@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { test } from './beam-fixture.mjs';
+import { test, enterScan } from './beam-fixture.mjs';
 import { zip } from '../fixtures/scan-workload.mjs';
 import { demoButtonName, openHelp } from './examples-fixture.mjs';
 
@@ -179,4 +179,70 @@ test('launcher finds original orders in the mapped workbook and lets workers cho
  await choices.first().click();
  await expect(page.locator('#barcode')).toBeEnabled();
  await expect(page.locator('#beamCommand')).toBeHidden();
+});
+
+
+test('launcher resolves Korean contact and original sheet roles for both original identifiers, with explicit review of shared phones', async ({beam:page})=>{
+ const returnData={...returns,extraHeaders:['고객명','연락처','원운송장번호'],rows:[
+  ['RET-ONE','ASN-ONE','SKU-A','2','B2C','1111-0000-0001','','010-8080-2020'],
+  ['RET-TWO','ASN-TWO','SKU-A','2','B2C','1111-0000-0002','','+82 10 8080 2020'],
+  ['OTHER','ASN-OTHER','SKU-B','1','B2C','1111-0000-0003','','01080802020'],
+  ['INVALID','ASN-INVALID','SKU-A','1','B2C','1111-0000-0004','','not a phone'],
+  ['MISSING','ASN-MISSING','SKU-A','1','B2C','1111-0000-0005','',''],
+  ['OTHERPHONE','ASN-OTHERPHONE','SKU-A','1','B2C','1111-0000-0006','','01080802021'],
+  ['DIRECT','ASN-DIRECT','SKU-A','1','B2C','1111-0000-0007','','01080802020','0000-9999-1234'],
+ ]};
+ const orderData={name:'원주문시트',columns:{id:'원주문번호',phone:'휴대폰번호',sku:'상품코드',tracking:'원운송장번호'},rows:[
+  ['00007',1080802020,'SKU-A','0000-8888-7654'],['00008','01080802020','SKU-A','0000-9999-1234']
+ ]};
+ await load(page,[returnData,orderData]);
+ await page.locator('#beamHomeBack').click();
+ await page.locator('#beamCommandChoose').click();
+ await page.locator('[data-command-mode=returns]').click();
+ await page.locator('[data-launch-channel=b2c]').click();
+ const field=page.locator('#beamCommandValue'), choices=page.locator('#beamCommandMatches .launcher-return-card');
+ for(const query of ['00007','0000-8888-7654','000088887654']){
+  await field.fill(query);await field.press('Enter');
+  await expect(choices).toHaveCount(2);
+  await expect(choices.filter({hasText:'ASN-ONE'})).toHaveCount(1);
+  await expect(choices.filter({hasText:'ASN-TWO'})).toHaveCount(1);
+  await expect(page.locator('#barcode')).toBeHidden();
+ }
+ for(const query of ['00008','000099991234']){
+  await field.fill(query);await field.press('Enter');
+  await expect(choices).toHaveCount(1);
+  await expect(choices.first()).toHaveAttribute('aria-label',/ASN-DIRECT · DIRECT/);
+ }
+ await field.fill('1111-0000-0001'); await field.press('Enter');
+ await expect(page.locator('#barcode')).toBeEnabled();
+ await enterScan(page.locator('#barcode'),'SKU-A');
+ await expect(page.locator('#returnInspectionCount')).toHaveText('1 / 2 EA');
+ const saved=await page.evaluate(()=>JSON.stringify(localStorage));
+ expect(saved).not.toContain('010-8080-2020');
+ expect(saved).not.toContain('1080802020');
+});
+
+
+test('launcher uses existing explicit mapped contact columns with arbitrary literal headers and both original identifiers', async ({beam:page})=>{
+ const mappedReturn={...returns,columns:{...returns.columns,customerPhone:'Reference A'},extraHeaders:[],rows:[
+  ['RET-X','ASN-X','SKU-A','2','B2C','1111-0000-0001','010-8080-2020'],
+  ['RET-Y','ASN-Y','SKU-B','1','B2C','1111-0000-0002','01080802020'],
+  ['RET-Z','ASN-Z','SKU-A','1','B2C','1111-0000-0003','01080802021'],
+ ]};
+ const mappedOrders={kind:'phoneOrders',name:'Private synthetic table',columns:{id:'Mapped order ref',phone:'Reference B',sku:'Mapped item',originalTracking:'Mapped dispatch ref'},rows:[['00042','+82 10 8080 2020','SKU-A','0000-8888-7654']]};
+ await load(page,[mappedReturn,mappedOrders]);
+ await page.locator('#beamHomeBack').click();
+ await page.locator('#beamCommandChoose').click();
+ await page.locator('[data-command-mode=returns]').click();
+ await page.locator('[data-launch-channel=b2c]').click();
+ const field=page.locator('#beamCommandValue'), choices=page.locator('#beamCommandMatches .launcher-return-card');
+ for(const query of ['00042','000088887654']){
+  await field.fill(query);await field.press('Enter');
+  await expect(choices).toHaveCount(1);
+  await expect(choices.first()).toHaveAttribute('aria-label',/ASN-X · RET-X/);
+ }
+ await choices.first().click();
+ await expect(page.locator('#barcode')).toBeEnabled();
+ await enterScan(page.locator('#barcode'),'SKU-A');
+ await expect(page.locator('#returnInspectionCount')).toHaveText('1 / 2 EA');
 });

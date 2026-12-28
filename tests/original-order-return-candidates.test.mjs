@@ -51,3 +51,15 @@ test('original waybills search both source sheets without treating partial input
  assert.equal(search.candidates('99887766',allowed,rawRows).size,0);
  assert.equal(search.candidates('0000-9988-7766',allowed,()=>[{sku:'OTHER'}]).size,0);
 });
+
+
+test('explicit recorded original tracking outranks shared-contact fallback and Korean contact aliases remain exact', async()=>{
+ const core=createOriginalOrderLookup(String);
+ assert.equal(looksLikeOriginalOrdersSheet('원주문시트'),true);
+ assert.deepEqual(inferredReturnContacts(['ASN','연락처'],{receipt:0}),{customerName:undefined,customerPhone:1,originalTracking:undefined});
+ const records=[core.contactRecord('A',{phone:'010-8080-2020',originalTracking:'0000-1234-5678'}),core.contactRecord('B',{phone:'+82 10 8080 2020'})];
+ const orders=[{...core.contactRecord('00007',{phone:1080802020,originalTracking:'000012345678'}),sku:'PRODUCT-A'}];
+ const ret=await core.build('returns',records),order=await core.build('orders',orders);
+ const search=createOriginalOrderReturnSearch(ret,order,core.trackingRecords(ret),core.trackingRecords(order));
+ for(const query of ['00007','000012345678'])assert.deepEqual([...search.candidates(query,new Set(['A','B']),()=>[{sku:'PRODUCT-A'}])],['A']);
+});

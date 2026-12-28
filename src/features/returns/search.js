@@ -85,11 +85,12 @@ function beamQueryMatches(owner=beam){
   const clues=returnOrderClues(ix.core);
   const codes=[...matchingReturnCodes(clues,q)].filter(id=>kind.has(id));
   originalCandidates=reverse?.candidates(q,kind,rawRows);
+  const originalIdentifier=reverse?.matchesOriginalIdentifier(q);
   const direct=new Set([...tracking,...external,...codes]);
-  const codeMatches=[...new Set([...direct,...(originalCandidates??[]),...(phone?.ids??[])])];
+  const codeMatches=[...new Set([...direct,...(originalCandidates??[]),...(originalIdentifier||originalCandidates?.size?[]:phone?.ids??[])])];
   if(!originalCandidates?.size&&!phone?.ids?.size&&codeMatches.length===1&&tracking.length===1)uniqueTrackingId=tracking[0];
   if(codeMatches.length)base=codeMatches.sort((a,b)=>bi.positions[mode].get(a)-bi.positions[mode].get(b));
-  else if(looksLikeTracking(q))base=[];
+  else if(originalIdentifier||looksLikeTracking(q))base=[];
   else base=matchReturnParties(bi,mode,q,k,initialQuery,matchingReturnDescriptions(clues,q));
  }
  return owner.lookup={bi,mode,q,base,uniqueTrackingId,originalCandidates,reverse,phone};

@@ -1,3 +1,5 @@
+import { createOriginalOrderReturnSearch } from '../../domain/original-order-return-candidates.js';
+
 export function createOriginalOrderUI(PhoneOrderCore) {
  let isEnglish=()=>false;
  let api,cache={returns:null,orders:null},bound=null,generation=0,lastContext='',busy=false;
@@ -15,7 +17,11 @@ export function createOriginalOrderUI(PhoneOrderCore) {
  async function install(kind,records,capture=context()){
   const gen=generation,prepared=await PhoneOrderCore.build(kind,records,kind==='returns'?new Set(capture.raw.map(r=>r.receipt)):null);
   if(gen!==generation||!same(capture,context()))throw Error('작업이나 기준 자료가 바뀌었습니다. 다시 불러오세요.');
-  if(bound&&!same(bound,capture))clear();clearLinks();bound=capture;cache[kind]=prepared;refreshLaunchers();api.result.replaceChildren();api.status.textContent=lookupStatus();return prepared.count;
+  if(bound&&!same(bound,capture))clear();clearLinks();bound=capture;cache[kind]=prepared;refreshReverse();refreshLaunchers();api.result.replaceChildren();api.status.textContent=lookupStatus();return prepared.count;
+ }
+ function refreshReverse(){
+  if(!cache.returns){cache.reverse=null;return;}
+  cache.reverse={...createOriginalOrderReturnSearch(cache.returns,cache.orders,PhoneOrderCore.trackingRecords(cache.returns),PhoneOrderCore.trackingRecords(cache.orders)),phoneSearchToken:PhoneOrderCore.phoneSearchToken};
  }
  function originalReturnSearch(){
   if(!api||!bound||bound.data!==context().data)return null;
@@ -153,7 +159,7 @@ export function createOriginalOrderUI(PhoneOrderCore) {
   fileButton.onclick=()=>file.click();file.onchange=()=>{if(file.files[0])importData(file.files[0]);};importButton.onclick=()=>importData();clearButton.onclick=()=>{clear();paste.value='';error.textContent=l('조회 자료를 비웠습니다.','Lookup reference cleared.');};sync();
 
  }
- function commitPrepared(prepared){clearLinks();const next=context();if(!same(bound,next))cache={returns:null,orders:null};bound=next;generation++;for(const [kind,value] of Object.entries(prepared))cache[kind]=value;api.result.replaceChildren();api.status.textContent=lookupStatus();sync();refreshLaunchers();}
+ function commitPrepared(prepared){clearLinks();const next=context();if(!same(bound,next))cache={returns:null,orders:null};bound=next;generation++;for(const [kind,value] of Object.entries(prepared))cache[kind]=value;if(!prepared.reverse)refreshReverse();api.result.replaceChildren();api.status.textContent=lookupStatus();sync();refreshLaunchers();}
  function count(kind){return cache[kind]?.count||0;}
  function rebindCategoryOnly(previous){if(!api||!bound||bound.data!==previous)return;const now=context();if(now.batch!==bound.batch)return;bound=now;generation++;lastContext='';if(!api.lookup.open)api.result.replaceChildren();}
  function refreshLanguage(){if(!api)return;api.status.textContent=lookupStatus();paintLaunchers();if(api.lookup.open)void query();}
