@@ -175,3 +175,32 @@ test('3000 retained scans use a bounded virtual grid and keyboard range without 
  await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();
  await expect(page.locator('#returnInspectionCount')).toHaveText(count);
 });
+
+test('RAW column drag moves in both directions, preserves filter identity and copies visible order',async({beam:page,context})=>{
+ await page.setViewportSize({width:1440,height:900});const {header,profile,file}=await rawFixture();
+ await attachReference(page,profile,file);if(!await page.locator('#beamQuery').isVisible())await page.locator('#beamCommandBrowse').click();
+ await openReturnsFixtureOrder(page);
+ for(const code of ['0001234567890','0001234567892'])await enterScan(page.locator('#barcode'),code);
+ const count=await page.locator('#returnInspectionCount').textContent();
+ const grid=await open(page),getHeaders=()=>grid.locator('.inspection-table-column>span').allTextContents();
+ const drag=async(source,target,after)=>{
+  const a=await grid.locator('[data-move-column="'+source+'"]').boundingBox(),b=await grid.locator('[data-source-column="'+target+'"]').boundingBox();
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();
+  await page.mouse.move(b.x+b.width*(after?.85:.15),b.y+b.height/2,{steps:10});await page.mouse.up();
+ };
+ await drag(1,3,true);expect((await getHeaders()).slice(0,5)).toEqual([header[0],header[2],header[3],header[1],header[4]]);
+ await drag(1,2,false);expect(await getHeaders()).toEqual(header);
+ const filter=await openFilter(grid,3);await filter.locator('.inspection-filter-search').fill('SKU-B');
+ await filter.getByRole('button',{name:'검색 결과 해제'}).click();await filter.locator('.inspection-filter-search').clear();await filter.getByRole('button',{name:'검색 결과 해제'}).click();
+ await filter.locator('.inspection-filter-search').fill('SKU-B');await filter.getByRole('button',{name:'검색 결과 전체 선택'}).click();await filter.getByRole('button',{name:'적용',exact:true}).click();
+ await drag(3,1,false);expect((await getHeaders()).slice(0,4)).toEqual([header[0],header[3],header[1],header[2]]);
+ await expect(grid.locator('[data-source-col="3"]')).toHaveText('SKU-B');
+ await cell(grid,0,1).click();await context.grantPermissions(['clipboard-read','clipboard-write']);
+ await grid.locator('[role=grid]').press('Control+c');await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe('SKU-B');
+ await grid.locator('[data-move-column="3"]').press('Alt+ArrowRight');
+ expect((await getHeaders()).slice(0,4)).toEqual([header[0],header[1],header[3],header[2]]);
+ await grid.getByRole('button',{name:'열 순서 초기화'}).click();expect(await getHeaders()).toEqual(header);
+ await expect(grid.locator('[data-source-col="3"]')).toHaveText('SKU-B');
+ await grid.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(grid).toBeHidden();
+ await expect(page.locator('#returnInspectionCount')).toHaveText(count);
+});

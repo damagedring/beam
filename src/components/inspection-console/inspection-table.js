@@ -1,4 +1,4 @@
-import {applyTableFilters,cellAvailable,columnType,columnValue,controlDown,selectionBounds,tableDistinct,tableSelectionTSV} from './inspection-table-model.js';
+import {applyTableFilters,cellAvailable,columnType,columnValue,controlDown,moveTableColumn,remapTableSelection,selectionBounds,tableDistinct,tableSelectionTSV} from './inspection-table-model.js';
 
 const ROW=34,HEAD=44;
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -11,8 +11,8 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  const panel=make('section','inspection-table-page');panel.hidden=true;panel.id=root.id+'SourceTable';panel.setAttribute('aria-label',l('검수 원본 표','Inspection source table'));
  toggle.setAttribute('aria-controls',panel.id);toggle.setAttribute('aria-expanded','false');toggle.hidden=true;
  const toolbar=make('div','inspection-table-toolbar'),back=button('', 'inspection-table-back'),tabs=make('div','inspection-table-tabs');
- const normal=button(''),exceptions=button(''),clear=button('');
- tabs.append(normal,exceptions,clear);toolbar.append(back,tabs);
+ const normal=button(''),exceptions=button(''),clear=button(''),resetColumns=button('');resetColumns.hidden=true;
+ tabs.append(normal,exceptions,clear,resetColumns);toolbar.append(back,tabs);
  const sourceNote=make('div','inspection-table-source-note');sourceNote.setAttribute('role','status');
  const viewport=make('div','inspection-table-viewport');viewport.tabIndex=0;viewport.setAttribute('role','grid');viewport.setAttribute('aria-readonly','true');
  const table=make('div','inspection-table-grid'),head=make('div','inspection-table-head'),body=make('div','inspection-table-body');
@@ -21,7 +21,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  const picker=make('div','inspection-table-filter');picker.hidden=true;picker.setAttribute('role','dialog');picker.setAttribute('aria-modal','false');picker.tabIndex=-1;
  panel.append(toolbar,sourceNote,viewport,footer,picker);document.body.append(toggle,panel);
  let target=null,model=null,visible=[],mode='accepted',filters=new Map(),sort=null,selection=null,drag=null,frame=0,generation=0,pending=false,pickerCol=null,lastWindow='';
- let currentScope=null,opened=false,closeTimer=0,loadedToken=null,loadedSource=null;const muted=new Map();
+ let currentScope=null,opened=false,closeTimer=0,loadedToken=null,loadedSource=null;const muted=new Map(),orders=new Map();let columns=[],schema='',columnDrag=null;
  const rect=node=>node?.getClientRects().length?node.getBoundingClientRect():null;
  function geometry(){
   const subject=rect(root),id=rect(identity());
@@ -38,7 +38,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   toggle.textContent=l('표 보기 ↑','Table ↑');
   toggle.setAttribute('aria-label',l('원본 표 페이지 열기','Open source table page'));
   back.textContent=l('↓ 검수 화면','↓ Inspection');
-  clear.textContent=l('필터 초기화','Clear filters');copy.textContent=l('복사','Copy');
+  clear.textContent=l('필터 초기화','Clear filters');resetColumns.textContent=l('열 순서 초기화','Reset column order');copy.textContent=l('복사','Copy');
   viewport.setAttribute('aria-label',l('읽기 전용 원본 표','Read-only source table'));
   panel.setAttribute('aria-label',l('검수 원본 표','Inspection source table'));
  }
@@ -59,7 +59,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  }
  function close({focus=false,immediate=false}={}){
   if(!opened&&panel.hidden)return;
-  opened=false;generation++;pending=false;currentScope=null;loadedToken=null;loadedSource=null;target=null;model=null;visible=[];selection=null;drag=null;filters.clear();sort=null;mode='accepted';lastWindow='';
+  opened=false;generation++;pending=false;currentScope=null;loadedToken=null;loadedSource=null;target=null;model=null;columns=[];schema='';columnDrag=null;visible=[];selection=null;drag=null;filters.clear();sort=null;mode='accepted';lastWindow='';
   clearPicker(false);restoreUnderlying();toggle.setAttribute('aria-expanded','false');
   clearTimeout(closeTimer);
   const hide=()=>{if(!opened){panel.hidden=true;panel.removeAttribute('data-closing');head.replaceChildren();body.replaceChildren();}};
@@ -79,7 +79,9 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
    if(!opened||ticket!==generation||eligible()?.key!==selected.key)return;
    if(!next)throw Error('unavailable projection');
    if(model&&JSON.stringify(model.headers)!==JSON.stringify(next.headers)){filters.clear();sort=null;selection=null;clearPicker(false);}
-   model=next;pending=false;viewport.removeAttribute('aria-busy');paint({reset});
+   model=next;const nextSchema=JSON.stringify(next.headers);
+   if(schema!==nextSchema){schema=nextSchema;columns=orders.get(schema)?.slice()??next.headers.map((_,i)=>i);columnDrag=null;}
+   pending=false;viewport.removeAttribute('aria-busy');paint({reset});
   }catch{
    if(ticket!==generation||!opened)return;
    pending=false;viewport.removeAttribute('aria-busy');
@@ -114,7 +116,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   normal.textContent=l('최종 유효 ','Accepted ')+model.accepted.length;
   exceptions.textContent=l('예외 · 작업 이력 ','Exceptions · Actions ')+model.exceptions.length;
   normal.setAttribute('aria-pressed',String(mode==='accepted'));exceptions.setAttribute('aria-pressed',String(mode==='exceptions'));
-  clear.hidden=!filters.size&&!sort;clear.disabled=clear.hidden;
+  clear.hidden=!filters.size&&!sort;clear.disabled=clear.hidden;resetColumns.hidden=columns.every((col,i)=>col===i);
   const info={missing:l('원본 RAW가 이 세션에 없어요. 원본을 연결하면 실제 열을 확인할 수 있어요. 기록된 스캔은 아래에서 확인하세요.','Original RAW is not available in this session. Reconnect the source to see its columns. Recorded scans remain below.'),
    mixed:l('서로 다른 원본 열이 있어 한 표로 합치지 않았어요. 작업 기록은 아래에서 확인하세요.','Source headers differ; they are not combined. Recorded actions remain below.'),
    partial:l('일부 원본 행만 확인할 수 있어요. 확인 불가 행은 빈 원본 셀로 표시해요.','Some source rows are unavailable. Unverified source cells are left empty.'),
@@ -133,17 +135,17 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   const measure=document.createElement('canvas').getContext('2d');
   const font=window.getComputedStyle(panel).fontFamily;
   const widths=model.headers.map((h,col)=>{
-   measure.font='650 14px '+font;const headerWidth=measure.measureText(h).width+(window.innerWidth<=760?70:52);
+   measure.font='650 14px '+font;const headerWidth=measure.measureText(h).width+(window.innerWidth<=760?96:75);
    measure.font='500 14px '+font;
    const contentWidth=model[mode].slice(0,60).reduce((max,r)=>cellAvailable(r,col)?Math.max(max,measure.measureText(columnValue(r,col)).width+22):max,0);
    return Math.round(Math.max(105,Math.min(350,Math.max(headerWidth,contentWidth))));
   });
-  table.style.setProperty('--source-grid-cols',['76px',...(widths.length?widths.map(w=>w+'px'):['minmax(220px,1fr)'])].join(' '));
+  table.style.setProperty('--source-grid-cols',['76px',...(widths.length?columns.map(col=>widths[col]+'px'):['minmax(220px,1fr)'])].join(' '));
   table.style.minWidth=(76+widths.reduce((n,w)=>n+w,0))+'px';
   head.replaceChildren();
   const number=make('span','inspection-table-number','#');number.setAttribute('role','columnheader');head.append(number);
-  if(model.headers.length)for(const [col,name]of model.headers.entries()){
-   const cell=make('div','inspection-table-column');cell.setAttribute('role','columnheader');cell.setAttribute('aria-colindex',String(col+2));
+  if(model.headers.length)for(const [position,col]of columns.entries()){const name=model.headers[col];
+   const cell=make('div','inspection-table-column');cell.setAttribute('role','columnheader');cell.setAttribute('aria-colindex',String(position+2));cell.dataset.sourceColumn=String(col);
    const label=make('span','',name);label.title=name;
    const filter=button('▾','inspection-table-filter-button');filter.dataset.filterCol=String(col);
    filter.setAttribute('aria-label',l('열 필터: ','Filter column: ')+(name||l('빈 제목','Blank header')));
@@ -151,7 +153,12 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
    if(filters.has(col)||sort?.col===col)filter.dataset.active='';
    if(sort?.col===col)cell.setAttribute('aria-sort',sort.dir==='asc'?'ascending':'descending');
    filter.onclick=()=>showPicker(col,filter);
-   cell.append(label,filter);head.append(cell);
+   const handle=button('⠿','inspection-table-column-grab');handle.dataset.moveColumn=String(col);
+   handle.setAttribute('aria-label',l('열 이동: ','Move column: ')+(name||l('빈 제목','Blank header')));handle.title=l('드래그 또는 Alt+방향키','Drag or Alt+Arrow');
+   handle.addEventListener('keydown',event=>{if(event.altKey&&['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();event.stopPropagation();reorder(moveTableColumn(columns,col,position+(event.key==='ArrowLeft'?-1:2)),col);}});
+   handle.addEventListener('pointerdown',event=>startColumnDrag(event,col));
+   label.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse')startColumnDrag(event,col);});
+   cell.append(handle,label,filter);head.append(cell);
   }else{const cell=make('span','inspection-table-column',l('기록된 입력 · 원본 열 없음','Recorded input · no RAW columns'));cell.setAttribute('role','columnheader');head.append(cell);}
   body.style.height=(visible.length*ROW)+'px';lastWindow='';drawWindow();updateFooter();
  }
@@ -176,9 +183,9 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
    if(row.join!=='matched')index.dataset.unavailable='';
    index.onclick=()=>{detail.textContent=rowDescription(row);detail.title=detail.textContent;};const rowHead=make('div','inspection-table-rowhead');rowHead.setAttribute('role','rowheader');rowHead.append(index);line.append(rowHead);
    if(model.headers.length&&!(mode==='exceptions'&&row.join!=='matched')){
-    for(let col=0;col<model.headers.length;col++){
-     const available=cellAvailable(row,col),value=available?columnValue(row,col):'';
-     const cell=make('div','inspection-table-cell',value);cell.title=available?value:l('원본 셀 확인 불가','Source cell unavailable');if(!available)cell.dataset.unavailable='';cell.setAttribute('role','gridcell');cell.dataset.row=i;cell.dataset.col=col;
+    for(let col=0;col<columns.length;col++){
+     const sourceCol=columns[col],available=cellAvailable(row,sourceCol),value=available?columnValue(row,sourceCol):'';
+     const cell=make('div','inspection-table-cell',value);cell.title=available?value:l('원본 셀 확인 불가','Source cell unavailable');if(!available)cell.dataset.unavailable='';cell.setAttribute('role','gridcell');cell.dataset.row=i;cell.dataset.col=col;cell.dataset.sourceCol=sourceCol;
      cell.id=panel.id+'-cell-'+i+'-'+col;cell.setAttribute('aria-rowindex',String(i+2));cell.setAttribute('aria-colindex',String(col+2));
      const selected=bounds&&i>=bounds.top&&i<=bounds.bottom&&col>=bounds.left&&col<=bounds.right;
      cell.setAttribute('aria-selected',String(!!selected));
@@ -232,7 +239,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  viewport.addEventListener('scroll',()=>drawWindow(),{passive:true});
  async function copySelection(){
   if(!opened||!selection)return;
-  const text=tableSelectionTSV(visible,selection);
+  const text=tableSelectionTSV(visible,selection,columns);
   try{await window.navigator.clipboard.writeText(text);if(opened)detail.textContent=l('선택 셀 복사됨','Selected cells copied');}
   catch{if(opened)detail.textContent=l('복사 권한을 확인해 주세요.','Clipboard permission is unavailable.');}
  }
@@ -244,7 +251,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(event.key)||!visible.length||!model?.headers.length)return;
   event.preventDefault();event.stopPropagation();
   const at=selection?.end??{row:0,col:0},next={...at};
-  if(event.key==='ArrowDown')next.row=control?controlDown(visible,at):at.row+1;
+  if(event.key==='ArrowDown')next.row=control?controlDown(visible,{...at,col:columns[at.col]}):at.row+1;
   if(event.key==='ArrowUp')next.row=control?0:at.row-1;
   if(event.key==='ArrowLeft')next.col=control?0:at.col-1;
   if(event.key==='ArrowRight')next.col=control?model.headers.length-1:at.col+1;
@@ -294,6 +301,41 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  new MutationObserver(update).observe(document.body,{attributes:true,attributeFilter:['data-beam-view']});
  new MutationObserver(()=>{updateLabels();if(opened&&model){clearPicker(false);paint();}update();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  new MutationObserver(update).observe(root,{attributes:true,attributeFilter:['hidden','inert']});
+ function reorder(next,focusCol){
+  if(!model||next.every((col,i)=>col===columns[i]))return;
+  const hadSelection=!!selection;selection=remapTableSelection(selection,columns,next);
+  columns=next;orders.set(schema,next.slice());clearPicker(false);paint();
+  if(hadSelection&&!selection)detail.textContent=l('열 순서가 바뀌어 흩어진 셀 선택을 해제했어요.','Selection cleared because the moved cells are no longer contiguous.');
+  if(focusCol!==undefined)head.querySelector('[data-move-column="'+focusCol+'"]')?.focus({preventScroll:true});
+ }
+ resetColumns.onclick=()=>reorder(model.headers.map((_,i)=>i));
+ function clearColumnFeedback(){for(const node of head.querySelectorAll('[data-column-drag],[data-insert-before],[data-insert-after]')){delete node.dataset.columnDrag;delete node.dataset.insertBefore;delete node.dataset.insertAfter;}}
+ function startColumnDrag(event,col){
+  if(event.button!==0||columnDrag)return;
+  event.preventDefault();event.stopPropagation();clearPicker(false);
+  columnDrag={id:event.pointerId,col,startX:event.clientX,insertion:columns.indexOf(col),moved:false};
+  head.setPointerCapture(event.pointerId);
+ }
+ head.addEventListener('pointermove',event=>{
+  if(!columnDrag||event.pointerId!==columnDrag.id)return;
+  if(Math.abs(event.clientX-columnDrag.startX)<5&&!columnDrag.moved)return;
+  columnDrag.moved=true;clearColumnFeedback();
+  const viewportRect=viewport.getBoundingClientRect();
+  if(event.clientX>viewportRect.right-28)viewport.scrollLeft+=32;
+  else if(event.clientX<viewportRect.left+28)viewport.scrollLeft-=32;
+  const coordinates=[...head.querySelectorAll('[data-source-column]')].map(node=>({node,rect:node.getBoundingClientRect()}));
+  let index=coordinates.findIndex(({rect})=>event.clientX<rect.left+rect.width/2);
+  if(index<0)index=coordinates.length;
+  columnDrag.insertion=index;
+  head.querySelector('[data-source-column="'+columnDrag.col+'"]')?.setAttribute('data-column-drag','');
+  if(index<coordinates.length)coordinates[index].node.dataset.insertBefore='';else if(index)coordinates[index-1].node.dataset.insertAfter='';
+ });
+ head.addEventListener('pointerup',event=>{
+  if(!columnDrag||event.pointerId!==columnDrag.id)return;
+  const {moved,col,insertion}=columnDrag;columnDrag=null;clearColumnFeedback();
+  if(moved)reorder(moveTableColumn(columns,col,insertion),col);
+ });
+ for(const type of ['pointercancel','lostpointercapture'])head.addEventListener(type,()=>{columnDrag=null;clearColumnFeedback();});
  function showPicker(col,anchor){
   if(!model)return;
   if(pickerCol===col&&!picker.hidden){clearPicker();return;}

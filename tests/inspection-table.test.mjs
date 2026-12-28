@@ -41,3 +41,14 @@ test('filters, typed sorting, literal TSV and Ctrl Shift Down do not mutate sour
  assert.equal(tableSelectionTSV(r.accepted,{anchor:{row:0,col:0},end:{row:1,col:1}}),"'001\t'=TEST\n'002\t\"a\tb\"");
  assert.equal(safeClipboardCell('  +1+1'),"'  +1+1");
 });
+
+test('display column move retains actual selected cells or clears a noncontiguous range',async()=>{
+ const {moveTableColumn,remapTableSelection,tableSelectionTSV}=await import('../src/components/inspection-console/inspection-table-model.js');
+ const original=[0,1,2,3],moved=moveTableColumn(original,0,3);
+ assert.deepEqual(moved,[1,2,0,3]);assert.deepEqual(original,[0,1,2,3]);
+ const selection={anchor:{row:0,col:0},end:{row:1,col:0}};
+ const updated=remapTableSelection(selection,original,moved);
+ assert.deepEqual(updated,{anchor:{row:0,col:2},end:{row:1,col:2}});
+ assert.equal(remapTableSelection({anchor:{row:0,col:0},end:{row:1,col:1}},original,moved),null);
+ assert.equal(tableSelectionTSV([{join:'matched',cells:['A','B','C','D']}],{anchor:{row:0,col:0},end:{row:0,col:2}},moved),'B\tC\tA');
+});

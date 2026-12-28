@@ -107,9 +107,9 @@ export function safeClipboardCell(value){
  if(/^[\s\u0000-\u001f]*[=+\-@]/u.test(text)||/^0\d+$/u.test(text))text="'"+text;
  return /[\t\r\n"]/.test(text)?'"'+text.replaceAll('"','""')+'"':text;
 }
-export function tableSelectionTSV(rows,selection){
+export function tableSelectionTSV(rows,selection,columns=null){
  const b=selectionBounds(selection.anchor,selection.end);
- return rows.slice(b.top,b.bottom+1).map(row=>Array.from({length:b.right-b.left+1},(_,i)=>safeClipboardCell(cellAvailable(row,b.left+i)?columnValue(row,b.left+i):'')).join('\t')).join('\n');
+ return rows.slice(b.top,b.bottom+1).map(row=>Array.from({length:b.right-b.left+1},(_,i)=>safeClipboardCell(cellAvailable(row,columns?.[b.left+i]??b.left+i)?columnValue(row,columns?.[b.left+i]??b.left+i):'')).join('\t')).join('\n');
 }
 export function controlDown(rows,start){
  if(start.row>=rows.length-1)return start.row;
@@ -118,4 +118,17 @@ export function controlDown(rows,start){
  if(occupied(start.row)&&occupied(at)){while(at+1<rows.length&&occupied(at+1))at++;return at;}
  while(at<rows.length-1&&!occupied(at))at++;
  return at;
+}
+
+export function moveTableColumn(columns,source,insertion){
+ const start=columns.indexOf(source);if(start<0)return columns;
+ const next=columns.slice();next.splice(start,1);next.splice(Math.max(0,Math.min(next.length,insertion-(start<insertion?1:0))),0,source);
+ return next;
+}
+export function remapTableSelection(selection,before,after){
+ if(!selection)return null;
+ const bounds=selectionBounds(selection.anchor,selection.end),positions=before.slice(bounds.left,bounds.right+1).map(col=>after.indexOf(col)).sort((a,b)=>a-b);
+ if(positions.some((position,i)=>position<0||i&&position!==positions[i-1]+1))return null;
+ const left=positions[0],right=positions.at(-1),reversed=selection.anchor.col>selection.end.col;
+ return {anchor:{...selection.anchor,col:reversed?right:left},end:{...selection.end,col:reversed?left:right}};
 }
