@@ -117,6 +117,11 @@ test('actual imported RAW columns and literals, duplicate ambiguity, filters, dr
  await page.locator('#theme').click();await page.screenshot({path:info.outputPath('source-grid-mobile-dark.png')});
  await expect(page.locator('#scanform')).toBeInViewport();
  await phone.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(phone).toBeHidden();
+ const touchToggle=page.locator('.inspection-table-toggle:visible');
+ await touchToggle.dispatchEvent('pointerdown',{pointerType:'touch',pointerId:7,clientX:190,clientY:650});
+ await touchToggle.dispatchEvent('pointerup',{pointerType:'touch',pointerId:7,clientX:190,clientY:580});
+ await expect(phone).toBeVisible();
+ await phone.getByRole('button',{name:'↓ 검수 화면'}).click();await expect(phone).toBeHidden();
 });
 
 for(const workflow of ['Inventory','Outbound'])test(workflow+' raw source columns and accepted scan evidence survive table navigation',async({beam:page},info)=>{

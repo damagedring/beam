@@ -114,7 +114,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   normal.textContent=l('최종 유효 ','Accepted ')+model.accepted.length;
   exceptions.textContent=l('예외 · 작업 이력 ','Exceptions · Actions ')+model.exceptions.length;
   normal.setAttribute('aria-pressed',String(mode==='accepted'));exceptions.setAttribute('aria-pressed',String(mode==='exceptions'));
-  clear.disabled=!filters.size&&!sort;
+  clear.hidden=!filters.size&&!sort;clear.disabled=clear.hidden;
   const info={missing:l('원본 RAW가 이 세션에 없어요. 원본을 연결하면 실제 열을 확인할 수 있어요. 기록된 스캔은 아래에서 확인하세요.','Original RAW is not available in this session. Reconnect the source to see its columns. Recorded scans remain below.'),
    mixed:l('서로 다른 원본 열이 있어 한 표로 합치지 않았어요. 작업 기록은 아래에서 확인하세요.','Source headers differ; they are not combined. Recorded actions remain below.'),
    partial:l('일부 원본 행만 확인할 수 있어요. 확인 불가 행은 빈 원본 셀로 표시해요.','Some source rows are unavailable. Unverified source cells are left empty.'),
@@ -133,7 +133,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   const measure=document.createElement('canvas').getContext('2d');
   const font=window.getComputedStyle(panel).fontFamily;
   const widths=model.headers.map((h,col)=>{
-   measure.font='650 14px '+font;const headerWidth=measure.measureText(h).width+52;
+   measure.font='650 14px '+font;const headerWidth=measure.measureText(h).width+(window.innerWidth<=760?70:52);
    measure.font='500 14px '+font;
    const contentWidth=model[mode].slice(0,60).reduce((max,r)=>cellAvailable(r,col)?Math.max(max,measure.measureText(columnValue(r,col)).width+22):max,0);
    return Math.round(Math.max(105,Math.min(350,Math.max(headerWidth,contentWidth))));
@@ -286,7 +286,8 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  back.addEventListener('wheel',event=>{if(event.deltaY<0){event.preventDefault();close({focus:true});}},{passive:false});
  back.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')touch={id:event.pointerId,y:event.clientY};});
  back.addEventListener('pointerup',event=>{if(touch?.id===event.pointerId&&event.clientY-touch.y>40)close({focus:true});touch=null;});
- const resized=()=>{if(eligible()){geometry();lastWindow='';drawWindow();}};
+ let compact=window.innerWidth<=760;
+ const resized=()=>{if(eligible()){geometry();const next=window.innerWidth<=760;if(opened&&model&&next!==compact)paint();else{lastWindow='';drawWindow();}compact=next;}};
  window.addEventListener('resize',resized);
  window.visualViewport?.addEventListener('resize',resized);
  window.visualViewport?.addEventListener('scroll',resized);
