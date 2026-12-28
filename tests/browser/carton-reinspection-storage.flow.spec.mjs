@@ -164,10 +164,60 @@ test('configured correction drafts require the original verified grant for summa
    finish();
   });
   const unknown=await corrections.directory(workspaceId,workflow);
+  current=null;
+  const attachedLocal=await corrections.directory(workspaceId,workflow,{legacyAttached:()=>true});
+  const attachedRead=await corrections.readLegacy(scope,()=>true);
   return {started:started.status,own:own.entries.length,switched:switched.entries.length,wrong:wrong.status,
-   local:local.entries.length,localRead:localRead.status,resumed:resumed.draft?.events,unknown:unknown.entries.length};
+   local:local.entries.length,localRead:localRead.status,resumed:resumed.draft?.events,unknown:unknown.entries.length,
+   attachedLocal:attachedLocal.entries.length,attachedRead:attachedRead.status};
  });
- expect(result).toEqual({started:'started',own:1,switched:0,wrong:'denied',local:0,localRead:'denied',resumed:[],unknown:0});
+ expect(result).toEqual({started:'started',own:1,switched:0,wrong:'denied',local:0,localRead:'denied',resumed:[],unknown:0,
+  attachedLocal:0,attachedRead:'denied'});
+});
+
+test('Home offers an earlier local correction after the exact original reference is connected',async({page})=>{
+ const {loadCartons,chooseInventoryScope,enterScan,clickReceiptAction,goBeamHome}=await import('./beam-fixture.mjs');
+ await page.goto('./');
+ await loadCartons(page,'Inventory');
+ await chooseInventoryScope(page,'LOC-1','BOX-1');
+ for(let i=0;i<3;i++)await enterScan(page.locator('#cartonScan'),'0001234567890');
+ await clickReceiptAction(page,'#cartonFinish');
+ await clickReceiptAction(page,'#inventoryReinspect');
+ await page.locator('#beamActionConfirmation').getByRole('button',{name:'처음부터 다시 세기'}).click();
+ await expect(page.locator('#cartonCount')).toContainText('0 / 3');
+ await page.evaluate(async()=>{
+  const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+  const storage=createIndexedRecoveryStore(undefined,'beam-inspection-completions');
+  await storage.transact('readwrite',(records,finish)=>{
+   const request=records.getAll();
+   request.onsuccess=()=>{
+    for(const row of request.result){
+     if(row.kind==='inspection-correction-draft-summary')records.delete(row.key);
+     if(row.kind==='inspection-correction-draft'){
+      delete row.recoveryBinding;
+      records.put(row);
+     }
+    }
+    finish();
+   };
+  });
+ });
+ await page.reload();
+ const dialog=page.locator('#beamUnfinishedDialog');
+ const recovery=dialog.locator('section').filter({has:page.getByRole('heading',{name:'재고 재검수',exact:true})});
+ await page.locator('#beamUnfinishedWork').click();
+ await expect(page.locator('#beamUnfinishedStatus')).toHaveText('미완료 작업 없음');
+ await page.locator('#beamUnfinishedClose').click();
+ await loadCartons(page,'Inventory');
+ await goBeamHome(page);
+ await page.locator('#beamUnfinishedWork').click();
+ const row=recovery.locator('li').filter({hasText:'이전 재검수'});
+ await expect(row).toBeVisible();
+ await expect(row).not.toContainText('LOC-1');
+ await row.getByRole('button',{name:'이어서 작업'}).click();
+ await expect(page.locator('#cartonCurrent')).toHaveText('BOX-1');
+ await expect(page.locator('#cartonScan')).toBeEnabled();
+ await expect(page.locator('#cartonCount')).toContainText('0 / 3');
 });
 
 test('v2 writers cannot open the revised completion database',async({page})=>{

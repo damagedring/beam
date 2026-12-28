@@ -22,6 +22,7 @@ const skips = new Map([
     'organization outbox capacity preserves existing entries and permits the same completion after space returns',
     'provider full keeps the finished record; queue full blocks a different Finish before sign-off',
     'expired organization connection can reload clean references while unfinished Inventory stays in the tab',
+    'configured ASN recovery resumes only under the original worker approval',
     'manager can search the next authorized worker sources without growing rendered rows',
     'eligible blind Finish publishes a pseudonymous revision without RAW: Shared Drive',
     'eligible blind Finish publishes a pseudonymous revision without RAW: personal shared folder',

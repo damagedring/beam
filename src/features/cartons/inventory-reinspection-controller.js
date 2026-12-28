@@ -143,5 +143,5 @@ export function createInventoryReinspection({allowed,scopeEligible=()=>true,work
   }catch{return false;}
  }
  return {refresh,control,start,queue,flush,finish,active,busy:()=>busy,hasEdits:mode=>[...edits.values()].some(state=>!mode||state.scope.workflow===mode),unsaved:()=>[...edits.values()].some(state=>state.events),printFresh,
-  directory:storage.directory,read:storage.read};
+  directory:storage.directory,read:storage.read,readLegacy:storage.readLegacy};
 }

@@ -35,17 +35,17 @@ export function createCartonRecovery({ completions, drafts, workspaceId, allowed
   async function list(kind, show, canOpen = () => true, page) {
     const correction = kind.endsWith('-correction');
     const workflow = correction ? kind.slice(0, -'-correction'.length) : kind;
-    const binding = correction ? correctionRecoveryAuthority(workflow) :
-      kind === 'inventory' ? archiveRecoveryBinding() : undefined;
+    const binding = correction ? correctionRecoveryAuthority(workflow) : archiveRecoveryBinding(undefined,workflow);
     const authorized = () => correction ? binding !== undefined && correctionRecoveryAuthority(workflow) === binding :
-      binding ? archiveRecoveryBinding() === binding : allowed();
+      binding ? archiveRecoveryBinding(undefined,workflow) === binding : allowed();
     if (!authorized()) return empty();
-    const result = correction ? await reinspection.directory(workspaceId, workflow, page) :
+    const result = correction ? await reinspection.directory(workspaceId, workflow, {...page,legacyAttached:legacyConnected}) :
       workflow === 'inventory' ? await completions.listInventoryCheckpoints(workspaceId, page) : await drafts.directory(page);
     if (!authorized() || !canOpen()) return empty();
     return {
       next: result.next,
-      entries: result.entries.filter(row => kind !== 'inventory' || row.recoveryBinding === binding)
+      entries: result.entries.filter(row => (correction || row.recoveryBinding === binding)&&
+        (!row.legacy||legacyConnected(row.scope)))
         .map(row => correction ? correctionEntry(row, show, canOpen) :
         workflow === 'inventory' ? inventoryEntry(row, show, canOpen) : outboundEntry(row, show, canOpen)),
     };
@@ -80,17 +80,19 @@ export function createCartonRecovery({ completions, drafts, workspaceId, allowed
   }
 
   function outboundEntry(row, show, canOpen) {
-    const ready = () => canOpen() && allowed();
-    const run=outboundCopyRun(row);
+    const binding=row.recoveryBinding;
+    const ready = () => canOpen() && (binding ? archiveRecoveryBinding(undefined,'outbound')===binding : allowed());
+    const run=outboundCopyRun(row),labelsAllowed=row.localRecovery||binding;
+    const attached=binding&&matchingOutboundRun(row);
     return {
-      id: row.key, label: row.localRecovery ? row.order : l('미완료 출고 검수','Unfinished outbound inspection'),
-      detail: row.localRecovery ? row.box : l('기존 피킹 결과 파일','Original picking results'),
-      savedAt: row.localRecovery ? row.savedAt : undefined, progress: row.localRecovery ? count(row.progress) : undefined,
-      state: row.localRecovery ? 'saved' : 'reconnect',
+      id: row.key, label: labelsAllowed ? row.order : l('미완료 출고 검수','Unfinished outbound inspection'),
+      detail: labelsAllowed ? row.box : l('기존 피킹 결과 파일','Original picking results'),
+      savedAt: labelsAllowed ? row.savedAt : undefined, progress: labelsAllowed ? count(row.progress) : undefined,
+      state: row.localRecovery || attached ? 'saved' : 'reconnect',
       resume: (still = () => true) => {
         const current = () => still() && ready();
         if (!current()) return false;
-        const reference = row.localRecovery ? null : chooseRecoveryReference();
+        const reference = row.localRecovery || attached ? null : chooseRecoveryReference();
         return exclusive('resume', () => openOutbound(row, show, current, reference));
       },
       ...(row.localRecovery && run ? {saveCopy:async(still=()=>true)=>{
@@ -107,19 +109,28 @@ export function createCartonRecovery({ completions, drafts, workspaceId, allowed
     };
   }
 
-  function outboundCopyRun(entry) {
+  function matchingOutboundRun(entry) {
     const source=work.reference('outbound'),run=persistence.run(source);
-    return source&&!source.recoveryOnly&&!source.organizationAdmission&&entry.run&&
-      run?.referenceId===entry.run.referenceId&&run.runId===entry.run.runId?run:null;
+    if(!source||source.recoveryOnly||!entry.run||run?.referenceId!==entry.run.referenceId||run.runId!==entry.run.runId)return null;
+    if(entry.recoveryBinding&&(!source.organizationAdmission||
+       archiveRecoveryBinding(source.organizationAdmission,'outbound')!==entry.recoveryBinding))return null;
+    return run;
+  }
+
+  function outboundCopyRun(entry) {
+    return !work.reference('outbound')?.organizationAdmission ? matchingOutboundRun(entry) : null;
   }
 
   function correctionEntry(row, show, canOpen) {
     const {scope}=row,attached=connectedRun(scope);
     return {
-      id:row.key,label:scope.groupId,detail:scope.box??l('Location 전체','Whole location'),
+      id:row.key,label:scope.groupId,
+      detail:[scope.box??l('Location 전체','Whole location'),row.legacy?l('이전 재검수','Earlier reinspection'):null]
+        .filter(Boolean).join(' · '),
       savedAt:row.savedAt,progress:count(row.progress),state:row.expired?'expired':attached?'saved':'reconnect',
       resume:row.expired?undefined:(still=()=>true)=>{
-        const ready=()=>still()&&canOpen()&&correctionRecoveryAuthority(scope.workflow)===row.recoveryBinding;
+        const ready=()=>still()&&canOpen()&&correctionRecoveryAuthority(scope.workflow)===row.recoveryBinding&&
+          (!row.legacy||legacyConnected(scope));
         if(!ready())return false;
         const reference=attached?null:chooseRecoveryReference();
         return exclusive('resume',()=>openCorrection(row,show,ready,reference));
@@ -135,6 +146,11 @@ export function createCartonRecovery({ completions, drafts, workspaceId, allowed
   }
 
   const connectedRun = scope => matchingRun(scope) && !work.reference(scope.workflow).recoveryOnly;
+  function legacyConnected(scope) {
+    if(!allowed()||scope.workspaceId!==workspaceId||!connectedRun(scope))return false;
+    const source=work.reference(scope.workflow);
+    return !source.organizationAdmission&&persistence.run(source)?.workbookId===scope.workbookId;
+  }
 
   async function referenceFile(kind, file, ready) {
     if(!file||!ready())return null;
@@ -171,18 +187,20 @@ export function createCartonRecovery({ completions, drafts, workspaceId, allowed
 
   async function openOutbound(row,show,authorized,fileSelection) {
     const ready=selectionCurrent(authorized),entry=await drafts.readSelected(row);
-    if(!entry||!ready())return false;
-    const source=work.reference('outbound'),run=persistence.run(source),baseline=draftCarton(entry);
-    let target=run&&entry.run?.referenceId===run.referenceId&&entry.run.runId===run.runId&&!source?.recoveryOnly?
+    if(!entry||entry.recoveryBinding!==row.recoveryBinding||!ready())return false;
+    const source=work.reference('outbound'),baseline=draftCarton(entry);
+    let target=matchingOutboundRun(entry)?
       matchingDraftCarton(source?.index,entry.order,entry.box,baseline):null;
     let candidate;
     if(!target&&fileSelection){
       candidate=await referenceFile('outbound',await fileSelection,ready);
       if(!candidate||(entry.run&&candidate.reference.referenceId!==entry.run.referenceId))return false;
+      if(row.recoveryBinding&&(!entry.run||!candidate.admission||
+         archiveRecoveryBinding(candidate.admission,'outbound')!==row.recoveryBinding))return false;
       target=matchingDraftCarton(candidate.index,entry.order,entry.box,baseline);
       if(!target||(!entry.run&&JSON.stringify(captureCarton(target,entry.box))!==JSON.stringify(entry.rows)))return false;
     }
-    const detached=!target&&entry.localRecovery===true;
+    const detached=!target&&entry.localRecovery===true&&!row.recoveryBinding;
     if(detached)target=baseline;
     if(!target||!await canReplace()||!ready())return false;
     const index=detached?{groups:new Map([[entry.order,target]]),boxes:new Map([[entry.box,new Set([entry.order])]])}:
@@ -191,13 +209,15 @@ export function createCartonRecovery({ completions, drafts, workspaceId, allowed
     probe.connect('outbound','',index);
     if(!probe.restoreDraft(target,entry.box,entry)||work.locked('outbound',target,entry.box))return false;
     if(work.outboundActionCapture(target,entry.box)&&drafts.workId(target,entry.box)!==entry.jobId)return false;
-    if(!await drafts.readSelected({...row,revision:entry.revision})||!ready()||show('outbound')===false)return false;
+    const current=await drafts.readSelected({...row,revision:entry.revision});
+    if(!current||current.recoveryBinding!==entry.recoveryBinding||!ready()||show('outbound')===false)return false;
     return applyOutbound(target,entry,candidate,detached?index:null);
   }
 
   async function openCorrection(row,show,authorized,fileSelection) {
     const {scope}=row,kind=scope.workflow,ready=selectionCurrent(authorized);
-    const saved=await reinspection.read(scope,row.recoveryBinding);
+    const read=()=>row.legacy?reinspection.readLegacy(scope,legacyConnected):reinspection.read(scope,row.recoveryBinding);
+    const saved=await read();
     if(!saved.draft||(row.revision&&saved.draft.revision!==row.revision)||
        saved.draft.savedAt<=Date.now()-completionRetentionMs||!ready())return false;
     const attached=connectedRun(scope);
@@ -206,7 +226,7 @@ export function createCartonRecovery({ completions, drafts, workspaceId, allowed
     if(candidate&&row.recoveryBinding&&archiveRecoveryBinding(candidate.admission,kind)!==row.recoveryBinding)return false;
     const target=(attached?work.reference(kind).index:candidate.index).groups.get(scope.groupId);
     if(!target||(scope.box!==null&&!target.boxes.has(scope.box))||!await canReplace()||!ready())return false;
-    const current=await reinspection.read(scope,row.recoveryBinding);
+    const current=await read();
     if(current.draft?.revision!==saved.draft.revision||!ready()||show(kind)===false)return false;
     return applyCorrection(target,scope,current.draft.revision,candidate);
   }

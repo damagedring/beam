@@ -9,7 +9,7 @@ import {createArchiveCollectionService} from '../server/archive-collection.mjs';
 import {createArchiveCollectionClient} from '../src/master-archive/collection-client.js';
 import {createArchiveCollection} from '../src/master-archive/collection.js';
 import {verifyArchiveCheckpoint} from '../src/master-archive/publication.js';
-import {hashBlob} from '../src/master-archive/master-frame.js';
+import {hashBlob,maxMasterMembers} from '../src/master-archive/master-frame.js';
 import {archiveRecipientFingerprint} from '../src/inspection-archive/audience.js';
 import {createHybridAgeSuite} from '../src/inspection-archive/age-suite.js';
 import {createInspectionFileCodec} from '../src/inspection-archive/protected-file.js';
@@ -52,7 +52,8 @@ test('independent storage connections enforce writer expiry, replacement and exa
 
 function testJournal(){
   let pending=null,checkpoint=null,anchor=null;
-  const pages=new Map(),cursors=new Map(),decisions=[];
+  const pages=new Map(),cursors=new Map();
+  let decisions=[];
   return {
     async cursor(inbox){return cursors.get(inbox)??0;},
     async page(inbox,_expected,next,records,{inventory}){
@@ -64,7 +65,10 @@ function testJournal(){
     async checkpoint(){return checkpoint;},
     async checkpointVerified(value){checkpoint=value;return true;},
     async anchor(){return anchor;},
-    async anchorPublication(value){anchor=value;return true;},
+    async confirmPublication(value){
+      if(pending?.commitment!==value.commitment)return anchor?.commitment===value.commitment;
+      anchor=value;decisions=decisions.filter(item=>!pending.decisionIds.includes(item.id));pending=null;return true;
+    },
     async pending(){return pending;},
     async pendingPublication(value){pending=value;return true;},
     async decisions(){return decisions;},
@@ -128,14 +132,20 @@ for(const mode of ['plain','encrypted'])test(mode+' collection reconciles missed
   assert.deepEqual(await worker.submit(packet),await worker.lookup('one'));
   assert.equal((await worker.submit(packet)).sequence,1);
   await assert.rejects(()=>worker.submit({...packet,binding:{...binding,consent:2}}),{message:'archive-assignment'});
-  let missed=false,lost=false,interrupt='before',replayed=null;
+  let missed=false,lost=false,interrupt='before',replayed=null,stopAfterSwitch=false,stopped=false,denyChild=false,denyCheck=0;
+  let predecessorReads=0;
   const client=clientFor({handle,context:writer,before(route){
+    if(route==='checkpoint')predecessorReads++;
     if(route==='stage'&&interrupt==='before'){interrupt='after';throw Error('stopped before upload');}
+    if(route==='manager'&&stopped)throw Error('browser stopped');
   },async tap(route,response){
     if(route==='stage'&&response.ok&&interrupt==='after'){interrupt=null;throw Error('upload reply lost');}
     if(route==='changes'&&!missed){missed=true;return Response.json({rows:[],latest:1,next:1});}
     if(route==='switch'&&response.ok&&!lost){lost=true;throw Error('lost switch reply');}
+    if(route==='switch'&&response.ok&&stopAfterSwitch){stopped=true;throw Error('browser stopped after storage switch');}
     if(route==='head'&&replayed)return Response.json(replayed);
+    if(route==='child'&&denyChild)return Response.json({reason:'assignment-changed'},{status:409});
+    if(route==='manager'&&denyCheck&&!--denyCheck)return Response.json({reason:'denied'},{status:403});
     return response;
   }});
   await assert.rejects(()=>client.lookup('one'),{message:'archive-assignment'});
@@ -170,8 +180,37 @@ for(const mode of ['plain','encrypted'])test(mode+' collection reconciles missed
   const readingKey=mode==='encrypted'?new Blob(['test identity authorization']):undefined;
   assert.equal((await start(readingKey).refresh()).master.accepted,1);
   await worker.submit({...packet,id:'two'});
-  const second=await current.publish({signingKey:keys.privateKey});
+  let repeatingDecision;
+  if(mode==='plain'){
+    const correction={...record,revisionId:'reviewed-correction',parentRevisionIds:[record.revisionId]};
+    const corrected=new Blob([(await codec.seal(correction,{mode,authorize:canUse})).file]);
+    await worker.submit({...packet,id:'correction',revision:correction.revisionId,digest:await hashBlob(corrected),body:corrected});
+    await current.refresh();
+    const [{work}]=(await current.search()).rows;
+    const details=await current.detail(work);
+    const older=details.claims.find(claim=>claim.key===details.selected),newer=details.claims.find(claim=>claim.key!==details.selected);
+    repeatingDecision={work,claim:older.key,reason:'Keep the original count'};
+    for(const decision of [repeatingDecision,{work,claim:newer.key,reason:'Use corrected count'},repeatingDecision])await current.select(decision);
+    await current.refresh();
+    assert.equal((await current.detail(work)).selected,older.key);
+  }
+  stopAfterSwitch=true;
+  await assert.rejects(()=>current.publish({signingKey:keys.privateKey}),{message:'browser stopped'});
+  assert.equal(store.head(scope).checkpoint.record.generation,2);
+  assert.equal((await journal.anchor()).generation,1);
+  assert.ok(await journal.pending());
+  stopAfterSwitch=stopped=false;
+  const restarted=start(readingKey);
+  const second=await restarted.refresh();
   assert.equal(second.publication.generation,2);
+  assert.equal(second.freshness,'verified');
+  assert.equal(await journal.pending(),null);
+  if(repeatingDecision){
+    const detail=await restarted.detail(repeatingDecision.work);
+    assert.equal(detail.selected,repeatingDecision.claim);
+    assert.deepEqual(detail.decisions.map(row=>row.value.reason),['Keep the original count','Use corrected count','Keep the original count']);
+    assert.deepEqual(await journal.decisions(),[]);
+  }
   replayed=pointer; // Replayed G1 remains correctly signed.
   const cold=reference=>createArchiveCollection({client,journal:testJournal(),exchange:unlocked,canUse,trustedKey,
     grant,key:readingKey,checkpointReference:reference});
@@ -185,11 +224,48 @@ for(const mode of ['plain','encrypted'])test(mode+' collection reconciles missed
   await assert.rejects(()=>cold(second.publication).refresh(),{code:'publication-rollback'});
   replayed=null;
   const anchored=cold(second.publication);
+  const readsBefore=predecessorReads;
   assert.equal((await anchored.refresh()).freshness,'verified');
+  assert.equal(predecessorReads,readsBefore);
+  await worker.submit({...packet,id:'unpublished'});
+  denyChild=true;
+  await assert.rejects(()=>anchored.refresh(),{status:409});
+  assert.equal(anchored.snapshot().master,undefined);
+  denyChild=false;
+  await anchored.refresh();
+  denyCheck=2;
+  await assert.rejects(()=>anchored.extract({hash:packet.digest}),{status:403});
+  assert.equal(anchored.snapshot().master,undefined);
+  await anchored.refresh();
   revoked=true;
   await assert.rejects(()=>anchored.refresh(),{code:'archive-binding-changed'});
   assert.equal(anchored.snapshot().master,undefined);
-  assert.throws(()=>anchored.search(),{code:'locked'});
+  await assert.rejects(()=>anchored.search(),{code:'archive-binding-changed'});
+  if(mode==='plain'){
+    revoked=false;
+    const overlap={...record,workId:'f'.repeat(64),revisionId:'overlapping-count'};
+    const file=new Blob([(await codec.seal(overlap,{mode,authorize:canUse})).file]);
+    await worker.submit({...packet,id:'overlap',revision:overlap.revisionId,digest:await hashBlob(file),body:file});
+    await restarted.refresh();
+    const held=(await restarted.search()).rows.find(row=>row.relations.some(relation=>!relation.resolution));
+    const pair=held.relations[0].pair, options=await restarted.overlapReview(pair);
+    assert.ok(options.choices.includes('scope-winner'));
+    const keep=options.sides.find(side=>side.work===held.work).work;
+    const expected=options.sides.map(side=>side.chosen);
+    const decision={pair,choice:'scope-winner',keep,reason:'Same physical location and carton',expected};
+    await assert.rejects(()=>restarted.resolve({...decision,expected:expected.slice().reverse()}),{code:'unresolved-overlap'});
+    await restarted.resolve(decision);
+    await restarted.refresh();
+    const reviewed=(await restarted.search()).rows;
+    assert.deepEqual(reviewed.map(row=>row.status).sort(),['accepted','excluded']);
+    assert.equal(reviewed.find(row=>row.status==='accepted').work,keep);
+    const third=await restarted.publish({signingKey:keys.privateKey});
+    assert.equal(third.publication.generation,3);
+    const clean=cold(third.publication);
+    assert.equal((await clean.refresh()).master.units.inventory,2);
+    const chosen=await clean.detail(keep);
+    assert.ok(chosen.decisions.some(item=>item.type==='overlap'&&item.value.keep===keep));
+  }
 });
 
 
@@ -206,4 +282,37 @@ test('provider quota retains previously committed receipts and rejects retargete
   assert.throws(()=>store.submit(make('saved','first',{...first.binding,consent:2}),exact),{message:'archive-delivery-conflict'});
   assert.deepEqual(store.receipt(scope,'worker','saved'),receipt);
   assert.equal(store.list(scope,'worker',0,25).latest,1);
+});
+
+
+
+test('manager preserves a bounded receipt prefix and exposes unread provider receipts',async()=>{
+  const retained=maxMasterMembers+1, latest=retained+3, journal=testJournal();
+  const grant={scope,mode:'plain',inboxes:['worker'],keyId:'writer'};
+  const body=fixtureBlobs()[1], sha=await hashBlob(body), revision=(await records())[1].revisionId;
+  const binding={scope,inbox:'worker',actor:'worker',mode:'plain',assignPlain:true,
+    projection:'beam-inspection-v1',workflows:['inventory']};
+  const page=(cursor,limit)=>{
+    const next=Math.min(cursor+limit,latest);
+    return {next,latest,rows:Array.from({length:next-cursor},(_,index)=>{
+      const sequence=cursor+index+1;
+      return {binding,sequence,id:String(sequence),revision,workflow:'inventory',digest:sha,size:body.size,receivedAt:'2026-12-29T00:00:00Z'};
+    })};
+  };
+  const collection=createArchiveCollection({grant,journal,exchange:exchange(),canUse,trustedKey:()=>null,client:{
+    manager:async()=>grant,head:async()=>null,changes:(_inbox,cursor)=>page(cursor,25),
+    inventory:(_inbox,cursor)=>page(cursor,50),child:(_inbox,id)=>{
+      if(id==='1')return body;
+      throw Object.assign(Error('Archive capacity'),{code:'bounds'});
+    },
+  }});
+  const result=await collection.refresh();
+  assert.equal(result.master.accepted,1);
+  assert.deepEqual(result.cutoff,[['worker',1]]);
+  assert.equal(result.changes[0].status,'admitted');
+  assert.equal(result.changes[1].status,'bounds');
+  assert.equal(result.canPublish,true);
+  assert.equal(await journal.cursor('worker'),retained);
+  assert.equal((await journal.receipts('worker')).length,retained);
+  assert.deepEqual(result.issues,[{inbox:'worker',code:'receipt-window-limit',pending:3}]);
 });

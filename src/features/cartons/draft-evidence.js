@@ -25,6 +25,7 @@ export function writeOutboundCheckpoint(storage, entry, expected, capture) {
     request.onsuccess = () => {
       const prior = request.result;
       if ((prior?.revision ?? null) !== expected) { finish(false); return; }
+      if (prior?.recoveryBinding && prior.recoveryBinding !== entry.recoveryBinding) { finish(false); return; }
       const sameWork = prior?.jobId === entry.jobId;
       const repair = sameWork && expected !== null && capture.repairRevision === expected;
       const saved = sameWork && !repair ? prior.actionManifest : undefined;
@@ -49,7 +50,8 @@ export function writeOutboundCheckpoint(storage, entry, expected, capture) {
       records.put(entry);
       records.put({ key: outboundDraftSummaryKey(entry.key), revision: entry.revision, savedAt: entry.savedAt,
         progress: entry.events.length, ...(entry.run ? { run: entry.run } : {}),
-        localRecovery: entry.localRecovery === true });
+        localRecovery: entry.localRecovery === true,
+        ...(entry.recoveryBinding ? {recoveryBinding:entry.recoveryBinding} : {}) });
       finish(true);
     };
   });

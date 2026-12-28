@@ -5,8 +5,9 @@ import {readMasterContainer} from '../src/master-archive/container.js';
 import {readMasterFrame} from '../src/master-archive/master-frame.js';
 import {stageInspectionBatch} from '../src/master-archive/admission.js';
 import {archiveWorkFacts} from '../src/master-archive/reconcile.js';
-import {maxMasterMembers} from '../src/master-archive/master-frame.js';
-import {readStoredZip} from '../src/master-archive/zip-stored.js';
+import {maxMasterBytes,maxMasterMembers,maxMasterMetadata} from '../src/master-archive/master-frame.js';
+import {readStoredZip,storedZipSize,writeStoredZip} from '../src/master-archive/zip-stored.js';
+import {metadataBlob} from '../src/master-archive/journal.js';
 import {archiveCanonicalBytes} from '../src/inspection-archive/canonical-json.js';
 import {createHybridAgeSuite} from '../src/inspection-archive/age-suite.js';
 import {createInspectionFileCodec} from '../src/inspection-archive/protected-file.js';
@@ -271,4 +272,23 @@ test('lock during admission leaves no returned or accepted state',async()=>{
  const files=fixtureBlobs().slice(0,2);
  await assert.rejects(()=>add(m,files,{onResult:()=>m.lock()}),{code:'locked'});
  assert.throws(()=>m.summary(),{code:'no-master'});
+});
+
+
+test('ZIP preflight uses exact metadata and double name overhead at the format limits',async()=>{
+ const files=new Map([['catalog.json',new Blob(['a'])],['objects/'+'1'.repeat(64)+'.beam',new Blob(['two'])]]);
+ const sizes=new Map([...files].map(([name,blob])=>[name,blob.size]));
+ assert.equal(storedZipSize(sizes),(await writeStoredZip(files)).size);
+ const name='objects/'+'1'.repeat(64)+'.beam';
+ sizes.set(name,maxMasterBytes-storedZipSize(sizes)+sizes.get(name));
+ assert.equal(storedZipSize(sizes),maxMasterBytes);
+ sizes.set(name,sizes.get(name)+1);
+ assert.throws(()=>storedZipSize(sizes),{code:'bounds'});
+ const chunk='a'.repeat(2048);
+ const count=Math.floor((maxMasterMetadata-4)/2051);
+ const last='a'.repeat(maxMasterMetadata-count*2051-4);
+ const values=[...Array(count).fill(chunk),last];
+ assert.equal(metadataBlob(values).size,maxMasterMetadata);
+ values[values.length-1]+='a';
+ assert.throws(()=>metadataBlob(values),{code:'bounds'});
 });

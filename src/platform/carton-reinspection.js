@@ -1,6 +1,6 @@
 import { createIndexedRecoveryStore } from './indexed-recovery.js';
 import { completionDatabase, writeCompletionDeliveries } from './completion-deliveries.js';
-import { decodeInspectionCompletion, decodeInspectionEvents, encodeInspectionCompletion, completionRetentionMs, completionSummary, isCompletionSummary } from './inspection-completion-record.js';
+import { decodeInspectionCompletion, decodeInspectionEvents, encodeInspectionCompletion, completionRetentionMs, completionSummary, isCompletionSummary, maxCompletionEvents } from './inspection-completion-record.js';
 import { actionsPerPage, isInspectionAction, decodeInspectionActionPage, inspectionActionPageKey, isInspectionEvidence, validateActionCoverage, writeInspectionActionPages } from './inspection-action-history.js';
 import { readInspectionSnapshot } from './inspection-history.js';
 import { correctionHeadKey, correctionHeadKind, correctionDraftKind, correctionDraftSummaryKind, correctionRecordKey, correctionSummaryKey, originalSummaryKey, readEffectiveHead } from './carton-completion-lineage.js';
@@ -10,6 +10,7 @@ const scoped = (kind,s) => JSON.stringify([kind,s.workspaceId,s.workflow,s.refer
 const summaryKey = scope => scoped(correctionDraftSummaryKind,scope);
 const load = (store,key,next) => { const lookup=store.get(key); lookup.onsuccess=()=>next(lookup.result); };
 const live = (record,at) => Number.isFinite(Date.parse(record?.completedAt)) && Date.parse(record.completedAt)>at-completionRetentionMs;
+const hasOrganizationMarker = record => record && ['archiveDelivery','archiveOriginalAt','organizationAdmission','recoveryBinding'].some(field=>record[field]!=null);
 
 /**
  * Local-only correction storage. Neither corrections nor draft operations
@@ -24,11 +25,12 @@ export function createCartonReinspectionDrafts({storage=createIndexedRecoverySto
   records.put({key:summaryKey(scope),kind:correctionDraftSummaryKind,generation:scope.generation,
    revision:draft.revision,savedAt:draft.savedAt,progress:draft.events.length,recoveryBinding:draft.recoveryBinding});
  }
- function transact(scope,mode,operation,directoryBinding) {
+ function transact(scope,mode,operation,directoryBinding,legacyAttached) {
   const binding=recoveryAuthority(scope.workflow);
   const directoryRead=directoryBinding!==undefined;
   const authorized=()=>binding!==undefined&&recoveryAuthority(scope.workflow)===binding&&
-   (directoryRead?directoryBinding===binding:isLocal?.()===true);
+   (directoryRead?directoryBinding===binding:isLocal?.()===true)&&
+   (!legacyAttached||binding===null&&legacyAttached(scope));
   if(!authorized())return Promise.resolve({status:'denied'});
   if(!['inventory','outbound'].includes(scope.workflow))return Promise.resolve({status:'invalid'});
   return storage.transact(mode,(records,finish)=>{
@@ -55,6 +57,7 @@ export function createCartonReinspectionDrafts({storage=createIndexedRecoverySto
        if(!authorized()||(draft&&(draft.recoveryBinding!==binding&&(directoryRead||draft.recoveryBinding!==undefined||binding!==null)))){
         finish({status:'denied'});return;
        }
+       if(legacyAttached&&!legacyDraftReady(draft,scope,source,at)){finish({status:'denied'});return;}
        if(draft&&!matches(draft,scope,source.revision)){finish({status:'stale'});return;}
        operation({records,finish,source,events:decoded.completion.events,draft,at,binding,authorized});
       });
@@ -106,6 +109,11 @@ export function createCartonReinspectionDrafts({storage=createIndexedRecoverySto
 
  function read(scope,directoryBinding) {
   return transact(scope,'readonly',({finish,draft})=>finish(draft?{status:'resumed',draft}:{status:'missing-draft'}),directoryBinding);
+ }
+
+ function readLegacy(scope,legacyAttached) {
+  if(typeof legacyAttached!=='function')return Promise.resolve({status:'denied'});
+  return transact(scope,'readonly',({finish,draft})=>finish({status:'resumed',draft}),undefined,legacyAttached);
  }
 
  function save(scope,{attempt,revision,events,appended}){
@@ -199,7 +207,7 @@ export function createCartonReinspectionDrafts({storage=createIndexedRecoverySto
   });
  }
 
- function directory(workspaceId, workflow, {after,limit=10}={}){
+ function directory(workspaceId, workflow, {after,limit=10,legacyAttached}={}){
   const binding=recoveryAuthority(workflow);
   const authorized=()=>binding!==undefined&&recoveryAuthority(workflow)===binding;
   if(!authorized()||!['inventory','outbound'].includes(workflow))return Promise.resolve({entries:[],next:null});
@@ -231,6 +239,25 @@ export function createCartonReinspectionDrafts({storage=createIndexedRecoverySto
          summary.recoveryBinding===binding){
        entries.push({key,scope,revision:summary.revision,savedAt:summary.savedAt,progress:summary.progress,
         expired:summary.savedAt<=now()-completionRetentionMs,recoveryBinding:binding});
+      }else if(authorized()&&binding===null&&summary?.recoveryBinding===undefined&&legacyAttached?.(scope)){
+       // Legacy records have no directory metadata. Probe only the connected
+       // reference and effective predecessor, with no local/organization fallback.
+       readEffectiveHead(records,scope,head=>{
+        if(head===undefined){cursor.continue();return;}
+        const sourceKey=head?resultKey(scope,head.attempt):scoped('inspection-record',scope);
+        load(records,sourceKey,source=>{
+         if(!live(source,now())||source.key!==sourceKey||source.status!=='complete'||
+            (head&&source.revision!==head.revision)||hasOrganizationMarker(source)){cursor.continue();return;}
+         load(records,key,draft=>{
+          if(authorized()&&legacyAttached(scope)&&legacyDraftReady(draft,scope,source,now())){
+           entries.push({key,scope,revision:draft.revision,savedAt:draft.savedAt,progress:draft.events.length,
+            recoveryBinding:null,legacy:true});
+          }
+          cursor.continue();
+         });
+        });
+       });
+       return;
       }
       cursor.continue();
      });
@@ -239,15 +266,25 @@ export function createCartonReinspectionDrafts({storage=createIndexedRecoverySto
   });
  }
 
- return {begin:(scope,options)=>open(scope,options),resume:(scope,options)=>open(scope,options,true),read,save,publish,effective,directory};
+ return {begin:(scope,options)=>open(scope,options),resume:(scope,options)=>open(scope,options,true),read,readLegacy,save,publish,effective,directory};
 }
 
-function matches(draft,scope,predecessor) {
+function matchingDraft(draft,scope,predecessor) {
  return draft.kind===correctionDraftKind&&draft.schemaVersion===1&&
   draft.generation===scope.generation&&draft.predecessor===predecessor&&
   typeof draft.attempt==='string'&&typeof draft.revision==='string'&&
   ['seed','recount'].includes(draft.method)&&Number.isFinite(draft.savedAt)&&
-  Array.isArray(draft.events)&&(draft.events.length===0||!!decodeInspectionEvents(draft.events,scope.workflow));
+  Array.isArray(draft.events);
+}
+
+function legacyDraftReady(draft,scope,source,at) {
+ return draft&&draft.recoveryBinding===undefined&&!hasOrganizationMarker(draft)&&!hasOrganizationMarker(source)&&
+  draft.savedAt>at-completionRetentionMs&&matchingDraft(draft,scope,source.revision)&&
+  draft.events.length<=maxCompletionEvents&&!!readInspectionSnapshot(source.archive);
+}
+
+function matches(draft,scope,predecessor) {
+ return matchingDraft(draft,scope,predecessor)&&(draft.events.length===0||!!decodeInspectionEvents(draft.events,scope.workflow));
 }
 
 function complete(evidence) {

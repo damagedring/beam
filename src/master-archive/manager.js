@@ -1,5 +1,5 @@
-import {hasDistinctSplit,overlapKind,reconcileMaster,verifyDecision} from './reconcile.js';
-import {checkOriginals,compareOriginalFacts,readMasterContainer,saveMasterContainer} from './container.js';
+import {hasDistinctSplit,reconcileMaster,verifyDecision} from './reconcile.js';
+import {checkMasterCapacity,checkOriginals,compareOriginalFacts,readMasterContainer,saveMasterContainer} from './container.js';
 import {checkedMasterScope,fail,guard,hashBlob,maxMasterMembers,maxMasterPage,modes,safeText,workflows} from './master-frame.js';
 import {overlapChoices} from './journal.js';
 import {stageInspectionBatch} from './admission.js';
@@ -38,7 +38,7 @@ function totals(entries,catalog,damage,unverified){
  return result;
 }
 
-export function createMasterManager({exchange,canUse}){
+export function createMasterManager({exchange,canUse,requirePublishable=false}){
  let state=null,epoch=0,busy=false,catalogCache=null;
  const lock=()=>{epoch++;state=null;catalogCache=null;exchange.lock();};
  const get=()=>{
@@ -51,11 +51,22 @@ export function createMasterManager({exchange,canUse}){
   return catalogCache??=reconcileMaster(s.entries.values(),s.selections,s.decisions,s.damage)
    .sort((a,b)=>order(b.facts.completedAt,a.facts.completedAt)||order(a.work,b.work));
  }
+ function recordSelections(target,rows){
+  for(const row of rows)if(row.selected&&!target.selections.has(row.work)){
+   target.selections.set(row.work,{claim:row.selected,reason:'unique-root',lineage:row.chosenLineage});
+  }
+ }
  function establish(){
   catalogCache=null;
-  for(const row of catalogue())if(row.selected&&!state.selections.has(row.work)){
-   state.selections.set(row.work,{claim:row.selected,reason:'unique-root',lineage:row.chosenLineage});
-  }
+  recordSelections(state,catalogue());
+ }
+ function checkCapacity(next,size){
+  if(!requirePublishable)return;
+  const generation=next.prepared?next.generation+1:next.generation;
+  // The actual predecessor digest and this placeholder have identical
+  // serialized widths. No original bodies are copied to measure the ZIP.
+  const previous=next.prepared?'0'.repeat(64):null;
+  checkMasterCapacity({...next,generation,previous},{exchange,size});
  }
  function summary(){
   const s=get();
@@ -193,6 +204,12 @@ export function createMasterManager({exchange,canUse}){
    const update=await stageInspectionBatch({s,session:{exchange,authorize,signal},files,key,masterKey,assignPlain,retry,onResult,
     member:hash=>bytesFor(s,hash,{authorize,signal})});
    await guard(authorize,signal);
+   if(requirePublishable&&update.pending.size){
+    const trial={...s,entries:new Map([...s.entries,...update.pending]),damage:new Set(s.damage),selections:new Map(s.selections)};
+    for(const hash of update.pending.keys())trial.damage.delete(hash);
+    recordSelections(trial,reconcileMaster(trial.entries.values(),trial.selections,trial.decisions,trial.damage));
+    checkCapacity(trial,hash=>update.blobs.get(hash)?.size??s.files.get(hash)?.size??s.prior?.size(hash));
+   }
    for(const [hash,value] of update.pending){
     s.entries.set(hash,value);s.files.set(hash,update.blobs.get(hash));s.damage.delete(hash);s.unverified.delete(hash);
    }
@@ -204,27 +221,39 @@ export function createMasterManager({exchange,canUse}){
   if(busy)fail('busy');
   const s=get(),value=verifyDecision({work,claim,reason},catalogue());
   if(s.history.length>=maxMasterMembers)fail('bounds');
-  s.history.push({type:'selection',key:work,value});
-  s.selections.set(work,value);catalogCache=null;
+  const history=[...s.history,{type:'selection',key:work,value}];
+  const selections=new Map(s.selections).set(work,value);
+  checkCapacity({...s,history,selections},hash=>s.files.get(hash)?.size??s.prior?.size(hash));
+  s.history=history;s.selections=selections;catalogCache=null;
   return summary();
  }
- function resolve({pair,choice,keep,reason}){
+ function overlapReview(pair){
+  if(typeof pair!=='string')fail('unresolved-overlap');
+  const [a,b]=pair.split(':'),rows=catalogue();
+  const left=rows.find(row=>row.work===a),right=rows.find(row=>row.work===b);
+  const relation=left?.relations.find(value=>value.pair===pair&&!value.resolution);
+  if(!left?.chosen||!right?.chosen||!relation)fail('unresolved-overlap');
+  const choices=['scope-winner','duplicate'];
+  if(relation.kind!=='whole-and-carton')choices.push('separate-round');
+  if(hasDistinctSplit(left.facts,right.facts))choices.push('split');
+  return structuredClone({choices,kind:relation.kind,sides:[left,right].map(({work,chosen,facts})=>({work,chosen,facts}))});
+ }
+ function resolve({pair,choice,keep,reason,expected}){
   if(busy)fail('busy');
-  const s=get(),[a,b]=String(pair).split(':');
-  const rows=catalogue(),left=rows.find(r=>r.work===a),right=rows.find(r=>r.work===b);
-  if(!left?.chosen||!right?.chosen||!left.relations.some(r=>r.pair===pair)||
-    !overlapChoices.has(choice)||!safeText(reason,400)||!reason.trim())fail('unresolved-overlap');
-  const kind=overlapKind(left.facts,right.facts);
-  if(!kind||kind==='whole-and-carton'&&['separate-round','split'].includes(choice)||
-      choice==='split'&&!hasDistinctSplit(left.facts,right.facts))fail('unresolved-overlap');
+  const s=get(),{choices,sides:[left,right]}=overlapReview(pair);
+  if(!choices.includes(choice)||!overlapChoices.has(choice)||!safeText(reason,400)||!reason.trim()||
+     expected&&(expected[0]!==left.chosen||expected[1]!==right.chosen))fail('unresolved-overlap');
   const picks=['duplicate','scope-winner'].includes(choice);
-  if(picks&&!([a,b].includes(keep)))fail('unresolved-overlap');
+  if(picks&&![left.work,right.work].includes(keep))fail('unresolved-overlap');
   if(s.history.length>=maxMasterMembers)fail('bounds');
   const value={a:left.chosen,b:right.chosen,choice,keep:picks?keep:null,reason:reason.trim()};
-  s.history.push({type:'overlap',key:pair,value});s.decisions.set(pair,value);
+  const history=[...s.history,{type:'overlap',key:pair,value}];
+  const decisions=new Map(s.decisions).set(pair,value);
+  checkCapacity({...s,history,decisions},hash=>s.files.get(hash)?.size??s.prior?.size(hash));
+  s.history=history;s.decisions=decisions;
   establish();
   return summary();
  }
 
- return Object.freeze({newArchive,reopen,summary,search,detail,lockedFiles,importFiles,select,resolve,save,extract,verify,lock});
+ return Object.freeze({newArchive,reopen,summary,search,detail,lockedFiles,importFiles,select,overlapReview,resolve,save,extract,verify,lock});
 }

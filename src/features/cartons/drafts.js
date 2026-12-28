@@ -26,7 +26,9 @@ export function matchingDraftCarton(index,order,box,baseline){
   return matched;
 }
 
-export function createOutboundDrafts(workspace, {store=createOutboundDraftRepository(), admit=async()=>{}, disposition=async()=>({completed:new Set(),retired:new Set()}), onCleaned=async()=>{}, onError=()=>{}}={}){
+export function createOutboundDrafts(workspace, {store=createOutboundDraftRepository(), admit=async()=>{},
+  disposition=async()=>({completed:new Set(),retired:new Set()}), onCleaned=async()=>{}, onError=()=>{},
+  recoveryBinding=()=>undefined}={}){
   const known=new Map(), owned=new Map(), pending=new Map(), dirty=new Set(), blocked=new Set(), identityConflicts=new Set();
   let chain=Promise.resolve(),timer,loading,opened=false,retiredRevisions=new Set();
   const materialize=e=>{
@@ -60,6 +62,8 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
         const prior=owned.get(key)??null;
         try{
           const ok=await withOutboundDraftLock(key,async()=>{
+            const binding=entry?.recoveryBinding??known.get(key)?.recoveryBinding;
+            if(binding&&binding!==recoveryBinding())throw Error('Outbound recovery authorization changed');
             if(entry && change.actionCapture)await admit();
             if(!entry)return !prior||await discardOutboundCheckpoint(store,key,prior);
             if(prior && change.actionCapture){
@@ -92,7 +96,8 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     const old=known.get(key);
     const external=pending.get(key)?.group.external||old?.rows[0]?.external;
     const identity=conflictKey(group,box);
-    if(!agrees(external,group.external)){
+    const bound=pending.get(key)?.controls?.recoveryBinding??old?.recoveryBinding;
+    if(!agrees(external,group.external)||(bound&&(controls?.localRecovery||controls?.recoveryBinding&&controls.recoveryBinding!==bound))){
       if(state){
         if(!identityConflicts.has(identity))onError('conflict');
         identityConflicts.add(identity);
@@ -115,7 +120,8 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     pending.set(key,state?{
       snapshot,key,group,box,jobId,revision:crypto.randomUUID(),savedAt:Date.now(),
       run:run??pending.get(key)?.run??known.get(key)?.run,
-      controls:controls??pending.get(key)?.controls??(old?{localRecovery:old.localRecovery,scanUnit:old.scanUnit}:undefined),
+      controls:{...(old?{localRecovery:old.localRecovery,scanUnit:old.scanUnit}:{}),...pending.get(key)?.controls,
+        ...controls,...(bound?{recoveryBinding:bound}:{})},
     }:null);
     dirty.add(key);
     if(!timer)timer=setTimeout(()=>void flush(),350);
@@ -143,8 +149,8 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
           if(typeof order==='string'&&typeof box==='string'&&key===outboundDraftKey(workspace,order,box)){
             const summary=records.get(outboundDraftSummaryKey(key));
             summary.onsuccess=()=>{
-              const {revision,savedAt,progress,run,localRecovery}=summary.result??{};
-              rows.push({key,order,box,revision,savedAt,progress,run,localRecovery});
+              const {revision,savedAt,progress,run,localRecovery,recoveryBinding}=summary.result??{};
+              rows.push({key,order,box,revision,savedAt,progress,run,localRecovery,recoveryBinding});
               item.continue();
             };
             return;
@@ -249,7 +255,7 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     if(change&&agrees(change.group.external,group.external))revisions.add(change.revision);
     return [...revisions].map(revision=>({key,revision}));
   }
-  function lockFinish(group,box,id,task){
+  function lockFinish(group,box,id,task,archiveBinding){
     const key=outboundDraftKey(workspace,group.id,box);
     return withOutboundDraftLock(key,async()=>{
       const current=await store.read(key), expected=owned.get(key);
@@ -258,6 +264,8 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
       const superseded=current?.jobId===id && current.revision!==expected;
       const discarded=!current && expected && known.get(key)?.jobId===id;
       if(superseded||discarded)return 'draft-stale';
+      const binding=current?.jobId===id?current.recoveryBinding:undefined;
+      if(binding&&(binding!==archiveBinding||binding!==recoveryBinding()))return 'draft-authorization';
       return task();
     });
   }

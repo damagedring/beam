@@ -17,7 +17,7 @@ function validDestination({destination, organization, workspace, workerFileId}) 
 }
 
 export function attachOrganizationDrive({$, document, window, l, closeFileMenu, openReference, reconnectMode, reloadReference,
-  applyProfile, delivery, notice, canDetach=()=>true}) {
+  applyProfile, delivery, notice, canDetach=()=>true, onRecoveryAuthorityChange=()=>{}}) {
   const panel = $('organizationDrive'), launcher = $('beamOrganizationLauncher');
   const connect = $('organizationDriveConnect'), status = $('organizationDriveStatus');
   const disconnect = $('organizationDriveDisconnect'), retry = $('organizationDriveRetry');
@@ -190,6 +190,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     scope = null; session = null; linked = false; publication = ''; lastSuccess = null; pending = false; attempts = 0;
     clearArchive();
     applyProfile(null, !!organization);
+    onRecoveryAuthorityChange();
     resetHistory();
   }
 
@@ -283,6 +284,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
           lastSuccess = Math.max(lastSuccess ?? 0, confirmedAt ?? 0) || null;
         }
         linked = true;
+        onRecoveryAuthorityChange();
         phase = 'linked';
         paint();
         flush();
@@ -294,6 +296,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
           linked = false;
           clearArchive();
           applyProfile(null, true);
+          onRecoveryAuthorityChange();
         }
       }
       const historyError = await historyRead;
@@ -313,6 +316,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
         linked = false;
         clearArchive();
         applyProfile(null, true);
+        onRecoveryAuthorityChange();
         phase = 'denied';
       } else if (error.status === 422) {
         phase = 'malformed';
@@ -448,6 +452,9 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     void refresh();
   }
   return {inOrganization, authority, flush, archiveRoute:(workflow,profile)=>linked?archiveDelivery.route(workflow,profile):null,
+    archivePausedNotice:()=>session?.archiveCollection===true&&!session.manager?()=>notice(
+      l('검수는 저장됐어요. 인박스 전송을 예약하지 못했어요. 조직 인박스 승인을 확인하세요.',
+        'Inspection saved. Inbox delivery was not scheduled. Check organization inbox approval.'),'warning'):null,
     flushArchive:route=>{if(linked&&!document.hidden)void archiveDelivery.flush(route);},pausedNotice: () => () => notice(
     l('검수 이력이 이 브라우저에만 있어요. 조직 프로필과 연결을 확인하세요.', 'This inspection stays on this browser. Check the organization profile and connection.'), 'warning')};
 }

@@ -2,7 +2,7 @@ import {masterFormat,readMasterFrame,wrapMasterFrame,checkedMasterScope,fail,dig
 import {keyForMember,metadataBlob,readJournal,readMetadata,snapshotJournal} from './journal.js';
 import {archiveCanonicalBytes} from '../inspection-archive/canonical-json.js';
 import {archiveWorkFacts,reconcileMaster} from './reconcile.js';
-import {writeStoredZip,readStoredZip} from './zip-stored.js';
+import {writeStoredZip,readStoredZip,storedZipSize} from './zip-stored.js';
 const digest=value=>typeof value==='string'&&digestPattern.test(value);
 const positive=n=>Number.isSafeInteger(n)&&n>=1&&n<=0x7fffffff;
 const catalogFor=state=>reconcileMaster(state.entries.values(),state.selections,state.decisions,state.damage)
@@ -65,17 +65,37 @@ export async function readMasterContainer({file,key,exchange,scope,authorize,sig
  };
 }
 
+function packMetadata(state,mode){
+ const catalog=metadataBlob(catalogFor(state));
+ const snapshot=snapshotJournal(state);
+ readJournal(snapshot,mode);
+ return {catalog,journal:metadataBlob(snapshot)};
+}
+function cryptoGeneration(exchange,scope,mode){
+ if(mode==='plain')return null;
+ const audience=exchange.audience();
+ if(audience?.scope!==scope||!positive(audience.generation))fail('locked');
+ return audience.generation;
+}
+function manifestFor(state,generation,catalogHash,journalHash){
+ return {...masterFormat,scope:state.scope,mode:state.mode,cryptoGeneration:generation,catalogHash,journalHash};
+}
+const zeroHash='0'.repeat(64);
+
+export function checkMasterCapacity(state,{exchange,size}){
+ const generation=cryptoGeneration(exchange,state.scope,state.mode);
+ const {catalog,journal}=packMetadata(state,state.mode);
+ const manifest=metadataBlob(manifestFor(state,generation,zeroHash,zeroHash));
+ const files=new Map([['master.json',manifest.size],['journal.json',journal.size],['catalog.json',catalog.size]]);
+ for(const hash of state.entries.keys())if(!state.damage.has(hash))files.set(keyForMember(hash),size(hash));
+ return storedZipSize(files);
+}
+
 async function createZip(state,{scope,mode,signal,authorize,exchange}){
  await guard(authorize,signal);
- const generation=mode==='encrypted'?exchange.audience()?.generation:null;
- if(mode==='encrypted'&&(!positive(generation)||exchange.audience()?.scope!==scope))fail('locked');
- const catalog=metadataBlob(catalogFor(state));
- const journalValue=snapshotJournal(state);
- readJournal(journalValue,mode);
- const journal=metadataBlob(journalValue);
- const manifest={
-  ...masterFormat,scope,mode,cryptoGeneration:generation,catalogHash:await hashBlob(catalog),journalHash:await hashBlob(journal),
- };
+ const generation=cryptoGeneration(exchange,scope,mode);
+ const {catalog,journal}=packMetadata(state,mode);
+ const manifest=manifestFor(state,generation,await hashBlob(catalog),await hashBlob(journal));
  const files=new Map([['master.json',metadataBlob(manifest)],['journal.json',journal],['catalog.json',catalog]]);
  for(const [hash,entry] of state.entries){
   await guard(authorize,signal);

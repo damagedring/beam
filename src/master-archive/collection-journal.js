@@ -51,11 +51,24 @@ export function createArchiveCollectionJournal({scope,inboxes,keyId,getIndexedDB
       });
     },
     async anchor(){return (await storage.read(root+'anchor'))?.value??null;},
-    anchorPublication(value){
-      return update(root+'anchor',old=>{
-        if(!old||old.value.generation<value.generation)return {value};
-        if(old.value.commitment===value.commitment)return {value:old.value};
-        return null;
+    confirmPublication(head){
+      const pendingKey=root+'pending', anchorKey=root+'anchor', decisionsKey=root+'decisions';
+      return storage.transact('readwrite',(store,finish)=>{
+        const staged=store.get(pendingKey),anchor=store.get(anchorKey),decisions=store.get(decisionsKey);
+        decisions.onsuccess=()=>{
+          const previous=anchor.result?.value, owned=staged.result?.value;
+          if(previous?.generation>head.generation||previous?.generation===head.generation&&previous.commitment!==head.commitment){
+            finish(false);return;
+          }
+          if(owned?.checkpoint.record.id!==head.id||owned.commitment!==head.commitment){
+            finish(previous?.commitment===head.commitment);return;
+          }
+          const included=new Set(owned.decisionIds);
+          store.put({key:anchorKey,value:head});
+          store.put({key:decisionsKey,value:(decisions.result?.value??[]).filter(item=>!included.has(item.id))});
+          store.delete(pendingKey);
+          finish(true);
+        };
       });
     },
     async pending(){return (await storage.read(root+'pending'))?.value??null;},

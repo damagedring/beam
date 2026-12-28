@@ -7,7 +7,8 @@ import {digest} from '../../server/organization-drive-provider.mjs';
 import {organization,origin,config,profile,workerA,workerB,syntheticProvider} from '../fixtures/organization-drive.mjs';
 import {scope} from '../fixtures/master-archive.mjs';
 import {zip} from '../fixtures/scan-workload.mjs';
-import {chooseInventoryScope,clickReceiptAction,enterScan,openCartons,closeScopeReceipt} from './beam-fixture.mjs';
+import {chooseInventoryScope,chooseOutboundCarton,clickReceiptAction,enterScan,openCartons,closeScopeReceipt} from './beam-fixture.mjs';
+import {combinedWorkbook} from './reference-fixture.mjs';
 
 const enabled=process.env.BEAM_ORGANIZATION_DRIVE==='1';
 const prefix='/integrations/organization-drive/';
@@ -321,6 +322,72 @@ for(const mode of ['plain','encrypted'])test(mode+' configured archive catches u
     expect([a,b,m,clean].flatMap(client=>client.outside)).toEqual([]);
   }finally{
     await Promise.all(contexts.map(context=>context.close()));
+    store.close();
+  }
+});
+
+test('configured Outbound exposes a saved carton only under its verified binding and reconnects the exact workbook',async({browser},info)=>{
+  test.skip(!enabled,'Configured organization build required');
+  const headers={receipt:'Order ID',id:'Carton Label ID',barcode:'Product Barcode',sku:'SKU',
+    name:'Product Name',qty:'Picked Units',store:'Destination Store',verificationUnit:'Verification Unit',
+    unitsPerCase:'Units per Case',caseBarcode:'Case Barcode'};
+  const profileBody=JSON.stringify({version:1,active:'warehouse',profiles:{warehouse:{name:'Synthetic archive profile',paste:{},file:{},
+    cartonMappings:{outbound:{sheet:'Outbound Carton',headers}},
+  }}});
+  const picking=combinedWorkbook({pickingName:'Outbound Carton',picking:[
+    Object.values(headers),
+    ['OUT-SCOPE','BOX-SCOPE',barcode,'SKU-1','Synthetic garment','12','Fixture','CASE','6','CASE-SIX'],
+  ]});
+  const fixture=syntheticProvider(profileBody);
+  fixture.allowWrites();
+  await mkdir(info.outputDir,{recursive:true});
+  const store=createArchiveCollectionStore(info.outputPath('outbound-recovery.sqlite'));
+  const routeGrant={...grant(workerA,'plain',null),workflows:['outbound'],
+    profile:{fileId:profile.fileId,revision:digest(profileBody)}};
+  const archiveCollection=createArchiveCollectionService({
+    store,grantFor:({account})=>account===workerA.account?routeGrant:null,
+  });
+  const router=createOrganizationDriveRouter({...config,...fixture,archiveCollection});
+  const worker=await syntheticBrowser(browser,workerA.account,router);
+  const {page}=worker;
+  try{
+    await page.locator('#dataClose').click();
+    await openCartons(page,'Outbound');
+    await page.locator('#cartonFile').setInputFiles(picking);
+    await expect(page.locator('#beamNoticeAnnounce')).toHaveText('검수 기준 연결 완료');
+    await chooseOutboundCarton(page,'OUT-SCOPE','BOX-SCOPE');
+    await page.locator('#cartonScanCase').click();
+    await enterScan(page.locator('#cartonScan'),'CASE-SIX');
+    await expect.poll(()=>page.evaluate(async()=>{
+      const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+      return createIndexedRecoveryStore(undefined,'beam-outbound-drafts').hasDraft(row=>row.order==='OUT-SCOPE'&&
+        row.events?.length===1&&typeof row.recoveryBinding==='string');
+    })).toBe(true);
+    const local=await worker.context.newPage();
+    await local.goto(origin+'/beam/');
+    await local.locator('#beamUnfinishedWork').click();
+    await expect(local.locator('#beamUnfinishedStatus')).toHaveText('미완료 작업 없음');
+    await expect(local.locator('#beamUnfinishedDialog li').filter({hasText:'BOX-SCOPE'})).toHaveCount(0);
+    await local.close();
+    await page.reload();
+    await expect(page.locator('[data-reference-kind=profile] strong')).toHaveText('Synthetic archive profile');
+    await page.locator('#dataClose').click();
+    await page.locator('#beamUnfinishedWork').click();
+    const row=page.locator('#beamUnfinishedDialog li').filter({hasText:'BOX-SCOPE'});
+    await expect(row).toContainText('OUT-SCOPE');
+    await expect(row.getByRole('button',{name:'작업 사본 저장'})).toHaveCount(0);
+    const choice=page.waitForEvent('filechooser');
+    await row.getByRole('button',{name:'기준 자료 연결',exact:true}).click();
+    await (await choice).setFiles(picking);
+    await expect(page.locator('#cartonCurrent')).toHaveText('BOX-SCOPE');
+    await expect(page.locator('#cartonScanCase')).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('#cartonLastDetail')).toContainText('FULL +6 EA');
+    expect(store.list(scope,workerA.account,0,25).latest).toBe(0);
+    await clickReceiptAction(page,'#cartonFinish');
+    await expect.poll(()=>store.list(scope,workerA.account,0,25).latest).toBe(1);
+    expect(worker.outside).toEqual([]);
+  }finally{
+    await worker.context.close();
     store.close();
   }
 });

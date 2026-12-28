@@ -153,7 +153,7 @@ function completeLocalInspection(outcome){
   }catch{/* Local work remains usable when the delivery store is unavailable. */}
   finally{finishing.delete(key);}
   if(requiresAdmission&&!enrolled){delivery.queued(false,routes);return;}
-  if(isCurrentConfirmation(record))applyConfirmation(record);
+  if(isCurrentConfirmation(record)){applyConfirmation(record);onLocalOnly?.();}
   delivery.queued(enrolled,routes);
  })();
  return true;

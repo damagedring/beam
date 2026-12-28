@@ -4,6 +4,7 @@ import { createBrowserRecovery, createReturnsRecoveryScope, hasRecoveryRecords, 
 export function attachReturnsRecovery({
  $,document,window,beamL,isEnglish,getState,noticeStrips,store,workspaceId,WorkDelta,validateSession,index,
  finishBrowserRecovery,resumeCorrection,uiConfirm,makeId,openUtilityDialog,
+ recoveryWorkspace=()=>workspaceId,
 }){
 function hasBrowserRecoveryWork(){return hasRecoveryRecords(getState());}
 let lastRecoveryNotice='';
@@ -57,16 +58,24 @@ function confirmBrowserRecoveryDiscard(){
  });
 }
 const reinspection=createReturnReinspectionStorage(store);
+let selectedScope;
+function scopedFor(context){
+ const owner=context?.owner??recoveryWorkspace();
+ if(!owner)return null;
+ if(selectedScope?.owner!==owner)selectedScope={owner,api:createReturnsRecoveryScope({
+  state:getState,workspaceId:owner,preparePayload:WorkDelta.preparePayload,validateEnvelope:WorkDelta.validateEnvelope,
+  validateSession,index,finish:next=>finishBrowserRecovery(next,false),
+ })};
+ return selectedScope.api;
+}
 const browserRecovery=createBrowserRecovery({
  store:{...store,write:reinspection.writePublishedCheckpoint},
+ enabled:()=>!!recoveryWorkspace(),
  context:()=>{
   const {data,customerNames}=getState();
-  return {reference:data,names:customerNames};
+  return {reference:data,names:customerNames,owner:recoveryWorkspace()};
  },
- scoped:createReturnsRecoveryScope({
-  state:getState,workspaceId,preparePayload:WorkDelta.preparePayload,validateEnvelope:WorkDelta.validateEnvelope,
-  validateSession,index,finish:next=>finishBrowserRecovery(next,false),
- }),
+ scopedFor,
  reference:WorkDelta.recoveryReference,
  hasWork:hasBrowserRecoveryWork,shouldOffer:offerRecoveryDraft,
  prepare:()=>WorkDelta.prepareSave({compact:true}),

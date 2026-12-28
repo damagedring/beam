@@ -43,18 +43,21 @@ function unfinishedReturnSummary(work) {
 
 /* Fingerprint-scoped Returns checkpoints, with storage and view effects supplied by the app. */
 export function createBrowserRecovery(api){
- const scoped=api.scoped;
- const shouldOffer=draft=>{
+ const getScope=context=>api.scopedFor?api.scopedFor(context):api.scoped;
+ const enabled=()=>api.enabled?.()!==false;
+ const shouldOffer=(draft,scoped)=>{
   if(scoped&&!scoped.accepts(draft?.key))return false;
   return (api.shouldOffer||(()=>true))(draft);
  };
  let current=null,timer=null,inflight=null,rerun=false,version=0,savedVersion=-1,display={kind:'hidden'},stopped=false,acting=false;
- const same=(a,b)=>a?.reference===b?.reference&&a?.names===b?.names;
- const still=(context)=>same(context,api.context());
- const tell=(kind,draft=null)=>{display={kind,draft};api.paint(display);};
+ const same=(a,b)=>a?.reference===b?.reference&&a?.names===b?.names&&a?.owner===b?.owner;
+ const still=(context)=>enabled()&&same(context,api.context());
+ let displayOwner;
+ const tell=(kind,draft=null)=>{displayOwner=api.context()?.owner;display={kind,draft};api.paint(display);};
  const validity=d=>d&&typeof d.revision==='string'&&typeof d.savedAt==='string'&&Number.isFinite(Date.parse(d.savedAt))&&typeof d.text==='string'&&d.text.length<=50e6;
  async function load(context){
   if(current&&same(current.context,context))return current;
+  const scoped=getScope(context),offer=draft=>shouldOffer(draft,scoped);
   const previous=current;
   let key=scoped?.key,draft=key?await api.store.read(key):null;
   if(!draft&&(!scoped||scoped.acceptsLegacy&&scoped.hasReference())){
@@ -66,13 +69,13 @@ export function createBrowserRecovery(api){
   }
   if(!still(context))return null;
   const owned=!!scoped&&previous?.key===key&&!previous?.draft&&previous?.revision===draft?.revision;
-  const offered=draft&&!owned&&shouldOffer(draft)?draft:null;
+  const offered=draft&&!owned&&offer(draft)?draft:null;
   current={context,key,revision:draft?.revision??null,draft:offered};
   savedVersion=-1;
   if(offered)tell(validity(offered)?'offer':'invalid',offered);
-  else if(!owned&&await api.store.hasDraft(shouldOffer)&&still(context)){
+  else if(!owned&&await api.store.hasDraft(offer)&&still(context)){
    if(scoped&&!scoped.hasReference()){
-    const {entry}=await api.store.inspectDrafts(shouldOffer);
+    const {entry}=await api.store.inspectDrafts(offer);
     if(still(context))tell('needs-raw',entry);
    }else tell('other');
   }
@@ -83,6 +86,7 @@ export function createBrowserRecovery(api){
   if(active.draft?.correction||active.draft&&!allowReplace)return;
   if(!api.hasWork()||savedVersion===version)return;
   const started=version;
+  const scoped=getScope(active.context);
   const prepared=await (active.key===scoped?.key?scoped.prepare():api.prepare());
   if(!still(active.context)||current!==active)return;
   prepared.assertCurrent();
@@ -99,12 +103,14 @@ export function createBrowserRecovery(api){
   if(version===started)tell('saved');
  }
  async function run(){
+  if(!enabled()){current=null;tell('hidden');return;}
   const context=api.context();
   try{
    if(!context){
     current=null;
-    const {exists,entry}=await api.store.inspectDrafts(shouldOffer);
-    if(!api.context())tell(exists?'needs-raw':'hidden',entry);
+    const scoped=getScope(context);
+    const {exists,entry}=await api.store.inspectDrafts(draft=>shouldOffer(draft,scoped));
+    if(still(context))tell(exists?'needs-raw':'hidden',entry);
     return;
    }
    const active=await load(context);if(!active||!still(context))return;
@@ -126,6 +132,8 @@ export function createBrowserRecovery(api){
   if(timer===null)timer=setTimeout(()=>void flush(),delay);
  }
  async function recover(selected, permitted=()=>true){
+  if(!enabled())return false;
+  const scoped=getScope(api.context());
   const shown=display.draft;
   if(scoped&&!acting&&shown&&(inflight||current&&!still(current.context))){
    if(inflight)await inflight;
@@ -160,10 +168,11 @@ export function createBrowserRecovery(api){
   finally{acting=false;if(rerun){rerun=false;void flush();}}
  }
  async function recoverSelection(selected,permitted){
-  if(!scoped?.accepts(selected.key)||!permitted()||acting)return false;
+  const start=api.context(),scoped=getScope(start);
+  if(!enabled()||!scoped?.accepts(selected.key)||!permitted()||acting)return false;
   if(inflight)await inflight;
   const context=api.context();
-  if(!permitted()||!still(context)||!context)return false;
+  if(!permitted()||!still(start)||!context)return false;
   if(selected.key!==scoped.key){
    if(!scoped.hasReference())return false;
    const reference=await api.reference();
@@ -173,18 +182,19 @@ export function createBrowserRecovery(api){
   if(!permitted()||!still(context)||acting||inflight||!validity(draft)||draft.revision!==selected.revision)return false;
   // Recover the selected checkpoint even if another compatible checkpoint
   // would have taken precedence in the automatic notice.
-  const previous=current, before=display, chosen={context,key:selected.key,revision:draft.revision,draft};
+ const previous=current, before=display, previousOwner=displayOwner, chosen={context,key:selected.key,revision:draft.revision,draft};
   current=chosen;
   tell('offer',draft);
   const opened=await recover(selected,permitted);
   if(!opened&&current===chosen){
-   current=previous;display=before;api.paint(display);
+   current=previous;display=before;displayOwner=previousOwner;
+   if(still(context))api.paint(display);
   }
   return opened;
  }
  async function listRecovery({after,limit}){
-  if(!scoped)return {rows:[],next:null};
-  const context=api.context();
+  const context=api.context(),scoped=getScope(context);
+  if(!enabled()||!scoped)return {rows:[],next:null};
   const page=await api.store.transact('readonly',(records,finish)=>{
    const start=scoped.acceptsLegacy?'v1:':scoped.key;
    const request=records.openCursor(IDBKeyRange.bound(after??start,scoped.key,!!after));
@@ -193,7 +203,7 @@ export function createBrowserRecovery(api){
     const cursor=request.result;
     if(!cursor){finish({rows,next:null});return;}
     const draft=cursor.value;
-    if(scoped.accepts(draft.key)&&shouldOffer(draft)){
+    if(shouldOffer(draft,scoped)){
      if(rows.length===limit){finish({rows,next:rows.at(-1).key});return;}
      let summary=draft.summary, damaged=!validity(draft);
      if(summary===undefined&&!damaged){
@@ -234,6 +244,9 @@ export function createBrowserRecovery(api){
   finally{acting=false;if(rerun){rerun=false;void flush();}}
  }
  async function discard(){
+  if(!enabled())return false;
+  if(displayOwner!==api.context()?.owner)return false;
+  const scoped=getScope(api.context());
   const active=current,offered=display.draft;
   const key=active?.draft===offered?active?.key:['needs-raw','discard-error'].includes(display.kind)&&(!api.context()||scoped&&!scoped.hasReference())?offered?.key:null;
   if(inflight||acting||offered?.correction||!key||!offered||typeof offered.revision!=='string')return false;
@@ -246,7 +259,7 @@ export function createBrowserRecovery(api){
    if(active&&current===active){active.draft=null;active.revision=null;}
    tell('discarded');
    if(api.context()&&api.hasWork())rerun=true;
-   else if(!api.context()&&await api.store.hasDraft(shouldOffer))rerun=true;
+   else if(!api.context()&&await api.store.hasDraft(draft=>shouldOffer(draft,scoped)))rerun=true;
    return true;
   }catch{
    tell('discard-error',offered);
@@ -254,7 +267,8 @@ export function createBrowserRecovery(api){
   }finally{acting=false;if(rerun){rerun=false;void flush();}}
  }
  async function restoreCorrection(entry){
-  if(!scoped||!validity(entry)||entry.key!==scoped.key)throw Error('Unsupported correction checkpoint');
+  const scoped=getScope(api.context());
+  if(!enabled()||!scoped||!validity(entry)||entry.key!==scoped.key)throw Error('Unsupported correction checkpoint');
   const context=api.context();
   const plan=scoped.prepareRestore(JSON.parse(entry.text));
   const persisted=await api.store.read(entry.key);
@@ -265,10 +279,13 @@ export function createBrowserRecovery(api){
   tell('restored');
  }
  function adoptCorrection(entry, previousRevision){
+  const scoped=getScope(api.context());
   if(!scoped||entry?.key!==scoped.key||current?.revision!==previousRevision||current.draft||!still(current.context))return;
   current.revision=entry.revision;
  }
- return {schedule,flush,recover,recoverSelection,listRecovery,replace,discard,restoreCorrection,adoptCorrection,refresh:()=>api.paint(display),stop(){stopped=true;clearTimeout(timer);}};
+ return {schedule,flush,recover,recoverSelection,listRecovery,replace,discard,restoreCorrection,adoptCorrection,
+  refresh:()=>enabled()&&displayOwner===api.context()?.owner?api.paint(display):tell('hidden'),
+  stop(){stopped=true;clearTimeout(timer);}};
 }
 
 const scopesOf=work=>{

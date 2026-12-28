@@ -696,7 +696,10 @@ $('copyConfirmation').onclick=async()=>{const result=refreshReportDialog();if(re
 let skipWorkbookDataDialogFocusRestore=false,helpClosingView;
 function closeUtilityDialog(dialog){
  if(dialog.id==='helpDialog')helpClosingView=document.body.dataset.beamView;
- if(dialog.id==='dataDialog')requestedReferenceRecovery=null;
+ if(dialog.id==='dataDialog'&&requestedReferenceRecovery){
+  requestedReferenceRecovery.resolve(true);
+  requestedReferenceRecovery=null;
+ }
  dialog.close();
 }
 function openUtilityDialog(id,launcher,focusId){const d=$(id);d.returnFocus=launcher;if(typeof d.showModal==='function')d.showModal();else{notice('이 브라우저는 대화상자를 지원하지 않습니다. 최신 Chrome 또는 Edge에서 열어 주세요.','error');return;}if(id==='dataDialog')MappingUI.refresh();$(focusId).focus();}
@@ -809,11 +812,12 @@ const referenceImport=attachReferenceImport({
  Engine,MappingUI,MappingCore,PhoneOrderCore,PhoneOrderUI,readWorkbook,readSpreadsheet,prepareCartonReferences,cartonWorkspace,
  noticeStrips,notice,showImportNotice,tr,closeReceiptList,closeStoreList,changed,draw,replaceData,updateDataRows,updateDataApply,
  finishDataImport,dataImportError,refreshPhysicalReference:()=>physicalReturns.refreshReference(),beamResetSelection:()=>beamResetSelection(),beamView:(...args)=>beamView(...args),beamRender:()=>beamRender(),openUtilityDialog,navigation,focusBeamInput,dataDefinitions,showImportProgress,
- onWorkbookConnected:async()=>{
+ onWorkbookSettled:async connected=>{
   const chosen=requestedReferenceRecovery;
   requestedReferenceRecovery=null;
-  if(!chosen||isOrganizationInspection())return;
-  const opened=await chosen().catch(()=>false);
+  if(!chosen)return;
+  const opened=connected&&await Promise.resolve().then(chosen.resume).catch(()=>false);
+  chosen.resolve(opened);
   if(!opened){
    notice(beamL('선택한 복구본에 원래 기준 자료가 필요해요. 저장된 작업은 그대로예요.',
     'This recovery needs its original reference. The saved work is unchanged.'),'warning');
@@ -1024,9 +1028,16 @@ function finishBrowserRecovery(next,clearLookup=true){
  if(clearLookup)PhoneOrderUI.clear();state=normalizedActiveWork({...next,pending:next.pending||[],store:next.store||'',sources:next.sources||{},audit:next.audit||[]});
  lastBarcode='';dirty=false;draw();setUI('saved','작업 복구 완료',false,false);openRestoredWork();
 }
+let activeASNRecovery=()=>null;
+const asnRecoveryWorkspace=()=>isOrganizationInspection()?activeASNRecovery()?.workspace??null:defaultInspectionWorkspace;
 browserRecovery=attachReturnsRecovery({
  $,document,window,beamL,isEnglish:()=>language==='en',getState:()=>state,noticeStrips,store:returnsRecoveryStore,
- workspaceId:defaultInspectionWorkspace,WorkDelta,validateSession:Engine.validateSession,index:data=>Engine.getIndex(data).rawByReceipt,finishBrowserRecovery,
+ workspaceId:defaultInspectionWorkspace,recoveryWorkspace:asnRecoveryWorkspace,WorkDelta,validateSession:Engine.validateSession,index:data=>Engine.getIndex(data).rawByReceipt,
+ finishBrowserRecovery(next,clearLookup){
+  const granted=activeASNRecovery();
+  if(granted)MappingUI.admitReference(next.data.raw,granted.admission);
+  finishBrowserRecovery(next,clearLookup);
+ },
  uiConfirm,makeId,openUtilityDialog,resumeCorrection:returnReinspection.resume,
 });
 const driveExport=attachDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave, importReference:referenceImport.importReferenceFiles,delivery:completionDelivery.store,personal:completionDelivery.personal,onAuthorityChange:archives.clear});
@@ -1044,11 +1055,20 @@ const organization=organizationDriveAvailable?attachOrganizationDrive({$,documen
  },
  canDetach:()=>!navigation.isPhysical()&&physicalReturns.readiness().mayReload,
  reloadReference(){dirty=false;window.location.reload();},
+ onRecoveryAuthorityChange(){browserRecovery.refresh();void browserRecovery.flush();},
  applyProfile(value,enabled){archives.clear();return MappingUI.setOrganizationProfile(value,enabled);},delivery:completionDelivery.store}):attachOrganization({$,document,window,l:beamL,closeFileMenu,notice,canSwitch:()=>document.body.dataset.beamView==='home',delivery:completionDelivery.store});
 activeIntakeArchive=raw=>{
  const admission=raw.length?MappingUI.referenceAdmission(raw):MappingUI.organizationCartonProfile()?.admission;
  const active=organization.authority();
  return admission&&active?.destination===admission.destination?organization.archiveRoute?.('b2c-intake',admission.identity)??null:null;
+};
+activeASNRecovery=()=>{
+ const raw=state.data.raw;
+ const admission=raw.length?MappingUI.referenceAdmission(raw):MappingUI.organizationCartonProfile()?.admission;
+ const route=organization.authority();
+ if(!admission||route?.provider!=='organization-drive'||admission.destination!==route.destination||
+    admission.generation!==route.generation)return null;
+ return {admission,workspace:JSON.stringify(['organization-returns',route.destination,admission.identity.fileId,admission.identity.revision])};
 };
 
 function recoveryAuthorization(){
@@ -1057,9 +1077,12 @@ function recoveryAuthorization(){
  return route?JSON.stringify([route.destination,route.generation]):null;
 }
 function requestRecoveryReference(resume){
- requestedReferenceRecovery=resume;
- openUtilityDialog('dataDialog','beamUnfinishedWork','openWorkbook');
- return $('dataDialog').open;
+ if(requestedReferenceRecovery||$('dataDialog').open)return Promise.resolve(false);
+ return new Promise(resolve=>{
+  requestedReferenceRecovery={resume,resolve};
+  openUtilityDialog('dataDialog','beamUnfinishedWork','openWorkbook');
+  if(!$('dataDialog').open){requestedReferenceRecovery=null;resolve(false);}
+ });
 }
 const cartonRecoverySource=(kind,label)=>({label,list:paging=>{
  const authority=recoveryAuthorization();
@@ -1088,11 +1111,14 @@ attachUnfinishedWork({
   cartonRecoverySource('inventory-correction',()=>beamL('재고 재검수','Inventory corrections')),
   cartonRecoverySource('outbound',()=>beamL('출고','Outbound')),
   cartonRecoverySource('outbound-correction',()=>beamL('출고 재검수','Outbound corrections')),
-  {label:()=>beamL('ASN 반품','ASN Returns'),allowed:()=>!isOrganizationInspection(),
-   list:paging=>listUnfinishedReturns(browserRecovery,paging,beamL,(row,still)=>{
-    if(!still()||isOrganizationInspection())return false;
-    return requestRecoveryReference(()=>browserRecovery.recoverSelection(row,()=>still()&&canLeaveForLauncher()));
-   })},
+  {label:()=>beamL('ASN 반품','ASN Returns'),allowed:()=>!!asnRecoveryWorkspace(),
+   list:paging=>{
+    const workspace=asnRecoveryWorkspace();
+    return listUnfinishedReturns(browserRecovery,paging,beamL,(row,still)=>{
+     const current=()=>still()&&workspace===asnRecoveryWorkspace()&&canLeaveForLauncher();
+     return current()&&requestRecoveryReference(()=>browserRecovery.recoverSelection(row,current));
+    });
+   }},
   physicalRecoverySource(false,()=>beamL('ASN 없는 반품','Blind Returns')),
   physicalRecoverySource(true,()=>beamL('반품 재검수','Blind Returns corrections')),
   {label:()=>beamL('반품 입고','Return Intake'),

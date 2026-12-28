@@ -7,10 +7,12 @@ import {boundArchiveCheckpoint,publicationHead,signArchiveCheckpoint,verifyArchi
 
 const intervalMs=60_000, reconciliationMs=5*intervalMs;
 const code=error=>error?.code??'collection-unavailable';
+const unauthorized=error=>[401,403,409].includes(error?.status)&&code(error)!=='archive-cursor';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const sameHead=(a,b)=>a?.id===b?.id&&a?.commitment===b?.commitment&&a?.generation===b?.generation;
 const sorted=values=>[...values].sort();
 const pending=['admitted','duplicate'];
+const receiptWindow=maxMasterMembers+1;
 const receiptValid=(row,{inbox,scope,sequence})=>row?.binding?.scope===scope&&row.binding.inbox===inbox&&
   row.binding.projection==='beam-inspection-v1'&&row.binding.workflows?.includes(row.workflow)&&
   typeof row.binding.actor==='string'&&typeof row.id==='string'&&typeof row.revision==='string'&&
@@ -19,7 +21,7 @@ const receiptValid=(row,{inbox,scope,sequence})=>row?.binding?.scope===scope&&ro
 
 async function reconcileInbox({client,journal,inbox,scope,inventory,authorize}){
   let cursor=inventory?0:await journal.cursor(inbox);
-  while(cursor<maxMasterMembers+1){
+  while(cursor<receiptWindow){
     await guard(authorize);
     const page=await client[inventory?'inventory':'changes'](inbox,cursor);
     const {rows,next,latest}=page??{};
@@ -27,11 +29,17 @@ async function reconcileInbox({client,journal,inbox,scope,inventory,authorize}){
       !Number.isSafeInteger(latest)||latest<next||!rows.length&&next!==latest||
       rows.some((row,index)=>!receiptValid(row,{inbox,scope,sequence:cursor+index+1})))fail('archive-page-gap');
     await guard(authorize);
-    if(!await journal.page(inbox,cursor,next,rows,{inventory}))fail('archive-cursor-changed');
-    cursor=next;
+    const retained=rows.slice(0,receiptWindow-cursor);
+    const through=cursor+retained.length;
+    if(!await journal.page(inbox,cursor,through,retained,{inventory}))fail('archive-cursor-changed');
+    cursor=through;
     if(cursor===latest)return null;
+    if(cursor===receiptWindow)return {code:'receipt-window-limit',pending:latest-cursor};
   }
-  return 'bounds';
+  // A full local receipt window can still show the provider's unread count.
+  const {latest}=await client[inventory?'inventory':'changes'](inbox,cursor);
+  if(!Number.isSafeInteger(latest)||latest<cursor)fail('archive-page-gap');
+  return latest===cursor?null:{code:'receipt-window-limit',pending:latest-cursor};
 }
 
 async function inspectMaster({file,scope,key,exchange,authorize}){
@@ -44,24 +52,29 @@ async function inspectMaster({file,scope,key,exchange,authorize}){
 
 const withCounts=({manager,cutoff,issues,changes,pendingDecisions})=>({
   master:manager.summary(),cutoff,issues,changes,
-  canPublish:pendingDecisions>0||changes.some(row=>pending.includes(row.status)),
+  canPublish:pendingDecisions.length>0||changes.some(row=>pending.includes(row.status)),
 });
 
 export function createArchiveCollection({client,journal,exchange,canUse,trustedKey,checkpointReference,grant,key,now=Date.now}){
   const {scope,mode,keyId}=grant, inboxes=sorted(grant.inboxes);
-  let running=null, view=null, lastSync=null,lastInventory=-Infinity,freshness='unknown',lastIssue=null,lastVerified=null,authorized=false,headChecked=false;
+  let running=null, view=null, lastSync=null,lastInventory=-Infinity,freshness='unknown',lastIssue=null,lastVerified=null,authorized=false,headChecked=false,authorityEpoch=0;
 
+  function revoke(){
+    authorityEpoch++;authorized=false;view=null;lastSync=null;lastVerified=null;headChecked=false;exchange.lock();
+  }
   async function authenticate(){
-    await guard(canUse);
+    const epoch=authorityEpoch;
     try{
+      await guard(canUse);
       const next=await client.manager();
       await guard(canUse);
       if(!next||next.scope!==scope||next.mode!==mode||next.keyId!==keyId||!same(sorted(next.inboxes),inboxes))fail('archive-binding-changed');
-      authorized=true;
     }catch(error){
-      authorized=false;view=null;lastSync=null;lastVerified=null;exchange.lock();
+      if(epoch===authorityEpoch){lastIssue=code(error);revoke();}
       throw error;
     }
+    if(epoch!==authorityEpoch)fail('archive-binding-changed');
+    authorized=true;
   }
 
   async function readReceipts(){
@@ -77,10 +90,10 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
           issue=await reconcile(true);
         }
         if(full&&!issue)issue=await reconcile(true);
-        if(issue)issues.push({inbox,code:issue});
+        if(issue)issues.push({inbox,...issue});
       }catch(error){
         await guard(canUse);
-        if([401,403].includes(error?.status)||code(error)==='archive-binding-changed')throw error;
+        if(unauthorized(error)||code(error)==='archive-binding-changed')throw error;
         issues.push({inbox,code:code(error)});
       }
       rows.push(...await journal.receipts(inbox));
@@ -132,9 +145,10 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
     const pointer=await client.head();
     if(!pointer){if(cached||anchors.length)fail('publication-rollback');return {published:null,anchored:false};}
     const head=await verifyEnvelope(pointer);
-    await verifyContinuity(pointer,cached?.head);
+    const base=cached?.head??checkpointReference??committed;
+    await verifyContinuity(pointer,base);
     for(const anchor of anchors){
-      if(!sameHead(anchor,cached?.head))await verifyContinuity(pointer,anchor);
+      if(!sameHead(anchor,base))await verifyContinuity(pointer,anchor);
     }
     const {record}=pointer.checkpoint;
     receiptCoverage(record,rows);
@@ -166,8 +180,10 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
     return result.results[0].status;
   }
 
+  const applyReview=(manager,decision)=>decision.type==='overlap'?manager.resolve(decision):manager.select(decision);
+
   async function reconstruct(published,{rows,issues}){
-    const manager=createMasterManager({exchange,canUse});
+    const manager=createMasterManager({exchange,canUse,requirePublishable:true});
     if(published){
       await manager.reopen({file:published.file,key});
       if((await manager.verify()).damaged)fail('publication-body');
@@ -181,39 +197,46 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
       let status='waiting-for-earlier-receipt';
       if(row.sequence===sequence+1){
         try{status=await offer(manager,row);}
-        catch(error){await guard(canUse);status=code(error);}
+        catch(error){await guard(canUse);if(unauthorized(error))throw error;status=code(error);}
         if(pending.includes(status))cutoff.set(inbox,row.sequence);
       }
       changes.push({inbox,id:row.id,sequence:row.sequence,digest:row.digest,status,receivedAt:row.receivedAt});
     }
-    let pendingDecisions=0;
+    const pendingDecisions=[];
     for(const decision of await journal.decisions()){
-      try{
-        if(manager.detail(decision.work).decisions.some(existing=>existing.type==='selection'&&
-          existing.value.claim===decision.claim&&existing.value.reason===decision.reason))continue;
-        manager.select(decision);pendingDecisions++;
-      }catch(error){issues.push({code:code(error)});}
+      try{applyReview(manager,decision);pendingDecisions.push(decision.id);}
+      catch(error){issues.push({code:code(error)});}
     }
     return {manager,cutoff:[...cutoff],issues,changes,rows,pendingDecisions};
   }
 
   async function refreshOne(){
     await authenticate();
+    const epoch=authorityEpoch;
     let receipts;
     try{receipts=await readReceipts();}
-    catch(error){authorized=false;view=null;lastVerified=null;throw error;}
+    catch(error){revoke();throw error;}
     let published=null;
     headChecked=false;
     try{
       const observed=await readHead(receipts.rows);
       published=observed.published;
-      freshness=observed.anchored?'verified':'unknown';
+      const staged=await journal.pending();
+      let adopted=false;
+      if(published&&staged?.checkpoint.record.id===published.head.id){
+        const digest=await verifyArchiveCheckpoint(staged.checkpoint,trustedKey);
+        if(digest!==published.head.commitment||staged.commitment!==digest)fail('publication-fork');
+        await authenticate();
+        if(!await journal.confirmPublication(published.head))fail('publication-fork');
+        adopted=true;
+      }
+      freshness=observed.anchored||adopted?'verified':'unknown';
       headChecked=true;
       lastIssue=null;
     }catch(error){
       await guard(canUse);
       freshness='unknown';lastIssue=code(error);
-      if([401,403,409].includes(error?.status)){authorized=false;view=null;lastVerified=null;throw error;}
+      if(unauthorized(error)){revoke();throw error;}
       // A cache is useful only while its exact audience and signing key
       // can still be verified under the current authorization.
       await authenticate();
@@ -225,8 +248,15 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
       receiptCoverage(published.checkpoint.record,receipts.rows);
       await boundArchiveCheckpoint({file:published.file,record:published.checkpoint.record,receiptRows:receipts.rows,inspect});
     }
-    const next=await reconstruct(published,receipts);
-    await guard(canUse);
+    let next;
+    try{
+      next=await reconstruct(published,receipts);
+      await authenticate();
+      if(epoch!==authorityEpoch)fail('archive-binding-changed');
+    }catch(error){
+      if(unauthorized(error))revoke();
+      throw error;
+    }
     view=next;lastVerified=published;
     if(headChecked)lastSync=now();
     return snapshot();
@@ -259,9 +289,9 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
       catalog:proof.catalog,history:proof.history,master:await hashBlob(candidate.file),cutoff,keyId,
       members:await hashBytes(archiveCanonicalBytes(sorted(proof.entries)))};
     const checkpoint=await signArchiveCheckpoint(record,signingKey);
-    await verifyArchiveCheckpoint(checkpoint,trustedKey);
+    const commitment=await verifyArchiveCheckpoint(checkpoint,trustedKey);
     await boundArchiveCheckpoint({file:candidate.file,record,receiptRows:view.rows,inspect});
-    const staged={checkpoint,file:candidate.file};
+    const staged={checkpoint,commitment,file:candidate.file,decisionIds:view.pendingDecisions.slice()};
     if(!await journal.pendingPublication(staged,null))fail('publication-conflict');
     return staged;
   }
@@ -283,36 +313,34 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
     return operation(async()=>{
       await refreshOne();
       const pendingCandidate=await journal.pending();
-      const observedOwnCandidate=lastVerified&&lastVerified.head.id===pendingCandidate?.checkpoint.record.id;
-      if(!headChecked||!observedOwnCandidate&&!publicationReady())fail(lastIssue??'publication-unverified');
+      if(!publicationReady())fail(lastIssue??'publication-unverified');
+      if(!pendingCandidate&&!withCounts(view).canPublish)return snapshot();
       const staged=pendingCandidate??await stageCandidate(signingKey);
       const {record}=staged.checkpoint,commitment=await verifyArchiveCheckpoint(staged.checkpoint,trustedKey);
-      if(!observedOwnCandidate){
-        if((lastVerified?.head.commitment??null)!==(record.previous?.commitment??null)){
-          await journal.pendingPublication(null,record.id);
-          fail('publication-conflict');
-        }
-        let error;
-        try{await sendCandidate(staged);}catch(failed){error=failed;}
-        await refreshOne();
-        if(lastVerified?.head.id!==record.id)throw error??Error('publication-unconfirmed');
+      if((lastVerified?.head.commitment??null)!==(record.previous?.commitment??null)){
+        await journal.pendingPublication(null,record.id);
+        fail('publication-conflict');
       }
-      if(!headChecked||lastVerified.head.commitment!==commitment)fail('publication-fork');
-      if(!await journal.anchorPublication(lastVerified.head))fail('publication-fork');
-      await journal.pendingPublication(null,record.id);
-      freshness='verified';
+      let error;
+      try{await sendCandidate(staged);}catch(failed){error=failed;}
+      await refreshOne();
+      if(lastVerified?.head.id!==record.id)throw error??Error('publication-unconfirmed');
+      if(!headChecked||lastVerified.head.commitment!==commitment||freshness!=='verified')fail('publication-fork');
       return snapshot();
     });
   }
 
   const get=()=>{if(!canUse()||!authorized||!view)fail('locked');return view.manager;};
-  async function select(decision){
+  async function recordReview(decision){
+    if(decision.type==='overlap'&&(!Array.isArray(decision.expected)||decision.expected.length!==2))fail('unresolved-overlap');
     if(running)await running;
     return operation(async()=>{
-      const manager=get(), result=manager.select(decision);
-      await guard(canUse);
-      if(!await journal.decision(decision)){await refreshOne();fail('bounds');}
-      view.pendingDecisions++;
+      await authenticate();
+      const result=applyReview(get(),decision);
+      const operation={...decision,id:crypto.randomUUID()};
+      if(!await journal.decision(operation)){await refreshOne();fail('bounds');}
+      view.pendingDecisions.push(operation.id);
+      await authenticate();
       return result;
     });
   }
@@ -321,11 +349,12 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
     return operation(async()=>{
       await refreshOne();
       const output=await get().save({key,snapshotOnly:true});
-      await guard(canUse);
+      await authenticate();
       return output;
     });
   }
-  function publicationProof(){
+  async function publicationProof(){
+    await authenticate();
     get();
     if(!lastVerified)fail('publication-unverified');
     return {filename:'beam-archive-publication-'+lastVerified.head.generation+'.json',
@@ -349,6 +378,26 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
     };
   }
 
-  return Object.freeze({refresh,snapshot,publish,select,activate,completeExport,publicationProof,search:options=>get().search(options),
-    detail:work=>get().detail(work),extract:options=>get().extract({...options,key})});
+  async function search(options){
+    await authenticate();
+    return get().search(options);
+  }
+  async function detail(work){
+    await authenticate();
+    return get().detail(work);
+  }
+  async function overlapReview(pair){
+    await authenticate();
+    return get().overlapReview(pair);
+  }
+  async function extract(options){
+    await authenticate();
+    const active=get(), result=await active.extract({...options,key});
+    await authenticate();
+    if(active!==get())fail('archive-view-changed');
+    return result;
+  }
+  return Object.freeze({refresh,snapshot,publish,select:decision=>recordReview({...decision,type:'selection'}),
+    resolve:decision=>recordReview({...decision,type:'overlap'}),overlapReview,
+    activate,completeExport,publicationProof,search,detail,extract});
 }

@@ -13,8 +13,9 @@ failed=0
 stage() {
   local name=$1
   shift
-  printf '%q ' "$@" >> "$evidence/commands"
-  printf '\n' >> "$evidence/commands"
+  local command
+  command=$(printf '%q ' "$@")
+  printf '%s\n' "$command" >> "$evidence/commands"
   "$@" > "$evidence/$name.log" 2>&1
   local result=$?
   printf '%s %s\n' "$name" "$result" | tee -a "$evidence/status"
@@ -37,8 +38,13 @@ done
 stage partition node tools/ci-gates.mjs plan "$evidence"
 cp "$GITHUB_OUTPUT" "$evidence/plan-outputs"
 : > "$GITHUB_OUTPUT"
+browser flow-1 "$base_port" flow.spec.mjs --shard=1/2 &
+first_shard=$!
+browser flow-2 "$((base_port+5))" flow.spec.mjs --shard=2/2 &
+second_shard=$!
+wait "$first_shard"
+wait "$second_shard"
 for shard in 1 2; do
-  browser "flow-$shard" "$((base_port+0))" flow.spec.mjs --shard="$shard/2"
   stage "proof-$shard" node tools/ci-gates.mjs flow "$shard" "$evidence/flow-$shard.json"
 done
 value() { sed -n "s/^$1=//p" "$2"; }
@@ -58,4 +64,5 @@ BEAM_ORGANIZATION_DRIVE=1 browser s4-shift "$((base_port+4))" archive-collection
 stage default-rebuild npm run build
 stage default-local node --test '--test-name-pattern=no runtime network submissions|packaged Beam release version' tests/release.test.mjs
 stage rebuild-proof env EXPECTED_DIST="$(value distribution "$evidence/plan-outputs")" node tools/ci-gates.mjs rebuild
+if awk '$2 != 0 { failure = 1 } END { exit !failure }' "$evidence/status"; then failed=1; fi
 exit "$failed"

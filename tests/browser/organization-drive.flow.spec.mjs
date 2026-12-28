@@ -428,6 +428,50 @@ test('expired organization connection can reload clean references while unfinish
 });
 
 
+test('configured ASN recovery resumes only under the original worker approval',async({browser})=>{
+  test.skip(!enabled,'Run after building the Shared Drive variant');
+  const fixture=syntheticProvider(profileDocument('Warehouse Mapping'));
+  const router=createOrganizationDriveRouter({...config,...fixture});
+  const {context,page,useActor}=await syntheticBrowser(browser,router,workerA.account);
+  async function openRecovery(){
+    await page.locator('#dataClose').click();
+    await page.locator('#beamUnfinishedWork').click();
+    return page.locator('#beamUnfinishedDialog');
+  }
+  try{
+    await connect(page);
+    await expect(visibleProfile(page)).toHaveText('Warehouse Mapping');
+    await page.locator('#workbookFile').setInputFiles(files('reference-original.xlsx'));
+    await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+    await enterScan(page.locator('#beamQuery'),'0011-2233-4455');
+    await enterScan(page.locator('#barcode'),'0012345678901');
+    await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+    await page.reload();
+    await expect(visibleProfile(page)).toHaveText('Warehouse Mapping');
+    let dialog=await openRecovery();
+    const first=dialog.locator('li').filter({hasText:'1 EA'});
+    await expect(first).toHaveCount(1);
+    await first.getByRole('button',{name:'이어서 작업'}).click();
+    await expect(page.locator('#actual')).toHaveText('1');
+    await enterScan(page.locator('#barcode'),'0012345678901');
+    await expect(page.locator('#actual')).toHaveText('2');
+    await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+    await context.clearCookies();
+    useActor(workerB.account);
+    await page.reload();
+    await connect(page);
+    await expect(visibleProfile(page)).toHaveText('Warehouse Mapping');
+    dialog=await openRecovery();
+    await expect(dialog.locator('li').filter({hasText:'2 EA'})).toHaveCount(0);
+    await expect(dialog.locator('#beamUnfinishedStatus')).toContainText('미완료 작업 없음');
+    await page.evaluate(()=>sessionStorage.removeItem('beam:organization-drive:locator:v1'));
+    await page.goto(origin+'/beam/');
+    await page.locator('#beamUnfinishedWork').click();
+    dialog=page.locator('#beamUnfinishedDialog');
+    await expect(dialog.locator('#beamUnfinishedStatus')).toContainText('미완료 작업 없음');
+  }finally{await context.close();}
+});
+
 test('manager can search the next authorized worker sources without growing rendered rows', async ({browser}) => {
   test.skip(!enabled, 'Run after building the Shared Drive variant');
   const initial = profileDocument('Warehouse Mapping');

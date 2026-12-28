@@ -516,6 +516,10 @@ export function createInspectionCompletionStore({
             apply(records.get(inventoryCheckpointKey(scope)), draft => {
               const revision = draft && !inventoryCheckpointExpired(draft, now()) ? draft.revision : null;
               if (revision !== (completion.inventoryRevision ?? null)) { finish('stale'); return; }
+              if (revision&&draft.recoveryBinding&&!deliveries.some(entry=>
+                entry.route.provider==='archive-inbox'&&entry.route.generation===draft.recoveryBinding)) {
+                finish('archive-unavailable');return;
+              }
               readOppositeInventoryCheckpoint(records, scope, keyRange, now(), (/** @type {boolean} */ conflict) => {
                 if (conflict) finish('method-conflict');
                 else persist();

@@ -11,7 +11,7 @@ import { archiveProjectionEntry, cartonArchiveEntry } from './archive-delivery.j
 /** @typedef {import('../platform/completion-deliveries.js').OrganizationAdmission} OrganizationAdmission */
 /** @typedef {{work:string, carton:string | null, reference:string}} OrganizationWork */
 /** @typedef {{authority(): DeliveryAuthority | null, flush(): void}} Transport */
-/** @typedef {Transport & {inOrganization(): boolean, pausedNotice(): () => void, flushArchive?(route:DeliveryAuthority):void, archiveRoute?(workflow:string,profile:import('../platform/completion-deliveries.js').OrganizationProfileIdentity): DeliveryAuthority|null}} OrganizationTransport */
+/** @typedef {Transport & {inOrganization(): boolean, pausedNotice(): () => void, archivePausedNotice?(): (()=>void)|null, flushArchive?(route:DeliveryAuthority):void, archiveRoute?(workflow:string,profile:import('../platform/completion-deliveries.js').OrganizationProfileIdentity): DeliveryAuthority|null}} OrganizationTransport */
 /** @typedef {{eventCode(event: unknown): string, units(event: unknown): number}} ScanProjection */
 /** @param {{connections(): {drive: Transport, oneDrive: Transport, organization: OrganizationTransport}, localWarning(blocked: boolean): void}} options */
 export function createCompletionDeliveryCoordinator({connections,localWarning}) {
@@ -32,7 +32,9 @@ export function createCompletionDeliveryCoordinator({connections,localWarning}) 
       }
       return [Object.freeze({...route})];
     });
-    return {routes,onLocalOnly:scoped&&!routes.length?organization.pausedNotice():null};
+    const onLocalOnly=scoped&&!routes.length?organization.pausedNotice():
+      scoped&&workflow&&!routes.some(route=>route.provider==='archive-inbox')?organization.archivePausedNotice?.():null;
+    return {routes,onLocalOnly};
   }
   /** @param {DeliveryAuthority[]} routes @param {DeliveryOwner} owner @param {string} at @param {string} outcome @param {unknown[]} events @param {() => unknown} inspection @param {OrganizationWork} organizationWork */
   function queue(routes,owner,at,outcome,events,inspection,organizationWork){

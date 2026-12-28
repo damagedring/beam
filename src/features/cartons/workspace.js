@@ -65,6 +65,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   admit:()=>completions.enableCapture(),
   disposition:(d,options)=>completions.outboundDraftDisposition(workspaceId,d,options),
   onCleaned:d=>completions.acknowledgeDraftCleanup(workspaceId,d),
+  recoveryBinding:()=>archiveRecoveryBinding(undefined,'outbound'),
   onError:kind=>notice(kind==='conflict'?
   l('다른 창의 미완료 검수는 덮어쓰지 않았어요.','Unfinished work in the other tab was not overwritten.'):
   kind==='read-unavailable'?l('미완료 검수를 불러오지 못했어요. 박스를 다시 선택해 주세요.','Could not load unfinished work. Select the carton again to retry.'):
@@ -84,8 +85,10 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   }
   if(mode!=='outbound'||!g||!b)return;
   const run=hasLiveCarton(g,b)?persistence.run(view()):null;
+  const admission=view()?.organizationAdmission;
   drafts.queue(g,b,work.draftCheckpoint(g,b),
-   run?{referenceId:run.referenceId,runId:run.runId}:undefined,{localRecovery:localRecovery()&&!view()?.organizationAdmission,scanUnit});
+   run?{referenceId:run.referenceId,runId:run.runId}:undefined,
+   {localRecovery:localRecovery()&&!admission,scanUnit,...(admission?{recoveryBinding:archiveRecoveryBinding(admission,'outbound')}:{})});
 
  }
  const flushDrafts=()=>{void drafts.flush();void inventoryDrafts.flush();void reinspection.flush();};
@@ -415,6 +418,11 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
      if(!await drafts.load()||!current())return;
      const saved=await drafts.resolve(g.id,boxMatch);
      if(!current())return;
+     if(saved?.recoveryBinding&&(!source?.organizationAdmission||
+        archiveRecoveryBinding(source.organizationAdmission,'outbound')!==saved.recoveryBinding)){
+      notice(l('이 검수의 조직 연결을 확인한 뒤 다시 열어 주세요.','Reconnect the organization for this inspection, then reopen it.'),'warning');
+      return;
+     }
      if(saved&&matchingDraftCarton(source?.index,g.id,boxMatch,{external:saved.rows[0]?.external})===g){
       if(!work.restoreDraft(g,boxMatch,saved)){
        notice(l('미완료 검수를 읽을 수 없어요.','The unfinished inspection could not be read.'),'warning');return;
@@ -927,7 +935,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    return true;
   },
   applyOutbound(target,entry,candidate,index){
-   if(candidate)connect('outbound',candidate.file,candidate.index);
+   if(candidate)connect('outbound',candidate.file,candidate.index,candidate.admission);
    else if(index){
     work.connect('outbound',l('저장한 출고 기준','Saved outbound reference'),index,true);
     work.reference('outbound').recoveryOnly=true;

@@ -192,7 +192,7 @@ export function createCartonCompletionController({
    const commit=queued=>{
     const persist=()=>s.clearGeneration!==clearGeneration||!matchesSelection(s)
      ?'selection-changed':completions.commit(scope,completion,progress,queued,capture);
-    return capture?drafts.lockFinish(s.group,s.box,capture.evidence.workId,persist):persist();
+    return capture?drafts.lockFinish(s.group,s.box,capture.evidence.workId,persist,archiveRoute?.generation):persist();
    };
    try{committed=await commit(entries);}
    catch(error){
@@ -210,9 +210,14 @@ export function createCartonCompletionController({
    }
    if(committed==='selection-changed')return;
    if(committed==='delivery-full'){delivery.queued(false,routes);return;}
+   if(committed==='archive-unavailable'||committed==='draft-authorization'){
+    warn(l('현재 인박스 승인을 확인한 뒤 다시 완료해 주세요. 스캔은 유지돼요.',
+     'Verify the current inbox approval and retry Finish. Your scans are kept.'));
+    return;
+   }
    if(committed==='saved'||committed==='saved-without-delivery'){
     if(routes.length)delivery.queued(committed==='saved'&&!deliveryUnavailable,routes);
-    else onLocalOnly?.();
+    onLocalOnly?.();
     if(s.mode==='outbound')drafts.finishCommitted(s.group,s.box,completion.drafts);
     else inventoryDrafts.committed(s,scope);
     let applied=false;

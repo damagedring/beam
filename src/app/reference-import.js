@@ -53,7 +53,7 @@ export function attachReferenceImport({
  $,document,isEnglish,getState,isBusy,setBusy,closeSettings,Engine,MappingUI,MappingCore,PhoneOrderCore,PhoneOrderUI,
  readWorkbook,readSpreadsheet,prepareCartonReferences,cartonWorkspace,noticeStrips,notice,showImportNotice,
  closeReceiptList,closeStoreList,changed,draw,replaceData,updateDataRows,updateDataApply,finishDataImport,dataImportError,
- beamResetSelection,beamView,beamRender,openUtilityDialog,navigation,focusBeamInput,dataDefinitions,showImportProgress,refreshPhysicalReference,onWorkbookConnected=()=>{},
+ beamResetSelection,beamView,beamRender,openUtilityDialog,navigation,focusBeamInput,dataDefinitions,showImportProgress,refreshPhysicalReference,onWorkbookSettled=()=>{},
 }){
  const l=(ko,en)=>isEnglish()?en:ko;
  function showAppliedWorkbook(file,mixed){
@@ -230,8 +230,11 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
  }finally{
   workbookSource?.dispose();
   mappingBusyUI(false);beamRender();
-  if(changeProfile||reviewConflict){$('dataProfileDetails').open=true;openUtilityDialog('dataDialog','dataLauncher','openWorkbook');return;}
-  if(connected)await onWorkbookConnected();
+  if(changeProfile||reviewConflict){
+   $('dataProfileDetails').open=true;openUtilityDialog('dataDialog','dataLauncher','openWorkbook');
+   await onWorkbookSettled(false);return;
+  }
+  await onWorkbookSettled(connected);
   const focused=document.activeElement;
   if(!focused||focused===document.body||focused===$('dataLauncher')||focused===$('fileMenuButton')){
    if(keepPhysicalCount&&navigation.isPhysical()&&!$('physicalScan').disabled)focusBeamInput('physicalScan');

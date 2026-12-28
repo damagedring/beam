@@ -31,12 +31,22 @@ export async function zipCrc(blob,signal){
  signal?.throwIfAborted();
  return (crc^0xffffffff)>>>0;
 }
-export async function writeStoredZip(entries,{signal}={}){
+export function storedZipSize(entries){
  if(!entries.size||entries.size>maxMasterMembers+3)fail('bounds');
+ let bytes=endBytes;
+ for(const [name,size] of entries){
+  if(!legalName.test(name)||!Number.isSafeInteger(size)||size<1||size>maxMasterBytes)fail('invalid-entry');
+  // Every admitted name is ASCII. The ZIP writer emits each name twice.
+  bytes+=localBytes+centralBytes+2*name.length+size;
+ }
+ if(bytes>maxMasterBytes)fail('bounds');
+ return bytes;
+}
+export async function writeStoredZip(entries,{signal}={}){
+ storedZipSize(new Map([...entries].map(([name,blob])=>[name,blob instanceof Blob?blob.size:0])));
  const locals=[],dir=[];
  let offset=0,dirSize=0;
  for(const [name,blob] of entries){
-  if(!legalName.test(name)||!(blob instanceof Blob)||!blob.size||blob.size>maxMasterBytes)fail('invalid-entry');
   const nameBytes=encoder.encode(name),crc=await zipCrc(blob,signal);
   const {bytes:local,d:l}=output(localSignature,localBytes+nameBytes.length);
   const {bytes:central,d:c}=output(centralSignature,centralBytes+nameBytes.length);
@@ -50,7 +60,6 @@ export async function writeStoredZip(entries,{signal}={}){
   set32(c,42,offset);
   local.set(nameBytes,localBytes);central.set(nameBytes,centralBytes);
   offset+=local.length+blob.size;dirSize+=central.length;
-  if(offset+dirSize+endBytes>maxMasterBytes)fail('bounds');
   locals.push(local,blob);dir.push(central);
  }
  const {bytes:end,d}=output(endSignature,endBytes);
