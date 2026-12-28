@@ -213,7 +213,7 @@ test('Home offers an earlier local correction after the exact original reference
  await page.locator('#beamUnfinishedWork').click();
  const row=recovery.locator('li').filter({hasText:'이전 재검수'});
  await expect(row).toBeVisible();
- await expect(row).not.toContainText('LOC-1');
+ await expect(row).toContainText('LOC-1 · BOX-1');
  await row.getByRole('button',{name:'이어서 작업'}).click();
  await expect(page.locator('#cartonCurrent')).toHaveText('BOX-1');
  await expect(page.locator('#cartonScan')).toBeEnabled();
