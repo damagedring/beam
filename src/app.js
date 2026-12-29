@@ -279,7 +279,7 @@ const {collection:returnBox, allocationEvent, allocationOptions, allocationRevie
  referenceFingerprintState:()=>referenceFingerprintState(), refreshReportDialog,
  getReadCache:()=>renderReadCache, startNewWork:(...args)=>startNewWork(...args),
  getState:()=>state, setState:value=>{state=value;}, storeReceiptCandidates,
- tr, uiIndex, workAllowsReceipt:id=>workAllowsReceipt(id), workReceiptGate:()=>workReceiptGate(),
+ tr, uiIndex, workReceiptGate:()=>workReceiptGate(),
  returnReadOnly:id=>returnReadOnly(id),collectionDecision:()=>currentReturnDecision(),
  collectionFlash:active=>flashScanFormat($('returnBoxScan'),active),
 });

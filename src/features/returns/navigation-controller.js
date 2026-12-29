@@ -6,12 +6,13 @@ export function createReturnsNavigation({ $, document, navigation, beam, beamL, 
  switchOrderTab, selectedWorkStoreKey, setSearchMode, assignReceipt, notice, focusBeamInput }) {
 function beamKnownJobs(){return [...(getState().workSheets||[]),getState()].sort((a,b)=>a.workNumber-b.workNumber);}
 function beamKnownAsns(work){
- const {allowsOrder}=returnsSheetScope(work,id=>uiIndex().core.receiptStoreKey.get(id)||'');
+ const {allowsOrder,allowsHeldView}=returnsSheetScope(work,id=>uiIndex().core.receiptStoreKey.get(id)||'');
  const receipts=[work.receipt,...(work.orderTabs||[]),
   ...(work.scans||[]).map(event=>event.receipt),
   ...(work.pending||[]).map(event=>event.holdOrigin),
   ...(work.confirmations||[]).map(event=>event.receipt)];
- return [...new Set(receipts.filter(id=>id&&allowsOrder(id)&&rawRows(id).length&&uiIndex().modeSets[work.searchMode==='b2c'?'b2c':'b2b'].has(id)))];
+ return [...new Set(receipts.filter(id=>id&&(allowsOrder(id)||allowsHeldView(id))&&
+  rawRows(id).length&&uiIndex().modeSets[work.searchMode==='b2c'?'b2c':'b2b'].has(id)))];
 }
 function beamNewSearch(reset=false){
  beamResetSelection();

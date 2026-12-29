@@ -668,6 +668,19 @@ const sameStoreReference = [
  {receipt:'R2',external:'REF-2',returnTracking:'2222-3333-4444'},
 ].map(order => ({...order,seller:sameStore,barcode:sameStoreBarcode,sku:'SKU-A',name:'Field jacket',qty:5,returnChannel:'b2b'}));
 
+const readReturnsWorkEvidence=page=>page.evaluate(async()=>{
+ const {createIndexedRecoveryStore}=await import(new URL('platform/indexed-recovery.js',document.baseURI));
+ return createIndexedRecoveryStore().transact('readonly',(drafts,done)=>{
+  const read=drafts.get('v2:returns');
+  read.onsuccess=()=>{
+   if(!read.result)return done(null);
+   const work=JSON.parse(read.result.text).envelope.work;
+   const evidence=({currentBatch,receipt,scans,pending})=>({currentBatch,receipt,scans,pending});
+   done({active:evidence(work),siblings:(work.workSheets??[]).map(evidence)});
+  };
+ });
+});
+
 for(const route of ['store receipt','exact waybill']){
  test(`Returns ${route} reopens the separate completed ASN work for the same store`,async({beam:page})=>{
   const at='2026-04-20T02:30:00Z';
@@ -736,18 +749,7 @@ test('Returns opens the legacy sibling sheet that holds input for the selected A
  await page.locator('#backup').setInputFiles({name:'held-sibling.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(work))});
  const tabs=page.locator('#workTabs [data-work-tab]'),active=page.locator('#workTabs [aria-current=true]');
  const asn=page.locator('#returnActiveAsn'),launcher=page.locator('#beamCommand');
- const readStored=()=>page.evaluate(async()=>{
-  const {createIndexedRecoveryStore}=await import(new URL('platform/indexed-recovery.js',document.baseURI));
-  return createIndexedRecoveryStore().transact('readonly',(drafts,done)=>{
-   const read=drafts.get('v2:returns');
-   read.onsuccess=()=>{
-    if(!read.result)return done(null);
-    const work=JSON.parse(read.result.text).envelope.work;
-    const evidence=({currentBatch,receipt,scans,pending})=>({currentBatch,receipt,scans,pending});
-    done({active:evidence(work),siblings:(work.workSheets??[]).map(evidence)});
-   };
-  });
- });
+ const readStored=()=>readReturnsWorkEvidence(page);
  const activeRecord={currentBatch:'active-work',receipt:'R1',scans:[expect.objectContaining(activeScan)],pending:[]};
  const heldRecord={currentBatch:'held-work',receipt:'R3',scans:[],pending:[expect.objectContaining(heldScan)]};
  await expect(active).toHaveAttribute('data-work-tab','active-work');
@@ -765,6 +767,70 @@ test('Returns opens the legacy sibling sheet that holds input for the selected A
  await expect(page.locator('#returnMixNotice')).toBeVisible();
  await expect.poll(readStored).toEqual({active:{...before.siblings[0],receipt:'R2'},siblings:[before.active]});
  await info.attach('after-opening-held-asn',{body:JSON.stringify(await readStored(),null,2),contentType:'application/json'});
+});
+
+for(const [title,updatedAddress] of [
+ ['Returns reopens held input after replacing same-store references','Dock 7'],
+ ['Returns keeps held input in its original worksheet when the replacement moves the ASN','Dock 9'],
+])test(title,async({beam:page},info)=>{
+ const address='Dock 7',at='2026-04-20T02:30:00Z';
+ const raw=[...sameStoreReference,{...sameStoreReference[0],receipt:'R3',external:'REF-3',returnTracking:'3333-4444-5555'}]
+  .map(order=>({...order,address}));
+ const r1={id:'active-scan',receipt:'R1',batch:'active-work',barcode:sameStoreBarcode,qty:1,at};
+ const held={id:'held-scan',batch:'held-work',barcode:sameStoreBarcode,qty:2,at,scanOutcome:'held',
+  holdOrigin:'R2',holdForStore:JSON.stringify([sameStore,'',address])};
+ const work={version:1,workNumber:1,currentBatch:'active-work',searchMode:'b2b',receipt:'R1',store:sameStore,
+  data:{raw,sku:[],loc:[]},scans:[r1],pending:[],workSheets:[{workNumber:2,currentBatch:'held-work',searchMode:'b2b',
+   receipt:'R3',store:sameStore,orderTabs:['R2','R3'],scans:[],pending:[held],audit:[]}]};
+ await page.locator('#backup').setInputFiles({name:'held-refresh.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(work))});
+ const active=page.locator('#workTabs [aria-current=true]'),asn=page.locator('#returnActiveAsn');
+ await expect(active).toHaveAttribute('data-work-tab','active-work');
+ await expect(asn).toContainText('REF-1');
+ const readStored=()=>readReturnsWorkEvidence(page);
+ await expect.poll(readStored).toEqual({active:expect.objectContaining({currentBatch:'active-work',receipt:'R1',scans:[expect.objectContaining(r1)]}),
+  siblings:[expect.objectContaining({currentBatch:'held-work',receipt:'R3',pending:[expect.objectContaining(held)]})]});
+ const before=await readStored();
+ await info.attach('before-replacing-held-reference',{body:JSON.stringify(before,null,2),contentType:'application/json'});
+
+ await page.locator('#fileMenuButton').click();
+ await page.locator('#dataLauncher').click();
+ await page.locator('#rawImportMode').selectOption('replace');
+ await page.locator('#dataManualDetails summary').click();
+ await page.locator('#addRaw').click();
+ const rows=[['Key','External','Channel','Waybill','Barcode','SKU','Name','Qty','Store','Address'],
+  ...raw.slice(0,2).map((row,index)=>[row.receipt,row.external,'B2B',row.returnTracking,row.barcode,row.sku,row.name,
+   index===0?7:row.qty,row.seller,index===0?address:updatedAddress])];
+ await page.locator('#paste').fill(rows.map(row=>row.join('\t')).join('\n'));
+ await page.locator('#apply').click();
+ const mapping=page.getByRole('dialog',{name:'Return ASN · 열 연결'});
+ await mapping.getByRole('combobox',{name:'헤더 행'}).selectOption('0');
+ for(const [field,index] of [['주문 식별자','0'],['외부 주문 식별자','1'],['B2B/B2C 구분 열','2'],['반송장번호 (선택)','3'],
+  ['상품 바코드','4'],['상품 코드','5'],['상품명','6'],['예정 수량','7'],['매장명','8'],['주소','9']]){
+  await mapping.getByRole('combobox',{name:field,exact:true}).selectOption(index);
+ }
+ await mapping.getByRole('button',{name:'연결 확인'}).click();
+ await expect(mapping).toBeHidden();
+ await expect(page.locator('#dataEditor')).toBeHidden();
+ await page.locator('#dataDialog').getByRole('button',{name:'닫기',exact:true}).click();
+ await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*7/);
+ await expect.poll(readStored).toEqual(before);
+
+ const launcher=page.locator('#beamCommand');
+ await page.locator('#scanform [data-launch-anchor]').click();
+ await enterScan(launcher.locator('#beamCommandValue'),raw[1].returnTracking);
+ await expect(launcher).toBeHidden();
+ await expect(asn).toContainText('REF-2');
+ if(updatedAddress===address){
+  await expect(active).toHaveAttribute('data-work-tab','held-work');
+  await expect(page.locator('#returnMixNotice')).toBeVisible();
+  await expect.poll(readStored).toEqual({active:{...before.siblings[0],receipt:'R2'},siblings:[before.active]});
+ }else{
+  await expect(active).not.toHaveAttribute('data-work-tab','held-work');
+  await expect(active).not.toHaveAttribute('data-work-tab','active-work');
+  await expect.poll(readStored).toEqual({active:expect.objectContaining({receipt:'R2',scans:[],pending:[]}),
+   siblings:expect.arrayContaining([before.active,before.siblings[0]])});
+ }
+ await info.attach('after-replacing-held-reference',{body:JSON.stringify(await readStored(),null,2),contentType:'application/json'});
 });
 
 for(const [title,storeSelection] of [
