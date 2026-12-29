@@ -11,3 +11,11 @@ The WAV master and app samples share the same scanner synthesis and output
 saturation; no music, scene audio, or third-party samples are included. Beam
 packs the originals into a local JS module and adjusts playback gain without
 altering the files.
+
+Contributor and offline source builds continue to use these first-party cues.
+The official hosted release may incorporate separately licensed, processed UI
+feedback as part of its application build. Those inputs are not part of this
+repository or covered by Beam's source licence, and are not offered as sound
+files for reuse. The build checks input identity and packages playback without
+a separate audio asset endpoint; it does not claim to prevent recording or
+inspection of client-side playback data.

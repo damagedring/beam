@@ -1,7 +1,9 @@
 import { expect } from '@playwright/test';
-import builtCues from '../../dist/platform/scan-cues.js';
-const privateBuild=Boolean(process.env.BEAM_PRIVATE_SCAN_CUES_DIR);
-const shape=cue=>[48000,Buffer.from(builtCues[cue],'base64').length/4,2];
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+const privateDir=process.env.BEAM_RELEASE_SCAN_CUES_DIR??process.env.BEAM_PRIVATE_SCAN_CUES_DIR;
+const privateBuild=Boolean(privateDir);
+const shape=cue=>[48000,readFileSync(privateBuild?join(privateDir,cue+'.pcm'):new URL('../../src/assets/scan/'+cue+'.pcm',import.meta.url)).length/4,2];
 import { enterScan, returnsInspection, test } from './beam-fixture.mjs';
 
 async function installAudioProbe(page, mode) {
@@ -86,8 +88,8 @@ for (const mode of ['unavailable', 'throws']) {
   });
 }
 
-test('private rapid mixed outcomes render with protected peak and nonoverlapping warning priority',async({beam:page})=>{
- test.skip(!privateBuild,'owner-private audio build only');
+test('recorded rapid mixed outcomes render with protected peak and nonoverlapping warning priority',async({beam:page})=>{
+ test.skip(!privateBuild,'three-cue release or owner-private audio build only');
  const result=await page.evaluate(async()=>{
   const revision=document.querySelector('script[src*="app.js"]').src.split('?')[1];
   const {createScanAudio}=await import('./platform/scan-audio.js?'+revision);

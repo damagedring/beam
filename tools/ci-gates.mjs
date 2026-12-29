@@ -29,10 +29,10 @@ const skips = new Map([
     'configured organization artifact has the controlled host policy',
   ]],
 ]);
-// An owner-private cue build runs this case in the normal flow.
-if (!process.env.BEAM_PRIVATE_SCAN_CUES_DIR) {
+// Three-cue release and owner-private builds run this case in the normal flow.
+if (!process.env.BEAM_RELEASE_SCAN_CUES_DIR&&!process.env.BEAM_PRIVATE_SCAN_CUES_DIR) {
   skips.set('audio.flow.spec.mjs', [
-    'private rapid mixed outcomes render with protected peak and nonoverlapping warning priority',
+    'recorded rapid mixed outcomes render with protected peak and nonoverlapping warning priority',
   ]);
 }
 const stages = {

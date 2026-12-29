@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { transform } from 'esbuild';
+import { trustedReleaseRun, verifyReleaseCue } from './scan-release-input.mjs';
 import { validateModuleGraph, versionModule } from './module-graph.mjs';
 import { checkStyleReferences } from './style-metrics.mjs';
 import { copyBeamLicense } from './copy-license.mjs';
@@ -25,7 +27,7 @@ const releaseLabel = beamReleaseLabel ?? version.split('.').slice(0, 2).join('.'
 const source = join(root, 'src');
 const destination = join(root, 'dist');
 const exampleModule = 'features/examples/cry-later-assets.js';
-const scanCueModule = 'platform/scan-cues.js';
+const scanAudioModule = 'platform/scan-audio.js';
 const organizationModule = 'app/organization.js';
 const organizationDriveModule = 'app/organization-drive.js';
 const organizationDriveEnabled = process.env.BEAM_ORGANIZATION_DRIVE === '1';
@@ -52,7 +54,7 @@ const files = Object.freeze([
   'features/returns/peeks.js', 'features/returns/intake.js', 'features/returns/intake-model.js', 'features/returns/intake-view.js', 'features/returns/intake-history.js', 'features/returns/intake-calendar.js', 'features/returns/intake-stamps.js', 'features/returns/physical-count.js', 'features/returns/reference-console-view.js','features/returns/physical-store-gate.js','features/returns/physical-store-layout.js','features/returns/physical-store-product.js','features/returns/physical-finish-grade.js','features/returns/physical-count-export.js', 'features/returns/physical-count-model.js', 'features/returns/physical-count-store.js','features/returns/physical-attempts.js', 'features/returns/physical-scan-queue.js', 'features/returns/physical-scan-projection.js', 'features/returns/physical-publication.js', 'features/returns/physical-review-view.js','features/returns/physical-legacy-comparison.js','features/returns/physical-legacy-view.js','import/legacy-checked-workbook.js','import/legacy-return-stores.js','import/legacy-linked-store-summaries.js','import/legacy-return-profile.js','domain/legacy-return-limits.js', 'assets/work-folders/folder.svg', 'assets/work-folders/receipt.svg', 'features/returns/work-folder-controller.js', 'features/returns/work-folder-live.js', 'features/returns/work-folder-reference.js', 'features/returns/work-folder-scan-export.js', 'features/returns/work-folder-blind-export.js', 'features/returns/work-folder-move.js', 'features/returns/work-folder-view.js', 'features/returns/work-folder-sources.js', 'features/returns/work-management-source.js', 'features/returns/work-management.js', 'features/returns/scoped-history-directory.js','features/returns/inner-carton-mix.js', 'export/physical-returns-xlsx.js', 'export/scan-history-xlsx.js', 'features/returns/intake-store.js', 'components/inspection-progress/view.js', 'features/returns/recovery.js', 'features/returns/scan-commands.js', 'platform/indexed-recovery.js', 'platform/inspection-completion-record.js', 'platform/inspection-completions.js', 'platform/carton-completion-lineage.js', 'platform/carton-reinspection.js', 'platform/inventory-checkpoint-record.js', 'platform/completion-deliveries.js', 'platform/inspection-input.js', 'platform/print.js', 'platform/scan-audio.js', 'platform/reference-fingerprint.js', 'domain/search-keys.js', 'domain/reconcile.js', 'domain/return-report.js', 'domain/scan-history.js', 'domain/scanner-input.js', 'ui/translations.js', 'ui/localization.js', 'vendor/xml-parser.js', 'platform/camera-scan.js','platform/scan-dock.js', 'platform/inspection-reading-anchor.js', 'platform/camera-decoder.js', 'platform/camera-session.js',
   'domain/reference-search.js', 'domain/return-order-search.js', 'domain/return-receipt-status.js', 'domain/outbound-order-search.js',
   'import/mapping/column-recognition.js', 'ui/action-confirmation.js', 'app/local-inspection-export.js', 'export/local-inspection-json.js', 'features/cartons/history-view.js', 'features/returns/discrepancy-review.js','features/returns/discrepancy-steps.js', 'features/returns/completion-view.js', 'platform/inspection-history.js', 'platform/inspection-action-history.js',
-  scanCueModule, archiveLibrary, archiveLicense, ...archiveReaderModules,
+  archiveLibrary, archiveLicense, ...archiveReaderModules,
   'archive-reader/master-panel.js','archive-reader/master-catalog.js',
   'master-archive/admission.js','master-archive/reconcile.js','master-archive/zip-stored.js',
   'master-archive/master-frame.js','master-archive/journal.js','master-archive/container.js','master-archive/manager.js',
@@ -86,14 +88,20 @@ const exampleBytes = Buffer.from(
   'export const workbookBase64 = ' + JSON.stringify(exampleWorkbook.toString('base64')) + ';\n' +
   'export const profileText = ' + JSON.stringify(exampleProfile.toString('utf8')) + ';\n',
 );
-// Default distribution keeps the first-party offline samples. Licensed local
-// UI samples are accepted only by an explicit owner-private build, never CI.
+// Contributor builds use first-party offline samples. Owner-private inputs
+// cannot enter CI; the official release path pins three processed cue files.
 const privateCueDir=process.env.BEAM_PRIVATE_SCAN_CUES_DIR;
+const releaseCueDir=process.env.BEAM_RELEASE_SCAN_CUES_DIR;
+if(process.env.BEAM_RELEASE_AUDIO==='1'&&!releaseCueDir)throw Error('Missing release audio input');
+if(privateCueDir!==undefined&&releaseCueDir!==undefined)throw Error('Conflicting scan audio input modes');
+if(releaseCueDir!==undefined&&(!releaseCueDir||process.env.BEAM_RELEASE_AUDIO!=='1'||
+   ((process.env.CI||process.env.GITHUB_ACTIONS)&&!trustedReleaseRun(process.env))))throw Error('Invalid release audio context');
+const cueDir=releaseCueDir??privateCueDir;
 let scanCues;
-if(privateCueDir!==undefined){
- if(!privateCueDir||process.env.BEAM_PRIVATE_STAGE!=='1'||process.env.CI||process.env.GITHUB_ACTIONS)
+if(cueDir!==undefined){
+ if(privateCueDir!==undefined&&(!privateCueDir||process.env.BEAM_PRIVATE_STAGE!=='1'||process.env.CI||process.env.GITHUB_ACTIONS))
   throw Error('Private cue assets are not allowed in release/CI builds');
- const dir=await realpath(privateCueDir),rootReal=await realpath(root),info=await lstat(privateCueDir);
+ const dir=await realpath(cueDir),rootReal=await realpath(root),info=await lstat(cueDir);
  if(!info.isDirectory()||info.isSymbolicLink()||(info.mode&0o077)||dir===rootReal||dir.startsWith(rootReal+'/'))
   throw Error('Private cue assets must use a separate owner-only directory');
  scanCues=Object.fromEntries(await Promise.all(['accepted','excess','unknown'].map(async cue=>{
@@ -101,6 +109,7 @@ if(privateCueDir!==undefined){
   if(!stat.isFile()||stat.isSymbolicLink()||(stat.mode&0o077)||stat.size<1920||stat.size>192000||stat.size%4)
    throw Error('Invalid private cue input');
   const pcm=await readFile(path);
+  if(releaseCueDir!==undefined)verifyReleaseCue(cue,pcm);
   let peak=0;for(let i=0;i<pcm.length;i+=2)peak=Math.max(peak,Math.abs(pcm.readInt16LE(i)));
   if(!peak||peak>26029||pcm.readInt32LE(0)||pcm.readInt32LE(pcm.length-4))throw Error('Private cue headroom/fade validation failed');
   return [cue,pcm.toString('base64')];
@@ -110,10 +119,14 @@ if(privateCueDir!==undefined){
   cue,(await readSource(`assets/scan/${cue}.pcm`)).toString('base64'),
  ])));
 }
-const scanCueBytes=Buffer.from('export default '+JSON.stringify(scanCues)+';\n');
+// The cue data is a private implementation detail of the playback module, not a standalone exported sample file.
+const scanAudioSource=(await readSource(scanAudioModule)).toString('utf8');
+const scanImport="import cues from './scan-cues.js';";
+if(!scanAudioSource.startsWith(scanImport))throw Error('Missing scan audio build marker');
+const scanAudioBytes=Buffer.from((await transform(scanAudioSource.replace(scanImport, 'const cues='+JSON.stringify(scanCues)+';'),{minify:true,format:'esm',target:'es2022',sourcemap:false})).code);
 const archiveAssets=await archiveBuildAssets(root);
 const jsSources=new Map(await Promise.all(files.filter(name=>name.endsWith('.js')).map(async name=>[
-  name, name===archiveLibrary ? archiveAssets.module : name===scanCueModule ? scanCueBytes : name===exampleModule ? exampleBytes : name===organizationModule&&!organizationEnabled ?
+  name, name===archiveLibrary ? archiveAssets.module : name===scanAudioModule ? scanAudioBytes : name===exampleModule ? exampleBytes : name===organizationModule&&!organizationEnabled ?
     Buffer.from('export const attachOrganization = () => ({ inOrganization: () => false, authority: () => null, flush() {}, pausedNotice: () => () => {} });\n') : name===organizationDriveModule&&!organizationDriveEnabled ?
     Buffer.from('export const organizationDriveAvailable = false; export const attachOrganizationDrive = () => null;\n') : name===driveSessionModule&&!driveSessionEnabled ?
     Buffer.from('export const driveSessionAvailable = false; export const beginServerSync = () => {};\n') : await readSource(name),

@@ -1,22 +1,32 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
+import { existsSync,readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createScanAudio } from '../dist/platform/scan-audio.js';
-import cues from '../dist/platform/scan-cues.js';
 
-const privateDir=process.env.BEAM_PRIVATE_SCAN_CUES_DIR;
+
+const privateDir=process.env.BEAM_RELEASE_SCAN_CUES_DIR??process.env.BEAM_PRIVATE_SCAN_CUES_DIR;
 const privateBuild=!!privateDir;
-const lengthFor=cue=>Buffer.from(cues[cue],'base64').length/4;
+const cues=privateBuild?['accepted','excess','unknown']:['accepted','excess'];
+const rawCue=cue=>readFileSync(privateBuild?join(privateDir,cue+'.pcm'):new URL('../src/assets/scan/'+cue+'.pcm',import.meta.url));
+const lengthFor=cue=>rawCue(cue).length/4;
+function renderedCue(outcome){
+  const {audio,calls}=harness();audio.play(outcome);
+  const buffer=calls.buffers[0];assert.ok(buffer);
+  const pcm=Buffer.alloc(buffer.length*4);
+  for(let frame=0;frame<buffer.length;frame++)for(let channel=0;channel<2;channel++)pcm.writeInt16LE(Math.round(buffer.getChannelData(channel)[frame]*32768),frame*4+channel*2);
+  return pcm;
+}
 
-test('offline scan samples are the isolated Reel PCM or exact authorized private build inputs', () => {
+test('offline playback contains exact permitted inputs without a standalone cue module', () => {
+  assert.equal(existsSync(new URL('../dist/platform/scan-cues.js',import.meta.url)),false);
   if(privateBuild){
-    assert.deepEqual(Object.keys(cues),['accepted','excess','unknown']);
+    assert.deepEqual(cues,['accepted','excess','unknown']);
     const fingerprints=new Set();
-    for(const cue of Object.keys(cues)){
-      const pcm=Buffer.from(cues[cue],'base64');
-      assert.deepEqual(pcm,readFileSync(join(privateDir,cue+'.pcm')));
+    for(const cue of cues){
+      const pcm=renderedCue(cue);
+      assert.equal(createHash('sha256').update(pcm).digest('hex'),createHash('sha256').update(readFileSync(join(privateDir,cue+'.pcm'))).digest('hex'));
       fingerprints.add(createHash('sha256').update(pcm).digest('hex'));
       let peak=0,sum=0;for(let i=0;i<pcm.length;i+=2){const x=pcm.readInt16LE(i)/32768;peak=Math.max(peak,Math.abs(x));sum+=x*x;}
       assert.ok(peak<=10**(-1.99/20),'safe peak headroom');
@@ -26,12 +36,12 @@ test('offline scan samples are the isolated Reel PCM or exact authorized private
     assert.equal(fingerprints.size,3);
     return;
   }
-  assert.deepEqual(Object.keys(cues),['accepted','excess']);
+  assert.deepEqual(cues,['accepted','excess']);
   for (const [cue, size, sha] of [
     ['accepted', 22272, '5fb094a723ed5704d765f3312fe3108af77b45a7dbf868436f4ad042a65eb011'],
     ['excess', 50880, 'eba859165042a6f01fbcb5a74e6517f3de88af9ee5059a25c587b963d4501bba'],
   ]) {
-    const pcm = Buffer.from(cues[cue], 'base64');
+    const pcm = renderedCue(cue);
     assert.equal(pcm.length, size);
     assert.equal(createHash('sha256').update(pcm).digest('hex'), sha);
   }
@@ -119,7 +129,7 @@ test('mute persists and prevents delayed playback if a browser was awaiting audi
   assert.doesNotThrow(() => createScanAudio({}, () => { throw Error('unavailable'); }).play('accepted'));
 });
 
-test('private warning survives queued lower-priority scans while resuming audio',async()=>{
+test('recorded warning survives queued lower-priority scans while resuming audio',async()=>{
  if(!privateBuild)return;
  const {audio,calls,resume}=harness({suspended:true});
  audio.play('unknown');audio.play('accepted');audio.play('excess');
