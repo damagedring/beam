@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-// Only these provider cases are intentionally skipped by the default build.
+// These provider cases are intentionally skipped by the default build.
 // The Shared Drive cases also have to run on the synthetic configured build.
 const drive = 'organization-drive.flow.spec.mjs';
 const skips = new Map([
@@ -29,6 +29,12 @@ const skips = new Map([
     'configured organization artifact has the controlled host policy',
   ]],
 ]);
+// An owner-private cue build runs this case in the normal flow.
+if (!process.env.BEAM_PRIVATE_SCAN_CUES_DIR) {
+  skips.set('audio.flow.spec.mjs', [
+    'private rapid mixed outcomes render with protected peak and nonoverlapping warning priority',
+  ]);
+}
 const stages = {
   visual: ['appearance.visual.spec.mjs', 6],
   returns: ['returns-longevity.perf.mjs', 1],
