@@ -769,13 +769,14 @@ test('Returns opens the legacy sibling sheet that holds input for the selected A
  await info.attach('after-opening-held-asn',{body:JSON.stringify(await readStored(),null,2),contentType:'application/json'});
 });
 
-for(const [title,updatedAddress] of [
+for(const [title,updatedAddress,legacyReference=false] of [
  ['Returns reopens held input after replacing same-store references','Dock 7'],
  ['Returns keeps held input in its original worksheet when the replacement moves the ASN','Dock 9'],
+ ['Returns reopens held input after replacing untyped legacy references','Dock 7',true],
 ])test(title,async({beam:page},info)=>{
  const address='Dock 7',at='2026-04-20T02:30:00Z';
  const raw=[...sameStoreReference,{...sameStoreReference[0],receipt:'R3',external:'REF-3',returnTracking:'3333-4444-5555'}]
-  .map(order=>({...order,address}));
+  .map(({returnChannel,...order})=>legacyReference?{...order,address}:{...order,address,returnChannel});
  const r1={id:'active-scan',receipt:'R1',batch:'active-work',barcode:sameStoreBarcode,qty:1,at};
  const held={id:'held-scan',batch:'held-work',barcode:sameStoreBarcode,qty:2,at,scanOutcome:'held',
   holdOrigin:'R2',holdForStore:JSON.stringify([sameStore,'',address])};

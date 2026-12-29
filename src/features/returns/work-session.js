@@ -20,16 +20,18 @@ export function returnsSheetScope(work, asnStoreKey, scope='store', legacyStoreK
   !w.receipt&&w.storeSelection?.name?JSON.stringify([w.storeSelection.name,w.storeSelection.company||'',w.storeSelection.address||'']):'');
  const store=keyFor(work)||(!isCustomer&&!work.receipt?legacyStoreKey():''),all=scope==='all';
  const allowsHeldView=id=>{
-  if(isCustomer||!work.receipt||!store||!work.currentBatch)return false;
+  if(isCustomer||!work.currentBatch)return false;
   const targetStore=asnStoreKey(id);
   if(!targetStore||!work.pending?.some(event=>event.batch===work.currentBatch&&
    event.holdOrigin===id&&event.holdForStore===targetStore))return false;
-  // Minimized B2B reference rows omit the address. The held event still binds
-  // this ASN to its full store key, which is sufficient to view the held work.
+  // A minimized reference omits the address, and an untyped legacy row also
+  // omits the seller and company. Confirm the work's store against the held
+  // event's full store key before opening that ASN for viewing.
   const [name,company,address]=JSON.parse(targetStore);
-  if(!address||store!==JSON.stringify([name,company,'']))return false;
   const selection=work.storeSelection;
-  return !selection||targetStore===JSON.stringify([selection.name,selection.company||'',selection.address||'']);
+  if(selection&&targetStore!==JSON.stringify([selection.name,selection.company||'',selection.address||'']))return false;
+  if(!store)return Boolean(selection||work.store?.trim()===name);
+  return Boolean(address&&store===JSON.stringify([name,company,'']));
  };
  return {
   allowsOrder:id=>all||isCustomer||id===work.receipt||Boolean(store&&asnStoreKey(id)===store),
