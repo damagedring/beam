@@ -3,7 +3,7 @@ import {MAX_RETURN_WORK_SHEETS,returnWorkCapacityMessage,returnsSheetScope,saved
 export function createReturnsNavigation({ $, document, navigation, beam, beamL, beamResetSelection, beamView, getState, isImportBusy,
  rawRows, uiIndex, returnProgressMarkers, closeFileMenu, endQuestPeek, closeOrderInfo,
  closeDiscrepancyPreview, closeReceiptList, closeStoreList, workHasEntries, pauseReinspection=()=>false, openLauncher, switchWorkTab,
- switchOrderTab, setSearchMode, assignReceipt, notice, focusBeamInput }) {
+ switchOrderTab, selectedWorkStoreKey, setSearchMode, assignReceipt, notice, focusBeamInput }) {
 function beamKnownJobs(){return [...(getState().workSheets||[]),getState()].sort((a,b)=>a.workNumber-b.workNumber);}
 function beamKnownAsns(work){
  const {allowsOrder}=returnsSheetScope(work,id=>uiIndex().core.receiptStoreKey.get(id)||'');
@@ -44,7 +44,7 @@ function openReturnScope(id,mode){
  const current=getState();
  const asnStoreKey=receipt=>index.core.receiptStoreKey.get(receipt)||'';
  const inActiveStore=navigation.isInspection()&&mode==='b2b'&&current.searchMode!=='b2c'&&
-  returnsSheetScope(current,asnStoreKey).allowsOrder(id);
+  returnsSheetScope(current,asnStoreKey,'store',selectedWorkStoreKey).allowsOrder(id);
  const matching=beamKnownJobs().filter(w=>(w.searchMode||'b2b')===mode&&beamKnownAsns(w).includes(id));
  // Reopen recorded work before considering a view-only ASN in the active sheet.
  const containsWork=w=>savedReturnConfirmation(w,id)||w.scans?.some(event=>event.receipt===id)||

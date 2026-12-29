@@ -939,7 +939,7 @@ const {beamKnownJobs,beamKnownAsns,beamNewSearch,beamInspectionEscape,enterInspe
  $, document, navigation, beam, beamL, beamResetSelection, beamView, getState:()=>state,
  isImportBusy:()=>dataImportBusy, rawRows, uiIndex, returnProgressMarkers, closeFileMenu, endQuestPeek,
  closeOrderInfo, closeDiscrepancyPreview, closeReceiptList, closeStoreList, workHasEntries, pauseReinspection:returnReinspection.pause, openLauncher:()=>commandBar.openFrom($('beamBack')),
- switchWorkTab, switchOrderTab, setSearchMode, assignReceipt, notice, focusBeamInput,
+ switchWorkTab, switchOrderTab, selectedWorkStoreKey, setSearchMode, assignReceipt, notice, focusBeamInput,
 });
 function beamEnter(){return enterInspection();}
 const beamHome=attachHome({$, window, navigation,

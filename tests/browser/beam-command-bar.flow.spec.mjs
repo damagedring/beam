@@ -723,11 +723,14 @@ for(const route of ['store receipt','exact waybill']){
  });
 }
 
-test('Returns selects the first ASN inside a restored store work with unassigned input',async({beam:page})=>{
+for(const [title,storeSelection] of [
+ ['Returns selects the first ASN inside a restored store work with unassigned input',{name:sameStore,company:'',address:''}],
+ ['Returns selects the first ASN in a restored store work with only a legacy store name',undefined],
+])test(title,async({beam:page})=>{
  const name='Store work with unassigned input';
  const event={id:'unassigned-scan',batch:'store-work',barcode:sameStoreBarcode,qty:2,at:'2026-04-20T02:30:00Z'};
  const work={version:1,workNumber:1,currentBatch:'store-work',workName:name,searchMode:'b2b',receipt:'',store:sameStore,
-  storeSelection:{name:sameStore,company:'',address:''},data:{raw:sameStoreReference,sku:[],loc:[]},scans:[],pending:[event]};
+  storeSelection,data:{raw:sameStoreReference,sku:[],loc:[]},scans:[],pending:[event]};
  await page.locator('#backup').setInputFiles({name:'store-work.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(work))});
  await expect(page.locator('#beamQuery')).toBeVisible();
  await goBeamHome(page);

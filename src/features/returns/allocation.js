@@ -124,7 +124,7 @@ function drawOrderWorkspace(){
  const touched=getState().scans.filter(e=>e.batch===getState().currentBatch).map(e=>e.receipt);
  const origins=(getState().pending||[]).filter(e=>e.batch===getState().currentBatch).map(e=>e.holdOrigin).filter(Boolean);
  getState().orderTabs=[...new Set([...saved,...[getState().receipt].filter(id=>known.has(id)),...touched,...origins])];
- const allowInWork=workReceiptGate(),{allowsOrder}=returnsSheetScope(getState(),asnStoreKey);
+ const allowInWork=workReceiptGate(),{allowsOrder}=returnsSheetScope(getState(),asnStoreKey,'store',selectedWorkStoreKey);
  const ids=getState().orderTabs.filter(id=>allowInWork(id)&&allowsOrder(id));
  $('orderWorkspaceHint').textContent='';
  const heading=$('beamWorkName'),partyRow=known.get(getState().receipt)?.[0],partyEntry=getState().receipt?uiIndex().orderSearch.get(getState().receipt):null;
@@ -186,7 +186,7 @@ function closeUndoneAutomaticSheet(work, origin){
 
 function switchOrderTab(id){
  if(getState().receiptLocked&&id!==getState().receipt)return false;
- if(!workAllowsReceipt(id)||!returnsSheetScope(getState(),asnStoreKey).allowsOrder(id))return false;
+ if(!workAllowsReceipt(id)||!returnsSheetScope(getState(),asnStoreKey,'store',selectedWorkStoreKey).allowsOrder(id))return false;
  // Viewing a sheet is never authority to allocate held input or copy scan events.
  closeUndoneAutomaticSheet(getState(),id);
  getState().receipt=id;getState().assignment='선택됨';getState().autoPaused=true;setLastBarcode('');changed();draw();focusBeamInput('barcode');return true;
