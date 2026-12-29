@@ -44,6 +44,9 @@ jobs:
     needs: scope
     if: needs.scope.outputs.mode == 'full'
     runs-on: ubuntu-24.04
+    environment:
+      name: ${{ github.repository == 'damagedring/beam' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'beam-release-audio' || 'beam-public-checks' }}
+      deployment: false
     outputs:
       shard1: ${{ steps.plan.outputs.shard1 }}
       shard2: ${{ steps.plan.outputs.shard2 }}
@@ -64,6 +67,15 @@ jobs:
         env:
           BEAM_SIZE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
       - run: npx playwright install --with-deps chromium
+      - name: Prepare licensed release audio
+        if: needs.scope.outputs.mode == 'full' && github.repository == 'damagedring/beam' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: node tools/scan-release-input.mjs
+        env:
+          BEAM_RELEASE_AUDIO_PART_1: ${{ secrets.BEAM_RELEASE_AUDIO_PART_1 }}
+          BEAM_RELEASE_AUDIO_PART_2: ${{ secrets.BEAM_RELEASE_AUDIO_PART_2 }}
+          BEAM_RELEASE_AUDIO_PART_3: ${{ secrets.BEAM_RELEASE_AUDIO_PART_3 }}
+          BEAM_RELEASE_AUDIO_PART_4: ${{ secrets.BEAM_RELEASE_AUDIO_PART_4 }}
+          BEAM_RELEASE_AUDIO_PART_5: ${{ secrets.BEAM_RELEASE_AUDIO_PART_5 }}
       - id: build
         run: npm run build
         timeout-minutes: 5
@@ -171,6 +183,9 @@ jobs:
     needs: scope
     if: needs.scope.outputs.mode == 'full'
     runs-on: ubuntu-24.04
+    environment:
+      name: ${{ github.repository == 'damagedring/beam' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'beam-release-audio' || 'beam-public-checks' }}
+      deployment: false
     strategy:
       fail-fast: false
       matrix:
@@ -190,6 +205,15 @@ jobs:
       - run: node tools/check-install-scripts.mjs
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium
+      - name: Prepare licensed release audio
+        if: needs.scope.outputs.mode == 'full' && github.repository == 'damagedring/beam' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: node tools/scan-release-input.mjs
+        env:
+          BEAM_RELEASE_AUDIO_PART_1: ${{ secrets.BEAM_RELEASE_AUDIO_PART_1 }}
+          BEAM_RELEASE_AUDIO_PART_2: ${{ secrets.BEAM_RELEASE_AUDIO_PART_2 }}
+          BEAM_RELEASE_AUDIO_PART_3: ${{ secrets.BEAM_RELEASE_AUDIO_PART_3 }}
+          BEAM_RELEASE_AUDIO_PART_4: ${{ secrets.BEAM_RELEASE_AUDIO_PART_4 }}
+          BEAM_RELEASE_AUDIO_PART_5: ${{ secrets.BEAM_RELEASE_AUDIO_PART_5 }}
       - id: build
         run: npm run build
         timeout-minutes: 5
@@ -219,6 +243,9 @@ jobs:
     needs: [scope, checks, flows]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
+    environment:
+      name: ${{ github.repository == 'damagedring/beam' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'beam-release-audio' || 'beam-public-checks' }}
+      deployment: false
     steps:
       - name: Require a valid change classification
         env:
@@ -240,6 +267,15 @@ jobs:
         with:
           node-version: '24.24.0'
           package-manager-cache: false
+      - name: Prepare licensed release audio
+        if: needs.scope.outputs.mode == 'full' && github.repository == 'damagedring/beam' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: node tools/scan-release-input.mjs
+        env:
+          BEAM_RELEASE_AUDIO_PART_1: ${{ secrets.BEAM_RELEASE_AUDIO_PART_1 }}
+          BEAM_RELEASE_AUDIO_PART_2: ${{ secrets.BEAM_RELEASE_AUDIO_PART_2 }}
+          BEAM_RELEASE_AUDIO_PART_3: ${{ secrets.BEAM_RELEASE_AUDIO_PART_3 }}
+          BEAM_RELEASE_AUDIO_PART_4: ${{ secrets.BEAM_RELEASE_AUDIO_PART_4 }}
+          BEAM_RELEASE_AUDIO_PART_5: ${{ secrets.BEAM_RELEASE_AUDIO_PART_5 }}
       - name: Require both complete shards and every independent check
         if: needs.scope.outputs.mode == 'full'
         run: node tools/ci-gates.mjs verify
@@ -261,6 +297,9 @@ jobs:
         env:
           EXPECTED_DIST: ${{ needs.checks.outputs.distribution }}
         timeout-minutes: 5
+      - name: Require the licensed main release input
+        if: needs.scope.outputs.mode == 'full' && github.repository == 'damagedring/beam' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: test "$BEAM_RELEASE_AUDIO" = 1 && test -d "$BEAM_RELEASE_SCAN_CUES_DIR"
       - if: success() && needs.scope.outputs.mode == 'full' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
