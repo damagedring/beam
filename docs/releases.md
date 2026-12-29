@@ -10,6 +10,7 @@ The product label is the version shown in Beam. The package version is recorded 
 
 | Product label | Package | Exact source | Pages date (KST) | Highlights |
 | --- | --- | --- | --- | --- |
+| 0.163 | 0.16.3 | [c169d1f](https://github.com/damagedring/beam/commit/c169d1fc72b57a173a3b8b20192d3de8b051587b) · [Pages](https://github.com/damagedring/beam/actions/runs/52551621927) | 2026-12-30 | Recovery of unfinished inspections, a read-only inspection spreadsheet, scan evidence export, localized screens and improved Returns navigation in the local-first browser workspace. |
 | 0.162 | 0.16.3 | [ccdc07c](https://github.com/damagedring/beam/commit/ccdc07c987d6d012d17e2ae1278db02b0ab0c648) · [Pages](https://github.com/damagedring/beam/actions/runs/50058571293) | 2026-12-17 | Reference-backed blind returns, shared inspection screens, launcher, workspace exports and optional protected inspection archives. |
 | 0.162d | 0.16.3 | [944f49f](https://github.com/damagedring/beam/commit/944f49f3f3f173b9c873ab59c726a068ec08a429) · [Pages](https://github.com/damagedring/beam/actions/runs/49753932741) | 2026-12-16 | Legacy-workbook store and grade selection, recovery and reference-based quantity comparison. |
 | 0.162c | 0.16.2 | [8369df6](https://github.com/damagedring/beam/commit/8369df658c807785b4b3cfe530b2dafe1f623264) · [Pages](https://github.com/damagedring/beam/actions/runs/49561626895) | 2026-12-15 | Shared inspection layout, contextual launcher and receipt controls, and smoother long Returns sessions. |
