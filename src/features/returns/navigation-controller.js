@@ -7,7 +7,11 @@ export function createReturnsNavigation({ $, document, navigation, beam, beamL, 
 function beamKnownJobs(){return [...(getState().workSheets||[]),getState()].sort((a,b)=>a.workNumber-b.workNumber);}
 function beamKnownAsns(work){
  const {allowsOrder}=returnsSheetScope(work,id=>uiIndex().core.receiptStoreKey.get(id)||'');
- return [...new Set([work.receipt,...(work.orderTabs||[]),...(work.scans||[]).map(e=>e.receipt),...(work.confirmations||[]).map(e=>e.receipt)].filter(id=>id&&allowsOrder(id)&&rawRows(id).length&&uiIndex().modeSets[work.searchMode==='b2c'?'b2c':'b2b'].has(id)))];
+ const receipts=[work.receipt,...(work.orderTabs||[]),
+  ...(work.scans||[]).map(event=>event.receipt),
+  ...(work.pending||[]).map(event=>event.holdOrigin),
+  ...(work.confirmations||[]).map(event=>event.receipt)];
+ return [...new Set(receipts.filter(id=>id&&allowsOrder(id)&&rawRows(id).length&&uiIndex().modeSets[work.searchMode==='b2c'?'b2c':'b2b'].has(id)))];
 }
 function beamNewSearch(reset=false){
  beamResetSelection();

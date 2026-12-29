@@ -723,6 +723,50 @@ for(const route of ['store receipt','exact waybill']){
  });
 }
 
+test('Returns opens the legacy sibling sheet that holds input for the selected ASN',async({beam:page},info)=>{
+ const at='2026-04-20T02:30:00Z';
+ const raw=[...sameStoreReference,{...sameStoreReference[0],receipt:'R3',external:'REF-3',returnTracking:'3333-4444-5555'}];
+ const activeScan={id:'active-scan',receipt:'R1',batch:'active-work',barcode:sameStoreBarcode,qty:1,at};
+ const heldScan={id:'held-scan',batch:'held-work',barcode:sameStoreBarcode,qty:2,at,scanOutcome:'held',
+  holdOrigin:'R2',holdForStore:JSON.stringify([sameStore,'',''])};
+ const work={version:1,workNumber:1,currentBatch:'active-work',searchMode:'b2b',receipt:'R1',store:sameStore,
+  data:{raw,sku:[],loc:[]},scans:[activeScan],pending:[],
+  workSheets:[{workNumber:2,currentBatch:'held-work',searchMode:'b2b',receipt:'R3',store:sameStore,
+   scans:[],pending:[heldScan],audit:[]}]};
+ await page.locator('#backup').setInputFiles({name:'held-sibling.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(work))});
+ const tabs=page.locator('#workTabs [data-work-tab]'),active=page.locator('#workTabs [aria-current=true]');
+ const asn=page.locator('#returnActiveAsn'),launcher=page.locator('#beamCommand');
+ const readStored=()=>page.evaluate(async()=>{
+  const {createIndexedRecoveryStore}=await import(new URL('platform/indexed-recovery.js',document.baseURI));
+  return createIndexedRecoveryStore().transact('readonly',(drafts,done)=>{
+   const read=drafts.get('v2:returns');
+   read.onsuccess=()=>{
+    if(!read.result)return done(null);
+    const work=JSON.parse(read.result.text).envelope.work;
+    const evidence=({currentBatch,receipt,scans,pending})=>({currentBatch,receipt,scans,pending});
+    done({active:evidence(work),siblings:(work.workSheets??[]).map(evidence)});
+   };
+  });
+ });
+ const activeRecord={currentBatch:'active-work',receipt:'R1',scans:[expect.objectContaining(activeScan)],pending:[]};
+ const heldRecord={currentBatch:'held-work',receipt:'R3',scans:[],pending:[expect.objectContaining(heldScan)]};
+ await expect(active).toHaveAttribute('data-work-tab','active-work');
+ await expect(asn).toContainText('REF-1');
+ await expect.poll(readStored).toEqual({active:activeRecord,siblings:[heldRecord]});
+ const before=await readStored();
+ await info.attach('before-opening-held-asn',{body:JSON.stringify(before,null,2),contentType:'application/json'});
+
+ await page.locator('#scanform [data-launch-anchor]').click();
+ await enterScan(launcher.locator('#beamCommandValue'),raw[1].returnTracking);
+ await expect(launcher).toBeHidden();
+ await expect(asn).toContainText('REF-2');
+ await expect(tabs).toHaveCount(2);
+ await expect(active).toHaveAttribute('data-work-tab','held-work');
+ await expect(page.locator('#returnMixNotice')).toBeVisible();
+ await expect.poll(readStored).toEqual({active:{...before.siblings[0],receipt:'R2'},siblings:[before.active]});
+ await info.attach('after-opening-held-asn',{body:JSON.stringify(await readStored(),null,2),contentType:'application/json'});
+});
+
 for(const [title,storeSelection] of [
  ['Returns selects the first ASN inside a restored store work with unassigned input',{name:sameStore,company:'',address:''}],
  ['Returns selects the first ASN in a restored store work with only a legacy store name',undefined],
