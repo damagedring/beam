@@ -69,12 +69,17 @@ else
 fi
 cp "$GITHUB_OUTPUT" "$evidence/plan-outputs"
 : > "$GITHUB_OUTPUT"
-flow_lane 1 "$base_port" &
-first_shard=$!
-flow_lane 2 "$((base_port+5))" &
-second_shard=$!
-wait "$first_shard"
-wait "$second_shard"
+if [[ ${BEAM_CHECK_SERIAL_LANES:-0} == 1 ]]; then
+  flow_lane 1 "$base_port"
+  flow_lane 2 "$((base_port+5))"
+else
+  flow_lane 1 "$base_port" &
+  first_shard=$!
+  flow_lane 2 "$((base_port+5))" &
+  second_shard=$!
+  wait "$first_shard"
+  wait "$second_shard"
+fi
 value() { sed -n "s/^$1=//p" "$2"; }
 if (( shards == 2 )); then
   for shard in 1 2; do
