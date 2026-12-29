@@ -25,7 +25,7 @@
    --glass-scrim:#0000001d;
   }
   @supports (backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px)){
-   body :is(button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect),input[type=button],input[type=submit],#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]):not(:where(#beamCommand *,#fileMenuPanel *,#workFolderDialog *,#beamWorkFolder)){
+   body :is(button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamCommandBrowse,#beamCommandNewTask,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect),input[type=button],input[type=submit],#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]):not(:where(#beamCommand *,#fileMenuPanel *,#workFolderDialog *,#beamWorkFolder,.inspection-table-page *)){
     background:var(--glass-rest,var(--glass-control))!important;
     color:var(--glass-ink)!important;
     border-color:transparent!important;
@@ -104,7 +104,7 @@
    --signature-edge:#c6bfb7!important;--signature:#bfb9b1!important;--term-focus:#c4bdb6!important;
   }
   /* No solid brand tint on any action. Receipts remain paper; quantities remain readouts. */
-  body :is(button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamFolderReceiptOpen),input[type=button],input[type=submit]):not([hidden]):not(:where(#beamCommand *,#fileMenuPanel *,#workFolderDialog *,#beamWorkFolder)){
+  body :is(button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamCommandBrowse,#beamCommandNewTask,#beamFolderReceiptOpen),input[type=button],input[type=submit]):not([hidden]):not(:where(#beamCommand *,#fileMenuPanel *,#workFolderDialog *,#beamWorkFolder,.inspection-table-page *)){
    background:var(--frost-surface-grain) var(--control-frost,var(--frost-control))!important;
    color:var(--frost-ink)!important;
    border-color:var(--frost-control-edge)!important;
@@ -112,21 +112,21 @@
    backdrop-filter:blur(16px) saturate(.73)!important;
    box-shadow:inset 0 1px 0 var(--frost-hilite),inset 0 0 0 1px var(--frost-control-edge),0 2px 8px var(--frost-depth)!important;
   }
-  body :is(button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamFolderReceiptOpen),input[type=button],input[type=submit]):not(:disabled):hover{
+  body :is(button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamCommandBrowse,#beamCommandNewTask,#beamFolderReceiptOpen),input[type=button],input[type=submit]):not(:disabled):hover{
    --control-frost:var(--frost-hover);
   }
   body button:is(.primary,#beamStart,#beamConnect,#confirmInspection,#confirmDifferenceAccept,#print,#openWorkbook):not(:disabled){
    --control-frost:var(--frost-primary);font-weight:720;
   }
-  body button:is([aria-pressed=true],[aria-checked=true],[aria-current=true],.active,.selected):not(.beam-receipt,.launcher-return-card,.metric,#workSidebarToggle,#beamHomeBack,#beamHomeCommand,.inspection-sheet-tab,.intake-calendar-day):not(:disabled){
+  body button:is([aria-pressed=true],[aria-checked=true],[aria-current=true],.active,.selected):not(.beam-receipt,.launcher-return-card,.metric,#workSidebarToggle,#beamHomeBack,#beamHomeCommand,#beamCommandBrowse,#beamCommandNewTask,.inspection-sheet-tab,.intake-calendar-day):not(:disabled){
    --control-frost:var(--frost-selected);
    box-shadow:inset 0 1px 4px var(--frost-depth),inset 0 0 0 1px var(--frost-control-edge)!important;
   }
   body button:is(.order-switch-tab,.receipt-option,.store-option):is([aria-selected=true],[aria-current=true],[aria-current=page]){
    --control-frost:var(--frost-selected);
   }
-  body button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamFolderReceiptOpen):not(:disabled):active{--control-frost:var(--frost-selected)}
-  body button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamFolderReceiptOpen):disabled:not(:where(#beamCommand *)){opacity:var(--disabled-control-opacity,.53)!important}
+  body button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamCommandBrowse,#beamCommandNewTask,#beamFolderReceiptOpen):not(:disabled):active{--control-frost:var(--frost-selected)}
+  body button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.intake-calendar-day,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamCommandBrowse,#beamCommandNewTask,#beamFolderReceiptOpen):disabled:not(:where(#beamCommand *)){opacity:var(--disabled-control-opacity,.53)!important}
   body :is(#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery){
    background:var(--frost-surface-grain) var(--frost-control)!important;
    backdrop-filter:blur(20px) saturate(.8)!important;
@@ -271,14 +271,14 @@ body #message.notice-warning{background:var(--warning-bg);color:var(--warning-in
 .store-combobox{position:relative;min-width:0}.store-list{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:50;max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:7px;background:#fff;box-shadow:0 5px 16px #00000018}.store-option{padding:10px 12px;min-height:44px;cursor:pointer;overflow-wrap:anywhere;font-size:13px}.store-option small{display:block;font-size:11px;color:var(--muted);margin-top:3px}.store-option[aria-selected="true"],.store-option:hover{background:#eaf7fc;color:#14566d}html[data-theme="dark"] .store-list{background:#202020}html[data-theme="dark"] .store-option[aria-selected="true"],html[data-theme="dark"] .store-option:hover{background:#142c35;color:#D7FEFF}.store-empty{padding:12px;color:var(--muted);font-size:12px}
 /* Restrained neutral surfaces; status color is confined to small labels. */
 @media screen{
-body *{border:0!important}
+body *:not(:where(.inspection-table-page,.inspection-table-page *)){border:0!important}
 .counts .metric:has(#normal:not(.quiet)){border:0!important}
 #receiptList{background:var(--surface-raised)!important;border-radius:8px}
 :root{--surface-canvas:#f5f5f5;--surface-panel:#fff;--surface-raised:#ededed;--surface-input:#ededed;}
 html[data-theme="dark"]{--surface-canvas:#101010;--surface-panel:#181818;--surface-raised:#242424;--surface-input:#252525;}
 body{background:var(--surface-canvas)}
 header,aside,.scan,.scanresult,.tablepanel,.counts,.counts .metric,.asn-progress,.scan-suggestions,.remaining,.inspected-product,.location,.target-actions,.target-fields,.receipt-title,.panel,.help,.source,.tablebar,.toolbar,.log,footer{border:0!important;box-shadow:none!important}
-button:not(:where(#beamCommand *)),input:not(:where(#beamCommand *)),select,textarea,summary,.store-list,.asn-list,.receipt-list,.badge,#undo,#theme,#language{border:0!important;box-shadow:none!important}
+button:not(:where(#beamCommand *,.inspection-table-page *)),input:not(:where(#beamCommand *,.inspection-table-page *)),select:not(:where(.inspection-table-page *)),textarea,summary,.store-list,.asn-list,.receipt-list,.badge,#undo,#theme,#language{border:0!important;box-shadow:none!important}
 header{background:var(--surface-canvas)}aside{background:var(--surface-panel)}
 .scan,.scanresult,.tablepanel{background:var(--surface-panel)!important}
 .scan{border-radius:12px;padding:18px}

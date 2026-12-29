@@ -1,3 +1,4 @@
+import {archiveCollectionMethods} from './archive-collection.mjs';
 import { randomBytes } from 'node:crypto';
 import { createGoogleDriveRedirect } from './google-drive-redirect.mjs';
 import { createOrganizationDriveProvider, digest, organizationDriveError, readBoundedText } from './organization-drive-provider.mjs';
@@ -45,7 +46,7 @@ const historyScope = ({organization, workspace, profile, streams}) => streams &&
 // transactions and short-lived sessions in memory. Assignment storage stays organization-owned.
 export function createOrganizationDriveRouter({
   origin, entryPath = '/beam/', organization, resolveAssignment, clientId, clientSecret, stateSecret,
-  now = Date.now, request = globalThis.fetch, conditionalReplace, createReserved, admitLogin, protectedHistory = false, getDocsWriterToken, docsWriterAccount, authorizeDocsPublication,
+  now = Date.now, request = globalThis.fetch, conditionalReplace, createReserved, admitLogin, protectedHistory = false, getDocsWriterToken, docsWriterAccount, authorizeDocsPublication, archiveCollection,
 }) {
   if (!isDriveId(organization) || typeof resolveAssignment !== 'function' ||
       !/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(entryPath)) throw Error('Invalid organization Drive configuration');
@@ -130,8 +131,10 @@ export function createOrganizationDriveRouter({
         revoke(cookieId(req));
         return redirect(req);
       }
-      if (!['session', 'profile', 'history', 'publish', 'disconnect'].includes(route)) throw fail(404, 'denied');
-      if (req.method !== (['publish', 'disconnect'].includes(route) ? 'POST' : 'GET')) throw fail(405, 'method');
+      const archiveRoute=route.startsWith('archive-')?route.slice(8):null;
+      const archiveMethod=archiveCollection&&Object.hasOwn(archiveCollectionMethods,archiveRoute)&&archiveCollectionMethods[archiveRoute];
+      if(!archiveMethod&&!['session','profile','history','publish','disconnect'].includes(route))throw fail(404,'denied');
+      if(req.method!==(archiveMethod||(['publish','disconnect'].includes(route)?'POST':'GET')))throw fail(405,'method');
       const id = cookieId(req);
       const session = sessions.get(id);
       requireSession(id, session);
@@ -172,9 +175,9 @@ export function createOrganizationDriveRouter({
       const approvedHistory = historyScope(assignment);
       async function revalidate() {
         const current = await assigned();
-        const history = route === 'history';
+        const history = route === 'history' || archiveRoute !== null;
         if (profileScope(current, account) === admittedProfile &&
-            (!history || historyScope(current) === approvedHistory)) return;
+            (!history || historyScope(current) === approvedHistory)) return current;
         const error = fail(409, history ? 'history-scope-changed' : 'assignment-changed');
         // Allow session discovery to refresh the assignment while retiring admitted operations.
         if (session.controller === admittedController) {
@@ -190,7 +193,11 @@ export function createOrganizationDriveRouter({
         session.generation ??= secret();
         return json({organization, workspace, name, profileFileId: profile.fileId, generation: session.generation, destination,
           workerFileId: worker?.fileId ?? null, manager: streams !== null, historyScope: approvedHistory,
-          profileScope: admittedProfile});
+          profileScope: admittedProfile,...(archiveCollection?{archiveCollection:true}:{})});
+      }
+      if(archiveMethod){
+        return await archiveCollection(archiveRoute,req,{account,generation,signal,assignment,revalidate,
+          readProfile:()=>provider.profile(accessToken,assignment,signal)});
       }
       if (route === 'profile') {
         if (req.headers.get('x-beam-profile-scope') !== admittedProfile) throw fail(409, 'assignment-changed');

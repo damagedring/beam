@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {createOrganizationDriveRouter} from '../../server/organization-drive.mjs';
 import {digest, organizationDriveError} from '../../server/organization-drive-provider.mjs';
 import {beamContentPolicy} from '../../tools/browser-policy.mjs';
-import { goBeamHome, clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, openCartons } from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction, chooseInventoryScope, chooseOutboundCarton, enterScan, leaveFinishedLauncher, openCartons } from './beam-fixture.mjs';
 import {binding, config, denied, event, organization, origin, profile, sibling, syntheticProvider, workerA, workerB} from '../fixtures/organization-drive.mjs';
 
 import {historyBytes, historyStream} from '../../src/platform/organization-history.js';
@@ -138,6 +138,7 @@ test('organization link connects in the same tab, pins profiles, publishes all w
   await clickReceiptAction(a.page,'#confirmInspection');
   await a.page.locator('#confirmDifferenceAccept').click();
   await expect(a.page.locator('#confirmInspection')).toBeHidden();
+  await leaveFinishedLauncher(a.page,{identifier:'SHOP-RETURN-67'});
   await showReference(a.page);
   await expect(status(a.page)).toContainText('저장 연결을 확인할 수 없어');
   await expect(status(a.page)).not.toContainText('마지막 전송');
@@ -186,8 +187,7 @@ test('organization link connects in the same tab, pins profiles, publishes all w
   for (let i = 0; i < 3; i++) await enterScan(b.page.locator('#cartonScan'), '0001234567890');
   await clickReceiptAction(b.page,'#cartonFinish');
   await expect.poll(() => fixture.rows(workerB).length).toBe(1);
-  await expect(b.page.locator('#outboundNextDialog')).toBeVisible();
-  await b.page.locator('#outboundNextClose').click();
+  await leaveFinishedLauncher(b.page,{receipt:'BOX-1'});
   await goBeamHome(b.page);
   await cartons(b.page, 'Inventory');
   await chooseInventoryScope(b.page, 'LOC-1');
@@ -298,6 +298,7 @@ test('provider full keeps the finished record; queue full blocks a different Fin
   expect(fixture.rows(workerA)).toHaveLength(full.length);
   await confirmation.locator('#confirmDifferenceAccept').click();
   await expect(page.locator('#barcode')).toBeDisabled();
+  await leaveFinishedLauncher(page,{identifier:'SHOP-RETURN-67'});
   await showReference(page);
   await expect(status(page)).toContainText('이력 파일에 이 기록을 더 저장할 수 없어요');
   await expect(status(page)).not.toContainText('마지막 전송');
@@ -409,6 +410,7 @@ test('expired organization connection can reload clean references while unfinish
   for (let i = 0; i < 4; i++) await enterScan(page.locator('#cartonScan'), '0001234567890');
   await clickReceiptAction(page,'#cartonFinish');
   await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
+  await leaveFinishedLauncher(page,{receipt:'LOC-1'});
   await showReference(page);
   await expect(reload).toBeVisible();
   await reload.click();
@@ -427,6 +429,50 @@ test('expired organization connection can reload clean references while unfinish
   await context.close();
 });
 
+
+test('configured ASN recovery resumes only under the original worker approval',async({browser})=>{
+  test.skip(!enabled,'Run after building the Shared Drive variant');
+  const fixture=syntheticProvider(profileDocument('Warehouse Mapping'));
+  const router=createOrganizationDriveRouter({...config,...fixture});
+  const {context,page,useActor}=await syntheticBrowser(browser,router,workerA.account);
+  async function openRecovery(){
+    await page.locator('#dataClose').click();
+    await page.locator('#beamUnfinishedWork').click();
+    return page.locator('#beamUnfinishedDialog');
+  }
+  try{
+    await connect(page);
+    await expect(visibleProfile(page)).toHaveText('Warehouse Mapping');
+    await page.locator('#workbookFile').setInputFiles(files('reference-original.xlsx'));
+    await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+    await enterScan(page.locator('#beamQuery'),'0011-2233-4455');
+    await enterScan(page.locator('#barcode'),'0012345678901');
+    await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+    await page.reload();
+    await expect(visibleProfile(page)).toHaveText('Warehouse Mapping');
+    let dialog=await openRecovery();
+    const first=dialog.locator('li').filter({hasText:'1 EA'});
+    await expect(first).toHaveCount(1);
+    await first.getByRole('button',{name:'이어서 작업'}).click();
+    await expect(page.locator('#actual')).toHaveText('1');
+    await enterScan(page.locator('#barcode'),'0012345678901');
+    await expect(page.locator('#actual')).toHaveText('2');
+    await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+    await context.clearCookies();
+    useActor(workerB.account);
+    await page.reload();
+    await connect(page);
+    await expect(visibleProfile(page)).toHaveText('Warehouse Mapping');
+    dialog=await openRecovery();
+    await expect(dialog.locator('li').filter({hasText:'2 EA'})).toHaveCount(0);
+    await expect(dialog.locator('#beamUnfinishedStatus')).toContainText('미완료 작업 없음');
+    await page.evaluate(()=>sessionStorage.removeItem('beam:organization-drive:locator:v1'));
+    await page.goto(origin+'/beam/');
+    await page.locator('#beamUnfinishedWork').click();
+    dialog=page.locator('#beamUnfinishedDialog');
+    await expect(dialog.locator('#beamUnfinishedStatus')).toContainText('미완료 작업 없음');
+  }finally{await context.close();}
+});
 
 test('manager can search the next authorized worker sources without growing rendered rows', async ({browser}) => {
   test.skip(!enabled, 'Run after building the Shared Drive variant');

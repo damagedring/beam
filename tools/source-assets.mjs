@@ -57,6 +57,7 @@ export const consoleStyles = Object.freeze([
   'components/inspection-console/picking-location.css',
   'components/inspection-console/status-summary.css',
   'components/inspection-console/results.css',
+  'components/inspection-console/inspection-table.css',
 ]);
 
 export async function assembleMarkup(readSource) {

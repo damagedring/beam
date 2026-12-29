@@ -4,7 +4,7 @@ export const cartonModes = ['outbound', 'inventory'];
 const clean = value => codeKey(value).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const names = {
  outbound: ['shipmentcartons', 'outboundcartons', '출고박스', '출고박스자료', '출고검수'],
- inventory: ['inventorycartons', 'locationcartons', 'stockcartons', '재고박스', '재고박스자료', '재고실사'],
+ inventory: ['inventorycarton', 'inventorycartons', 'locationcarton', 'locationcartons', 'stockcarton', 'stockcartons', '재고박스', '재고박스자료', '재고실사'],
 };
 const pickingSheets=['pickingresults','pickingexport','outboundpicks','pickedcartons','피킹결과','피킹실적','피킹내역'];
 const inventoryOnly = field => !outboundOnlyFields.includes(field);
@@ -27,14 +27,20 @@ export function validateCartonMappings(value = {}) {
 export function cartonSheetChoice(mode, sheets, saved, strict=false) {
  const explicit = saved && sheets.filter(x => x.name === saved.sheet);
  if (explicit?.length === 1) return { sheet: explicit[0], saved };
+ if (explicit?.length > 1) return {status:'mapping'};
+ if(saved&&!strict&&!explicit?.length){
+  const cosmetic=sheets.filter(x=>codeKey(x.name).normalize('NFC').toLowerCase()===codeKey(saved.sheet).normalize('NFC').toLowerCase());
+  if(cosmetic.length===1)return {sheet:cosmetic[0],saved};
+  if(cosmetic.length>1)return {status:'mapping'};
+ }
  if (strict) return {status: saved ? 'mapping' : 'missing'};
  const picking=mode==='outbound'?sheets.filter(x=>pickingSheets.includes(clean(x.name))):[];
  if(picking.length)return picking.length===1?{sheet:picking[0]}:{status:'mapping'};
  const options = sheets.filter(x => names[mode].includes(clean(x.name)));
- return options.length === 1 ? { sheet: options[0] } : { status: options.length || saved ? 'mapping' : 'missing' };
+ return options.length === 1 ? { sheet: options[0], ...(mode==='inventory'&&saved?{ fallbackSaved:saved }:{}) } : { status: options.length || saved ? 'mapping' : 'missing' };
 }
 
-export function matchCartonHeaders(mode, rows, saved) {
+export function matchCartonHeaders(mode, rows, saved, strict=false) {
  const hits = [];
  const adapter = cartonAdapter(mode);
  for (const [headerRow, head] of rows.entries()) {
@@ -43,10 +49,14 @@ export function matchCartonHeaders(mode, rows, saved) {
   for (const field of fields) {
    if ((mode === 'inventory' && !inventoryOnly(field)) || (saved && !Object.hasOwn(saved.headers, field))) continue;
    const required = ['receipt', 'qty', 'name', 'id', 'sku', 'barcode'].includes(field);
-   const indices = head.flatMap((value, i) => (saved ? codeKey(value) === saved.headers[field] :
+   let indices = head.flatMap((value, i) => (saved ? codeKey(value) === saved.headers[field] :
     field==='receipt'&&mode==='inventory'?['location','로케이션'].includes(clean(value)):
     field==='receipt'?aliases.receipt.filter(x=>x!=='location'&&x!=='로케이션').includes(clean(value)):
     (field==='qty'?quantityAliases:aliases[field]).includes(clean(value))) ? [i] : []);
+   if(saved&&!strict&&!indices.length){
+    const spelling=codeKey(saved.headers[field]).normalize('NFC').toLowerCase();
+    indices=head.flatMap((value,i)=>codeKey(value).normalize('NFC').toLowerCase()===spelling?[i]:[]);
+   }
    if (indices.length === 1) columns[field] = indices[0];
    else if (saved || required && indices.length > 1) ambiguous = true;
   }
@@ -55,6 +65,12 @@ export function matchCartonHeaders(mode, rows, saved) {
   }
  }
  return hits.length === 1 ? hits[0] : null;
+}
+
+export function cartonMappingFor(sheet,rows,mapping,separator=''){
+ const head=rows[mapping.headerRow];
+ const headers=Object.fromEntries(Object.entries(mapping.columns).map(([field,index])=>[field,codeKey(head[index])]));
+ return {sheet,headers,...(separator?{separator}:{})};
 }
 
 const demandSheets=['outboundorderlines','outboundorderdemand','outboundorders','출고주문상세','출고요청상세','출고주문'];
@@ -126,7 +142,7 @@ export async function prepareCartonReferences(file, mappings, readWorkbook, env)
  const results = {},productCatalog=env?.productCatalog,packs=catalogCasePacks(productCatalog);
  const outboundDemand=await readOutboundDemand(file,readWorkbook,env);
  for (const mode of cartonModes) {
-  let chosen, reason = 'invalid';
+  let chosen, savedMapping, reason = 'invalid';
   const cancel = status => { reason = status; throw Error('Carton link requires review.'); };
   try {
    const adapter = cartonAdapter(mode);
@@ -138,16 +154,20 @@ export async function prepareCartonReferences(file, mappings, readWorkbook, env)
      return [{ kind: 'cartonLines', sheetIndex: chosen.sheet.index }];
     },
     selectColumns: ({ rows }) => {
-     const mapping = matchCartonHeaders(mode, rows, chosen.saved);
+     const saved=chosen.saved??chosen.fallbackSaved;
+     const savedMatch=saved&&matchCartonHeaders(mode,rows,saved,!!env?.canonical);
+     const mapping=savedMatch??(!chosen.saved?matchCartonHeaders(mode,rows):null);
+     if(savedMatch)chosen.saved=saved;
      if (!mapping) cancel('mapping');
      // A composite Location needs an explicit separator rather than silently counting by the whole field.
      if (mode === 'inventory' && !chosen.saved?.separator && mapping.columns.id === undefined &&
          rows.slice(mapping.headerRow + 1).some(r => /\s\|\s/u.test(codeKey(r[mapping.columns.receipt])))) cancel('mapping');
+     savedMapping=cartonMappingFor(chosen.sheet.name,rows,mapping,chosen.saved?.separator);
      return mapping;
     },
    }, env);
    const index = createCartonIndex(cartonLines,{productCatalog,inferBarcode:mode==='outbound'});
-   results[mode] = index.groups.size ? { status: 'ready', index } : { status: 'empty' };
+   results[mode] = index.groups.size ? { status: 'ready', index, savedMapping } : { status: 'empty' };
   } catch { results[mode] = { status: reason }; }
  }
  return { file, results, packs, productCatalog, outboundDemand };
@@ -160,7 +180,7 @@ function hexSha256(bytes) {
 }
 
 export function createCartonReferenceIdentity(hash = hexSha256) {
-  const files = new WeakMap(), workbookHashes = new WeakMap(), revisions = new WeakMap();
+  const files = new WeakMap(), workbookHashes = new WeakMap(), revisions = new WeakMap(), recovered = new WeakMap();
   const encoder = new TextEncoder();
   const hashValue = value => hash(encoder.encode(JSON.stringify(value)));
 
@@ -171,7 +191,10 @@ export function createCartonReferenceIdentity(hash = hexSha256) {
       workbookHashes.set(file, workbookHash);
       workbookHash.catch(() => workbookHashes.delete(file));
     }
-    const workbookId = await workbookHash;
+    const workbook = await workbookHash;
+    const admission=source.organizationAdmission;
+    const workbookId=admission?.destination?await hashValue(['organization-carton-reference-v1',workbook,
+      admission.destination,admission.identity.fileId,admission.identity.revision]):workbook;
     const legacyChunks = [], interpretedChunks = [];
     let legacyRows = [], interpretedRows = [];
     async function hashChunk() {
@@ -209,7 +232,11 @@ export function createCartonReferenceIdentity(hash = hexSha256) {
 
   return {
     associate: (source, file, workflow = 'outbound') => files.set(source, { file, workflow }),
+    associateRecovered(source, { workbookId, referenceId }) {
+      recovered.set(source, { workbookId, referenceId });
+    },
     reference(source) {
+      if (recovered.has(source)) return Promise.resolve(recovered.get(source));
       if (!files.has(source)) return Promise.reject(Error('No completion fingerprint'));
       if (!revisions.has(source)) {
         const revision = identify(source, files.get(source));

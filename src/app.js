@@ -1,5 +1,8 @@
+import {attachInspectionTable} from './components/inspection-console/inspection-table.js';
+import {inspectionTableProjection} from './components/inspection-console/inspection-table-model.js';
+import {mappedRecoveryLabels,attachRecoveredHeaderLabels} from './domain/source-projection.js';
+import {returnScanHistory} from './export/scan-history-xlsx.js';
 import { attachInspectionSignalPlacement, clearInspectionUndo, paintInspectionCount } from './components/inspection-console/status-summary.js';
-import { showInspectionCompletion } from './components/inspection-console/completion-feedback.js';
 import { bindProductCodeCopy } from './components/product-identity/copy.js';
 import { isInnerBoxCommand } from './domain/scanner-input.js';
 import { attachMobileCamera } from './platform/camera-scan.js';
@@ -12,7 +15,8 @@ import { attachExampleWorkbook } from './app/example-workbook.js';
 import { attachWorkList } from './app/work-list.js';
 import { attachReferencePanel, createReferenceDataApplier, dataDefinitions } from './app/reference-panel.js';
 import { createInspectionView } from './features/returns/inspection-view.js';
-import { attachReturnsRecovery } from './app/browser-recovery.js';
+import { attachReturnsRecovery, listUnfinishedReturns } from './app/browser-recovery.js';
+import { attachUnfinishedWork } from './app/unfinished-work.js';
 import { hasRecoveryRecords } from './features/returns/recovery.js';
 import { attachPrinting } from './app/printing.js';
 import { attachSettingsMenu } from './app/chrome.js';
@@ -71,6 +75,8 @@ import { validateCartonMappings, prepareCartonReferences, createCartonReferenceI
 import { validateLabelPapers } from "./domain/product-labels.js";
 import { latestScanEvent, recentScanEvents, scanHistoryPage } from "./domain/scan-history.js";
 import { createIndexedRecoveryStore } from "./platform/indexed-recovery.js";
+import { completionDatabase } from './platform/completion-deliveries.js';
+import { readWorkCopy } from './platform/work-copy-file.js';
 import { createReferenceFingerprint } from "./platform/reference-fingerprint.js";
 import { createInspectionInput, flashScanFormat } from "./platform/inspection-input.js";
 import { createScanAudio } from "./platform/scan-audio.js";
@@ -147,7 +153,7 @@ const MappingUI=createMappingUI({
  returnReportFields, validateReturnReportProfile, dispatchFields,
  validateDispatchProfile, validateLabelPapers, locationTypeKey,
  Engine, readWorkbook, applyLiveChannelProfile, runCombinedWorkbook,
- uiConfirm, download, draw,
+ uiConfirm, download, draw,localizeError:text=>uiData(text,MappingUI.protectedNames()),
 });
 
 
@@ -245,7 +251,7 @@ function inspectionNoticeTone(node){
  return /초과|excess|over expected|오류|error/i.test(node.textContent)?'error':'warning';
 }
 function showImportNotice(message,tone='info',announce=true){
- noticeStrips.show(tr(message),{tone,scope:'ui',key:'reference-import',announce});
+ noticeStrips.show(uiData(message,MappingUI.protectedNames()),{tone,scope:'ui',key:'reference-import',announce});
 }
 function notice(msg,severity='info',reason=''){
  const message=$('message'),dialog=$('dialogNotice');
@@ -273,7 +279,7 @@ const {collection:returnBox, allocationEvent, allocationOptions, allocationRevie
  referenceFingerprintState:()=>referenceFingerprintState(), refreshReportDialog,
  getReadCache:()=>renderReadCache, startNewWork:(...args)=>startNewWork(...args),
  getState:()=>state, setState:value=>{state=value;}, storeReceiptCandidates,
- tr, uiIndex, workAllowsReceipt:id=>workAllowsReceipt(id), workReceiptGate:()=>workReceiptGate(),
+ tr, uiIndex, workReceiptGate:()=>workReceiptGate(),
  returnReadOnly:id=>returnReadOnly(id),collectionDecision:()=>currentReturnDecision(),
  collectionFlash:active=>flashScanFormat($('returnBoxScan'),active),
 });
@@ -313,10 +319,7 @@ const {inspectionReportState, referenceFingerprintState, awaitReferenceFingerpri
  selectedWorkStoreKey, readScanIndex, rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport,
  MappingUI, ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
  confirmationFingerprintGuard, audit, changed, draw, focusBeamInput,
- completionFeedback:record=>showInspectionCompletion($('returnPrimaryActions'),{
-  scope:receiptDisplay(record.receipt),quantity:$('returnInspectionCount').textContent,label:completionLabel(record),
-  matched:record.outcome==='matched',
- }),delivery:completionDelivery.returns(Engine),
+ completionFeedback:openReturnsCompletion,delivery:completionDelivery.returns(Engine),
 });
 
 const inspectionView=createInspectionView({
@@ -344,8 +347,9 @@ const activity=attachReturnsActivityPanel({element:$,getState:()=>state,getLangu
  comparison:()=>reconcileView(state.data,state.receipt,visibleInspectionScans()),openUtilityDialog,onSequencePreview:drawLastScanned,
 });
 var browserRecovery;
+let requestedReferenceRecovery;
 let workbenchReady=false;
-let workMutation=0,returnReinspection;
+let workMutation=0,returnReinspection,returnsTable;
 function correctionEvents(){return returnReinspection?.events()??null;}
 function visibleInspectionScans(){return correctionEvents()??state.scans;}
 function currentReturnDecision(){
@@ -412,6 +416,7 @@ function draw(scanOnly=false){
   drawAsnNavigation();
   if(!scanOnly){drawSuggestions();drawTargetLock();updateDataRows();PhoneOrderUI.sync();}
  }finally{renderReadCache=null;}
+ returnsTable?.update();
  if(workbenchReady){
   beamSaveState();
   if(!navigation.isInspection())beamRender();
@@ -524,7 +529,7 @@ function checkedWorkJSONSize(value,limit){return checkWorkJSONSize(value,limit,l
 const WorkDelta=createWorkDelta({getState:()=>state, isEnglish:()=>language==='en', workFields, Engine, MappingCore, ReferenceFingerprint, awaitReferenceFingerprint, checkedWorkJSONSize});
 $('save').onclick=async()=>{
  try{
-  const work={...state,savedAt:new Date().toISOString()};WorkDelta.validateWorkSheets(work);checkedWorkJSONSize(work);download('반품검수-작업-'+date()+'.json',JSON.stringify(work,null,2),'application/json');setUI('saved','다운로드 요청됨',false,false);notice('작업파일 다운로드를 확인하세요.');
+  const tableHeaders=mappedRecoveryLabels(state.data.raw);const work={...state,savedAt:new Date().toISOString(),...(tableHeaders?{tableHeaders}:{})};WorkDelta.validateWorkSheets(work);checkedWorkJSONSize(work);download('반품검수-작업-'+date()+'.json',JSON.stringify(work,null,2),'application/json');setUI('saved','다운로드 요청됨',false,false);notice('작업파일 다운로드를 확인하세요.');
  }catch(error){
   if(error?.code!=='WORK_SIZE_LIMIT'){notice(error.message,'error');return;}
   const prompt=language==='en'?'The complete backup exceeds 50 MB. Save inspection records only? Reference data, customer names and source labels will not be included. To restore, load the same original reference files and mappings first. Legacy confirmation text becomes unverified hash commitments. Scans at the end of saving are included.':'전체 작업파일이 50MB를 넘습니다. 검수 기록만 저장할까요? 기준자료·고객명·출처는 제외합니다. 복원하려면 동일한 원본 기준자료와 열 연결을 먼저 불러와야 합니다. 이전 확정 원문은 확정 권한 없는 참고 해시로 보관하며, 저장 완료 시점의 스캔까지 포함합니다.';
@@ -544,6 +549,7 @@ $('backup').onchange=async e=>{
    if(!await uiConfirm(language==='en'?'Reference data and customer lookup data match. Restore these inspection records and replace the current work? Current source data stays in place. Hash commitments do not grant inspection confirmation.':'기준자료와 고객명 조회 자료가 일치합니다. 현재 검수 기록을 이 파일로 바꿔 복원할까요? 현재 기준자료는 유지되며 참고 해시는 검수 확정 권한이 없습니다.'))return;
    next=WorkDelta.finalizeRestore(prepared);
   }else{
+   if(parsed?.tableHeaders!==undefined){attachRecoveredHeaderLabels(parsed.data?.raw||[],parsed.tableHeaders);delete parsed.tableHeaders;}
    next=Engine.validateSession(parsed);if(next.workSheets!==undefined)WorkDelta.validateWorkSheets(next);if(dirty&&!await uiConfirm('현재 작업을 불러온 작업파일로 바꿀까요? 저장하지 않은 변경은 사라집니다.'))return;
   }
   if(state!==before||revision!==workMutation)return;
@@ -552,6 +558,7 @@ $('backup').onchange=async e=>{
  if(state!==before){
   browserRecovery?.schedule();
   openRestoredWork();
+  navigateRecoveredReturns();
  }
 };
 function showImportProgress(){showImportNotice(language==='en'?'Reading reference data…':'기준 자료 읽는 중…');}
@@ -580,8 +587,8 @@ const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingL
  $,document,getState:()=>state,getLocationRules:raw=>exampleWorkbook?.getLocationRules(raw)??MappingUI.locationRules(),
  getIndex:Engine.getIndex,masterInfo:Engine.masterInfo,isEnglish:()=>language==='en',tr,esc,
 });
-const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,askToConfirm,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',openLabels:printing.openLabels,
- openReport:printing.openReport,openDispatch:printing.openDispatch,delivery:completionDelivery.cartons,openScanHistory:activity.openExternalHistory,
+const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,askToConfirm,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',localizeError:text=>uiData(text,MappingUI.protectedNames()),openLabels:printing.openLabels,
+ openReport:printing.openReport,openCompleted:(kind,source,details)=>openFinishedLauncher(kind,source,details),openDispatch:printing.openDispatch,delivery:completionDelivery.cartons,openScanHistory:activity.openExternalHistory,
  canReinspectLocal:()=>!isOrganizationInspection()&&completionDelivery.personal(),
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,organizationCartonProfile:MappingUI.organizationCartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
  showHome:()=>beamShowHome(),notice:showImportNotice,
@@ -626,10 +633,7 @@ returnReinspection=attachReturnReinspection({
  saved:()=>inspectionCompletion(),savedEvidence:()=>savedReturnConfirmation(state,state.receipt),
  render:()=>draw(true),syncLocation:syncAvailabilitySetting,closeResults:()=>closeOrderInfo(),scanSaved:scanAudio.play,
  focusScan:()=>{if(navigation.isInspection())focusBeamInput('barcode','returnRecheckClose');},
- completed:record=>showInspectionCompletion($('returnPrimaryActions'),{
-  scope:receiptDisplay(record.receipt),quantity:$('returnInspectionCount').textContent,label:completionLabel(record),
-  matched:record.outcome==='matched',
- }),
+ completed:openReturnsCompletion,
  scan(scope,barcode,events){
   const event={id:makeId(),barcode,kind:'code',qty:1,inputSource:'unified',at:new Date().toISOString(),
    sequence:1+[state.scans,events].reduce((max,list)=>list.reduce((n,item)=>Math.max(n,item.sequence||0),max),0),
@@ -652,7 +656,7 @@ let theme='light';try{const pref=localStorage.getItem('returns-app-theme');theme
 function applyTheme(value){theme=value;document.documentElement?.setAttribute('data-theme',theme);$('theme').ariaPressed=String(theme==='dark');$('theme').setAttribute?.('aria-label',tr(theme==='dark'?'라이트 모드로 전환':'다크 모드로 전환'));$('theme').setAttribute?.('title',tr(theme==='dark'?'라이트 모드로 전환':'다크 모드로 전환'));try{localStorage.setItem('returns-app-theme',theme);}catch{}}
 $('theme').onclick=()=>applyTheme(theme==='dark'?'light':'dark');applyTheme(theme);
 
-function switchLanguage(nextLanguage){const asnDraft=$('receipt').value;closeStoreList();language=nextLanguage==='en'?'en':'ko';try{localStorage.setItem('returns-app-language',language);}catch{}localizeStatic();refreshUI();draw();if(asnDraft!==receiptDisplay(state.receipt)){$('receipt').value=asnDraft;renderReceiptList();}applyTheme(theme);updateLanguageToggle();MappingUI.refresh();browserRecovery?.refresh();cartonWorkspace.refresh();}$('language').onclick=()=>switchLanguage(language==='ko'?'en':'ko');$('language').onchange=()=>switchLanguage($('language').value);function updateLanguageToggle(){$('beamLanguageLabel').textContent=language==='ko'?'한국어':'English';const label=language==='ko'?'현재 한국어 · 영어로 변경':'Currently English · Switch to Korean';$('language').setAttribute('aria-label',label);$('language').setAttribute('title',label);$('language').value=language;}localizeStatic();draw();updateLanguageToggle();
+function switchLanguage(nextLanguage){const asnDraft=$('receipt').value;closeStoreList();language=nextLanguage==='en'?'en':'ko';try{localStorage.setItem('returns-app-language',language);}catch{}noticeStrips.refreshLanguage();localizeStatic();refreshUI();draw();if(asnDraft!==receiptDisplay(state.receipt)){$('receipt').value=asnDraft;renderReceiptList();}applyTheme(theme);updateLanguageToggle();MappingUI.refreshLanguage();browserRecovery?.refresh();cartonWorkspace.refresh();navigation.refreshLanguage();physicalReturns.refreshReference();commandBar.refreshLanguage();PhoneOrderUI.refreshLanguage();}$('language').onclick=()=>switchLanguage(language==='ko'?'en':'ko');$('language').onchange=()=>switchLanguage($('language').value);function updateLanguageToggle(){$('beamLanguageLabel').textContent=language==='ko'?'한국어':'English';const label=language==='ko'?'현재 한국어 · 영어로 변경':'Currently English · Switch to Korean';$('language').setAttribute('aria-label',label);$('language').setAttribute('title',label);$('language').value=language;}localizeStatic();draw();updateLanguageToggle();
 
 const openInspectionConfirm=bindReturnCompletionDialog({
  $,getState:()=>state,completionState,confirmationSignature,returnReadOnly,beamL,openUtilityDialog,
@@ -692,6 +696,10 @@ $('copyConfirmation').onclick=async()=>{const result=refreshReportDialog();if(re
 let skipWorkbookDataDialogFocusRestore=false,helpClosingView;
 function closeUtilityDialog(dialog){
  if(dialog.id==='helpDialog')helpClosingView=document.body.dataset.beamView;
+ if(dialog.id==='dataDialog'&&requestedReferenceRecovery){
+  requestedReferenceRecovery.resolve(true);
+  requestedReferenceRecovery=null;
+ }
  dialog.close();
 }
 function openUtilityDialog(id,launcher,focusId){const d=$(id);d.returnFocus=launcher;if(typeof d.showModal==='function')d.showModal();else{notice('이 브라우저는 대화상자를 지원하지 않습니다. 최신 Chrome 또는 Edge에서 열어 주세요.','error');return;}if(id==='dataDialog')MappingUI.refresh();$(focusId).focus();}
@@ -802,14 +810,25 @@ const referenceImport=attachReferenceImport({
   if(settings.open){skipWorkbookDataDialogFocusRestore=true;settings.close();}
  },
  Engine,MappingUI,MappingCore,PhoneOrderCore,PhoneOrderUI,readWorkbook,readSpreadsheet,prepareCartonReferences,cartonWorkspace,
- noticeStrips,notice,showImportNotice,tr,closeReceiptList,closeStoreList,changed,draw,replaceData,updateDataRows,updateDataApply,
+ noticeStrips,notice,showImportNotice,localizeError:(text,extra=[])=>uiData(text,[...MappingUI.protectedNames(),...extra]),tr,closeReceiptList,closeStoreList,changed,draw,replaceData,updateDataRows,updateDataApply,
  finishDataImport,dataImportError,refreshPhysicalReference:()=>physicalReturns.refreshReference(),beamResetSelection:()=>beamResetSelection(),beamView:(...args)=>beamView(...args),beamRender:()=>beamRender(),openUtilityDialog,navigation,focusBeamInput,dataDefinitions,showImportProgress,
+ onWorkbookSettled:async connected=>{
+  const chosen=requestedReferenceRecovery;
+  requestedReferenceRecovery=null;
+  if(!chosen)return;
+  const opened=connected&&await Promise.resolve().then(chosen.resume).catch(()=>false);
+  chosen.resolve(opened);
+  if(!opened){
+   notice(beamL('선택한 복구본에 원래 기준 자료가 필요해요. 저장된 작업은 그대로예요.',
+    'This recovery needs its original reference. The saved work is unchanged.'),'warning');
+  }
+ },
 });
 function applyLiveChannelProfile(...args){return referenceImport.applyLiveChannelProfile(...args);}
 function prepareReferencePhones(parsed){return referenceImport.prepareReferencePhones(parsed);}
 function runCombinedWorkbook(...args){return referenceImport.runCombinedWorkbook(...args);}
 MappingUI.init((message,tone,announce=false)=>showImportNotice(message,tone,announce));
-PhoneOrderUI.init({getContext:()=>({data:state.data.raw,raw:state.data.raw,catalog:state.data.sku,batch:state.currentBatch,b2c:isB2C(),receipt:state.receipt,store:JSON.stringify([state.store||'',state.storeSelection||null])}),getRows:rawRows,isEnglish:()=>language==='en',parseDelimited:Engine.parseDelimited,readWorkbook});
+PhoneOrderUI.init({getContext:()=>({data:state.data.raw,raw:state.data.raw,catalog:state.data.sku,batch:state.currentBatch,b2c:isB2C(),receipt:state.receipt,store:JSON.stringify([state.store||'',state.storeSelection||null])}),getRows:rawRows,isEnglish:()=>language==='en',parseDelimited:Engine.parseDelimited,readWorkbook,localizeError:text=>uiData(text,MappingUI.protectedNames())});
 {const button=$('phoneLookupLauncher'),dialog=$('phoneLookupSettings'),open=button.onclick;button.onclick=()=>{closeFileMenu(true);open();};dialog.addEventListener('close',()=>$('fileMenuButton').focus());}
 $('newWorkTab').onclick=()=>{if(switchWorkTab('',true))notice(language==='en'?'New work sheet opened.':'새 작업 시트를 열었어요.');};
 $('workTabs').onclick=e=>{const b=e.target.closest?.('[data-work-tab]');if(b)switchWorkTab(b.dataset.workTab);};
@@ -835,16 +854,34 @@ $('beamOpenPortableArchive').onclick=()=>{
  closeFileMenu(true);
  archives.open($('fileMenuButton'));
 };
-const returnIntake=attachReturnIntake({archives,store:createIntakeStore({workspaceId:defaultInspectionWorkspace}),document,isEnglish:()=>language==='en',scope:()=>({raw:state.data.raw,catalog:state.data.sku,profile:MappingUI.cartonProfile().id}),findWaybills:value=>trackingMatches(value,()=>true,true),lookupRows:rawRows,customerFor:id=>uiIndex().orderSearch.get(id)?.names?.join(' / ')||rawRows(id)[0]?.seller,historyCustomerFor:id=>uiIndex().orderSearch.get(id)?.names?.join(' / '),orderFacts:PhoneOrderUI.intakeDetails,
- notifyComplete:(text,origin)=>noticeStrips.show(text,{tone:'complete',key:'return-intake-complete',origin}),focus:focusBeamInput,refreshLookup:()=>beamRender(),setIntakeNavigation:navigation.setReturnsIntake,allowed:id=>uiIndex().modeSets.b2c.has(id),isVisible:()=>!$('beamSearch').hidden});
+let activeIntakeArchive=()=>null,configuredIntake=null;
+function intakeScope(){
+ const raw=state.data.raw,profile=MappingUI.cartonProfile().id,catalog=state.data.sku;
+ const route=activeIntakeArchive(raw);
+ if(!route)return {raw,profile,catalog};
+ const workspaceId='archive-intake:'+route.destination;
+ const current=()=>{
+  const live=activeIntakeArchive(state.data.raw);
+  return live?.generation===route.generation&&live.destination===route.destination&&MappingUI.cartonProfile().id===profile;
+ };
+ if(configuredIntake?.route.generation!==route.generation||configuredIntake.profile!==profile){
+  const storage=createIndexedRecoveryStore(undefined,completionDatabase);
+  configuredIntake={route,profile,store:createIntakeStore({workspaceId,storage,archive:{route,current}})};
+ }
+ return {raw,catalog,profile,intakeStore:configuredIntake.store,intakeQueued:()=>organization.flush()};
+}
+const returnIntake=attachReturnIntake({archives,store:createIntakeStore({workspaceId:defaultInspectionWorkspace}),document,isEnglish:()=>language==='en',scope:intakeScope,findWaybills:value=>trackingMatches(value,()=>true,true),lookupRows:rawRows,customerFor:id=>uiIndex().orderSearch.get(id)?.names?.join(' / ')||rawRows(id)[0]?.seller,historyCustomerFor:id=>uiIndex().orderSearch.get(id)?.names?.join(' / '),orderFacts:PhoneOrderUI.intakeDetails,
+ notifyComplete:(text,origin)=>noticeStrips.show(text,{tone:'complete',key:'return-intake-complete',origin}),focus:focusBeamInput,refreshLookup:()=>beamRender(),setIntakeNavigation:navigation.setReturnsIntake,openCompleted:(details,current)=>openAuxiliaryCompletion('inbound',$('beamBack'),details,current),allowed:id=>uiIndex().modeSets.b2c.has(id),isVisible:()=>!$('beamSearch').hidden});
 const physicalReturns=attachPhysicalReturns({$,document,window,archives,l:beamL,getState:()=>state,Engine,trackingMatches,
  openUtilityDialog,askToConfirm,navigation,audio:scanAudio,drawPhysicalPickingLocation,workspaceId:defaultInspectionWorkspace,openScanHistory:activity.openExternalHistory,
+ openCompleted:(details,current)=>openAuxiliaryCompletion('returns',$('beamBack'),details,current),
  capturePublication(){
   const admitted=MappingUI.referenceAdmission(state.data.raw);
   return completionDelivery.physicalCapture(admitted??MappingUI.organizationCartonProfile()?.admission,
    admitted?referenceFingerprintState():{});
  },
  publicationQueued:completionDelivery.physicalQueued,
+ prepareArchive:completionDelivery.prepareArchive,
  getPhysicalGrades:()=>MappingUI.physicalGrades(),getReferenceHeaders:()=>MappingUI.returnReferenceHeaders(),
  openFiling:(record,options)=>workFolders.openBlindFiling(record,options),
  openFolders:(source,folderId)=>workFolders.openDirectory(source,folderId)});
@@ -883,12 +920,26 @@ const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWork
 });
 function beamView(search,animate=false){return returnsView(search,animate);}
 const returnsView=createReturnsView({$, navigation, returnIntake, beamRender, window, matchMedia, focusBeamInput});
+returnsTable=attachInspectionTable({
+ root:$('beamTerminal'),identity:()=>$('beamTerminal').querySelector('.beam-inspect-identity'),
+ docks:()=>[$('scanform'),$('returnPrimaryActions')],scanner:()=>$('barcode'),l:beamL,
+ capture:()=>navigation.isInspection()&&state.receipt?{key:JSON.stringify([state.currentBatch,state.receipt,!!correctionEvents()]),token:workMutation+':'+(correctionEvents()?.length??''),source:state.data.raw,state}:null,
+ project(){
+  const draft=correctionEvents(),events=draft??sheetEvents(true,'all'),allScans=draft??state.scans,audit=draft?[]:activeWorkAudit();
+  const receipts=new Set([state.receipt,...events.map(e=>e.receipt),...audit.map(a=>a.receipt)].filter(Boolean));
+  const history=returnScanHistory({data:state.data,events,allScans,audit});
+  if(draft)history.coverage='unavailable';
+  return inspectionTableProjection(history,state.data.raw.filter(row=>receipts.has(row.receipt)),row=>row.receipt,event=>event.scope,{l:beamL});
+ }
+});
+returnsTable.update();
+
 
 const {beamKnownJobs,beamKnownAsns,beamNewSearch,beamInspectionEscape,enterInspection,openReturnScope}=createReturnsNavigation({
  $, document, navigation, beam, beamL, beamResetSelection, beamView, getState:()=>state,
  isImportBusy:()=>dataImportBusy, rawRows, uiIndex, returnProgressMarkers, closeFileMenu, endQuestPeek,
  closeOrderInfo, closeDiscrepancyPreview, closeReceiptList, closeStoreList, workHasEntries, pauseReinspection:returnReinspection.pause, openLauncher:()=>commandBar.openFrom($('beamBack')),
- switchWorkTab, switchOrderTab, setSearchMode, assignReceipt, notice, focusBeamInput,
+ switchWorkTab, switchOrderTab, selectedWorkStoreKey, setSearchMode, assignReceipt, notice, focusBeamInput,
 });
 function beamEnter(){return enterInspection();}
 const beamHome=attachHome({$, window, navigation,
@@ -902,7 +953,30 @@ function beamShowHome(focus=true){return beamHome.showHome(focus);}
 const quickNotFound=()=>beamL('일치하는 대상을 찾지 못했어요. 검색어를 다시 확인해 주세요.','No match. Check your search and try again.');
 const quickAmbiguous=()=>beamL('같은 번호가 여러 대상에 있어요. 해당 작업의 검색 화면에서 선택해 주세요.','Several scopes share that identifier. Choose one in the work search.');
 const canLeaveForLauncher=()=>!dataImportBusy&&!returnReinspection.isBusy()&&!returnIntake.hasActiveProduct()&&navigation.canQuickLeave()&&cartonWorkspace.canQuickLeave()&&!(navigation.isInspection()&&$('barcode').value.trim());
-const commandBar=attachCommandBar({$,document,window,l:beamL,navigation,showHome:beamShowHome,
+async function openReturnsCompletion(record){
+ const receipt=state.receipt,batch=state.currentBatch,data=state.data;
+ const current=()=>navigation.isInspection()&&state.receipt===receipt&&state.currentBatch===batch&&state.data===data;
+ if(!current()||receipt!==record.receipt||!await browserRecovery.flushSaved()||!current())return;
+ const meta=rawRows(receipt),store=state.searchMode==='b2c'?'':state.storeSelection?.name||state.store;
+ const waybill=state.searchMode==='b2c'?meta[0]?.returnTracking:state.workWaybill;
+ const rows=reconcileView(data,receipt,state.scans).filter(row=>row.actual>0)
+  .map(row=>[row.name||row.sku||row.barcode,row.actual.toLocaleString()+' EA']);
+ openFinishedLauncher('returns',$('beamBack'),{
+  scope:store||receiptDisplay(receipt),identifier:[waybill,receiptDisplay(receipt)].filter(Boolean).join(' · '),
+  barcode:waybill||receiptDisplay(receipt),rows,quantity:$('returnInspectionCount').textContent,label:completionLabel(record),matched:record.outcome==='matched',
+  print:()=>{if(current())printing.printReturnsComparison();},
+ });
+}
+function openAuxiliaryCompletion(kind,source,details,current){
+ if(!current())return false;
+ return openFinishedLauncher(kind,source,{
+  ...details,print:()=>{if(current())printing.printCompletionReceipt(details,current);},
+ });
+}
+function openFinishedLauncher(kind,source,details){
+ return commandBar.openCompleted(source,{kind,...details});
+}
+const commandBar=attachCommandBar({$,document,window,l:beamL,navigation,showHome:beamShowHome,defaultMode:()=>MappingUI.workPreferences().primary,
  openSearch:kind=>kind==='returns'?beamNewSearch():beamHome.openSearch(kind),openWorkspace:source=>workFolders.openDirectory(source),openNewTask:openReturnAdd,
  canLeave:canLeaveForLauncher,
  blocked:()=>beamL('진행 중인 입력이나 저장을 마친 뒤 이동해 주세요.','Finish the current input or save before switching work.'),
@@ -988,14 +1062,39 @@ function openRestoredWork(){
  if(state.receipt){beamView(false);focusBeamInput('barcode');}
  else beamNewSearch(true);
 }
+// Post-recovery navigation is independent of the restored work and its reference.
+async function navigateRecoveredWork(kind,isCurrent){
+ const {primary,recovery}=MappingUI.workPreferences();
+ if(recovery==='original')return;
+ let go=recovery==='primary';
+ if(recovery==='ask'){
+  const names={returns:beamL('반품','Returns'),outbound:beamL('출고','Outbound'),inventory:beamL('재고관리','Inventory')};
+  go=await askToConfirm(beamL(names[kind]+' 작업을 복구했어요. 검수 기록은 그대로 저장되어 있어요.',names[kind]+' work is recovered. Inspection records are unchanged.'),{
+   title:beamL('복구 후 이동할 화면','After recovery'),accept:beamL('기본 작업 런처 · ','Primary launcher · ')+names[primary],alternate:beamL('복구한 작업 계속','Continue recovered work')});
+  go=go===true;
+ }
+ if(!go||!isCurrent()||!canLeaveForLauncher())return;
+ if(beamShowHome(false))commandBar.selectHomeMode(primary);
+}
+function navigateRecoveredReturns(){
+ const recovered=state,revision=workMutation;
+ void navigateRecoveredWork('returns',()=>state===recovered&&workMutation===revision);
+}
 function finishBrowserRecovery(next,clearLookup=true){
  if(clearLookup)PhoneOrderUI.clear();state=normalizedActiveWork({...next,pending:next.pending||[],store:next.store||'',sources:next.sources||{},audit:next.audit||[]});
  lastBarcode='';dirty=false;draw();setUI('saved','작업 복구 완료',false,false);openRestoredWork();
 }
+let activeASNRecovery=()=>null;
+const asnRecoveryWorkspace=()=>isOrganizationInspection()?activeASNRecovery()?.workspace??null:defaultInspectionWorkspace;
 browserRecovery=attachReturnsRecovery({
  $,document,window,beamL,isEnglish:()=>language==='en',getState:()=>state,noticeStrips,store:returnsRecoveryStore,
- workspaceId:defaultInspectionWorkspace,WorkDelta,validateSession:Engine.validateSession,index:data=>Engine.getIndex(data).rawByReceipt,finishBrowserRecovery,
- uiConfirm,makeId,openUtilityDialog,resumeCorrection:returnReinspection.resume,
+ workspaceId:defaultInspectionWorkspace,recoveryWorkspace:asnRecoveryWorkspace,WorkDelta,validateSession:Engine.validateSession,index:data=>Engine.getIndex(data).rawByReceipt,
+ finishBrowserRecovery(next,clearLookup){
+  const granted=activeASNRecovery();
+  if(granted)MappingUI.admitReference(next.data.raw,granted.admission);
+  finishBrowserRecovery(next,clearLookup);
+ },
+ uiConfirm,makeId,openUtilityDialog,resumeCorrection:returnReinspection.resume,afterRestore:()=>{navigateRecoveredReturns();},
 });
 const driveExport=attachDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave, importReference:referenceImport.importReferenceFiles,delivery:completionDelivery.store,personal:completionDelivery.personal,onAuthorityChange:archives.clear});
 const oneDriveExport=attachOneDriveExport({$, getState:()=>state, beamL, closeFileMenu, prepareSave:WorkDelta.prepareSave,delivery:completionDelivery.store,personal:completionDelivery.personal,onAuthorityChange:archives.clear});
@@ -1012,4 +1111,79 @@ const organization=organizationDriveAvailable?attachOrganizationDrive({$,documen
  },
  canDetach:()=>!navigation.isPhysical()&&physicalReturns.readiness().mayReload,
  reloadReference(){dirty=false;window.location.reload();},
+ onRecoveryAuthorityChange(){browserRecovery.refresh();void browserRecovery.flush();},
  applyProfile(value,enabled){archives.clear();return MappingUI.setOrganizationProfile(value,enabled);},delivery:completionDelivery.store}):attachOrganization({$,document,window,l:beamL,closeFileMenu,notice,canSwitch:()=>document.body.dataset.beamView==='home',delivery:completionDelivery.store});
+activeIntakeArchive=raw=>{
+ const admission=raw.length?MappingUI.referenceAdmission(raw):MappingUI.organizationCartonProfile()?.admission;
+ const active=organization.authority();
+ return admission&&active?.destination===admission.destination?organization.archiveRoute?.('b2c-intake',admission.identity)??null:null;
+};
+activeASNRecovery=()=>{
+ const raw=state.data.raw;
+ const admission=raw.length?MappingUI.referenceAdmission(raw):MappingUI.organizationCartonProfile()?.admission;
+ const route=organization.authority();
+ if(!admission||route?.provider!=='organization-drive'||admission.destination!==route.destination||
+    admission.generation!==route.generation)return null;
+ return {admission,workspace:JSON.stringify(['organization-returns',route.destination,admission.identity.fileId,admission.identity.revision])};
+};
+
+function recoveryAuthorization(){
+ if(!isOrganizationInspection())return 'local';
+ const route=organization.authority?.();
+ return route?JSON.stringify([route.destination,route.generation]):null;
+}
+function requestRecoveryReference(resume){
+ if(requestedReferenceRecovery||$('dataDialog').open)return Promise.resolve(false);
+ return new Promise(resolve=>{
+  requestedReferenceRecovery={resume,resolve};
+  openUtilityDialog('dataDialog','beamUnfinishedWork','openWorkbook');
+  if(!$('dataDialog').open){requestedReferenceRecovery=null;resolve(false);}
+ });
+}
+const cartonRecoverySource=(kind,label)=>({label,list:paging=>{
+ const authority=recoveryAuthorization();
+ return cartonWorkspace.listRecovery(kind,mode=>navigation.show('carton',mode),
+  ()=>!!authority&&authority===recoveryAuthorization()&&canLeaveForLauncher(),paging);
+}});
+const physicalRecoverySource=(correction,label)=>({label,list:paging=>{
+ const authority=recoveryAuthorization();
+ return physicalReturns.listRecovery(paging,correction,()=>!!authority&&authority===recoveryAuthorization(),isOrganizationInspection());
+}});
+async function restoreUnfinishedCopy(file,still){
+ const current=()=>still()&&!isOrganizationInspection()&&canLeaveForLauncher();
+ if(!current())return false;
+ const copy=await readWorkCopy(file);
+ if(!current())return false;
+ if(copy.format==='beam-inventory-work'||copy.format==='beam-outbound-work')return cartonWorkspace.restoreRecoveryCopy(file,current);
+ const restore=copy.format==='beam-intake-work'?returnIntake.restoreWorkCopy:
+  copy.format==='beam-blind-work'?physicalReturns.restoreWorkCopy:null;
+ if(!restore||!await askToConfirm(beamL('이 작업 사본을 가져올까요?','Restore this work copy?'))||!current())return false;
+ return restore(copy,current);
+}
+attachUnfinishedWork({
+ document,l:beamL,authorization:recoveryAuthorization,canOpen:canLeaveForLauncher,
+ sources:[
+  cartonRecoverySource('inventory',()=>beamL('재고 실사','Inventory count')),
+  cartonRecoverySource('inventory-correction',()=>beamL('재고 재검수','Inventory corrections')),
+  cartonRecoverySource('outbound',()=>beamL('출고','Outbound')),
+  cartonRecoverySource('outbound-correction',()=>beamL('출고 재검수','Outbound corrections')),
+  {label:()=>beamL('ASN 반품','ASN Returns'),allowed:()=>!!asnRecoveryWorkspace(),
+   list:paging=>{
+    const workspace=asnRecoveryWorkspace();
+    return listUnfinishedReturns(browserRecovery,paging,beamL,(row,still)=>{
+     const current=()=>still()&&workspace===asnRecoveryWorkspace()&&canLeaveForLauncher();
+     return current()&&requestRecoveryReference(()=>browserRecovery.recoverSelection(row,current));
+    });
+   }},
+  physicalRecoverySource(false,()=>beamL('ASN 없는 반품','Blind Returns')),
+  physicalRecoverySource(true,()=>beamL('반품 재검수','Blind Returns corrections')),
+  {label:()=>beamL('반품 입고','Return Intake'),
+   allowed:()=>!isOrganizationInspection()||!!activeIntakeArchive(state.data.raw),
+   list:paging=>{
+    const authority=recoveryAuthorization(),archive=activeIntakeArchive(state.data.raw)?.generation;
+    return returnIntake.listRecovery(paging,()=>beamView(true),()=>!!authority&&authority===recoveryAuthorization()&&
+     (authority==='local'||!!archive&&archive===activeIntakeArchive(state.data.raw)?.generation),requestRecoveryReference);
+   }},
+ ],
+ restoreCopy:{allowed:()=>!isOrganizationInspection(),open:restoreUnfinishedCopy},
+});

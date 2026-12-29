@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import { expect,test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { inflateSync } from 'node:zlib';
@@ -213,6 +214,7 @@ for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files
   for(let n=0;n<2;n++)await enterScan(writer.page.locator('#cartonScan'),'CASE-0006');
   await clickReceiptAction(writer.page,'#cartonFinish');
   await expect(writer.page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
+  await leaveFinishedLauncher(writer.page,{next:true,receipt:'CARTON-1'});
   await expect(writer.page.locator('#outboundNextDialog')).toBeVisible();
   await writer.page.locator('#outboundNextSearch').click();
   await expect(writer.page.locator('#outboundNextDialog')).toBeHidden();
@@ -246,6 +248,7 @@ for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files
   await enterScan(field,'0000001');
   await expect(intakeWriter.page.locator('#returnIntakeNotice')).toContainText('입고 기록 완료');
   await expect(intakeWriter.page.locator('#returnIntakeTarget')).toHaveText('반송장번호 스캔');
+  await leaveFinishedLauncher(intakeWriter.page,{next:true,result:'2 / 2 EA'});
   const history=intakeWriter.page.locator('#returnIntakeHistory');
   await expect(history).toHaveAttribute('open','');
   await history.locator('#returnIntakeLog details > summary').filter({hasText:'RET-101'}).click();
@@ -275,6 +278,7 @@ for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files
   await expect(inventoryWriter.page.locator('#inventoryScanPasteDialog')).toBeHidden();
   await clickReceiptAction(inventoryWriter.page,'#cartonFinish');
   await expect(inventoryWriter.page.locator('#cartonFeedback')).toHaveText('실물 확인 완료 · 차이 처리 필요');
+  await leaveFinishedLauncher(inventoryWriter.page,{receipt:'LOC-ARCHIVE'});
   await inventoryWriter.page.locator('#cartonBack').click();
   await goBeamHome(inventoryWriter.page);
   const inventoryFolders=await openFolders(inventoryWriter.page);
@@ -310,6 +314,7 @@ for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files
   expect(sealed.events.map(({barcode,sku,quantity})=>[barcode,sku,quantity])).toEqual([
    ['0012345678901','',1],['','SKU-A',1],
   ]);
+  await leaveFinishedLauncher(asnWriter.page);
   await clickReceiptAction(asnWriter.page,'#returnReview');
   const review=asnWriter.page.locator('#discrepancyReviewDialog');
   for(const stage of ['reported','confirmed-original','adjustment-requested','adjusted'])await review.locator('[data-review-step="'+stage+'"]').click();
@@ -345,6 +350,7 @@ for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files
   }
   await expect(blindWriter.page.locator('#physicalTotal')).toHaveText('실물 2개');
   await clickReceiptAction(blindWriter.page,'#physicalFinish');
+  await leaveFinishedLauncher(blindWriter.page,{next:true,result:'2 EA'});
   await expect(blindWriter.page.locator('#physicalWaybill')).toBeFocused();
   await enterScan(blindWriter.page.locator('#physicalWaybill'),blindWaybill);
   await expect(blindWriter.page.locator('#physicalReviewStatus')).toHaveText('검수 완료');

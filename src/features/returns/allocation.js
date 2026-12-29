@@ -9,7 +9,7 @@ export function attachReturnsAllocation({ $, document, Engine, audit, beamL, can
  inspectionReportState, isB2C, getLanguage, setLastBarcode, lastKey, makeId, modeAllowsReceipt,
  notice, openUtilityDialog, readScanIndex, receiptDisplay, reconcileView, referenceFingerprintState,
  refreshReportDialog, getReadCache, startNewWork, getState, setState, storeReceiptCandidates,
- tr, uiIndex, workAllowsReceipt, workReceiptGate, returnReadOnly, collectionDecision, collectionFlash }) {
+ tr, uiIndex, workReceiptGate, returnReadOnly, collectionDecision, collectionFlash }) {
 var allocationEventId='',allocationSnapshot='',allocationReturnFocus=null;
 const uniqueAutoRoute='혼입 유일 후보 자동 배정', temporarySheet=' · 임시 시트';
 function asnStoreKey(id){return Engine.getIndex(getState().data).receiptStoreKey.get(id)||'';}
@@ -118,14 +118,18 @@ function routeUniqueOrder(id){
  setState(next);setLastBarcode(lastKey(routed));return true;
 }
 function eventInCurrentMode(e){const origin=e.receipt||e.holdOrigin;return origin?modeAllowsReceipt(origin):!isB2C();}
+function orderTabViewGate(){
+ const allowsReceipt=workReceiptGate();
+ const {allowsOrder,allowsHeldView}=returnsSheetScope(getState(),asnStoreKey,'store',selectedWorkStoreKey);
+ return id=>(allowsReceipt(id)&&allowsOrder(id))||(modeAllowsReceipt(id)&&allowsHeldView(id));
+}
 function drawOrderWorkspace(){
  const known=Engine.getIndex(getState().data).rawByReceipt;
  const saved=Array.isArray(getState().orderTabs)?getState().orderTabs.filter(id=>typeof id==='string'&&known.has(id)):[];
  const touched=getState().scans.filter(e=>e.batch===getState().currentBatch).map(e=>e.receipt);
  const origins=(getState().pending||[]).filter(e=>e.batch===getState().currentBatch).map(e=>e.holdOrigin).filter(Boolean);
  getState().orderTabs=[...new Set([...saved,...[getState().receipt].filter(id=>known.has(id)),...touched,...origins])];
- const allowInWork=workReceiptGate(),{allowsOrder}=returnsSheetScope(getState(),asnStoreKey);
- const ids=getState().orderTabs.filter(id=>allowInWork(id)&&allowsOrder(id));
+ const ids=getState().orderTabs.filter(orderTabViewGate());
  $('orderWorkspaceHint').textContent='';
  const heading=$('beamWorkName'),partyRow=known.get(getState().receipt)?.[0],partyEntry=getState().receipt?uiIndex().orderSearch.get(getState().receipt):null;
  const party=isB2C()?partyEntry?.names?.join(' / ')||partyRow?.seller:partyRow?.seller||partyRow?.company||getState().store;
@@ -186,7 +190,7 @@ function closeUndoneAutomaticSheet(work, origin){
 
 function switchOrderTab(id){
  if(getState().receiptLocked&&id!==getState().receipt)return false;
- if(!workAllowsReceipt(id)||!returnsSheetScope(getState(),asnStoreKey).allowsOrder(id))return false;
+ if(!orderTabViewGate()(id))return false;
  // Viewing a sheet is never authority to allocate held input or copy scan events.
  closeUndoneAutomaticSheet(getState(),id);
  getState().receipt=id;getState().assignment='선택됨';getState().autoPaused=true;setLastBarcode('');changed();draw();focusBeamInput('barcode');return true;

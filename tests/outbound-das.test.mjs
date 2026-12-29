@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {cartonAdapter,createCartonIndex,dasFolders,outboundCandidates} from '../src/domain/carton-verification.js';
-import {matchCartonHeaders,validateCartonMappings} from '../src/features/cartons/reference.js';
+import {matchCartonHeaders,validateCartonMappings,cartonSheetChoice,cartonMappingFor} from '../src/features/cartons/reference.js';
 import {exactOutboundCarton} from '../src/domain/outbound-order-search.js';
 import {createCartonWork} from '../src/features/cartons/model.js';
 
@@ -69,4 +69,17 @@ test('order demand evaluates matching SKUs across cartons without using picked t
  assert.equal(order.pickingIncomplete,true);
  applyOutboundDemand(index,[]);
  assert.equal(order.pickingIncomplete,undefined);
+});
+
+test('saved carton mappings directly resolve reordered unique headings without widening optional fields',()=>{
+ const saved={sheet:'Picking Results',headers:{receipt:'Order ID',id:'Carton ID',sku:'SKU',qty:'Picked Units',name:'Product Name'}};
+ assert.equal(cartonSheetChoice('outbound',[{name:'Other',index:1},{name:'picking results',index:2}],saved).sheet.index,2);
+ assert.equal(cartonSheetChoice('outbound',[{name:'picking results',index:2}],saved,true).sheet,undefined);
+ assert.deepEqual(cartonSheetChoice('outbound',[{name:'Picking Results',index:1},{name:'Picking Results',index:2},{name:'Outbound Cartons',index:3}],saved),{status:'mapping'});
+ const rows=[['Notes'],['Product Name','Picked Units','SKU','Carton ID','Order ID','Brand'],['Jacket',2,'A','B','ORDER','x']];
+ const mapped=matchCartonHeaders('outbound',rows,saved);
+ assert.equal(mapped.headerRow,1);assert.deepEqual(mapped.columns,{receipt:4,id:3,name:0,sku:2,qty:1});
+ assert.deepEqual(cartonMappingFor('Picking Results',rows,mapped),saved);
+ assert.equal(matchCartonHeaders('outbound',[['Product Name','Picked Units','SKU','Carton ID','Order ID','Picked Units']],saved),null);
+ assert.equal(matchCartonHeaders('outbound',[['Product Name','Quantity','SKU','Carton ID','Order ID']],saved),null);
 });

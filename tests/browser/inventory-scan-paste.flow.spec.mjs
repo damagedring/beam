@@ -14,14 +14,8 @@ const workbook = combinedWorkbook({ inventory: [
   ['LOC-BULK', 'BOX-BULK', codeB, secondSku, 'Paste demo B', 'Synthetic', 1],
 ] });
 
-async function loadWorkbook(page) {
-  await openCartons(page, 'Inventory');
-  await page.locator('#cartonFile').setInputFiles(workbook);
-  const dialog = page.locator('#cartonImportDialog');
-  await dialog.locator('select').selectOption({ label: 'Inventory Cartons' });
-  await page.locator('#cartonImportApply').click();
-  await expect(dialog.locator('.mapping-fields')).toBeVisible();
-  await page.locator('#cartonImportApply').click();
+async function loadWorkbook(page){
+  await loadCartons(page,'Inventory',workbook,'Inventory Cartons');
 }
 
 const input = page => page.locator('#inventoryScanPasteInput');

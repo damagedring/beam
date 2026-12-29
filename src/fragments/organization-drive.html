@@ -1,6 +1,7 @@
 <section id="organizationDrive" class="panel data-groups" aria-labelledby="organizationDriveTitle">
   <h3 id="organizationDriveTitle" data-ko="조직 작업 공간" data-en="Organization workspace">조직 작업 공간</h3>
   <p id="organizationDriveStatus" role="status" aria-live="polite"></p>
+  <p id="organizationArchiveStatus" role="status" aria-live="polite" hidden></p>
   <form id="organizationDriveConnect" method="post" hidden>
     <button type="submit" class="primary" data-ko="Google Drive 연결" data-en="Connect Google Drive">Google Drive 연결</button>
   </form>
@@ -36,6 +37,24 @@
       <button id="organizationHistoryFewer" type="button" hidden data-ko="이전 검수 이력" data-en="Previous inspections">이전 검수 이력</button>
       <button id="organizationHistoryMore" type="button" hidden data-ko="다음 검수 이력" data-en="Next inspections">다음 검수 이력</button>
     </div>
+  </section>
+  <section id="organizationArchiveManager" class="data-groups" aria-labelledby="organizationArchiveManagerTitle" hidden>
+    <h3 id="organizationArchiveManagerTitle" data-ko="검수 수집" data-en="Inspection collection">검수 수집</h3>
+    <p id="organizationArchiveManagerStatus" role="status" aria-live="polite"></p>
+    <div class="mapping-fields">
+      <label><span data-ko="신뢰할 보관 설정" data-en="Trusted archive configuration">신뢰할 보관 설정</span><input id="organizationArchiveTrust" type="file" accept=".json"></label>
+      <label id="organizationArchiveReaderField" hidden><span data-ko="보호된 열람 키" data-en="Protected reading key">보호된 열람 키</span><input id="organizationArchiveReaderKey" type="file" accept=".beam-key"></label>
+      <label><span data-ko="관리자 서명 키" data-en="Manager signing key">관리자 서명 키</span><input id="organizationArchiveSigningKey" type="file" accept=".json"></label>
+      <label><span data-ko="검수 검색" data-en="Find inspections">검수 검색</span><input id="organizationArchiveQuery" type="search" maxlength="200"></label>
+    </div>
+    <div>
+      <button id="organizationArchiveCollect" type="button" data-ko="인박스 확인" data-en="Check inboxes">인박스 확인</button>
+      <button id="organizationArchivePublish" type="button" disabled data-ko="검증 후 발행" data-en="Verify and publish">검증 후 발행</button>
+      <button id="organizationArchiveExport" type="button" disabled data-ko="통합 보관함 저장" data-en="Save complete archive">통합 보관함 저장</button>
+      <button id="organizationArchiveProof" type="button" disabled data-ko="발행 증명 저장" data-en="Save publication proof">발행 증명 저장</button>
+    </div>
+    <div id="organizationArchiveResults" class="data-groups"></div>
+    <button id="organizationArchiveMore" type="button" hidden data-ko="다음 검수" data-en="Next inspections">다음 검수</button>
   </section>
   <button id="organizationDriveDisconnect" type="button" hidden data-ko="조직 연결 해제" data-en="Disconnect organization">조직 연결 해제</button>
 </section>

@@ -1,3 +1,4 @@
+import { captureSourceRow,sourceCapture } from '../domain/source-projection.js';
 import { inferredReturnContacts, inferOriginalOrderMapping, looksLikeOriginalOrdersSheet } from "./original-order-inference.js";
 import { optionalBrandColumn } from "../domain/product-identity.js";
 import { optionalReturnReceiptStatusColumn } from "../domain/return-receipt-status.js";
@@ -79,7 +80,6 @@ export async function readWorkbook(
       onProgress,
     });
     const xml = reader.xml;
-    const visitXml = reader.visit;
     const wb = await xml("xl/workbook.xml"),
       rels = await xml("xl/_rels/workbook.xml.rels");
     if (!wb || !rels) throw Error("Excel 통합문서를 찾지 못했습니다.");
@@ -115,13 +115,26 @@ export async function readWorkbook(
     );
     const sheets = nodes(wb, "sheet"),
       headerOnlyKinds = [];
+    // Profile selection can inspect the same bounded header preview before the
+    // full import. Its separately bounded read leaves the main import budget intact.
+    let previewReader;
+    const previewsBySheet=new Map();
+    async function previewSheet(sheetIndex){
+      if(!Number.isInteger(sheetIndex)||sheetIndex<0||sheetIndex>=sheets.length)throw Error("Invalid worksheet preview");
+      if(!previewsBySheet.has(sheetIndex)){
+        if(!previewReader){previewReader=await source.openRead({language,MetadataParser,onProgress:null});strings=await previewReader.strings();}
+        previewsBySheet.set(sheetIndex,await readChoice({kind:"raw",sheetIndex,previewOnly:true},previewReader));
+      }
+      return previewsBySheet.get(sheetIndex);
+    }
     const selection = await hooks.selectSheets({
       sheets: sheets.map((s, index) => ({
         index,
         name: s.getAttribute("name") || "",
       })),
-      wantedKind,
+      wantedKind,previewSheet,
     });
+    previewsBySheet.clear();
     reader.ensureOpen();
     if (!Array.isArray(selection) || !selection.length)
       throw Error("가져올 시트를 선택하세요.");
@@ -165,7 +178,8 @@ export async function readWorkbook(
         sheetIds.add(detected.sheetIndex);
       }
     }
-    async function readChoice(choice) {
+    async function readChoice(choice,reading=reader) {
+      const visitXml=reading.visit;
       const kind = choice.kind,
         sheet = sheets[choice.sheetIndex],
         name = sheet.getAttribute("name") || "";
@@ -198,7 +212,7 @@ export async function readWorkbook(
       const rawTotals = new Map(),
         customerNames = new Map(),
         phoneRecords = [], reverseContacts = [];
-      let contactCols;
+      let contactCols, originalSource;
       function flushRows() {
         if (!rows.length) return;
         let converted;
@@ -262,15 +276,20 @@ export async function readWorkbook(
           if (col > 16383) throw Error("Excel 열 범위를 벗어났습니다.");
           nextCol = col + 1;
           c.col = col;
-          if (mapping && !columnRoles.has(col) && !optionalContacts.has(col)) continue;
+          if (mapping && !columnRoles.has(col) && !optionalContacts.has(col) && !originalSource?.valid) continue;
           const v = c.v?.value || "";
           if (
             c.type === "s" &&
             (!/^\d+$/.test(v) ||
               !Number.isSafeInteger(+v) ||
               +v >= strings.length)
-          )
+          ) {
+            if(mapping&&originalSource?.valid&&!columnRoles.has(col)&&!optionalContacts.has(col)){
+              originalSource.valid=false;
+              continue;
+            }
             throw Error("공유 문자열 참조가 올바르지 않습니다.");
+          }
           values[col] = c.value =
             c.type === "s"
               ? strings[+v] || ""
@@ -382,6 +401,15 @@ export async function readWorkbook(
         dataRows++;
         if ((kind === "cartonLines" || choice.inferred) && dataRows > 200000)
           throw Error("Maximum 200,000 inspection lines.");
+        if(originalSource){
+          const literal=item.values.slice();
+          for(const c of item.cells){
+            if(c.formula||c.type==='e'){literal[c.col]=null;originalSource.omitted=true;}
+            else if(c.type==='b')literal[c.col]=c.value==='1'?'TRUE':'FALSE';
+            else if((!c.type||c.type==='n')&&codeFields.has(columnRoles.get(c.col))&&values[c.col]!==undefined)literal[c.col]=values[c.col];
+          }
+          captureSourceRow(values,originalSource,literal,item.number);
+        }
         rows.push(values);
         rowIds.push(item.number);
         if (rows.length >= 256) flushRows();
@@ -411,8 +439,9 @@ export async function readWorkbook(
       async function resolvePreview(final) {
         if (mapping || (!final && preview.length < 100)) return;
         const shown = preview.slice(0, 100);
-        if (!shown.length) throw Error("시트에 제목 행이 없습니다.");
         const previews = shown.map((x) => x.values.slice());
+        if(choice.previewOnly){inspectSummary=previews;throw inspectionDone;}
+        if (!shown.length) throw Error("시트에 제목 행이 없습니다.");
         const selected = choice.inferred ? inferOriginalOrderMapping(previews) : await hooks.selectColumns({
           kind, sheetName: name, rows: previews, rowNumbers: shown.map((x) => x.number),
         });
@@ -425,6 +454,10 @@ export async function readWorkbook(
         )
           throw Error("제목 행을 선택하세요.");
         headerRow = shown[selected.headerRow].values.slice();
+        if(!inspection&&!choice.inferred&&(kind==="raw"||kind==="cartonLines")){
+          originalSource=sourceCapture(headerRow);
+          if(shown[selected.headerRow].cells.some(c=>c.formula||c.type==="e"))originalSource.valid=false;
+        }
         if (inspection) {
           inspectSummary = { header: headerRow, codes: inspectionCodes };
           const col = hooks.inspectColumn({
@@ -462,6 +495,7 @@ export async function readWorkbook(
             if (col !== undefined && mapping.columns[field] !== col) optionalContacts.add(col);
           if (!optionalContacts.size) contactCols = null;
         }
+        if(originalSource)originalSource.roles={...mapping.columns};
         for (const [field, col] of Object.entries(mapping.columns))
           columnRoles.set(col, field);
         for (const item of preview) consume(item);
@@ -487,6 +521,7 @@ export async function readWorkbook(
       } catch (error) {
         if (error !== inspectionDone) throw error;
       }
+      if(choice.previewOnly)return inspectSummary??[];
       if (inspection)
         return { header: inspectSummary.header, codes: [...inspectionCodes] };
       flushRows();

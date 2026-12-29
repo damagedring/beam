@@ -1,22 +1,17 @@
-import { expect } from '@playwright/test';
-import { clickReceiptAction, chooseInventoryScope, enterScan, openCartons, test } from './beam-fixture.mjs';
+import { chromium, expect } from '@playwright/test';
+import { clickReceiptAction, chooseInventoryScope, enterScan, goBeamHome, openCartons, loadCartons, test } from './beam-fixture.mjs';
 import { combinedWorkbook } from './reference-fixture.mjs';
 
 const location = 'LOC-RECOVERY', boxA = 'BOX-A', boxB = 'BOX-B';
 const code = '0001234567890', unknown = '0000000000009';
-const workbook = (quantity = 2) => combinedWorkbook({ inventory: [
+const workbook = (quantity = 2, more = []) => combinedWorkbook({ inventory: [
   ['Location', 'Carton ID', 'Barcode', 'SKU', 'Product Name', 'Brand', 'Quantity'],
   [location, boxA, code, 'SKU-A', 'Demo A', 'Synthetic', quantity],
   [location, boxB, '0001234567891', 'SKU-B', 'Demo B', 'Synthetic', 1],
+  ...more.map(id => [id, '', code, 'SKU-A', 'Demo A', 'Synthetic', 1]),
 ] });
-async function load(page, quantity) {
-  await openCartons(page, 'Inventory');
-  await page.locator('#cartonFile').setInputFiles(workbook(quantity));
-  const dialog = page.locator('#cartonImportDialog');
-  await dialog.locator('select').selectOption({ label: 'Inventory Cartons' });
-  await page.locator('#cartonImportApply').click();
-  await expect(dialog.locator('.mapping-fields')).toBeVisible();
-  await page.locator('#cartonImportApply').click();
+async function load(page, quantity, more){
+  await loadCartons(page,'Inventory',workbook(quantity,more),'Inventory Cartons');
 }
 const input = page => page.locator('#cartonScan');
 const sequence = page => page.locator('#cartonHistory .inspection-scan-ordinal');
@@ -135,4 +130,126 @@ test('checkpoint revisions serialize tabs, preserve unfinished work on Clear, an
   });
   expect(results).toMatchObject({ won:true, staleSave:false, wrongMethod:false, staleFinish:'stale',
     afterClear:{ revision:'first', events:[{ value:'00010' }] }, generationRotated:true, retiredWrite:false, fresh:null, expired:null });
+});
+
+test('a cold browser discovers whole Locations and sibling cartons and resumes locally offline', async ({ baseURL }, testInfo) => {
+  const profile = testInfo.outputPath('browser-profile');
+  const launcher = () => chromium.launchPersistentContext(profile, { locale: 'ko-KR', viewport: { width: 1440, height: 900 } });
+  let context = await launcher();
+  try {
+    let page = context.pages()[0];
+    await page.goto(baseURL);
+    const whole = Array.from({length: 5},(_,index)=>'WHOLE-'+(index+1));
+    await load(page,2,whole);
+    await chooseInventoryScope(page, location, boxA);
+    await enterScan(input(page), code);
+    await enterScan(input(page), unknown);
+    await chooseInventoryScope(page, location, boxB);
+    await enterScan(input(page), '0001234567891');
+    for (const id of whole) {
+      await chooseInventoryScope(page,id);
+      await enterScan(input(page),code);
+    }
+    await expect.poll(async () => (await checkpointEvents(page)).map(events => events.map(event => event.value)))
+      .toEqual([[code, unknown], ['0001234567891'], ...whole.map(() => [code])]);
+    await context.close();
+
+    context = await launcher();
+    page = context.pages()[0];
+    await page.goto(baseURL);
+    await context.setOffline(true);
+    await page.locator('#beamUnfinishedWork').click();
+    const dialog = page.locator('#beamUnfinishedDialog');
+    const first = dialog.locator('li').filter({ hasText: boxA });
+    await expect(dialog.locator('li').filter({ hasText: boxB })).toContainText(location);
+    await expect(dialog.locator('li').filter({ hasText: /WHOLE-/u })).toHaveCount(5);
+    await first.getByRole('button', { name: '이어서 작업' }).click();
+    await expect(page.locator('#cartonCurrent')).toHaveText(boxA);
+    await expect(input(page)).toBeEnabled();
+    await expect(page.getByRole('region',{name:'고정된 스캔',exact:true})).toContainText(unknown);
+    await page.locator('#cartonUndo').click();
+    await enterScan(input(page), code);
+    await expect(sequence(page)).toHaveText(['1','2']);
+    await clickReceiptAction(page,'#cartonFinish');
+    await expect(feedback(page)).toHaveText('검수를 완료했어요.');
+    await context.setOffline(false);
+    await expect.poll(async () => (await checkpointEvents(page)).map(events => events.map(event => event.value)))
+      .toEqual([['0001234567891'], ...whole.map(() => [code])]);
+  } finally {
+    await context.close();
+  }
+});
+
+test('an Inventory work copy restores a missing draft with the matching reference and respects retirement', async ({beam: page}, testInfo) => {
+  await load(page);
+  await chooseInventoryScope(page,location,boxA);
+  await enterScan(input(page),code);
+  await expect.poll(async () => (await checkpointEvents(page))[0]?.length).toBe(1);
+  const before = (await checkpointEvents(page))[0];
+  await goBeamHome(page);
+  await page.locator('#beamUnfinishedWork').click();
+  let row = page.locator('#beamUnfinishedDialog li').filter({ hasText: boxA });
+  const download = page.waitForEvent('download');
+  await row.getByRole('button',{name:'작업 사본 저장'}).click();
+  const path = testInfo.outputPath('inventory-work.json');
+  await (await download).saveAs(path);
+  await page.reload();
+  // Simulate loss of the draft body while preserving the run and its directory.
+  await page.evaluate(async () => {
+    const { createIndexedRecoveryStore } = await import(new URL('platform/indexed-recovery.js', document.baseURI));
+    const store = createIndexedRecoveryStore(undefined,'beam-inspection-completions');
+    return store.transact('readwrite',(records,finish)=>{
+      const request=records.getAll();
+      request.onsuccess=()=>{
+        const draft=request.result.find(value=>value.kind==='inventory-checkpoint');
+        if(draft)records.delete(draft.key);
+        finish();
+      };
+    });
+  });
+  await load(page);
+  await chooseInventoryScope(page,location,boxA);
+  await expect(input(page)).toBeEnabled();
+  await goBeamHome(page);
+  await page.locator('#beamUnfinishedWork').click();
+  async function importCopy(){
+    await page.locator('#beamUnfinishedFile').setInputFiles(path);
+    await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
+  }
+  await importCopy();
+  await expect.poll(checkpointEvents.bind(null,page)).toEqual([before]);
+  row=page.locator('#beamUnfinishedDialog li').filter({hasText:boxA});
+  await row.getByRole('button',{name:'이어서 작업'}).click();
+  await expect(input(page)).toBeEnabled();
+  await page.locator('#cartonUndo').click();
+  await expect.poll(checkpointEvents.bind(null,page)).toEqual([]);
+  await goBeamHome(page);
+  await page.locator('#beamUnfinishedWork').click();
+  await importCopy();
+  await expect(page.locator('#beamUnfinishedStatus')).toContainText('열 수 없어요');
+  expect(await checkpointEvents(page)).toEqual([]);
+});
+
+test('combined reference replacement isolates saved inventory draft by workbook', async ({beam:page})=>{
+  const {referenceSettings,chooseReferenceFile,mapWorkbook,mapConfirm,annexMapping}=await import('./reference-fixture.mjs');
+  const {goBeamHome}=await import('./beam-fixture.mjs');
+  await load(page,2);
+  await chooseInventoryScope(page,location,boxA);
+  await enterScan(input(page),code);
+  await expect.poll(async()=> (await checkpointEvents(page))[0]?.length).toBe(1);
+  await chooseReferenceFile(page,await referenceSettings(page),workbook(5));
+  await mapConfirm(await mapWorkbook(page,'Fictional Annex',annexMapping)).click();
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+  await goBeamHome(page);
+  await openCartons(page,'Inventory');
+  await chooseInventoryScope(page,location,boxA);
+  await expect(input(page)).toBeEnabled();
+  await expect(sequence(page)).toHaveCount(0);
+  await expect(page.locator('#cartonInspectionCount')).toContainText('5');
+  await chooseReferenceFile(page,await referenceSettings(page),workbook(2));
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+  await goBeamHome(page);
+  await openCartons(page,'Inventory');
+  await chooseInventoryScope(page,location,boxA);
+  await expect(sequence(page)).toHaveCount(1);
 });

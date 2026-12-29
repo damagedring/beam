@@ -27,6 +27,11 @@ export function bindProductCodeCopy(doc, isEnglish) {
       status.replaceChildren();
     }, 1400);
   }
+  new win.MutationObserver(()=>{
+    operation++;win.clearTimeout(timer);
+    if(activeBadge)delete activeBadge.dataset.copyFeedback;
+    activeBadge=null;status.replaceChildren();
+  }).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   // A pointer copy should not steal focus from the current scan field.
   doc.addEventListener('mousedown', event => {
     if (event.button === 0 && event.target.closest?.(selector) && doc.activeElement?.matches('input,textarea')) {

@@ -1,6 +1,6 @@
 import {expect} from '@playwright/test';
 import {buffer} from 'node:stream/consumers';
-import { goBeamHome, clickReceiptAction,openWorkFolderManager,test} from './beam-fixture.mjs';
+import { goBeamHome, clickReceiptAction,leaveFinishedLauncher,openWorkFolderManager,test} from './beam-fixture.mjs';
 
 const at='2026-04-20T02:30:00Z';
 const raw=['A','B'].map(receipt=>({receipt,external:'REF-'+receipt,seller:'Store '+receipt,
@@ -76,6 +76,7 @@ test('a finished ASN stays locked and keeps the reported discrepancy after split
     await clickReceiptAction(page,'#confirmInspection');
     await page.locator('#confirmDifferenceAccept').click();
     await expect(page.locator('#barcode')).toBeDisabled();
+    await leaveFinishedLauncher(page,{receipt:'Store B',identifier:'REF-B'});
     await clickReceiptAction(page,'#returnReview');
     await page.getByRole('button',{name:'고객사에 전달했어요',exact:true}).click();
     await page.locator('#discrepancyReviewClose').click();

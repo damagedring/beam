@@ -1,5 +1,10 @@
 # Beam design ownership
 
+The Home unfinished-work action uses the shared utility dialog and completion
+controls. Each workflow supplies its authorized scope label, progress, resume
+and reconnect actions. The organization reference panel owns inbox delivery
+status and the manager's collection and publication controls.
+
 Beam uses shared tokens for color, typography and controls. Workflow views choose which facts to show and where their controls sit. The status palette in `src/styles/tokens/status.css` distinguishes a recorded scan verdict, current quantity coverage and work that needs review. Recorded excess rows and their progress markers share one warning fill. The recent ledger and comparison tables use their own surfaces and dividers.
 
 | Role | Source owner |
@@ -8,6 +13,7 @@ Beam uses shared tokens for color, typography and controls. Workflow views choos
 | Touch dimensions and circular control geometry | `styles/tokens/controls.css`, `styles/control-geometry.css` |
 | Navigation, inspector hierarchy and overview regions | `styles/header-navigation.css`, `styles/command-bar.css`, `styles/inspection-rail.css`, `styles/inspection-layout.css` |
 | Inspector material, readout, Results and scan dock | `components/inspection-console/`: `material.css` and `ledger.css` own surface and row material, `last-scan.css` owns the readout, `results.css` owns the Results card and actions, `mobile-density.css` owns compact layout and `scan-dock.css` owns the anchored input. |
+| Read-only RAW spreadsheet page and its local selection/filter state | `components/inspection-console/inspection-table.js`, `inspection-table-model.js`, `inspection-table.css`; the workflow supplies exact scan/action scope and source provenance. |
 | Active workspace baseline for shared controls and historical overrides | `styles/workspace-foundation.css`; the file retains its established cascade and is not removable legacy code. |
 | Dialog glass and reduced-effects behavior | `styles/frosted-surfaces.css`, `styles/glass.css` |
 | Receipt stock, expanded paper dialog and scrolling | `styles/receipt-paper.css`, `components/folder-reel/expanded-paper.css` |
@@ -101,6 +107,14 @@ The Returns-only collection card, count capsule and ephemeral Recent Input-to-ca
 
 The selected inspection archive uses the shared read-only comparison and chronology view and Settings modal material, without another paper frame or live controls. The separate cold reader is a small entry surface, not the inspection workspace. Operational totals and scope identity lead; historical times and omissions remain secondary. The per-workflow meaning, such as physical-only Blind counts or Inventory paste import times, comes from the validated archived record.
 
-The inspection dock and launcher share the lower-screen anchor. The launcher modal owns only navigation, transient search state and backdrop. The contextual Returns header, dock and Escape share this owner, including receipt-layer dismissal and scanner focus restoration. The work surface keeps ownership of draft input and stored scan evidence. Its New work action opens the same return-work chooser as the Returns search shortcut. Receipt stock, folder geometry and the vertical carton detachment stay with their existing owners; no second framed search surface or independent scan ledger is introduced.
+The inspection dock and launcher share the lower-screen anchor. The launcher modal owns only navigation, transient search state and backdrop. The contextual Returns header, dock and Escape share this owner, including receipt-layer dismissal and scanner focus restoration. The work surface keeps ownership of draft input and stored scan evidence. Its independently positioned, labeled New work action opens the same return-work chooser as the Returns search shortcut without requiring a workflow selection. It is separate from the input capsule and keeps its safe-area padding. The legacy search-screen fallback sits at the upper left. Receipt stock, folder geometry and the vertical carton detachment stay with their existing owners; no second framed search surface or independent scan ledger is introduced.
 
-The Home surface mounts the same launcher controls in the document rather than as a modal. Home owns the Beam wordmark, page backdrop and recent-work list presentation. The digital wordmark tracking and symbol gap come from shared typography tokens. Launcher work labels use Geist at an explicit weight rather than relative bold, with Pretendard for the Korean companion label. Outlined print artwork is separate. The existing command bar continues to own search and receipt state in both placements; work and recovery owners supply resumable records.
+The Home surface mounts the same launcher controls in the document rather than as a modal. Home owns the Beam wordmark, page backdrop and recent-work list presentation. The digital wordmark tracking and symbol gap come from shared typography tokens; the wordmark is optically sized relative to the unmodified pixel mark. Launcher work labels use Geist at an explicit weight rather than relative bold, with Pretendard for the Korean companion label. Outlined print artwork is separate. The existing command bar continues to own search and receipt state in both placements; work and recovery owners supply resumable records.
+
+The active-work launcher keeps the Home command controls but replaces the Home wordmark with a decorative footer symbol. The launcher owns the completion pair: receipt first, Results second, stacked in narrow viewports. Workflow owners supply the confirmed result and scoped actions. Closing the launcher leaves the completed scope in place.
+The standalone master archive uses the same Settings dialog, action capsules,
+and read-only inspection view. Its directory and history are archive screens,
+not live console actions. Count, hold, and corruption states appear in text;
+the scan dock and launcher remain separate. Destructive or durable-output
+actions on the mixed form use deliberate Ctrl+Enter or pointer activation
+without taking typing and navigation keys from the adjacent filters.

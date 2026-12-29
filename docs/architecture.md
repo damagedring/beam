@@ -7,6 +7,7 @@
 | Returns scan submission, undo or reset | `features/returns/scan-commands.js` owns event mutations and calls the workbench's routing and display callbacks. `domain/reconcile.js` classifies input and owns the incremental index. Initial assignment, automatic routing and manual reassignment retain separate verdict rules. |
 | Outbound or Inventory scope, undo or completion | `features/cartons/model.js` owns in-tab work per workflow and order. It tallies counts by carton and maintains an order-wide projection. `domain/carton-verification.js` indexes immutable reference groups and preserves barcode precedence over SKU. Immutable Single order and DAS search projections reference the same orders; neither creates work records. The carton workspace owns the selected scope and scan admission. `features/cartons/inspection-view.js` paints Last Scanned, Results and Recent inputs from projected data and calls back to the workspace for case edits. The receipt reel and detachable carton slips own navigation and focus restoration. |
 | Reference workbook or profile schema | `import/workbook.js` reads and validates local files. `import/mapping/profiles.js` validates columns, matches saved header names and preserves existing profile formats. `features/cartons/reference.js` matches and validates each optional workflow connection separately. The workbench coordinates review, apply and profile persistence. |
+| Read-only source-table provenance | `domain/source-projection.js` keeps bounded literal imported cells in WeakMaps keyed by normalized row identity; no serialized or provider schema changes. The shared inspection table projects only retained scan evidence and recorded actions against unambiguous scoped source rows. |
 | Browser scanner, audio, storage or print | `platform/inspection-input.js` binds the workflow's keyboard policy to the pure timing parser. `platform/scan-audio.js`, `platform/indexed-recovery.js`, `platform/reference-fingerprint.js` and `platform/print.js` contain the corresponding browser effects. |
 | Returns recovery | `features/returns/recovery.js` coordinates reference and lookup fingerprints, scoped ASN checkpoints and restore confirmation. Outbound `features/cartons/drafts.js` owns checkpoints and coordinates admission with the completion repository. Inventory work uses `features/cartons/inventory-checkpoints.js` for batched browser-local saves; the completion repository owns durable revision checks and atomic finish/cleanup. |
 | Product identity, report or label | `components/product-identity`, `components/print` and `components/product-labels` own markup and component styles. Code 128 encoding, label planning and brand normalization are in `domain/`. |
@@ -36,6 +37,23 @@ The current Outbound reference fingerprint includes the effective case input and
 Scoped Returns checkpoints retain the working ASN baseline, work envelope and workspace. The default workspace can read the prior format with the same saved revision and timestamp. B2C Intake has its own workspace and profile scope, receipt attempt and event timestamps. Its default workspace reads existing Intake history in place. A Returns box-collection acknowledgment is optional per-work metadata scoped to the exact ASN, product, scan IDs and comparison evidence. It travels through the same validated work envelope; it neither changes scans nor grants inspection completion.
 
 ## Scoped delivery and the camera
+
+The organization archive adapter is optional and explicitly bound to an approved
+worker, scope, profile revision, inbox, storage destination, protection mode and
+consent generation. The completion transaction can enroll its archive obligation
+alongside existing summary delivery. The shared outbox reserves bytes for the
+evidence, then replaces it with exact packaged bytes before sending. A receipt
+must match the captured binding, delivery ID, workflow, revision, size and digest.
+Configured Intake uses a scoped workspace in the completion database so the
+last accepted scan and its obligation can commit together. The existing local
+Intake database remains the source for local work.
+
+The manager keeps per-inbox receipts and cursors in its collection journal.
+Verified publication uses the existing master container, an independently
+configured verification key, staged readback and a conditional head switch.
+The isolated provider implements the storage condition and retains previous
+generations. Provider support for unattended publication requires separate
+qualification.
 
 `app/completion-delivery.js` captures the authorized destination and projects an inspection to a provider log or an organization summary. `platform/completion-deliveries.js` owns the versioned local outbox. Carton Finish and delivery enrollment commit in the same IndexedDB transaction. Returns records an exact completion journal and its pending delivery together, then reconciles the journal against matching work evidence when restoring the inspection. The queue is bounded by entry count and bytes. Enrollment failure keeps the local result and surfaces a warning.
 
@@ -96,3 +114,14 @@ Checkpoint changes and Finish admission share a per-carton, same-origin Web Lock
 A known damaged action stream retains valid effective scans and the identifiable prefix; its exact draft revision governs repair. Device quota blocks Finish without reclassifying the error as a delivery failure. No comparison or historical action is replayed against a later workbook.
 
 `features/returns/intake-store.js` writes the original product-only plan once, with the first accepted event. Its ledger still uses the existing workspace/profile/run and newest-first event pages. The last accepted product is the existing completion boundary; the original labels, accepted sequence and captured values remain separate from live lookup and stamps. Evidence-bearing receipts use a new compatible-reader schema to fence older writers. History validates the selected revision and product membership and reads at most 100 events in a selected page. Missing, outdated, clipped, expired and partial details are not treated as fresh or completed work. Existing local retention and provider projections are unchanged.
+
+### Local master archive
+
+The standalone archive reader owns the manager entry and read-only navigation.
+`src/master-archive/manager.js` is the operation boundary; it does not open
+IndexedDB, change profiles, or send provider work. Its format, journal,
+reconciliation, projection and bounded ZIP reader are independent of the UI
+and of live scan state. Keep native single-inspection validation in the
+existing local archive exchange. The master may retain a byte-exact child
+representation without admitting any facts, and a journal decision cannot
+replace validation of the selected original.

@@ -31,6 +31,8 @@ export function validPhysicalCount(record, workspaceId = defaultInspectionWorksp
   if(record.key===base&&record.predecessor!==undefined)return false;
   if (record.version === 2 && record.kind !== 'physical-return-count') return false;
   if (record.publication !== undefined && (record.version !== 2 || !validPhysicalPublication(record.publication))) return false;
+  if (record.archiveDelivery !== undefined && (!record.publication ||
+      !bounded(record.archiveDelivery?.destination, 2048) || !/^[a-f0-9]{64}$/.test(record.archiveDelivery?.generation))) return false;
   if (record.legacyReference!==undefined&&!validLegacyReference(record.legacyReference))return false;
 
   if(record.fieldInspection!==undefined&&(record.fieldInspection!==true||record.version!==2))return false;
@@ -81,6 +83,8 @@ export function createPhysicalCountStore(workspaceId = defaultInspectionWorkspac
     db: storage, namespace:'physical-returns', workspace:workspaceId, rawPrefix:prefix,
     summarize:r=>({id:r.key,waybill:r.waybill,store:r.store,revision:r.revision,finishedAt:r.finishedAt,...(r.fieldInspection?{fieldInspection:true}:{}),...(r.untracked?{untracked:true}:{}),
       ...(r.legacyReference?.order?{referenceOrder:r.legacyReference.order}:{}),
+      ...(!r.finishedAt?{quantity:r.events.reduce((sum,event)=>sum+event.qty,0)}:{}),
+      ...(!r.finishedAt&&r.publication?{binding:{destination:r.publication.route.destination,profile:r.publication.route.profile}}:{}),
       updatedAt:r.events.at(-1)?.at ?? r.finishedAt ?? '1970-01-01T00:00:00.000Z'}),
     validate:r=>validPhysicalCount(r,workspaceId),
   });
@@ -146,6 +150,7 @@ export function createPhysicalCountStore(workspaceId = defaultInspectionWorkspac
   }
   return {
     read, summaries, list, page, openCorrection:attempts.open, resumeCorrection:attempts.resume, history:attempts.history, hasCorrection:attempts.hasDraft,
+    correctionPage:options=>attempts.pageDrafts({...options,rawPrefix:prefix}), readCorrectionDraft:attempts.readDraft,
     async readPortableSelection({key,waybill,revision,historical=false}) {
       if(!waybill||waybill!==physicalWaybill(waybill)||!Number.isSafeInteger(revision)||revision<1||
         typeof historical!=='boolean')return {status:'unsupported'};
@@ -153,7 +158,7 @@ export function createPhysicalCountStore(workspaceId = defaultInspectionWorkspac
       if(key!==base&&physicalAttemptBase(key)!==base)return {status:'unsupported'};
       return attempts.portable({base,key,revision,historical});
     },
-    async save(record, expected, entries = []) {
+    async save(record, expected, entries = [], current=()=>true) {
       if (record.workspaceId !== undefined && record.workspaceId !== workspaceId) throw Error('Invalid physical count workspace');
       const entry = {...record, kind:'physical-return-count', version:2, workspaceId, revision:(expected ?? 0) + 1};
       if (!validPhysicalCount(entry, workspaceId)) throw Error('Invalid physical return record');
@@ -163,9 +168,10 @@ export function createPhysicalCountStore(workspaceId = defaultInspectionWorkspac
       return db.transact('readwrite',(store,finish)=>{
         const request=store.get(entry.key);
         request.onsuccess=()=>{
-          if ((request.result??baseline)?.finishedAt || (request.result?.revision ?? baseline?.revision ?? null) !== expected) {finish('conflict');return;}
+          if (!current()||(request.result??baseline)?.finishedAt || (request.result?.revision ?? baseline?.revision ?? null) !== expected) {finish('conflict');return;}
           writeCompletionDeliveries(store,entries,enrolled=>{
             if (!enrolled) {finish('capacity');return;}
+            if (!current()) {store.transaction.abort();return;}
             try {
               store.put(entry);directory.put(store,entry,request.result);finish('saved');
             } catch {

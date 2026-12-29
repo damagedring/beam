@@ -13,9 +13,10 @@ function dateParts(record) {
   return Object.fromEntries(formatters.get(zone).formatToParts(new Date(record.at)).map(({ type, value }) => [type, value]));
 }
 
-export function createIntakeStamps({ store, scope, planFor, current, document }) {
+export function createIntakeStamps({ storeFor, scope, planFor, current, document }) {
   let epoch = 0, sequence = 0, lastScope;
-  const same = (a, b) => a?.raw === b.raw && a.catalog === b.catalog && a.profile === b.profile;
+  const same = (a, b) => !!a && a.raw === b.raw && a.catalog === b.catalog && a.profile === b.profile &&
+    storeFor(a)===storeFor(b);
   function describe(slot, visible) {
     const owner = slot.closest('button');
     if (!owner) return;
@@ -43,7 +44,7 @@ export function createIntakeStamps({ store, scope, planFor, current, document })
       const receipt = slot.dataset.intakeStamp;
       if (!jobs.has(receipt)) {
         const plan = planFor(receipt, context);
-        jobs.set(receipt, plan?.status === 'ready' ? store.read(context.profile, plan).then(record =>
+        jobs.set(receipt, plan?.status === 'ready' ? storeFor(context).read(context.profile, plan).then(record =>
           intakeRecordMatches(plan, record) && record.recorded === plan.expected ? record : null)
           .catch(() => undefined) : Promise.resolve(undefined));
       }

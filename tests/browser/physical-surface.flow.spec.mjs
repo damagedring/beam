@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import { expect } from '@playwright/test';
 import { clickReceiptAction, goBeamHome, enterScan, loadReturnsFixture, test } from './beam-fixture.mjs';
 
@@ -229,6 +230,7 @@ test('blind uses the wide console lanes and the shared 18-to-5 recent scan windo
   await expect(scan).toBeInViewport();
   await page.screenshot({path:info.outputPath('blind-mobile-common.png'),animations:'disabled'});
   await clickReceiptAction(page,'#physicalFinish');
+  await leaveFinishedLauncher(page,{next:true,result:'20 EA'});
   await expect(page.locator('#physicalActive')).toBeHidden();
   await enterScan(page.locator('#physicalWaybill'),'00001234567890');
   await expect(page.locator('#physicalActive')).toHaveAttribute('data-complete','true');

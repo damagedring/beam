@@ -1,6 +1,67 @@
 import { expect } from '@playwright/test';
 import { test } from './beam-fixture.mjs';
 
+test('intake final append and archive enrollment survive restart together', async ({beam:page})=>{
+  const testData=await page.evaluate(()=>{
+    const plan={receipt:'INTAKE-1',waybill:'TEST-1',expected:2,
+      signature:JSON.stringify([['012345','SKU-A',2]])};
+    const binding={provider:'archive-inbox',destination:'synthetic-inbox',generation:'consent-1'};
+    return {plan,binding,database:'beam-intake-archive-'+crypto.randomUUID()};
+  });
+  const run=(step)=>page.evaluate(async ({plan,binding,database,step})=>{
+    const load=path=>import(new URL(path,document.baseURI));
+    const {createIndexedRecoveryStore}=await load('platform/indexed-recovery.js');
+    const {createIntakeStore}=await load('features/returns/intake-store.js');
+    const {createCompletionDeliveryStore}=await load('platform/completion-deliveries.js');
+    const storage=createIndexedRecoveryStore(undefined,database);
+    const archive={route:binding,current:()=>step!=='blocked'};
+    plan.scannable=new Map([['012345',2]]);
+    const intake=createIntakeStore({storage,workspaceId:'archive-intake:worker-test',archive});
+    const deliveries=createCompletionDeliveryStore(storage), before=await intake.read('test-profile',plan);
+    let result;
+    if(step==='first'||step==='blocked'||step==='finish'){
+      result=await intake.append('test-profile',plan,'012345',
+        {expected:{runId:before?.runId??null,revision:before?.revision??0}});
+    }
+    const record=await intake.read('test-profile',plan), next=await deliveries.next(binding);
+    return {before:before?.recorded,recorded:record?.recorded,status:result?.status,
+      projection:next&&JSON.parse(next.text).record,delivery:next?.owner.revision,run:record?.runId};
+  },{...testData,step});
+  expect(await run('first')).toMatchObject({recorded:1,projection:null});
+  await page.reload();
+  expect(await run('blocked')).toMatchObject({before:1,recorded:1,status:'delivery-unavailable',projection:null});
+  await page.reload();
+  const finished=await run('finish');
+  expect(finished).toMatchObject({before:1,recorded:2,status:'recorded',delivery:finished.run,
+    projection:{revisionId:finished.run+':2',items:[['012345','SKU-A','','',2,2]]}});
+  expect(finished.projection.events.map(event=>event[1])).toEqual([1,2]);
+  await page.reload();
+  expect(await run('observe')).toMatchObject({before:2,recorded:2,delivery:finished.delivery,projection:finished.projection});
+});
+
+test('an editable intake copy preserves events and cannot replace completed work',async({beam:page})=>{
+  const result=await page.evaluate(async()=>{
+    const load=path=>import(new URL(path,document.baseURI));
+    const {createIndexedRecoveryStore}=await load('platform/indexed-recovery.js');
+    const {createIntakeStore}=await load('features/returns/intake-store.js');
+    const create=()=>createIntakeStore({storage:createIndexedRecoveryStore(undefined,'intake-copy-'+crypto.randomUUID())});
+    const original=create(),clean=create(),profile='test-profile';
+    const plan={receipt:'ASN-1',waybill:'TEST-COPY',expected:2,signature:JSON.stringify([['012345','SKU-A',2]]),
+      scannable:new Map([['012345',2]])};
+    await original.append(profile,plan,'012345');
+    const {rows:[summary]}=await original.historyPage(profile);
+    const copy=await original.editableCopy(profile,summary,()=>true);
+    const restored=await clean.restoreCopy(profile,copy,()=>true);
+    const before=await clean.read(profile,plan);
+    const [input]=await clean.events(profile,before);
+    await clean.append(profile,plan,'012345',{expected:{runId:before.runId,revision:before.revision}});
+    const replaced=await clean.restoreCopy(profile,copy,()=>true);
+    const after=await clean.read(profile,plan);
+    return {restored,replaced,original:copy.events[0].id,restoredId:input.id,recorded:after.recorded};
+  });
+  expect(result).toEqual({restored:true,replaced:false,original:result.restoredId,restoredId:result.original,recorded:2});
+});
+
 test('legacy intake resumes without changing its original timestamps or run history', async ({ beam: page }) => {
   const result = await page.evaluate(async () => {
     const load = path => import(new URL(path, document.baseURI));

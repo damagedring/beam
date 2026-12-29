@@ -1,3 +1,5 @@
+import {validateWorkPreferences,primaryWorkModes,recoveryLandingModes} from "./profiles.js";
+
 export function createMappingPreferences({getStore,isBusy,copy,modal,node,t,option,persist,refresh,draw,onError,
  defaultInspectionWorkspace,cartonProfiles,validateCartonMappings,
  returnReportFields,validateReturnReportProfile,dispatchFields,validateDispatchProfile,validateLabelPapers,locationTypeKey,readLocationRows}) {
@@ -81,6 +83,25 @@ export function createMappingPreferences({getStore,isBusy,copy,modal,node,t,opti
    const next=copy(getStore());next.profiles[active].labelPapers=papers;persist(next);refresh();
   }catch(e){if(e.name!=='AbortError')onError(e.message);}
  }
+ function workPreferences(){return validateWorkPreferences(getStore().profiles[getStore().active]?.workPreferences);}
+ async function editWorkPreferences(){
+  if(isBusy())return;
+  const active=getStore().active,previous=workPreferences();
+  try{
+   const value=await modal(t('기본 작업 및 복구 화면','Primary work and recovery'),body=>{
+    const primaryLabel=node('label',t('기본 작업 모드','Primary work mode')),primary=node('select',undefined,{id:'profilePrimaryWork'});
+    const names={returns:t('반품','Returns'),outbound:t('출고','Outbound'),inventory:t('재고관리','Inventory')};
+    for(const mode of primaryWorkModes)option(primary,mode,names[mode]);primary.value=previous.primary;primaryLabel.append(primary);
+    const recoverLabel=node('label',t('작업 복구 후 화면','After recovering work')),recover=node('select',undefined,{id:'profileRecoveryLanding'});
+    const choices={original:t('복구한 작업 계속하기','Continue recovered work'),primary:t('기본 작업 런처로 이동','Go to primary work launcher'),ask:t('복구할 때마다 선택','Choose each time')};
+    for(const mode of recoveryLandingModes)option(recover,mode,choices[mode]);recover.value=previous.recovery;recoverLabel.append(recover);
+    body.append(primaryLabel,recoverLabel,node('p',t('화면만 변경해요. 복구한 검수 기록과 작업 종류는 그대로 남습니다. 특정 작업의 재검수 및 범위 선택 복구는 그 작업에서 계속해요.','Only navigation changes. Recovered records and workflow remain unchanged. Scoped recovery and reinspections continue in their original work.'),{className:'small'}));
+    return ()=>validateWorkPreferences({primary:primary.value,recovery:recover.value});
+   },t('저장','Save'));
+   if(getStore().active!==active)return;
+   const next=copy(getStore());next.profiles[active].workPreferences=value;persist(next);
+  }catch(e){if(e.name!=='AbortError')onError(e.message);}
+ }
  function returnReportProfile(){return validateReturnReportProfile(getStore().profiles[getStore().active]?.returnReport);}
  async function editReturnReportProfile(){
   if(isBusy())return;
@@ -136,5 +157,5 @@ export function createMappingPreferences({getStore,isBusy,copy,modal,node,t,opti
   }catch(e){if(e.name!=='AbortError')onError(e.message);}
  }
  return {validateLocationRules,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,
-  editLocationRules,editLabelPapers,editReturnReportProfile,editDispatchProfile};
+  editLocationRules,editLabelPapers,editReturnReportProfile,editDispatchProfile,workPreferences,editWorkPreferences};
 }

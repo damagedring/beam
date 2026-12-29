@@ -11,6 +11,18 @@ const sameSelection=(expected,current)=>current?.runId===expected.runId &&
   current.expected===expected.expected && current.at===expected.at && current.receipt===expected.receipt;
 const shape=(value,fields)=>value && typeof value==='object' && Object.keys(value).sort().join(',')===fields;
 
+export function intakePortableEvent(event) {
+  return [event.id,event.sequence,event.code,event.at,event.timezone??null,event.input??null,event.inputSource??null];
+}
+
+export function intakePortableRecord(selected,productPlan,events,tallies) {
+  return {
+    workflow:'b2c-intake',workId:selected.runId,revisionId:selected.runId+':'+selected.revision,runId:selected.runId,
+    receipt:selected.receipt,completedAt:selected.at,events,
+    items:[...productPlan].map(([code,{sku,name,brand,expected}])=>[code,sku,name,brand,expected,tallies.get(code)||0]),
+  };
+}
+
 export function validatePortableIntake(value) {
   if(!shape(value,'completedAt,events,items,receipt,revisionId,runId,workId,workflow')||value.workflow!=='b2c-intake'||
      !identifier(value.receipt)||!identifier(value.runId)||value.runId!==value.workId||!instant(value.completedAt)||
@@ -59,18 +71,14 @@ export async function readPortableIntake({readPage,readSelection,summary},{signa
     if(page.integrity!=='complete')return {status:page.integrity==='expired'?'expired':'missing-page'};
     for(const event of page.rows){
       if(event.sequence!==nextSequence--||event.runId!==selected.runId)return {status:'missing-page'};
-      events.push([event.id,event.sequence,event.code,event.at,event.timezone??null,event.input??null,event.inputSource??null]);
+      events.push(intakePortableEvent(event));
       tallies.set(event.code,(tallies.get(event.code)||0)+1);
     }
     if(page.next!==null && (page.next!==nextSequence+1 || page.next>=(before??selected.recorded+1)))return {status:'missing-page'};
     before=page.next;
   }while(before!==null);
   if(nextSequence!==0)return {status:'missing-page'};
-  const record={
-    workflow:'b2c-intake',workId:selected.runId,revisionId:selected.runId+':'+selected.revision,runId:selected.runId,
-    receipt:selected.receipt,completedAt:selected.at,events:events.reverse(),
-    items:[...productPlan].map(([code,{sku,name,brand,expected}])=>[code,sku,name,brand,expected,tallies.get(code)||0]),
-  };
+  const record=intakePortableRecord(selected,productPlan,events.reverse(),tallies);
   const isCurrent=async()=>sameSelection(selected,await readSelection());
   const current=await isCurrent();
   signal?.throwIfAborted();

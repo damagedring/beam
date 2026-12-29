@@ -15,7 +15,7 @@
 }
 #beamSearch .beam-stage .beam-receipt[data-center="true"]{width:clamp(204px,19vw,254px)}
 #beamSearch .beam-stage .beam-receipt:not([data-center="true"]){height:auto!important}
-#beamSearch .beam-paper-ticket,#receiptBarcodeDialog .beam-paper-ticket{
+#beamSearch .beam-paper-ticket,#receiptBarcodeDialog .beam-paper-ticket,#beamCommandMatches .beam-ticket-quick{
  display:flex;flex-direction:column;gap:0;width:100%;min-width:0;min-height:0;box-sizing:border-box;
  text-align:start;padding:0!important;background:none!important;color:var(--paper-ink)!important;
  border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible
@@ -27,7 +27,7 @@
 #beamSearch .beam-paper-ticket .beam-center-date,#receiptBarcodeDialog .beam-paper-ticket .beam-center-date{display:block;padding:0;margin:0;text-align:end;color:var(--paper-muted);line-height:1.15}
 #beamSearch .beam-paper-ticket .beam-center-date time,#receiptBarcodeDialog .beam-paper-ticket .beam-center-date time{display:inline;color:var(--paper-ink);margin-left:3px}
 #beamSearch .beam-paper-ticket .beam-headline,#receiptBarcodeDialog .beam-paper-ticket .beam-headline{padding:2px 0 4px;margin:0;border:0;border-bottom:1px solid var(--paper-rule);color:var(--paper-muted)}
-#beamSearch .beam-paper-ticket .beam-ticket-pda,#receiptBarcodeDialog .beam-paper-ticket .beam-ticket-pda{margin:0;padding:0!important;border:0!important;border-radius:0;background:transparent!important;color:var(--paper-ink)}
+#beamSearch .beam-paper-ticket .beam-ticket-pda,#receiptBarcodeDialog .beam-paper-ticket .beam-ticket-pda,#beamCommandMatches .beam-ticket-quick .beam-ticket-pda{margin:0;padding:0!important;border:0!important;border-radius:0;background:transparent!important;color:var(--paper-ink)}
 .beam-paper-ticket .beam-ticket-pda-caption b{font:760 13px/1.15 var(--font-terminal);overflow-wrap:anywhere}
 .beam-paper-ticket .beam-ticket-pda-caption>span{font:650 9px/1.25 var(--font-terminal);color:var(--paper-muted)}
 .beam-paper-ticket :is(.beam-ticket-ref,.beam-ticket-more){color:var(--paper-muted)!important}
@@ -124,22 +124,22 @@
 
 /* Local intake completion is independent of WMS receipt status. */
 @media screen and (forced-colors:none) {
- #beamSearch .beam-paper-ticket:has([data-intake-state=pending],[data-intake-state=checking]){
+ :is(#beamSearch .beam-paper-ticket,#beamCommandMatches .beam-ticket-quick):has([data-intake-state=pending],[data-intake-state=checking]){
   --intake-pending-stock:rgb(232 232 232);
   --stub-stock:var(--intake-pending-stock);--sheet-stock:var(--intake-pending-stock)
  }
 }
-#beamSearch .beam-paper-party:has(.beam-intake-stamp:not([hidden])){
+#beamSearch .beam-paper-party:has(.beam-intake-stamp:not([hidden])),#beamCommandMatches .beam-ticket-quick .beam-paper-party:has(.beam-intake-stamp:not([hidden])){
  display:grid;grid-template-columns:minmax(0,1fr) max-content max-content;gap:6px;align-items:center
 }
-#beamSearch .beam-paper-party:has(.beam-intake-stamp:not([hidden]))>b:first-child{
+#beamSearch .beam-paper-party:has(.beam-intake-stamp:not([hidden]))>b:first-child,#beamCommandMatches .beam-ticket-quick .beam-paper-party:has(.beam-intake-stamp:not([hidden]))>b:first-child{
  overflow:hidden;text-overflow:ellipsis;white-space:nowrap
 }
-#beamSearch .beam-intake-stamp:not([hidden]){
+#beamSearch .beam-intake-stamp:not([hidden]),#beamCommandMatches .beam-ticket-quick .beam-intake-stamp:not([hidden]){
  display:grid;place-items:center;gap:1px;align-self:center;transform:rotate(-2deg);
  background:#eee;color:#252525;padding:3px 4px;border-radius:2px;box-shadow:inset 0 0 0 1px #707070;
  white-space:nowrap;font:650 9px/1.1 var(--font-terminal)
 }
-#beamSearch .beam-intake-stamp time{display:flex;gap:3px;align-items:baseline;color:inherit;font-size:9px}
-#beamSearch .beam-intake-stamp strong{font-size:14px;font-weight:820;letter-spacing:.01em}
-#beamSearch .beam-intake-stamp small{font:inherit;color:inherit}
+#beamSearch .beam-intake-stamp time,#beamCommandMatches .beam-ticket-quick .beam-intake-stamp time{display:flex;gap:3px;align-items:baseline;color:inherit;font-size:9px}
+#beamSearch .beam-intake-stamp strong,#beamCommandMatches .beam-ticket-quick .beam-intake-stamp strong{font-size:14px;font-weight:820;letter-spacing:.01em}
+#beamSearch .beam-intake-stamp small,#beamCommandMatches .beam-ticket-quick .beam-intake-stamp small{font:inherit;color:inherit}

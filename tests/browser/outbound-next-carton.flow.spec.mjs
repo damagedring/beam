@@ -48,6 +48,7 @@ for(const width of [390,1440]){
   await expect(page.locator('#outboundNextDialog')).toBeHidden();
   await finish.click();
   await accept.press('Control+Enter');
+  await page.locator('#beamCommandFinishedNext').click();
   const next=page.getByRole('dialog',{name:'다음 박스'}),field=next.getByRole('textbox',{name:'다음 박스 라벨'});
   await expect(next).toBeVisible();
   await expect(field).toBeFocused();
@@ -68,6 +69,7 @@ for(const width of [390,1440]){
   await expect(page.locator('#cartonScanSequence')).toBeHidden();
   await enterScan(input,'0002222222222');
   await clickReceiptAction(page,'#cartonFinish');
+  await page.locator('#beamCommandFinishedNext').click();
   await expect(next).toBeVisible();
   await next.getByRole('button',{name:'출고 검색으로'}).click();
   await expect(query).toBeFocused();

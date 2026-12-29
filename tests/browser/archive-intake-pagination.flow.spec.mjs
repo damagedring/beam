@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import { expect,test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { workbook, attachReference, openIntake } from './intake-fixture.mjs';
@@ -108,6 +109,7 @@ for(const mode of ['encrypted','plain'])test('selected '+mode+' Intake archive r
    if(index<100)await expect(page.locator('#returnIntakeProgress')).toHaveText((index+1)+' / 101 EA');
   }
   await expect(page.locator('#returnIntakeNotice')).toContainText('입고 기록 완료');
+  await leaveFinishedLauncher(page,{next:true,result:'101 / 101 EA'});
 
   await expect(page.locator('#returnIntakeHistory')).toHaveAttribute('open','');
   const matching=page.locator('#returnIntakeLog details').filter({has:page.locator('summary').getByText('ORDER-0',{exact:true})});

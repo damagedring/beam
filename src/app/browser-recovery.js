@@ -3,7 +3,8 @@ import { createBrowserRecovery, createReturnsRecoveryScope, hasRecoveryRecords, 
 
 export function attachReturnsRecovery({
  $,document,window,beamL,isEnglish,getState,noticeStrips,store,workspaceId,WorkDelta,validateSession,index,
- finishBrowserRecovery,resumeCorrection,uiConfirm,makeId,openUtilityDialog,
+ finishBrowserRecovery,resumeCorrection,afterRestore,uiConfirm,makeId,openUtilityDialog,
+ recoveryWorkspace=()=>workspaceId,
 }){
 function hasBrowserRecoveryWork(){return hasRecoveryRecords(getState());}
 let lastRecoveryNotice='';
@@ -57,16 +58,24 @@ function confirmBrowserRecoveryDiscard(){
  });
 }
 const reinspection=createReturnReinspectionStorage(store);
+let selectedScope;
+function scopedFor(context){
+ const owner=context?.owner??recoveryWorkspace();
+ if(!owner)return null;
+ if(selectedScope?.owner!==owner)selectedScope={owner,api:createReturnsRecoveryScope({
+  state:getState,workspaceId:owner,preparePayload:WorkDelta.preparePayload,validateEnvelope:WorkDelta.validateEnvelope,
+  validateSession,index,finish:next=>finishBrowserRecovery(next,false),
+ })};
+ return selectedScope.api;
+}
 const browserRecovery=createBrowserRecovery({
  store:{...store,write:reinspection.writePublishedCheckpoint},
+ enabled:()=>!!recoveryWorkspace(),
  context:()=>{
   const {data,customerNames}=getState();
-  return {reference:data,names:customerNames};
+  return {reference:data,names:customerNames,owner:recoveryWorkspace()};
  },
- scoped:createReturnsRecoveryScope({
-  state:getState,workspaceId,preparePayload:WorkDelta.preparePayload,validateEnvelope:WorkDelta.validateEnvelope,
-  validateSession,index,finish:next=>finishBrowserRecovery(next,false),
- }),
+ scopedFor,
  reference:WorkDelta.recoveryReference,
  hasWork:hasBrowserRecoveryWork,shouldOffer:offerRecoveryDraft,
  prepare:()=>WorkDelta.prepareSave({compact:true}),
@@ -75,7 +84,7 @@ const browserRecovery=createBrowserRecovery({
  confirmDiscard:confirmBrowserRecoveryDiscard,
  confirmReplace:()=>uiConfirm(beamL('이 기준 자료의 이전 복구본을 현재 검수 기록으로 바꿀까요?','Replace the previous recovery for this reference data with the current inspection records?')),
  finishRestore:plan=>finishBrowserRecovery(WorkDelta.finalizeRestore(plan)),
- resumeCorrection,
+ resumeCorrection,afterRestore,
  id:makeId,now:()=>new Date().toISOString(),paint:paintBrowserRecovery,
 });
 $('beamRecoverDraft').onclick=()=>browserRecovery.recover();
@@ -91,4 +100,21 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)void browse
 window.addEventListener('pagehide',()=>{void browserRecovery.flush();});
 void browserRecovery.flush();
  return browserRecovery;
+}
+
+export async function listUnfinishedReturns(browserRecovery, {after, limit}, l, reconnect) {
+ const page=await browserRecovery.listRecovery({after,limit});
+ return {
+  next:page.next,
+  entries:page.rows.map(row=>({
+   id:row.key, label:row.summary?.receipt||l('반품 검수 기록','Returns checkpoint'), savedAt:row.savedAt,
+   detail:row.correction?l('재검수 진행 중','Correction in progress'):'',
+   progress:row.summary?[
+    row.summary.quantity?row.summary.quantity.toLocaleString()+' EA':'',
+    row.summary.pending?row.summary.pending.toLocaleString()+l('건 배정 필요',' awaiting assignment'):'',
+   ].filter(Boolean).join(' · '):'',
+   state:row.damaged?'damaged':row.reconnect?'reconnect':'saved',
+   resume:still=>row.reconnect?reconnect(row,still):browserRecovery.recoverSelection(row,still),
+  })),
+ };
 }

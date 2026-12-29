@@ -3,13 +3,14 @@ import { createIndexedRecoveryStore } from './indexed-recovery.js';
 
 import { validOrganizationEvent } from './organization-history.js';
 
-/** @typedef {'google' | 'onedrive' | 'organization' | 'organization-drive'} DeliveryProvider */
-/** @typedef {'return' | 'outbound' | 'inventory' | 'blind-return'} DeliveryWorkflow */
+/** @typedef {'google' | 'onedrive' | 'organization' | 'organization-drive' | 'archive-inbox'} DeliveryProvider */
+/** @typedef {'return' | 'outbound' | 'inventory' | 'blind-return' | 'b2c-intake'} DeliveryWorkflow */
 /** @typedef {{fileId: string, revision: string}} OrganizationProfileIdentity */
 /** @typedef {{identity: OrganizationProfileIdentity, destination: string | null}} OrganizationAdmission */
 /** @typedef {{provider: DeliveryProvider, destination: string, generation: string, profile?: OrganizationProfileIdentity}} DeliveryAuthority */
 /** @typedef {{workspaceId: string, workflow: DeliveryWorkflow, runId: string, revision: string}} DeliveryOwner */
-/** @typedef {{kind: 'completion-delivery', version: 1, key: string, route: DeliveryAuthority, owner: DeliveryOwner, at: string, text: string, bytes: number, enqueueOrder?: number}} DeliveryEntry */
+/** @typedef {{body: Blob, digest: string, revision: string, workflow: string}} ArchiveDeliveryPackage */
+/** @typedef {{kind: 'completion-delivery', version: 1, key: string, route: DeliveryAuthority, owner: DeliveryOwner, at: string, text: string, bytes: number, enqueueOrder?: number, archivePackage?: ArchiveDeliveryPackage}} DeliveryEntry */
 /** @typedef {{workspaceId: string, runId: string, receipt: string}} ReturnLocation */
 /** @typedef {{receipt: string, batch: string, signature: string, at: string, outcome: string}} ReturnConfirmation */
 /** @typedef {{transact: <Result>(mode: 'readonly' | 'readwrite', run: (store: IDBObjectStore, finish: (value: Result) => void) => void) => Promise<Result>}} DeliveryStorage */
@@ -18,6 +19,8 @@ export const completionDatabase = 'beam-inspection-completions';
 const budgetKey=JSON.stringify(['completion-delivery-budget']);
 /** @param {string} destination */
 const acknowledgementKey = destination => JSON.stringify(['organization-drive-last-ack', destination]);
+/** @param {string} destination */
+const archiveReceiptKey = destination => JSON.stringify(['archive-inbox-last-receipt', destination]);
 /** @param {unknown} value @returns {value is number} */
 const validAcknowledgementTime = value => typeof value === 'number' &&
   Number.isSafeInteger(value) && value > 0 && value <= 8.64e15;
@@ -39,7 +42,12 @@ export function completionDelivery(route, owner, at, text) {
 }
 
 /** @param {DeliveryEntry[]} entries */
-export const requiresDeliveryAdmission = entries => entries.some(entry=>entry.route.provider==='organization-drive');
+export const requiresDeliveryAdmission = entries => entries.some(entry=>
+  entry.route.provider==='organization-drive'||entry.route.provider==='archive-inbox');
+
+/** @param {DeliveryAuthority} authority */
+const deliveryPrefix = authority =>
+  JSON.stringify(['completion-delivery',authority.provider,authority.destination]).slice(0,-1)+',';
 
 /** @param {DeliveryEntry} value @param {DeliveryAuthority} authority @param {boolean} previous */
 function authorized(value, authority, previous) {
@@ -113,11 +121,22 @@ function readOrganizationQueue(records, range, authority, previous, finish) {
 export function createCompletionDeliveryStore(store = createIndexedRecoveryStore(undefined,completionDatabase)) {
   /** @param {DeliveryAuthority} authority @param {boolean} [previous] @returns {Promise<DeliveryEntry | null>} */
   function next(authority, previous=false) {
-    const start=JSON.stringify(['completion-delivery',authority.provider,authority.destination]).slice(0,-1)+',';
+    const start=deliveryPrefix(authority);
     return store.transact('readonly',(records,finish)=>{
       const range=IDBKeyRange.bound(start,start+'\uffff');
       if(authority.provider==='organization-drive'){
         readOrganizationQueue(records,range,authority,previous,finish);
+        return;
+      }
+      if(authority.provider==='archive-inbox'){
+        /** @type {DeliveryEntry | null} */
+        let oldest=null;
+        read(records.openCursor(range),function collect(cursor){
+          if(!cursor){finish(oldest);return;}
+          const entry=cursor.value;
+          if(authorized(entry,authority,false)&&(!oldest||enqueueOrder(entry)<enqueueOrder(oldest)))oldest=entry;
+          cursor.continue();
+        });
         return;
       }
       const request=records.openCursor(range);
@@ -127,6 +146,60 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
         if(authorized(cursor.value,authority,previous)){finish(cursor.value);return;}
         cursor.continue();
       };
+    });
+  }
+
+  /** @param {DeliveryEntry} entry @param {ArchiveDeliveryPackage} packed @returns {Promise<DeliveryEntry | null>} */
+  function packArchive(entry, packed) {
+    return store.transact('readwrite',(records,finish)=>read(records.get(entry.key),current=>{
+      if(entry.route.provider!=='archive-inbox'||!authorized(current,entry.route,false)){finish(null);return;}
+      if(current.archivePackage){finish(current);return;}
+      if(current.text!==entry.text||!packed.body.size){finish(null);return;}
+      read(records.get(budgetKey),budget=>{
+        const bytes=budget.bytes-current.bytes+packed.body.size;
+        if(bytes>byteLimit){finish(null);return;}
+        const next={...current,text:'',bytes:packed.body.size,archivePackage:packed};
+        records.put(next);
+        records.put({...budget,bytes});
+        finish(next);
+      });
+    }));
+  }
+
+  /** @param {DeliveryEntry} entry @param {string} receivedAt @returns {Promise<boolean>} */
+  function acknowledgeArchive(entry, receivedAt) {
+    return store.transact('readwrite',(records,finish)=>read(records.get(entry.key),current=>{
+      if(entry.route.provider!=='archive-inbox'||!authorized(current,entry.route,false)||!entry.archivePackage||
+         current.archivePackage?.digest!==entry.archivePackage.digest){finish(false);return;}
+      read(records.get(budgetKey),budget=>read(records.get(archiveReceiptKey(entry.route.destination)),previous=>{
+        records.delete(entry.key);
+        records.put({...budget,count:budget.count-1,bytes:budget.bytes-current.bytes});
+        records.put({key:archiveReceiptKey(entry.route.destination),kind:'archive-inbox-last-receipt',
+          at:previous?.at>receivedAt?previous.at:receivedAt});
+        finish(true);
+      }));
+    }));
+  }
+
+  /** @param {DeliveryAuthority} authority @returns {Promise<{pending:number,bytes:number,oldest:string|null,lastReceipt:string|null}>} */
+  function archiveStatus(authority) {
+    const prefix=deliveryPrefix(authority);
+    return store.transact('readonly',(records,finish)=>{
+      let pending=0, bytes=0;
+      /** @type {string | null} */
+      let oldest=null;
+      read(records.openCursor(IDBKeyRange.bound(prefix,prefix+'\uffff')),function scan(cursor){
+        if(!cursor){
+          read(records.get(archiveReceiptKey(authority.destination)),last=>finish({pending,bytes,oldest,lastReceipt:last?.at??null}));
+          return;
+        }
+        if(authorized(cursor.value,authority,true)){
+          pending++;
+          bytes+=cursor.value.bytes;
+          if(oldest===null||cursor.value.at<oldest)oldest=cursor.value.at;
+        }
+        cursor.continue();
+      });
     });
   }
 
@@ -193,7 +266,7 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
           }
         }
         writeCompletionDeliveries(records,entries,enrolled=>{
-          if(!enrolled&&org){finish({enrolled:false,at:confirmation.at});return;}
+          if(!enrolled&&requiresDeliveryAdmission(entries)){finish({enrolled:false,at:confirmation.at});return;}
           records.put({kind:'return-completion-journal',key,hash,...confirmation,enrolled,
             ...(org?{deliveryDestination:org.route.destination,deliveryRevision:org.owner.revision}:{})});
           finish({enrolled,at:confirmation.at});
@@ -212,12 +285,12 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
     return {receipt,batch,at,outcome,signature};
   }
 
-  return {next,acknowledge,lastOrganizationAcknowledgement,saveReturn,recoverReturn};
+  return {next,acknowledge,lastOrganizationAcknowledgement,saveReturn,recoverReturn,packArchive,acknowledgeArchive,archiveStatus};
 }
 
 /** @param {Record<string, unknown>} entry */
 export function isDeliveryState(entry) {
-  return ['completion-delivery','completion-delivery-budget','return-completion-journal','organization-drive-last-ack','physical-return-count'].includes(String(entry.kind));
+  return ['completion-delivery','completion-delivery-budget','return-completion-journal','organization-drive-last-ack','archive-inbox-last-receipt','physical-return-count'].includes(String(entry.kind));
 }
 
 /** @param {Record<string, unknown>} entry @param {number} now */

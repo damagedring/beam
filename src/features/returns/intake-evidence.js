@@ -16,7 +16,11 @@ export function captureIntakePlan(plan, key, runId) {
     if (remaining < 0) return null;
     products.push({ code, sku, name, brand, expected });
   }
-  return { key: intakePlanKey(key), version: intakeEvidenceVersion, runId, products };
+  const packageCodes = [...plan.packageCodes ?? []], packageAliases = [...plan.packageAliases ?? []];
+  for (const value of [...packageCodes, ...packageAliases]) {
+    if (!value || !valid(value, 200) || (remaining -= value.length + 16) < 0) return null;
+  }
+  return { key: intakePlanKey(key), version: intakeEvidenceVersion, runId, products, packageCodes, packageAliases };
 }
 
 export function readIntakePlan(raw, shipment) {
@@ -40,7 +44,16 @@ export function readIntakePlan(raw, shipment) {
     if (remaining < 0) return { status: 'omitted' };
     products.set(item.code, item);
   }
-  return { status: 'ready', products };
+  const checkedPackages = values => {
+    if (!Array.isArray(values) || values.length > planBudget / 16) return null;
+    for (const value of values) {
+      if (!value || !valid(value, 200) || (remaining -= value.length + 16) < 0) return null;
+    }
+    return new Set(values);
+  };
+  const packageCodes = checkedPackages(raw.packageCodes ?? []), packageAliases = checkedPackages(raw.packageAliases ?? []);
+  if (!packageCodes || !packageAliases || [...packageCodes].some(code => products.has(code))) return { status: 'missing' };
+  return { status: 'ready', products, packageCodes, packageAliases };
 }
 
 export function intakeEventEvidence(runId, sequence, code, input, sku) {

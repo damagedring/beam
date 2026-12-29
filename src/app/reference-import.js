@@ -1,3 +1,4 @@
+import {sourceFromRow} from '../domain/source-projection.js';
 import { createOriginalOrderReturnSearch } from '../domain/original-order-return-candidates.js';
 import { referenceConnected } from './reference-panel.js';
 import { createWorkbookSource } from '../import/workbook.js';
@@ -51,9 +52,9 @@ return async (selection,{origin}={})=>{
 
 export function attachReferenceImport({
  $,document,isEnglish,getState,isBusy,setBusy,closeSettings,Engine,MappingUI,MappingCore,PhoneOrderCore,PhoneOrderUI,
- readWorkbook,readSpreadsheet,prepareCartonReferences,cartonWorkspace,noticeStrips,notice,showImportNotice,
+ readWorkbook,readSpreadsheet,prepareCartonReferences,cartonWorkspace,noticeStrips,notice,showImportNotice,localizeError=(value)=>value,
  closeReceiptList,closeStoreList,changed,draw,replaceData,updateDataRows,updateDataApply,finishDataImport,dataImportError,
- beamResetSelection,beamView,beamRender,openUtilityDialog,navigation,focusBeamInput,dataDefinitions,showImportProgress,refreshPhysicalReference,
+ beamResetSelection,beamView,beamRender,openUtilityDialog,navigation,focusBeamInput,dataDefinitions,showImportProgress,refreshPhysicalReference,onWorkbookSettled=()=>{},
 }){
  const l=(ko,en)=>isEnglish()?en:ko;
  function showAppliedWorkbook(file,mixed){
@@ -88,14 +89,15 @@ async function applyLiveChannelProfile(source,profile){
   return previous.length===next.length&&previous.every(k=>Object.hasOwn(parsed[i],k)&&row[k]===parsed[i][k]);
  }))return false;
  const raw=original.map((row,i)=>{
-  const next=parsed[i];if(Object.hasOwn(next,'returnChannel'))return row.returnChannel===next.returnChannel?row:{...row,returnChannel:next.returnChannel};
-  if(!Object.hasOwn(row,'returnChannel'))return row;
-  const {returnChannel,...rest}=row;return rest;
+  const next=parsed[i];if(Object.hasOwn(next,'returnChannel'))return sourceFromRow(next,row.returnChannel===next.returnChannel?row:{...row,returnChannel:next.returnChannel});
+  if(!Object.hasOwn(row,'returnChannel'))return sourceFromRow(next,row);
+  const {returnChannel,...rest}=row;return sourceFromRow(next,rest);
  });
  if(!raw.every((row,i)=>row===original[i])){
   const data={...state.data,raw};Engine.validateSession({...state,data});
   state.data=data;source.activeRaw=raw;PhoneOrderUI.rebindCategoryOnly(original);closeReceiptList();closeStoreList();changed();draw();
  }
+ source.isCurrent=()=>getState()===state&&state.data.raw===source.activeRaw;
  return true;
 }
 async function prepareReferencePhones(parsed){
@@ -171,7 +173,7 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
  }
  if(retry&&!reusable){notice(l('오더 추가 모드에서는 파일을 다시 선택해 주세요.','In append mode, select the workbook again.'),'warning');return;}
  if(!pairedProfile)MappingUI.rememberWorkbook(file,reusable);
- let tx,workbookSource,phase='read',changeProfile=false,reviewConflict=false;
+ let tx,workbookSource,phase='read',changeProfile=false,reviewConflict=false,connected=false;
  const keepPhysicalCount=navigation.isPhysical();
  mappingBusyUI(true);
  try{
@@ -201,16 +203,24 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
   if(pairedProfile)MappingUI.rememberWorkbook(file,reusable);
   const cartonContext=cartonWorkspace.connectionContext(),cartonDestination=captureWork();
   const canonical=tx.admission;
-  const cartons=await prepareCartonReferences(file,canonical?tx.cartonMappings:MappingUI.cartonProfile().mappings,readSpreadsheet,{
+  const cartonProfile=MappingUI.cartonProfile();
+  const cartons=await prepareCartonReferences(file,canonical?tx.cartonMappings:cartonProfile.mappings,readSpreadsheet,{
    Engine,language:isEnglish()?'en':'ko',productCatalog:cartonDestination.data.sku,workbookSource,canonical:!!canonical,
   });
+  if(cartons.results.inventory?.status==='ready')await cartonWorkspace.flushInventoryReference();
   tx.assertAuthority();
   const retained=currentWork(cartonDestination)?cartonWorkspace.applyCombined({...cartons,admission:canonical},cartonContext):Object.keys(cartons.results);
+  if(!canonical&&currentWork(cartonDestination)){
+   for(const [kind,result] of Object.entries(cartons.results)){
+    if(result.status==='ready'&&!retained.includes(kind)&&result.savedMapping)
+     MappingUI.saveCartonMapping(cartonProfile.id,kind,result.savedMapping);
+   }
+  }
   if(retained.includes('outbound')&&cartons.results.outbound?.status==='ready'){MappingUI.offerWorkbookRetry();MappingUI.refresh();}
   const retainedNames=retained.map(kind=>kind==='outbound'?l('출고','Outbound'):l('재고','Inventory')).join(' / ');
   const partial=retainedNames?l(retainedNames+'는 이전 기준 데이터를 사용해요.',retainedNames+' still uses its previous reference data.'):'';
   const detail=partial||warning;
-  const connected=applied||Object.entries(cartons.results).some(([kind,result])=>result.status==='ready'&&!retained.includes(kind));
+  connected=applied||Object.entries(cartons.results).some(([kind,result])=>result.status==='ready'&&!retained.includes(kind));
   if(connected&&!rawChanged&&!retained.length&&!getState().data.raw.length)showAppliedWorkbook(file,false);
   if(connected&&!keepPhysicalCount){
    if($('beamFindFold'))beamResetSelection();
@@ -226,11 +236,15 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
   const cancelled=error.name==='AbortError';
   const code=cancelled?'MAP-CANCEL':phase==='apply'?'RAW-APPLY':'RAW-READ';
   const detail=reviewConflict?l(' · 작업 기록은 지우지 말고 이 RAW와 프로필 조합을 확인해 주세요.',' Keep your work records and check the RAW and profile pairing.'):'';
-  beamRawStatus(cancelled?'cancelled':'error','['+code+'] '+error.message+detail,false);
+  beamRawStatus(cancelled?'cancelled':'error','['+code+'] '+localizeError(error.message,[file.name])+detail,false);
  }finally{
   workbookSource?.dispose();
   mappingBusyUI(false);beamRender();
-  if(changeProfile||reviewConflict){$('dataProfileDetails').open=true;openUtilityDialog('dataDialog','dataLauncher','openWorkbook');return;}
+  if(changeProfile||reviewConflict){
+   $('dataProfileDetails').open=true;openUtilityDialog('dataDialog','dataLauncher','openWorkbook');
+   await onWorkbookSettled(false);return;
+  }
+  await onWorkbookSettled(connected);
   const focused=document.activeElement;
   if(!focused||focused===document.body||focused===$('dataLauncher')||focused===$('fileMenuButton')){
    if(keepPhysicalCount&&navigation.isPhysical()&&!$('physicalScan').disabled)focusBeamInput('physicalScan');

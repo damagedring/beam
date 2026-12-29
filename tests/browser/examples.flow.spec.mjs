@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import { expect } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -114,6 +115,7 @@ test('Cry Later mapped return reason codes support the documented ASN-free grade
     await expect(page.locator('#physicalRows .physical-row > strong')).toHaveText(code+' · × '+count);
   }
   await clickReceiptAction(page,'#physicalFinish');
+  await leaveFinishedLauncher(page,{next:true,result:'3 EA'});
   const saved = page.waitForEvent('download');
   await page.locator('#physicalExport').click();
   const bytes = [...await readFile(await (await saved).path())];
@@ -154,6 +156,7 @@ test('reference-imported Cry Later logs B2C units from SKU Item Type and skips p
   await enterScan(scan,'CLB00801');
   await expect(notice).toContainText('입고 기록 완료');
   await expect(target).toContainText('반송장번호 스캔');
+  await leaveFinishedLauncher(page,{next:true,result:'입고 기록 완료'});
   await expect(scan).toBeFocused();
   const history=page.locator('#returnIntakeHistory');
   const disclosure=history.locator(':scope > summary');
@@ -240,7 +243,10 @@ test('explicit Settings reconnect accepts new case mapping while retaining Outbo
   await expect(count).toContainText('정상 1 / 전체 예정 12');
 
   reference = await openReference(page);
-  expect(await loadProfile(reference, profile)).toContain('RAW를 다시 연결');
+  const importMessage=await loadProfile(reference,profile);
+  expect(importMessage).toContain('기존 프로필을 유지');
+  expect(importMessage).toContain('연결된 RAW와 검수 기록은 바뀌지 않아요');
+  await expect(count).toContainText('정상 1 / 전체 예정 12');
   const retry = reference.getByRole('button', { name: '이 프로필로 다시 연결: Cry-Later-Demo.xlsx' });
   await expect(retry).toHaveAttribute('title', '현재 프로필: Cry Later · Demo · Full case');
   await retry.click();

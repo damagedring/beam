@@ -12,3 +12,11 @@
 
 /dist-onedrive-export/
 /.onedrive-export-*/
+
+# Local agent and MCP configuration
+.claude/
+.codex/
+.cursor/
+.mcp.json
+.gemini/
+.agents/

@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import {expect} from '@playwright/test';
 import { clickReceiptAction, closeScopeReceipt, enterScan, test, returnsInspection } from './beam-fixture.mjs';
 test('open ASN focus survives reset cancellation and draft restoration on a short desktop',async({beam:page})=>{
@@ -18,6 +19,7 @@ test('open ASN focus survives reset cancellation and draft restoration on a shor
  await expect(field).toBeDisabled(); await expect(page.locator('#confirmHint')).toContainText('읽기 전용');
  await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
  const workTabs = await page.locator('#workTabs button').count();
+ await leaveFinishedLauncher(page,{result:'검수 완료'});
  await clickReceiptAction(page,'#returnRecheck'); await page.locator('#returnRecheckStart').click();
  await expect(page.locator('#returnCorrectionTotal')).toHaveText('3 EA');
  await page.locator('#undo').click();
@@ -36,6 +38,7 @@ test('open ASN focus survives reset cancellation and draft restoration on a shor
  await expect(page.locator('#lastScannedProgress')).toContainText('2 / 3');
  await expect(page.locator('#workTabs button')).toHaveCount(workTabs);
  await expect(field).toBeDisabled();
+ await leaveFinishedLauncher(page);
  await clickReceiptAction(page,'#returnRecheck');
  await page.locator('#returnCorrectionHistory summary').click();
  await expect(page.locator('#returnCorrectionHistoryList > div')).toHaveCount(2);
@@ -53,6 +56,7 @@ test('on a phone a seeded reinspection adds input in the same console',async({be
  await page.locator('#confirmDifferenceAccept').click();
  await expect(scan).toBeDisabled();
  await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+ await leaveFinishedLauncher(page);
  await clickReceiptAction(page,'#returnRecheck');
  await page.locator('#returnRecheckStart').click();
  await expect(scan).toBeEditable();
@@ -129,6 +133,7 @@ test('Location mode does not exit Returns reinspection or release its pinned exc
  await clickReceiptAction(page,'#confirmInspection');
  await page.locator('#confirmDifferenceAccept').click();
  await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+ await leaveFinishedLauncher(page);
  await clickReceiptAction(page,'#returnRecheck');
  await page.locator('#returnRecheckStart').click();
  await expect(page.locator('#returnCorrectionTotal')).toHaveText('4 EA');

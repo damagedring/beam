@@ -87,6 +87,23 @@ test('Outbound fingerprints track case/pack interpretation while order demand up
   assert.equal(projectCartonCompletion('outbound', group, box, [newAlias], true), null);
 });
 
+test('a configured carton reference is scoped to its worker destination and profile',async()=>{
+  const identity=createCartonReferenceIdentity(), workbook=new Blob(['same workbook']);
+  async function reference(destination,revision,generation) {
+    const source={index:build(),...(destination?{organizationAdmission:{
+      destination,identity:{fileId:'test-profile',revision},generation,
+    }}:{})};
+    identity.associate(source,workbook,'outbound');
+    return identity.reference(source);
+  }
+  const local=await reference(null);
+  const worker=await reference('worker-a','r1','session-1');
+  assert.notEqual(worker.workbookId,local.workbookId);
+  assert.notEqual(worker.referenceId,(await reference('worker-b','r1','session-1')).referenceId);
+  assert.notEqual(worker.referenceId,(await reference('worker-a','r2','session-1')).referenceId);
+  assert.deepEqual(worker,await reference('worker-a','r1','session-2'));
+});
+
 test('a reused order/carton identifier cannot acquire a different external order’s draft', () => {
   const initial = build();
   const former = groupFor(initial);

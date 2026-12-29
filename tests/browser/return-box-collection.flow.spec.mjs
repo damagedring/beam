@@ -25,6 +25,7 @@ test('Return collection window isolates four SKU rescans at '+width,async({beam:
  const card=page.locator('#returnBoxCollection'),notice=page.locator('#returnMixNotice'),recent=page.locator('#scanActivity');
  await expect(launch).toBeHidden();
  for(let i=0;i<4;i++)await enterScan(base,item.barcode);
+ await expect(recent.locator('[data-return-scan-event]')).toHaveCount(3);
  const saved=await recent.textContent(),key=await page.locator('#orderTabs [aria-current=true]').getAttribute('data-order-tab');
  await base.fill('UNSUBMITTED-MAIN');
  await launch.click();

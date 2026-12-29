@@ -1,3 +1,4 @@
+import {sourceCapture,sourceFromRow} from '../domain/source-projection.js';
 import { normalizeExpectedInventoryStatus } from '../domain/expected-inventory-status.js';
 import { normalizeReturnReceiptStatus, optionalReturnReceiptStatusColumn } from '../domain/return-receipt-status.js';
 import { optionalBrandColumn } from '../domain/product-identity.js';
@@ -45,6 +46,7 @@ export function createReferenceRowAdapter(phoneOrders) {
     const brandColumn = kind === 'raw' || kind === 'sku' ? optionalBrandColumn(rows[index], columns) : undefined;
     const receiptStatusColumn = kind === 'raw' ? optionalReturnReceiptStatusColumn(rows[index], columns) : undefined;
     const channel = channelReader(kind, columns, mapping);
+    const originalSource=kind==='raw'?sourceCapture(rows[index],columns):null;
     const records = [], phoneRecords = [], customerNames = Object.create(null);
     const summary = { missingIdentifier: 0, missingLocation: 0, skuOnly: 0 };
     for (let i = index + 1; i < rows.length; i++) {
@@ -79,7 +81,7 @@ export function createReferenceRowAdapter(phoneOrders) {
         const expectedInventoryStatus = normalizeExpectedInventoryStatus(get('expectedInventoryStatus'));
         const returnReceiptStatus = normalizeReturnReceiptStatus(row[receiptStatusColumn]);
         const date = get('date'), returnReason = get('returnReason'), returnReasonCode = get('returnReasonCode'), storeCode = get('storeCode');
-        records.push({
+        records.push(sourceFromRow(row,{
           receipt, barcode, sku, name,
           ...(intakeItemType ? { intakeItemType } : {}),
           ...(returnReceiptStatus ? { returnReceiptStatus } : {}),
@@ -93,7 +95,7 @@ export function createReferenceRowAdapter(phoneOrders) {
           ...(date ? { date: rawReturnDay(date) } : {}),
           ...(channel ? { returnChannel: channel(get('returnChannel')) } : {}),
           ...(!barcode && !sku ? { unresolvedId: 'row-' + (i + 1) } : {}),
-        });
+        },originalSource,i+1));
       } else if (kind === 'sku') {
         if (!barcode && !sku) throw Error(`${i + 1}행: 상품 식별 정보가 비어 있습니다.`);
         const unitsPerCase = get('unitsPerCase');

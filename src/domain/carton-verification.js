@@ -1,3 +1,4 @@
+import {sourceFromRow,keepCartonSource} from './source-projection.js';
 import { quantityOutcome } from './reconcile.js';
 import { trackingKey } from './search-keys.js';
 import { catalogBrandResolver, catalogProductBarcodes, mergeProductBrands } from './product-identity.js';
@@ -113,7 +114,7 @@ export function cartonAdapter(mode,separator='',packs=new Map()){
    const caseCode=read(r,'caseBarcode'),caseBarcode=caseCode.length<=200?caseCode:'';
    const verification=declared==='each'?{unit:'each'}:declared==='case'&&verifiedPack&&qty%unitsPerCase===0?{unit:'case',unitsPerCase,...(caseBarcode?{caseBarcode}:{})}:undefined;
    const caseInput=declared==='case'&&caseBarcode?{code:caseBarcode,hint:cartonCaseUnitCount(pickedPack)||master||null}:null;
-   return {group,box,external,sku,barcode,name,qty,...(caseInput?{caseInput}:{}),...(verification?{verification}:{}),...(das?{das}:{}),...(method?{shippingMethod:method}:{}),...(method==='parcel'&&tracking.length<=200&&tracking?{trackingNo:tracking}:{}),...(brand?{brand}:{}),...(store?{store}:{}),...(country?{country}:{})};
+   return sourceFromRow(r,{group,box,external,sku,barcode,name,qty,...(caseInput?{caseInput}:{}),...(verification?{verification}:{}),...(das?{das}:{}),...(method?{shippingMethod:method}:{}),...(method==='parcel'&&tracking.length<=200&&tracking?{trackingNo:tracking}:{}),...(brand?{brand}:{}),...(store?{store}:{}),...(country?{country}:{})});
   }).filter(r=>r&&r.qty>0);
  }
  return {validateColumns,table};
@@ -145,7 +146,7 @@ export function createCartonIndex(lines,{productCatalog=[],inferBarcode=true}={}
   add(group.boxes.get(line.box),line);add(group.totals,line);
   group.qty+=line.qty;if(!Number.isSafeInteger(group.qty))throw Error('Expected quantity exceeds the limit.');
  }
- return {groups,boxes};
+ return keepCartonSource({groups,boxes},lines);
 }
 // Imported packaging describes the plan, never how the operator actually verified it.
 const verificationPlans=new WeakMap();

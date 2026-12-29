@@ -80,7 +80,7 @@ function chooseData(kind){
  if(isBusy()||!dataDefinitions[kind])return false;
  const prev=$('kind').value;if(dataDefinitions[prev])dataDrafts[prev]=$('paste').value;
  $('kind').value=kind;$('paste').value=dataDrafts[kind]||'';
- $('dataEditorTitle').textContent=dataDefinitions[kind].title;
+ $('dataEditorTitle').textContent=tr(dataDefinitions[kind].title);
  $('dataFileNote').textContent=isEnglish()?'XLSX / XLSM · Reuses the active profile.':'XLSX / XLSM · 현재 프로필의 연결을 재사용합니다.';
  $('dataEditor').classList.remove('hidden');
  for(const [k,def]of Object.entries(dataDefinitions))$(def.button).setAttribute('aria-expanded',String(k===kind));

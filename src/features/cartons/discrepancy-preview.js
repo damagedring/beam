@@ -24,10 +24,9 @@ export function bindCartonDiscrepancy(document,{rows,productReadout,l,openResult
   for(const source of selected.slice(0,12)){
    const row=productReadout(source),item=make('div'),head=make('div');
    item.className='discrepancy-product';head.className='discrepancy-product-head';
-   head.innerHTML=productIdentityMarkup(row.name,row.conflict?null:row.brand,{fallback:l('상품 정보 없음','No product details')});
+   head.innerHTML=productIdentityMarkup(row.name,row.conflict?null:row.brand,{fallback:l('상품 정보 없음','No product details'),identifiers:{sku:row.sku,barcode:row.barcode,barcodeLabel:l('상품 바코드','Barcode')}});
    const count=cartonExceptionQuantity(source,kind);
-   const details=[row.sku&&'SKU '+row.sku,row.barcode&&'Barcode '+row.barcode].filter(Boolean).join(' · ');
-   item.append(head,make('b',(kind==='excess'?'+':'')+count.toLocaleString()+' EA'),make('small',details));
+   item.append(head,make('b',(kind==='excess'?'+':'')+count.toLocaleString()+' EA'));
    list.append(item);
   }
   if(!selected.length||selected.length>12){

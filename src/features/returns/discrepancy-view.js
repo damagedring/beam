@@ -16,12 +16,12 @@ export function attachReturnsDiscrepancy({element,comparison,unverified,isEnglis
  function rowMarkup(row,mode){
   const delta=row.actual-row.expected;
   const status=row.status==='예정 외'?(isEnglish()?'Not on this ASN':'현재 ASN에 없음'):tr(row.status);
-  const details=[row.sku&&'SKU '+row.sku,row.barcode&&'Barcode '+row.barcode,status].filter(Boolean).join(' · ');
+  const identifiers={sku:row.sku,barcode:row.barcode,barcodeLabel:isEnglish()?'Barcode':'상품 바코드'};
   const label=isEnglish()?'Print label for '+uiData(row.name):uiData(row.name)+' 라벨 출력';
   const printAction=mode==='missing'&&row.key&&row.barcode&&!row.conflict&&!row.unresolved?
    '<button type="button" class="discrepancy-label" data-return-label="'+esc(row.key)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" aria-haspopup="dialog" aria-controls="productLabelDialog"><svg class="beam-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#beam-glyph-barcode"/></svg></button>':'';
-  return '<div class="discrepancy-product"'+(row.outsideStore?' data-store-unregistered':'')+'><div class="discrepancy-product-head"><span>'+productIdentityMarkup(uiData(row.name),row.conflict?null:row.brand)+'</span>'+printAction+'</div>'+
-   '<b>'+(delta>0?'+':'')+delta+'</b><small>'+esc(details)+'</small></div>';
+  return '<div class="discrepancy-product"'+(row.outsideStore?' data-store-unregistered':'')+'><div class="discrepancy-product-head"><span>'+productIdentityMarkup(uiData(row.name),row.conflict?null:row.brand,{identifiers})+'</span>'+printAction+'</div>'+
+   '<b>'+(delta>0?'+':'')+delta+'</b><small>'+esc(status)+'</small></div>';
  }
  function render(kind,rows=comparison()){
   const mode=kind==='short'?'missing':kind==='unknown'?'outside':kind;

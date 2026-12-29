@@ -300,11 +300,15 @@ separate writer; giving workers edit access does not fix publication.
 
 When the provider cannot fit a new summary, a locally committed completion
 stays queued for its original destination; Beam does not claim it was published.
-Recovery remains workflow-specific: Outbound has a durable carton draft;
-Inventory's unfinished count is protected in its current tab, not promised to
-restore after reload. The global pending budget remains 150 entries or 50,000,000 bytes. If there is
+Outbound and Inventory keep durable drafts. With the optional archive
+integration, an authorized worker can reopen an Inventory draft from Home
+after verifying the original workbook and the exact approval binding.
+Work saved before that binding was recorded may need the original workflow
+and reference to recover. The global pending budget remains 150 entries or
+50,000,000 bytes. If there is
 no space to queue a new organization completion, Finish cannot sign off or
 retire the draft. A future segmented stream and searchable manifest would need
 authorized exact target provisioning, cross-segment lineage, crash-safe
 rollover, manager queries and queue continuity; this version does not roll over.
-The tested draft cadence remains unconnected and is not a production save timer.
+An Inventory draft save can trail scan feedback by one bounded batch. A browser
+terminated during that interval may lose its uncommitted tail.

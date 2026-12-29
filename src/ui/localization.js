@@ -44,8 +44,8 @@ export function createLocalization({ document, getLanguage, getState, getIndex }
       if (node.parentElement?.closest('script,style,#rows,#history,#meta,#lastsku,#lastname,#lastbarcode,#location,#receipt,#sources,#message,#feedback,#saved,#assignment,#candidates,#heading,#subtitle,#laststatus,#remaininglabel,#lastcount,#itemdelta,#empty')) continue;
       if (korean.test(node.nodeValue)) staticText.push([node, node.nodeValue]);
     }
-    for (const element of document.querySelectorAll('[placeholder],[aria-label],[title]')) {
-      for (const attr of ['placeholder', 'aria-label', 'title']) {
+    for (const element of document.querySelectorAll('[placeholder],[aria-label],[title],[alt]')) {
+      for (const attr of ['placeholder', 'aria-label', 'title', 'alt']) {
         if (element.hasAttribute(attr)) staticAttrs.push([element, attr, element.getAttribute(attr)]);
       }
     }
@@ -60,14 +60,14 @@ export function createLocalization({ document, getLanguage, getState, getIndex }
     }
     return text;
   }
-  function uiData(value) {
+  function uiData(value, additional = []) {
     const original = String(value ?? '');
     if (!isEnglish()) return original;
     const { data, scans, pending } = getState();
     const index = getIndex(data);
     if (protectedText?.index !== index) protectedText = { index, ...collectDataText(data) };
-    if (protectedText.exact.has(original)) return original;
-    const candidates = [];
+    if (protectedText.exact.has(original)||additional.includes(original)) return original;
+    const candidates = additional.filter(v=>typeof v==='string'&&korean.test(v)&&v&&original.includes(v));
     for (const character of new Set(original)) {
       for (const match of protectedText.groups.get(character) || []) {
         if (match.length <= original.length && original.includes(match)) candidates.push(match);
@@ -92,6 +92,11 @@ export function createLocalization({ document, getLanguage, getState, getIndex }
     }
     for (const [node, text] of staticText) node.nodeValue = tr(text);
     for (const [element, key, value] of staticAttrs) element.setAttribute(key, tr(value));
+    // Explicit pairs cover dynamic accessible labels, tooltips and fields too.
+    for(const [suffix,attr] of [['label','aria-label'],['placeholder','placeholder'],['title','title'],['alt','alt']]){
+      for(const element of document.querySelectorAll(`[data-ko-${suffix}][data-en-${suffix}]`))
+        element.setAttribute(attr,element.getAttribute(`data-${getLanguage()}-${suffix}`));
+    }
     document.documentElement?.setAttribute('lang', getLanguage());
     const select = document.getElementById('language');
     if (select) select.value = getLanguage();

@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import {expect} from '@playwright/test';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -43,6 +44,7 @@ test('displayed Encryption On never silently saves Off, and conversion preserves
  for(let i=0;i<2;i++)await enterScan(page.locator('#cartonScan'),'CASE-0006');
  await clickReceiptAction(page,'#cartonFinish');
  await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
+ await leaveFinishedLauncher(page,{next:true});
  await page.locator('#outboundNextSearch').click();
  await goBeamHome(page);
  await page.locator('#beamWorkFolder').press('Enter');

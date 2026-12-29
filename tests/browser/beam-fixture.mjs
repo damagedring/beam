@@ -66,13 +66,23 @@ export async function loadCartons(page, workflow, workbook, sheet) {
   await openCartons(page, workflow);
   const fixture = fileURLToPath(new URL('../fixtures/cartons.xlsx', import.meta.url));
   await page.locator('#cartonFile').setInputFiles(workbook || fixture);
-  const dialog = page.locator('#cartonImportDialog');
-  await expect(dialog).toBeVisible();
-  await dialog.locator('select').selectOption({ label: sheet ?? (workflow === 'Outbound' ? 'Outbound Carton' : 'Inventory Carton') });
-  await page.locator('#cartonImportApply').click();
-  await expect(dialog.locator('.mapping-fields')).toBeVisible();
-  await page.locator('#cartonImportApply').click();
-  await expect(page.locator('#cartonQuery')).toBeEnabled({ timeout: 60_000 });
+  const dialog = page.locator('#cartonImportDialog'), query=page.locator('#cartonQuery'), pending=page.locator('#cartonMapButton');
+  async function reviewPending(){
+    await expect.poll(async()=>await dialog.isVisible()?'review':
+      await query.isEnabled()&&await pending.isEnabled()?'connected':'pending',{timeout:60_000}).not.toBe('pending');
+    return dialog.isVisible();
+  }
+  if(await reviewPending()){
+    if(!await dialog.locator('.mapping-fields').isVisible()){
+      await dialog.locator('select').selectOption({ label: sheet ?? (workflow === 'Outbound' ? 'Outbound Carton' : 'Inventory Carton') });
+      await page.locator('#cartonImportApply').click();
+      // The sheet itself may be the only unresolved choice.
+      await expect.poll(async()=>await dialog.locator('.mapping-fields').isVisible()||await query.isEnabled()&&await pending.isEnabled(),{timeout:60_000}).toBe(true);
+    }
+    if(await dialog.locator('.mapping-fields').isVisible())await page.locator('#cartonImportApply').click();
+  }
+  await expect(query).toBeEnabled({ timeout: 60_000 });
+  await expect(pending).toBeEnabled({timeout:60_000});
 }
 
 export async function chooseInventoryScope(page, location, carton = '') {
@@ -134,6 +144,25 @@ export async function clickReceiptAction(page, id, input = 'click') {
   await page.locator(id)[input]();
   if (id === '#cartonReport') await page.locator('#cartonSharePrint').click();
   if (id === '#cartonFinish'||id === '#physicalFinish') await page.locator('#beamActionConfirmation').getByRole('button', {name:/^(검수 완료|실물 확인 완료|Finish inspection|Confirm physical count)$/}).click();
+}
+
+// A completed inspection deliberately opens the contextual launcher. Tests that
+// continue on the same work or advance use its actual receipt and action.
+export async function leaveFinishedLauncher(page,{next=false,receipt,identifier,result,keyboard=false}={}){
+  const launcher=page.locator('#beamCommand');
+  const completion=launcher.locator('#beamCommandCompletion');
+  await expect(launcher).toBeVisible();
+  await expect(completion).toBeVisible();
+  const identity=launcher.locator('#beamCommandFinishedReceipt'),status=launcher.locator('#beamCommandFinishedResult');
+  if(receipt)await expect(identity).toContainText(receipt);else await expect(identity).not.toHaveText('');
+  if(identifier)await expect(launcher.locator('#beamCommandFinishedIdentifier')).toContainText(identifier);
+  if(result)await expect(status).toContainText(result);else await expect(status).toContainText(/검수 완료|실물 확인 완료|입고 기록 완료|Inspection complete|Physical count confirmed|Intake recorded/);
+  if(next){const advance=launcher.locator('#beamCommandFinishedNext');await expect(advance).toBeVisible();await advance.click();}
+  else if(keyboard)await page.keyboard.press('Escape');
+  else await launcher.locator('#beamCommandClose').click();
+  await expect(launcher).toBeHidden();
+  // The native close handler clears the completion and restores focus.
+  await expect(completion).toHaveAttribute('hidden','');
 }
 
 export async function closeScopeReceipt(page, workflow = 'returns') {

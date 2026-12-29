@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import {expect} from '@playwright/test';
 import {clickReceiptAction, goBeamHome, openWorkFolderManager, test} from './beam-fixture.mjs';
 
@@ -57,6 +58,7 @@ test('a finished split count files and exports without duplicating its selected 
   await expect(page.locator('#physicalRows')).toContainText('A · × 3');
   await expect(page.locator('#physicalRows')).toContainText('D · × 1');
   await clickReceiptAction(page,'#physicalFinish');
+  await leaveFinishedLauncher(page,{next:true,result:'4 EA'});
   await expect(page.locator('#physicalReturns')).toBeVisible();
   await page.locator('#physicalClose').click();
   await goBeamHome(page);
@@ -157,6 +159,7 @@ test('existing Blind folder exports only latest completion after draft resume an
  await expect(page.locator('#physicalScan')).toBeEditable();
  await expect(page.locator('#physicalReopen')).toBeHidden();
  await clickReceiptAction(page,'#physicalFinish');
+ await leaveFinishedLauncher(page,{next:true,result:'3 EA'});
  await expect(page.locator('#physicalReturns')).toBeVisible();
  await page.locator('#physicalClose').click();
  await page.reload();

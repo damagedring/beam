@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import {expect} from '@playwright/test';
 import {clickReceiptAction,enterScan,returnsInspection,test} from './beam-fixture.mjs';
 
@@ -80,6 +81,7 @@ test('Returns discrepancy hover follows draft quantities after rawless recovery 
  await clickReceiptAction(page,'#confirmInspection');
  await page.locator('#confirmDifferenceAccept').click();
  await expect(page.locator('#beamRecoverySaved')).toContainText('자동 저장됨');
+ await leaveFinishedLauncher(page,{result:'검수 완료'});
  await clickReceiptAction(page,'#returnRecheck');
  await page.locator('#returnRecheckStart').click();
  await expect(scanner).toBeEditable();

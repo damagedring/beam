@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import {expect} from '@playwright/test';
 import { clickReceiptAction, test, enterScan, returnsInspection } from './beam-fixture.mjs';
 
@@ -11,6 +12,7 @@ test('a discrepant physical count stays read-only while customer and adjustment 
   await page.locator('#confirmDifferenceAccept').click();
   await expect(page.locator('#confirmHint')).toContainText('고객사 전달 필요');
   for (const selector of ['#barcode','#undo','#reset']) await expect(page.locator(selector)).toBeDisabled();
+  await leaveFinishedLauncher(page,{result:'실물 확인 완료',keyboard:true});
   const review = page.locator('#discrepancyReviewDialog');
   await clickReceiptAction(page,'#returnReview');
   await expect(review).toBeVisible();
@@ -66,7 +68,7 @@ test('viewing another ASN from the mix-up notice does not switch the active scan
   await clickReceiptAction(page,'#confirmInspection');
   await page.locator('#confirmDifferenceAccept').click();
   await expect(page.locator('#barcode')).toBeDisabled();
-  await page.keyboard.press('Escape');
+  await expect(page.locator('#beamCommandFinishedReceipt')).toContainText('Fictional store');
   const launcher=page.locator('#beamCommand'),waybill=launcher.locator('#beamCommandValue');
   await expect(launcher).toBeVisible();
   await expect(search).toBeHidden();

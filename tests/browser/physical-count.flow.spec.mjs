@@ -1,3 +1,4 @@
+import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import {clickReceiptAction, goBeamHome, test, enterScan, openReturnsFixtureOrder, seedOtherPhysicalCounts } from './beam-fixture.mjs';
@@ -107,7 +108,8 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
   await page.setViewportSize({ width:1440, height:900 });
   await page.screenshot({path:testInfo.outputPath('desktop.png')});
   await clickReceiptAction(page,'#physicalFinish');
-  await expect(page.locator('.inspection-completion-feedback:popover-open')).toContainText('4 EA');
+  await expect(page.locator('#beamCommandCompletion')).toContainText('4 EA');
+  await page.locator('#beamCommandFinishedNext').click();
   await expect(inspection).toBeHidden();
   await expect(dialog).toBeVisible();
   await expect(page.locator('#physicalWaybill')).toBeFocused();
@@ -148,6 +150,25 @@ test('physical Returns keeps counted grades and full XLSX identifiers independen
     page.waitForEvent('download'), share.getByRole('button',{name:/이 검수 XLSX 저장/}).click(),
   ]);
   expect([...await readFile(await single.path())]).toEqual(bytes);
+  await expect(page.locator('#physicalTotal')).toHaveText('실물 4개');
+  await page.locator('#physicalExportCurrent').click();
+  const [historyDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#physicalScanXlsx').click()]);
+  const historyBytes=[...await readFile(await historyDownload.path())];
+  const historyRows=await page.evaluate(async bytes=>{
+   const {createWorkbookSource}=await import(new URL('import/workbook-source.js',document.baseURI));
+   const reader=await createWorkbookSource(new File([new Uint8Array(bytes)],'history.xlsx')).openRead({language:'en',MetadataParser:DOMParser});
+   const sheet=await reader.xml('xl/worksheets/sheet1.xml');
+   return [...sheet.getElementsByTagNameNS('*','row')].map(row=>[...row.children].map(cell=>cell.textContent));
+  },historyBytes);
+  expect(historyRows.slice(1).map(row=>[row[4],row[5],row[8]])).toEqual([[sku,'1','001-A'],[sku,'1','001-A'],[sku,'1','001-A'],[sku,'1','002-D']]);
+  await page.locator('.inspection-table-toggle:visible').click();
+  const sourceGrid=page.locator('#physicalActiveSourceTable');
+  await expect(sourceGrid).toBeVisible();
+  await expect(sourceGrid.locator('[data-table-row]')).toHaveCount(4);
+  await expect(sourceGrid.locator('.inspection-table-column>span')).toContainText(['상품 코드','기록 수량','등급']);
+  await expect(sourceGrid.locator('.inspection-table-source-note')).toContainText('보존된 검수 필드');
+  await sourceGrid.locator('[role=grid]').press('Escape');
+  await expect(sourceGrid).toBeHidden();
   await expect(page.locator('#physicalTotal')).toHaveText('실물 4개');
   await page.locator('#beamBack').click();
   await openReturnsFixtureOrder(page);
@@ -348,6 +369,7 @@ for (const mobile of [false, true]) {
       await row.getByRole('button',{name:'수정 저장'}).click();
       await expect(row).toContainText('001-A · × 1');
       await clickReceiptAction(page,'#physicalFinish');
+      await leaveFinishedLauncher(page,{next:true,result:'1 EA'});
       await expect(page.locator('#physicalActive')).toBeHidden();
     });
   });

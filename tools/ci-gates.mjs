@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-// Only these provider cases are intentionally skipped by the default build.
+// These provider cases are intentionally skipped by the default build.
 // The Shared Drive cases also have to run on the synthetic configured build.
 const drive = 'organization-drive.flow.spec.mjs';
 const skips = new Map([
@@ -22,17 +22,25 @@ const skips = new Map([
     'organization outbox capacity preserves existing entries and permits the same completion after space returns',
     'provider full keeps the finished record; queue full blocks a different Finish before sign-off',
     'expired organization connection can reload clean references while unfinished Inventory stays in the tab',
+    'configured ASN recovery resumes only under the original worker approval',
     'manager can search the next authorized worker sources without growing rendered rows',
     'eligible blind Finish publishes a pseudonymous revision without RAW: Shared Drive',
     'eligible blind Finish publishes a pseudonymous revision without RAW: personal shared folder',
     'configured organization artifact has the controlled host policy',
   ]],
 ]);
+// An owner-private cue build runs this case in the normal flow.
+if (!process.env.BEAM_PRIVATE_SCAN_CUES_DIR) {
+  skips.set('audio.flow.spec.mjs', [
+    'private rapid mixed outcomes render with protected peak and nonoverlapping warning priority',
+  ]);
+}
 const stages = {
   visual: ['appearance.visual.spec.mjs', 6],
   returns: ['returns-longevity.perf.mjs', 1],
   outbound: ['outbound-evidence.perf.mjs', 1],
   configured: [drive, skips.get(drive).length],
+  's4-shift': ['archive-collection.spec.mjs', 3],
 };
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -58,10 +66,10 @@ function* specs(suites) {
 
 // Compare stable Playwright IDs (including suite context), not runner paths,
 // durations, or the order tests finish. One result per test: no hidden retries.
-export function rows(report, { shard, list = false, stage } = {}) {
+export function rows(report, { shard, shardTotal = 2, list = false, stage } = {}) {
   assert.deepEqual(report.errors, []);
   assert.equal(report.config.workers, 1);
-  assert.deepEqual(report.config.shard, shard ? { current: shard, total: 2 } : null);
+  assert.deepEqual(report.config.shard, shard ? { current: shard, total: shardTotal } : null);
   const seen = new Set();
   const cases = [];
   for (const { id, file, title, tests, ok } of specs(report.suites)) {
@@ -96,13 +104,18 @@ export function rows(report, { shard, list = false, stage } = {}) {
 
 const fingerprint = (cases, digest) => hash(JSON.stringify([digest, cases.toSorted()]));
 
-export function plan(full, first, second, digest) {
+function defaultCases(full) {
   const all = rows(full, { list: true });
-  const a = rows(first, { list: true, shard: 1 });
-  const b = rows(second, { list: true, shard: 2 });
   const expected = [...skips].flatMap(([file, titles]) => titles.map(title => [file, title]));
   const skipped = all.filter(row => row[3] === 'skipped').map(([, file, title]) => [file, title]);
   assert.deepEqual(skipped.sort(), expected.sort());
+  return all;
+}
+
+export function plan(full, first, second, digest) {
+  const all = defaultCases(full);
+  const a = rows(first, { list: true, shard: 1 });
+  const b = rows(second, { list: true, shard: 2 });
   return partition(all, a, b, digest);
 }
 
@@ -136,6 +149,43 @@ export function flow(report, shard, digest) {
   return { ['shard' + shard]: fingerprint(cases, digest) };
 }
 
+function localFlow(root, shardTotal, listOnly, read, digest) {
+  assert.ok(Number.isInteger(shardTotal) && shardTotal >= 2 && shardTotal <= 16);
+  const expected = defaultCases(read(join(root, 'plan-0.json')));
+  const observed = [];
+  for (let shard = 1; shard <= shardTotal; shard++) {
+    const planned = rows(read(join(root, 'plan-' + shard + '.json')), { shard, shardTotal, list: true });
+    assert.ok(planned.some(row => row[3] === 'passed'), 'empty local browser shard ' + shard);
+    const cases = listOnly ? planned : rows(read(join(root, 'flow-' + shard + '.json')), { shard, shardTotal });
+    assert.equal(fingerprint(cases, digest), fingerprint(planned, digest), 'different local browser shard ' + shard);
+    observed.push(...cases);
+  }
+  assert.equal(fingerprint(observed, digest), fingerprint(expected, digest), 'local shards must exactly partition the suite');
+  const proof = fingerprint(observed, digest);
+  if (!listOnly) assert.equal(proof, process.env.EXPECTED_PLAN, 'different local case plan or distribution');
+  return { distribution: digest, defaultCases: expected.length, proof };
+}
+
+function requireRunnerTimeouts(report) {
+  assert.deepEqual(report.errors, []);
+  const counts = { expected: 0, skipped: 0, unexpected: 0, flaky: 0 };
+  for (const { file, title, tests } of specs(report.suites)) {
+    assert.equal(tests.length, 1, title);
+    const [test] = tests;
+    assert.equal(test.results.length, 1, title);
+    const [result] = test.results;
+    assert.equal(result.retry, 0, title);
+    const plannedSkip = report.config.shard && skips.get(file)?.includes(title);
+    assert.equal(test.expectedStatus, plannedSkip ? 'skipped' : 'passed', title);
+    const disposition = plannedSkip ? 'skipped' : result.status === 'passed' ? 'expected' : 'unexpected';
+    assert.equal(test.status, disposition, title);
+    assert.equal(result.status, plannedSkip ? 'skipped' : disposition === 'expected' ? 'passed' : 'timedOut', title);
+    counts[disposition]++;
+  }
+  assert.ok(counts.unexpected > 0);
+  for (const [status, count] of Object.entries(counts)) assert.equal(report.stats[status], count, status);
+}
+
 if (import.meta.main) {
   const [command, arg, file] = process.argv.slice(2);
   const read = path => JSON.parse(readFileSync(path, 'utf8'));
@@ -146,6 +196,10 @@ if (import.meta.main) {
     output(flow(read(file), Number(arg), distribution()));
   } else if (command === 'verify') {
     verify(process.env);
+  } else if (command === 'local-plan' || command === 'local-flow') {
+    output(localFlow(arg, Number(file), command === 'local-plan', read, distribution()));
+  } else if (command === 'local-timeouts') {
+    requireRunnerTimeouts(read(arg));
   } else if (command === 'rebuild') {
     assert.equal(distribution(), process.env.EXPECTED_DIST, 'different unconfigured release');
   } else {

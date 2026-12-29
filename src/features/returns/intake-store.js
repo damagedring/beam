@@ -4,13 +4,15 @@ import { applyIntakeScan, intakeLocalDay, intakeRetentionMs } from './intake-mod
 import { createScopedHistoryDirectory } from './scoped-history-directory.js';
 import { decodeIntakeRecord, intakeEvidenceSchemaVersion, intakeKey, intakeSchemaVersion } from './intake-record.js';
 import { captureIntakePlan, intakeEventEvidence, intakeEvidenceVersion, intakePlanKey, readIntakePlan } from './intake-evidence.js';
-import { readPortableIntake } from './intake-portable.js';
+import { intakePortableEvent, intakePortableRecord, maxPortableIntakeEvents, readPortableIntake, validatePortableIntake } from './intake-portable.js';
+import { completionDelivery, writeCompletionDeliveries } from '../../platform/completion-deliveries.js';
 
 export function createIntakeStore({
   storage = createIndexedRecoveryStore(undefined, 'beam-b2c-return-intake'),
   workspaceId = defaultInspectionWorkspace,
   now = () => new Date(),
   newId = () => crypto.randomUUID(),
+  archive = null,
 } = {}) {
   if (typeof workspaceId !== 'string' || !workspaceId) throw Error('Invalid intake workspace.');
   const key = (kind, profile, ...parts) => intakeKey(workspaceId, kind, profile, ...parts);
@@ -24,8 +26,10 @@ export function createIntakeStore({
       db: storage, namespace: 'intake:' + profile, workspace: workspaceId,
       rawPrefix: key('shipment', profile).slice(0, -1) + ',',
       summarize(entry) {
-        const { key:id, revision, at, timezone, waybill, receipt, runId, expected, recorded } = checked(entry, profile, 'shipment');
-        return { id, revision, updatedAt:at, at, timezone, waybill, receipt, runId, expected, recorded };
+        const { key:id, revision, at, timezone, waybill, receipt, runId, expected, recorded, evidenceVersion, planOmitted } =
+          checked(entry, profile, 'shipment');
+        return { id, revision, updatedAt:at, at, timezone, waybill, receipt, runId, expected, recorded,
+          offlineReady:evidenceVersion===intakeEvidenceVersion&&!planOmitted };
       },
       validate(entry) { return !!checked(entry, profile, 'shipment'); },
     }));
@@ -88,16 +92,55 @@ export function createIntakeStore({
           };
           checked(record, profile, 'shipment', plan);
           checked(event, profile, 'event', plan);
-          if (snapshot) store.put(snapshot);
-          else if (!current && decoded) store.delete(intakePlanKey(target));
-          store.put(record);
-          store.put(event);
-          index.put(store, record, decoded);
-          result.record = record;
+          const commit = () => {
+            if (snapshot) store.put(snapshot);
+            else if (!current && decoded) store.delete(intakePlanKey(target));
+            store.put(record);
+            store.put(event);
+            index.put(store, record, decoded);
+            result.record = record;
+            finish(result);
+          };
+          if(archive && record.recorded===record.expected){
+            finishWithArchive(store,profile,current,record,event,snapshot,finish,commit);
+            return;
+          }
+          commit();
+          return;
         }
         finish(result);
       });
     });
+  }
+
+  function finishWithArchive(store,profile,current,record,event,snapshot,finish,commit){
+    const fail=()=>finish({status:'delivery-unavailable'});
+    if(!archive.current()||record.recorded>maxPortableIntakeEvents){fail();return;}
+    const events=[intakePortableEvent(event)];
+    function enroll(rawPlan){
+      const plan=readIntakePlan(rawPlan,record);
+      if(!archive.current()||plan.status!=='ready'){fail();return;}
+      const projection=intakePortableRecord(record,plan.products,events.reverse(),new Map(record.counts));
+      if(!validatePortableIntake(projection)){fail();return;}
+      const owner={workspaceId,workflow:'b2c-intake',runId:record.runId,revision:record.runId};
+      const entry=completionDelivery(archive.route,owner,record.at,JSON.stringify({version:1,record:projection}));
+      writeCompletionDeliveries(store,[entry],enrolled=>{
+        if(!enrolled){finish({status:'delivery-full'});return;}
+        if(!archive.current()){store.transaction.abort();return;}
+        commit();
+      });
+    }
+    if(!current){enroll(snapshot);return;}
+    const request=store.get(intakePlanKey(record.key));
+    request.onsuccess=()=>inTransaction(store,()=>readPrevious(null));
+    function readPrevious(before){
+      scanPage(store,profile,current,before,100,page=>{
+        if(page.integrity!=='complete'){fail();return;}
+        for(const row of page.rows)events.push(intakePortableEvent(row));
+        if(page.next===null)enroll(request.result);
+        else readPrevious(page.next);
+      });
+    }
   }
 
   function historyPage(profile, { after = null, limit = 40, matches = () => true } = {}) {
@@ -153,6 +196,79 @@ export function createIntakeStore({
       throw Object.assign(Error('Intake history '+result.issue), {code:result.issue});
     }
     return result;
+  }
+
+  async function recoverySelection(profile, summary, still) {
+    const record = await read(profile, summary);
+    if (!still() || !record || record.runId !== summary.runId || record.revision !== summary.revision ||
+        record.recorded >= record.expected) return null;
+    let before = null, sequence = record.recorded, plan, lastCode;
+    const counts = new Map();
+    do {
+      const page = await readHistoryPage(profile, summary, {before});
+      if (!still() || page.issue || page.integrity !== 'complete') return null;
+      if (before === null) {
+        plan = page.plan;
+        lastCode = page.rows[0]?.code;
+      }
+      for (const row of page.rows) {
+        if (row.sequence !== sequence--) return null;
+        counts.set(row.code, 1 + (counts.get(row.code) ?? 0));
+      }
+      before = page.next;
+    } while (before !== null);
+    if (sequence || counts.size !== record.counts.length || record.counts.some(([code, total]) => counts.get(code) !== total)) return null;
+    const latest = await read(profile, summary);
+    if (!still() || latest?.runId !== record.runId || latest.revision !== record.revision) return null;
+    return {record, plan, lastCode};
+  }
+
+  async function editableCopy(profile,summary,still){
+    if(workspaceId!==defaultInspectionWorkspace)return null;
+    const saved=await recoverySelection(profile,summary,still);
+    if(saved?.plan?.status!=='ready'||!still())return null;
+    const record=saved.record, [plan,rows]=await Promise.all([
+      storage.read(intakePlanKey(record.key)),events(profile,record),
+    ]);
+    const current=await read(profile,summary);
+    if(!still()||current?.runId!==record.runId||current.revision!==record.revision)return null;
+    return {profile,record,plan,events:rows.reverse()};
+  }
+
+  async function restoreCopy(profile,copy,still){
+    if(workspaceId!==defaultInspectionWorkspace||copy?.profile!==profile||!still())return false;
+    const restoreFields=(record,keys)=>Object.fromEntries(keys.filter(key=>Object.hasOwn(record,key)).map(key=>[key,record[key]]));
+    const ownerFields=['schemaVersion','workspaceId','profileId','runId','key','kind','revision','at','timezone','waybill','receipt'];
+    const entry=restoreFields(checked(copy.record,profile,'shipment'),
+      [...ownerFields,'signature','counts','recorded','expected','startedAt','evidenceVersion','planOmitted']);
+    const plan=readIntakePlan(copy.plan,entry);
+    if(!live(entry)||Date.parse(entry.at)>now().getTime()||entry.recorded>=entry.expected||
+       plan.status!=='ready'||entry.schemaVersion!==intakeEvidenceSchemaVersion||!Array.isArray(copy.events)||
+       copy.events.length!==entry.recorded||copy.events.length>maxPortableIntakeEvents)return false;
+    const counts=new Map();
+    const rows=copy.events.map((raw,index)=>{
+      const event=checked(raw,profile,'event',entry);
+      if(event.schemaVersion!==intakeEvidenceSchemaVersion||event.runId!==entry.runId||
+         event.sequence!==index+1||event.revision!==entry.startedAt||!live(event)||
+         event.at<entry.startedAt||event.at>entry.at||!plan.products.has(event.code)||
+         event.input!==undefined&&event.input!==plan.products.get(event.code).sku)throw Error('Invalid intake work event');
+      counts.set(event.code,(counts.get(event.code)??0)+1);
+      return restoreFields(event,[...ownerFields,'code','sequence','recordRevision','id','unit','quantity','outcome','input','inputSource','inputOmitted']);
+    });
+    if(counts.size!==entry.counts.length||entry.counts.some(([code,amount])=>counts.get(code)!==amount))return false;
+    return storage.transact('readwrite',(store,finish)=>{
+      const existing=store.get(entry.key);
+      existing.onsuccess=()=>inTransaction(store,()=>{
+        if(existing.result||!still()){finish(false);return;}
+        store.add(entry);
+        store.add({key:intakePlanKey(entry.key),runId:entry.runId,version:intakeEvidenceVersion,
+          products:[...plan.products].map(([code,{sku,name,brand,expected}])=>({code,sku,name,brand,expected})),
+          packageCodes:[...plan.packageCodes],packageAliases:[...plan.packageAliases]});
+        for(const row of rows)store.add(row);
+        directory(profile).put(store,entry);
+        finish(true);
+      });
+    });
   }
 
   function portableSelection(profile,summary,options) {
@@ -260,5 +376,6 @@ export function createIntakeStore({
     return task;
   }
 
-  return { read, append, historyPage, historyDayCounts, historyEvents, portableSelection, eventPage, events, prune };
+  return { read, append, historyPage, historyDayCounts, historyEvents, recoverySelection, editableCopy, restoreCopy,
+    portableSelection, eventPage, events, prune };
 }

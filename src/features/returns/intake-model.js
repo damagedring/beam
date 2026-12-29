@@ -96,6 +96,20 @@ export function intakeRecordMatches(plan, record) {
     record.receipt === plan.receipt && record.waybill === plan.waybill;
 }
 
+export function recoverIntakePlan(record, snapshot) {
+  if (snapshot?.status !== 'ready') return null;
+  const scannable = new Map(), aliases = new Map();
+  for (const [code, item] of snapshot.products) {
+    scannable.set(code, item.expected);
+    if (item.sku) aliases.set(item.sku, aliases.has(item.sku) && aliases.get(item.sku) !== code ? null : code);
+  }
+  return {
+    status: 'ready', receipt: record.receipt, waybill: record.waybill, label: record.waybill,
+    expected: record.expected, signature: record.signature, scannable, aliases, products: snapshot.products,
+    packageCodes: snapshot.packageCodes, packageAliases: snapshot.packageAliases,
+  };
+}
+
 // Both the wheel and the reduced history timestamp use the viewing device's local date.
 // Individual evidence timestamps still use the timezone saved with each scan.
 export function intakeLocalDay(value) {
