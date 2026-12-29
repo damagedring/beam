@@ -42,14 +42,15 @@ function openReturnScope(id,mode){
  const rows=rawRows(id), index=uiIndex();
  if(isImportBusy()||!rows.length||!index.modeSets[mode]?.has(id))return false;
  const current=getState();
- const activeStore=index.core.receiptStoreKey.get(current.receipt);
+ const asnStoreKey=receipt=>index.core.receiptStoreKey.get(receipt)||'';
  const inActiveStore=navigation.isInspection()&&mode==='b2b'&&current.searchMode!=='b2c'&&
-  activeStore&&index.core.receiptStoreKey.get(id)===activeStore;
+  returnsSheetScope(current,asnStoreKey).allowsOrder(id);
  const matching=beamKnownJobs().filter(w=>(w.searchMode||'b2b')===mode&&beamKnownAsns(w).includes(id));
- // A browsed tab with no work is not a newer inspection.
+ // Reopen recorded work before considering a view-only ASN in the active sheet.
  const containsWork=w=>savedReturnConfirmation(w,id)||w.scans?.some(event=>event.receipt===id)||
   w.pending?.some(event=>event.holdOrigin===id);
- const job=inActiveStore?current:matching.filter(containsWork).at(-1)||matching.find(w=>w===current)||matching.at(-1);
+ const recordedWork=matching.filter(containsWork).at(-1);
+ const job=recordedWork||(inActiveStore?current:matching.find(w=>w===current))||matching.at(-1);
  const blank=!workHasEntries()&&!getState().receipt&&!getState().receiptLocked&&!(getState().orderTabs||[]).length;
  if(!job&&!blank&&(getState().workSheets||[]).length+1>=MAX_RETURN_WORK_SHEETS){$('beamSearchStatus').textContent=beamL(returnWorkCapacityMessage(MAX_RETURN_WORK_SHEETS,false),returnWorkCapacityMessage(MAX_RETURN_WORK_SHEETS,true));
   notice($('beamSearchStatus').textContent,'warning');return false;

@@ -1,5 +1,5 @@
 import {expect} from '@playwright/test';
-import {enterScan,returnsInspection,test,loadCartons,goBeamHome} from './beam-fixture.mjs';
+import {clickReceiptAction,enterScan,goBeamHome,leaveFinishedLauncher,loadCartons,openWorkFolderManager,returnsInspection,test} from './beam-fixture.mjs';
 import {openHelp} from './examples-fixture.mjs';
 import {combinedWorkbook} from './reference-fixture.mjs';
 
@@ -659,4 +659,108 @@ test('existing Returns navigation preserves the task, Recent Input, and stored A
   await assertTask();
   expect(await readStoredWork()).toEqual(before);
  });
+});
+
+const sameStore = 'Fictional shop';
+const sameStoreBarcode = '0012345678901';
+const sameStoreReference = [
+ {receipt:'R1',external:'REF-1',returnTracking:'1111-2222-3333'},
+ {receipt:'R2',external:'REF-2',returnTracking:'2222-3333-4444'},
+].map(order => ({...order,seller:sameStore,barcode:sameStoreBarcode,sku:'SKU-A',name:'Field jacket',qty:5,returnChannel:'b2b'}));
+
+for(const route of ['store receipt','exact waybill']){
+ test(`Returns ${route} reopens the separate completed ASN work for the same store`,async({beam:page})=>{
+  const at='2026-04-20T02:30:00Z';
+  const work={version:1,workNumber:2,currentBatch:'finished-work',searchMode:'b2b',receipt:'R2',store:sameStore,
+   data:{raw:sameStoreReference,sku:[],loc:[]},
+   scans:[{id:'finished-scan',receipt:'R2',batch:'finished-work',barcode:sameStoreBarcode,qty:2,at}],
+   workSheets:[{workNumber:1,currentBatch:'active-work',workName:'Work with R1',searchMode:'b2b',receipt:'R1',store:sameStore,pending:[],audit:[],
+    scans:[{id:'active-scan',receipt:'R1',batch:'active-work',barcode:sameStoreBarcode,qty:1,at}]}],
+  };
+  await page.locator('#backup').setInputFiles({name:'separate-works.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(work))});
+  await expect(page.locator('#actual')).toHaveText('2');
+  await clickReceiptAction(page,'#confirmInspection');
+  await page.locator('#confirmDifferenceAccept').click();
+  await leaveFinishedLauncher(page,{receipt:sameStore,identifier:'REF-2'});
+  const tabs=page.locator('#workTabs [data-work-tab]');
+  const active=page.locator('#workTabs [aria-current=true]');
+  const asn=page.locator('#returnActiveAsn');
+  const scanner=page.locator('#barcode');
+  const launcher=page.locator('#beamCommand'),field=launcher.locator('#beamCommandValue');
+  const trigger=page.locator('#scanform [data-launch-anchor]');
+  const openActiveWork=async()=>{
+   await trigger.click();
+   await launcher.locator('#beamHomeRecentList').getByRole('button',{name:/Work with R1/}).click();
+   await expect(launcher).toBeHidden();
+  };
+  await expect(active).toHaveAttribute('data-work-tab','finished-work');
+  await expect(scanner).toBeDisabled();
+  await openActiveWork();
+  await expect(active).toHaveAttribute('data-work-tab','active-work');
+  await expect(asn).toContainText('REF-1');
+  await expect(page.locator('#actual')).toHaveText('1');
+  await trigger.click();
+  if(route==='store receipt'){
+   const card=launcher.locator('.launcher-return-card[data-center=true]');
+   await enterScan(field,sameStore);
+   await card.press('Enter');
+   await expect(card).toContainText('REF-1');
+   await launcher.getByRole('button',{name:'다음 영수증'}).click();
+   await expect(card).toContainText('REF-2');
+   await expect(active).toHaveAttribute('data-work-tab','active-work');
+   await card.press('Enter');
+  }else await enterScan(field,sameStoreReference[1].returnTracking);
+  await expect(launcher).toBeHidden();
+  await expect(asn).toContainText('REF-2');
+  await expect(tabs).toHaveCount(2);
+  await expect(active).toHaveAttribute('data-work-tab','finished-work');
+  await expect(page.locator('#actual')).toHaveText('2');
+  await expect(page.locator('#activeAsnMark .asn-tab-mark')).toHaveAttribute('data-outcome','difference');
+  await expect(scanner).toBeDisabled();
+  await openActiveWork();
+  await expect(asn).toContainText('REF-1');
+  await expect(page.locator('#actual')).toHaveText('1');
+ });
+}
+
+test('Returns selects the first ASN inside a restored store work with unassigned input',async({beam:page})=>{
+ const name='Store work with unassigned input';
+ const event={id:'unassigned-scan',batch:'store-work',barcode:sameStoreBarcode,qty:2,at:'2026-04-20T02:30:00Z'};
+ const work={version:1,workNumber:1,currentBatch:'store-work',workName:name,searchMode:'b2b',receipt:'',store:sameStore,
+  storeSelection:{name:sameStore,company:'',address:''},data:{raw:sameStoreReference,sku:[],loc:[]},scans:[],pending:[event]};
+ await page.locator('#backup').setInputFiles({name:'store-work.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(work))});
+ await expect(page.locator('#beamQuery')).toBeVisible();
+ await goBeamHome(page);
+ await openWorkFolderManager(page);
+ const folder=page.locator('#workFolderDialog');
+ await folder.getByRole('button',{name:'미분류 작업'}).click();
+ await folder.getByRole('button',{name:new RegExp(name)}).click();
+ await folder.getByRole('button',{name:'작업 열기',exact:true}).click();
+ const tabs=page.locator('#workTabs [data-work-tab]'),active=page.locator('#workTabs [aria-current=true]');
+ const readStored=()=>page.evaluate(async()=>{
+  const {createIndexedRecoveryStore}=await import(new URL('platform/indexed-recovery.js',document.baseURI));
+  return createIndexedRecoveryStore().transact('readonly',(drafts,done)=>{
+   const read=drafts.get('v2:returns');
+   read.onsuccess=()=>{
+    if(!read.result)return done(null);
+    const {currentBatch,receipt,scans,pending,workSheets}=JSON.parse(read.result.text).envelope.work;
+    done({currentBatch,receipt,scans,pending,siblings:(workSheets??[]).map(w=>w.currentBatch)});
+   };
+  });
+ });
+ const before={currentBatch:'store-work',receipt:'',scans:[],pending:[expect.objectContaining(event)],siblings:[]};
+ await expect(active).toHaveAttribute('data-work-tab','store-work');
+ await expect.poll(readStored).toEqual(before);
+ await page.locator('#scanform [data-launch-anchor]').click();
+ const launcher=page.locator('#beamCommand'),card=launcher.locator('.launcher-return-card[data-center=true]');
+ await enterScan(launcher.locator('#beamCommandValue'),sameStore);
+ await card.press('Enter');
+ await expect(card).toContainText('REF-1');
+ expect(await readStored()).toEqual(before);
+ await card.press('Enter');
+ await expect(launcher).toBeHidden();
+ await expect(page.locator('#returnActiveAsn')).toContainText('REF-1');
+ await expect(tabs).toHaveCount(1);
+ await expect(active).toHaveAttribute('data-work-tab','store-work');
+ await expect.poll(readStored).toEqual({...before,receipt:'R1'});
 });
