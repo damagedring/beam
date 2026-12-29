@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { encodeReceiptCode128 } from '../../src/domain/code128.js';
+import { audioCueShape } from './scan-feedback-fixture.mjs';
 import { openLegacyReturnsSearch, openScopeReceipt, closeScopeReceipt, test, loadCartons, chooseOutboundCarton, enterScan } from './beam-fixture.mjs';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -43,6 +44,7 @@ async function mockCamera(page, code, deny = false) {
 }
 
 test('inline camera decodes a real Code 128 image on the current outbound carton without repeatedly counting a held label', async ({ beam: page }) => {
+  const acceptedCue = audioCueShape('accepted');
   await mockCamera(page, '0001234567890');
   await loadCartons(page, 'Outbound');
   await chooseOutboundCarton(page, 'OUT-1', 'BOX-1');
@@ -59,10 +61,10 @@ test('inline camera decodes a real Code 128 image on the current outbound carton
   const count=page.locator('#cartonCount');
   await expect(count).toContainText('정상 1 / 전체 예정 3');
   await expect(region.locator('.beam-camera-recorded')).toHaveText('스캔 기록됨');
-  await expect.poll(() => page.evaluate(() => window.cameraMock.feedback)).toEqual({cues:[[48000,5568,2]],motor:[24]});
+  await expect.poll(() => page.evaluate(() => window.cameraMock.feedback)).toEqual({cues:[acceptedCue],motor:[24]});
   await expect(region.locator('.beam-camera-recorded')).toBeEmpty();
   await page.waitForTimeout(500);
-  expect(await page.evaluate(() => window.cameraMock.feedback)).toEqual({cues:[[48000,5568,2]],motor:[24]});
+  expect(await page.evaluate(() => window.cameraMock.feedback)).toEqual({cues:[acceptedCue],motor:[24]});
   await expect(count).toContainText('정상 1 / 전체 예정 3');
   expect(await page.evaluate(() => window.cameraMock.calls[0])).toMatchObject({ audio:false,video:{facingMode:{ideal:'environment'}} });
   await page.evaluate(() => window.cameraMock.show(false));
@@ -71,7 +73,7 @@ test('inline camera decodes a real Code 128 image on the current outbound carton
   await page.evaluate(() => window.cameraMock.show(true));
   await expect(count).toContainText('정상 2 / 전체 예정 3');
   await expect.poll(()=>page.evaluate(()=>window.cameraMock.feedback)).toEqual({
-    cues:[[48000,5568,2],[48000,5568,2]],motor:[24,24],
+    cues:[acceptedCue,acceptedCue],motor:[24,24],
   });
   await page.keyboard.press('Escape');
   await expect(region.locator('video')).toBeHidden();
