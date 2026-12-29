@@ -150,8 +150,9 @@ export async function clickReceiptAction(page, id, input = 'click') {
 // continue on the same work or advance use its actual receipt and action.
 export async function leaveFinishedLauncher(page,{next=false,receipt,identifier,result,keyboard=false}={}){
   const launcher=page.locator('#beamCommand');
+  const completion=launcher.locator('#beamCommandCompletion');
   await expect(launcher).toBeVisible();
-  await expect(launcher.locator('#beamCommandCompletion')).toBeVisible();
+  await expect(completion).toBeVisible();
   const identity=launcher.locator('#beamCommandFinishedReceipt'),status=launcher.locator('#beamCommandFinishedResult');
   if(receipt)await expect(identity).toContainText(receipt);else await expect(identity).not.toHaveText('');
   if(identifier)await expect(launcher.locator('#beamCommandFinishedIdentifier')).toContainText(identifier);
@@ -160,6 +161,8 @@ export async function leaveFinishedLauncher(page,{next=false,receipt,identifier,
   else if(keyboard)await page.keyboard.press('Escape');
   else await launcher.locator('#beamCommandClose').click();
   await expect(launcher).toBeHidden();
+  // The native close handler clears the completion and restores focus.
+  await expect(completion).toHaveAttribute('hidden','');
 }
 
 export async function closeScopeReceipt(page, workflow = 'returns') {
