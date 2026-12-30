@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
 export const releaseScanManifest = Object.freeze([
-  ['accepted', 13312, '62c70123c3d3cc263013a0007a7536f7a97fa6ee49f32edfa9da0d05d435d2bf'],
+  ['accepted', 10220, 'fd5d48a8b04b42624b6803023d9742150517d51b60be0fc98a2e6b3316908929'],
   ['excess', 75492, '3f2f54ae9ad663f36c75984d37bd86ce2d78563fef1e97f8a2a9f2e4bfee3272'],
-  ['unknown', 84860, 'a2c30adbabc0452ca72685d99340e0f6db73eaf6acc44c91205560b6a96e00ae'],
+  ['unknown', 86928, '903a266ac26800d90950a8e692284c36c3b60e80ffabec47110577de11a3c5f9'],
 ]);
 export const releaseScanPartCount = 5;
 export function trustedReleaseRun(env) {
