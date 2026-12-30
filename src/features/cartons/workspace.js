@@ -33,6 +33,7 @@ import { createInventoryCheckpoints } from './inventory-checkpoints.js';
 import { captureCarton, createOutboundDrafts, draftCarton, matchingDraftCarton } from './drafts.js';
 import { createCartonRecovery } from './recovery.js';
 import { captureInventoryWorkingReference } from './recovery-copy.js';
+import {inventoryWorkingReferenceDigest} from '../../platform/inventory-working-reference.js';
 import { createOutboundReceipts } from './outbound-receipts.js';
 import { catalogCasePacks, codeKey, exactInventoryScope, inventoryCandidates, matchCartonScan, cartonCaseOptions, cartonCaseUnitCount, inventoryCaseUnitCount, cartonVerificationPlan, outboundCandidates, outboundDispatch } from '../../domain/carton-verification.js';
 
@@ -89,7 +90,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   if(g&&reinspection.queue(selected))return;
   if (mode==='inventory'&&g) {
    inventoryDrafts.queue(selected,persistence.checkpointScope(selected),work.inventoryCheckpoint(g,b),
-    localRecovery()&&!view()?.organizationAdmission?()=>captureInventoryWorkingReference(g,b):undefined,
+    localRecovery()&&!view()?.organizationAdmission?()=>work.effectiveInventoryReference(g,b)??captureInventoryWorkingReference(g,b):undefined,
     view()?.organizationAdmission?archiveRecoveryBinding(view().organizationAdmission):undefined);
    return;
   }
@@ -247,7 +248,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
  }
  function blockedByPack(lock,current,target,code){
   if(!lock)return false;
-  const match=matchCartonScan(current,target,code);
+  const match=matchCartonScan(work.effectiveInventoryGroup(current,target),target,code);
   return !match.coverageEligible||!sameInventoryPackProduct(lock.product,match);
  }
  const inspectionActive=()=>!root.hidden&&!!group&&(mode==='inventory'||(stage==='inspection'&&box!==null));
@@ -368,7 +369,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    const binding=await heldBinding(token);
    if(!binding)return l('현재 박스의 저장 상태를 확인할 수 없습니다.','Could not verify the current box checkpoint.');
    const prefs=cartonProfile(workspaceId),catalog=getProductCatalog();
-   const {index}=await referenceImporter.read(file,{target:token.mode,rememberedMapping:prefs.mappings[token.mode],productCatalog:catalog,packs:catalogCasePacks(catalog),includeDemand:false,signal});
+   const {index,savedMapping}=await referenceImporter.read(file,{target:token.mode,rememberedMapping:prefs.mappings[token.mode],productCatalog:catalog,packs:catalogCasePacks(catalog),includeDemand:false,signal});
    const current=signal.aborted?null:await heldBinding(token);
    if(!current||current.revision!==binding.revision)return l('검수 범위가 변경되었습니다.','Inspection scope changed.');
    const target=token.mode==='outbound'?matchingDraftCarton(index,token.group.id,token.box,token.group):index.groups.get(token.group.id);
@@ -377,13 +378,23 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    const plan=planLooseBoxRecheck({binding,group:target,box:token.box,held:events.filter(e=>e.innerBox===token.innerBox),prior:events.filter(e=>e.innerBox!==token.innerBox)});
    if(!plan)return l('RAW 비교에서 상품 식별이 충돌했습니다.','Product identity conflict in selected RAW.');
    const keep=plan.items.filter(e=>e.action==='keep').length;
+   if(token.mode==='inventory'&&localRecovery()&&!view()?.organizationAdmission&&!token.source.recoveryOnly){
+    const reference=captureInventoryWorkingReference(target,token.box),original=captureInventoryWorkingReference(token.group,token.box);
+    const [before,after]=await Promise.all([inventoryWorkingReferenceDigest(original),inventoryWorkingReferenceDigest(reference)]);
+    const candidatePlan=before&&after&&before!==after?work.beginInventoryRawRecheck(token.group,token.box,binding,reference):null;
+    const latest=signal.aborted?null:await heldBinding(token);
+    if(candidatePlan&&latest?.revision===binding.revision){
+     const label=[file.name,savedMapping?.sheet].filter(Boolean).join(' · ');
+     return {message:l(label+' · 유지 '+candidatePlan.items.filter(i=>i.action==='keep').length+' / 분리 '+candidatePlan.items.filter(i=>i.action==='separate').length,label+' · Keep '+candidatePlan.items.filter(i=>i.action==='keep').length+' / Separate '+candidatePlan.items.filter(i=>i.action==='separate').length),state:candidatePlan,reference,digests:{before,after}};
+    }
+   }
    return l(file.name+' · 유지 '+keep+' / 분리 '+(plan.items.length-keep)+' · 비교 전용, 현재 RAW 변경 없음',file.name+' · Keep '+keep+' / Separate '+(plan.items.length-keep)+' · Comparison only; current RAW unchanged.');
   },
-  async commit(token,state){
+  async commit(token,state,candidate){
    const binding=await heldBinding(token);
    if(!binding||binding.revision!==state.binding.revision)return false;
    if(token.mode==='inventory'){
-    const staged=work.stageInventoryManagedRecheck(token.group,token.box,state,binding),scope=persistence.checkpointScope(token);
+    const staged=candidate?work.stageInventoryRawRecheck(token.group,token.box,state,binding,candidate.reference,candidate.digests):work.stageInventoryManagedRecheck(token.group,token.box,state,binding),scope=persistence.checkpointScope(token);
     if(!scope||!staged)return false;
     const proof=await inventoryDrafts.commitManagedRecheck(scope,binding.revision,staged,()=>exactHeld(token));
     return !!proof&&exactHeld(token)&&work.applyInventoryManagedRecheck(token.group,token.box,proof)&&!looseHold();
@@ -741,7 +752,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   renderScanSequence(rail,scans.map(e=>e.result==='unexpected'?'unknown':e.result),scanTotal,isEnglish(),
    {records:scans,scope:key,onPreview:paintReadout,drawRows,recentSize,omit,scrollViewport:wideRecent.matches?history:null,deferRows:liveScan});
   paintReadout(scanSequencePreview(rail));
-  const planned=outbound?null:box===null?group.totals:group.boxes.get(box);
+  const effective=work.effectiveInventoryGroup(group,box),planned=outbound?null:box===null?effective.totals:effective.boxes.get(box);
   page=renderCartonResults({$,l,make,rows,page,planned,box,productReadout,showLocations:locationMode()===true,locationFor});
  }
  function editCaseHistory(cell,event){
@@ -823,10 +834,11 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    warn(l('바코드 또는 SKU 형식을 확인해 주세요.','Check the barcode or SKU format.'));return;
   }
   if(!code)return;
+  const effective=mode==='inventory'?work.effectiveInventoryGroup(group,box):group;
   const preferences=managedProfile(),loose=scanUnit==='each'?preferences:null;
   if(loose&&code===loose.command){
    if(activePackLock()){field.value='';flashScanFormat(field,true);audio('conflict');warn(l('현재 묶음을 먼저 완료하세요.','Finish the current pack group first.'));return;}
-   const product=matchCartonScan(group,box,code),known=(getProductCatalog()||[]).some(row=>[row.sku,row.barcode,row.caseBarcode].some(value=>codeKey(value)===code));
+   const product=matchCartonScan(effective,box,code),known=(getProductCatalog()||[]).some(row=>[row.sku,row.barcode,row.caseBarcode].some(value=>codeKey(value)===code));
    const occupied=known||product.status!=='unexpected'||view()?.index.boxes.has(code)||view()?.index.groups.has(code)||
     [...view().index.groups.values()].some(g=>[...g.totals.values()].some(r=>[r.sku,r.barcode,r.caseInput?.code,r.verification?.caseBarcode].some(v=>v===code)));
    if(occupied){flashScanFormat(field,true);audio('conflict');warn(l('다음 박스 바코드가 상품 또는 박스 코드와 같습니다.','Next box barcode conflicts with a product or carton code.'));return;}
@@ -862,15 +874,15 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   let fullQuantity;
   if(mode==='inventory'&&preferences){
    if(scanUnit==='case'){
-    const candidate=matchCartonScan(group,box,code),size=inventoryPack(candidate);
+    const candidate=matchCartonScan(effective,box,code),size=inventoryPack(candidate);
     if(!candidate.coverageEligible||!Number.isSafeInteger(size)||size<2){field.value='';flashScanFormat(field,true);audio('conflict');warn(l('확인된 입수단위가 있는 상품을 스캔하세요.','Scan an item with a verified units-per-case value.'));return;}
     fullQuantity=size;
    }
    if(!work.startInventoryManaged(group,box,preferences)){field.value='';flashScanFormat(field,true);audio('conflict');warn(l('현재 작업은 기존 방식으로 검수하세요.','Continue this existing inspection in its original mode.'));return;}
   }
   if(loose&&!innerBoxState().open){
-   const match=matchCartonScan(group,box,code);
-   const row=(box===null?group.totals:group.boxes.get(box))?.get(match.key),size=mode==='inventory'?inventoryPack(match):row?.verification?.unitsPerCase||row?.catalogPack;
+   const match=matchCartonScan(effective,box,code);
+   const row=(box===null?effective.totals:effective.boxes.get(box))?.get(match.key),size=mode==='inventory'?inventoryPack(match):row?.verification?.unitsPerCase||row?.catalogPack;
    if(match.status==='unexpected'||match.key!=null&&(!size||row.expected%size!==0)){
     if(!(mode==='inventory'?work.startInventoryLoose(group,box,loose):work.startManagedLoose(group,box,loose))){flashScanFormat(field,true);audio('conflict');warn(l('낱개 박스 기록을 시작하지 못했습니다.','Could not start the loose box record.'));return;}
    }
@@ -1084,7 +1096,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    if(!inspectionActive()||persistence.checking()||persistence.detailEvicted(selection())||completionConflict())return null;
    const target=snapshotReport();
    if(reinspection.active())target.revision=undefined;
-   return {key:scopeKey(),source:target.s.source,token:JSON.stringify([target.last?.id,target.last?.qty,target.scanCount,target.revision,work.scopeProgress(mode,group,box)]),target};
+   return {key:scopeKey(),source:target.s.source,token:JSON.stringify([target.last?.id,target.last?.qty,target.scanCount,target.revision,!!work.effectiveInventoryReference(group,box),work.scopeProgress(mode,group,box)]),target};
   },
   async project({target},stillCurrent){
    const {s,last,scanCount,revision}=target;
@@ -1096,7 +1108,11 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    let recorded;
    try{recorded=await readHistoryActions(target,current);}catch{recorded={};}
    if(!current())return null;
-   const raw=cartonSource(s.source.index).filter(line=>line.group===s.group.id&&(s.box===null||line.box===s.box));
+   // Scoped reclassification deliberately does not retain workbook cells.
+   // Never join effective observations to stale literal cells in the old RAW.
+   const effective=s.mode==='inventory'?work.effectiveInventoryReference(s.group,s.box):null;
+   const raw=effective?effective.rows.map(row=>({...row,group:s.group.id,box:s.box})):
+    cartonSource(s.source.index).filter(line=>line.group===s.group.id&&(s.box===null||line.box===s.box));
    const eventBoxes=new Map(events.map(e=>[e.id,e.box]));
    const history=cartonScanHistory({events,scope:s.group.id,mode:s.mode,...recorded});
    return inspectionTableProjection(history,raw,row=>JSON.stringify([row.group,s.box===null?row.box:s.box]),

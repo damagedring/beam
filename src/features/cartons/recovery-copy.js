@@ -1,4 +1,4 @@
-import { decodeInventoryCheckpoint, decodeInventoryWorkingReference, inventoryCheckpointKey, inventoryCheckpointKind } from '../../platform/inventory-checkpoint-record.js';
+import { decodeInventoryCheckpoint, decodeInventoryWorkingReference, inventoryWorkingReferenceDigest, inventoryCheckpointKey, inventoryCheckpointKind } from '../../platform/inventory-checkpoint-record.js';
 import { createCartonIndex } from '../../domain/carton-verification.js';
 import { readWorkCopy, saveWorkCopy } from '../../platform/work-copy-file.js';
 import { decodeOutboundDraft, outboundDraftKey } from './draft-record.js';
@@ -6,6 +6,7 @@ import { isActionManifest, validateActionCoverage } from '../../platform/inspect
 
 const media = 'application/json';
 const format = 'beam-inventory-work';
+const scopedFormat='beam-scoped-inventory-work';
 const managedFormat = 'beam-managed-inventory-work';
 const maxCopyBytes = 32 * 1024 * 1024;
 const digest = value => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value);
@@ -30,12 +31,12 @@ export function inventoryRecoveryIndex(scope, reference) {
 }
 
 export function saveInventoryCopy(scope, checkpoint) {
-  const blob = new Blob([JSON.stringify({ format: checkpoint.managedInventory ? managedFormat : format, version: 1, scope, checkpoint })], { type: media });
+  const blob = new Blob([JSON.stringify({ format: checkpoint.managedInventory?.version===2?scopedFormat:checkpoint.managedInventory ? managedFormat : format, version: 1, scope, checkpoint })], { type: media });
   if (blob.size > maxCopyBytes) throw Error('Work copy is too large');
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = (checkpoint.managedInventory ? managedFormat : format) + '.json';
+  link.download = (checkpoint.managedInventory?.version===2?scopedFormat:checkpoint.managedInventory ? managedFormat : format) + '.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -44,7 +45,8 @@ export async function readInventoryCopy(file, workspaceId) {
   if (!file || !file.size || file.size > maxCopyBytes) throw Error('Invalid work copy size');
   const value = JSON.parse(await file.text());
   const { scope: saved, checkpoint } = value || {};
-  const managed=value?.format===managedFormat;
+  const scoped=value?.format===scopedFormat;
+  const managed=value?.format===managedFormat||scoped;
   if ((!managed&&value?.format!==format) || value.version !== 1 || saved?.workflow !== 'inventory' ||
       saved.workspaceId !== workspaceId || !digest(saved.referenceId) || !digest(saved.workbookId) ||
       !id(saved.runId) || !id(saved.generation) || !id(saved.groupId) ||
@@ -54,9 +56,13 @@ export async function readInventoryCopy(file, workspaceId) {
   const { referenceId, workbookId, runId, generation, groupId, box, legacy } = saved;
   const scope = { workspaceId, workflow: 'inventory', referenceId, workbookId, runId, generation, groupId, box, legacy };
   const record = decodeInventoryCheckpoint(scope, {
-    ...checkpoint, key: inventoryCheckpointKey(scope), kind: inventoryCheckpointKind, schemaVersion: managed?3:2,
+    ...checkpoint, key: inventoryCheckpointKey(scope), kind: inventoryCheckpointKind, schemaVersion: scoped?4:managed?3:2,
   });
   if(managed&&(!record.managedInventory||!record.reference||record.recoveryBinding!==undefined))throw Error('Invalid managed inventory work copy');
+  if(scoped){
+    const transition=record.managedInventory.audit.find(action=>action.kind==='reclassify');
+    if(!transition||await inventoryWorkingReferenceDigest(record.reference)!==transition.reference.after)throw Error('Invalid scoped inventory work copy');
+  }
   return { scope, record };
 }
 

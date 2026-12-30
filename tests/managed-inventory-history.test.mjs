@@ -70,3 +70,24 @@ test('managed XLSX first sheet retains only accepted counts, separated input rem
  assert.ok(bytes.includes('Recorded managed inventory action history'));
  assert.throws(()=>cartonScanHistory({mode:'inventory',scope:'LOC',events:projected,managedInventory:{...managedInventory,audit:audit.slice(0,-1)}}));
 });
+
+test('managed v2 XLSX preserves original unknown and explicit reference reclassification in audit; accepted sheet contains projected SKU only',async()=>{
+ const known={...wrong,observation:observation(wrong.at,'C')};
+ const changes=[{scanId:wrong.id,observation:known.observation}];
+ const scoped={...managedInventory,version:2,audit:[
+  ...audit.slice(0,4),
+  {kind:'reclassify',innerBox:1,at:at+4,reference:{before:'a'.repeat(64),after:'b'.repeat(64)},changes},
+  {...audit[4],kept:['b','x'],separated:[]},
+  audit[5],
+ ]};
+ const projected=[...events,known].map(event=>({...event,sku:event.observation.product.sku,barcode:event.observation.product.barcode,
+  qty:event.caseUnitsOverride??1,covered:event.caseUnitsOverride??1,key:event.id,coverageEligible:true}));
+ const result=cartonScanHistory({mode:'inventory',scope:'LOC',events:projected,managedInventory:scoped});
+ assert.deepEqual(result.accepted.map(row=>[row.id,row.sku,row.quantity]),[['a','A',4],['b','B',1],['x','C',1]]);
+ assert.deepEqual(result.audit.filter(row=>row.id==='x').map(row=>[row.action,row.observed,row.sku,row.input]),[
+  ['scan','unexpected',undefined,'UNKNOWN-RAW'],['reclassify','accepted','C','UNKNOWN-RAW'],['reconcile','accepted','C','UNKNOWN-RAW'],
+ ]);
+ const bytes=Buffer.from(await scanHistoryWorkbook(result,true).arrayBuffer());
+ assert.ok(bytes.includes('reclassified'));
+ assert.ok(bytes.includes('reclassify'));
+});

@@ -40,9 +40,9 @@ function managedInventoryAudit(events,scope,state){
  const decoded=decodeManagedInventoryState(state,effective);
  if(!decoded||events.some((event,index)=>event.qty!==(decoded.events[index].caseUnitsOverride??1)||
   !Number.isSafeInteger(event.covered)||event.covered<0||event.covered>event.qty))throw Error('Invalid managed Inventory scan history');
- const retained=new Set(effective.map(event=>event.id)),originals=new Map(),rows=[];
+ const retained=new Set(effective.map(event=>event.id)),originals=new Map(),projected=new Map(),rows=[];
  const asRow=(event,sequence,action,status,at=event.at)=>({
-  at,scope,input:event.value,barcode:event.observation.product?.barcode,sku:event.observation.product?.sku,
+  at,scope,input:event.value,barcode:event.observation.product?.barcode,sku:event.observation.product?.sku,name:event.observation.product?.name,
   quantity:event.caseUnitsOverride??1,id:event.id,
   source:event.observation.method==='paste'?['paste',event.observation.importId,event.observation.importRow].join(' · '):event.observation.method,
   originalAt:event.observation.physicalAt,observed:event.observation.result,action,status,sequence,
@@ -51,13 +51,20 @@ function managedInventoryAudit(events,scope,state){
  for(const [index,action] of decoded.managedInventory.audit.entries()){
   const sequence=index+1;
   if(action.kind==='scan'){
-   originals.set(action.event.id,action.event);
+   originals.set(action.event.id,action.event);projected.set(action.event.id,action.event);
    rows.push(asRow(action.event,sequence,'scan',retained.has(action.event.id)?'retained':'removed'));
   }else if(action.kind==='undo'){
-   rows.push(asRow(originals.get(action.scanId),sequence,'undo','canceled',action.at));
+   rows.push(asRow(projected.get(action.scanId),sequence,'undo','canceled',action.at));
+  }else if(action.kind==='reclassify'){
+   for(const {scanId,observation} of action.changes){
+    const event={...originals.get(scanId),observation};
+    projected.set(scanId,event);
+    const row=asRow(event,sequence,'reclassify','reclassified',action.at);
+    rows.push({...row,note:[row.note,observation.product.name].filter(Boolean).join(' · ')});
+   }
   }else if(action.kind==='reconcile'){
-   for(const id of action.kept)rows.push(asRow(originals.get(id),sequence,'reconcile','retained',action.at));
-   for(const id of action.separated)rows.push(asRow(originals.get(id),sequence,'reconcile','separated',action.at));
+   for(const id of action.kept)rows.push(asRow(projected.get(id),sequence,'reconcile','retained',action.at));
+   for(const id of action.separated)rows.push(asRow(projected.get(id),sequence,'reconcile','separated',action.at));
   }else rows.push({at:action.at,scope,action:action.kind,note:'Inner carton: '+action.innerBox,sequence});
  }
  return rows;
@@ -101,7 +108,7 @@ const labels={
 export function scanHistoryWorkbook(data,english=false){
  const header=english?['Recorded time (original)','Scope','Scanned input','Product barcode','SKU','Quantity','Final status','Scan ID','Grade','Input source / ID','Original scan time','Note','Recorded action','Recorded outcome','Recorded operator','Sequence / audit ID']:
  ['기록 시각 (원본)','검수 범위','입력값','상품 바코드','SKU','수량','최종 상태','스캔 ID','등급','입력 출처 / ID','원래 스캔 시각','비고','기록된 작업','기록된 결과','기록 작업자','순번 / 감사 ID'];
- const koStatus={accepted:'정상',excess:'초과',unknown:'미확인',held:'보류',conflict:'정보 충돌',unverified:'미검증',retained:'잔존',removed:'제거됨',canceled:'취소',separated:'분리'};
+ const koStatus={accepted:'정상',excess:'초과',unknown:'미확인',held:'보류',conflict:'정보 충돌',unverified:'미검증',retained:'잔존',removed:'제거됨',canceled:'취소',separated:'분리',reclassified:'분류 변경'};
  const sheet=(name,events)=>({name,header,rows:order(events).map(e=>row({...e,status:english?e.status:koStatus[e.status]??e.status})),numeric:new Set([5])});
  return workbook([
   sheet(english?'Accepted scans':'정상 스캔',data.accepted.map(({observed,...e})=>e)),

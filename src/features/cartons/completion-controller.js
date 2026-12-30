@@ -77,7 +77,7 @@ export function createCartonCompletionController({
     if (statusCheck !== s || !matchesSelection(s)) return;
     if (s.recovery && !draft && !work.latest(s.mode,s.group,s.box)) loadedStatus.issue = 'draft-invalid';
     else if (otherMethod) loadedStatus.issue = 'draft-method-conflict';
-    else if (draft && !work.restoreInventoryCheckpoint(s.group, s.box, draft.events,draft.managedInventory)) loadedStatus.issue = 'draft-invalid';
+    else if (draft && !work.restoreInventoryCheckpoint(s.group, s.box, draft.events,draft.managedInventory,draft.reference)) loadedStatus.issue = 'draft-invalid';
    }
    if(record?.predecessor&&work.locked(s.mode,s.group,s.box)&&work.completionDetailBytes?.(s.mode,s.group,s.box)&&
       !work.matchesCompletion(s.mode,s.group,s.box,record.events))loadedStatus.issue='completion-conflict';
@@ -99,7 +99,7 @@ export function createCartonCompletionController({
    if(!issue&&record&&method!=='conflict'&&!work.locked(s.mode,s.group,s.box)&&work.canScan(s.mode,s.group,s.box)){
     const local=work.completionSnapshot(s.mode,s.group,s.box);
     if(!local.length){
-     if(!work.restoreCompletion(s.mode,s.group,s.box,record.events,record.managedInventory))loadedStatus.issue='invalid';
+     if(!work.restoreCompletion(s.mode,s.group,s.box,record.events,record.managedInventory,record.managedReference))loadedStatus.issue='invalid';
     }else if(work.matchesCompletion(s.mode,s.group,s.box,record.events)){
      if(s.mode==='outbound'){
       const localActions=work.outboundActionCapture(s.group,s.box)?.manifest;
@@ -156,6 +156,10 @@ export function createCartonCompletionController({
    if(work.inventoryManaged?.(s.group,s.box)){
     completion.managedInventory=work.inventoryCompletionState(s.group,s.box);
     if(!completion.managedInventory)return false;
+    if(completion.managedInventory.version===2){
+     completion.managedReference=work.effectiveInventoryReference(s.group,s.box);
+     if(!completion.managedReference||requiresAdmission)return false;
+    }
    }
    Object.assign(completion,captureInventoryInspection({group:s.group,box:s.box,rows,managedInventory:completion.managedInventory}));
   }

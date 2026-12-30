@@ -67,17 +67,17 @@ const hiddenInventoryInput='[unverified input omitted]';
 const time=value=>Number.isSafeInteger(value)&&Math.abs(value)<=8.64e15;
 const boundedPositive=value=>Number.isSafeInteger(value)&&value>=1&&value<=200000;
 
-function portableManagedEvent(event,sequence){
+function portableManagedEvent(event,sequence,redacted=false){
  const {observation}=event;
  return {id:event.id,...(sequence===undefined?{}:{sequence}),
-  input:observation.product?event.value:null,quantity:event.unit==='case'?event.caseUnitsOverride:1,
+  input:observation.product&&!redacted?event.value:null,quantity:event.unit==='case'?event.caseUnitsOverride:1,
   unit:event.unit==='case'?'FULL':'EA',...(event.innerBox===undefined?{}:{innerBox:event.innerBox}),
   observation:{...observation,product:observation.product?{...observation.product}:null}};
 }
 
 // Only the explicitly declared sanitized event shape may enter replay.
 // Reconstituting unknown input uses a fixed marker, never original text.
-function localManagedEvent(event,sequence){
+function localManagedEvent(event,sequence,redacted=false){
  const fields=['id','input','observation','quantity','unit',
   ...(sequence===undefined?[]:['sequence']),...(event?.innerBox===undefined?[]:['innerBox'])].sort().join(',');
  if(!sameShape(event,fields)||!checked(event.id)||
@@ -87,15 +87,15 @@ function localManagedEvent(event,sequence){
  if(!['EA','FULL'].includes(event.unit)||!boundedPositive(event.quantity)||
     (full?(event.quantity<2||!observation.product||event.innerBox!==undefined||observation.method==='paste'):
       (event.quantity!==1||event.innerBox!==undefined&&!boundedPositive(event.innerBox)))||
-    (observation.product? !checked(event.input):event.input!==null))return null;
- return {id:event.id,value:observation.product?event.input:hiddenInventoryInput,at:observation.recordedAt,
+    (observation.product&&!redacted? !checked(event.input):event.input!==null))return null;
+ return {id:event.id,value:observation.product&&!redacted?event.input:hiddenInventoryInput,at:observation.recordedAt,
   unit:full?'case':'each',...(full?{caseUnitsOverride:event.quantity}:{}),
   ...(event.innerBox===undefined?{}:{innerBox:event.innerBox}),observation};
 }
 
 function validateManagedPortableInventory(value){
  if(!sameShape(value,'audit,carton,completedAt,events,items,location,method,omissions,originalCompletedAt,outcome,parentRevisionIds,portableVersion,revisionId,runId,workId,workflow')||
-    value.portableVersion!==1||value.workflow!=='inventory'||!checked(value.workId,64)||!(/^[a-f0-9]{64}$/u.test(value.workId))||
+    ![1,2].includes(value.portableVersion)||value.workflow!=='inventory'||!checked(value.workId,64)||!(/^[a-f0-9]{64}$/u.test(value.workId))||
     [value.runId,value.location,value.revisionId].some(token=>!checked(token))||
     (value.method==='location'?value.carton!==null:value.method!=='carton'||!checked(value.carton))||
     !date(value.originalCompletedAt)||!date(value.completedAt)||value.completedAt<value.originalCompletedAt||
@@ -106,7 +106,9 @@ function validateManagedPortableInventory(value){
     !Array.isArray(value.items)||!value.items.length||value.items.length>200000||
     !Array.isArray(value.omissions)||new Set(value.omissions).size!==value.omissions.length||
     value.omissions.some(item=>!managedAllowedOmissions.has(item))||!managedOmissions.every(item=>value.omissions.includes(item)))return false;
- const localEvents=value.events.map((event,index)=>localManagedEvent(event,index+1));
+ const version=value.portableVersion;
+ const redacted=new Set(version===2?value.audit.filter(action=>action?.kind==='scan'&&action.event?.observation?.product===null).map(action=>action.event.id):[]);
+ const localEvents=value.events.map((event,index)=>localManagedEvent(event,index+1,redacted.has(event?.id)));
  if(localEvents.some(event=>!event))return false;
  const audit=[],imports=new Map();
  let next=1,scanPosition=0,hasPaste=false,hasUnknown=false,links=0;
@@ -114,7 +116,7 @@ function validateManagedPortableInventory(value){
  for(const action of value.audit){
   if(action?.kind==='scan'){
    if(!sameShape(action,'event,kind'))return false;
-   const event=localManagedEvent(action.event);
+   const event=localManagedEvent(action.event,undefined,redacted.has(action.event?.id));
    if(!event||event.at>finishedAt)return false;
    const {observation}=event;
    if(!observation.product)hasUnknown=true;
@@ -132,6 +134,15 @@ function validateManagedPortableInventory(value){
   }else if(action?.kind==='undo'){
    if(!sameShape(action,'at,kind,scanId')||!checked(action.scanId)||!time(action.at)||action.at>finishedAt)return false;
    audit.push(action);
+  }else if(action?.kind==='reclassify'){
+   if(version!==2||!sameShape(action,'at,changes,innerBox,kind,reference')||!time(action.at)||action.at>finishedAt||
+      !boundedPositive(action.innerBox)||!sameShape(action.reference,'after,before')||
+      ![action.reference.before,action.reference.after].every(digest=>typeof digest==='string'&&/^[a-f0-9]{64}$/u.test(digest))||
+      !Array.isArray(action.changes)||!action.changes.length||action.changes.length>200000)return false;
+   links+=action.changes.length;
+   if(links>2_000_000||action.changes.some(change=>!sameShape(change,'observation,scanId')||!checked(change.scanId)||
+     !validInventoryObservation(change.observation,change.observation?.recordedAt)))return false;
+   audit.push(action);
   }else if(action?.kind==='reconcile'){
    if(!sameShape(action,'at,innerBox,kept,kind,separated')||!time(action.at)||action.at>finishedAt||
       !boundedPositive(action.innerBox)||!Array.isArray(action.kept)||!Array.isArray(action.separated)||
@@ -142,9 +153,9 @@ function validateManagedPortableInventory(value){
   }else return false;
  }
  // The validated original audit is authoritative, including undo and
- // exact recheck partitions. The effective list cannot invent or change
+ // exact recheck partitions and explicit scoped reference reclassification. The effective list cannot invent or change
  // observations, units, quantities, grouping, order, IDs or retained rows.
- if(!decodeManagedInventoryState({version:1,workId:value.workId,settings:{capacity:1,command:'NEXT BOX'},
+ if(!decodeManagedInventoryState({version,workId:value.workId,settings:{capacity:1,command:'NEXT BOX'},
     innerOpen:0,innerNext:next,audit},localEvents,{completed:true}))return false;
  const counted=new Map();
  let unknown=0,comparisonUnknown=0,hasDifference=false;
@@ -176,7 +187,7 @@ function validateManagedPortableInventory(value){
 }
 
 export function validatePortableInventory(value){
- return value?.portableVersion===1?validateManagedPortableInventory(value):validateLegacyPortableInventory(value);
+ return [1,2].includes(value?.portableVersion)?validateManagedPortableInventory(value):validateLegacyPortableInventory(value);
 }
 
 async function loadManagedPortableInventory({source,isCurrent},{signal}={}){
@@ -190,15 +201,16 @@ async function loadManagedPortableInventory({source,isCurrent},{signal}={}){
  const digest=await crypto.subtle.digest('SHA-256',archiveCanonicalBytes(['beam-inventory-round-v1',...lineage.root]));
  signal?.throwIfAborted();
  const workId=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
- const {audit}=decoded.managedInventory,omissions=[...managedOmissions];
+ const {audit,version}=decoded.managedInventory,omissions=[...managedOmissions];
  if(audit.some(action=>action.kind==='scan'&&action.event.observation.method==='paste'))omissions.push('pastePhysicalTime');
  if(audit.some(action=>action.kind==='scan'&&!action.event.observation.product))omissions.push('unverifiedInput');
- const record={portableVersion:1,workflow:'inventory',workId,runId,revisionId:source.revision,
+ const redacted=new Set(version===2?audit.filter(action=>action.kind==='scan'&&!action.event.observation.product).map(action=>action.event.id):[]);
+ const record={portableVersion:version,workflow:'inventory',workId,runId,revisionId:source.revision,
   parentRevisionIds:lineage.parent?[lineage.parent]:[],originalCompletedAt:lineage.originalCompletedAt,
   completedAt:source.completedAt,location,carton,method:carton===null?'location':'carton',outcome:source.outcome,omissions,
   items:source.snapshot.items.map(item=>item[5]==='unknown'?['','','',...item.slice(3)]:item.slice()),
-  events:decoded.events.map((event,index)=>portableManagedEvent(event,index+1)),
-  audit:audit.map(action=>action.kind==='scan'?{kind:'scan',event:portableManagedEvent(action.event)}:{...action}),
+  events:decoded.events.map((event,index)=>portableManagedEvent(event,index+1,redacted.has(event.id))),
+  audit:audit.map(action=>action.kind==='scan'?{kind:'scan',event:portableManagedEvent(action.event,undefined,redacted.has(action.event.id))}:{...action}),
  };
  if(!validatePortableInventory(record))return {status:'invalid'};
  return await isCurrent()?{status:'ready',record,isCurrent}:{status:'changed'};

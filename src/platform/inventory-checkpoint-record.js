@@ -1,3 +1,5 @@
+import {decodeInventoryWorkingReference} from './inventory-working-reference.js';
+export {decodeInventoryWorkingReference,inventoryWorkingReferenceDigest} from './inventory-working-reference.js';
 import {decodeManagedInventoryState} from './managed-inventory-record.js';
 import { completionRetentionMs, decodeInspectionEvents, maxCompletionEvents } from './inspection-completion-record.js';
 
@@ -29,31 +31,19 @@ export function inventoryCheckpointScope(key) {
   } catch { return null; }
 }
 
-// Accept only the fields needed to reproduce the effective scanner baseline.
-export function decodeInventoryWorkingReference(value) {
-  if (value?.version !== 1 || !Array.isArray(value.rows) || !value.rows.length ||
-      value.rows.length > maxCompletionEvents) return null;
-  const rows = [];
-  for (const row of value.rows) {
-    if (!row || !text(row.sku, 200) || !text(row.barcode, 200) || !(row.sku || row.barcode) ||
-        !text(row.name, 1000) || !row.name || !text(row.brand, 1000) ||
-        !Number.isSafeInteger(row.qty) || row.qty < 0) return null;
-    const { sku, barcode, name, brand, qty } = row;
-    rows.push({ sku, barcode, name, brand, qty });
-  }
-  return { version: /** @type {const} */ (1), rows };
-}
-
 export function deleteInventoryCheckpoint(records, scope) {
   records.delete(inventoryCheckpointKey(scope));
   records.delete(inventoryCheckpointSummaryKey(scope));
 }
 
 export function decodeInventoryCheckpoint(scope, entry) {
-  if (entry.kind !== inventoryCheckpointKind || ![1, 2, 3].includes(entry.schemaVersion) ||
+  if (entry.kind !== inventoryCheckpointKind || ![1, 2, 3, 4].includes(entry.schemaVersion) ||
       entry.key !== inventoryCheckpointKey(scope) || !Number.isFinite(entry.savedAt) ||
       typeof entry.revision !== 'string' || !entry.revision) throw Error('Invalid inventory checkpoint');
-  const managed=entry.schemaVersion===3;
+  const managed=entry.schemaVersion===3||entry.schemaVersion===4;
+  const overlay=entry.schemaVersion===4;
+  if(managed&&entry.managedInventory?.version!==(overlay?2:1))throw Error('Invalid managed inventory schema');
+  if(overlay&&(entry.recoveryBinding!==undefined||!entry.reference))throw Error('Unsupported scoped inventory reference');
   if(!managed&&entry.managedInventory!==undefined)throw Error('Invalid legacy inventory checkpoint');
   const state=managed?decodeManagedInventoryState(entry.managedInventory,entry.events):null;
   const events=managed?state?.events:decodeInspectionEvents(entry.events,'inventory');

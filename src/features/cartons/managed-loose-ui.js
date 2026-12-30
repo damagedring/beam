@@ -13,18 +13,18 @@ export function createManagedLooseUI({document,l,anchor,audio,begin,compare,comm
   glyph.innerHTML='<svg viewBox="0 0 120 130" aria-hidden="true"><path class="lock-base" d="M29 53V34a31 31 0 0 1 62 0v19 M26 53H94Q102 53 102 61V113Q102 121 94 121H26Q18 121 18 113V61Q18 53 26 53Z"/><path class="lock-progress" pathLength="100" d="M29 53V34a31 31 0 0 1 62 0v19 M26 53H94Q102 53 102 61V113Q102 121 94 121H26Q18 121 18 113V61Q18 53 26 53Z"/></svg>';
   const count=make('strong','managed-loose-count'),item=make('div','managed-loose-product'),status=make('p','managed-loose-status');
   status.setAttribute('role','status');count.setAttribute('aria-live','polite');
-  const options=make('div','managed-loose-options'),check=make('button'),file=make('input'),back=make('button');
-  check.type=back.type='button';file.type='file';file.accept='.xlsx,.xls,.csv,.tsv';
+  const options=make('div','managed-loose-options'),check=make('button'),file=make('input'),back=make('button'),useCandidate=make('button');
+  check.type=back.type=useCandidate.type='button';file.type='file';file.accept='.xlsx,.xls,.csv,.tsv';
   const fileLabel=make('label','managed-loose-file');fileLabel.append(make('span'),file);
-  options.append(check,fileLabel);
+  options.append(check,fileLabel,useCandidate);
   const form=make('form','managed-loose-form'), input=make('input'), go=make('button');
   input.type='text';input.autocomplete='off';input.maxLength=200;go.type='submit';form.append(input,go);
   const separate=make('button','managed-loose-separate'),apply=make('button','managed-loose-apply');
   separate.type=apply.type='button';
-  for(const action of [check,separate,apply,back])guardFocusedAction(action);
+  for(const action of [check,separate,apply,back,useCandidate])guardFocusedAction(action);
   dialog.append(title,glyph,count,item,status,options,form,separate,apply,back);
   document.body.append(dialog);
-  let active=null,busy=false,state=null,last=null,total=0,retry=false,comparison=null;
+  let active=null,busy=false,state=null,last=null,total=0,retry=false,comparison=null,candidate=null;
   const message=(ko,en)=>{status.textContent=l(ko,en);};
   function position(){
     const r=anchor.getBoundingClientRect();
@@ -38,6 +38,7 @@ export function createManagedLooseUI({document,l,anchor,audio,begin,compare,comm
     glyph.style.setProperty('--progress',String(100*(state?.checked.length??0)/Math.max(1,state?.items.length??total)));
     check.textContent=l('현재 RAW 확인','Check current RAW');
     fileLabel.firstElementChild.textContent=l('다른 RAW 비교','Compare another RAW');
+    useCandidate.textContent=l('선택한 RAW로 재검수','Recheck with selected RAW');useCandidate.hidden=!candidate||!!state;useCandidate.disabled=busy;
     back.textContent=l('나중에 확인','Review later');
     input.placeholder=l('박스 안 상품 바코드','Scan item from held box');
     input.setAttribute('aria-label',input.placeholder);
@@ -70,22 +71,23 @@ export function createManagedLooseUI({document,l,anchor,audio,begin,compare,comm
       const result=await begin(token);
       if(active!==token)return;
       if(!result){message('저장된 검수를 확인하지 못했습니다. 다시 시도하세요.','Could not verify the saved inspection. Retry.');return;}
-      state=result;last=null;message('박스의 상품을 하나씩 재스캔하세요.','Rescan each item in this box.');
+      candidate=null;state=result;last=null;message('박스의 상품을 하나씩 재스캔하세요.','Rescan each item in this box.');
     }catch{message('저장된 검수를 확인하지 못했습니다. 다시 시도하세요.','Could not verify the saved inspection. Retry.');}
     finally{if(active===token){busy=false;draw();if(state)input.focus();}}
   };
   file.onchange=async()=>{
     const chosen=file.files?.[0],token=active;file.value='';
     if(!chosen||busy||!token)return;
-    busy=true;draw();
+    candidate=null;busy=true;draw();
     const controller=new AbortController();comparison=controller;
     try{
       const result=await compare(token,chosen,controller.signal);
-      if(active===token)status.textContent=result;
+      if(active===token){candidate=typeof result==='object'?result:null;status.textContent=candidate?candidate.message:result;}
     }catch{
       if(active===token)message('RAW 비교를 완료하지 못했습니다. 잠금은 유지됩니다.','Could not compare the RAW file. Inspection remains locked.');
     }finally{if(comparison===controller)comparison=null;if(active===token){busy=false;draw();}}
   };
+  useCandidate.onclick=()=>{if(busy||!active||!candidate||state)return;state=candidate.state;last=null;message('박스의 상품을 하나씩 재스캔하세요.','Rescan each item in this box.');draw();input.focus();};
   form.onsubmit=e=>{
     e.preventDefault();
     if(!state||busy)return;
@@ -107,7 +109,7 @@ export function createManagedLooseUI({document,l,anchor,audio,begin,compare,comm
     if(!state||busy||!active)return;
     const token=active;busy=true;retry=false;draw();
     try{
-      if(!await commit(token,state)){
+      if(!await commit(token,state,candidate)){
         if(active===token){retry=true;message('저장을 완료하지 못했습니다. 잠금은 유지됩니다.','Could not save recheck. Inspection remains locked.');}
         return;
       }
@@ -128,7 +130,7 @@ export function createManagedLooseUI({document,l,anchor,audio,begin,compare,comm
   // Keep the ordinary global wedge router away from the dedicated field.
   dialog.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target===input)e.stopPropagation();});
   function close(){
-    comparison?.abort();comparison=null;active=null;state=null;last=null;busy=false;retry=false;glyph.classList.remove('released');for(const path of glyph.querySelectorAll('path'))path.setAttribute('d','M29 53V34a31 31 0 0 1 62 0v19 M26 53H94Q102 53 102 61V113Q102 121 94 121H26Q18 121 18 113V61Q18 53 26 53Z');if(dialog.open)dialog.close();
+    comparison?.abort();comparison=null;active=null;state=null;candidate=null;last=null;busy=false;retry=false;glyph.classList.remove('released');for(const path of glyph.querySelectorAll('path'))path.setAttribute('d','M29 53V34a31 31 0 0 1 62 0v19 M26 53H94Q102 53 102 61V113Q102 121 94 121H26Q18 121 18 113V61Q18 53 26 53Z');if(dialog.open)dialog.close();
   }
   return {
     open(token,units) {

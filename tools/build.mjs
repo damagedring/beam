@@ -59,7 +59,7 @@ const files = Object.freeze([
   'master-archive/admission.js','master-archive/reconcile.js','master-archive/zip-stored.js',
   'master-archive/master-frame.js','master-archive/journal.js','master-archive/container.js','master-archive/manager.js',
   'inspection-archive/age-suite.js', 'inspection-archive/audience.js', 'inspection-archive/canonical-json.js',
-  'platform/inventory-observation.js','platform/managed-inventory-record.js', 'inspection-archive/inventory.js','inspection-archive/blind-returns.js','inspection-archive/returns.js','inspection-archive/outbound.js', 'inspection-archive/local-exchange.js','app/portable-inspections.js','components/inspection-console/portable-view.js', 'inspection-archive/deflate.js', 'inspection-archive/frame.js', 'inspection-archive/passkey-vault.js', 'inspection-archive/protected-file.js',
+  'platform/inventory-observation.js','platform/managed-inventory-record.js','platform/inventory-working-reference.js', 'inspection-archive/inventory.js','inspection-archive/blind-returns.js','inspection-archive/returns.js','inspection-archive/outbound.js', 'inspection-archive/local-exchange.js','app/portable-inspections.js','components/inspection-console/portable-view.js', 'inspection-archive/deflate.js', 'inspection-archive/frame.js', 'inspection-archive/passkey-vault.js', 'inspection-archive/protected-file.js',
   'assets/pretendard-variable.woff2', 'assets/OFL-Pretendard.txt',
   'assets/geist-variable.woff2', 'assets/OFL-Geist.txt',
   'assets/source-code-pro.woff2', 'assets/OFL-SourceCodePro.txt',

@@ -9,7 +9,7 @@ export function drawPortableInspection({root,record,l}){
   return node;
  };
  const outbound=record.workflow==='outbound',inventory=record.workflow==='inventory';
- const managedInventory=inventory&&record.portableVersion===1;
+ const managedInventory=inventory&&[1,2].includes(record.portableVersion);
  const blind=record.workflow==='blind-returns',returns=record.workflow==='returns';
  const cartonLayout=outbound||inventory||returns;
  const scope=outbound?record.order+' · '+record.carton:inventory?
@@ -87,10 +87,11 @@ export function drawPortableInspection({root,record,l}){
  const intakeItems=cartonLayout||blind?null:new Map(record.items.map(item=>[item[0],item]));
  const managedScans=managedInventory?new Map(record.audit.filter(action=>action.kind==='scan').map(action=>[action.event.id,action.event])):null;
  const inventoryActionLabel=action=>({
-  scan:l('입력','Input'),undo:l('되돌림','Undo'),reconcile:l('재검수','Recheck'),
+  scan:l('입력','Input'),undo:l('되돌림','Undo'),reconcile:l('재검수','Recheck'),reclassify:l('기준 재대조','Reference reclassification'),
   'box-open':l('작은 박스 열기','Inner box opened'),'box-close':l('작은 박스 닫기','Inner box closed'),
  })[action.kind];
  function managedActionDetail(action){
+  if(action.kind==='reclassify')return l('분류 변경 ','Reclassified ')+action.changes.length;
   if(action.kind==='reconcile')return [l('유지 ','Kept ')+action.kept.length,l('분리 ','Separated ')+action.separated.length].join(' · ');
   return '';
  }
@@ -179,6 +180,11 @@ export function drawPortableInspection({root,record,l}){
    }else{
     line.append(make('strong',[inventoryActionLabel(item),l('작은 박스 ','Inner box ')+item.innerBox,managedActionDetail(item)].filter(Boolean).join(' · ')),
      when(new Date(item.at).toISOString()));
+    if(item.kind==='reclassify'){
+     for(const {observation} of item.changes.slice(0,20))line.append(make('small',[observation.product.name,observation.product.sku,observation.product.barcode,
+      observation.result==='excess'?l('초과','Excess'):l('정상','Accepted')].filter(Boolean).join(' · ')));
+     if(item.changes.length>20)line.append(make('small',l('외 ','Additional ')+(item.changes.length-20)));
+    }
    }
    line.value=ordinal;
   }else if(inventory){
@@ -213,7 +219,7 @@ export function drawPortableInspection({root,record,l}){
    if(outbound)return {sku:item.product?.sku,barcode:item.product?.barcode,name:item.product?.name,quantity:item.quantity,before:item.before,scope:record.order,carton:record.carton,action:({scan:l('스캔','Scan'),adjust:l('수량 수정','Count corrected'),undo:l('되돌림','Undo'),'box-open':l('작은 박스 열기','Inner box opened'),'box-close':l('작은 박스 닫기','Inner box closed')})[item.kind],at:new Date(item.at).toISOString()};
    if(managedInventory){
     const event=item.kind==='scan'?item.event:item.kind==='undo'?managedScans.get(item.scanId):null;
-    const observation=event?.observation;
+    const observation=event?.observation??(item.kind==='reclassify'&&item.changes.length===1?item.changes[0].observation:null);
     const status=item.kind==='undo'?l('취소','Canceled'):({accepted:l('정상','Accepted'),excess:l('초과','Excess'),unexpected:l('예정 외','Not planned')})[observation?.result];
     return {sku:observation?.product?.sku,barcode:observation?.product?.barcode,name:observation?.product?.name,
      quantity:event?.quantity,unit:event?.unit,scope:record.location,carton:record.carton,innerBox:event?.innerBox??item.innerBox,

@@ -31,14 +31,14 @@ export function managedInventoryActionSize(action){
 // The effective event ledger is not authoritative by itself. Replay the
 // original evidence, distinct box boundaries, and explicit recheck partition.
 export function decodeManagedInventoryState(value,effective,{completed=false}={}){
- if(!shape(value,'audit,innerNext,innerOpen,settings,version,workId')||value.version!==managedInventoryVersion||
+ if(!shape(value,'audit,innerNext,innerOpen,settings,version,workId')||![managedInventoryVersion,2].includes(value.version)||
     !text(value.workId)||!shape(value.settings,'capacity,command')||!positive(value.settings.capacity)||
     !text(value.settings.command)||value.settings.command.trim()!==value.settings.command||
     /[\u0000-\u001f\u007f]/u.test(value.settings.command)||['[',']'].includes(value.settings.command)||
     !Array.isArray(value.audit)||!value.audit.length||value.audit.length>maxManagedInventoryActions||
     !Array.isArray(effective)||effective.length>200_000)return null;
- let open=0,next=1,held=false,bytes=0;
- const retained=new Map(),seen=new Set(),audit=[],order=[];let openIds=new Set();
+ let open=0,next=1,held=false,bytes=0,reclassified=false,hasOverlay=false;
+ const retained=new Map(),seen=new Set(),audit=[],order=[];let openIds=new Set(),reclassifiedIds=new Set();
  for(const entry of value.audit){
   if(!object(entry))return null;
   let action;
@@ -46,7 +46,7 @@ export function decodeManagedInventoryState(value,effective,{completed=false}={}
    if(!shape(entry,'at,innerBox,kind')||!time(entry.at)||!positive(entry.innerBox)||held)return null;
    if(entry.kind==='box-open'){
     if(open||entry.innerBox!==next)return null;
-    open=next++;openIds=new Set();
+    open=next++;openIds=new Set();reclassified=false;
    }else{
     if(open!==entry.innerBox)return null;
     open=0;openIds.clear();
@@ -65,27 +65,40 @@ export function decodeManagedInventoryState(value,effective,{completed=false}={}
       order.at(-1)!==entry.scanId||
       (retained.get(entry.scanId).innerBox!==undefined&&retained.get(entry.scanId).innerBox!==open))return null;
    retained.delete(entry.scanId);order.pop();openIds.delete(entry.scanId);action={kind:'undo',scanId:entry.scanId,at:entry.at};
+  }else if(entry.kind==='reclassify'){
+   if(value.version!==2||hasOverlay||!held||entry.innerBox!==open||!shape(entry,'at,changes,innerBox,kind,reference')||!time(entry.at)||
+      !shape(entry.reference,'after,before')||!Object.values(entry.reference).every(v=>typeof v==='string'&&/^[a-f0-9]{64}$/u.test(v))||
+      entry.reference.before===entry.reference.after||!Array.isArray(entry.changes)||!entry.changes.length||entry.changes.length>openIds.size)return null;
+   const changes=[],changed=new Set();
+   for(const change of entry.changes){
+    if(!shape(change,'observation,scanId')||!openIds.has(change.scanId)||changed.has(change.scanId))return null;
+    const event=retained.get(change.scanId),observation=change.observation;
+    if(event.observation.product!==null||!validInventoryObservation(observation,event.at)||!observation.product||observation.result!=='accepted'||
+      Object.keys(event.observation).some(key=>!['product','result'].includes(key)&&event.observation[key]!==observation[key]))return null;
+    const replacement={...event,observation};retained.set(event.id,replacement);changed.add(event.id);changes.push({scanId:event.id,observation});
+   }
+   hasOverlay=true;reclassified=true;reclassifiedIds=changed;action={kind:'reclassify',innerBox:open,at:entry.at,reference:{before:entry.reference.before,after:entry.reference.after},changes};
   }else if(entry.kind==='reconcile'){
    if(!shape(entry,'at,innerBox,kept,kind,separated')||!time(entry.at)||!held||entry.innerBox!==open||
-      !Array.isArray(entry.kept)||!Array.isArray(entry.separated)||!entry.separated.length)return null;
+      !Array.isArray(entry.kept)||!Array.isArray(entry.separated)||(!entry.separated.length&&!reclassified))return null;
    const group=[...openIds].map(id=>retained.get(id)),ids=[...entry.kept,...entry.separated],unique=new Set(ids),removed=new Set(entry.separated);
    if(ids.length!==group.length||unique.size!==ids.length||!group.every(event=>unique.has(event.id))||
-      group.some(event=>event.observation.result==='unexpected'&&!removed.has(event.id)))return null;
+      group.some(event=>event.observation.result==='unexpected'&&!removed.has(event.id))||[...reclassifiedIds].some(id=>removed.has(id)))return null;
    for(const id of entry.separated){retained.delete(id);openIds.delete(id);}
-   held=false;action={kind:'reconcile',innerBox:entry.innerBox,kept:[...entry.kept],separated:[...entry.separated],at:entry.at};
+   held=false;reclassified=false;reclassifiedIds.clear();action={kind:'reconcile',innerBox:entry.innerBox,kept:[...entry.kept],separated:[...entry.separated],at:entry.at};
   }else return null;
   bytes+=managedInventoryActionSize(action);
   if(bytes>managedInventoryBudget)return null;
   audit.push(action);
  }
- if(open!==value.innerOpen||next!==value.innerNext||(completed&&(held||open))||retained.size!==effective.length)return null;
+ if((value.version===2)!==hasOverlay||reclassified||open!==value.innerOpen||next!==value.innerNext||(completed&&(held||open))||retained.size!==effective.length)return null;
  const events=[];
  for(const [i,event] of [...retained.values()].entries()){
   const saved=decodeManagedInventoryEvent(effective[i]);
   if(!saved||JSON.stringify(saved)!==JSON.stringify(event))return null;
   events.push(saved);
  }
- return {events,managedInventory:{version:1,workId:value.workId,settings:{...value.settings},innerOpen:open,innerNext:next,audit},held,bytes};
+ return {events,managedInventory:{version:value.version,workId:value.workId,settings:{...value.settings},innerOpen:open,innerNext:next,audit},held,bytes};
 }
 
 

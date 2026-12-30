@@ -166,3 +166,62 @@ test('managed Inventory portable evidence survives actual canonical frame and re
  assert.deepEqual(opened.record,record);
  assert.equal(opened.record.audit[4].event.input,null);
 });
+
+function reclassifiedSource(){
+ const source=managedSource();
+ const {audit}=source.managedInventory;
+ const original=audit[4].event;
+ const observation={...original.observation,result:'accepted',product:{sku:'new-SKU',barcode:'new-barcode',name:'New authorized item'}};
+ const changed={...original,observation};
+ source.managedInventory.version=2;
+ audit.splice(5,1,
+  {kind:'reclassify',innerBox:1,at:imported,reference:{before:'a'.repeat(64),after:'b'.repeat(64)},changes:[{scanId:original.id,observation}]},
+  {kind:'reconcile',innerBox:1,at:imported,kept:['piece-1','piece-2',original.id],separated:[]});
+ source.events.push(changed);
+ source.snapshot.items.push(['new-SKU','new-barcode','New authorized item',1,1,'']);
+ return source;
+}
+
+test('managed v2 preserves original unknown observation and explicit new identity; raw input stays redacted after recognition',async()=>{
+ const ready=await loadPortableInventory({source:reclassifiedSource(),isCurrent:async()=>true});
+ assert.equal(ready.status,'ready');
+ const {record}=ready;
+ assert.equal(record.portableVersion,2);
+ const original=record.audit[4].event,change=record.audit[5],projected=record.events[3];
+ assert.equal(original.observation.result,'unexpected');
+ assert.equal(original.observation.product,null);
+ assert.equal(projected.observation.result,'accepted');
+ assert.equal(projected.observation.product.sku,'new-SKU');
+ assert.equal(projected.input,null);
+ assert.equal(original.input,null);
+ assert.deepEqual(change.changes,[{scanId:original.id,observation:projected.observation}]);
+ assert.ok(record.omissions.includes('unverifiedInput'));
+ assert.ok(!JSON.stringify(record).includes(syntheticUnknown));
+ assert.ok(!JSON.stringify(record).includes('PRIVATE_CUSTOM_COMMAND'));
+ assert.equal(validatePortableInventory(record),true);
+ const codec=createInspectionFileCodec({validateProjection:validatePortableInventory});
+ const packed=await codec.seal(record,{mode:'plain',authorize:()=>true});
+ const opened=await codec.open(new Blob([packed.file]),{mode:'plain',authorize:()=>true});
+ assert.deepEqual(opened.record,record);
+});
+
+test('managed v2 rejects modified original, fabricated reclassification, stale identity, invalid reference binding or raw input disclosure',async()=>{
+ const {record}=await loadPortableInventory({source:reclassifiedSource(),isCurrent:async()=>true});
+ for(const change of [
+  value=>{value.portableVersion=1;},
+  value=>{value.events[3].input=syntheticUnknown;},
+  value=>{value.audit[4].event.input=syntheticUnknown;},
+  value=>{value.audit[5].changes[0].observation.recordedAt+=1;},
+  value=>{value.audit[5].changes[0].scanId='piece-1';},
+  value=>{value.audit[5].changes.push(value.audit[5].changes[0]);},
+  value=>{value.audit[5].changes[0].observation.product.name='Forged projection';},
+  value=>{value.audit[5].reference.before='not-a-digest';},
+  value=>{value.audit[5].reference.after=value.audit[5].reference.before;},
+  value=>{value.audit[5].reference.filename='private-workbook';},
+  value=>{value.audit.splice(5,1);},
+  value=>{value.omissions=value.omissions.filter(item=>item!=='unverifiedInput');},
+ ]){
+  const corrupted=structuredClone(record);change(corrupted);
+  assert.equal(validatePortableInventory(corrupted),false);
+ }
+});

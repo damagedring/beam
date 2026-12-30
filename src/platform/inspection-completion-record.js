@@ -1,5 +1,6 @@
 // @ts-check
 import {decodeManagedInventoryState,managedInventoryComparisonMatches} from './managed-inventory-record.js';
+import {decodeInventoryWorkingReference,managedInventoryReferenceMatchesArchive} from './inventory-working-reference.js';
 import { validInventoryObservation } from './inventory-observation.js';
 
 /** @typedef {'outbound' | 'inventory'} InspectionWorkflow */
@@ -18,8 +19,8 @@ import { validInventoryObservation } from './inventory-observation.js';
 /** @typedef {{key: string, revision: string}} DraftRevision */
 /** @typedef {DraftRevision & {run?: {referenceId: string, runId: string, generation?: string}}} ScopedDraftRevision */
 /** @typedef {{completed: Set<string>, retired: Set<string>}} OutboundDraftDisposition */
-/** @typedef {{id: string, revision: string, completedAt: string, outcome: 'matched' | 'difference', events: InspectionEvent[], managedInventory?: ManagedInventoryState, archive?: ReturnType<typeof import('./inspection-history.js').captureInspectionHistory>, snapshotStatus?: 'omitted' | 'invalid' | 'clipped', evidence?: import('./inspection-action-history.js').InspectionEvidence, drafts?: DraftRevision[], inventoryRevision?: string | null}} InspectionCompletion */
-/** @typedef {InspectionCompletion & {schemaVersion: 2 | 3, key: string, status: 'complete'}} CompletionRecord */
+/** @typedef {{id: string, revision: string, completedAt: string, outcome: 'matched' | 'difference', events: InspectionEvent[], managedInventory?: ManagedInventoryState, managedReference?: InventoryWorkingReference, archive?: ReturnType<typeof import('./inspection-history.js').captureInspectionHistory>, snapshotStatus?: 'omitted' | 'invalid' | 'clipped', evidence?: import('./inspection-action-history.js').InspectionEvidence, drafts?: DraftRevision[], inventoryRevision?: string | null}} InspectionCompletion */
+/** @typedef {InspectionCompletion & {schemaVersion: 2 | 3 | 4, key: string, status: 'complete'}} CompletionRecord */
 /** @typedef {{schemaVersion: 2, key: string, groupId: string, box: string | null, revision: string, completedAt: string, progress: InspectionProgress, external?: string, evidence?: import('./inspection-action-history.js').InspectionEvidence}} CompletionSummary */
 /** @typedef {{key: string, box: string | null, referenceId: string, eventPrefix: string}} LegacyScope */
 /** @typedef {{status: 'missing'} | {status: 'unsupported'} | {status: 'ready', completion: InspectionCompletion}} DecodedCompletion */
@@ -29,6 +30,7 @@ import { validInventoryObservation } from './inventory-observation.js';
 export const defaultInspectionWorkspace = '43fb3e9a-d22f-4d47-a697-975c28a30ff4';
 export const completionSchemaVersion = 2;
 export const managedInventoryCompletionVersion = 3;
+export const scopedInventoryCompletionVersion = 4;
 export const maxCompletionEvents = 200000;
 /** @param {unknown} value @returns {value is number} */
 export const validInnerBox = value => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= maxCompletionEvents;
@@ -64,9 +66,12 @@ export function decodeInspectionCompletion(raw, workflow, legacyPrefix) {
   if (raw === undefined || raw === null) return { status: 'missing' };
   const legacy = legacyPrefix !== undefined;
   const managed=!legacy&&workflow==='inventory'&&object(raw)&&raw.schemaVersion===managedInventoryCompletionVersion;
+  const overlay=!legacy&&workflow==='inventory'&&object(raw)&&raw.schemaVersion===scopedInventoryCompletionVersion;
   if (!object(raw) || raw.status !== 'complete' ||
-      (legacy ? raw.schemaVersion !== undefined || raw.revision !== 'v1' : (!managed&&raw.schemaVersion !== completionSchemaVersion)) ||
-      (!managed&&raw.managedInventory!==undefined) ||
+      (legacy ? raw.schemaVersion !== undefined || raw.revision !== 'v1' : (!managed&&!overlay&&raw.schemaVersion !== completionSchemaVersion)) ||
+      (!managed&&!overlay&&raw.managedInventory!==undefined) ||
+      (managed&&(!object(raw.managedInventory)||raw.managedInventory.version!==1)) || (overlay&&(!object(raw.managedInventory)||raw.managedInventory.version!==2)) ||
+      (!overlay&&raw.managedReference!==undefined) ||
       !nonempty(raw.revision) || !nonempty(raw.completedAt) || !Number.isFinite(Date.parse(raw.completedAt)) ||
       (raw.outcome !== 'matched' && raw.outcome !== 'difference') ||
       !Array.isArray(raw.events)) return { status: 'unsupported' };
@@ -74,12 +79,14 @@ export function decodeInspectionCompletion(raw, workflow, legacyPrefix) {
   const resultId = legacy ? legacyPrefix : raw.id;
   if (!nonempty(resultId)) return { status: 'unsupported' };
 
-  const managedState=managed?decodeManagedInventoryState(raw.managedInventory,raw.events,{completed:true}):null;
-  const events = managed?managedState?.events:decodeInspectionEvents(raw.events, workflow, legacyPrefix);
-  if (!events || managed&&!managedInventoryComparisonMatches(raw.archive,events,raw.outcome)) return { status: 'unsupported' };
+  const managedState=managed||overlay?decodeManagedInventoryState(raw.managedInventory,raw.events,{completed:true}):null;
+  const events = managed||overlay?managedState?.events:decodeInspectionEvents(raw.events, workflow, legacyPrefix);
+  const reference=overlay?decodeInventoryWorkingReference(raw.managedReference):null;
+  if (!events || (managed||overlay)&&!managedInventoryComparisonMatches(raw.archive,events,raw.outcome) ||
+      overlay&&(!reference||!managedInventoryReferenceMatchesArchive(reference,raw.archive))) return { status: 'unsupported' };
   return {
     status: 'ready',
-    completion: { id: resultId, revision: legacy ? legacyPrefix : raw.revision, completedAt: raw.completedAt, outcome: raw.outcome, events, ...(managedState?{managedInventory:managedState.managedInventory}:{}) },
+    completion: { id: resultId, revision: legacy ? legacyPrefix : raw.revision, completedAt: raw.completedAt, outcome: raw.outcome, events, ...(managedState?{managedInventory:managedState.managedInventory}:{}), ...(reference?{managedReference:reference}:{}) },
   };
 }
 
@@ -130,7 +137,7 @@ export function validCaseQuantity(value) {
 /** @param {string} key @param {InspectionCompletion} completion @returns {CompletionRecord} */
 export function encodeInspectionCompletion(key, completion) {
   const { drafts, inventoryRevision, ...record } = completion;
-  return { ...record, key, schemaVersion: completion.managedInventory?managedInventoryCompletionVersion:completionSchemaVersion, status: 'complete' };
+  return { ...record, key, schemaVersion: completion.managedInventory?.version===2?scopedInventoryCompletionVersion:completion.managedInventory?managedInventoryCompletionVersion:completionSchemaVersion, status: 'complete' };
 }
 
 /** @param {string} key @param {InspectionScope} scope @param {InspectionCompletion} completion @param {InspectionProgress} progress @returns {CompletionSummary} */

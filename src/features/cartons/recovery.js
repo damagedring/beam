@@ -1,5 +1,6 @@
 import { captureInventoryWorkingReference, downloadOutboundCopy, inventoryRecoveryIndex, outboundCopyBody, outboundCopyDigest,
   readInventoryCopy, readOutboundCopy, saveInventoryCopy } from './recovery-copy.js';
+import { inventoryWorkingReferenceDigest } from '../../platform/inventory-working-reference.js';
 import { createCartonWork } from './model.js';
 import { captureCarton, draftCarton, matchingDraftCarton } from './drafts.js';
 import { completionRetentionMs } from '../../platform/inspection-completion-record.js';
@@ -241,7 +242,7 @@ export function createCartonRecovery({ completions, drafts, workspaceId, allowed
     const index = inventoryRecoveryIndex(scope, record.reference);
     const probe = createCartonWork();
     probe.connect('inventory', '', index);
-    if (!probe.restoreInventoryCheckpoint(index.groups.get(scope.groupId), scope.box, record.events, record.managedInventory)) return false;
+    if (!probe.restoreInventoryCheckpoint(index.groups.get(scope.groupId), scope.box, record.events, record.managedInventory,record.reference)) return false;
     const ask = await askToConfirm(l('이 실사 작업 사본을 가져올까요?','Restore this inventory work copy?'));
     if (!ask || !ready() || !await canReplace() || !ready()) return false;
     const existing = await completions.currentInventoryCheckpoint(scope);
@@ -254,7 +255,11 @@ export function createCartonRecovery({ completions, drafts, workspaceId, allowed
     const source = work.reference('inventory');
     const connected = connectedRun(scope) ?
       captureInventoryWorkingReference(source.index.groups.get(scope.groupId),scope.box) : null;
-    if (!connected || JSON.stringify(connected) !== JSON.stringify(record.reference)) return false;
+    if(!connected)return false;
+    if(record.managedInventory?.version===2){
+      const transition=record.managedInventory.audit.find(action=>action.kind==='reclassify');
+      if(!transition||await inventoryWorkingReferenceDigest(connected)!==transition.reference.before)return false;
+    }else if(JSON.stringify(connected)!==JSON.stringify(record.reference))return false;
     if (!ready()) return false;
     return completions.restoreInventoryCheckpoint(scope, record);
   }

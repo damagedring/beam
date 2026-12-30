@@ -144,13 +144,11 @@ against the saved reference and preceding retained observations; separated
 items keep their original scan and undo evidence. Completion stages the final
 box-close action without changing the active draft before a successful Finish.
 
-Alternate RAW files may be parsed for **comparison only** in this intermediate
-candidate. They do not replace the original scope, mapping, demand or reference
-fingerprint. Applying a changed reference requires a separately designed
-scope-overlay identity with the candidate fingerprint and exact held revision;
-Inventory opt-in FULL/Each and loose-box grouping use a separate versioned
-checkpoint/completion model, described below. Changed reference application
-remains comparison-only; no global mapped sheet is silently replaced.
+Outbound alternate RAW files remain **comparison only**. Inventory supports a
+single local, selected-scope changed-reference reconciliation; it does not
+replace the connected workbook, global source index, reference/run identity,
+profile mappings, demand or siblings. The original physical observations
+remain immutable. See the managed Inventory evidence below.
 
 
 ### Managed Inventory evidence
@@ -173,3 +171,21 @@ FULL quantity, grouping and separation audit. Managed corrections are refused
 until the correction contract can preserve this evidence; legacy corrections
 continue unchanged. Managed physical grouping does not infer box membership
 from bulk paste, so bulk paste remains available only in legacy Inventory.
+
+Managed Inventory version 2 uses explicit checkpoint/completion schema 4 and a
+distinct scoped work-copy format. The selected worksheet is parsed without
+saving mappings; its exact Location or carton rows are isolated from the
+original source. The candidate must preserve every previously retained scan's
+identity, unit quantity, expected allowance and product readout; contradictory
+identities, command aliases or a candidate that cannot resolve a held unknown
+are rejected for application. At most one alternate reference applies per work
+scope. The deliberate candidate choice begins physical recheck, not an unlock.
+The final CAS appends an original→effective reclassification action and exact
+reconciliation together, with before/after SHA-256 scoped row digests. Recheck
+cannot rewrite the original unknown observation; changed rows become effective
+only on verified persisted success. The original run identity remains the
+authority for recovery. Reopening exact local copies and completed records
+validates the effective reference digest and reconstructs only that scope.
+Portable Inventory version 2 preserves reclassification chronology and hashes
+without workbook bytes, unrelated rows or formerly-unknown raw inputs.
+Organization-admitted scopes still cannot apply an alternate RAW.

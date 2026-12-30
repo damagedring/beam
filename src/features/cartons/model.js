@@ -1,4 +1,4 @@
-import { cartonRows, codeKey, matchCartonScan, matchCapturedCartonProduct, pieceVerificationEvidence } from '../../domain/carton-verification.js';
+import { cartonRows, codeKey, createCartonIndex, matchCartonScan, matchCapturedCartonProduct, pieceVerificationEvidence } from '../../domain/carton-verification.js';
 import { getIndex, masterInfo, quantityOutcome } from '../../domain/reconcile.js';
 import { maxCompletionEvents, validCapturedProduct, validInnerBox, validCaseQuantity } from '../../platform/inspection-completion-record.js';
 import { captureInventoryObservation, sameInventoryObservation, validInventoryObservation } from '../../platform/inventory-observation.js';
@@ -157,6 +157,11 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   }
   const scope = (mode, group, box) => job(mode, group)?.scopes.get(box);
 
+  const effectiveInventoryGroup=(group,box)=>scope('inventory',group,box)?.inventoryOverlayGroup??group;
+  const effectiveInventoryReference=(group,box)=>scope('inventory',group,box)?.inventoryOverlayReference;
+  const inventoryGroupForReference=(group,box,reference)=>reference?
+    createCartonIndex(reference.rows.map(row=>({...row,group:group.id,box,external:group.external||'',store:'',country:''})),{inferBarcode:false}).groups.get(group.id):null;
+
   function connect(mode, name, index, preserveJobs=false) {
     const jobs=preserveJobs?sources.get(mode)?.jobs:null;
     sources.set(mode, { reference: { name, index }, jobs:jobs||new Map() });
@@ -180,6 +185,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     const active = current.scopes.get(box) || emptyScope();
     if (mode === 'outbound' && unit === 'case' && active.innerOpen && !active.managedLoose) return null;
     const managedInventory=mode==='inventory'&&!!active.inventoryAudit;
+    if(managedInventory)group=effectiveInventoryGroup(group,box);
     const actualUnit=mode==='outbound'||managedInventory?unit:'each';
     const innerBox = (mode === 'outbound'||managedInventory) && actualUnit === 'each' && active.innerOpen ? active.innerOpen : undefined;
     if(mode==='outbound'&&active.managedLoose){
@@ -280,27 +286,30 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
       ...(caseUnitsOverride === undefined ? {} : {caseUnitsOverride}), ...(innerBox === undefined ? {} : {innerBox}), ...(product ? {product} : {}), ...(observation ? {observation} : {}) })) || [];
   }
   function inventoryManagedState(active){
-    return {version:1,workId:active.inventoryWorkId,settings:active.looseBoxSettings,innerOpen:active.innerOpen,innerNext:active.innerNext,audit:active.inventoryAudit.slice()};
+    return {version:active.inventoryAuditVersion??1,workId:active.inventoryWorkId,settings:active.looseBoxSettings,innerOpen:active.innerOpen,innerNext:active.innerNext,audit:active.inventoryAudit.slice()};
   }
   function inventoryCheckpoint(group, box) {
     const active=scope('inventory',group,box);
     if(active?.inventoryAudit?.length)return ()=>({events:completionSnapshot('inventory',group,box),managedInventory:inventoryManagedState(active)});
     return active?.events.length ? () => active.events.map(({ id, value, at, unit, observation }) => ({ id, value, at, unit, ...(observation?{observation}:{}) })) : null;
   }
-  function restoreInventoryCheckpoint(group,box,events,managedInventory){
+  function restoreInventoryCheckpoint(group,box,events,managedInventory,managedReference){
     if(scope('inventory',group,box)?.inventoryAudit?.length||scope('inventory', group, box)?.events.length ||
        locked('inventory', group, box) || !canScan('inventory',group,box))return false;
-    return replaceInventoryScope(group,box,events,managedInventory);
+    return replaceInventoryScope(group,box,events,managedInventory,false,managedReference);
   }
-  function replaceInventoryScope(group,box,events,managedInventory,completed=false){
+  function replaceInventoryScope(group,box,events,managedInventory,completed=false,managedReference){
     const parsed=managedInventory?decodeManagedInventoryState(managedInventory,events,{completed}):null;
     if(managedInventory&&!parsed)return false;
-    const replay=events.length?replayCompletion('inventory',group,box,events,true,!!parsed):parsed?emptyJob(box):null;
+    const overlay=parsed?.managedInventory.version===2?inventoryGroupForReference(group,box,managedReference):null;
+    if(parsed?.managedInventory.version===2&&!overlay)return false;
+    const replay=events.length?replayCompletion('inventory',overlay??group,box,events,true,!!parsed):parsed?emptyJob(box):null;
     if(!replay)return false;
     const current=job('inventory',group)||emptyJob(box),old=scope('inventory',group,box),active=replay.scopes.get(box)??emptyScope();
     if(parsed){
       active.managedLoose=true;active.looseBoxSettings=parsed.managedInventory.settings;active.inventoryWorkId=parsed.managedInventory.workId;
-      active.inventoryAudit=parsed.managedInventory.audit;active.inventoryAuditBytes=parsed.bytes;
+      active.inventoryAudit=parsed.managedInventory.audit;active.inventoryAuditBytes=parsed.bytes;active.inventoryAuditVersion=parsed.managedInventory.version;
+      if(overlay){active.inventoryOverlayGroup=overlay;active.inventoryOverlayReference=managedReference;}
       active.innerOpen=parsed.managedInventory.innerOpen;active.innerNext=parsed.managedInventory.innerNext;active.looseHold=parsed.held;
     }
     for(const event of old?.events||[])tally(current.totals,event,-1);
@@ -396,7 +405,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   function matchesCompletion(mode, group, box, events) {
     const local = scope(mode, group, box)?.events;
     if (!local || local.length !== events.length) return false;
-    const persisted = replayCompletion(mode, group, box, events,false,mode==='inventory'&&!!scope(mode,group,box)?.inventoryAudit)?.events;
+    const persisted = replayCompletion(mode, mode==='inventory'?effectiveInventoryGroup(group,box):group, box, events,false,mode==='inventory'&&!!scope(mode,group,box)?.inventoryAudit)?.events;
     if (!persisted) return false;
     return local.every((event, i) => {
       const saved = persisted[i];
@@ -407,8 +416,8 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
         sameCapturedProduct(event, saved) && sameInventoryObservation(event.observation,saved.observation);
     });
   }
-  function restoreCompletion(mode, group, box, events,managedInventory) {
-    if(mode==='inventory'&&managedInventory)return !scope(mode,group,box)?.events.length&&canScan(mode,group,box)&&replaceInventoryScope(group,box,events,managedInventory,true);
+  function restoreCompletion(mode, group, box, events,managedInventory,managedReference) {
+    if(mode==='inventory'&&managedInventory)return !scope(mode,group,box)?.events.length&&canScan(mode,group,box)&&replaceInventoryScope(group,box,events,managedInventory,true,managedReference);
     if (scope(mode, group, box)?.events.length || !canScan(mode, group, box)) return false;
     const replay = replayCompletion(mode, group, box, events);
     if (!replay) return false;
@@ -554,7 +563,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   function beginInventoryManagedRecheck(group,box,binding){
     const active=scope('inventory',group,box);
     if(!active?.inventoryAudit||!heldScope(active)||binding.innerBox!==active.innerOpen)return null;
-    return planLooseBoxRecheck({binding,group,box,held:active.events.filter(e=>e.innerBox===active.innerOpen),prior:active.events.filter(e=>e.innerBox!==active.innerOpen)});
+    return planLooseBoxRecheck({binding,group:effectiveInventoryGroup(group,box),box,held:active.events.filter(e=>e.innerBox===active.innerOpen),prior:active.events.filter(e=>e.innerBox!==active.innerOpen)});
   }
   function stageInventoryManagedRecheck(group,box,state,binding){
     const active=scope('inventory',group,box),baseline=beginInventoryManagedRecheck(group,box,binding),plan=looseBoxCommitPlan(state,binding);
@@ -563,9 +572,49 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     if(!inventoryCanAppend(active,action,1,256))return null;
     const removed=new Set(action.separated),events=completionSnapshot('inventory',group,box).filter(e=>!removed.has(e.id));
     const managedInventory={...inventoryManagedState(active),audit:[...active.inventoryAudit,action]};
-    return decodeManagedInventoryState(managedInventory,events)?{events,managedInventory}:null;
+    return decodeManagedInventoryState(managedInventory,events)?{events,managedInventory,...(active.inventoryOverlayReference?{reference:active.inventoryOverlayReference}:{})}:null;
   }
-  function applyInventoryManagedRecheck(group,box,state){return inventoryManaged(group,box)&&looseHeld('inventory',group,box)&&replaceInventoryScope(group,box,state.events,state.managedInventory);}
+  function beginInventoryRawRecheck(group,box,binding,reference){
+    const active=scope('inventory',group,box);
+    if(!active?.inventoryAudit||active.inventoryAuditVersion===2||!heldScope(active)||binding.innerBox!==active.innerOpen)return null;
+    const candidate=inventoryGroupForReference(group,box,reference);if(!candidate)return null;
+    const aliases=new Map();
+    for(const row of reference.rows){
+      const identity=JSON.stringify([row.sku,row.barcode]);
+      for(const code of [row.sku,row.barcode].filter(Boolean)){
+        if(code===active.looseBoxSettings.command||aliases.has(code)&&aliases.get(code)!==identity)return null;
+        aliases.set(code,identity);
+      }
+    }
+    const prior=active.events.filter(e=>e.innerBox!==active.innerOpen),held=active.events.filter(e=>e.innerBox===active.innerOpen);
+    // Candidate may add goods, but cannot rewrite a previously retained scan's identity, allocation or quantity.
+    for(const event of prior){
+      const found=inventoryMatch(candidate,box,event.value,event.unit,event.caseUnitsOverride);
+      if(found.key!==event.key||(found.qty||1)!==event.qty||found.expected!==event.expected||found.sku!==event.sku||found.barcode!==event.barcode||found.name!==event.name||(found.brand||'')!==(event.brand||''))return null;
+    }
+    const plan=planLooseBoxRecheck({binding,group:candidate,box,held,prior});
+    if(!plan||!plan.items.some(item=>item.action==='keep'&&held.some(event=>event.id===item.id&&event.key===null)))return null;
+    return plan;
+  }
+  function stageInventoryRawRecheck(group,box,state,binding,reference,digests){
+    const active=scope('inventory',group,box),baseline=beginInventoryRawRecheck(group,box,binding,reference),plan=looseBoxCommitPlan(state,binding);
+    if(!baseline||!plan||JSON.stringify(baseline.items)!==JSON.stringify(state.items))return null;
+    const snapshot=completionSnapshot('inventory',group,box),byId=new Map(snapshot.map(event=>[event.id,event]));
+    const changes=plan.keep.flatMap(item=>{
+      const event=byId.get(item.id);if(event.observation.product)return [];
+      const observation={...event.observation,result:'accepted',product:{sku:item.sku,barcode:item.barcode,name:item.name}};
+      return [{scanId:item.id,observation}];
+    });
+    if(!changes.length)return null;
+    const classified=new Map(changes.map(row=>[row.scanId,row.observation]));
+    const reclassify={kind:'reclassify',innerBox:active.innerOpen,at:now(),reference:digests,changes};
+    const reconcile={kind:'reconcile',innerBox:active.innerOpen,kept:plan.keep.map(e=>e.id),separated:plan.separate.map(e=>e.id),at:now()};
+    const removed=new Set(reconcile.separated),events=snapshot.filter(e=>!removed.has(e.id)).map(e=>classified.has(e.id)?{...e,observation:classified.get(e.id)}:e);
+    const managedInventory={...inventoryManagedState(active),version:2,audit:[...active.inventoryAudit,reclassify,reconcile]};
+    if(!decodeManagedInventoryState(managedInventory,events)||!replayCompletion('inventory',inventoryGroupForReference(group,box,reference),box,events,true,true))return null;
+    return {events,managedInventory,reference};
+  }
+  function applyInventoryManagedRecheck(group,box,state){return inventoryManaged(group,box)&&looseHeld('inventory',group,box)&&replaceInventoryScope(group,box,state.events,state.managedInventory,false,state.managedInventory.version===2?state.reference:undefined);}
   function inventoryCompletionState(group,box){
     const active=scope('inventory',group,box);
     if(!active?.inventoryAudit||heldScope(active))return null;
@@ -599,7 +648,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   }
   return {
     innerBoxUnitCount:(group,box,n,kind='outbound')=>scope(kind,group,box)?.innerCounts.get(n)||0,
-    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, startManagedLoose, nextManagedLoose, managedLoose, managedLooseSettings, looseHeld, beginManagedRecheck, stageManagedRecheck, startInventoryManaged,startInventoryLoose,nextInventoryLoose,inventoryManaged,inventoryManagedSettings,inventoryBoxCounts,beginInventoryManagedRecheck,stageInventoryManagedRecheck,applyInventoryManagedRecheck,inventoryCompletionState, completionSnapshot, inventoryCheckpoint, restoreInventoryCheckpoint, activateInventoryCorrection, draftSnapshot, draftCheckpoint, outboundDrafts, restoreDraft, moveDraft, matchesCompletion, restoreCompletion, evictCompletion, completionDetailBytes, clearSavedCompletions, outboundOrderProgress,
+    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, startManagedLoose, nextManagedLoose, managedLoose, managedLooseSettings, looseHeld, beginManagedRecheck, stageManagedRecheck, startInventoryManaged,startInventoryLoose,nextInventoryLoose,inventoryManaged,inventoryManagedSettings,inventoryBoxCounts,beginInventoryManagedRecheck,stageInventoryManagedRecheck,applyInventoryManagedRecheck,beginInventoryRawRecheck,stageInventoryRawRecheck,effectiveInventoryGroup,effectiveInventoryReference,inventoryCompletionState, completionSnapshot, inventoryCheckpoint, restoreInventoryCheckpoint, activateInventoryCorrection, draftSnapshot, draftCheckpoint, outboundDrafts, restoreDraft, moveDraft, matchesCompletion, restoreCompletion, evictCompletion, completionDetailBytes, clearSavedCompletions, outboundOrderProgress,
     activateOutboundCorrection:(group,box,draft)=>restoreDraft(group,box,draft,true),
     reference: mode => sources.get(mode)?.reference,
     hasManagedWork: (kind='outbound') => [...sources.get(kind)?.jobs.values()||[]].some(job=>[...job.scopes].some(([box,active])=>active.managedLoose&&(kind==='outbound'||active.inventoryAudit?.length)&&!job.done.has(box)&&!job.reviewed.has(box))),
@@ -646,6 +695,6 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     },
     activityEvents:(mode,group,box)=>(mode==='inventory'&&box===null?job(mode,group)?.events:scope(mode,group,box)?.events)??noMarkers,
     scanCount: (mode, group, box) => (mode==='inventory'&&box===null ? job(mode,group)?.events : scope(mode,group,box)?.events)?.length || 0,
-    rows: (mode, group, box) => cartonRows(group, box, box === null ? job(mode, group)?.totals : scope(mode, group, box)),
+    rows: (mode, group, box) => cartonRows(mode==='inventory'?effectiveInventoryGroup(group,box):group, box, box === null ? job(mode, group)?.totals : scope(mode, group, box)),
   };
 }

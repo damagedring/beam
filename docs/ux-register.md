@@ -419,8 +419,11 @@ The final confirmed observation starts a durable compare-and-swap update;
 failure or stale evidence leaves the active hold. Reopen restores the held
 scope, and successful release returns to the normal scanner. Identical
 barcodes can confirm only the retained number of observations; they cannot
-prove distinct physical units. A different RAW may be compared but cannot
-replace the held baseline in this intermediate candidate. Inventory's opted-in managed workflow shares the lock and grouping UI. FULL
+prove distinct physical units. A different RAW may be compared. In local managed Inventory, a compatible
+selected worksheet can be chosen for physical recheck; only the active Location
+or carton baseline changes after durable reconciliation. Closed evidence remains
+unchanged. Outbound and organization-admitted workflows keep comparison-only
+behavior; an incompatible candidate also remains comparison-only. Inventory's opted-in managed workflow shares the lock and grouping UI. FULL
 uses a verified case quantity from the product catalog, while legacy
 Inventory remains Each-only. The available-location pack lock remains
 authoritative and prevents an unfinished pack from being skipped. Managed

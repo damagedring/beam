@@ -72,11 +72,12 @@ export function createInventoryCheckpoints(repository, onError, recoveryBinding 
     const prior=await verifiedManaged(scope,expected);
     if(!prior||!current()||state.managedInventory.workId!==prior.managedInventory.workId)return null;
     const {events,managedInventory}=state,checkpoint={revision:crypto.randomUUID(),events,managedInventory,
-      reference:prior.reference??undefined};
+      reference:state.reference??prior.reference??undefined};
     if(!await repository.saveInventoryCheckpoint(scope,expected,checkpoint,prior.recoveryBinding))return null;
     const proof=await repository.currentInventoryCheckpoint(scope,checkpoint.revision);
     if(!proof?.managedInventory||!current()||JSON.stringify(proof.events)!==JSON.stringify(events)||
-       JSON.stringify(proof.managedInventory)!==JSON.stringify(managedInventory))return null;
+       JSON.stringify(proof.managedInventory)!==JSON.stringify(managedInventory)||
+       JSON.stringify(proof.reference)!==JSON.stringify(checkpoint.reference??null))return null;
     revisions.set(inventoryCheckpointKey(scope),proof.revision);
     return proof;
   }

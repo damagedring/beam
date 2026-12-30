@@ -1,3 +1,4 @@
+import { inventoryWorkingReferenceDigest } from './inventory-working-reference.js';
 import { loadPortableInventory } from '../inspection-archive/inventory.js';
 import { loadPortableOutbound } from '../inspection-archive/outbound.js';
 import { correctionHeadKind, correctionScope, originalSummaryKey, validCorrectionHead, isCorrectionSlot } from './carton-completion-lineage.js';
@@ -121,13 +122,18 @@ export function createInspectionHistory(workspaceId,{
       // A managed snapshot cannot be interpreted without its validated audit,
       // nor can a managed completion silently fall back to the legacy shape.
       const managedInventory=decoded.completion.managedInventory;
+      const managedReference=decoded.completion.managedReference;
+      if(managedInventory?.version===2){
+        const transition=managedInventory.audit.find(action=>action.kind==='reclassify');
+        if(!transition||await inventoryWorkingReferenceDigest(managedReference)!==transition.reference.after)return {status:'unsupported'};
+      }
       const snapshot=candidate&&((candidate.version===4)===!!managedInventory)?candidate:null;
       const snapshotStatus=snapshot
         ? snapshot.version===1&&snapshot.items.some(row=>row[0].length===200||row[1].length===200||row[2].length===1000)
           ? 'legacy-limits' : 'ready'
         : raw.snapshotStatus || (raw.archive ? 'invalid' : 'legacy');
       return {status:'ready',record:{outcome:decoded.completion.outcome,completedAt:decoded.completion.completedAt,
-        snapshot,snapshotStatus,events:decoded.completion.events,evidence:raw.evidence,...(managedInventory?{managedInventory}:{})}};
+        snapshot,snapshotStatus,events:decoded.completion.events,evidence:raw.evidence,...(managedInventory?{managedInventory}:{}),...(managedReference?{managedReference}:{})}};
     } catch { return {status:'unavailable'}; }
   }
   function readActions(entry,evidence,page) {

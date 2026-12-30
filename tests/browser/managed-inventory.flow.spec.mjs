@@ -8,7 +8,7 @@ const source=combinedWorkbook({catalog:[
  ['Location','Carton ID','Barcode','SKU','Product Name','Quantity'],['PACK-LOC','BOX-1','0001001','PACK-A','Pack A',7],
  ['PACK-LOC','BOX-1','0002001','PACK-B','Pack B',3],
 ]});
-async function load(page,first){
+async function load(page,first,carton=''){
  await page.locator('#beamCommandBrowse').click();
  await chooseReferenceFile(page,await referenceSettings(page),source);
  if(first){
@@ -21,7 +21,7 @@ async function load(page,first){
   await expect(catalog.getByRole('combobox',{name:'박스당 수량 (선택)',exact:true})).toHaveValue('3');
   await mapConfirm(catalog).click();
  }
- await expectImported(page);await goBeamHome(page);await openCartons(page,'Inventory');await chooseInventoryScope(page,'PACK-LOC');
+ await expectImported(page);await goBeamHome(page);await openCartons(page,'Inventory');await chooseInventoryScope(page,'PACK-LOC',carton);
 }
 async function enable(page){
  const settings=await referenceSettings(page);
@@ -117,4 +117,106 @@ test('managed Inventory copy resists edited audit, restores exact held draft, an
  await island.getByRole('button',{name:'분리 완료'}).click();
  await expect(island).toBeHidden();await expect(scan).toBeEnabled();
  await expect(page.locator('#cartonInspectionCount')).toContainText('5 / 10');
+});
+
+
+test('whole Inventory selected RAW reclassifies held unknown only, preserves closed groups and cold reload',async({beam:page})=>{
+ await enable(page);await load(page,true);
+ const scan=page.locator('#cartonScan'),count=page.locator('#cartonInspectionCount'),island=page.locator('.managed-loose-island');
+ await page.locator('#cartonScanCase').click();await enterScan(scan,'0001001');
+ await page.locator('#cartonScanEach').click();await enterScan(scan,'0001001');await enterScan(scan,'NEXT BOX');
+ await enterScan(scan,'0002001');await enterScan(scan,'9999999999999');await expect(island).toBeVisible();
+ const updated=combinedWorkbook({inventory:[
+ ['Location','Carton ID','Barcode','SKU','Product Name','Quantity'],['PACK-LOC','BOX-1','0001001','PACK-A','Pack A',7],
+ ['PACK-LOC','BOX-1','0002001','PACK-B','Pack B',3],['PACK-LOC','BOX-1','9999999999999','PACK-C','New product C',1],
+ ]});
+ const invalid=combinedWorkbook({inventory:[
+ ['Location','Carton ID','Barcode','SKU','Product Name','Quantity'],['PACK-LOC','BOX-1','0001001','PACK-A','Pack A',6],
+ ['PACK-LOC','BOX-1','0002001','PACK-B','Pack B',3],['PACK-LOC','BOX-1','9999999999999','PACK-C','New product C',1],
+ ]});
+ const file=island.locator('input[type=file]'),use=island.getByRole('button',{name:'선택한 RAW로 재검수'});
+ await file.setInputFiles(invalid);await expect(island.locator('.managed-loose-status')).toContainText('비교 전용');await expect(use).toBeHidden();
+ await file.setInputFiles(updated);await expect(use).toBeVisible();
+ await use.click();await expect(island.locator('.managed-loose-count')).toHaveText('0 / 2');
+ await enterScan(island.getByRole('textbox'),'0001001');await expect(island.locator('.managed-loose-count')).toHaveText('0 / 2');
+ await enterScan(island.getByRole('textbox'),'9999999999999');await expect(island.locator('.managed-loose-product')).toContainText('New product C');
+ await enterScan(island.getByRole('textbox'),'0002001');await expect(island).toBeHidden();await expect(count).toContainText('7 / 11');
+ const read=async kind=>page.evaluate(async kind=>{
+  const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+  return createIndexedRecoveryStore(undefined,'beam-inspection-completions').transact('readonly',(records,finish)=>{
+   const request=records.getAll();request.onsuccess=()=>finish(request.result.find(row=>kind==='checkpoint'?row.kind==='inventory-checkpoint':row.status==='complete'&&row.managedInventory));
+  });
+ },kind);
+ const record=await read('checkpoint');expect(record.schemaVersion).toBe(4);expect(record.managedInventory.version).toBe(2);
+ const original=record.managedInventory.audit.find(a=>a.event?.value==='9999999999999');expect(original.event.observation.product).toBeNull();
+ const reclassified=record.managedInventory.audit.find(a=>a.kind==='reclassify');expect(reclassified.changes[0].scanId).toBe(original.event.id);
+ expect(record.events.find(e=>e.id===original.event.id).observation.product.sku).toBe('PACK-C');
+ expect(record.managedInventory.audit.filter(a=>a.kind==='box-close')).toHaveLength(1);
+ await page.reload();await load(page,false);await expect(count).toContainText('7 / 11');await expect(scan).toBeEnabled();
+ await enterScan(scan,'0002001');await expect(count).toContainText('8 / 11');await clickReceiptAction(page,'#cartonFinish');
+ await expect.poll(async()=>Boolean(await read('completion'))).toBe(true);
+ const complete=await read('completion');expect(complete.schemaVersion).toBe(4);expect(complete.managedReference.rows.find(r=>r.sku==='PACK-C').qty).toBe(1);
+ expect(complete.managedInventory.audit.find(a=>a.kind==='reclassify')).toEqual(reclassified);
+ await page.reload();await load(page,false);await expect(count).toContainText('8 / 11');await expect(scan).toBeDisabled();
+});
+
+test('selected Inventory carton RAW stays scoped and exact copy restores offline without original RAW',async({beam:page},testInfo)=>{
+ await enable(page);await load(page,true,'BOX-1');
+ const scan=page.locator('#cartonScan'),island=page.locator('.managed-loose-island'),count=page.locator('#cartonInspectionCount');
+ await enterScan(scan,'0001001');await enterScan(scan,'9999999999999');await expect(island).toBeVisible();
+ const updated=combinedWorkbook({inventory:[
+ ['Location','Carton ID','Barcode','SKU','Product Name','Quantity'],['PACK-LOC','BOX-1','0001001','PACK-A','Pack A',7],
+ ['PACK-LOC','BOX-1','0002001','PACK-B','Pack B',3],['PACK-LOC','BOX-1','9999999999999','PACK-C','New product C',1],
+ ['PACK-LOC','BOX-2','7777777777777','SIBLING','Other carton only',9],
+ ]});
+ await island.locator('input[type=file]').setInputFiles(updated);
+ await island.getByRole('button',{name:'선택한 RAW로 재검수'}).click();
+ await enterScan(island.getByRole('textbox'),'0001001');await enterScan(island.getByRole('textbox'),'9999999999999');
+ await expect(island).toBeHidden();await expect(count).toContainText('2 / 11');
+ await goBeamHome(page);await page.locator('#beamUnfinishedWork').click();
+ const row=page.locator('#beamUnfinishedDialog li').filter({hasText:'PACK-LOC'});
+ const download=page.waitForEvent('download');await row.getByRole('button',{name:'작업 사본 저장'}).click();
+ const path=testInfo.outputPath('scoped-inventory.json');await (await download).saveAs(path);
+ const original=JSON.parse(await readFile(path,'utf8'));expect(original.format).toBe('beam-scoped-inventory-work');expect(original.scope.box).toBe('BOX-1');
+ expect(original.checkpoint.reference.rows.map(r=>r.sku)).not.toContain('SIBLING');
+ await page.reload();await page.evaluate(async()=>{
+  const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+  return createIndexedRecoveryStore(undefined,'beam-inspection-completions').transact('readwrite',(records,finish)=>{
+   const request=records.getAll();request.onsuccess=()=>{const draft=request.result.find(row=>row.kind==='inventory-checkpoint');if(draft)records.delete(draft.key);finish();};
+  });
+ });
+ await load(page,false,'BOX-1');await goBeamHome(page);await page.locator('#beamUnfinishedWork').click();
+ const modified=testInfo.outputPath('edited-scoped-copy.json'),altered=structuredClone(original);
+ altered.checkpoint.reference.rows.find(r=>r.sku==='PACK-C').qty=2;await writeFile(modified,JSON.stringify(altered));
+ await page.locator('#beamUnfinishedFile').setInputFiles(modified);await expect(page.locator('#beamUnfinishedStatus')).toContainText('열 수 없어요');
+ await page.locator('#beamUnfinishedFile').setInputFiles(path);
+ await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
+ await expect(row.getByRole('button',{name:'이어서 작업'})).toBeVisible();
+ await page.reload();await page.locator('#beamUnfinishedWork').click();await row.getByRole('button',{name:'이어서 작업'}).click();
+ await expect(count).toContainText('2 / 11');await expect(scan).toBeEnabled();
+ await enterScan(scan,'0002001');await expect(count).toContainText('3 / 11');
+ await clickReceiptAction(page,'#cartonFinish');await expect(page.locator('#beamCommandCompletion')).toBeVisible();
+});
+
+
+test('selected RAW plan cannot release stale held Inventory tab after another tab reconciles',async({beam:page})=>{
+ await enable(page);await load(page,true);
+ const scan=page.locator('#cartonScan'),island=page.locator('.managed-loose-island');
+ await enterScan(scan,'0001001');await enterScan(scan,'9999999999999');await expect(island).toBeVisible();
+ const updated=combinedWorkbook({inventory:[
+ ['Location','Carton ID','Barcode','SKU','Product Name','Quantity'],['PACK-LOC','BOX-1','0001001','PACK-A','Pack A',7],
+ ['PACK-LOC','BOX-1','0002001','PACK-B','Pack B',3],['PACK-LOC','BOX-1','9999999999999','PACK-C','New product C',1],
+ ]});
+ await island.locator('input[type=file]').setInputFiles(updated);await island.getByRole('button',{name:'선택한 RAW로 재검수'}).click();
+ const other=await page.context().newPage();
+ try{
+  await other.goto(page.url());await load(other,false);
+  const second=other.locator('.managed-loose-island');await second.getByRole('button',{name:'현재 RAW 확인'}).click();
+  await enterScan(second.getByRole('textbox'),'0001001');await enterScan(second.getByRole('textbox'),'9999999999999');
+  await second.getByRole('button',{name:'분리 완료'}).click();await expect(second).toBeHidden();
+  await enterScan(island.getByRole('textbox'),'0001001');await enterScan(island.getByRole('textbox'),'9999999999999');
+  await expect(island.getByRole('button',{name:'저장 다시 시도'})).toBeVisible();await expect(scan).toBeDisabled();
+  await expect(island.locator('[role=status]')).toContainText('잠금은 유지');
+  await expect(other.locator('#cartonInspectionCount')).toContainText('1 / 10');
+ }finally{await other.close();}
 });

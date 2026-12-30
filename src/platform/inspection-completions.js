@@ -6,6 +6,16 @@ import { completionDatabase, expiredReturnJournal, isDeliveryState, requiresDeli
 import { completionRetentionMs, completionSummary, decodeInspectionCompletion, defaultInspectionWorkspace, encodeInspectionCompletion, isCompletionSummary, savedInventoryMethod } from './inspection-completion-record.js';
 
 import {decodeManagedInventoryState,managedInventoryComparisonMatches} from './managed-inventory-record.js';
+import {inventoryWorkingReferenceDigest,managedInventoryReferenceMatchesArchive} from './inventory-working-reference.js';
+/** @param {any} row */
+const isManagedCheckpoint=row=>[3,4].includes(row?.schemaVersion);
+/** @param {any} state */
+const overlayAction=state=>state?.version===2?state.audit.find((/** @type {any} */ a)=>a.kind==='reclassify'):null;
+/** @param {any} state @param {any} reference */
+async function overlayProof(state,reference){
+ const action=overlayAction(state);
+ return !!action&&await inventoryWorkingReferenceDigest(reference)===action.reference.after;
+}
 import { isInspectionEvidence, validateActionCoverage, writeInspectionActionPages } from './inspection-action-history.js';
 import { decodeInventoryCheckpoint, deleteInventoryCheckpoint, inventoryCheckpointExpired, inventoryCheckpointKey, inventoryCheckpointKind, inventoryCheckpointRetirementKey, inventoryCheckpointRetirementKind, inventoryCheckpointScope, inventoryCheckpointSummaryKey, inventoryCheckpointSummaryKind, readOppositeInventoryCheckpoint } from './inventory-checkpoint-record.js';
 
@@ -149,7 +159,7 @@ export function createInspectionCompletionStore({
           const advance=()=>{records.put({ key, kind: 'run', run, legacyGeneration });finish(run);};
           if(previous.workflow!=='inventory'){advance();return;}
           apply(records.getAll(prefix([inventoryCheckpointKind,previous.workspaceId,previous.referenceId,previous.runId])),checkpoints=>{
-            if(checkpoints.some(row=>row.schemaVersion===3&&!inventoryCheckpointExpired(row,now()))){finish(null);return;}
+            if(checkpoints.some(row=>isManagedCheckpoint(row)&&!inventoryCheckpointExpired(row,now()))){finish(null);return;}
             advance();
           });
         });
@@ -222,10 +232,11 @@ export function createInspectionCompletionStore({
   }
 
   /** @param {InspectionScope} scope @param {LegacyScope[]} [candidates] @returns {ReturnType<InspectionCompletionRepository['readHistorical']>} */
-  function readHistorical(scope, candidates = []) {
+  async function readHistorical(scope, candidates = []) {
     const expired = expirationCheck();
     const key = scopeKey('inspection-record', scope);
-    return store.transact('readonly', (records, finish) => {
+    /** @type {import('./inspection-completion-record.js').CompletionRecord|null} */
+    const result=await store.transact('readonly', (records, finish) => {
       function readRecord() {
         effectiveRecord(records, scope, (record, invalid) => {
           if (invalid) { finish(null); return; }
@@ -259,6 +270,8 @@ export function createInspectionCompletionStore({
         else finish(null);
       });
     });
+    if(result?.managedInventory?.version===2&&!await overlayProof(result.managedInventory,result.managedReference))return null;
+    return result;
   }
 
   /** @param {IDBObjectStore} records @param {InspectionScope} scope @param {InspectionCompletion} completion @param {InspectionProgress} progress */
@@ -270,10 +283,11 @@ export function createInspectionCompletionStore({
   }
 
   /** @param {InspectionScope} scope @param {LegacyScope[]} [candidates] @param {(box: string | null, events: InspectionEvent[], previousInterpretation?: boolean) => InspectionProgress | null} [project] @returns {Promise<InspectionRead>} */
-  function inspect(scope, candidates = [], project = () => null) {
+  async function inspect(scope, candidates = [], project = () => null) {
     const legacy = scope.legacy && scope.workspaceId === defaultInspectionWorkspace ?
       candidates.filter(candidate => matchesLegacyReference(scope, candidate)) : [];
-    return store.transact('readwrite', (records, finish) => {
+    /** @type {InspectionRead} */
+    const result=await store.transact('readwrite', (records, finish) => {
       const expired = expirationCheck();
       apply(records.get(runKey(scope)), current => {
         if (current?.run?.generation !== scope.generation) {
@@ -351,17 +365,22 @@ export function createInspectionCompletionStore({
         });
       });
     });
+    if(result.record?.managedInventory?.version===2&&!await overlayProof(result.record.managedInventory,result.record.managedReference))return {...result,record:null,issue:'invalid',summaries:result.summaries.filter(row=>row.box!==scope.box)};
+    return result;
   }
 
   /** @param {InspectionScope} scope */
   async function readInventoryCheckpoint(scope) {
     const entry = await store.readCurrent(inventoryCheckpointKey(scope), row => inventoryCheckpointExpired(row, now()));
-    return entry ? decodeInventoryCheckpoint(scope, entry) : null;
+    const record=entry?decodeInventoryCheckpoint(scope,entry):null;
+    if(record?.managedInventory?.version===2&&!await overlayProof(record.managedInventory,record.reference))throw Error('Invalid scoped reference digest');
+    return record;
   }
 
   /** @param {InspectionScope} scope @param {string} [revision] @returns {Promise<StoredInventoryCheckpoint|null>} */
-  function currentInventoryCheckpoint(scope, revision) {
-    return store.transact('readonly', (records, finish) => {
+  async function currentInventoryCheckpoint(scope, revision) {
+    /** @type {StoredInventoryCheckpoint|null} */
+    const record=await store.transact('readonly', (records, finish) => {
       apply(records.get(runKey(scope)), pointer => {
         if (pointer?.run?.generation !== scope.generation || pointer.run.runId !== scope.runId ||
             pointer.run.workbookId !== scope.workbookId) { finish(null); return; }
@@ -373,6 +392,8 @@ export function createInspectionCompletionStore({
         });
       });
     });
+    if(record?.managedInventory?.version===2&&!await overlayProof(record.managedInventory,record.reference))throw Error('Invalid scoped reference digest');
+    return record;
   }
 
   /** @param {string} workspaceId @param {{after?: string, limit?: number}} [page] */
@@ -430,6 +451,13 @@ export function createInspectionCompletionStore({
   async function writeInventoryCheckpoint(scope, expected, checkpoint, copySavedAt, recoveryBinding) {
     const managed=checkpoint?.managedInventory?decodeManagedInventoryState(checkpoint.managedInventory,checkpoint.events):null;
     if(checkpoint?.managedInventory&&!managed)return false;
+    const overlay=overlayAction(managed?.managedInventory);
+    if(overlay&&(recoveryBinding!==undefined||!await overlayProof(managed?.managedInventory,checkpoint?.reference)))return false;
+    // Hash the old body before opening the transaction; the exact revision and
+    // old reference are rebound inside the transaction, preventing a stale comparison.
+    /** @type {any} */
+    const observed=overlay&&expected?await store.readCurrent(inventoryCheckpointKey(scope),row=>inventoryCheckpointExpired(row,now())):null;
+    const observedDigest=observed?.reference?await inventoryWorkingReferenceDigest(observed.reference):null;
     /** @type {string|undefined} */
     let managedDigest;
     if(managed){
@@ -446,14 +474,21 @@ export function createInspectionCompletionStore({
         apply(records.get(key), entry => {
           const live = entry && !inventoryCheckpointExpired(entry, at);
           if ((live ? entry.revision : null) !== expected) { finish(false); return; }
+          if(overlay&&copySavedAt===undefined&&(!live||!isManagedCheckpoint(entry))){finish(false);return;}
           if (live && entry.recoveryBinding && entry.recoveryBinding !== recoveryBinding) { finish(false); return; }
-          if(live&&entry.schemaVersion===3){
+          if(live&&isManagedCheckpoint(entry)){
             const prior=decodeManagedInventoryState(entry.managedInventory,entry.events);
             const next=checkpoint?.managedInventory;
             if(!prior||!next||next.workId!==prior.managedInventory.workId||
               JSON.stringify(next.settings)!==JSON.stringify(prior.managedInventory.settings)||
               next.audit.length<prior.managedInventory.audit.length||
               prior.managedInventory.audit.some((action,i)=>JSON.stringify(action)!==JSON.stringify(next.audit[i]))){finish(false);return;}
+            if(prior.managedInventory.version===2){
+              if(next.version!==2||JSON.stringify(entry.reference)!==JSON.stringify(checkpoint.reference)){finish(false);return;}
+            }else if(next.version===2){
+              if(!prior.held||next.audit.length!==prior.managedInventory.audit.length+2||!observed||observed.revision!==entry.revision||
+                 JSON.stringify(observed.reference)!==JSON.stringify(entry.reference)||observedDigest!==overlay?.reference.before){finish(false);return;}
+            }
           }
           if (!checkpoint) {
             if (live) {
@@ -487,7 +522,7 @@ export function createInspectionCompletionStore({
               const { reference, revision, events,managedInventory } = checkpoint;
               if(managedInventory&&!decodeManagedInventoryState(managedInventory,events)){finish(false);return;}
               const savedAt = copySavedAt ?? at;
-              records.put({ key, kind: inventoryCheckpointKind, schemaVersion: managedInventory?3:reference?2:1, savedAt, revision, events,
+              records.put({ key, kind: inventoryCheckpointKind, schemaVersion: managedInventory?.version===2?4:managedInventory?3:reference?2:1, savedAt, revision, events,
                 ...(managedInventory?{managedInventory}:{}),
                 ...(reference ? { reference } : {}), ...(recoveryBinding ? { recoveryBinding } : {}) });
               records.put({ key: inventoryCheckpointSummaryKey(scope), kind: inventoryCheckpointSummaryKind,
@@ -513,7 +548,8 @@ export function createInspectionCompletionStore({
   }
 
   /** @param {InspectionScope} scope @param {InspectionCompletion} completion @param {InspectionProgress} progress @param {import('./completion-deliveries.js').DeliveryEntry[]} [deliveries] @param {import('./inspection-action-history.js').CapturedInspectionEvidence} [capture] @returns {ReturnType<InspectionCompletionRepository['commit']>} */
-  function commit(scope, completion, progress, deliveries=[], capture) {
+  async function commit(scope, completion, progress, deliveries=[], capture) {
+    if(completion.managedInventory?.version===2&&(!await overlayProof(completion.managedInventory,completion.managedReference)||!managedInventoryReferenceMatchesArchive(completion.managedReference,completion.archive)))return Promise.reject(Error('Invalid scoped reference evidence'));
     if(completion.managedInventory&&(scope.workflow!=='inventory'||!decodeManagedInventoryState(completion.managedInventory,completion.events,{completed:true})||!managedInventoryComparisonMatches(completion.archive,completion.events,completion.outcome)))
       return Promise.reject(Error('Invalid managed Inventory evidence'));
     if (capture && (scope.workflow !== 'outbound' || !isInspectionEvidence(capture.evidence) ||
@@ -543,10 +579,11 @@ export function createInspectionCompletionStore({
             apply(records.get(inventoryCheckpointKey(scope)), draft => {
               const revision = draft && !inventoryCheckpointExpired(draft, now()) ? draft.revision : null;
               if (revision !== (completion.inventoryRevision ?? null)) { finish('stale'); return; }
-              if(!!completion.managedInventory!==!!(revision&&draft.schemaVersion===3)){finish('stale');return;}
+              if(!!completion.managedInventory!==!!(revision&&isManagedCheckpoint(draft))){finish('stale');return;}
               if(completion.managedInventory){
                 const prior=decodeManagedInventoryState(draft.managedInventory,draft.events),next=completion.managedInventory;
-                if(!prior||prior.held||prior.managedInventory.workId!==next.workId||
+                if(!prior||prior.held||prior.managedInventory.version!==next.version||
+                   next.version===2&&JSON.stringify(draft.reference)!==JSON.stringify(completion.managedReference)||prior.managedInventory.workId!==next.workId||
                    JSON.stringify(prior.events)!==JSON.stringify(completion.events)||
                    JSON.stringify(prior.managedInventory.settings)!==JSON.stringify(next.settings)||
                    prior.managedInventory.innerNext!==next.innerNext||

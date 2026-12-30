@@ -178,7 +178,7 @@ export function createInspectionHistoryView({view,l,workspaceId,run,page,isOpen,
    else if(action.kind==='reconcile')for(const id of action.separated)disposition.set(id,l('분리','Separated'));
   }
   const list=el('div','','work-folder-list');region.append(list);
-  const labels={scan:l('스캔','Scan'),undo:l('되돌림','Undo'),reconcile:l('박스 재검수','Box recheck'),
+  const labels={scan:l('스캔','Scan'),undo:l('되돌림','Undo'),reconcile:l('박스 재검수','Box recheck'),reclassify:l('기준 재대조','Reference reclassification'),
    'box-open':l('작은 박스 열기','Inner box opened'),'box-close':l('작은 박스 닫기','Inner box closed')};
   paged(region,(start,end)=>list.replaceChildren(...audit.slice(start,end).map((action,index)=>{
    const source=action.kind==='scan'?action.event:action.kind==='undo'?originals.get(action.scanId):null;
@@ -193,6 +193,14 @@ export function createInspectionHistoryView({view,l,workspaceId,run,page,isOpen,
     item.append(el('small',[sourceText,date(recordedAt,timeZone,true)].join(' · ')));
    }
    if(action.innerBox)item.append(el('small',l('작은 박스 ','Inner box ')+action.innerBox));
+   if(action.kind==='reclassify'){
+    item.append(el('small',l('분류 변경 ','Reclassified ')+action.changes.length));
+    for(const {observation} of action.changes.slice(0,20)){
+     item.append(el('span',[observation.product.name,observation.product.sku,observation.product.barcode,
+      observation.result==='excess'?l('초과','Excess'):l('정상','Accepted')].filter(Boolean).join(' · ')));
+    }
+    if(action.changes.length>20)item.append(el('small',l('외 ','Additional ')+(action.changes.length-20)));
+   }
    if(action.kind==='reconcile'){
     item.append(el('small',l('유지 ','Retained ')+action.kept.length+' · '+l('분리 ','Separated ')+action.separated.length));
     // Original scans remain available at their exact audit positions; show
