@@ -302,7 +302,12 @@ html[data-theme] body .managed-loose-island .managed-loose-apply {background:var
 @keyframes loose-island-open {from{opacity:0;transform:scale(.84);transform-origin:50% 0}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.managed-loose-island{animation:none}.managed-loose-glyph .lock-progress,.managed-loose-glyph.released svg{transition:none}}
 
-#cartonHistory .loose-box-heading td {border:0;padding-block:12px 4px;font-weight:700;color:var(--muted)}
+/* Managed group headings share the grid-row formatting context. Leaving a native
+   table row among the scan grids creates an anonymous narrow table cell on desktop. */
+#cartonHistory .compact-activity:has(.loose-box-heading),
+#cartonHistory .compact-activity:has(.loose-box-heading)>tbody {display:block;inline-size:100%;min-inline-size:0}
+#cartonHistory .loose-box-heading {display:grid;grid-template-columns:minmax(0,1fr)}
+#cartonHistory .loose-box-heading td {border:0;padding-block:12px 4px;font-weight:700;color:var(--muted);min-inline-size:0;background:transparent}
 #cartonHistory .loose-box-heading td span+span {margin-inline-start:1em;font-weight:500;font-size:.82em}
 
 .managed-loose-silent-title {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
