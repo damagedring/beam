@@ -74,3 +74,26 @@ export function physicalRecentRow(event,{document,item,l,comparison}) {
  }
  row.append(product,quantity,stamp,grade);return row;
 }
+
+// Read-only recent events are reusable only when every rendered fact matches.
+// The correction editor has a separate lifecycle and still renders from its
+// current evidence, rather than retaining event-bound edit callbacks.
+export function createPhysicalRecentPainter(body){
+ let retained=new Map();
+ return (events,context)=>{
+  if(events.some(event=>!event.id)||new Set(events.map(event=>event.id)).size!==events.length){
+   body.replaceChildren(...events.map(event=>physicalRecentRow(event,context(event))));retained.clear();return;
+  }
+  const next=new Map();let before=body.firstElementChild;
+  for(const event of events){
+   const {document,item,l,comparison}=context(event);
+   const signature=JSON.stringify([event.code,event.sku,event.grade,event.qty,event.at,item.name,item.brand,item.barcode,l('ko','en'),comparison?.kind,comparison?.actual,comparison?.expected]);
+   const key=event.id,prior=retained.get(key);
+   const row=prior?.signature===signature&&prior.row.parentElement===body?prior.row:physicalRecentRow(event,{document,item,l,comparison});
+   if(row!==before)body.insertBefore(row,before);before=row.nextElementSibling;
+   next.set(key,{signature,row});
+  }
+  const keep=new Set([...next.values()].map(entry=>entry.row));
+  for(const row of [...body.children])if(!keep.has(row))row.remove();retained=next;
+ };
+}

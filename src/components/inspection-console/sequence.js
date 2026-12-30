@@ -145,7 +145,6 @@ function renderWindow(container,{advance=false,focus=false,reveal=false}={}){
   layout.lanes=null;container.replaceChildren(...railRows);
  }
  if(container.hidden!==!rows.length)container.hidden=!rows.length;
- layout.observer?.disconnect();
  if(layout.frame)browser.cancelAnimationFrame(layout.frame);
  function align(){
   if(!rows.length||!wrap.getClientRects().length)return;
@@ -154,9 +153,14 @@ function renderWindow(container,{advance=false,focus=false,reveal=false}={}){
   const centers=rows.map(center);
   railRows.forEach((lane,i)=>{const y=centers[i]+'px';if(lane.style.top!==y)lane.style.top=y;});
  }
- layout.observer=new browser.ResizeObserver(align);
- layout.observer.observe(table);layout.observer.observe(wrap);
- rows.forEach(row=>layout.observer.observe(row));
+ // Keep a single observer for the ledger's lifetime; retained desktop rows
+ // stay observed and only arrivals/departures change the observed set.
+ layout.align=align;
+ layout.observer??=new browser.ResizeObserver(()=>{if(!layout.frame)layout.align?.();});
+ const targets=new Set([table,wrap,...rows]);
+ for(const node of layout.targets??[])if(!targets.has(node))layout.observer.unobserve(node);
+ for(const node of targets)if(!layout.targets?.has(node))layout.observer.observe(node);
+ layout.targets=targets;
  layout.frame=browser.requestAnimationFrame(()=>{
   layout.frame=0;align();
   const current=container.querySelector('[aria-current=true]')??container.querySelector('button[tabindex="0"]');
@@ -221,14 +225,15 @@ export function scanSequenceOrdinal(container){
 
 export function paintSequenceHeading(card, preview, english, number=preview?.number){
  const label=card.querySelector('.last-scanned-label');
- label.textContent='Last Scanned';
- label.lang='en';
- if(number!=null){
-  const ordinal=card.ownerDocument.createElement('span');
-  ordinal.className='last-scanned-ordinal';
-  ordinal.textContent='#'+number;
-  ordinal.setAttribute('aria-label',english?'Scan '+number:'스캔 '+number);
-  label.append(ordinal);
+ let ordinal=label.querySelector('.last-scanned-ordinal');
+ if(label.firstChild?.nodeType!==3||label.firstChild.nodeValue!=='Last Scanned'){
+  label.textContent='Last Scanned';ordinal=null;
  }
+ if(label.lang!=='en')label.lang='en';
+ if(number!=null){
+  if(!ordinal){ordinal=card.ownerDocument.createElement('span');ordinal.className='last-scanned-ordinal';label.append(ordinal);}
+  const text='#'+number;if(ordinal.textContent!==text)ordinal.textContent=text;
+  setAttribute(ordinal,'aria-label',english?'Scan '+number:'스캔 '+number);
+ }else ordinal?.remove();
  card.toggleAttribute('data-scan-preview',!!preview);
 }

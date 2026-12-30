@@ -14,7 +14,7 @@ export function bindInspectionLedgerDecks(document) {
  for(const deck of document.querySelectorAll('.inspection-ledger-deck')){
   const panels=[...deck.querySelectorAll(':scope > .inspection-glass-ledger')];
   if(panels.length!==2||!panels[1].classList.contains('inspection-results-card'))continue;
-  let active=0,lastWidth=0;
+  let active=-1,lastWidth=0;
   const tabs=document.createElement('div');
   tabs.className='inspection-results-tabs';
   tabs.setAttribute('role','group');
@@ -22,7 +22,7 @@ export function bindInspectionLedgerDecks(document) {
   tabs.setAttribute('aria-label',tabs.dataset.koLabel);
   const getPosition=index=>panels[index].getBoundingClientRect().left-panels[0].getBoundingClientRect().left;
   const setActive=index=>{
-   active=index;
+   if(index===active)return;active=index;
    buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
   };
   const select=(index,{reveal=true,instant=reduced.matches}={})=>{

@@ -1,3 +1,4 @@
+import { latestFramePaint } from '../../components/folder-reel/view.js';
 import { createIntakeBarcodePolicy } from './intake-barcode-policy.js';
 import { bindFolderSwipes, bindReceiptPaging, phoneFolderReel } from '../../components/folder-reel/touch.js';
 import { returnTrackingDisplayValues } from '../../domain/search-keys.js';
@@ -317,7 +318,8 @@ function beamPeekFolder(el,step,{wrap=false,reveal=true}={}){
  if(center)$('beamFolderPage').textContent=(to+1)+' / '+count;
  const paper=el.querySelector('.beam-file-paper');
  if(paper?.animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-  paper.animate([{translate:'0 '+(step>0?26:-12)+'px',opacity:.4},{translate:'0 0',opacity:1}],{duration:475,easing:'cubic-bezier(.28,.08,.22,1)'});
+  beam.peekMotions??=new WeakMap();beam.peekMotions.get(paper)?.cancel();
+  beam.peekMotions.set(paper,paper.animate([{translate:'0 '+(step>0?26:-12)+'px',opacity:.4},{translate:'0 0',opacity:1}],{duration:475,easing:'cubic-bezier(.28,.08,.22,1)'}));
  }
  return true;
 }
@@ -374,8 +376,12 @@ function beamTurnPaper(phase,axis,direction){
   {...frame(0,1),offset:1}
  ],{duration:searching?540:480}));
 }
+const ribbonDragPaint=latestFramePaint(window,n=>{
+ for(const el of beam.nodes.values())beamPlaceOnRibbon(el,Number(el.dataset.ribbonSlot),n);
+});
 function beamRender(animate=false){
  if(navigation.isInspection())return;
+ ribbonDragPaint.cancel();
  const q=$('beamQuery'),originalSearch=beam.mode==='b2c'&&PhoneOrderUI.originalReturnSearch();
  const qLabel=originalSearch
   ? beamL('고객명 / 전화번호 / 반송장번호 / 원송장번호 / 원주문번호 / 외부 주문 ID','Customer / phone / return or original tracking / original or external order ID')
@@ -592,9 +598,7 @@ beamRibbon.addEventListener('transitionend',e=>{
 });
 
 let ribbonPointer=null,ribbonClickUntil=0;
-function beamDrawRibbonDrag(n){
- for(const el of beam.nodes.values())beamPlaceOnRibbon(el,Number(el.dataset.ribbonSlot),n);
-}
+function beamDrawRibbonDrag(n){if(n===0)ribbonDragPaint.flush(n);else ribbonDragPaint.queue(n);}
 const mobileFolderSwipe=bindFolderSwipes(beamRibbon,{
  window,
  canStart:e=>beamRibbon.dataset.folderSwipe==='true'&&!!e.target.closest?.('.beam-receipt'),

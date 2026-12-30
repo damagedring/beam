@@ -24,8 +24,9 @@ export function createManagedLooseUI({document,l,anchor,audio,begin,compare,comm
   for(const action of [check,separate,apply,back,useCandidate])guardFocusedAction(action);
   dialog.append(title,glyph,count,item,status,options,form,separate,apply,back);
   document.body.append(dialog);
-  let active=null,busy=false,state=null,last=null,total=0,retry=false,comparison=null,candidate=null;
-  const message=(ko,en)=>{status.textContent=l(ko,en);};
+  let active=null,busy=false,state=null,last=null,total=0,retry=false,comparison=null,candidate=null,displayedProductKey=null;
+  const text=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
+  const message=(ko,en)=>text(status,l(ko,en));
   function position(){
     const r=anchor.getBoundingClientRect();
     dialog.style.setProperty('--island-anchor-x',String(Math.min(window.innerWidth-24,Math.max(24,r.left+r.width/2)))+'px');
@@ -33,25 +34,24 @@ export function createManagedLooseUI({document,l,anchor,audio,begin,compare,comm
   }
   function draw(){
     const finished=state&&looseBoxCommitPlan(state,state.binding), pending=state?.items.find(row=>row.id===state.pending);
-    title.textContent=l('스캔 잠금','Scan locked');title.classList.toggle('managed-loose-silent-title',!!state);
-    count.textContent=(state?.checked.length??0)+' / '+(state?.items.length??total);
-    glyph.style.setProperty('--progress',String(100*(state?.checked.length??0)/Math.max(1,state?.items.length??total)));
-    check.textContent=l('현재 RAW 확인','Check current RAW');
-    fileLabel.firstElementChild.textContent=l('다른 RAW 비교','Compare another RAW');
-    useCandidate.textContent=l('선택한 RAW로 재검수','Recheck with selected RAW');useCandidate.hidden=!candidate||!!state;useCandidate.disabled=busy;
-    back.textContent=l('나중에 확인','Review later');
+    text(title,l('스캔 잠금','Scan locked'));title.classList.toggle('managed-loose-silent-title',!!state);
+    text(count,(state?.checked.length??0)+' / '+(state?.items.length??total));
+    const progress=String(100*(state?.checked.length??0)/Math.max(1,state?.items.length??total));if(glyph.style.getPropertyValue('--progress')!==progress)glyph.style.setProperty('--progress',progress);
+    text(check,l('현재 RAW 확인','Check current RAW'));
+    text(fileLabel.firstElementChild,l('다른 RAW 비교','Compare another RAW'));
+    text(useCandidate,l('선택한 RAW로 재검수','Recheck with selected RAW'));useCandidate.hidden=!candidate||!!state;useCandidate.disabled=busy;
+    text(back,l('나중에 확인','Review later'));
     input.placeholder=l('박스 안 상품 바코드','Scan item from held box');
     input.setAttribute('aria-label',input.placeholder);
-    go.textContent=l('입력','Scan');separate.textContent=l('분리 완료','Item separated');apply.textContent=l('저장 다시 시도','Retry save');
+    text(go,l('입력','Scan'));text(separate,l('분리 완료','Item separated'));text(apply,l('저장 다시 시도','Retry save'));
     options.hidden=!!state;form.hidden=!state||!!finished;separate.hidden=!pending;apply.hidden=!finished||!retry;
     check.disabled=busy||!!active?.source?.recoveryOnly&&active.mode==='outbound';file.disabled=back.disabled=input.disabled=go.disabled=separate.disabled=apply.disabled=busy;
     const product=pending||last;
-    item.replaceChildren();
-    if(product){
-      const display=product.name?product:readProduct(product);
-      item.classList.toggle('needs-separation',!!pending);
-      if(display.name)item.append(make('strong','',display.name));
-      item.append(make('span','',[display.sku,display.barcode].filter(Boolean).join(' · ')));
+    const display=product&&(product.name?product:readProduct(product));
+    const signature=JSON.stringify([!!display,display?.name,display?.sku,display?.barcode,!!pending]);
+    if(displayedProductKey!==signature){
+      displayedProductKey=signature;item.replaceChildren();item.classList.toggle('needs-separation',!!pending);
+      if(display){if(display.name)item.append(make('strong','',display.name));item.append(make('span','',[display.sku,display.barcode].filter(Boolean).join(' · ')));}
     }
   }
   function fail(reason){

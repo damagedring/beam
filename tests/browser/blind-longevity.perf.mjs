@@ -70,7 +70,10 @@ test('one 600-unit blind count stays exact while 42 completed waybills are retai
   await expect(page.locator('#physicalNotice')).not.toContainText('기록하지 않았어요');
  }
  await clickReceiptAction(page,'#physicalFinish');
- await expect(page.locator('#physicalReturns')).toBeVisible();
+ // Current inspection completion opens the contextual launcher, not the retired
+ // physical chooser. Require its exact completed quantity before reading storage.
+ await expect(page.locator('#beamCommandCompletion')).toBeVisible();
+ await expect(page.locator('#beamCommandFinishedResult')).toContainText('600 EA');
  const timing=await page.evaluate(()=>window.blindMetrics);
  await page.reload();
  const actual=await page.evaluate(async({waybill,store})=>{

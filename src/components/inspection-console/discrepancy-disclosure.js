@@ -6,13 +6,13 @@ export function bindDiscrepancyDisclosure({
  pane,buttons,closeButton,render,scanDock,available=()=>true,firstAction=()=>closeButton,onClose=()=>{},
 }){
  const document=pane.ownerDocument,browser=document.defaultView,viewport=browser.visualViewport;
- let active=null,pinned=false,restoring=false,timer=0;
+ let active=null,pinned=false,restoring=false,timer=0,positionFrame=0;
  const modal=()=>document.querySelector('dialog[open]');
  const inButton=target=>buttons.some(button=>button.contains(target));
  const cancel=()=>{browser.clearTimeout(timer);timer=0;};
  const visible=button=>!!button?.getClientRects().length&&!button.disabled&&available();
  function close(restore=false){
-  cancel();
+  cancel();if(positionFrame){browser.cancelAnimationFrame(positionFrame);positionFrame=0;}
   if(!active)return;
   const trigger=active;active=null;pinned=false;
   trigger.setAttribute('aria-expanded','false');
@@ -26,10 +26,12 @@ export function bindDiscrepancyDisclosure({
   if(!visible(active)){close();return;}
   const origin=active.getBoundingClientRect(),width=viewport?.width||browser.innerWidth,height=viewport?.height||browser.innerHeight;
   const left=viewport?.offsetLeft||0,top=viewport?.offsetTop||0,below=origin.bottom+8;
-  const edge=12;
-  pane.style.left=Math.max(left+edge,Math.min(origin.left,left+width-pane.offsetWidth-edge))+'px';
-  pane.style.top=Math.max(top+edge,below+pane.offsetHeight<=top+height-edge?below:origin.top-pane.offsetHeight-8)+'px';
+  const edge=12,paneWidth=pane.offsetWidth,paneHeight=pane.offsetHeight;
+  const x=Math.max(left+edge,Math.min(origin.left,left+width-paneWidth-edge))+'px';
+  const y=Math.max(top+edge,below+paneHeight<=top+height-edge?below:origin.top-paneHeight-8)+'px';
+  if(pane.style.left!==x)pane.style.left=x;if(pane.style.top!==y)pane.style.top=y;
  }
+ function queuePosition(){if(active&&!positionFrame)positionFrame=browser.requestAnimationFrame(()=>{positionFrame=0;position();});}
  function show(trigger,pin=false,keyboard=false){
   cancel();
   if(!visible(trigger)||modal()||(pinned&&!pin)||(!pin&&document.querySelector('.scope-receipt-popover:not([hidden])')))return;
@@ -67,8 +69,8 @@ export function bindDiscrepancyDisclosure({
   event.preventDefault();event.stopImmediatePropagation();close(true);
  },true);
  browser.addEventListener('resize',()=>close());
- browser.addEventListener('scroll',event=>{if(active&&!pane.contains(event.target))position();},true);
- viewport?.addEventListener('scroll',position);viewport?.addEventListener('resize',position);
+ browser.addEventListener('scroll',event=>{if(active&&!pane.contains(event.target))queuePosition();},true);
+ viewport?.addEventListener('scroll',queuePosition);viewport?.addEventListener('resize',queuePosition);
  browser.addEventListener('blur',()=>close());
  document.addEventListener('visibilitychange',()=>{if(document.hidden)close();});
  return {close,active:()=>active,refresh(data){

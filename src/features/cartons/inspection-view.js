@@ -79,8 +79,9 @@ export function renderCartonReadout({$,l,last,preview,ordinal,showLocations,draw
   }
 }
 
+const retainedComparisonRows=new WeakMap();
 export function renderCartonResults({$,l,make,rows,page,planned,box,productReadout,showLocations,locationFor}){
-  const body=$('cartonRows');body.replaceChildren();
+  const body=$('cartonRows'),prior=retainedComparisonRows.get(body)??[],next=[];
   const filter=$('cartonFilter').value;
   // View-only filter: progress, completion, labels and reports use the unfiltered rows.
   const exceptionFilter=cartonExceptionFilter[filter];
@@ -96,19 +97,22 @@ export function renderCartonResults({$,l,make,rows,page,planned,box,productReado
   const start=page*60,end=start+60;
   const resultPage=filter==='all'?inventoryResultPage(rows,planned,start,end):shown.slice(start,end);
   if(!resultPage.length){
-   const row=make('tr');row.append(make('td',l('조건에 맞는 상품이 없어요.','No products match this filter.'),{colSpan:6,className:'sheet-empty'}));body.append(row);
+   const label=l('조건에 맞는 상품이 없어요.','No products match this filter.');
+   const row=prior[0]?.signature===label?prior[0].row:make('tr');if(!row.firstChild)row.append(make('td',label,{colSpan:6,className:'sheet-empty'}));next.push({signature:label,row});
   }
   for(const sourceRow of resultPage){
-   const r=productReadout(sourceRow),tr=make('tr'), state=unverifiedRow(r)?'warning':r.actual>r.expected?'excess':r.actual===r.expected?'ok':'progress';
-   const status=make('td',l(...({ok:['일치','Match'],excess:['초과','Excess'],warning:r.conflict?['정보 충돌','Conflict']:r.sku?(box?['현재 박스에 없음','Not in this carton']:['현재 로케이션에 없음','Not at this location']):['미확인','Unknown'],progress:['부족','Short']}[state])));
+   const r=productReadout(sourceRow),state=unverifiedRow(r)?'warning':r.actual>r.expected?'excess':r.actual===r.expected?'ok':'progress';
+   const statusText=l(...({ok:['일치','Match'],excess:['초과','Excess'],warning:r.conflict?['정보 충돌','Conflict']:r.sku?(box?['현재 박스에 없음','Not in this carton']:['현재 로케이션에 없음','Not at this location']):['미확인','Unknown'],progress:['부족','Short']}[state]));
+   const locations=showLocations?locationFor(r.unregistered?{...r,value:r.barcode}:r):[];
+   const signature=JSON.stringify([l('ko','en'),r.barcode,r.sku,r.name,r.brand,!!r.conflict,state,statusText,r.expected,r.actual,locations]);
+   const old=prior[next.length];
+   if(old?.signature===signature&&old.row.parentElement===body){next.push(old);continue;}
+   const tr=make('tr'),status=make('td',statusText);
    status.className='carton-row-status';
    const identifiers=make('td',null,{className:'sheet-code activity-code-pair'});
    for(const [code,cls] of [[r.barcode,'primary-code'],[r.sku,'secondary-code']])if(code)identifiers.append(make('span',code,{className:cls}));
    const product=make('td',null);product.innerHTML=productIdentityMarkup(r.name,r.conflict?null:r.brand,{fallback:l('미확인 바코드','Unverified barcode'),identifiers:{sku:r.sku,barcode:r.barcode,barcodeLabel:l('상품 바코드','Barcode')}});
-   if(showLocations){
-    const locations=locationFor(r.unregistered?{...r,value:r.barcode}:r);
-    if(locations.length)product.append(make('div','Location · '+locations.join(' · '),{className:'carton-row-location'}));
-   }
+   if(locations.length)product.append(make('div','Location · '+locations.join(' · '),{className:'carton-row-location'}));
    const delta=r.actual-r.expected;
    tr.append(identifiers,product,...[r.expected,r.actual,delta>0?'+'+delta:delta].map((v,i)=>{
     const cell=make('td',i===2?null:String(v),{className:'sheet-qty',dataset:{comparisonLabel:l(...[['예정','Expected'],['실물','Counted'],['차이','Delta']][i])}});
@@ -120,9 +124,13 @@ export function renderCartonResults({$,l,make,rows,page,planned,box,productReado
     tr.dataset.resultsDelta=state==='excess'?'over':'short';
     tr.toggleAttribute('data-results-scanned',r.actual>0);
    }
-   body.append(tr);
+   next.push({signature,row:tr});
   }
-  return page;
+  // Reconcile only changed positions. Unchanged rows preserve badge focus and
+  // avoid needless layout/paint while comparison is hidden or visible.
+  next.forEach(({row},i)=>{const current=body.children[i];if(current!==row){if(current)current.replaceWith(row);else body.append(row);}});
+  while(body.children.length>next.length)body.lastElementChild.remove();
+  retainedComparisonRows.set(body,next);return page;
 }
 
 export function cartonActivityEntry(e,l){

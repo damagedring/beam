@@ -1,5 +1,5 @@
 import { bindFolderSwipes } from '../components/folder-reel/touch.js';
-import { folderShellMarkup, placeFolderOnRibbon } from '../components/folder-reel/view.js';
+import { folderShellMarkup, latestFramePaint, placeFolderOnRibbon } from '../components/folder-reel/view.js';
 
 // Launcher selection is separate from the live inspection and from the main search view.
 export function commandReturnReel(root,{l,choose,paint}){
@@ -29,9 +29,12 @@ export function commandReturnReel(root,{l,choose,paint}){
  select.className='launcher-reel-open';
  const back=press('',()=>{inFolder=false;draw();focused();});
  actions.append(select,back);
+ const dragPaint=latestFramePaint(root.ownerDocument.defaultView,value=>{
+  for(const button of nodes.values())placeFolderOnRibbon(button,Number(button.dataset.slot),value);
+ });
  function slide(value){
   stage.toggleAttribute('data-dragging',value!==0);
-  for(const button of nodes.values())placeFolderOnRibbon(button,Number(button.dataset.slot),value);
+  if(value===0)dragPaint.flush(value);else dragPaint.queue(value);
  }
  function makeCard(){
   const button=press('',()=>{
@@ -50,12 +53,13 @@ export function commandReturnReel(root,{l,choose,paint}){
   if(focus)focused();return true;
  }
  function draw(){
+  dragPaint.cancel();
   if(!folders.length){nodes.clear();stage.replaceChildren();pager.hidden=true;actions.hidden=true;count.textContent='';return;}
   actions.hidden=false;
   const entries=options(),at=inFolder?order:position;
   pager.hidden=entries.length<2;
   const slots=entries.length===1?[0]:entries.length===2?(at?[-1,0]:[0,1]):[-1,0,1];
-  const desired=new Set(slots.map(offset=>entries[(at+offset+entries.length)%entries.length].key));
+  const desired=new Set(slots.map(offset=>entries[(at+offset+entries.length)%entries.length].key)),rebased=[];
   for(const [key,button] of nodes)if(!desired.has(key)){button.remove();nodes.delete(key);}
   for(const offset of slots){
    const entry=entries[(at+offset+entries.length)%entries.length],item=entry.items[0];
@@ -81,8 +85,9 @@ export function commandReturnReel(root,{l,choose,paint}){
    button.dataset.quick=String(quick);
    placeFolderOnRibbon(button,offset);
    if(isNew)stage.append(button);
-   if(rebase){void button.offsetWidth;delete button.dataset.rebasing;}
+   if(rebase)rebased.push(button);
   }
+  if(rebased.length){void stage.offsetWidth;for(const button of rebased)delete button.dataset.rebasing;}
   const action=inFolder||entries[at].items.length===1?l('검수 열기','Open inspection'):l('매장 선택','Select store');
   select.textContent=action+' ↗';
   back.hidden=!inFolder;back.textContent=l('매장 폴더로','Back to stores');

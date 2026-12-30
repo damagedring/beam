@@ -435,3 +435,5 @@ would not be physical evidence. Local managed checkpoint/copy recovery and
 portable archive retain original scans, FULL quantities and separated items.
 Completed managed Inventory corrections remain unavailable until
 audit-aware correction is supported.
+
+**0.164a interaction efficiency.** Keep launcher mode labels and empty receipt surfaces stable during typing; use the latest drag sample per animation frame and settle synchronously on release. The scan rail reuses its observer and Last Scanned ordinal. The carton and Returns comparisons retain unchanged rows; read-only Blind Returns recent events reuse exact rendered evidence. Source table selection and resizing update existing nodes and perimeter without remounting the virtual window unless its data or visible range changes; preserve keyboard focus, counts, filters, clipboard and scroll semantics. Disclosure and scan-dock geometry coalesces repeated layout writes. [Browser regression](../tests/browser/ui-interaction-performance.flow.spec.mjs).

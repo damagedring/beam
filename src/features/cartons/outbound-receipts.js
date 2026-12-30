@@ -83,8 +83,10 @@ export function createOutboundReceipts(host,{l,onChoose,onDispatch,isComplete,in
   return view;
  }
  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const motions=new WeakMap();
  function move(el,keyframes){
-  if(!reduced())el?.animate?.(keyframes,{duration:450,easing:'cubic-bezier(.28,.08,.22,1)'});
+  if(!el?.animate||reduced())return;
+  motions.get(el)?.cancel();motions.set(el,el.animate(keyframes,{duration:450,easing:'cubic-bezier(.28,.08,.22,1)'}));
  }
  function ticket(o,limit,{barcode=false,summary=false,sharedHeading=false}={}){
   const card=make('span','beam-paper-ticket outbound-paper'),top=make('span','beam-paper-top'),ref=make('span','beam-paper-ref');

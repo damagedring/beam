@@ -11,12 +11,7 @@ export function watchScanDock(form,space,signal){
  let frame=0,timer=0,lastWidth=0,restHeight=0,armed=false,reading,revealFromLedger=false,gestureAt=-Infinity;
  let touchOrigin,scrollIntent,ledgerReached=false,lastScrollY=window.scrollY;
  function updateDock(){
-  const height=form.offsetHeight;
-  if(height)space.style.setProperty('--scan-dock-height',height+'px');
-  if(actions){
-   const actionHeight=compact.matches||space.hasAttribute('data-reference-returns')?actions.offsetHeight:returnsFooter?.offsetHeight||0;
-   space.style.setProperty('--scan-action-height',height?actionHeight+'px':'0px');
-  }
+  const height=form.offsetHeight,actionHeight=actions&&(compact.matches||space.hasAttribute('data-reference-returns')?actions.offsetHeight:returnsFooter?.offsetHeight||0);
   const focused=form.contains(document.activeElement),wasOpen=space.hasAttribute('data-scan-keyboard');
   const unzoomed=viewport&&Math.abs(viewport.scale-1)<.02;
   if(lastWidth!==window.innerWidth){
@@ -29,7 +24,9 @@ export function watchScanDock(form,space,signal){
   // Only the keyboard affordance is focus-dependent; dock geometry never is.
   const inset=unzoomed ? Math.max(0,document.documentElement.clientHeight-viewport.height-viewport.offsetTop) : 0;
   const open=compact.matches&&(activeField()||(focused&&wasOpen))&&unzoomed&&Math.max(restHeight,window.innerHeight)-viewport.height>80;
-  space.style.setProperty('--scan-viewport-inset',Math.round(inset)+'px');
+  const write=(name,value)=>{if(space.style.getPropertyValue(name)!==value)space.style.setProperty(name,value);};
+  if(height)write('--scan-dock-height',height+'px');if(actions)write('--scan-action-height',height?actionHeight+'px':'0px');
+  write('--scan-viewport-inset',Math.round(inset)+'px');
   space.toggleAttribute('data-scan-keyboard',open);
   return open;
  }

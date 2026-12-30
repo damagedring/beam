@@ -21,7 +21,7 @@ import { portableSelection as portableBlindSelection, projectPortableBlind } fro
 import { downloadPhysicalCounts } from './physical-count-export.js';
 import { appendPhysicalEvents, correctPhysicalAllocations, newPhysicalCount, physicalGrade, physicalGradeSheets, physicalProduct, physicalWaybill, suggestedPhysicalStores, summarizePhysicalCount } from './physical-count-model.js';
 import { createPhysicalCountStore, scopedPhysicalCountKey } from './physical-count-store.js';
-import {physicalComparisonText,physicalRecentRow,physicalReviewRow} from './physical-review-view.js';
+import {createPhysicalRecentPainter,physicalComparisonText,physicalRecentRow,physicalReviewRow} from './physical-review-view.js';
 import { createPhysicalScanProjection } from './physical-scan-projection.js';
 import { createPhysicalScanQueue } from './physical-scan-queue.js';
 import {physicalAdmission, physicalRevision, physicalWorkspaceFor} from './physical-publication.js';
@@ -34,6 +34,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   if (!dialog || !launch) return { update: () => {}, readiness: () => ({ mayReload: true }) };
   const screen = $('physicalActive'), wideRecent=window.matchMedia(desktopRecentQuery);
   bindScanSequence($('physicalScanSequence'),$('physicalRecent'));
+  const paintRecent=createPhysicalRecentPainter($('physicalRecent'));
   let scope = workspaceId, records = createPhysicalCountStore(scope);
   const referenceConsole=bindReferenceReturnsConsole({$,screen,l});
   const input = $('physicalScan'), grade = $('physicalGrade'), choice = $('physicalImportChoice');
@@ -424,7 +425,8 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     const recentSize=wideRecent.matches?desktopRecentSize:5;
     const sequence=events.slice(-Math.max(scanSequenceSize,recentSize)),scope=JSON.stringify([active.key,selectedGrade,referenceEdition]);
     $('recentScanLabelPhysical').textContent=l('최근 입력 '+recentSize+'건','Last '+recentSize+' scans');
-    const recentRow=entry=>physicalRecentRow(entry,{document,item:itemFor(entry),l,comparison:currentProjection.comparison(entry)});
+    const recentContext=entry=>({document,item:itemFor(entry),l,comparison:currentProjection.comparison(entry)});
+    const recentRow=entry=>physicalRecentRow(entry,recentContext(entry));
     const omit=pins.update(scope,unknown,{
       project:items=>items,displayContext:index,total:eventCount,latest:eventCount,onPreview:paintReadout,
       draw:(surface,recent)=>{
@@ -437,7 +439,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
      const kind=currentProjection.comparison(e)?.kind;
      return kind==='unexpected'?'unknown':kind==='progress'||kind==='complete'?'accepted':kind??(!e.sku?'unknown':e.grade?'accepted':'review');
     }),eventCount,l('ko','en')==='en',
-     {records:sequence,scope,omit,recentSize,scrollViewport:wideRecent.matches?recentViewport:null,onPreview:paintReadout,drawRows:recent=>$("physicalRecent").replaceChildren(...recent.map(recentRow))});
+     {records:sequence,scope,omit,recentSize,scrollViewport:wideRecent.matches?recentViewport:null,onPreview:paintReadout,drawRows:recent=>paintRecent(recent,recentContext)});
     paintReadout(scanSequencePreview(rail));
     sizeRecent();
     const expected = physicalPlannedTotal(active.legacyReference);

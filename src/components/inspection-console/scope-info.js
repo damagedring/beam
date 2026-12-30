@@ -1,20 +1,19 @@
 // Results alone opens the passive preview. Click, tap and keyboard pin the same receipt.
 export function bindResultsDisclosure({button,pane,closeButton,scanner,beforeOpen=()=>true,onClose=()=>{}}){
  const document=button.ownerDocument,browser=document.defaultView,viewport=browser.visualViewport;
- let timer=0,pinned=false,key=null,hoverSuppressed=false,returnFocus=button;
+ let timer=0,pinned=false,key=null,hoverSuppressed=false,returnFocus=button,positionFrame=0;
  const visible=()=>button.getClientRects().length>0;
  const cancelLeave=()=>{if(timer)browser.clearTimeout(timer);timer=0;};
  function position(){
   if(pane.hidden)return;
   if(!visible()){close();return;}
   const height=viewport?.height||browser.innerHeight,width=viewport?.width||browser.innerWidth;
-  pane.style.setProperty('--results-view-height',height+'px');
-  pane.style.setProperty('--results-view-width',width+'px');
-  pane.style.setProperty('--results-view-x',((viewport?.offsetLeft||0)+width/2)+'px');
-  pane.style.setProperty('--results-view-y',((viewport?.offsetTop||0)+height/2)+'px');
+  const values={'--results-view-height':height+'px','--results-view-width':width+'px','--results-view-x':((viewport?.offsetLeft||0)+width/2)+'px','--results-view-y':((viewport?.offsetTop||0)+height/2)+'px'};
+  for(const [name,value] of Object.entries(values))if(pane.style.getPropertyValue(name)!==value)pane.style.setProperty(name,value);
  }
+ function queuePosition(){if(!pane.hidden&&!positionFrame)positionFrame=browser.requestAnimationFrame(()=>{positionFrame=0;position();});}
  function close(restore=false){
-  cancelLeave();
+  cancelLeave();if(positionFrame){browser.cancelAnimationFrame(positionFrame);positionFrame=0;}
   if(pane.hidden)return;
   const restoreTrigger=restore&&pinned;
   if(restore)hoverSuppressed=true;
@@ -54,11 +53,11 @@ export function bindResultsDisclosure({button,pane,closeButton,scanner,beforeOpe
   if(event.key!=='Escape'||pane.hidden||event.defaultPrevented||document.querySelector('dialog[open]'))return;
   event.preventDefault();event.stopImmediatePropagation();close(true);
  },true);
- const reflow=()=>{if(pinned)position();else close();};
+ const reflow=()=>{if(pinned)queuePosition();else close();};
  browser.addEventListener('resize',reflow);
  browser.addEventListener('scroll',event=>{if(!pane.contains(event.target))reflow();},true);
  for(const type of ['resize','scroll'])viewport?.addEventListener(type,reflow);
- const size=new browser.ResizeObserver(()=>{if(!pane.hidden)position();});
+ const size=new browser.ResizeObserver(queuePosition);
  size.observe(button);
  browser.addEventListener('blur',()=>close());
  document.addEventListener('visibilitychange',()=>{if(document.hidden)close();});

@@ -8,7 +8,11 @@ export function folderShellMarkup(index,count,paper=''){
   +'<span class="beam-file-glass"><span class="beam-file-position">'+position+'</span><span class="beam-file-arrow">↗</span></span></span>';
 }
 
+const ribbonPlacements=new WeakMap();
 export function placeFolderOnRibbon(el,slot,slide=0,axis='x',surface='folder',tucked=false){
+ const previous=ribbonPlacements.get(el);
+ if(previous&&previous.slot===slot&&previous.slide===slide&&previous.axis===axis&&previous.surface===surface&&previous.tucked===tucked)return;
+ ribbonPlacements.set(el,{slot,slide,axis,surface,tucked});
  const offset=slot-slide,dist=Math.abs(offset),vertical=axis==='y';
  // Keep the same travel arc, but let the taller paper faces stay closer to front-on.
  const tilt=surface==='paper'?.55:1,roll=surface==='paper'?.38:1;
@@ -21,4 +25,13 @@ export function placeFolderOnRibbon(el,slot,slide=0,axis='x',surface='folder',tu
  el.style.setProperty('--ribbon-roll',(offset*(vertical?2.4:1.3)*roll)+'deg');
  el.style.setProperty('--ribbon-zoom',String((1-Math.min(surface==='paper'?.40:.22,dist*(surface==='paper'?.14:vertical?.088:.047)))*(tucked?.88:1)));
  el.style.setProperty('--ribbon-layer',String(9-Math.round(dist)));
+}
+
+// A fast pointer can deliver several samples between display frames. Only the
+// latest presentation sample matters; release/cancel settles synchronously.
+export function latestFramePaint(window,paint){
+ let frame=0,value;
+ function cancel(){if(frame)window.cancelAnimationFrame(frame);frame=0;}
+ return {queue(next){value=next;if(!frame)frame=window.requestAnimationFrame(()=>{frame=0;paint(value);});},
+  flush(next){cancel();paint(next);},cancel};
 }
