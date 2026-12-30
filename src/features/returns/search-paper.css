@@ -130,8 +130,8 @@
   .beam-inspect-identity #overviewTracking{margin:6px 0 0;gap:6px 10px;font-size:clamp(12px,1.5vw,15px);font-weight:630}
   .beam-inspect-identity #overviewTrackingValues{font:675 clamp(13px,2vw,19px)/1.25 var(--font-terminal);color:var(--beam-type);user-select:text}
   @supports (backdrop-filter:blur(12px)) {
-    html[data-theme] body dialog[open]:not(:where(#returnBoxCollection,#beamCommand)){background:var(--beam-glass)!important;backdrop-filter:blur(24px) saturate(115%);border:1px solid var(--beam-glass-edge)!important;color:var(--beam-type);box-shadow:var(--beam-glass-depth)}
-    html[data-theme] body dialog:not(:where(#beamCommand))::backdrop{background:#1615144f;backdrop-filter:blur(3px)}
+    html[data-theme] body dialog[open]:not(:where(#returnBoxCollection,#beamCommand,.managed-loose-island)){background:var(--beam-glass)!important;backdrop-filter:blur(24px) saturate(115%);border:1px solid var(--beam-glass-edge)!important;color:var(--beam-type);box-shadow:var(--beam-glass-depth)}
+    html[data-theme] body dialog:not(:where(#beamCommand,.managed-loose-island))::backdrop{background:#1615144f;backdrop-filter:blur(3px)}
   }
   .beam-ticket{
     --ticket-ink:#1c1c1b;--ticket-muted:#555450;--ticket-rule:#bab8b0;
@@ -230,7 +230,7 @@
   html[data-theme] .quest-item[data-phase="progress"] .quest-name{color:var(--progress-ink)}
   html[data-theme] .quest-item[data-phase="complete"] :is(.quest-name,.quest-symbol,.quest-count small){color:var(--complete-ink)}
 }
-@media (prefers-reduced-transparency:reduce){#beamSearch .beam-stage::after,html[data-theme] body dialog[open]:not(:where(#returnBoxCollection,#beamCommand)),.beam-empty{backdrop-filter:none!important}html[data-theme] body dialog[open]:not(:where(#returnBoxCollection,#beamCommand)){background:var(--beam-paper)!important}}
+@media (prefers-reduced-transparency:reduce){#beamSearch .beam-stage::after,html[data-theme] body dialog[open]:not(:where(#returnBoxCollection,#beamCommand,.managed-loose-island)),.beam-empty{backdrop-filter:none!important}html[data-theme] body dialog[open]:not(:where(#returnBoxCollection,#beamCommand,.managed-loose-island)){background:var(--beam-paper)!important}}
 @media print{.beam-inspect-identity{display:none!important}}
 @media screen {
   #receiptBarcodeDialog{inset:0;margin:auto;height:max-content}

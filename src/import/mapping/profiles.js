@@ -1,3 +1,4 @@
+import { looseBoxPreferences } from '../../features/cartons/loose-box-recheck.js';
 // Legacy profiles retain their original matching rule; picked values use source text as-is (except outer whitespace).
 export function returnChannelKey(value){return String(value??'').normalize('NFKC').trim().replace(/\s+/gu,' ').toUpperCase();}
 export function returnChannelExact(value){return String(value??'').trim();}
@@ -31,9 +32,12 @@ export const recoveryLandingModes=['original','primary','ask'];
 export function validateWorkPreferences(value){
  if(value===undefined)return {primary:'returns',recovery:'original'};
  if(!value||typeof value!=='object'||Array.isArray(value)||
-  Object.keys(value).some(key=>!['primary','recovery'].includes(key))||
+  Object.keys(value).some(key=>!['primary','recovery','looseBox'].includes(key))||
   !primaryWorkModes.includes(value.primary)||!recoveryLandingModes.includes(value.recovery))throw Error('Invalid work preferences');
- return {primary:value.primary,recovery:value.recovery};
+ const loose=value.looseBox;
+ const validated=loose===undefined?undefined:looseBoxPreferences(loose?.capacity,loose?.command);
+ if(loose!==undefined&&!validated)throw Error('Invalid loose box preferences');
+ return {primary:value.primary,recovery:value.recovery,...(validated?{looseBox:validated}:{})};
 }
 export const visibleProfileCount=profiles=>Object.values(profiles).filter(p=>!p.archived).length;
 export const maxRetainedProfiles=200;

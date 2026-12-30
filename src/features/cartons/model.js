@@ -2,7 +2,9 @@ import { cartonRows, codeKey, matchCartonScan, matchCapturedCartonProduct, piece
 import { getIndex, masterInfo, quantityOutcome } from '../../domain/reconcile.js';
 import { maxCompletionEvents, validCapturedProduct, validInnerBox, validCaseQuantity } from '../../platform/inspection-completion-record.js';
 import { captureInventoryObservation, sameInventoryObservation, validInventoryObservation } from '../../platform/inventory-observation.js';
+import { actionBudget, maxInspectionActions } from '../../platform/inspection-action-history.js';
 import { createOutboundActionLedger } from './action-ledger.js';
+import { planLooseBoxRecheck, looseBoxCommitPlan, looseBoxPreferences } from './loose-box-recheck.js';
 
 const methodFor = box => box === null ? 'whole' : 'box';
 const emptyCounts = () => ({ counts: new Map(), unknown: new Map() });
@@ -157,17 +159,27 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   function locked(mode, group, box) {
     return completed(mode, group, box) || !!job(mode, group)?.reviewed.has(box);
   }
+  const heldScope = active => !!(active?.managedLoose && active.innerOpen && active.looseHold);
+  const looseHeld = (mode,group,box) => heldScope(scope(mode,group,box));
   function scan(mode, group, box, input, time = now(), unit = 'each', caseUnitsOverride, inputSource) {
     const value = codeKey(input);
-    if (!value || value.length > 200 || !canScan(mode, group, box) || locked(mode, group, box)) return null;
+    if (!value || value.length > 200 || !canScan(mode, group, box) || locked(mode, group, box) || looseHeld(mode,group,box)) return null;
     const current = job(mode, group) || emptyJob(box);
     const active = current.scopes.get(box) || emptyScope();
-    if (mode === 'outbound' && unit === 'case' && active.innerOpen) return null;
-    const innerBox = mode === 'outbound' && active.innerOpen ? active.innerOpen : undefined;
+    if (mode === 'outbound' && unit === 'case' && active.innerOpen && !active.managedLoose) return null;
+    const innerBox = mode === 'outbound' && unit === 'each' && active.innerOpen ? active.innerOpen : undefined;
+    if(mode==='outbound'&&active.managedLoose){
+      const match=matchCartonScan(group,box,value,0,unit,caseUnitsOverride),audit=actionsFor(active);
+      const undoReserve=(active.innerCounts.get(active.innerOpen)||0)+Number(innerBox!==undefined)+2;
+      const characters=value.length+(match.sku?.length||0)+(match.barcode?.length||0)+(match.name?.length||0)+(match.brand?.length||0);
+      if(audit.partial||audit.actions.length+undoReserve+1>maxInspectionActions||
+         audit.bytes+384*(undoReserve+1)+6*characters>actionBudget)return 'managed-capacity';
+    }
     const result = recordScan(current, active, mode, group, box, value, time, mode === 'outbound' ? unit : 'each', newEventId, mode === 'outbound' ? caseUnitsOverride : undefined, innerBox);
     if (result && result !== 'conflict' && result !== 'wrong-unit' && result !== 'case-size') {
       if (current.events.length === 1 && !current.done.size && !current.reviewed.size) current.method = methodFor(box);
       const event=active.events.at(-1);
+      if(active.managedLoose&&event.innerBox===active.innerOpen&&result==='unexpected')active.looseHold=true;
       if (mode === 'outbound') ledger.scan(actionsFor(active), event, inputSource);
       else event.observation=captureInventoryObservation(event,inputSource);
       current.scopes.set(box, active);
@@ -177,7 +189,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   }
   function undo(mode, group, box) {
     const current = job(mode, group), active = scope(mode, group, box);
-    if (!active?.events.length || locked(mode, group, box)) return false;
+    if (!active?.events.length || locked(mode, group, box) || heldScope(active)) return false;
     const event = active.events.pop();
     if (mode === 'outbound') ledger.append(actionsFor(active), 'undo', now(), {scanId:event.id,before:event.qty});
     if (event.unit === 'case') active.fullCount--;
@@ -206,7 +218,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   function reviseCaseUnits(group, box, id, quantity) {
     const mode = 'outbound', current = job(mode, group), active = scope(mode, group, box);
     const target = active?.events.find(event => event.id === id);
-    if (!target || target.unit !== 'case' || locked(mode, group, box) || !validCaseQuantity(quantity)) return false;
+    if (!target || target.unit !== 'case' || locked(mode, group, box) || heldScope(active) || !validCaseQuantity(quantity)) return false;
     if (target.qty === quantity) return true;
     const total = totalProgress(current.progress) - target.qty + quantity;
     const skuTotal = (current.totals.counts.get(target.key) || 0) - target.qty + quantity;
@@ -221,7 +233,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     const replacement = new Map(replay.events.map(event => [event.id, event]));
     current.events = current.events.map(event => event.box === box ? replacement.get(event.id) : event);
     const updated = replay.scopes.get(box);
-    updated.innerOpen = active.innerOpen;updated.innerNext = active.innerNext;
+    updated.innerOpen = active.innerOpen;updated.innerNext = active.innerNext;updated.managedLoose=active.managedLoose;updated.looseBoxSettings=active.looseBoxSettings;
     updated.actions = actionsFor(active);
     ledger.append(updated.actions, 'adjust', now(), {scanId:id,before:target.qty,quantity});
     current.scopes.set(box, updated);
@@ -258,7 +270,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return true;
   }
   function snapshotDraft(active) {
-    return {innerOpen:active.innerOpen,innerNext:active.innerNext, actionCapture:ledger.checkpoint(actionsFor(active)), events:active.events.map(e=>({
+    return {innerOpen:active.innerOpen,innerNext:active.innerNext, ...(active.managedLoose?{managedLoose:true,looseBoxSettings:active.looseBoxSettings}:{}), actionCapture:ledger.checkpoint(actionsFor(active)), events:active.events.map(e=>({
       id:e.id,value:e.value,at:e.at,unit:e.unit,...(e.unit==='case'?{caseUnitsOverride:e.qty}:{}),
       ...(e.innerBox===undefined?{}:{innerBox:e.innerBox}),
       product:e.product??{known:e.key!==null,sku:e.sku||'',barcode:e.barcode||'',name:e.name||'',...(e.brand?{brand:e.brand}:{})},
@@ -301,7 +313,10 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     if(correction)current.done.delete(box);
     const active=replay.scopes.get(box) ?? emptyScope();
     active.actions = captured;
+    active.managedLoose = draft.managedLoose === true;
+    active.looseBoxSettings = draft.looseBoxSettings;
     active.innerOpen=validInnerBox(draft.innerOpen)?draft.innerOpen:0;
+    active.looseHold=active.managedLoose&&!!active.innerOpen&&active.events.some(event=>event.innerBox===active.innerOpen&&event.result==='unexpected');
     active.innerNext=Math.max(active.innerNext,active.innerOpen+1,validInnerBox(draft.innerNext)?draft.innerNext:1);
     current.scopes.set(box,active);
     for(const event of active.events){current.events.push(event);tally(current.totals,event,1);}
@@ -379,22 +394,69 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   }
   function innerBoxCommand(group, box, command) {
     const mode = 'outbound', source = sources.get(mode);
-    if (!source || !box || locked(mode, group, box) || !['[', ']'].includes(command)) return null;
+    if (!source || !box || locked(mode, group, box) || looseHeld(mode,group,box) || !['[', ']'].includes(command)) return null;
     const current = job(mode, group) || emptyJob(box), active = current.scopes.get(box) || emptyScope();
     if (command === '[') {
       if (active.innerOpen) return 'already-open';
       if (!validInnerBox(active.innerNext)) return null;
-      active.innerOpen = active.innerNext++;
+      active.innerOpen = active.innerNext++;active.looseHold=false;
       ledger.append(actionsFor(active), 'box-open', now(), {innerBox:active.innerOpen});
       current.scopes.set(box, active);rememberJob(mode, group, current);
       return 'opened';
     }
     if (!active.innerOpen) return 'not-open';
     ledger.append(actionsFor(active), 'box-close', now(), {innerBox:active.innerOpen});
-    active.innerOpen = 0;
+    active.innerOpen = 0;active.looseHold=false;
     if (!current.events.length && !current.done.size && !current.reviewed.size &&
       ![...current.scopes.values()].some(entry => entry.innerOpen || entry.actions?.scanned)) source.jobs.delete(jobKey(mode, group));
     return 'closed';
+  }
+  // Managed loose cartons deliberately opt in; legacy bracket workflows keep
+  // their existing behaviour. Existing FULL records are untouched.
+  function startManagedLoose(group,box,settings) {
+    const active=scope('outbound',group,box);
+    if (active?.innerOpen) return active.managedLoose===true;
+    if (active?.actions?.partial || active?.actions?.capped) return false;
+    const prefs=active?.looseBoxSettings||looseBoxPreferences(settings?.capacity,settings?.command);
+    if(!prefs)return false;
+    if (innerBoxCommand(group,box,'[')!=='opened') return false;
+    scope('outbound',group,box).managedLoose=true;
+    scope('outbound',group,box).looseBoxSettings=prefs;
+    return true;
+  }
+  function nextManagedLoose(group,box) {
+    const active=scope('outbound',group,box);
+    if (!active?.managedLoose || heldScope(active) || !active.innerOpen || !active.innerCounts.get(active.innerOpen) ||
+        !validInnerBox(active.innerNext) || active.actions?.partial ||
+        active.actions.actions.length+2>maxInspectionActions || active.actions.bytes+768>actionBudget) return false;
+    return innerBoxCommand(group,box,']')==='closed' && innerBoxCommand(group,box,'[')==='opened';
+  }
+  function managedLoose(group,box) { return scope('outbound',group,box)?.managedLoose===true; }
+  function managedLooseSettings(group,box) {return scope('outbound',group,box)?.looseBoxSettings;}
+  function beginManagedRecheck(group,box,binding) {
+    const active=scope('outbound',group,box);
+    if (!heldScope(active) || binding.innerBox!==active.innerOpen) return null;
+    return planLooseBoxRecheck({binding,group,box,held:active.events.filter(event=>event.innerBox===active.innerOpen),
+      prior:active.events.filter(event=>event.innerBox!==active.innerOpen)});
+  }
+  // Build a replacement draft, including undo audit actions for separated
+  // units, without mutating the currently held model. Caller must atomically
+  // write and verify the returned snapshot before activating it.
+  function stageManagedRecheck(group,box,state,binding) {
+    const active=scope('outbound',group,box), baseline=beginManagedRecheck(group,box,binding);
+    const plan=looseBoxCommitPlan(state,binding);
+    if (!baseline || !plan || JSON.stringify(baseline.items)!==JSON.stringify(state.items)) return null;
+    const draft=snapshotDraft(active), audit=ledger.restore(draft);
+    if (!audit || audit.partial) return null;
+    const remove=new Set(plan.separate.map(entry=>entry.id));
+    if (!remove.size) return null; // Existing reference cannot explain away the unknown.
+    for (const event of active.events) {
+      if (remove.has(event.id)) ledger.append(audit,'undo',now(),{scanId:event.id,before:event.qty});
+    }
+    if (audit.partial) return null;
+    const staged={...draft,events:draft.events.filter(event=>!remove.has(event.id)),actionCapture:ledger.checkpoint(audit)};
+    if (!ledger.restore(staged)) return null;
+    return staged;
   }
   function innerBoxCounts(group, box) {
     const active = scope('outbound', group, box);
@@ -420,21 +482,36 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return progress;
   }
   return {
-    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, completionSnapshot, inventoryCheckpoint, restoreInventoryCheckpoint, activateInventoryCorrection, draftSnapshot, draftCheckpoint, outboundDrafts, restoreDraft, moveDraft, matchesCompletion, restoreCompletion, evictCompletion, completionDetailBytes, clearSavedCompletions, outboundOrderProgress,
+    innerBoxUnitCount:(group,box,n)=>scope('outbound',group,box)?.innerCounts.get(n)||0,
+    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, startManagedLoose, nextManagedLoose, managedLoose, managedLooseSettings, looseHeld, beginManagedRecheck, stageManagedRecheck, completionSnapshot, inventoryCheckpoint, restoreInventoryCheckpoint, activateInventoryCorrection, draftSnapshot, draftCheckpoint, outboundDrafts, restoreDraft, moveDraft, matchesCompletion, restoreCompletion, evictCompletion, completionDetailBytes, clearSavedCompletions, outboundOrderProgress,
     activateOutboundCorrection:(group,box,draft)=>restoreDraft(group,box,draft,true),
     reference: mode => sources.get(mode)?.reference,
+    hasManagedWork: () => [...sources.get('outbound')?.jobs.values()||[]].some(job=>[...job.scopes].some(([box,active])=>active.managedLoose&&!job.done.has(box)&&!job.reviewed.has(box))),
+    hasManagedHold: () => [...sources.get('outbound')?.jobs.values()||[]].some(job=>[...job.scopes.values()].some(heldScope)),
     hasUnfinishedWork: () => [...sources.values()].some(source => [...source.jobs.values()].some(job =>
       [...job.scopes].some(([box, scope]) => !job.done.has(box) && (scope.events.length || scope.innerOpen)))),
     hasJobs: mode => !!sources.get(mode)?.jobs.size,
     hasScans: mode => [...sources].some(([kind,source]) => (!mode||kind===mode)&& [...source.jobs.values()].some(work => work.events.some(event => !work.done.has(event.box) && !work.reviewed.has(event.box)))),
+    outboundCompletionActionCapture: (group,box) => {
+      const active=scope('outbound',group,box);
+      if(!active||heldScope(active))return null;
+      if(!active.managedLoose||!active.innerOpen)return ledger.checkpoint(actionsFor(active));
+      // Finish's final physical boundary is staged, not applied to the live
+      // draft. A failed completion keeps the original active loose box.
+      const draft=snapshotDraft(active),staged=ledger.restore(draft);
+      if(!staged||staged.partial)return null;
+      ledger.append(staged,'box-close',now(),{innerBox:active.innerOpen});
+      return staged.partial?null:ledger.checkpoint(staged);
+    },
     outboundActionCapture: (group, box) => {
       const active = scope('outbound', group, box);
       return active ? ledger.checkpoint(actionsFor(active)) : null;
     },
     finish: (mode, group, box) => {
+      if (looseHeld(mode,group,box)) return false;
       job(mode, group)?.done.add(box);
       const active = scope(mode, group, box);
-      if (active) delete active.actions;
+      if (active) {if(active.managedLoose)active.innerOpen=0;delete active.actions;}
     },
     scopeProgress: (mode, group, box) => scope(mode, group, box)?.progress ?? emptyProgress(),
     outboundPieceEvidence: (group, box) => pieceVerificationEvidence(group, box, scope('outbound', group, box)?.events || []),

@@ -96,7 +96,13 @@ export function createMappingPreferences({getStore,isBusy,copy,modal,node,t,opti
     const choices={original:t('복구한 작업 계속하기','Continue recovered work'),primary:t('기본 작업 런처로 이동','Go to primary work launcher'),ask:t('복구할 때마다 선택','Choose each time')};
     for(const mode of recoveryLandingModes)option(recover,mode,choices[mode]);recover.value=previous.recovery;recoverLabel.append(recover);
     body.append(primaryLabel,recoverLabel,node('p',t('화면만 변경해요. 복구한 검수 기록과 작업 종류는 그대로 남습니다. 특정 작업의 재검수 및 범위 선택 복구는 그 작업에서 계속해요.','Only navigation changes. Recovered records and workflow remain unchanged. Scoped recovery and reinspections continue in their original work.'),{className:'small'}));
-    return ()=>validateWorkPreferences({primary:primary.value,recovery:recover.value});
+    const boxEnabled=node('input',undefined,{type:'checkbox',checked:!!previous.looseBox});
+    const boxLabel=node('label');boxLabel.append(boxEnabled,node('span',t('출고 낱개 박스 관리','Outbound loose box management')));
+    const options=node('div',undefined,{className:'dispatch-profile-options'});options.append(boxLabel);
+    const capacityLabel=node('label',t('박스 목표 수량','Target units per box')),capacity=node('input',undefined,{type:'number',min:1,max:200000,value:previous.looseBox?.capacity??20});
+    const commandLabel=node('label',t('다음 박스 바코드','Next box barcode')),command=node('input',undefined,{maxLength:200,value:previous.looseBox?.command??'NEXT BOX'});
+    capacityLabel.append(capacity);commandLabel.append(command);body.append(options,capacityLabel,commandLabel);
+    return ()=>validateWorkPreferences({primary:primary.value,recovery:recover.value,...(boxEnabled.checked?{looseBox:{capacity:Number(capacity.value),command:command.value}}:{})});
    },t('저장','Save'));
    if(getStore().active!==active)return;
    const next=copy(getStore());next.profiles[active].workPreferences=value;persist(next);
@@ -126,7 +132,7 @@ export function createMappingPreferences({getStore,isBusy,copy,modal,node,t,opti
   if(workspaceId!==defaultInspectionWorkspace)return {id:getStore().active,mappings:cartonProfiles.mappings(workspaceId,getStore().active)};
   const current=getStore().profiles[getStore().active];
   const legacy=dispatchProfile().mapping;
-  return {id:getStore().active,mappings:{...(legacy?{outbound:legacy}:{}),...current?.cartonMappings}};
+  return {id:getStore().active,mappings:{...(legacy?{outbound:legacy}:{}),...current?.cartonMappings},looseBox:workPreferences().looseBox};
  }
  function saveCartonMapping(active,mode,mapping,workspaceId=defaultInspectionWorkspace){
   if(getStore().active!==active||isBusy())return;

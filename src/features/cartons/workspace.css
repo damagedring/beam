@@ -272,3 +272,46 @@
  #outboundNextSearch{min-block-size:44px;background:none;border:0;padding-inline:6px;text-decoration:underline;text-underline-offset:.22em}
  @media(forced-colors:active){#outboundNextLabel:focus-visible{outline:2px solid Highlight}}
 }
+
+/* The inspection lock grows from the existing status capsule; the red veil
+   is a warning, while unchanged pale-green lock progress signals release. */
+.managed-loose-island {--island-anchor-x:50vw;--island-anchor-y:12px;--progress:0;--lock-progress-color:rgb(228 253 211);position:fixed;box-sizing:border-box;inset:auto;left:clamp(12px,calc(var(--island-anchor-x) - 185px),calc(100vw - 382px));top:var(--island-anchor-y);margin:0;width:min(370px,calc(100vw - 24px));max-height:calc(100dvh - var(--island-anchor-y) - 12px);overflow:auto;padding:24px;border:0;border-radius:34px;box-shadow:0 16px 50px rgb(0 0 0 / .27);background:var(--status-bg-base);color:var(--status-fg-base);text-align:center;z-index:1000;animation:loose-island-open .22s ease-out}
+html[data-theme=light] .managed-loose-island {background:rgb(24 24 24);color:rgb(244 244 244)}
+html[data-theme=dark] .managed-loose-island {background:rgb(239 239 239);color:rgb(21 21 21)}
+.managed-loose-island::backdrop {background:rgba(147,24,30,.30);backdrop-filter:blur(14px)}
+.managed-loose-island h2 {font-size:1.05rem;margin:0;font-weight:650}
+.managed-loose-glyph {width:98px;height:106px;margin:16px auto 3px}
+.managed-loose-glyph svg {width:100%;height:100%;fill:none;stroke-width:10;stroke-linecap:round;stroke-linejoin:round}
+.managed-loose-glyph .lock-base {stroke:color-mix(in srgb,currentColor 42%,transparent);stroke-width:14}
+.managed-loose-glyph .lock-progress {stroke:var(--lock-progress-color);stroke-dasharray:var(--progress) 100;transition:stroke-dasharray .25s ease}
+.managed-loose-glyph.released svg {transform:translateY(-4px);transition:transform .2s ease}
+.managed-loose-count {display:block;font-size:1.55rem;font-variant-numeric:tabular-nums}
+.managed-loose-product {display:grid;gap:4px;margin:8px 0}
+.managed-loose-product:empty,.managed-loose-status:empty {display:none}
+.managed-loose-product span {font-size:.83rem;opacity:.75}
+.managed-loose-product.needs-separation {color:var(--status-over)}
+html[data-theme=dark] .managed-loose-product.needs-separation {color:var(--inspection-input-error-fill)}
+.managed-loose-status {font-size:.92rem;margin:8px 0;color:inherit}
+.managed-loose-options:not([hidden]),.managed-loose-form:not([hidden]) {display:flex;gap:8px;margin-top:14px}
+html[data-theme] body .managed-loose-island button,.managed-loose-file {flex:1;min-height:44px;border-radius:999px;padding:8px 14px;border:0;background:color-mix(in srgb,currentColor 16%,transparent);color:inherit;font:inherit;cursor:pointer}
+.managed-loose-file {display:grid;position:relative;place-items:center;font-size:.9rem}
+.managed-loose-file input {position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+html[data-theme] body .managed-loose-island .managed-loose-form input {min-width:0;width:100%;background:color-mix(in srgb,currentColor 12%,transparent);color:inherit;border:1px solid color-mix(in srgb,currentColor 34%,transparent);border-radius:18px;padding:10px;font:inherit}
+.managed-loose-separate:not([hidden]),.managed-loose-apply:not([hidden]) {display:block;width:100%;margin:10px 0}
+html[data-theme] body .managed-loose-island .managed-loose-apply {background:var(--lock-progress-color);color:var(--alert-ink)}
+@keyframes loose-island-open {from{opacity:0;transform:scale(.84);transform-origin:50% 0}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.managed-loose-island{animation:none}.managed-loose-glyph .lock-progress,.managed-loose-glyph.released svg{transition:none}}
+
+#cartonHistory .loose-box-heading td {border:0;padding-block:12px 4px;font-weight:700;color:var(--muted)}
+#cartonHistory .loose-box-heading td span+span {margin-inline-start:1em;font-weight:500;font-size:.82em}
+
+.managed-loose-silent-title {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+html[data-theme] body .managed-loose-island button:hover:not(:disabled) {background:color-mix(in srgb,currentColor 24%,transparent)}
+.managed-loose-island :focus-visible {outline:2px solid var(--lock-progress-color);outline-offset:2px}
+html[data-theme=dark] .managed-loose-island :focus-visible {outline-color:var(--alert-ink)}
+@media(prefers-reduced-transparency:reduce){.managed-loose-island::backdrop{backdrop-filter:none;background:rgba(147,24,30,.48)}}
+
+html[data-theme] body .managed-loose-island .managed-loose-form input::placeholder {color:color-mix(in srgb,currentColor 74%,transparent)}
+html[data-theme] body .managed-loose-island .managed-loose-form input[data-scan-format-warning] {background:var(--inspection-input-error-fill);color:white}
+.managed-loose-island .managed-loose-status {color:inherit}

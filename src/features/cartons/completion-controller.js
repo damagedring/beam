@@ -143,6 +143,7 @@ export function createCartonCompletionController({
   return checkCompletion(selection);
  }
  async function finish(s,hasDifference,rows){
+  if(work.looseHeld?.(s.mode,s.group,s.box))return false;
   const events=work.completionSnapshot(s.mode,s.group,s.box,true);
   const progress=work.scopeProgress(s.mode,s.group,s.box);
   const completion={id:'completion:'+events.at(-1)?.id,revision:crypto.randomUUID(),completedAt:new Date().toISOString(),outcome:hasDifference?'difference':'matched',events};
@@ -167,7 +168,7 @@ export function createCartonCompletionController({
     await drafts.flush();
     if(s.clearGeneration!==clearGeneration||!matchesSelection(s))return;
     if(!work.matchesCompletion(s.mode,s.group,s.box,events))return;
-    const workId=drafts.workId(s.group,s.box), actions=work.outboundActionCapture(s.group,s.box);
+    const workId=drafts.workId(s.group,s.box), actions=work.outboundCompletionActionCapture?work.outboundCompletionActionCapture(s.group,s.box):work.outboundActionCapture(s.group,s.box);
     if(!workId||!actions){
      warn(l('이 박스의 저장 상태를 확인할 수 없어요. 다른 창의 작업을 확인한 뒤 다시 여세요. 현재 스캔은 그대로예요.',
       'Could not verify this carton’s saved work. Check the other tab and reopen the carton. Your scans are unchanged.'));
@@ -190,7 +191,7 @@ export function createCartonCompletionController({
    catch(error){if(requiresAdmission)throw error;deliveryUnavailable=true;}
    let committed;
    const commit=queued=>{
-    const persist=()=>s.clearGeneration!==clearGeneration||!matchesSelection(s)
+    const persist=()=>work.looseHeld?.(s.mode,s.group,s.box)||s.clearGeneration!==clearGeneration||!matchesSelection(s)
      ?'selection-changed':completions.commit(scope,completion,progress,queued,capture);
     return capture?drafts.lockFinish(s.group,s.box,capture.evidence.workId,persist,archiveRoute?.generation):persist();
    };

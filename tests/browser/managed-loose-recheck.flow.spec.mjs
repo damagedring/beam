@@ -1,0 +1,172 @@
+import { expect } from '@playwright/test';
+import {chooseOutboundCarton,enterScan,goBeamHome,loadCartons,test} from './beam-fixture.mjs';
+import {combinedWorkbook,referenceSettings} from './reference-fixture.mjs';
+import {cartonEvidenceWorkbook} from '../fixtures/carton-evidence-workbook.mjs';
+
+async function prepare(page){
+ const settings=await referenceSettings(page);
+ if(!await settings.locator('#workPreferencesButton').isVisible())await settings.getByText('연결 프로필 관리',{exact:true}).click();
+ await settings.locator('#workPreferencesButton').click();
+ const prefs=page.getByRole('dialog',{name:'기본 작업 및 복구 화면'});
+ await prefs.getByRole('checkbox',{name:'출고 낱개 박스 관리'}).check();
+ await prefs.getByRole('button',{name:'저장',exact:true}).click();
+ await settings.getByRole('button',{name:'닫기',exact:true}).click();
+ await loadCartons(page,'Outbound',cartonEvidenceWorkbook({pack:6,quantity:7,count:1}));
+ await chooseOutboundCarton(page,'EVIDENCE-ORDER','CARTON-1');
+ const normal=page.locator('#cartonScan');
+ await expect(normal).toBeEnabled();
+ return normal;
+}
+
+test('managed loose outbound holds normal scanning and commits the actual recheck',async({beam:page})=>{
+ const normal=await prepare(page);
+ await enterScan(normal,'0001234567890');
+ await enterScan(normal,'NEXT BOX');
+ await enterScan(normal,'0001234567890');
+ await enterScan(normal,'9999999999999');
+ const island=page.locator('.managed-loose-island');
+ await expect(island).toBeVisible();
+ await expect(island).toHaveCSS('background-color','rgb(24, 24, 24)');
+ expect(await island.evaluate(e=>getComputedStyle(e,'::backdrop').backgroundColor)).toBe('rgba(147, 24, 30, 0.3)');
+ await expect(normal).toBeDisabled();
+ await expect(page.locator('#cartonUndo')).toBeDisabled();
+ await expect(page.locator('#cartonFinish')).toBeDisabled();
+ await island.getByRole('button',{name:'나중에 확인'}).click();
+ await page.reload();
+ await loadCartons(page,'Outbound',cartonEvidenceWorkbook({pack:6,quantity:7,count:1}));
+ await chooseOutboundCarton(page,'EVIDENCE-ORDER','CARTON-1');
+ await expect(island).toBeVisible();
+ await expect(normal).toBeDisabled();
+ await island.locator('input[type=file]').setInputFiles(combinedWorkbook({pickingName:'Alternative picking sheet',picking:[['Order ID','Carton Label ID','Product Barcode','SKU','Product Name','Picked Units'],['EVIDENCE-ORDER','CARTON-1','0001234567890','SKU-가','Original jacket','9']]}));
+ await expect(page.locator('#cartonImportDialog')).toBeVisible();
+ await page.locator('#cartonImportCancel').click();
+ await expect(island.locator('[role=status]')).toContainText('잠금은 유지');
+ await expect(normal).toBeDisabled();
+ await island.locator('input[type=file]').setInputFiles(cartonEvidenceWorkbook({pack:6,quantity:9,count:1}));
+ await expect(island.locator('[role=status]')).toContainText('비교 전용');
+ await expect(normal).toBeDisabled();
+ await island.getByRole('button',{name:'현재 RAW 확인'}).click();
+ const input=island.getByRole('textbox');
+ await expect(input).toBeVisible();
+ const progress=island.locator('.managed-loose-count');
+ await expect(progress).toHaveText('0 / 2');
+ await enterScan(input,'8888888888888');
+ await expect(input).toHaveAttribute('data-scan-format-warning','');
+ await expect(input).toHaveCSS('background-color','rgb(185, 18, 32)');
+ await page.screenshot({path:test.info().outputPath('managed-recheck-invalid.png')});
+ await expect(progress).toHaveText('0 / 2');
+ await enterScan(input,'0001234567890');
+ await expect(progress).toHaveText('1 / 2');
+ await expect(island.locator('.managed-loose-product')).toContainText('Original jacket');
+ await expect(input).not.toHaveAttribute('data-scan-format-warning','');
+ await page.screenshot({path:test.info().outputPath('managed-recheck-light-product.png')});
+ await enterScan(input,'0001234567890');
+ await expect(progress).toHaveText('1 / 2');
+ await enterScan(input,'9999999999999');
+ await expect(progress).toHaveText('1 / 2');
+ await enterScan(input,'0001234567890');
+ await expect(progress).toHaveText('1 / 2');
+ await page.screenshot({path:test.info().outputPath('managed-recheck-light.png')});
+ const separation=island.getByRole('button',{name:'분리 완료'});
+ await separation.focus();await separation.press('Enter');await separation.press('Space');
+ await expect(progress).toHaveText('1 / 2');
+ await separation.click();
+ await expect(island.getByRole('button',{name:'검수 계속'})).toHaveCount(0);
+ await expect(island).toBeHidden();
+ await expect(normal).toBeEnabled();
+ await expect(page.locator('#inventoryUnknownCount')).toHaveText('0');
+ await expect(page.locator('#cartonHistory .loose-box-heading')).toContainText(['BOX 01','BOX 02']);
+ await page.reload();
+ await loadCartons(page,'Outbound',cartonEvidenceWorkbook({pack:6,quantity:7,count:1}));
+ await chooseOutboundCarton(page,'EVIDENCE-ORDER','CARTON-1');
+ await expect(normal).toBeEnabled();
+ await expect(island).toBeHidden();
+ await expect(page.locator('#inventoryUnknownCount')).toHaveText('0');
+});
+
+
+test('a competing durable recheck cannot unlock the stale held view',async({beam:page})=>{
+ const normal=await prepare(page);
+ await page.locator('#theme').click();
+ await enterScan(normal,'0001234567890');
+ await enterScan(normal,'9999999999999');
+ const island=page.locator('.managed-loose-island');
+ await expect(island).toHaveCSS('background-color','rgb(239, 239, 239)');
+ await island.getByRole('button',{name:'현재 RAW 확인'}).click();
+ await expect(island.getByRole('textbox')).toBeVisible();
+ const other=await page.context().newPage();
+ try{
+  await other.goto(page.url());
+  await loadCartons(other,'Outbound',cartonEvidenceWorkbook({pack:6,quantity:7,count:1}));
+  await chooseOutboundCarton(other,'EVIDENCE-ORDER','CARTON-1');
+  const second=other.locator('.managed-loose-island');
+  await second.getByRole('button',{name:'현재 RAW 확인'}).click();
+  await enterScan(second.getByRole('textbox'),'0001234567890');
+  await enterScan(second.getByRole('textbox'),'9999999999999');
+  await second.getByRole('button',{name:'분리 완료'}).click();
+  await expect(second).toBeHidden();
+  await expect(other.locator('#cartonScan')).toBeEnabled();
+  await enterScan(island.getByRole('textbox'),'0001234567890');
+  await enterScan(island.getByRole('textbox'),'9999999999999');
+  await page.screenshot({path:test.info().outputPath('managed-recheck-dark.png')});
+  await island.getByRole('button',{name:'분리 완료'}).click();
+  await expect(island.getByRole('button',{name:'저장 다시 시도'})).toBeVisible();
+  await expect(island.locator('[role=status]')).toContainText('잠금은 유지');
+  await expect(normal).toBeDisabled();
+ }finally{await other.close();}
+});
+
+
+test('managed v4 work copy restores held evidence and reconnects only its original RAW',async({beam:page},testInfo)=>{
+ const original=cartonEvidenceWorkbook({pack:6,quantity:7,count:1});
+ const normal=await prepare(page);
+ await enterScan(normal,'0001234567890');
+ await enterScan(normal,'9999999999999');
+ const island=page.locator('.managed-loose-island');
+ await island.getByRole('button',{name:'나중에 확인'}).click();
+ await goBeamHome(page);
+ await page.locator('#beamUnfinishedWork').click();
+ const row=page.locator('#beamUnfinishedDialog li').filter({hasText:'CARTON-1'});
+ const download=page.waitForEvent('download');
+ await row.getByRole('button',{name:'작업 사본 저장'}).click();
+ const path=testInfo.outputPath('managed-work-copy.json');
+ await (await download).saveAs(path);
+ await page.reload();
+ await page.evaluate(async()=>{
+  const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+  const store=createIndexedRecoveryStore(undefined,'beam-outbound-drafts');
+  return store.transact('readwrite',(records,finish)=>{
+   const request=records.getAllKeys();request.onsuccess=()=>{
+    for(const key of request.result)if(key.startsWith('["outbound-draft",')||key.startsWith('["outbound-actions",'))records.delete(key);
+    finish();
+   };
+  });
+ });
+ await loadCartons(page,'Outbound',original);
+ await goBeamHome(page);
+ await page.locator('#beamUnfinishedWork').click();
+ await page.locator('#beamUnfinishedFile').setInputFiles(path);
+ await page.locator('#beamActionConfirmation').getByRole('button',{name:'확인',exact:true}).click();
+ await row.getByRole('button',{name:'이어서 작업'}).click();
+ await expect(island).toBeVisible();
+ await expect(normal).toBeDisabled();
+ await island.getByRole('button',{name:'나중에 확인'}).click();
+ await page.reload();
+ await page.locator('#beamUnfinishedWork').click();
+ await row.getByRole('button',{name:'이어서 작업'}).click();
+ await expect(island).toBeVisible();
+ await expect(island.getByRole('button',{name:'현재 RAW 확인'})).toBeDisabled();
+ await island.getByRole('button',{name:'나중에 확인'}).click();
+ await page.locator('#cartonFile').setInputFiles(cartonEvidenceWorkbook({pack:6,quantity:9,count:1}));
+ await expect(page.locator('#beamNoticeAnnounce')).toHaveText('저장된 검수와 같은 RAW를 연결하세요.');
+ await page.locator('#cartonFile').setInputFiles(original);
+ await expect(page.locator('#beamNoticeAnnounce')).toHaveText('검수 기준 연결 완료');
+ await chooseOutboundCarton(page,'EVIDENCE-ORDER','CARTON-1');
+ await expect(island).toBeVisible();
+ await island.getByRole('button',{name:'현재 RAW 확인'}).click();
+ await enterScan(island.getByRole('textbox'),'0001234567890');
+ await enterScan(island.getByRole('textbox'),'9999999999999');
+ await island.getByRole('button',{name:'분리 완료'}).click();
+ await expect(island).toBeHidden();
+ await expect(normal).toBeEnabled();
+});

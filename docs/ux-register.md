@@ -398,10 +398,27 @@ unencrypted master does not contribute searchable facts or quantities.
 
 **Profile · primary work and recovery.** The active local mapping profile stores a primary launcher mode (Returns, Outbound, Inventory) and a recovery landing (continue the recovered work, primary launcher, or ask). Previous profiles default to Returns on the launcher and the original recovered work on recovery. These settings are portable profile preferences only; connecting or restoring references and work IDs is unchanged. An explicit Returns work or checkpoint restoration may select a landing only after verified restore; correction checkpoints and workflows whose current recovery is scoped to a deliberately selected carton/location/store continue in that original scope. The existing portable completed-inspection reader remains read-only. The shared landing function accepts the verified workflow and an adapter-provided current-result guard; planned S4 can connect additional recoverable workflow adapters without mixing storage formats. The legacy search-screen fallback is available at the top left of both launcher presentations; it opens the same selected workflow search and keeps its pending-input guard.
 
-**Locale consistency and inspection reading.** Switching the app language updates the selected launcher mode and query placeholder in place, including accessible labels, tooltips, validation messages and transient status presentation. Reference/profile labels and work recovery redraw in the chosen locale; identifiers, file names, actual source data, profile names and saved work are not translated. Discrepancy quick summaries use the same copyable SKU and barcode badges as comparison Results, without duplicate identifier strings; missing values have no badge. Native/browser fullscreen gives the inspection identity and Last Scanned lane a restrained height-dependent top offset, with no offset on ordinary or short layouts.
+**Locale consistency and inspection reading.** Switching the app language drains pending local Returns work before publishing the new locale, then updates the selected launcher mode and query placeholder in place, including accessible labels, tooltips, validation messages and transient status presentation. Reference/profile labels and work recovery redraw in the chosen locale; identifiers, file names, actual source data, profile names and saved work are not translated. Discrepancy quick summaries use the same copyable SKU and barcode badges as comparison Results, without duplicate identifier strings; missing values have no badge. Native/browser fullscreen gives the inspection identity and Last Scanned lane a restrained height-dependent top offset, with no offset on ordinary or short layouts.
 
 Inventory available-location view only: when a reliably mapped pack size is greater than one, finish the currently started SKU group before accepting a different item. The last partial group is capped by the remaining expected units. A rejected scan uses the existing warning cue and temporary red input feedback but adds no scan, excess or unknown event. Undo and reopening derive the lock from retained current-scope accepted scans; disabling the view removes the grouping rule. Existing finish/undo and bulk-paste feedback remain available.
 
 Without original RAW, local recovered inspections show a read-only table of genuinely retained normalized scan fields, with missing fields unavailable and the original schema explicitly distinguished. Local Returns recovery and full local workfile may carry bounded, sanitized labels only for mapped SKU, barcode, product name, brand and planned quantity; no additional RAW values or contact columns are retained. Portable archive formats and authentication are unchanged; their existing read-only viewer adds a paginated recovered-field table from the validated evidence. No current reference authority or retained scan identity changes.
 
 **Long RAW order identifiers.** Exact text IDs remain unrestricted by Excel's numeric precision. Locally mapped return and original-order IDs may read up to 64 digits from the stored numeric XML without a Number conversion. A separate per-import confirmation identifies the affected count and first cell, warns that Excel may already have changed digits after the fifteenth, and requires explicit upstream verification before applying data or mappings. Cancel retains the current work and profile. Product barcodes, quantities, formula/error handling and organization admission retain existing checks.
+
+
+**Outbound loose-box pilot (UX-08b).** In a local opt-in profile, a configured
+Next Box code (default `NEXT BOX`) explicitly starts the next physical loose
+group; repeating it on an empty group does not make another group. Target
+capacity is a hint. Existing FULL and legacy bracket workflows stay distinct.
+An unplanned item in the active managed group locks normal scan, undo and
+Finish, including camera input. Current-reference recheck consumes only that
+group's original observations, requires deliberate confirmation when an item
+has been separated, and rejects wrong/exhausted scans without advancing.
+The final confirmed observation starts a durable compare-and-swap update;
+failure or stale evidence leaves the active hold. Reopen restores the held
+scope, and successful release returns to the normal scanner. Identical
+barcodes can confirm only the retained number of observations; they cannot
+prove distinct physical units. A different RAW may be compared but cannot
+replace the held baseline in this intermediate candidate. Inventory is not
+opted into this workflow.

@@ -656,7 +656,17 @@ let theme='light';try{const pref=localStorage.getItem('returns-app-theme');theme
 function applyTheme(value){theme=value;document.documentElement?.setAttribute('data-theme',theme);$('theme').ariaPressed=String(theme==='dark');$('theme').setAttribute?.('aria-label',tr(theme==='dark'?'라이트 모드로 전환':'다크 모드로 전환'));$('theme').setAttribute?.('title',tr(theme==='dark'?'라이트 모드로 전환':'다크 모드로 전환'));try{localStorage.setItem('returns-app-theme',theme);}catch{}}
 $('theme').onclick=()=>applyTheme(theme==='dark'?'light':'dark');applyTheme(theme);
 
-function switchLanguage(nextLanguage){const asnDraft=$('receipt').value;closeStoreList();language=nextLanguage==='en'?'en':'ko';try{localStorage.setItem('returns-app-language',language);}catch{}noticeStrips.refreshLanguage();localizeStatic();refreshUI();draw();if(asnDraft!==receiptDisplay(state.receipt)){$('receipt').value=asnDraft;renderReceiptList();}applyTheme(theme);updateLanguageToggle();MappingUI.refreshLanguage();browserRecovery?.refresh();cartonWorkspace.refresh();navigation.refreshLanguage();physicalReturns.refreshReference();commandBar.refreshLanguage();PhoneOrderUI.refreshLanguage();}$('language').onclick=()=>switchLanguage(language==='ko'?'en':'ko');$('language').onchange=()=>switchLanguage($('language').value);function updateLanguageToggle(){$('beamLanguageLabel').textContent=language==='ko'?'한국어':'English';const label=language==='ko'?'현재 한국어 · 영어로 변경':'Currently English · Switch to Korean';$('language').setAttribute('aria-label',label);$('language').setAttribute('title',label);$('language').value=language;}localizeStatic();draw();updateLanguageToggle();
+let localeIntent=0;
+async function switchLanguage(nextLanguage){
+ const intent=++localeIntent;
+ // Language is a user interaction boundary, not a scan hot path. Drain
+ // pending local work before publishing the new locale; a quick reload can
+ // otherwise interrupt the ordinary 450ms autosave window.
+ if(dirty&&browserRecovery){
+  await browserRecovery.flushSaved();
+  if(intent!==localeIntent)return;
+ }
+ const asnDraft=$('receipt').value;closeStoreList();language=nextLanguage==='en'?'en':'ko';try{localStorage.setItem('returns-app-language',language);}catch{}noticeStrips.refreshLanguage();localizeStatic();refreshUI();draw();if(asnDraft!==receiptDisplay(state.receipt)){$('receipt').value=asnDraft;renderReceiptList();}applyTheme(theme);updateLanguageToggle();MappingUI.refreshLanguage();browserRecovery?.refresh();cartonWorkspace.refresh();navigation.refreshLanguage();physicalReturns.refreshReference();commandBar.refreshLanguage();PhoneOrderUI.refreshLanguage();}$('language').onclick=()=>switchLanguage(language==='ko'?'en':'ko');$('language').onchange=()=>switchLanguage($('language').value);function updateLanguageToggle(){$('beamLanguageLabel').textContent=language==='ko'?'한국어':'English';const label=language==='ko'?'현재 한국어 · 영어로 변경':'Currently English · Switch to Korean';$('language').setAttribute('aria-label',label);$('language').setAttribute('title',label);$('language').value=language;}localizeStatic();draw();updateLanguageToggle();
 
 const openInspectionConfirm=bindReturnCompletionDialog({
  $,getState:()=>state,completionState,confirmationSignature,returnReadOnly,beamL,openUtilityDialog,

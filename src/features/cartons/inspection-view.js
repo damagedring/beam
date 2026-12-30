@@ -180,12 +180,13 @@ function updateLedgerRows(node,entries,key,renderActivity,recentSize,paintRow) {
  previous.rows=desired;
 }
 
-export function renderCartonHistory({$,l,make,events,renderActivity,recentSize,outbound,editable,pendingCase,innerNumber,onCaseEdit,target,retainKey}){
+export function renderCartonHistory({$,l,make,events,renderActivity,recentSize,outbound,editable,pendingCase,innerNumber,onCaseEdit,target,retainKey,managedLoose=false,groupUnits=()=>0}){
   const recent=events.map(e=>cartonActivityEntry(e,l));
   const history=target??$('cartonHistory');
+  for(const heading of history.querySelectorAll('.loose-box-heading'))heading.remove();
   const paintRow=(row,event)=>{
    if(!outbound)return;
-   if(event.innerBox!==undefined)row.querySelector('.sheet-name')?.append(make('small',l('작은 박스 ','Inner box ')+innerNumber(event.innerBox),{className:'original-input'}));
+   if(event.innerBox!==undefined&&!managedLoose)row.querySelector('.sheet-name')?.append(make('small',l('작은 박스 ','Inner box ')+innerNumber(event.innerBox),{className:'original-input'}));
    if(event.unit!=='case'||!editable)return;
    const cell=row.querySelector('.sheet-qty');
    if(!cell)return;
@@ -197,8 +198,21 @@ export function renderCartonHistory({$,l,make,events,renderActivity,recentSize,o
    cell.append(button);
   };
   const key=retainKey&&!pendingCase&&!history.querySelector('.case-edit-input')
-   ?[retainKey,outbound,editable,recentSize].join(':'):null;
+   ?[retainKey,outbound,editable,recentSize,managedLoose].join(':'):null;
   updateLedgerRows(history,recent,key,renderActivity,recentSize,paintRow);
+  if(managedLoose&&!target){
+   const rows=[...history.querySelectorAll('tbody .sheet-row')];
+   let previous=null;
+   recent.forEach((event,index)=>{
+    if(event.innerBox!==undefined&&event.innerBox!==previous&&rows[index]){
+     const heading=make('tr',null,{className:'loose-box-heading'});
+     const cell=make('td',null,{colSpan:rows[index].cells.length});
+     cell.append(make('span','BOX '+innerNumber(event.innerBox)),make('span',groupUnits(event.innerBox).toLocaleString()+' EA'));
+     heading.append(cell);rows[index].before(heading);
+    }
+    previous=event.innerBox;
+   });
+  }
   if(outbound&&pendingCase&&editable){
    const row=make('tr',null,{className:'case-pending'});
    const label=make('td',pendingCase.item.name+' · '+(pendingCase.item.sku||pendingCase.value),{colSpan:1});

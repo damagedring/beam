@@ -1,12 +1,14 @@
 // @ts-check
 import { decodeInspectionEvents, maxCompletionEvents, validCaseQuantity, validInnerBox } from '../../platform/inspection-completion-record.js';
 
+import { looseBoxPreferences } from './loose-box-recheck.js';
 import { isActionManifest } from '../../platform/inspection-action-history.js';
 
 export const outboundDraftVersion = 2;
 // A 0.16a tab must not claim an action-backed checkpoint: its old discard
 // only removes the parent and cannot retire the accompanying action rows.
 export const outboundActionDraftVersion = 3;
+export const managedLooseDraftVersion = 4;
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 const record = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -50,7 +52,13 @@ export function decodeOutboundDraft(value, workspace, key) {
       typeof value.savedAt !== 'number' || !Number.isFinite(value.savedAt) ||
       !(value.innerOpen === 0 || validInnerBox(value.innerOpen)) ||
       !(validInnerBox(value.innerNext) || value.innerNext === maxCompletionEvents + 1)) return null;
-  const actionBacked = value.schemaVersion === outboundActionDraftVersion;
+  const managed = value.schemaVersion === managedLooseDraftVersion;
+  const actionBacked = managed || value.schemaVersion === outboundActionDraftVersion;
+  if (managed ? value.managedLoose !== true : value.managedLoose !== undefined) return null;
+  if(managed){
+    const prefs=value.looseBoxSettings;
+    if(!record(prefs)||!looseBoxPreferences(prefs.capacity,prefs.command))return null;
+  }else if(value.looseBoxSettings!==undefined)return null;
   if (value.schemaVersion !== undefined && ((!actionBacked && value.schemaVersion !== outboundDraftVersion) ||
       value.workspaceId !== workspace)) return null;
   if (value.localRecovery !== undefined && typeof value.localRecovery !== 'boolean') return null;

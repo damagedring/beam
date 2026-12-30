@@ -18,6 +18,7 @@ Beam uses shared tokens for color, typography and controls. Workflow views choos
 | Dialog glass and reduced-effects behavior | `styles/frosted-surfaces.css`, `styles/glass.css` |
 | Receipt stock, expanded paper dialog and scrolling | `styles/receipt-paper.css`, `components/folder-reel/expanded-paper.css` |
 | Returns receipt and quantity views | `features/returns/folder-preview.css`, `receipts.css` and `quantities.css` |
+| Managed outbound loose-box recheck, transient warning island and contained progress glyph | `features/cartons/managed-loose-ui.js` and its scoped rules in `workspace.css`. Retained groups use `inspection-view.js`; the recheck view itself does not own inspection state. |
 | Outbound cartons, detachable receipts and picking layout | `features/cartons/workspace.css` and `outbound-receipts.css` |
 | Product identity, labels and inspection documents | `components/product-identity/view.css`, `components/product-identity/copy.js`, `components/product-labels/view.css`, `components/print/inspection-report.css` |
 
@@ -118,3 +119,17 @@ not live console actions. Count, hold, and corruption states appear in text;
 the scan dock and launcher remain separate. Destructive or durable-output
 actions on the mixed form use deliberate Ctrl+Enter or pointer activation
 without taking typing and navigation keys from the adjacent filters.
+
+
+**Managed Outbound loose-box hold (intermediate candidate).** The ordinary
+shortage/excess/unverified status location anchors the single recheck island,
+using an inverse neutral panel and restrained red blurred backdrop. Both
+themes retain the same pale green lock-outline progress; the darker outline
+under it preserves shape contrast. Product names and secondary SKU/barcode
+identify the current actual observation. Separation is an explicit guarded
+action, not an automatic scanner suffix; invalid scans retain the current
+count and use the existing error cue. The success animation begins only after
+the workspace verifies persisted reconciliation. Recent Input shows group
+headings with quantities and whitespace rather than a duplicate scan-field
+capsule, closed labels, connector lines, or row-edge stripes. No additional
+success button follows the final verified observation.

@@ -1,7 +1,7 @@
 import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
 import { createCartonIndex } from '../../domain/carton-verification.js';
 import { maxCompletionEvents } from '../../platform/inspection-completion-record.js';
-import { decodeOutboundDraft, outboundActionDraftVersion, outboundDraftKey, outboundDraftVersion } from './draft-record.js';
+import { decodeOutboundDraft, outboundActionDraftVersion, managedLooseDraftVersion, outboundDraftKey, outboundDraftVersion } from './draft-record.js';
 import { discardOutboundCheckpoint, outboundDraftSummaryKey, readOutboundCheckpoint, withOutboundDraftLock,
   writeOutboundCheckpoint, verifyOutboundDraftCoordination, sealOutboundCopy, restoreOutboundCopy } from './draft-evidence.js';
 
@@ -41,7 +41,7 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     e.actionCapture=actionCapture;
     const {group,box,key,jobId,revision,savedAt,run,controls}=e;
     return e.entry={
-      schemaVersion:actionCapture?outboundActionDraftVersion:outboundDraftVersion,workspaceId:workspace,...effective,order:group.id,box,key,jobId,revision,savedAt,
+      schemaVersion:effective.managedLoose?managedLooseDraftVersion:actionCapture?outboundActionDraftVersion:outboundDraftVersion,workspaceId:workspace,...effective,order:group.id,box,key,jobId,revision,savedAt,
       ...(actionCapture?{actionManifest:actionCapture.manifest}:{}),
       ...controls,
       ...(run?{run}:{}),rows:captureCarton(group,box),
@@ -303,6 +303,34 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
       }catch{onError('unavailable');}
     });
   }
+  // A reconciliation is written directly under the same checkpoint CAS;
+  // unlike ordinary autosave, a refused reconciliation is never queued
+  // for a later accidental release.
+  async function commitManagedRecheck(group,box,expected,state,generation,current=()=>true){
+    const key=outboundDraftKey(workspace,group.id,box);
+    await flush();
+    if(!current()||pending.has(key)||blocked.has(key)||owned.get(key)!==expected)return null;
+    return withOutboundDraftLock(key,async()=>{
+      const prior=decodeOutboundDraft(await store.read(key),workspace,key);
+      if(!current()||!prior?.managedLoose||prior.revision!==expected||prior.jobId!==known.get(key)?.jobId||
+         prior.recoveryBinding&&prior.recoveryBinding!==recoveryBinding())return null;
+      if(prior.run&&!generation)return null;
+      const exact={...prior,...(prior.run?{run:{...prior.run,generation}}:{})};
+      const {completed,retired}=await disposition([exact],{requireCurrent:true});
+      if(completed.has(expected)||retired.has(expected)||!current())return null;
+      const {actionCapture,...effective}=state;
+      if(!actionCapture || !effective.managedLoose)return null;
+      const entry={...prior,...effective,revision:crypto.randomUUID(),savedAt:Date.now(),actionManifest:actionCapture.manifest};
+      if(!decodeOutboundDraft(entry,workspace,key))return null;
+      if(!await writeOutboundCheckpoint(store,entry,expected,actionCapture))return null;
+      const proof=await readOutboundCheckpoint(store,entry);
+      if(!proof||proof.historyRecovered||proof.revision!==entry.revision)return null;
+      known.set(key,entry);owned.set(key,entry.revision);
+      const final={...entry,...(entry.run?{run:{...entry.run,generation}}:{})};
+      const after=await disposition([final],{requireCurrent:true});
+      return current()&&!after.completed.has(entry.revision)&&!after.retired.has(entry.revision)?proof:null;
+    });
+  }
   function get(order,box){
     const key=outboundDraftKey(workspace,order,box);
     try{return pending.has(key)?materialize(pending.get(key)):known.get(key);}catch{return known.get(key);}
@@ -316,7 +344,7 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     const saved=known.get(key);
     return saved&&saved.revision===owned.get(key)&&agrees(saved.rows[0]?.external,group.external)?saved.jobId:null;
   }
-  return {load,list,directory,readSelected,flush,queue,get,resolve,workId,lockFinish,finishCheckpoints,finishCommitted,discardCheckpoint,
+  return {load,list,directory,readSelected,flush,queue,get,resolve,workId,commitManagedRecheck,lockFinish,finishCheckpoints,finishCommitted,discardCheckpoint,
     sealCopy:(entry,generation,digest,current)=>copyCurrent(entry,generation,current,()=>sealOutboundCopy(store,entry,digest,current)),
     restoreCopy:(entry,actions,generation,digest,current)=>copyCurrent(entry,generation,current,()=>restoreOutboundCopy(store,entry,actions,digest,current)),
     claim:entry=>{known.set(entry.key,entry);owned.set(entry.key,entry.revision);blocked.delete(entry.key);},

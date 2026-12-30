@@ -97,7 +97,7 @@
      the search field. This ordering is also needed in Safari's compositor. */
   #beamSearch .beam-input>svg{z-index:1}
   @supports (backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px)){
-   body :is(button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.inspection-scan-ordinal,.intake-calendar-day,.beam-home-word,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamCommandBrowse,#beamCommandNewTask,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect,#beamWorkFolder),input[type=button],input[type=submit],#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]):not(:where(#beamCommand *,#fileMenuPanel *,#workFolderDialog *,.inspection-table-page *)){
+   body :is(button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.inspection-scan-ordinal,.intake-calendar-day,.beam-home-word,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamCommandBrowse,#beamCommandNewTask,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect,#beamWorkFolder),input[type=button],input[type=submit],#beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery):not([hidden]):not(:where(#beamCommand *,#fileMenuPanel *,#workFolderDialog *,.inspection-table-page *,.managed-loose-island *)){
     background:var(--satin-control-background,radial-gradient(ellipse 86% 115% at 30% -10%,var(--satin-polish),transparent 92%),var(--satin-state,var(--satin-body)))!important;
     border-color:transparent!important;
     -webkit-backdrop-filter:var(--satin-control-filter,blur(10px) saturate(.45))!important;
@@ -110,7 +110,7 @@
    body :is(button,input[type=button],input[type=submit]):not(:disabled):active{--satin-state:var(--satin-selected)}
 
    /* The saved Work Folder screen is a full surface, not a floating glass pane. */
-   body :is(dialog[open]:not(:where(#beamCommand,#workFolderDialog[data-surface=screen])):not(:where(#returnBoxCollection)),#fileMenuPanel,#receiptList,#storeList,#discrepancyPopover,.scope-receipt-popover,#questPeek,#availabilityNote,.beam-empty){
+   body :is(dialog[open]:not(:where(#beamCommand,#workFolderDialog[data-surface=screen],.managed-loose-island)):not(:where(#returnBoxCollection)),#fileMenuPanel,#receiptList,#storeList,#discrepancyPopover,.scope-receipt-popover,#questPeek,#availabilityNote,.beam-empty){
     background:
      radial-gradient(ellipse 88% 60% at 24% 0%,var(--satin-spatial-light),transparent 80%),
      linear-gradient(180deg,transparent 43%,var(--satin-lowlight)),
@@ -120,13 +120,13 @@
     backdrop-filter:var(--beam-pane-filter,blur(28px) saturate(.48))!important;
     box-shadow:var(--beam-pane-rim,0 0 transparent),0 22px 52px -17px var(--satin-spatial-cast)!important;
    }
-   html[data-theme] body dialog:not(:where(#beamCommand))::backdrop{
+   html[data-theme] body dialog:not(:where(#beamCommand,.managed-loose-island))::backdrop{
     background:var(--satin-scrim)!important;
     -webkit-backdrop-filter:var(--beam-modal-scene-blur,blur(7px))!important;backdrop-filter:var(--beam-modal-scene-blur,blur(7px))!important;
    }
-   body dialog[open]:not(:where(#beamCommand)){--beam-pane-veil:color-mix(in srgb,var(--satin-veil) 91%,var(--surface-panel));--beam-pane-rim:inset 0 0 0 1px var(--satin-spatial-light),inset 0 1px 0 var(--satin-spatial-light)}
+   body dialog[open]:not(:where(#beamCommand,.managed-loose-island)){--beam-pane-veil:color-mix(in srgb,var(--satin-veil) 91%,var(--surface-panel));--beam-pane-rim:inset 0 0 0 1px var(--satin-spatial-light),inset 0 1px 0 var(--satin-spatial-light)}
    /* Controls belong to the pane rather than creating another blur root. */
-   body :is(dialog[open]:not(:where(#beamCommand)),#fileMenuPanel,#receiptList,#storeList,#discrepancyPopover,.scope-receipt-popover,#questPeek) button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric){
+   body :is(dialog[open]:not(:where(#beamCommand,.managed-loose-island)),#fileMenuPanel,#receiptList,#storeList,#discrepancyPopover,.scope-receipt-popover,#questPeek) button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric){
     -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
    }
    body #fileMenuPanel>button:not([hidden]){
@@ -134,22 +134,22 @@
    }
    body :is(#fileMenuPanel,#discrepancyPopover){--beam-pane-veil:var(--settings-pane);--beam-pane-filter:none;--satin-spatial-light:transparent;--satin-lowlight:transparent;--glass-ink:var(--settings-ink);--satin-body:color-mix(in srgb,var(--settings-ink) 10%,transparent)}
    body #fileMenuPanel>button:not([hidden]):hover{background:var(--satin-body)!important}
-   body dialog[open]:not(:where(#beamCommand)) :is(select,input:not([type]),input[type=text],input[type=search],input[type=number],textarea){
+   body dialog[open]:not(:where(#beamCommand,.managed-loose-island)) :is(select,input:not([type]),input[type=text],input[type=search],input[type=number],textarea){
     background:var(--satin-body)!important;border-color:transparent!important;
     box-shadow:none!important;
    }
 
-   html[data-theme=light] body dialog[open]:not(:where(#beamCommand)) option{background:#f5f5f5}
-   html[data-theme=dark] body dialog[open]:not(:where(#beamCommand)) option{background:#292929}
+   html[data-theme=light] body dialog[open]:not(:where(#beamCommand,.managed-loose-island)) option{background:#f5f5f5}
+   html[data-theme=dark] body dialog[open]:not(:where(#beamCommand,.managed-loose-island)) option{background:#292929}
    @media (prefers-reduced-transparency:reduce){
     /* Drop only the satin material; the earlier opaque accessibility
        colours and keyboard focus treatments remain in the cascade. */
     html[data-theme] body :is(
      button:not(.inspection-action-results,.beam-receipt,#workSidebarToggle,.metric,.inspection-inline-icon,.inspection-scan-ordinal,.intake-calendar-day,.beam-home-word,.inspection-sheet-tab,#beamHomeBack,#beamHomeCommand,#beamCommandBrowse,#beamCommandNewTask,#beamFolderReceiptOpen,#beamRecoverDraft,#beamKeepDraft,#beamDiscardDraft,#beamRecoveryConnect,#beamWorkFolder),input[type=button],input[type=submit],
-     #beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery,dialog[open]:not(:where(#beamCommand)),#fileMenuPanel,#receiptList,#storeList,
+     #beamQuery,#beamSku,#cartonWorkspace[data-mode=outbound] #cartonQuery,dialog[open]:not(:where(#beamCommand,.managed-loose-island)),#fileMenuPanel,#receiptList,#storeList,
      #discrepancyPopover,.scope-receipt-popover,#questPeek,#availabilityNote,.beam-empty,
-     #fileMenuPanel>button,dialog[open]:not(:where(#beamCommand)) :is(select,input:not([type]),input[type=text],input[type=search],input[type=number],textarea)
-    ):not([hidden],:where(#beamCommand *,#fileMenuPanel,#discrepancyPopover,.inspection-table-page *)){
+     #fileMenuPanel>button,dialog[open]:not(:where(#beamCommand,.managed-loose-island)) :is(select,input:not([type]),input[type=text],input[type=search],input[type=number],textarea)
+    ):not([hidden],:where(#beamCommand *,#fileMenuPanel,#discrepancyPopover,.inspection-table-page *,.managed-loose-island,.managed-loose-island *)){
      background:revert-layer!important;
      border-color:revert-layer!important;
      outline:revert-layer!important;
@@ -158,7 +158,7 @@
      backdrop-filter:none!important;
     }
     body :is(#fileMenuPanel,#discrepancyPopover){--beam-pane-veil:var(--settings-pane);--beam-pane-filter:none;--satin-spatial-light:transparent}
-    html[data-theme] body dialog:not(:where(#beamCommand))::backdrop{--beam-modal-scene-blur:none;background:revert-layer!important}
+    html[data-theme] body dialog:not(:where(#beamCommand,.managed-loose-island))::backdrop{--beam-modal-scene-blur:none;background:revert-layer!important}
    }
   }
  }
@@ -286,12 +286,12 @@
 
 @layer beam-folder {
  @media screen and (forced-colors:none){
-  html[data-theme] body .beam-long-receipt-dialog[open]:not(:where(#beamCommand)){
+  html[data-theme] body .beam-long-receipt-dialog[open]:not(:where(#beamCommand,.managed-loose-island)){
    background:#fff!important;color:#181818!important;
    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
    box-shadow:none!important;
   }
-  html[data-theme] body .beam-long-receipt-dialog[open]:not(:where(#beamCommand)) button:not(.outbound-carton,.outbound-cartons-dispatch){
+  html[data-theme] body .beam-long-receipt-dialog[open]:not(:where(#beamCommand,.managed-loose-island)) button:not(.outbound-carton,.outbound-cartons-dispatch){
    color:#262320!important;background:#26232012!important;
   }
  }

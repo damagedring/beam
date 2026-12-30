@@ -6,6 +6,7 @@
 | --- | --- |
 | Returns scan submission, undo or reset | `features/returns/scan-commands.js` owns event mutations and calls the workbench's routing and display callbacks. `domain/reconcile.js` classifies input and owns the incremental index. Initial assignment, automatic routing and manual reassignment retain separate verdict rules. |
 | Outbound or Inventory scope, undo or completion | `features/cartons/model.js` owns in-tab work per workflow and order. It tallies counts by carton and maintains an order-wide projection. `domain/carton-verification.js` indexes immutable reference groups and preserves barcode precedence over SKU. Immutable Single order and DAS search projections reference the same orders; neither creates work records. The carton workspace owns the selected scope and scan admission. `features/cartons/inspection-view.js` paints Last Scanned, Results and Recent inputs from projected data and calls back to the workspace for case edits. The receipt reel and detachable carton slips own navigation and focus restoration. |
+| Managed Outbound loose-carton recheck | `features/cartons/loose-box-recheck.js` owns the pure held-multiset decision. `model.js` keeps exact retained scan IDs and closed groups, and stages removal actions without applying them. `drafts.js` writes the managed draft and append-only action evidence under the existing checkpoint CAS; the workspace resumes only after the persisted revision and action evidence are read back and the selected run remains current. `managed-loose-ui.js` contracts onto the shared status location and owns transient input/animation only. |
 | Reference workbook or profile schema | `import/workbook.js` reads and validates local files. `import/mapping/profiles.js` validates columns, matches saved header names and preserves existing profile formats. `features/cartons/reference.js` matches and validates each optional workflow connection separately. The workbench coordinates review, apply and profile persistence. |
 | Read-only source-table provenance | `domain/source-projection.js` keeps bounded literal imported cells in WeakMaps keyed by normalized row identity; no serialized or provider schema changes. The shared inspection table projects only retained scan evidence and recorded actions against unambiguous scoped source rows. |
 | Browser scanner, audio, storage or print | `platform/inspection-input.js` binds the workflow's keyboard policy to the pure timing parser. `platform/scan-audio.js`, `platform/indexed-recovery.js`, `platform/reference-fingerprint.js` and `platform/print.js` contain the corresponding browser effects. |
@@ -125,3 +126,28 @@ and of live scan state. Keep native single-inspection validation in the
 existing local archive exchange. The master may retain a byte-exact child
 representation without admitting any facts, and a journal decision cannot
 replace validation of the selected original.
+
+
+### Managed loose-carton candidate boundary
+
+An explicitly enabled local Outbound profile supplies a target capacity and a
+literal Next Box command. Capacity is advisory and never infers a physical
+boundary. The active attempt pins its command settings; an earlier closed
+group is not reinterpreted. The opt-in draft uses schema version 4 so a prior
+reader cannot accept an unfamiliar managed draft as ordinary editable work.
+Legacy bracket and FULL events retain their existing formats. When an
+unplanned Each scan is retained in the active group, model admission refuses
+normal mutation and Finish. Reopening the exact checkpoint reconstructs the
+hold before ordinary input is enabled. Recheck progress itself is disposable;
+reopening starts the physical recheck again. Product counts are reconciled
+against the saved reference and preceding retained observations; separated
+items keep their original scan and undo evidence. Completion stages the final
+box-close action without changing the active draft before a successful Finish.
+
+Alternate RAW files may be parsed for **comparison only** in this intermediate
+candidate. They do not replace the original scope, mapping, demand or reference
+fingerprint. Applying a changed reference requires a separately designed
+scope-overlay identity with the candidate fingerprint and exact held revision;
+Inventory managed FULL/Each grouping and separation audit require a versioned
+checkpoint/completion model. Neither is currently enabled. Existing Inventory
+pack grouping and recovery remain unchanged.
