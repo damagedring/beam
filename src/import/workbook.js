@@ -1,3 +1,4 @@
+import { orderIdentifierValue } from './cell-values.js';
 import { captureSourceRow,sourceCapture } from '../domain/source-projection.js';
 import { inferredReturnContacts, inferOriginalOrderMapping, looksLikeOriginalOrdersSheet } from "./original-order-inference.js";
 import { optionalBrandColumn } from "../domain/product-identity.js";
@@ -89,7 +90,8 @@ export async function readWorkbook(
         .map((r) => [r.getAttribute("Id"), r.getAttribute("Target")]),
     );
     let strings = [];
-    const result = {};
+    const result = {}, orderRisks = new Map();
+    const canReviewLongOrderIds = typeof hooks.confirmLongNumericOrderIdentifiers === "function";
     const styleDoc = await xml("xl/styles.xml"),
       formats = new Map([
         [0, "General"],
@@ -212,7 +214,10 @@ export async function readWorkbook(
       const rawTotals = new Map(),
         customerNames = new Map(),
         phoneRecords = [], reverseContacts = [];
-      let contactCols, originalSource;
+      let contactCols, originalSource, orderRisk;
+      const reviewedOrderField = field => canReviewLongOrderIds &&
+        (kind === "raw" && ["receipt", "external"].includes(field) ||
+          (kind === "phoneOrders" || kind === "phoneReturns") && field === "id");
       function flushRows() {
         if (!rows.length) return;
         let converted;
@@ -359,7 +364,14 @@ export async function readWorkbook(
               }
             } else if (phoneFields.has(field))
               values[c.col] = numeric ? PhoneOrderCore.excelPhone(v, fmt) : v;
-            else if (codeFields.has(field))
+            else if (reviewedOrderField(field)) {
+              const parsed = orderIdentifierValue(v, numeric, fmt);
+              values[c.col] = parsed.value;
+              if (parsed.precisionRisk) {
+                orderRisk ??= { count: 0, first: { sheet: name, row: item.number, column: columnLetter(c.col) } };
+                orderRisk.count++;
+              }
+            } else if (codeFields.has(field))
               values[c.col] = Engine.identifierValue(v, numeric, fmt);
             else
               values[c.col] =
@@ -549,6 +561,7 @@ export async function readWorkbook(
           value: summary,
           enumerable: false,
         });
+      if (orderRisk) orderRisks.set(choice.sheetIndex, orderRisk);
       if (!choice.inferred) result[kind] = records;
       if (typeof onProgress === "function")
         onProgress({
@@ -558,6 +571,20 @@ export async function readWorkbook(
           records: records.length,
         });
       return records;
+    }
+    // No result, profile or active work is applied until the operator has
+    // explicitly verified the affected stored IDs against the source.
+    const risks = [...orderRisks].filter(([index]) => sheetIds.has(index)).map(([, risk]) => risk);
+    if (risks.length) {
+      const summary = Object.freeze({ count: risks.reduce((sum, risk) => sum + risk.count, 0),
+        first: Object.freeze({ ...risks[0].first }) });
+      if (await hooks.confirmLongNumericOrderIdentifiers(summary) !== true) {
+        const error = Error("긴 주문번호 확인을 취소했습니다. 기존 데이터와 프로필을 유지합니다.");
+        error.name = "AbortError";
+        throw error;
+      }
+      reader.ensureOpen();
+      Object.defineProperty(result, "orderIdentifierRisk", { value: summary, enumerable: false });
     }
     Object.defineProperty(result, "headerOnlyKinds", {
       value: headerOnlyKinds,

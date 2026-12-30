@@ -37,10 +37,21 @@ export function identifierValue(value, numeric = false, format = 'General') {
     }
     return source;
   }
-  const digits = storedInteger(source, 15);
+  return padIdentifier(storedInteger(source, 15), format);
+}
+
+function padIdentifier(digits, format) {
   const mask = (format || '').split(';', 1)[0].trim();
   const width = /^#*0{1,64}$/.test(mask) ? mask.match(/0+$/)[0].length : 0;
   return digits.padStart(width, '0');
+}
+
+// Only mapped order identifiers may use the longer stored integer. Never
+// coerce the XML lexeme to Number, and never claim Excel retained its source.
+export function orderIdentifierValue(value, numeric = false, format = 'General') {
+  if (!numeric || !text(value)) return { value: identifierValue(value, numeric, format), precisionRisk: false };
+  const digits = storedInteger(value, 64);
+  return { value: padIdentifier(digits, format), precisionRisk: digits.length > 15 };
 }
 
 export function quantityValue(value, numeric = false) {

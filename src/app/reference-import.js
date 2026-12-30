@@ -77,7 +77,10 @@ async function applyLiveChannelProfile(source,profile){
  if(source.file){
   parsed=(await readWorkbook(source.file,'raw',null,{
    selectSheets({sheets}){const matches=sheets.filter(x=>x.name===profile.sheetName);if(matches.length!==1)throw Error('저장한 Return ASN 시트를 찾지 못했어요.');return [{kind:'raw',sheetIndex:matches[0].index}];},
-   selectColumns({rows}){return getMapping(rows);}
+   selectColumns({rows}){return getMapping(rows);},
+   // This is the same currently connected file; every normalized field
+   // except returnChannel is compared before mutating the live source.
+   confirmLongNumericOrderIdentifiers:()=>getState()===state&&state.data.raw===original
   })).raw;
  }else{
   const rows=Engine.parseDelimited(source.text);parsed=Engine.table('raw',rows,getMapping(rows));
@@ -140,7 +143,8 @@ async function applyMappedResult(parsed,source,headerOnlyKinds=[],tx){
  updateDataRows();
  if(Object.keys(next).length&&navigation.isPhysical())refreshPhysicalReference();
  const applied=Object.keys(next).length>0||!!parsed.phoneOrders?.length;
- const warning=typeof result==='string'?result:'';
+ const precisionWarning=parsed.orderIdentifierRisk?l('긴 주문번호 확인 완료 · RAW 저장값 그대로 연결','Long order IDs verified · Stored RAW values connected'):'';
+ const warning=[typeof result==='string'?result:'',precisionWarning].filter(Boolean).join(' · ');
  return {applied,warning};
 }
 const headersOnly=()=>l('열 연결 저장 완료 · 기존 데이터 유지','Column mappings saved · Existing data kept');
@@ -182,7 +186,7 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
   // Give the main screen a paint opportunity before decompression or indexing.
   await new Promise(resolve=>setTimeout(resolve,0));
   tx=await MappingUI.begin(null,'file',{canChangeProfile:reusable&&!pairedProfile,autoProfile:true,pairedProfile,workbookFile:retry?null:file,onReview:(kind,waiting)=>{
-   if(waiting)beamRawStatus('review',kind==='profile'?l('RAW에 사용할 프로필 선택 대기 중','Waiting for the workbook profile'):kind==='sheet'?l('시트 연결 확인 대기 중','Waiting for worksheet mapping'):l('열 연결 확인 대기 중','Waiting for column mapping'),false);
+   if(waiting)beamRawStatus('review',kind==='profile'?l('RAW에 사용할 프로필 선택 대기 중','Waiting for the workbook profile'):kind==='sheet'?l('시트 연결 확인 대기 중','Waiting for worksheet mapping'):kind==='precision'?l('긴 주문번호 원본 확인 대기 중','Waiting for order ID verification'):l('열 연결 확인 대기 중','Waiting for column mapping'),false);
    else beamRawStatus('read',l('통합 RAW 읽는 중…','Reading combined workbook…'));
   }});
   workbookSource=createWorkbookSource(file);

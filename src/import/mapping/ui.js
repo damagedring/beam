@@ -273,6 +273,13 @@ export function createMappingUI({
    profileNote=t('선택한 프로필로 연결 완료','Connected with the selected profile');
   }
   const hooks={
+   // Organization-mapped sources retain strict admission. A local operator
+   // may deliberately confirm the exact stored order IDs for this import only.
+   ...(!canonical&&sourceType==='file'?{async confirmLongNumericOrderIdentifiers({count,first}){
+    const message=t('16자리 이상 숫자 주문번호 셀이 '+count+'개 있어요. 첫 위치: '+first.sheet+' · '+first.row+'행 '+first.column+'열. Excel은 15자리 이후 숫자를 잃을 수 있습니다. 파일에 기록된 값만 사용하며 사라진 자릿수는 복구할 수 없습니다. 원본 주문번호와 모두 대조한 경우에만 연결하세요.',
+       count+' numeric order ID cells have 16 or more digits. First: '+first.sheet+' · Row '+first.row+', column '+first.column+'. Excel may have changed digits after the 15th. Beam uses only the stored values and cannot recover lost digits. Connect only after checking all affected IDs against the original source.');
+    return review('precision',()=>uiConfirm(message,{title:t('긴 주문번호 확인','Verify long order IDs'),accept:t('원본 대조 완료 · 연결','Source verified · Connect')}));
+   }}:{}),
    async selectSheets({sheets,wantedKind,previewSheet}){
     const selectedKinds=wantedKind?[wantedKind]:kinds;
     if(!wantedKind&&workbookFile&&visibleProfileCount(sourceStore.profiles)>1)await reviewProfilePair(sheets,selectedKinds,previewSheet);

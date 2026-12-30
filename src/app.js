@@ -162,7 +162,7 @@ const { tr, uiData, setUI, refreshUI, localizeStatic, invalidateProtectedText }=
 });
 bindConfirmationKeys(document);
 const askToConfirm = createActionConfirmation(document, beamL);
-function uiConfirm(message){return askToConfirm(uiData(message));}
+function uiConfirm(message,options){return askToConfirm(uiData(message),options);}
 const ui=tr;
 const productCollator=new Intl.Collator('ko-KR',{numeric:true,sensitivity:'base'});
 function sortProductRows(rows){const namesByKey=new Map();for(const r of rawRows(state.receipt)){const k=Engine.key(r);if(!namesByKey.has(k))namesByKey.set(k,new Set());if(String(r.name||'').trim())namesByKey.get(k).add(r.name);}const masterNames=uiIndex().masterNames;const actualName=r=>{const names=namesByKey.get(r.key);if(!r.unregistered&&names&&!names.size)return '';if(['ASN 상품명 없음','상품 정보 없음'].includes(r.name)&&!names?.has(r.name)&&!masterNames.has(r.name))return '';return String(r.name||'').trim();};const group=s=>!s?3:/^[0-9]/.test(s)?0:/^[A-Za-z]/.test(s)?1:2;return rows.map((r,i)=>({r,i,name:actualName(r)})).sort((a,b)=>group(a.name)-group(b.name)||productCollator.compare(a.name,b.name)||productCollator.compare(String(a.r.sku||''),String(b.r.sku||''))||productCollator.compare(String(a.r.barcode||''),String(b.r.barcode||''))||String(a.r.key||'').localeCompare(String(b.r.key||''),'en')||a.i-b.i).map(x=>x.r);}
