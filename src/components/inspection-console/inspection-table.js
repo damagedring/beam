@@ -22,7 +22,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  panel.append(toolbar,sourceNote,viewport,footer,picker);document.body.append(toggle,panel);
  let target=null,model=null,visible=[],mode='accepted',filters=new Map(),sort=null,selection=null,drag=null,frame=0,generation=0,pending=false,pickerCol=null,lastWindow='';
  let rememberedView=null,restoreView=null,gestureReadyAt=0;
- let lastSelection='',visibleUnits=0,labelLocale=null,widthCache=null;
+ let lastSelection='',visibleUnits=0,widthCache=null;
  let currentScope=null,opened=false,closeTimer=0,loadedToken=null,loadedSource=null;const muted=new Map(),orders=new Map(),columnVisibility=new Map();let columns=[],fullOrder=[],schema='',columnDrag=null,displayWidths=[],baseWidths=[],offsets=new Float64Array(1),selectionType=null,headerSelect=null,resizeDrag=null,resizeTap=null;const columnSizes=new Map(),rowSizes=new Map();
  const rect=node=>node?.getClientRects().length?node.getBoundingClientRect():null;
  function geometry(){
@@ -31,14 +31,12 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   const lower=docks().map(rect).filter(r=>r&&r.height>0&&r.top>80);
   const bottom=lower.length?Math.min(...lower.map(r=>r.top))-8:window.innerHeight-14;
   const top=clamp((id?.bottom??subject.top)+12,56,Math.max(56,bottom-150));
-  const write=(node,name,value)=>{if(node.style.getPropertyValue(name)!==value)node.style.setProperty(name,value);};
-  write(panel,'--source-table-top',Math.round(top)+'px');
-  write(panel,'--source-table-bottom',Math.max(0,window.innerHeight-bottom)+'px');
+  panel.style.setProperty('--source-table-top',Math.round(top)+'px');
+  panel.style.setProperty('--source-table-bottom',Math.max(0,window.innerHeight-bottom)+'px');
   const toggleTop=Math.max(top,Math.min(window.innerHeight-58,bottom-48));
-  write(toggle,'--source-toggle-top',Math.round(toggleTop)+'px');
+  toggle.style.setProperty('--source-toggle-top',Math.round(toggleTop)+'px');
  }
  function updateLabels(){
-  const locale=l('ko','en');if(labelLocale===locale)return;labelLocale=locale;
   toggle.textContent=l('표 보기 ↑','Table ↑');
   toggle.setAttribute('aria-label',l('원본 표 페이지 열기','Open source table page'));
   back.textContent=l('검수 화면으로 돌아가기','Return to inspection');back.setAttribute('aria-keyshortcuts','Escape');
@@ -385,8 +383,8 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   if(p&&canReturn(event.target)&&p.clientY-start.y>65&&Math.abs(p.clientX-start.x)<50)close({focus:true});
  },{passive:true});
  panel.addEventListener('touchcancel',()=>returnTouch=null,{passive:true});
- let compact=window.innerWidth<=760,resizeFrame=0;
- const resized=()=>{if(resizeFrame)return;resizeFrame=window.requestAnimationFrame(()=>{resizeFrame=0;if(!eligible())return;geometry();const next=window.innerWidth<=760;if(opened&&model){if(next!==compact)paint();else drawWindow();}compact=next;});};
+ let compact=window.innerWidth<=760;
+ const resized=()=>{if(!eligible())return;geometry();const next=window.innerWidth<=760;if(opened&&model){if(next!==compact)paint();else drawWindow();}compact=next;};
  window.addEventListener('resize',resized);
  window.visualViewport?.addEventListener('resize',resized);
  window.visualViewport?.addEventListener('scroll',resized);

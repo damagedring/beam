@@ -145,6 +145,7 @@ function renderWindow(container,{advance=false,focus=false,reveal=false}={}){
   layout.lanes=null;container.replaceChildren(...railRows);
  }
  if(container.hidden!==!rows.length)container.hidden=!rows.length;
+ layout.observer?.disconnect();
  if(layout.frame)browser.cancelAnimationFrame(layout.frame);
  function align(){
   if(!rows.length||!wrap.getClientRects().length)return;
@@ -153,14 +154,12 @@ function renderWindow(container,{advance=false,focus=false,reveal=false}={}){
   const centers=rows.map(center);
   railRows.forEach((lane,i)=>{const y=centers[i]+'px';if(lane.style.top!==y)lane.style.top=y;});
  }
- // Keep a single observer for the ledger's lifetime; retained desktop rows
- // stay observed and only arrivals/departures change the observed set.
+ // Reuse the observer allocation, but preserve the original re-observation
+ // and alignment timing; subpixel rail alignment is part of the design.
  layout.align=align;
- layout.observer??=new browser.ResizeObserver(()=>{if(!layout.frame)layout.align?.();});
- const targets=new Set([table,wrap,...rows]);
- for(const node of layout.targets??[])if(!targets.has(node))layout.observer.unobserve(node);
- for(const node of targets)if(!layout.targets?.has(node))layout.observer.observe(node);
- layout.targets=targets;
+ layout.observer??=new browser.ResizeObserver(()=>layout.align?.());
+ layout.observer.observe(table);layout.observer.observe(wrap);
+ rows.forEach(row=>layout.observer.observe(row));
  layout.frame=browser.requestAnimationFrame(()=>{
   layout.frame=0;align();
   const current=container.querySelector('[aria-current=true]')??container.querySelector('button[tabindex="0"]');
