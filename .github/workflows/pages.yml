@@ -71,11 +71,11 @@ jobs:
         if: needs.scope.outputs.mode == 'full' && github.repository == 'damagedring/beam' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: node tools/scan-release-input.mjs
         env:
-          BEAM_RELEASE_AUDIO_PART_1: ${{ secrets.BEAM_RELEASE_AUDIO_PART_1 }}
-          BEAM_RELEASE_AUDIO_PART_2: ${{ secrets.BEAM_RELEASE_AUDIO_PART_2 }}
-          BEAM_RELEASE_AUDIO_PART_3: ${{ secrets.BEAM_RELEASE_AUDIO_PART_3 }}
-          BEAM_RELEASE_AUDIO_PART_4: ${{ secrets.BEAM_RELEASE_AUDIO_PART_4 }}
-          BEAM_RELEASE_AUDIO_PART_5: ${{ secrets.BEAM_RELEASE_AUDIO_PART_5 }}
+          BEAM_RELEASE_AUDIO_PART_1: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_1 }}
+          BEAM_RELEASE_AUDIO_PART_2: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_2 }}
+          BEAM_RELEASE_AUDIO_PART_3: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_3 }}
+          BEAM_RELEASE_AUDIO_PART_4: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_4 }}
+          BEAM_RELEASE_AUDIO_PART_5: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_5 }}
       - id: build
         run: npm run build
         timeout-minutes: 5
@@ -209,11 +209,11 @@ jobs:
         if: needs.scope.outputs.mode == 'full' && github.repository == 'damagedring/beam' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: node tools/scan-release-input.mjs
         env:
-          BEAM_RELEASE_AUDIO_PART_1: ${{ secrets.BEAM_RELEASE_AUDIO_PART_1 }}
-          BEAM_RELEASE_AUDIO_PART_2: ${{ secrets.BEAM_RELEASE_AUDIO_PART_2 }}
-          BEAM_RELEASE_AUDIO_PART_3: ${{ secrets.BEAM_RELEASE_AUDIO_PART_3 }}
-          BEAM_RELEASE_AUDIO_PART_4: ${{ secrets.BEAM_RELEASE_AUDIO_PART_4 }}
-          BEAM_RELEASE_AUDIO_PART_5: ${{ secrets.BEAM_RELEASE_AUDIO_PART_5 }}
+          BEAM_RELEASE_AUDIO_PART_1: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_1 }}
+          BEAM_RELEASE_AUDIO_PART_2: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_2 }}
+          BEAM_RELEASE_AUDIO_PART_3: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_3 }}
+          BEAM_RELEASE_AUDIO_PART_4: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_4 }}
+          BEAM_RELEASE_AUDIO_PART_5: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_5 }}
       - id: build
         run: npm run build
         timeout-minutes: 5
@@ -271,11 +271,11 @@ jobs:
         if: needs.scope.outputs.mode == 'full' && github.repository == 'damagedring/beam' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: node tools/scan-release-input.mjs
         env:
-          BEAM_RELEASE_AUDIO_PART_1: ${{ secrets.BEAM_RELEASE_AUDIO_PART_1 }}
-          BEAM_RELEASE_AUDIO_PART_2: ${{ secrets.BEAM_RELEASE_AUDIO_PART_2 }}
-          BEAM_RELEASE_AUDIO_PART_3: ${{ secrets.BEAM_RELEASE_AUDIO_PART_3 }}
-          BEAM_RELEASE_AUDIO_PART_4: ${{ secrets.BEAM_RELEASE_AUDIO_PART_4 }}
-          BEAM_RELEASE_AUDIO_PART_5: ${{ secrets.BEAM_RELEASE_AUDIO_PART_5 }}
+          BEAM_RELEASE_AUDIO_PART_1: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_1 }}
+          BEAM_RELEASE_AUDIO_PART_2: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_2 }}
+          BEAM_RELEASE_AUDIO_PART_3: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_3 }}
+          BEAM_RELEASE_AUDIO_PART_4: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_4 }}
+          BEAM_RELEASE_AUDIO_PART_5: ${{ secrets.BEAM_RELEASE_AUDIO_B_PART_5 }}
       - name: Require both complete shards and every independent check
         if: needs.scope.outputs.mode == 'full'
         run: node tools/ci-gates.mjs verify
