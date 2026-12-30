@@ -144,8 +144,8 @@ against the saved reference and preceding retained observations; separated
 items keep their original scan and undo evidence. Completion stages the final
 box-close action without changing the active draft before a successful Finish.
 
-Outbound alternate RAW files remain **comparison only**. Inventory supports a
-single local, selected-scope changed-reference reconciliation; it does not
+Outbound and Inventory support a single local, selected-scope
+changed-reference reconciliation; it does not
 replace the connected workbook, global source index, reference/run identity,
 profile mappings, demand or siblings. The original physical observations
 remain immutable. See the managed Inventory evidence below.
@@ -189,3 +189,23 @@ validates the effective reference digest and reconstructs only that scope.
 Portable Inventory version 2 preserves reclassification chronology and hashes
 without workbook bytes, unrelated rows or formerly-unknown raw inputs.
 Organization-admitted scopes still cannot apply an alternate RAW.
+
+Outbound scoped reference drafts and completions use schema 5, with a version 2
+complete action manifest. The draft keeps original independently reconnectable
+carton rows and the separate effective candidate rows; copy and exact revision
+CAS verify both original and candidate scoped digests and the persisted action
+prefix. The reclassification action binds the original retained Each scan ID,
+original open group and new effective product identity; original scan product,
+input, time, quantity and outcome remain immutable. A later ordinary scan
+records its effective product and explicit FULL quantity in the same ledger.
+The selected scope's effective rows change only after physical recheck and
+verified persistence. All other source rows, original workbook/run identity,
+profile mappings, order demand and closed scan evidence remain unchanged.
+Order coverage uses only the selected scope's validated expected-quantity delta.
+A detached local work copy preserves the candidate and original evidence, but
+Outbound still requires reconnecting the exact original RAW before Finish.
+Scoped completion and portable archive checks require complete version 2 action
+coverage; original unknown input remains redacted in portable version 2 even
+if the product is now identified. Scoped completion corrections remain blocked
+until correction can preserve this audit. Organization-admitted or conflicting
+references stay comparison-only and cannot release a hold through replacement.

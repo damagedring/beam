@@ -1,7 +1,8 @@
 import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
 import { createCartonIndex } from '../../domain/carton-verification.js';
 import { maxCompletionEvents } from '../../platform/inspection-completion-record.js';
-import { decodeOutboundDraft, outboundActionDraftVersion, managedLooseDraftVersion, outboundDraftKey, outboundDraftVersion } from './draft-record.js';
+import { decodeOutboundDraft, outboundActionDraftVersion, managedLooseDraftVersion, scopedOutboundDraftVersion, outboundDraftKey, outboundDraftVersion } from './draft-record.js';
+import {outboundScopedReferenceProof} from '../../platform/outbound-working-reference.js';
 import { discardOutboundCheckpoint, outboundDraftSummaryKey, readOutboundCheckpoint, withOutboundDraftLock,
   writeOutboundCheckpoint, verifyOutboundDraftCoordination, sealOutboundCopy, restoreOutboundCopy } from './draft-evidence.js';
 
@@ -41,10 +42,10 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     e.actionCapture=actionCapture;
     const {group,box,key,jobId,revision,savedAt,run,controls}=e;
     return e.entry={
-      schemaVersion:effective.managedLoose?managedLooseDraftVersion:actionCapture?outboundActionDraftVersion:outboundDraftVersion,workspaceId:workspace,...effective,order:group.id,box,key,jobId,revision,savedAt,
+      schemaVersion:effective.scopedReference?scopedOutboundDraftVersion:effective.managedLoose?managedLooseDraftVersion:actionCapture?outboundActionDraftVersion:outboundDraftVersion,workspaceId:workspace,...effective,order:group.id,box,key,jobId,revision,savedAt,
       ...(actionCapture?{actionManifest:actionCapture.manifest}:{}),
       ...controls,
-      ...(run?{run}:{}),rows:captureCarton(group,box),
+      ...(run?{run}:{}),rows:effective.scopedReference?known.get(key)?.rows??captureCarton(group,box):captureCarton(group,box),
     };
   };
   const flush=()=>{
@@ -165,7 +166,7 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
   async function readSelected(row){
     if(pending.has(row.key))return null;
     const entry=decodeOutboundDraft(await store.read(row.key),workspace,row.key);
-    if(!entry||(row.revision!==undefined&&row.revision!==entry.revision)||!draftCarton(entry))return null;
+    if(!entry||(row.revision!==undefined&&row.revision!==entry.revision)||!draftCarton(entry)||entry.scopedReference&&!await outboundScopedReferenceProof(entry.scopedReference,entry.rows))return null;
     const {completed,retired}=await disposition([entry]);
     if(completed.has(entry.revision)||retired.has(entry.revision))return null;
     return entry.actionManifest===undefined?entry:readOutboundCheckpoint(store,entry);
@@ -255,12 +256,15 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     if(change&&agrees(change.group.external,group.external))revisions.add(change.revision);
     return [...revisions].map(revision=>({key,revision}));
   }
-  function lockFinish(group,box,id,task,archiveBinding){
+  function lockFinish(group,box,id,task,archiveBinding,scopedReference){
     const key=outboundDraftKey(workspace,group.id,box);
     return withOutboundDraftLock(key,async()=>{
       const current=await store.read(key), expected=owned.get(key);
       // A stale copy of the same work cannot sign off a superseded count.
       // Separate attempts retain the existing independent Finish policy.
+      if(scopedReference?(current?.schemaVersion!==scopedOutboundDraftVersion||current.jobId!==id||current.revision!==expected||
+         JSON.stringify(current.scopedReference)!==JSON.stringify(scopedReference)):
+         current?.schemaVersion===scopedOutboundDraftVersion)return 'draft-stale';
       const superseded=current?.jobId===id && current.revision!==expected;
       const discarded=!current && expected && known.get(key)?.jobId===id;
       if(superseded||discarded)return 'draft-stale';
@@ -320,7 +324,10 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
       if(completed.has(expected)||retired.has(expected)||!current())return null;
       const {actionCapture,...effective}=state;
       if(!actionCapture || !effective.managedLoose)return null;
-      const entry={...prior,...effective,revision:crypto.randomUUID(),savedAt:Date.now(),actionManifest:actionCapture.manifest};
+      if(prior.scopedReference&&(!effective.scopedReference||JSON.stringify(prior.scopedReference)!==JSON.stringify(effective.scopedReference)))return null;
+      if(effective.scopedReference&&(!prior.scopedReference&&(prior.schemaVersion!==managedLooseDraftVersion||!generation||!prior.run||!prior.localRecovery)||
+         !await outboundScopedReferenceProof(effective.scopedReference,prior.rows)))return null;
+      const entry={...prior,...effective,...(effective.scopedReference?{schemaVersion:scopedOutboundDraftVersion}:{}),revision:crypto.randomUUID(),savedAt:Date.now(),actionManifest:actionCapture.manifest};
       if(!decodeOutboundDraft(entry,workspace,key))return null;
       if(!await writeOutboundCheckpoint(store,entry,expected,actionCapture))return null;
       const proof=await readOutboundCheckpoint(store,entry);

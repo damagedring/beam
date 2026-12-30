@@ -52,13 +52,14 @@ export function archiveProjectionEntry(route,owner,at,record) {
 
 export function cartonArchiveEntry(route,scope,completion,capture) {
   const {workflow,workspaceId,referenceId,runId,groupId,box}=scope;
-  const {revision,completedAt,outcome,events,archive,managedInventory}=completion;
+  const {revision,completedAt,outcome,events,archive,managedInventory,scopedReference}=completion;
   const lineage={root:[workspaceId,workflow,referenceId,runId,groupId,box],
     originalCompletedAt:completion.archiveOriginalAt??completedAt,parent:completion.predecessor?.revision??null};
   const source={revision,completedAt,outcome,events,snapshot:archive,lineage,
-    ...(capture?{evidence:capture.evidence}:{}),...(managedInventory?{managedInventory}:{})};
+    ...(capture?{evidence:capture.evidence}:{}),...(managedInventory?{managedInventory}:{}),...(scopedReference?{scopedReference}:{})};
   if(!archive||workflow==='outbound'&&(!capture||capture.evidence.partial)||
-   (archive.version===4)!==!!managedInventory||
+   (archive.version===4)!==!!managedInventory|| (archive.version===5)!==!!scopedReference||
+   scopedReference&&(workflow!=='outbound'||capture?.evidence.version!==2)||
    managedInventory&&(workflow!=='inventory'||!decodeManagedInventoryState(managedInventory,events,{completed:true})))throw Error('Inspection evidence is incomplete');
   const evidence={version:1,workflow,source,...(capture?{actions:capture.actions}:{})};
   return completionDelivery(route,{workspaceId,workflow,runId,revision},completedAt,JSON.stringify(evidence));

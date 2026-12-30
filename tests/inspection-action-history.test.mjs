@@ -68,3 +68,30 @@ test('inner box boundaries and unrecognized input keep their distinct evidence a
  ]);
  assert(validateActionCoverage(actions,cap.manifest,work.completionSnapshot('outbound',group,box)));
 });
+
+
+import {captureCarton} from '../src/features/cartons/drafts.js';
+import {decodeOutboundScopedReference,outboundWorkingReferenceDigest} from '../src/platform/outbound-working-reference.js';
+import {scanLooseBoxRecheck} from '../src/features/cartons/loose-box-recheck.js';
+test('scoped Outbound original FULL observations stay immutable and later FULL captures exact effective identity',async()=>{
+ const {work,group,at}=fixture(),box=row.box;
+ assert.equal(work.scan('outbound',group,box,'00006',at,'case'),'accepted');
+ assert(work.startManagedLoose(group,box,{capacity:20,command:'NEXT BOX'}));
+ assert.equal(work.scan('outbound',group,box,'NEW-CODE',at),'unexpected');
+ const candidate=createCartonIndex([row,{...row,sku:'NEW',barcode:'NEW-CODE',name:'New item',qty:1,verification:{unit:'each'}}]).groups.get(row.group);
+ const rows=captureCarton(candidate,box),reference=decodeOutboundScopedReference({version:1,before:await outboundWorkingReferenceDigest(captureCarton(group,box)),after:await outboundWorkingReferenceDigest(rows),rows},group.id,box);
+ const binding={workId:'work',cartonId:box,revision:'rev',referenceRevision:'ref',innerBox:1};
+ let plan=work.beginOutboundRawRecheck(group,box,binding,reference);assert(plan);
+ plan=scanLooseBoxRecheck(plan,binding,'NEW-CODE').state;
+ const staged=work.stageOutboundRawRecheck(group,box,plan,binding,reference);assert(staged);
+ assert(work.looseHeld('outbound',group,box));assert(work.restoreDraft(group,box,staged));assert(!work.looseHeld('outbound',group,box));
+ assert.equal(group.qty,12);assert.equal(work.outboundOrderExpected(group),13);
+ assert.equal(work.scan('outbound',group,box,'00006',at,'case'),'accepted');
+ const effective=work.completionSnapshot('outbound',group,box,true),capture=work.outboundCompletionActionCapture(group,box),actions=capture.tail(0);
+ assert.equal(capture.manifest.version,2);assert(validateActionCoverage(actions,capture.manifest,effective));
+ assert.equal(effective[0].caseUnitsOverride,6);assert.equal(effective.at(-1).caseUnitsOverride,6);assert(effective.at(-1).product.known);
+ const unknown=actions.find(action=>action.kind==='scan'&&action.input==='NEW-CODE');assert(!unknown.product.known);
+ assert.equal(actions.find(action=>action.kind==='reclassify').scanId,unknown.scanId);
+ assert(!validateActionCoverage(actions,{...capture.manifest,version:1},effective));
+ assert.equal(work.scopeProgress('outbound',group,box).covered,13);
+});

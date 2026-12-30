@@ -70,7 +70,7 @@ function managedInventoryAudit(events,scope,state){
  return rows;
 }
 export function cartonScanHistory({events,scope,actions,evidence,mode,managedInventory}) {
- const accepted=[],exceptions=[],finalIds=new Set(events.map(e=>e.id)), scans=new Map();
+ const accepted=[],exceptions=[],finalIds=new Set(events.map(e=>e.id)), scans=new Map(),projected=new Map();
  for(const e of events){
   const b={...base(e,scope),observed:e.observation?.result??e.result,originalAt:e.observation?.physicalAt,name:e.coverageEligible?e.name:e.observation?.product?.name,brand:e.coverageEligible?e.brand:undefined,expectedQuantity:e.coverageEligible?e.expected:null,carton:e.box}, covered=e.covered??0;
   if(managedInventory)b.note=[e.unit==='case'?'FULL':'',e.innerBox===undefined?'':'Inner carton: '+e.innerBox].filter(Boolean).join(' · ');
@@ -78,12 +78,16 @@ export function cartonScanHistory({events,scope,actions,evidence,mode,managedInv
   if(covered<e.qty)exceptions.push({...b,quantity:e.qty-covered,status:e.key===null?'unknown':e.coverageEligible?'excess':'unverified'});
  }
  const audit=mode==='inventory'&&managedInventory?managedInventoryAudit(events,scope,managedInventory):(actions??[]).map(a=>{
-  if(a.kind==='scan')scans.set(a.scanId,a);
+  if(a.kind==='scan'){scans.set(a.scanId,a);projected.set(a.scanId,a.product);}
   const original=scans.get(a.scanId);
-  return {at:a.at,scope,input:a.input??original?.input,barcode:a.product?.barcode??original?.product?.barcode,sku:a.product?.sku??original?.product?.sku,
-   quantity:a.quantity??a.before,id:a.scanId,source:a.inputSource??original?.inputSource,originalAt:a.kind==='scan'?null:original?.at,
-   action:a.kind,status:a.kind==='scan'?(finalIds.has(a.scanId)?'retained':'removed'):a.kind==='undo'?'canceled':'',
-   observed:a.outcome,note:a.kind==='adjust'?'Before: '+a.before:a.innerBox===undefined?'':'Inner carton: '+a.innerBox,sequence:a.sequence};
+  if(a.kind==='reclassify')projected.set(a.scanId,a.product);
+  const product=a.product??projected.get(a.scanId);
+  return {at:a.at,scope,input:a.input??original?.input,barcode:product?.barcode,sku:product?.sku,
+   quantity:a.quantity??a.before??(a.kind==='reclassify'?original?.quantity:undefined),id:a.scanId,
+   source:a.inputSource??original?.inputSource,originalAt:a.kind==='scan'?null:original?.at,
+   action:a.kind,status:a.kind==='scan'?(finalIds.has(a.scanId)?'retained':'removed'):a.kind==='undo'?'canceled':a.kind==='reclassify'?'reclassified':'',
+   observed:a.outcome,note:a.kind==='adjust'?'Before: '+a.before:a.kind==='reclassify'?[a.product.name,'Inner carton: '+a.innerBox].filter(Boolean).join(' · '):
+   a.innerBox===undefined?'':'Inner carton: '+a.innerBox,sequence:a.sequence};
  });
  return {accepted,exceptions,audit,coverage:mode==='inventory'?(managedInventory?'managedInventory':'inventory'):evidence?.partial===false?'complete':actions?.length?'partial':'unavailable',workflow:mode};
 }

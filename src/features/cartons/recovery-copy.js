@@ -1,6 +1,7 @@
 import { decodeInventoryCheckpoint, decodeInventoryWorkingReference, inventoryWorkingReferenceDigest, inventoryCheckpointKey, inventoryCheckpointKind } from '../../platform/inventory-checkpoint-record.js';
 import { createCartonIndex } from '../../domain/carton-verification.js';
 import { readWorkCopy, saveWorkCopy } from '../../platform/work-copy-file.js';
+import {outboundScopedReferenceProof,outboundScopedActionMatches} from '../../platform/outbound-working-reference.js';
 import { decodeOutboundDraft, outboundDraftKey } from './draft-record.js';
 import { isActionManifest, validateActionCoverage } from '../../platform/inspection-action-history.js';
 
@@ -90,6 +91,8 @@ export async function readOutboundCopy(file, workspaceId) {
   const entry=decodeOutboundDraft(draft,workspaceId,key);
   if(!id(runGeneration)||!entry?.localRecovery||!entry.run||!Array.isArray(actions)||
      !isActionManifest(entry.actionManifest)||entry.actionManifest.partial||entry.actionManifest.capped||
-     !validateActionCoverage(actions,entry.actionManifest,entry.events))throw Error('Invalid outbound work copy');
+     !validateActionCoverage(actions,entry.actionManifest,entry.events)||
+     entry.scopedReference&&(!await outboundScopedReferenceProof(entry.scopedReference,entry.rows)||
+     !outboundScopedActionMatches(actions,entry.scopedReference)))throw Error('Invalid outbound work copy');
   return {entry,runGeneration,actions,digest:await outboundCopyDigest({runGeneration,draft,actions})};
 }

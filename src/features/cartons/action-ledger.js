@@ -7,7 +7,7 @@ export function createOutboundActionLedger() {
   const empty = () => ({ actions: [], bytes: 0, partial: false, capped: false, scanned: false, positions: new Map() });
   function append(ledger, kind, at, facts) {
     if (ledger.capped) return;
-    const source = kind === 'adjust' || kind === 'undo' ? ledger.positions.get(facts.scanId) : undefined;
+    const source = kind === 'adjust' || kind === 'undo'||kind==='reclassify' ? ledger.positions.get(facts.scanId) : undefined;
     const action = {
       kind, id: crypto.randomUUID(), sequence: ledger.actions.length + 1,
       at, timezone: timezone ??= timezoneFor(), ...facts,
@@ -34,7 +34,7 @@ export function createOutboundActionLedger() {
   }
   function checkpoint(ledger) {
     if (!ledger.scanned) return null;
-    const manifest = { version:1, count:ledger.actions.length, bytes:ledger.bytes, partial:ledger.partial, capped:ledger.capped, lastId:ledger.actions.at(-1)?.id ?? null };
+    const manifest = { version:ledger.actions.some(action=>action.kind==='reclassify')?2:1, count:ledger.actions.length, bytes:ledger.bytes, partial:ledger.partial, capped:ledger.capped, lastId:ledger.actions.at(-1)?.id ?? null };
     return { manifest, idAt: sequence => ledger.actions[sequence-1]?.id, tail: start => ledger.actions.slice(start, manifest.count), repairRevision:ledger.repairRevision };
   }
   function restore(draft) {

@@ -157,14 +157,14 @@ export function createInspectionHistoryView({view,l,workspaceId,run,page,isOpen,
   })),events.length);
  }
  function actionRow(action) {
-  const labels={scan:l('스캔','Scan'),adjust:l('수량 수정','Quantity correction'),undo:l('되돌림','Undo'),
+  const labels={scan:l('스캔','Scan'),adjust:l('수량 수정','Quantity correction'),undo:l('되돌림','Undo'),reclassify:l('기준 재대조','Reference reclassification'),
    'box-open':l('작은 박스 열기','Inner box opened'),'box-close':l('작은 박스 닫기','Inner box closed')};
   const item=card('#'+action.sequence+' · '+labels[action.kind]+(action.product?.name?' · '+action.product.name:''));
   const quantities=action.kind==='scan'?(action.unit==='case'?'FULL · ':'')+action.quantity+' EA':
    action.kind==='adjust'?action.before+' → '+action.quantity+' EA':action.kind==='undo'?action.before+' → 0 EA':'';
-  const state=action.outcome==='excess'?l('초과','Excess'):action.outcome==='unexpected'?l('예정 외','Not planned'):'';
+  const state=action.kind==='reclassify'?l('미확인 → 정상','Unverified → Accepted'):action.outcome==='excess'?l('초과','Excess'):action.outcome==='unexpected'?l('예정 외','Not planned'):'';
   const ids=action.kind==='scan'?[...new Set([action.input,action.product.sku].filter(Boolean))]:
-   action.scanSequence?[l('스캔 #','Scan #')+action.scanSequence]:[];
+   action.scanSequence?[l('스캔 #','Scan #')+action.scanSequence,...(action.kind==='reclassify'?[action.product.sku,action.product.barcode]:[])]:[];
   item.append(el('span',[...ids,quantities,state,action.innerBox?l('작은 박스 ','Inner box ')+action.innerBox:''].filter(Boolean).join(' · ')),
    el('small',date(action.at,action.timezone,true)));
   return item;

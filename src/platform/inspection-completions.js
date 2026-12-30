@@ -3,10 +3,11 @@
 import { correctionDraftKind, correctionDraftSummaryKind, correctionHeadKind, readEffectiveHead, correctionRecordKey, correctionScope, originalSummaryKey, validCorrectionHead } from './carton-completion-lineage.js';
 import { createIndexedRecoveryStore } from './indexed-recovery.js';
 import { completionDatabase, expiredReturnJournal, isDeliveryState, requiresDeliveryAdmission, writeCompletionDeliveries } from './completion-deliveries.js';
-import { completionRetentionMs, completionSummary, decodeInspectionCompletion, defaultInspectionWorkspace, encodeInspectionCompletion, isCompletionSummary, savedInventoryMethod } from './inspection-completion-record.js';
+import { completionRetentionMs, completionSummary, decodeInspectionCompletion, defaultInspectionWorkspace, encodeInspectionCompletion, isCompletionSummary, savedInventoryMethod, scopedOutboundActionMatchesReference, scopedOutboundProgressMatchesArchive, scopedOutboundSummaryMatchesCompletion } from './inspection-completion-record.js';
 
 import {decodeManagedInventoryState,managedInventoryComparisonMatches} from './managed-inventory-record.js';
 import {inventoryWorkingReferenceDigest,managedInventoryReferenceMatchesArchive} from './inventory-working-reference.js';
+import {outboundScopedReferenceProof} from './outbound-working-reference.js';
 /** @param {any} row */
 const isManagedCheckpoint=row=>[3,4].includes(row?.schemaVersion);
 /** @param {any} state */
@@ -16,7 +17,7 @@ async function overlayProof(state,reference){
  const action=overlayAction(state);
  return !!action&&await inventoryWorkingReferenceDigest(reference)===action.reference.after;
 }
-import { isInspectionEvidence, validateActionCoverage, writeInspectionActionPages } from './inspection-action-history.js';
+import { actionsPerPage, decodeInspectionActionPage, inspectionActionPageKey, isInspectionEvidence, validateActionCoverage, writeInspectionActionPages } from './inspection-action-history.js';
 import { decodeInventoryCheckpoint, deleteInventoryCheckpoint, inventoryCheckpointExpired, inventoryCheckpointKey, inventoryCheckpointKind, inventoryCheckpointRetirementKey, inventoryCheckpointRetirementKind, inventoryCheckpointScope, inventoryCheckpointSummaryKey, inventoryCheckpointSummaryKind, readOppositeInventoryCheckpoint } from './inventory-checkpoint-record.js';
 
 export { completionRetentionMs };
@@ -231,6 +232,37 @@ export function createInspectionCompletionStore({
     });
   }
 
+  /** @param {import('./inspection-completion-record.js').CompletionRecord} record */
+  async function verifyScopedOutbound(record){
+    const reference=record.scopedReference,evidence=record.evidence;
+    if(!reference||!isInspectionEvidence(evidence)||evidence.version!==2||!await outboundScopedReferenceProof(reference))return false;
+    const exactEvidence=/** @type {import('./inspection-action-history.js').InspectionEvidence} */ (evidence);
+    /** @type {import('./inspection-action-history.js').InspectionAction[]|null} */
+    const actions=await store.transact('readonly',(records,finish)=>{
+      apply(records.get(record.key), current=>{
+        if(!current||current.revision!==record.revision||JSON.stringify(current.evidence)!==JSON.stringify(evidence)||
+          JSON.stringify(current.scopedReference)!==JSON.stringify(reference)||JSON.stringify(current.events)!==JSON.stringify(record.events)||
+          JSON.stringify(current.archive)!==JSON.stringify(record.archive)){finish(null);return;}
+        /** @type {import('./inspection-action-history.js').InspectionAction[]} */const collected=[];
+        /** @param {number} page */
+        function read(page){
+          if(page>=Math.ceil(exactEvidence.count/actionsPerPage)){finish(collected);return;}
+          const key=inspectionActionPageKey(record.key,record.revision,page);
+          apply(records.get(key),raw=>{
+            const decoded=decodeInspectionActionPage(raw,key,record.revision,exactEvidence,page);
+            if(!decoded){finish(null);return;}collected.push(...decoded);read(page+1);
+          });
+        }
+        const summaryKey=record.key.replace('"inspection-record"','"inspection-summary"');
+        apply(records.get(summaryKey),summary=>{
+          if(!scopedOutboundSummaryMatchesCompletion(summary,record)){finish(null);return;}
+          read(0);
+        });
+      });
+    });
+    return !!actions&&validateActionCoverage(actions,evidence,record.events)&&scopedOutboundActionMatchesReference(reference,actions);
+  }
+
   /** @param {InspectionScope} scope @param {LegacyScope[]} [candidates] @returns {ReturnType<InspectionCompletionRepository['readHistorical']>} */
   async function readHistorical(scope, candidates = []) {
     const expired = expirationCheck();
@@ -271,6 +303,7 @@ export function createInspectionCompletionStore({
       });
     });
     if(result?.managedInventory?.version===2&&!await overlayProof(result.managedInventory,result.managedReference))return null;
+    if(result?.scopedReference&&!await verifyScopedOutbound(result))return null;
     return result;
   }
 
@@ -323,7 +356,9 @@ export function createInspectionCompletionStore({
               if (!source || expired(source)) { next(); return; }
               const decoded = decodeInspectionCompletion(source, scope.workflow, candidate.eventPrefix);
               const previous = candidate.eventPrefix === undefined;
-              const progress = decoded.status === 'ready' ? project(candidate.box, decoded.completion.events, previous) : null;
+              // Scoped references are bound to the original run/scope and their
+              // action pages, never migrated to a different interpretation.
+              const progress = decoded.status === 'ready'&&!decoded.completion.scopedReference ? project(candidate.box, decoded.completion.events, previous) : null;
               if (!progress || decoded.status !== 'ready') {
                 if (scope.box === candidate.box) {
                   if (previous) incompatible = true;
@@ -365,7 +400,8 @@ export function createInspectionCompletionStore({
         });
       });
     });
-    if(result.record?.managedInventory?.version===2&&!await overlayProof(result.record.managedInventory,result.record.managedReference))return {...result,record:null,issue:'invalid',summaries:result.summaries.filter(row=>row.box!==scope.box)};
+    if(result.record?.managedInventory?.version===2&&!await overlayProof(result.record.managedInventory,result.record.managedReference)||
+       result.record?.scopedReference&&(!result.summaries.some(row=>scopedOutboundSummaryMatchesCompletion(row,result.record))||!await verifyScopedOutbound(result.record)))return {...result,record:null,issue:'invalid',summaries:result.summaries.filter(row=>row.box!==scope.box)};
     return result;
   }
 
@@ -552,6 +588,12 @@ export function createInspectionCompletionStore({
     if(completion.managedInventory?.version===2&&(!await overlayProof(completion.managedInventory,completion.managedReference)||!managedInventoryReferenceMatchesArchive(completion.managedReference,completion.archive)))return Promise.reject(Error('Invalid scoped reference evidence'));
     if(completion.managedInventory&&(scope.workflow!=='inventory'||!decodeManagedInventoryState(completion.managedInventory,completion.events,{completed:true})||!managedInventoryComparisonMatches(completion.archive,completion.events,completion.outcome)))
       return Promise.reject(Error('Invalid managed Inventory evidence'));
+    const scoped=completion.scopedReference;
+    if(scoped&&(!capture||capture.evidence.version!==2||capture.evidence.partial||capture.evidence.capped||
+       !completion.drafts?.length||requiresDeliveryAdmission(deliveries)||!scopedOutboundProgressMatchesArchive(completion.archive,progress)||
+       decodeInspectionCompletion(encodeInspectionCompletion(scopeKey('inspection-record',scope),{...completion,evidence:capture.evidence}),scope.workflow).status!=='ready'||
+       !await outboundScopedReferenceProof(scoped)||!scopedOutboundActionMatchesReference(scoped,capture.actions))||
+       !scoped&&capture?.evidence.version===2)return Promise.reject(Error('Invalid scoped Outbound evidence'));
     if (capture && (scope.workflow !== 'outbound' || !isInspectionEvidence(capture.evidence) ||
         !validateActionCoverage(capture.actions, capture.evidence, completion.events))) {
       return Promise.reject(Error('Invalid inspection action evidence'));
@@ -559,7 +601,7 @@ export function createInspectionCompletionStore({
     return store.transact('readwrite', (records, finish) => {
       const expired = expirationCheck();
       apply(records.get(runKey(scope)), current => {
-        if (current?.run?.generation !== scope.generation) { finish('stale'); return; }
+        if (current?.run?.generation !== scope.generation || scoped&&(current.run.runId!==scope.runId||current.run.workbookId!==scope.workbookId)) { finish('stale'); return; }
         effectiveRecord(records, scope, (existing, invalid) => {
           if (invalid || (existing && !expired(existing))) { finish('scope-conflict'); return; }
           listSummaries(records, scope, expired, entries => {

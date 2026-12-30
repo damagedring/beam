@@ -158,6 +158,9 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   const scope = (mode, group, box) => job(mode, group)?.scopes.get(box);
 
   const effectiveInventoryGroup=(group,box)=>scope('inventory',group,box)?.inventoryOverlayGroup??group;
+  const effectiveOutboundGroup=(group,box)=>scope('outbound',group,box)?.outboundOverlayGroup??group;
+  const effectiveOutboundReference=(group,box)=>scope('outbound',group,box)?.scopedReference;
+  const outboundGroupForReference=(group,box,reference)=>reference?.rows?.length&&reference.rows.every(row=>row.group===group.id&&row.box===box)?createCartonIndex(reference.rows,{inferBarcode:false}).groups.get(group.id):null;
   const effectiveInventoryReference=(group,box)=>scope('inventory',group,box)?.inventoryOverlayReference;
   const inventoryGroupForReference=(group,box,reference)=>reference?
     createCartonIndex(reference.rows.map(row=>({...row,group:group.id,box,external:group.external||'',store:'',country:''})),{inferBarcode:false}).groups.get(group.id):null;
@@ -186,6 +189,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     if (mode === 'outbound' && unit === 'case' && active.innerOpen && !active.managedLoose) return null;
     const managedInventory=mode==='inventory'&&!!active.inventoryAudit;
     if(managedInventory)group=effectiveInventoryGroup(group,box);
+    else if(mode==='outbound')group=effectiveOutboundGroup(group,box);
     const actualUnit=mode==='outbound'||managedInventory?unit:'each';
     const innerBox = (mode === 'outbound'||managedInventory) && actualUnit === 'each' && active.innerOpen ? active.innerOpen : undefined;
     if(mode==='outbound'&&active.managedLoose){
@@ -214,7 +218,13 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
       if (current.events.length === 1 && !current.done.size && !current.reviewed.size) current.method = methodFor(box);
       const event=active.events.at(-1);
       if(active.managedLoose&&event.innerBox===active.innerOpen&&result==='unexpected')active.looseHold=true;
-      if (mode === 'outbound') ledger.scan(actionsFor(active), event, inputSource);
+      if (mode === 'outbound') {
+        if(active.scopedReference){
+          event.product={known:event.key!==null,sku:event.sku||'',barcode:event.barcode||'',name:event.name||'',...(event.brand?{brand:event.brand}:{})};
+          if(event.unit==='case')event.caseUnitsOverride=event.qty;
+        }
+        ledger.scan(actionsFor(active),event,inputSource);
+      }
       else {
         event.observation=managedEvent?.observation??captureInventoryObservation(event,inputSource);
         if(managedEvent)appendInventoryAction(active,{kind:'scan',event:managedEvent});
@@ -265,7 +275,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     const skuTotal = (current.totals.counts.get(target.key) || 0) - target.qty + quantity;
     if (!Number.isSafeInteger(total) || !Number.isSafeInteger(skuTotal)) return false;
     const snapshot = completionSnapshot(mode, group, box).map(event => event.id === id ? { ...event, caseUnitsOverride: quantity } : event);
-    const replay = replayCompletion(mode, group, box, snapshot);
+    const replay = replayCompletion(mode, effectiveOutboundGroup(group,box), box, snapshot);
     if (!replay) return false;
     addProgress(current.progress, active.progress, -1);
     addProgress(current.progress, replay.progress);
@@ -275,6 +285,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     current.events = current.events.map(event => event.box === box ? replacement.get(event.id) : event);
     const updated = replay.scopes.get(box);
     updated.innerOpen = active.innerOpen;updated.innerNext = active.innerNext;updated.managedLoose=active.managedLoose;updated.looseBoxSettings=active.looseBoxSettings;
+    updated.scopedReference=active.scopedReference;updated.outboundOverlayGroup=active.outboundOverlayGroup;
     updated.actions = actionsFor(active);
     ledger.append(updated.actions, 'adjust', now(), {scanId:id,before:target.qty,quantity});
     current.scopes.set(box, updated);
@@ -335,7 +346,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return true;
   }
   function snapshotDraft(active) {
-    return {innerOpen:active.innerOpen,innerNext:active.innerNext, ...(active.managedLoose?{managedLoose:true,looseBoxSettings:active.looseBoxSettings}:{}), actionCapture:ledger.checkpoint(actionsFor(active)), events:active.events.map(e=>({
+    return {innerOpen:active.innerOpen,innerNext:active.innerNext, ...(active.managedLoose?{managedLoose:true,looseBoxSettings:active.looseBoxSettings}:{}), ...(active.scopedReference?{scopedReference:active.scopedReference}:{}), actionCapture:ledger.checkpoint(actionsFor(active)), events:active.events.map(e=>({
       id:e.id,value:e.value,at:e.at,unit:e.unit,...(e.unit==='case'?{caseUnitsOverride:e.qty}:{}),
       ...(e.innerBox===undefined?{}:{innerBox:e.innerBox}),
       product:e.product??{known:e.key!==null,sku:e.sku||'',barcode:e.barcode||'',name:e.name||'',...(e.brand?{brand:e.brand}:{})},
@@ -369,7 +380,9 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     if(!group.boxes.has(box)||(correction?(!completed?.done.has(box)||completed.reviewed.has(box)):locked('outbound',group,box)))return false;
     const captured = ledger.restore(draft);
     if (!captured) return false;
-    const replay=draft.events.length ? replayCompletion('outbound',group,box,draft.events,true) : emptyJob(box);
+    const overlay=draft.scopedReference?outboundGroupForReference(group,box,draft.scopedReference):null;
+    if(draft.scopedReference&&(!overlay||correction))return false;
+    const replay=draft.events.length ? replayCompletion('outbound',overlay??group,box,draft.events,true) : emptyJob(box);
     if(!replay)return false;
     const current=job('outbound',group)||emptyJob(box);
     const old=scope('outbound',group,box);
@@ -380,6 +393,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     active.actions = captured;
     active.managedLoose = draft.managedLoose === true;
     active.looseBoxSettings = draft.looseBoxSettings;
+    if(overlay){active.outboundOverlayGroup=overlay;active.scopedReference=draft.scopedReference;}
     active.innerOpen=validInnerBox(draft.innerOpen)?draft.innerOpen:0;
     active.looseHold=active.managedLoose&&!!active.innerOpen&&active.events.some(event=>event.innerBox===active.innerOpen&&event.result==='unexpected');
     active.innerNext=Math.max(active.innerNext,active.innerOpen+1,validInnerBox(draft.innerNext)?draft.innerNext:1);
@@ -405,7 +419,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   function matchesCompletion(mode, group, box, events) {
     const local = scope(mode, group, box)?.events;
     if (!local || local.length !== events.length) return false;
-    const persisted = replayCompletion(mode, mode==='inventory'?effectiveInventoryGroup(group,box):group, box, events,false,mode==='inventory'&&!!scope(mode,group,box)?.inventoryAudit)?.events;
+    const persisted = replayCompletion(mode, mode==='inventory'?effectiveInventoryGroup(group,box):effectiveOutboundGroup(group,box), box, events,false,mode==='inventory'&&!!scope(mode,group,box)?.inventoryAudit)?.events;
     if (!persisted) return false;
     return local.every((event, i) => {
       const saved = persisted[i];
@@ -416,11 +430,14 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
         sameCapturedProduct(event, saved) && sameInventoryObservation(event.observation,saved.observation);
     });
   }
-  function restoreCompletion(mode, group, box, events,managedInventory,managedReference) {
+  function restoreCompletion(mode, group, box, events,managedInventory,managedReference,scopedReference) {
     if(mode==='inventory'&&managedInventory)return !scope(mode,group,box)?.events.length&&canScan(mode,group,box)&&replaceInventoryScope(group,box,events,managedInventory,true,managedReference);
     if (scope(mode, group, box)?.events.length || !canScan(mode, group, box)) return false;
-    const replay = replayCompletion(mode, group, box, events);
+    const overlay=mode==='outbound'&&scopedReference?outboundGroupForReference(group,box,scopedReference):null;
+    if(scopedReference&&!overlay)return false;
+    const replay = replayCompletion(mode, overlay??group, box, events);
     if (!replay) return false;
+    if(overlay){const active=replay.scopes.get(box);active.outboundOverlayGroup=overlay;active.scopedReference=scopedReference;}
     const current = job(mode, group);
     if (!current) {
       rememberJob(mode, group, replay);
@@ -502,7 +519,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   function beginManagedRecheck(group,box,binding) {
     const active=scope('outbound',group,box);
     if (!heldScope(active) || binding.innerBox!==active.innerOpen) return null;
-    return planLooseBoxRecheck({binding,group,box,held:active.events.filter(event=>event.innerBox===active.innerOpen),
+    return planLooseBoxRecheck({binding,group:effectiveOutboundGroup(group,box),box,held:active.events.filter(event=>event.innerBox===active.innerOpen),
       prior:active.events.filter(event=>event.innerBox!==active.innerOpen)});
   }
   // Build a replacement draft, including undo audit actions for separated
@@ -523,6 +540,47 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     const staged={...draft,events:draft.events.filter(event=>!remove.has(event.id)),actionCapture:ledger.checkpoint(audit)};
     if (!ledger.restore(staged)) return null;
     return staged;
+  }
+  function beginOutboundRawRecheck(group,box,binding,reference){
+    const active=scope('outbound',group,box);
+    if(!heldScope(active)||active.scopedReference||binding.innerBox!==active.innerOpen)return null;
+    const candidate=outboundGroupForReference(group,box,reference);if(!candidate)return null;
+    if((candidate.external||'')!==(group.external||'')||(candidate.das||'')!==(group.das||'')||
+       [...candidate.stores].sort().join('')!==[...group.stores].sort().join('')||[...candidate.countries].sort().join('')!==[...group.countries].sort().join(''))return null;
+    const aliases=new Map();
+    for(const row of reference.rows){
+      const identity=JSON.stringify([row.sku,row.barcode]);
+      for(const code of [row.sku,row.barcode,row.caseInput?.code,row.verification?.caseBarcode].filter(Boolean)){
+        if(code===active.looseBoxSettings.command||aliases.has(code)&&aliases.get(code)!==identity)return null;
+        aliases.set(code,identity);
+      }
+    }
+    const prior=active.events.filter(e=>e.innerBox!==active.innerOpen),held=active.events.filter(e=>e.innerBox===active.innerOpen);
+    for(const event of prior){
+      const found=matchCartonScan(candidate,box,event.value,0,event.unit,event.unit==='case'?event.qty:undefined);
+      const old=group.boxes.get(box)?.get(event.key),next=candidate.boxes.get(box)?.get(found.key);
+      if(!old||!next||JSON.stringify([old.verification,old.caseInput,old.catalogPack])!==JSON.stringify([next.verification,next.caseInput,next.catalogPack]))return null;
+      if(found.key!==event.key||(found.qty||1)!==event.qty||found.expected!==event.expected||found.sku!==event.sku||found.barcode!==event.barcode||found.name!==event.name||(found.brand||'')!==(event.brand||''))return null;
+    }
+    const plan=planLooseBoxRecheck({binding,group:candidate,box,held,prior});
+    const resolved=plan?.items.filter(item=>item.action==='keep'&&held.some(event=>event.id===item.id&&event.key===null));
+    return resolved?.length===1?plan:null;
+  }
+  function stageOutboundRawRecheck(group,box,state,binding,reference){
+    const active=scope('outbound',group,box),baseline=beginOutboundRawRecheck(group,box,binding,reference),plan=looseBoxCommitPlan(state,binding);
+    if(!baseline||!plan||JSON.stringify(baseline.items)!==JSON.stringify(state.items))return null;
+    const draft=snapshotDraft(active),audit=ledger.restore(draft),candidate=outboundGroupForReference(group,box,reference);
+    if(!audit||audit.partial||!candidate)return null;
+    const item=plan.keep.find(item=>draft.events.some(event=>event.id===item.id&&!event.product?.known)),found=item&&matchCartonScan(candidate,box,item.value);
+    if(!item||!found?.key)return null;
+    const product={known:true,sku:found.sku||'',barcode:found.barcode||'',name:found.name||'',...(found.brand?{brand:found.brand}:{})};
+    ledger.append(audit,'reclassify',now(),{scanId:item.id,innerBox:active.innerOpen,product,outcome:'accepted',reference:{before:reference.before,after:reference.after}});
+    const remove=new Set(plan.separate.map(row=>row.id));
+    for(const event of active.events)if(remove.has(event.id))ledger.append(audit,'undo',now(),{scanId:event.id,before:event.qty});
+    if(audit.partial)return null;
+    const events=draft.events.filter(event=>!remove.has(event.id)).map(event=>event.id===item.id?{...event,product}:event);
+    const staged={...draft,scopedReference:reference,events,actionCapture:ledger.checkpoint(audit)};
+    return ledger.restore(staged)&&replayCompletion('outbound',candidate,box,events,true)?staged:null;
   }
   function inventoryCanAppend(active,action,reservedActions=0,reservedBytes=0){
     return active.inventoryAudit.length+1+reservedActions<=maxManagedInventoryActions&&
@@ -648,7 +706,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   }
   return {
     innerBoxUnitCount:(group,box,n,kind='outbound')=>scope(kind,group,box)?.innerCounts.get(n)||0,
-    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, startManagedLoose, nextManagedLoose, managedLoose, managedLooseSettings, looseHeld, beginManagedRecheck, stageManagedRecheck, startInventoryManaged,startInventoryLoose,nextInventoryLoose,inventoryManaged,inventoryManagedSettings,inventoryBoxCounts,beginInventoryManagedRecheck,stageInventoryManagedRecheck,applyInventoryManagedRecheck,beginInventoryRawRecheck,stageInventoryRawRecheck,effectiveInventoryGroup,effectiveInventoryReference,inventoryCompletionState, completionSnapshot, inventoryCheckpoint, restoreInventoryCheckpoint, activateInventoryCorrection, draftSnapshot, draftCheckpoint, outboundDrafts, restoreDraft, moveDraft, matchesCompletion, restoreCompletion, evictCompletion, completionDetailBytes, clearSavedCompletions, outboundOrderProgress,
+    connect, reset: mode => sources.get(mode)?.jobs.clear(), canScan, locked, scan, undo, reviseCaseUnits, innerBoxCommand, innerBoxCounts, startManagedLoose, nextManagedLoose, managedLoose, managedLooseSettings, looseHeld, beginManagedRecheck, stageManagedRecheck,beginOutboundRawRecheck,stageOutboundRawRecheck,effectiveOutboundReference,effectiveOutboundGroup, startInventoryManaged,startInventoryLoose,nextInventoryLoose,inventoryManaged,inventoryManagedSettings,inventoryBoxCounts,beginInventoryManagedRecheck,stageInventoryManagedRecheck,applyInventoryManagedRecheck,beginInventoryRawRecheck,stageInventoryRawRecheck,effectiveInventoryGroup,effectiveInventoryReference,inventoryCompletionState, completionSnapshot, inventoryCheckpoint, restoreInventoryCheckpoint, activateInventoryCorrection, draftSnapshot, draftCheckpoint, outboundDrafts, restoreDraft, moveDraft, matchesCompletion, restoreCompletion, evictCompletion, completionDetailBytes, clearSavedCompletions, outboundOrderProgress,
     activateOutboundCorrection:(group,box,draft)=>restoreDraft(group,box,draft,true),
     reference: mode => sources.get(mode)?.reference,
     hasManagedWork: (kind='outbound') => [...sources.get(kind)?.jobs.values()||[]].some(job=>[...job.scopes].some(([box,active])=>active.managedLoose&&(kind==='outbound'||active.inventoryAudit?.length)&&!job.done.has(box)&&!job.reviewed.has(box))),
@@ -685,7 +743,18 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
       }
     },
     scopeProgress: (mode, group, box) => scope(mode, group, box)?.progress ?? emptyProgress(),
-    outboundPieceEvidence: (group, box) => pieceVerificationEvidence(group, box, scope('outbound', group, box)?.events || []),
+    outboundOrderExpected:(group,summaries=[])=>{
+      let expected=group.qty;
+      const changed=new Map(summaries.filter(row=>Number.isSafeInteger(row.scopedExpected)).map(row=>[row.box,row.scopedExpected]));
+      for(const [box,active] of job('outbound',group)?.scopes||[]){
+        if(active.scopedReference)changed.set(box,active.scopedReference.rows.reduce((n,row)=>n+row.qty,0));
+      }
+      for(const [box,next] of changed){
+        const rows=group.boxes.get(box);if(rows)expected+=next-[...rows.values()].reduce((n,row)=>n+row.expected,0);
+      }
+      return expected;
+    },
+    outboundPieceEvidence: (group, box) => pieceVerificationEvidence(effectiveOutboundGroup(group,box), box, scope('outbound', group, box)?.events || []),
     printScans: (mode, group, box) => (scope(mode, group, box)?.events || []).map(({key,qty,at})=>({key,qty,at})),
     outboundOverages: (group, box) => scope('outbound', group, box)?.overages || noMarkers,
     latest: (mode, group, box) => scope(mode, group, box)?.events.at(-1),
@@ -695,6 +764,6 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     },
     activityEvents:(mode,group,box)=>(mode==='inventory'&&box===null?job(mode,group)?.events:scope(mode,group,box)?.events)??noMarkers,
     scanCount: (mode, group, box) => (mode==='inventory'&&box===null ? job(mode,group)?.events : scope(mode,group,box)?.events)?.length || 0,
-    rows: (mode, group, box) => cartonRows(mode==='inventory'?effectiveInventoryGroup(group,box):group, box, box === null ? job(mode, group)?.totals : scope(mode, group, box)),
+    rows: (mode, group, box) => cartonRows(mode==='inventory'?effectiveInventoryGroup(group,box):effectiveOutboundGroup(group,box), box, box === null ? job(mode, group)?.totals : scope(mode, group, box)),
   };
 }

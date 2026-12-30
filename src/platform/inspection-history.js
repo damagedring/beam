@@ -1,11 +1,12 @@
+import {outboundScopedReferenceProof} from './outbound-working-reference.js';
 import { inventoryWorkingReferenceDigest } from './inventory-working-reference.js';
 import { loadPortableInventory } from '../inspection-archive/inventory.js';
 import { loadPortableOutbound } from '../inspection-archive/outbound.js';
 import { correctionHeadKind, correctionScope, originalSummaryKey, validCorrectionHead, isCorrectionSlot } from './carton-completion-lineage.js';
 import { createIndexedRecoveryStore } from './indexed-recovery.js';
 import { completionDatabase } from './completion-deliveries.js';
-import { completionRetentionMs, decodeInspectionCompletion, isCompletionSummary, validCaseQuantity } from './inspection-completion-record.js';
-import { actionsPerPage, decodeInspectionActionPage, inspectionActionPageKey, isInspectionEvidence } from './inspection-action-history.js';
+import { completionRetentionMs, decodeInspectionCompletion, isCompletionSummary, validCaseQuantity, scopedOutboundActionMatchesReference, scopedOutboundSummaryMatchesCompletion } from './inspection-completion-record.js';
+import { actionsPerPage, decodeInspectionActionPage, inspectionActionPageKey, isInspectionEvidence, validateActionCoverage } from './inspection-action-history.js';
 
 const kinds=['outbound','inventory'];
 const text=(value,max)=>typeof value==='string'?value.slice(0,max):'';
@@ -29,7 +30,7 @@ export function captureInspectionHistory({group,rows}) {
 
 // Unlike the legacy projection, current Outbound evidence must identify
 // clipped scope or product fields instead of silently changing a code.
-export function captureOutboundInspection({group,box,rows}) {
+export function captureOutboundInspection({group,box,rows,scopedReference}) {
   const overflow = (value, max) => typeof value === 'string' && value.length > max;
   if ([group?.external,group?.id,box].some(value => overflow(value,200))) return {snapshotStatus:'clipped'};
   if (!Array.isArray(rows) || rows.length > maxRows) return {snapshotStatus:'omitted'};
@@ -52,7 +53,7 @@ export function captureOutboundInspection({group,box,rows}) {
     return item ? [code, hint, units, pack] : null;
   });
   if (rulesBudget < 0 || rules.some(value => !validRule(value))) return {snapshotStatus:'omitted'};
-  return {archive:{...snapshot,version:2,rules}};
+  return {archive:{...snapshot,version:scopedReference?5:2,rules}};
 }
 
 function validRule(rule) {
@@ -69,7 +70,7 @@ export function captureInventoryInspection({group,box,rows,managedInventory}) {
 }
 
 export function readInspectionSnapshot(value){
-  if(![1,2,3,4].includes(value?.version)||typeof value.external!=='string'||value.external.length>200||
+  if(![1,2,3,4,5].includes(value?.version)||typeof value.external!=='string'||value.external.length>200||
     !Array.isArray(value.items)||!value.items.length||value.items.length>maxRows)return null;
   let budget=1_500_000;
   for(const row of value.items){
@@ -79,7 +80,8 @@ export function readInspectionSnapshot(value){
     if(budget<0)return null;
   }
   if(value.version===4&&Object.keys(value).sort().join(',')!=='external,items,version')return null;
-  if (value.version === 2) {
+  if(value.version===5&&Object.keys(value).sort().join(',')!=='external,items,rules,version')return null;
+  if (value.version === 2||value.version===5) {
     if (!Array.isArray(value.rules) || value.rules.length !== value.items.length) return null;
     let rulesBudget = 500_000;
     for (const rule of value.rules) {
@@ -127,16 +129,27 @@ export function createInspectionHistory(workspaceId,{
         const transition=managedInventory.audit.find(action=>action.kind==='reclassify');
         if(!transition||await inventoryWorkingReferenceDigest(managedReference)!==transition.reference.after)return {status:'unsupported'};
       }
-      const snapshot=candidate&&((candidate.version===4)===!!managedInventory)?candidate:null;
+      const scopedReference=decoded.completion.scopedReference;
+      if(scopedReference){
+        if(!await outboundScopedReferenceProof(scopedReference))return {status:'unsupported'};
+        const evidence=raw.evidence,actions=[];
+        for(let page=0;page<Math.ceil(evidence.count/actionsPerPage);page++){
+          const result=await readActions(entry,evidence,page,raw);
+          if(result.status!=='ready')return {status:result.status};
+          actions.push(...result.actions);
+        }
+        if(!validateActionCoverage(actions,evidence,decoded.completion.events)||!scopedOutboundActionMatchesReference(scopedReference,actions))return {status:'unsupported'};
+      }
+      const snapshot=candidate&&((candidate.version===4)===!!managedInventory)&&((candidate.version===5)===!!scopedReference)?candidate:null;
       const snapshotStatus=snapshot
         ? snapshot.version===1&&snapshot.items.some(row=>row[0].length===200||row[1].length===200||row[2].length===1000)
           ? 'legacy-limits' : 'ready'
         : raw.snapshotStatus || (raw.archive ? 'invalid' : 'legacy');
       return {status:'ready',record:{outcome:decoded.completion.outcome,completedAt:decoded.completion.completedAt,
-        snapshot,snapshotStatus,events:decoded.completion.events,evidence:raw.evidence,...(managedInventory?{managedInventory}:{}),...(managedReference?{managedReference}:{})}};
+        snapshot,snapshotStatus,events:decoded.completion.events,evidence:raw.evidence,...(managedInventory?{managedInventory}:{}),...(managedReference?{managedReference}:{}),...(scopedReference?{scopedReference}:{})}};
     } catch { return {status:'unavailable'}; }
   }
-  function readActions(entry,evidence,page) {
+  function readActions(entry,evidence,page,scopedRecord) {
     const scope = scopeOf(entry?.key,workspaceId);
     if (!scope || scope[2] !== 'outbound' || !isInspectionEvidence(evidence) ||
         !Number.isSafeInteger(page) || page < 0 || page >= Math.ceil(evidence.count / actionsPerPage)) {
@@ -149,6 +162,7 @@ export function createInspectionHistory(workspaceId,{
         if (!isCompletionSummary(summary)) { finish({status:'missing'}); return; }
         if (summary.key !== entry.key || summary.revision !== entry.revision) { finish({status:'changed'}); return; }
         if (!current(summary)) { finish({status:'expired'}); return; }
+        if(scopedRecord&&!scopedOutboundSummaryMatchesCompletion(summary,scopedRecord)){finish({status:'unsupported'});return;}
         if (!isInspectionEvidence(summary.evidence) ||
             ['version','workId','count','bytes','lastId','partial','capped'].some(field => summary.evidence[field] !== evidence[field])) {
           finish({status:'unsupported'}); return;

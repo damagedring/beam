@@ -2,6 +2,7 @@
 import { decodeInspectionEvents, maxCompletionEvents, validCaseQuantity, validInnerBox } from '../../platform/inspection-completion-record.js';
 
 import { looseBoxPreferences } from './loose-box-recheck.js';
+import {decodeOutboundScopedReference,decodeOutboundWorkingRows} from '../../platform/outbound-working-reference.js';
 import { isActionManifest } from '../../platform/inspection-action-history.js';
 
 export const outboundDraftVersion = 2;
@@ -9,6 +10,7 @@ export const outboundDraftVersion = 2;
 // only removes the parent and cannot retire the accompanying action rows.
 export const outboundActionDraftVersion = 3;
 export const managedLooseDraftVersion = 4;
+export const scopedOutboundDraftVersion = 5;
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 const record = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -52,7 +54,8 @@ export function decodeOutboundDraft(value, workspace, key) {
       typeof value.savedAt !== 'number' || !Number.isFinite(value.savedAt) ||
       !(value.innerOpen === 0 || validInnerBox(value.innerOpen)) ||
       !(validInnerBox(value.innerNext) || value.innerNext === maxCompletionEvents + 1)) return null;
-  const managed = value.schemaVersion === managedLooseDraftVersion;
+  const scoped=value.schemaVersion===scopedOutboundDraftVersion;
+  const managed = scoped||value.schemaVersion === managedLooseDraftVersion;
   const actionBacked = managed || value.schemaVersion === outboundActionDraftVersion;
   if (managed ? value.managedLoose !== true : value.managedLoose !== undefined) return null;
   if(managed){
@@ -66,11 +69,16 @@ export function decodeOutboundDraft(value, workspace, key) {
       !/^[a-f0-9]{64}$/u.test(value.recoveryBinding))) return null;
   if (value.scanUnit !== undefined && value.scanUnit !== 'each' && value.scanUnit !== 'case') return null;
   const run = value.run;
+  if(scoped&&(value.localRecovery!==true||value.recoveryBinding!==undefined||!run||!isActionManifest(value.actionManifest)||
+    value.actionManifest.version!==2||value.actionManifest.partial||value.actionManifest.capped))return null;
+  if(!scoped&&(value.scopedReference!==undefined||record(value.actionManifest)&&value.actionManifest.version===2))return null;
   if (run !== undefined && (!record(run) || !text(run.referenceId) || !run.referenceId || !text(run.runId) || !run.runId)) return null;
   const events = Array.isArray(value.events) && !value.events.length &&
     isActionManifest(value.actionManifest) && (value.actionManifest.count || value.actionManifest.partial)
     ? [] : decodeInspectionEvents(value.events, 'outbound');
   if (!events || !Array.isArray(value.rows) || !value.rows.length || value.rows.length > maxCompletionEvents ||
       !value.rows.every(row => validRow(row, /** @type {string} */ (value.order), /** @type {string} */ (value.box)))) return null;
-  return { ...value, ...(actionBacked && value.actionManifest === undefined ? {actionManifest:null} : {}), key, events, order: value.order, box: value.box, revision: value.revision, savedAt: value.savedAt, rows: value.rows };
+  const scopedReference=scoped?decodeOutboundScopedReference(value.scopedReference,value.order,value.box):null;
+  if(scoped&&(!scopedReference||!decodeOutboundWorkingRows(value.rows,value.order,value.box)||scopedReference.rows[0].external!==value.rows[0].external))return null;
+  return { ...value,...(scopedReference?{scopedReference}:{}), ...(actionBacked && value.actionManifest === undefined ? {actionManifest:null} : {}), key, events, order: value.order, box: value.box, revision: value.revision, savedAt: value.savedAt, rows: value.rows };
 }

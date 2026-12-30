@@ -20,7 +20,7 @@ const files = ['.nojekyll','LICENSE.txt','app.css','app.js','app/navigation.js',
   'platform/indexed-recovery.js','platform/organization-history.js','platform/inspection-completion-record.js','platform/inspection-completions.js', 'platform/carton-completion-lineage.js', 'platform/carton-reinspection.js', 'platform/inventory-checkpoint-record.js','platform/completion-deliveries.js','platform/inspection-input.js', 'platform/inspection-reading-anchor.js','platform/print.js','platform/reference-fingerprint.js','platform/scan-audio.js',
   'platform/inspection-history.js', 'platform/inspection-action-history.js',
   'inspection-archive/age-library.js','inspection-archive/age-suite.js','inspection-archive/audience.js','inspection-archive/canonical-json.js',
-  'platform/inventory-observation.js','platform/managed-inventory-record.js','platform/inventory-working-reference.js','inspection-archive/inventory.js','inspection-archive/blind-returns.js','inspection-archive/returns.js', 'inspection-archive/outbound.js', 'inspection-archive/local-exchange.js','app/portable-inspections.js','components/inspection-console/portable-view.js', 'inspection-archive/deflate.js','inspection-archive/frame.js','inspection-archive/passkey-vault.js','inspection-archive/protected-file.js',
+  'platform/inventory-observation.js','platform/managed-inventory-record.js','platform/inventory-working-reference.js','platform/outbound-working-reference.js','inspection-archive/inventory.js','inspection-archive/blind-returns.js','inspection-archive/returns.js', 'inspection-archive/outbound.js', 'inspection-archive/local-exchange.js','app/portable-inspections.js','components/inspection-console/portable-view.js', 'inspection-archive/deflate.js','inspection-archive/frame.js','inspection-archive/passkey-vault.js','inspection-archive/protected-file.js',
   'archive-reader/master-catalog.js','archive-reader/master-panel.js',
   'master-archive/container.js','master-archive/admission.js','master-archive/journal.js','master-archive/manager.js',
   'master-archive/master-frame.js','master-archive/reconcile.js','master-archive/zip-stored.js',
@@ -190,7 +190,7 @@ test('the inspected age suite is bundled without module imports and retains its 
 test('separate offline reader caches only hash-verified static files outside the live workspace route',async()=>{
  const html=await read('archive-reader/index.html'),worker=await read('archive-reader/offline-worker.js'),startup=await read('archive-reader/start.js');
  const assets=JSON.parse(/^const assets=(\[.*\]);$/m.exec(worker)?.[1]??'null');
- assert.ok(Array.isArray(assets)&&assets.length>10&&assets.length<=41);
+ assert.ok(Array.isArray(assets)&&assets.length>10&&assets.length<=42);
  const names=assets.map(([resource])=>resource.split('?')[0]);
  assert.equal(names.length,new Set(names).size);
  for(const [resource,digest] of assets){
@@ -204,6 +204,7 @@ test('separate offline reader caches only hash-verified static files outside the
  assert.ok(names.includes('master-archive/manager.js'));
  assert.ok(names.includes('platform/managed-inventory-record.js')); // Explicit managed portable replay dependency
  assert.ok(names.includes('platform/inventory-working-reference.js')); // Scoped reference validation dependency
+ assert.ok(names.includes('platform/outbound-working-reference.js')); // Scoped outbound replay validation dependency
  assert.equal(names.some(name=>/^(index\.html|app\.js)$|indexed-recovery|drive-export|config(?:uration)?\.json|cry-later|workbook/i.test(name)),false);
  assert.equal((worker.match(/\bfetch\s*\(/g)||[]).length,1);
  assert.match(worker,/fetch\(url,\{cache:'reload',credentials:'same-origin',redirect:'error'\}\)/);

@@ -1,5 +1,6 @@
 import { captureInventoryWorkingReference, downloadOutboundCopy, inventoryRecoveryIndex, outboundCopyBody, outboundCopyDigest,
   readInventoryCopy, readOutboundCopy, saveInventoryCopy } from './recovery-copy.js';
+import {outboundWorkingReferenceDigest} from '../../platform/outbound-working-reference.js';
 import { inventoryWorkingReferenceDigest } from '../../platform/inventory-working-reference.js';
 import { createCartonWork } from './model.js';
 import { captureCarton, draftCarton, matchingDraftCarton } from './drafts.js';
@@ -203,6 +204,7 @@ export function createCartonRecovery({ completions, drafts, workspaceId, allowed
     }
     const detached=!target&&entry.localRecovery===true&&!row.recoveryBinding;
     if(detached)target=baseline;
+    if(entry.scopedReference&&target&&await outboundWorkingReferenceDigest(captureCarton(target,entry.box))!==entry.scopedReference.before)return false;
     if(!target||!await canReplace()||!ready())return false;
     const index=detached?{groups:new Map([[entry.order,target]]),boxes:new Map([[entry.box,new Set([entry.order])]])}:
       candidate?.index??source?.index;

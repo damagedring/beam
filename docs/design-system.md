@@ -135,7 +135,7 @@ capsule, closed labels, connector lines, or row-edge stripes. No additional
 success button follows the final verified observation.
 
 The lock island's selected-RAW action is shown only for an admissible local
-Inventory scope. It includes the candidate file/sheet and keep/separate count;
+Outbound or Inventory scope. It includes the candidate file/sheet and keep/separate count;
 choosing it begins physical recheck without unlocking. The same lock progress,
 product identity, separation confirmation, failed-scan feedback and automatic
 verified release apply. Comparison-only candidates do not expose an apply

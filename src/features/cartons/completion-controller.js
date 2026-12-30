@@ -99,15 +99,16 @@ export function createCartonCompletionController({
    if(!issue&&record&&method!=='conflict'&&!work.locked(s.mode,s.group,s.box)&&work.canScan(s.mode,s.group,s.box)){
     const local=work.completionSnapshot(s.mode,s.group,s.box);
     if(!local.length){
-     if(!work.restoreCompletion(s.mode,s.group,s.box,record.events,record.managedInventory,record.managedReference))loadedStatus.issue='invalid';
+     if(!work.restoreCompletion(s.mode,s.group,s.box,record.events,record.managedInventory,record.managedReference,record.scopedReference))loadedStatus.issue='invalid';
     }else if(work.matchesCompletion(s.mode,s.group,s.box,record.events)){
      if(s.mode==='outbound'){
       const localActions=work.outboundActionCapture(s.group,s.box)?.manifest;
       if(record.evidence && (!localActions || record.evidence.workId!==drafts.workId(s.group,s.box) ||
-          record.evidence.lastId!==localActions.lastId || record.evidence.count!==localActions.count ||
+          record.evidence.version!==localActions.version || record.evidence.lastId!==localActions.lastId || record.evidence.count!==localActions.count ||
           record.evidence.partial!==localActions.partial)){
        loadedStatus.issue='completion-conflict';return;
       }
+      if(JSON.stringify(record.scopedReference)!==JSON.stringify(work.effectiveOutboundReference?.(s.group,s.box))){loadedStatus.issue='completion-conflict';return;}
       const checkpoints=drafts.finishCheckpoints(s.group,s.box);
       const linked=await completions.associateFinishedDrafts(scope,record.revision,checkpoints);
       if(statusCheck!==s||!matchesSelection(s))return;
@@ -151,7 +152,12 @@ export function createCartonCompletionController({
   const requiresAdmission=routes.some(route=>route.provider==='organization-drive'||route.provider==='archive-inbox');
   const archiveRoute=routes.find(route=>route.provider==='archive-inbox');
   if(archiveRoute)completion.archiveDelivery={destination:archiveRoute.destination,generation:archiveRoute.generation};
-  if(s.mode==='outbound') Object.assign(completion,captureOutboundInspection({group:s.group,box:s.box,rows}));
+  if(s.mode==='outbound'){
+   const scopedReference=work.effectiveOutboundReference?.(s.group,s.box);
+   if(scopedReference){if(requiresAdmission||s.source?.organizationAdmission)return false;completion.scopedReference=scopedReference;}
+   Object.assign(completion,captureOutboundInspection({group:scopedReference?work.effectiveOutboundGroup(s.group,s.box):s.group,box:s.box,rows,scopedReference}));
+   if(scopedReference&&!completion.archive)return false;
+  }
   else {
    if(work.inventoryManaged?.(s.group,s.box)){
     completion.managedInventory=work.inventoryCompletionState(s.group,s.box);
@@ -203,7 +209,7 @@ export function createCartonCompletionController({
    const commit=queued=>{
     const persist=()=>work.looseHeld?.(s.mode,s.group,s.box)||s.clearGeneration!==clearGeneration||!matchesSelection(s)
      ?'selection-changed':completions.commit(scope,completion,progress,queued,capture);
-    return capture?drafts.lockFinish(s.group,s.box,capture.evidence.workId,persist,archiveRoute?.generation):persist();
+    return capture?drafts.lockFinish(s.group,s.box,capture.evidence.workId,persist,archiveRoute?.generation,completion.scopedReference):persist();
    };
    try{committed=await commit(entries);}
    catch(error){
