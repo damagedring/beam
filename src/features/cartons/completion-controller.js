@@ -71,13 +71,13 @@ export function createCartonCompletionController({
    const method=s.mode==='inventory'?savedInventoryMethod(summaries):null;
    if(usesCorrection()){applySummaries(s.source,s.group.id,summaries);return;}
    if (s.mode === 'inventory' && scope && !issue && !record && (!method || method === (s.box === null ? 'whole' : 'box')) &&
-       !work.locked(s.mode,s.group,s.box) && work.canScan(s.mode,s.group,s.box) && !work.latest(s.mode,s.group,s.box)) {
+       !work.locked(s.mode,s.group,s.box) && work.canScan(s.mode,s.group,s.box) && !work.latest(s.mode,s.group,s.box)&&!work.inventoryManaged?.(s.group,s.box)) {
     const draft = await inventoryDrafts.read(scope, s.recovery?.revision);
     const otherMethod = await completions.inventoryCheckpointMethodConflict(scope);
     if (statusCheck !== s || !matchesSelection(s)) return;
     if (s.recovery && !draft && !work.latest(s.mode,s.group,s.box)) loadedStatus.issue = 'draft-invalid';
     else if (otherMethod) loadedStatus.issue = 'draft-method-conflict';
-    else if (draft && !work.restoreInventoryCheckpoint(s.group, s.box, draft.events)) loadedStatus.issue = 'draft-invalid';
+    else if (draft && !work.restoreInventoryCheckpoint(s.group, s.box, draft.events,draft.managedInventory)) loadedStatus.issue = 'draft-invalid';
    }
    if(record?.predecessor&&work.locked(s.mode,s.group,s.box)&&work.completionDetailBytes?.(s.mode,s.group,s.box)&&
       !work.matchesCompletion(s.mode,s.group,s.box,record.events))loadedStatus.issue='completion-conflict';
@@ -99,7 +99,7 @@ export function createCartonCompletionController({
    if(!issue&&record&&method!=='conflict'&&!work.locked(s.mode,s.group,s.box)&&work.canScan(s.mode,s.group,s.box)){
     const local=work.completionSnapshot(s.mode,s.group,s.box);
     if(!local.length){
-     if(!work.restoreCompletion(s.mode,s.group,s.box,record.events))loadedStatus.issue='invalid';
+     if(!work.restoreCompletion(s.mode,s.group,s.box,record.events,record.managedInventory))loadedStatus.issue='invalid';
     }else if(work.matchesCompletion(s.mode,s.group,s.box,record.events)){
      if(s.mode==='outbound'){
       const localActions=work.outboundActionCapture(s.group,s.box)?.manifest;
@@ -114,7 +114,7 @@ export function createCartonCompletionController({
       if(!linked){loadedStatus.issue='stale';return;}
       drafts.finishCommitted(s.group,s.box,checkpoints);
      }
-     work.finish(s.mode,s.group,s.box);
+     work.finish(s.mode,s.group,s.box,record?.managedInventory);
     }else{
      loadedStatus.issue='completion-conflict';
     }
@@ -152,7 +152,13 @@ export function createCartonCompletionController({
   const archiveRoute=routes.find(route=>route.provider==='archive-inbox');
   if(archiveRoute)completion.archiveDelivery={destination:archiveRoute.destination,generation:archiveRoute.generation};
   if(s.mode==='outbound') Object.assign(completion,captureOutboundInspection({group:s.group,box:s.box,rows}));
-  else Object.assign(completion,captureInventoryInspection({group:s.group,box:s.box,rows}));
+  else {
+   if(work.inventoryManaged?.(s.group,s.box)){
+    completion.managedInventory=work.inventoryCompletionState(s.group,s.box);
+    if(!completion.managedInventory)return false;
+   }
+   Object.assign(completion,captureInventoryInspection({group:s.group,box:s.box,rows,managedInventory:completion.managedInventory}));
+  }
   savesInFlight++;statusSave=s;onChange();
   try{
    let scope=loadedStatus&&matchesSelection(loadedStatus.selection)?loadedStatus.scope:null;
@@ -224,7 +230,7 @@ export function createCartonCompletionController({
     let applied=false;
     if(s.clearGeneration===clearGeneration&&s.source===work.reference(s.mode)&&runsBySource.get(s.source)?.generation===scope.generation){
      if(work.matchesCompletion(s.mode,s.group,s.box,events)){
-      work.finish(s.mode,s.group,s.box);
+      work.finish(s.mode,s.group,s.box,completion.managedInventory);
       applied=true;
       if(matchesSelection(s))loadedStatus={selection:s,scope,record:capture?{...completion,evidence:capture.evidence}:completion,issue:null};
       // A durable save may settle after the worker has reopened a different inspection.

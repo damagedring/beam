@@ -9,6 +9,7 @@ export function drawPortableInspection({root,record,l}){
   return node;
  };
  const outbound=record.workflow==='outbound',inventory=record.workflow==='inventory';
+ const managedInventory=inventory&&record.portableVersion===1;
  const blind=record.workflow==='blind-returns',returns=record.workflow==='returns';
  const cartonLayout=outbound||inventory||returns;
  const scope=outbound?record.order+' · '+record.carton:inventory?
@@ -57,7 +58,10 @@ export function drawPortableInspection({root,record,l}){
   if(record.omissions.includes('uncapturedActions'))root.append(make('p',
    l('확정 당시 입력을 보여요. 과거의 모든 작업 동작이 남아 있는 건 아니에요.','Showing confirmation evidence. Some prior actions were not captured.')));
  }
- if(inventory)root.append(make('p',record.omissions.includes('pastePhysicalTime')?
+ if(managedInventory)root.append(make('p',record.omissions.includes('pastePhysicalTime')?
+  l('재검수와 취소 기록을 포함해요. 붙여넣은 행은 가져온 시각과 행 번호를 보여요.','Includes recheck and undo history. Pasted rows show import time and row number.'):
+  l('원래 입력, 재검수, 취소 기록을 보여요.','Showing original inputs, rechecks and undone entries.')));
+ else if(inventory)root.append(make('p',record.omissions.includes('pastePhysicalTime')?
   l('붙여넣은 행에는 실제 스캔 시간이 없어요. 가져온 시각과 행 번호를 보여요.','Pasted rows have no original scan time. Showing import time and row number.'):
   l('완료에 남은 입력을 보여요. 취소한 입력은 포함되지 않아요.','Showing retained inputs. Undone inputs are not included.')));
  if(cartonLayout){
@@ -81,6 +85,15 @@ export function drawPortableInspection({root,record,l}){
  root.append(controls,results,navigation);
  const chunks=50;
  const intakeItems=cartonLayout||blind?null:new Map(record.items.map(item=>[item[0],item]));
+ const managedScans=managedInventory?new Map(record.audit.filter(action=>action.kind==='scan').map(action=>[action.event.id,action.event])):null;
+ const inventoryActionLabel=action=>({
+  scan:l('입력','Input'),undo:l('되돌림','Undo'),reconcile:l('재검수','Recheck'),
+  'box-open':l('작은 박스 열기','Inner box opened'),'box-close':l('작은 박스 닫기','Inner box closed'),
+ })[action.kind];
+ function managedActionDetail(action){
+  if(action.kind==='reconcile')return [l('유지 ','Kept ')+action.kept.length,l('분리 ','Separated ')+action.separated.length].join(' · ');
+  return '';
+ }
  const returnItems=new Map();
  if(returns)for(const item of record.items){
   const [sku,barcode]=item;
@@ -125,7 +138,7 @@ export function drawPortableInspection({root,record,l}){
     make('small',[sku,code,l('예정 ','Expected ')+expected+' EA',l('실물 ','Counted ')+seen+' EA'].filter(Boolean).join(' · ')));
   return line;
  }
- function chronology(item){
+ function chronology(item,ordinal){
   const line=make('li');
   if(outbound){
    const titles={scan:l('스캔','Scan'),adjust:l('수량 수정','Count corrected'),undo:l('되돌림','Undo'),
@@ -150,6 +163,24 @@ export function drawPortableInspection({root,record,l}){
    const detail=[source,item.grade,item.carton].filter(Boolean);
    if(detail.length)line.append(make('small',detail.join(' · ')));
    if(item.at)line.append(when(item.at,item.timezone));
+  }else if(managedInventory){
+   const event=item.kind==='scan'?item.event:item.kind==='undo'?managedScans.get(item.scanId):null;
+   if(event){
+    const {observation:{recordedAt,timeZone,method,importRow,product,result}}=event;
+    const label=product?.name||product?.sku||product?.barcode||l('미확인 상품','Unverified item');
+    const quantity=(event.unit==='FULL'?'FULL · ':'')+event.quantity+' EA';
+    const type=item.kind==='undo'?inventoryActionLabel(item):method==='paste'?l('붙여넣기','Pasted'):method==='camera'?l('카메라','Camera'):inventoryActionLabel(item);
+    const note=make('small',undefined,'beam-portable-meta');
+    if(item.kind==='scan'&&importRow!==null)note.append(l('원본 행 ','Source row ')+importRow+' · ');
+    note.append(when(new Date(item.kind==='scan'?recordedAt:item.at).toISOString(),item.kind==='scan'?timeZone:undefined));
+    const state=item.kind==='scan'?(result==='excess'?l('초과','Excess'):result==='unexpected'?l('예정 외','Not planned'):''):'';
+    line.append(make('strong',[type,label,quantity,state].filter(Boolean).join(' · ')),note);
+    if(event.innerBox)line.append(make('small',l('작은 박스 ','Inner box ')+event.innerBox));
+   }else{
+    line.append(make('strong',[inventoryActionLabel(item),l('작은 박스 ','Inner box ')+item.innerBox,managedActionDetail(item)].filter(Boolean).join(' · ')),
+     when(new Date(item.at).toISOString()));
+   }
+   line.value=ordinal;
   }else if(inventory){
    const {observation:{recordedAt,timeZone,method,importRow,product,result},sequence}=item;
    const type=method==='paste'?l('붙여넣기','Pasted'):method==='camera'?l('카메라','Camera'):l('입력','Input');
@@ -172,14 +203,23 @@ export function drawPortableInspection({root,record,l}){
   wrapper.setAttribute('role','region');wrapper.setAttribute('aria-label',l('보존된 검수 필드','Recovered inspection fields'));
   const info=make('p',l('원본 RAW 없음 · 보존된 검수 필드만 표시합니다.','Original RAW unavailable · Recovered fields only.'));
   const grid=make('table',undefined,'beam-portable-field-grid'),head=make('thead'),heading=make('tr'),body=make('tbody');
-  const labels={sku:l('상품 코드','SKU'),barcode:l('상품 바코드','Product barcode'),name:l('상품명','Product name'),quantity:l('기록 수량','Recorded quantity'),before:l('수정 전 수량','Previous quantity'),grade:l('등급','Grade'),scope:l('검수 범위','Scope'),carton:l('박스','Carton'),observed:l('확인 ASN','Observed ASN'),input:l('입력값','Scanned input'),status:l('기록 상태','Recorded status'),action:l('기록 동작','Recorded action'),at:l('기록 시각','Recorded time')};
+  const labels={sku:l('상품 코드','SKU'),barcode:l('상품 바코드','Product barcode'),name:l('상품명','Product name'),quantity:l('기록 수량','Recorded quantity'),unit:l('단위','Unit'),innerBox:l('작은 박스','Inner box'),before:l('수정 전 수량','Previous quantity'),grade:l('등급','Grade'),scope:l('검수 범위','Scope'),carton:l('박스','Carton'),observed:l('확인 ASN','Observed ASN'),input:l('입력값','Scanned input'),status:l('기록 상태','Recorded status'),action:l('기록 동작','Recorded action'),at:l('기록 시각','Recorded time')};
   const keys=blind?['sku','quantity','grade','scope','at']:returns?['sku','barcode','name','quantity','grade','scope','observed','carton','status','at']:
-   outbound?['sku','barcode','name','quantity','before','scope','carton','action','at']:inventory?['sku','barcode','name','quantity','scope','carton','input','status','at']:['sku','barcode','name','quantity','scope','input','at'];
+   outbound?['sku','barcode','name','quantity','before','scope','carton','action','at']:managedInventory?['sku','barcode','name','quantity','unit','scope','carton','innerBox','input','status','action','at']:inventory?['sku','barcode','name','quantity','scope','carton','input','status','at']:['sku','barcode','name','quantity','scope','input','at'];
   for(const key of keys){const th=make('th',labels[key]);th.scope='col';heading.append(th);}head.append(heading);
   const valueOf=item=>{
    if(blind)return {sku:item.sku,quantity:item.quantity,grade:item.grade,scope:record.untracked?null:record.waybill,at:item.at};
    if(returns){const product=returnItems.get(item.sku||item.barcode);return {sku:item.sku,barcode:item.barcode,name:product?.[2],quantity:item.quantity,grade:item.grade,scope:item.assignedAsn,observed:item.observedAsn,carton:item.carton,status:item.result==='pending'?l('배정 보류','Pending assignment'):l('배정됨','Assigned'),at:item.at};}
    if(outbound)return {sku:item.product?.sku,barcode:item.product?.barcode,name:item.product?.name,quantity:item.quantity,before:item.before,scope:record.order,carton:record.carton,action:({scan:l('스캔','Scan'),adjust:l('수량 수정','Count corrected'),undo:l('되돌림','Undo'),'box-open':l('작은 박스 열기','Inner box opened'),'box-close':l('작은 박스 닫기','Inner box closed')})[item.kind],at:new Date(item.at).toISOString()};
+   if(managedInventory){
+    const event=item.kind==='scan'?item.event:item.kind==='undo'?managedScans.get(item.scanId):null;
+    const observation=event?.observation;
+    const status=item.kind==='undo'?l('취소','Canceled'):({accepted:l('정상','Accepted'),excess:l('초과','Excess'),unexpected:l('예정 외','Not planned')})[observation?.result];
+    return {sku:observation?.product?.sku,barcode:observation?.product?.barcode,name:observation?.product?.name,
+     quantity:event?.quantity,unit:event?.unit,scope:record.location,carton:record.carton,innerBox:event?.innerBox??item.innerBox,
+     input:item.kind==='scan'?event?.input:null,status,action:[inventoryActionLabel(item),managedActionDetail(item)].filter(Boolean).join(' · '),
+     at:new Date(item.kind==='scan'?observation.recordedAt:item.at).toISOString()};
+   }
    if(inventory){const observation=item.observation;return {sku:observation.product?.sku,barcode:observation.product?.barcode,name:observation.product?.name,quantity:item.quantity,scope:record.location,carton:record.carton,input:item.input,status:({accepted:l('정상','Accepted'),excess:l('초과','Excess'),unexpected:l('예정 외','Not planned')})[observation.result]??observation.result,at:new Date(observation.recordedAt).toISOString()};}
    const [,,code,at,,input]=item,product=intakeItems.get(code);return {sku:product?.[1],barcode:code,name:product?.[2],quantity:1,scope:record.receipt,input,at};
   };
@@ -188,12 +228,12 @@ export function drawPortableInspection({root,record,l}){
  }
  function paint(){
   const history=view!=='comparison';
-  const source=history?(outbound?record.actions:record.events):(historicalRows??record.items);
+  const source=history?(outbound?record.actions:managedInventory?record.audit:record.events):(historicalRows??record.items);
   const pages=Math.max(1,Math.ceil(source.length/chunks));
   page=Math.min(pages-1,Math.max(0,page));
   const slice=source.slice(page*chunks,(page+1)*chunks);
   if(view==='fields')results.replaceChildren(...recordedFields(slice));
-  else{const list=make(history?'ol':'ul',undefined,'beam-portable-list');list.append(...slice.map(history?chronology:comparison));results.replaceChildren(list);}
+  else{const list=make(history?'ol':'ul',undefined,'beam-portable-list');list.append(...slice.map((item,index)=>history?chronology(item,page*chunks+index+1):comparison(item)));results.replaceChildren(list);}
   compare.setAttribute('aria-pressed',String(view==='comparison'));
   scanHistory.setAttribute('aria-pressed',String(view==='history'));
   fieldsButton.setAttribute('aria-pressed',String(view==='fields'));

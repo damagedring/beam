@@ -1164,7 +1164,7 @@ async function restoreUnfinishedCopy(file,still){
  if(!current())return false;
  const copy=await readWorkCopy(file);
  if(!current())return false;
- if(copy.format==='beam-inventory-work'||copy.format==='beam-outbound-work')return cartonWorkspace.restoreRecoveryCopy(file,current);
+ if(copy.format==='beam-inventory-work'||copy.format==='beam-managed-inventory-work'||copy.format==='beam-outbound-work')return cartonWorkspace.restoreRecoveryCopy(file,current);
  const restore=copy.format==='beam-intake-work'?returnIntake.restoreWorkCopy:
   copy.format==='beam-blind-work'?physicalReturns.restoreWorkCopy:null;
  if(!restore||!await askToConfirm(beamL('이 작업 사본을 가져올까요?','Restore this work copy?'))||!current())return false;

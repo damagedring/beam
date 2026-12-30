@@ -60,15 +60,15 @@ function validRule(rule) {
     rule.slice(1).every(value => value === null || validCaseQuantity(value));
 }
 
-export function captureInventoryInspection({group,box,rows}) {
+export function captureInventoryInspection({group,box,rows,managedInventory}) {
   if([group?.id,group?.external,box].some(value=>typeof value==='string'&&value.length>200)||
     rows?.some(row=>row.sku?.length>200||row.barcode?.length>200||row.name?.length>1000))return {snapshotStatus:'clipped'};
   const snapshot=captureInspectionHistory({group,rows});
-  return snapshot?{archive:{...snapshot,version:3}}:{snapshotStatus:'omitted'};
+  return snapshot?{archive:{...snapshot,version:managedInventory?4:3}}:{snapshotStatus:'omitted'};
 }
 
 export function readInspectionSnapshot(value){
-  if(![1,2,3].includes(value?.version)||typeof value.external!=='string'||value.external.length>200||
+  if(![1,2,3,4].includes(value?.version)||typeof value.external!=='string'||value.external.length>200||
     !Array.isArray(value.items)||!value.items.length||value.items.length>maxRows)return null;
   let budget=1_500_000;
   for(const row of value.items){
@@ -77,6 +77,7 @@ export function readInspectionSnapshot(value){
     budget-=row[0].length+row[1].length+row[2].length+32;
     if(budget<0)return null;
   }
+  if(value.version===4&&Object.keys(value).sort().join(',')!=='external,items,version')return null;
   if (value.version === 2) {
     if (!Array.isArray(value.rules) || value.rules.length !== value.items.length) return null;
     let rulesBudget = 500_000;
@@ -116,13 +117,17 @@ export function createInspectionHistory(workspaceId,{
       if(raw.revision!==entry.revision)return {status:'changed'};
       const decoded=decodeInspectionCompletion(raw,scope[2]);
       if(decoded.status!=='ready')return {status:'unsupported'};
-      const snapshot=readInspectionSnapshot(raw.archive);
+      const candidate=readInspectionSnapshot(raw.archive);
+      // A managed snapshot cannot be interpreted without its validated audit,
+      // nor can a managed completion silently fall back to the legacy shape.
+      const managedInventory=decoded.completion.managedInventory;
+      const snapshot=candidate&&((candidate.version===4)===!!managedInventory)?candidate:null;
       const snapshotStatus=snapshot
         ? snapshot.version===1&&snapshot.items.some(row=>row[0].length===200||row[1].length===200||row[2].length===1000)
           ? 'legacy-limits' : 'ready'
         : raw.snapshotStatus || (raw.archive ? 'invalid' : 'legacy');
       return {status:'ready',record:{outcome:decoded.completion.outcome,completedAt:decoded.completion.completedAt,
-        snapshot,snapshotStatus,events:decoded.completion.events,evidence:raw.evidence}};
+        snapshot,snapshotStatus,events:decoded.completion.events,evidence:raw.evidence,...(managedInventory?{managedInventory}:{})}};
     } catch { return {status:'unavailable'}; }
   }
   function readActions(entry,evidence,page) {

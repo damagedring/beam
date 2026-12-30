@@ -1,3 +1,4 @@
+import {decodeManagedInventoryState} from '../platform/managed-inventory-record.js';
 import { completionDelivery } from '../platform/completion-deliveries.js';
 import { actionsPerPage } from '../platform/inspection-action-history.js';
 import { archiveCanonicalBytes } from '../inspection-archive/canonical-json.js';
@@ -51,12 +52,14 @@ export function archiveProjectionEntry(route,owner,at,record) {
 
 export function cartonArchiveEntry(route,scope,completion,capture) {
   const {workflow,workspaceId,referenceId,runId,groupId,box}=scope;
-  const {revision,completedAt,outcome,events,archive}=completion;
+  const {revision,completedAt,outcome,events,archive,managedInventory}=completion;
   const lineage={root:[workspaceId,workflow,referenceId,runId,groupId,box],
     originalCompletedAt:completion.archiveOriginalAt??completedAt,parent:completion.predecessor?.revision??null};
   const source={revision,completedAt,outcome,events,snapshot:archive,lineage,
-    ...(capture?{evidence:capture.evidence}:{})};
-  if(!archive||workflow==='outbound'&&(!capture||capture.evidence.partial))throw Error('Inspection evidence is incomplete');
+    ...(capture?{evidence:capture.evidence}:{}),...(managedInventory?{managedInventory}:{})};
+  if(!archive||workflow==='outbound'&&(!capture||capture.evidence.partial)||
+   (archive.version===4)!==!!managedInventory||
+   managedInventory&&(workflow!=='inventory'||!decodeManagedInventoryState(managedInventory,events,{completed:true})))throw Error('Inspection evidence is incomplete');
   const evidence={version:1,workflow,source,...(capture?{actions:capture.actions}:{})};
   return completionDelivery(route,{workspaceId,workflow,runId,revision},completedAt,JSON.stringify(evidence));
 }

@@ -38,7 +38,8 @@ export function createInventoryCheckpoints(repository, onError, recoveryBinding 
       entry.attempted = true;
       try {
         if (entry.binding && entry.binding !== recoveryBinding()) throw Error('Inventory recovery authorization changed');
-        const checkpoint = entry.snapshot ? { revision: crypto.randomUUID(), events: entry.snapshot(),
+        const snapshot=entry.snapshot?.();
+        const checkpoint = snapshot ? { revision: crypto.randomUUID(), ...(Array.isArray(snapshot)?{events:snapshot}:snapshot),
           reference: entry.reference?.() } : null;
         const saved = await repository.saveInventoryCheckpoint(entry.scope, revisions.get(key) ?? null, checkpoint, entry.binding);
         if (!saved) { entry.conflict = true; onError('conflict'); continue; }
@@ -59,6 +60,26 @@ export function createInventoryCheckpoints(repository, onError, recoveryBinding 
     return running;
   }
 
+  async function verifiedManaged(scope,expected){
+    await flush();
+    const key=inventoryCheckpointKey(scope),revision=revisions.get(key);
+    if(!revision||pending.has(key)||expected!==undefined&&expected!==revision)return null;
+    const record=await repository.currentInventoryCheckpoint(scope,revision);
+    if(!record?.managedInventory||record.recoveryBinding&&record.recoveryBinding!==recoveryBinding())return null;
+    return record;
+  }
+  async function commitManagedRecheck(scope,expected,state,current=()=>true){
+    const prior=await verifiedManaged(scope,expected);
+    if(!prior||!current()||state.managedInventory.workId!==prior.managedInventory.workId)return null;
+    const {events,managedInventory}=state,checkpoint={revision:crypto.randomUUID(),events,managedInventory,
+      reference:prior.reference??undefined};
+    if(!await repository.saveInventoryCheckpoint(scope,expected,checkpoint,prior.recoveryBinding))return null;
+    const proof=await repository.currentInventoryCheckpoint(scope,checkpoint.revision);
+    if(!proof?.managedInventory||!current()||JSON.stringify(proof.events)!==JSON.stringify(events)||
+       JSON.stringify(proof.managedInventory)!==JSON.stringify(managedInventory))return null;
+    revisions.set(inventoryCheckpointKey(scope),proof.revision);
+    return proof;
+  }
   async function prepareFinish(scope) {
     await flush();
     const key = inventoryCheckpointKey(scope);
@@ -68,7 +89,7 @@ export function createInventoryCheckpoints(repository, onError, recoveryBinding 
   }
 
   return {
-    read, queue, flush, prepareFinish,
+    read, queue, flush, prepareFinish, verifiedManaged, commitManagedRecheck,
     committed(selection, scope) {
       unavailable.delete(keyFor(selection));
       revisions.delete(inventoryCheckpointKey(scope));

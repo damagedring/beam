@@ -1,3 +1,4 @@
+import {decodeManagedInventoryState} from './managed-inventory-record.js';
 import { completionRetentionMs, decodeInspectionEvents, maxCompletionEvents } from './inspection-completion-record.js';
 
 export const inventoryCheckpointKind = 'inventory-checkpoint';
@@ -49,17 +50,20 @@ export function deleteInventoryCheckpoint(records, scope) {
 }
 
 export function decodeInventoryCheckpoint(scope, entry) {
-  if (entry.kind !== inventoryCheckpointKind || ![1, 2].includes(entry.schemaVersion) ||
+  if (entry.kind !== inventoryCheckpointKind || ![1, 2, 3].includes(entry.schemaVersion) ||
       entry.key !== inventoryCheckpointKey(scope) || !Number.isFinite(entry.savedAt) ||
       typeof entry.revision !== 'string' || !entry.revision) throw Error('Invalid inventory checkpoint');
-  const events = decodeInspectionEvents(entry.events, 'inventory');
+  const managed=entry.schemaVersion===3;
+  if(!managed&&entry.managedInventory!==undefined)throw Error('Invalid legacy inventory checkpoint');
+  const state=managed?decodeManagedInventoryState(entry.managedInventory,entry.events):null;
+  const events=managed?state?.events:decodeInspectionEvents(entry.events,'inventory');
   if (!events) throw Error('Invalid inventory checkpoint events');
-  const reference = entry.schemaVersion === 2 ? decodeInventoryWorkingReference(entry.reference) : null;
-  if (entry.schemaVersion === 2 && !reference) throw Error('Invalid inventory checkpoint reference');
+  const reference = entry.schemaVersion === 2 || managed&&entry.reference!==undefined ? decodeInventoryWorkingReference(entry.reference) : null;
+  if ((entry.schemaVersion === 2 || managed&&entry.reference!==undefined) && !reference) throw Error('Invalid inventory checkpoint reference');
   const recoveryBinding = entry.recoveryBinding;
   if (recoveryBinding !== undefined && (reference || typeof recoveryBinding !== 'string' ||
       !/^[a-f0-9]{64}$/u.test(recoveryBinding))) throw Error('Invalid inventory recovery binding');
-  return { revision: entry.revision, savedAt: entry.savedAt, events, reference, recoveryBinding };
+  return { revision: entry.revision, savedAt: entry.savedAt, events, reference, recoveryBinding, ...(state?{managedInventory:state.managedInventory}:{}) };
 }
 
 // A Location cannot be counted both as a whole and by individual carton,

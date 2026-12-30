@@ -43,7 +43,7 @@ export function createManagedLooseUI({document,l,anchor,audio,begin,compare,comm
     input.setAttribute('aria-label',input.placeholder);
     go.textContent=l('입력','Scan');separate.textContent=l('분리 완료','Item separated');apply.textContent=l('저장 다시 시도','Retry save');
     options.hidden=!!state;form.hidden=!state||!!finished;separate.hidden=!pending;apply.hidden=!finished||!retry;
-    check.disabled=busy||!!active?.source?.recoveryOnly;file.disabled=back.disabled=input.disabled=go.disabled=separate.disabled=apply.disabled=busy;
+    check.disabled=busy||!!active?.source?.recoveryOnly&&active.mode==='outbound';file.disabled=back.disabled=input.disabled=go.disabled=separate.disabled=apply.disabled=busy;
     const product=pending||last;
     item.replaceChildren();
     if(product){
@@ -133,7 +133,7 @@ export function createManagedLooseUI({document,l,anchor,audio,begin,compare,comm
   return {
     open(token,units) {
       if(active&&active.key===token.key)return;
-      close();active=token;total=units;position();if(token.source?.recoveryOnly)message('원본 RAW를 다시 연결한 뒤 재검수하세요.','Reconnect the original RAW before rechecking.');else message('','');draw();(document.fullscreenElement??document.body).append(dialog);dialog.showModal();check.focus();
+      close();active=token;total=units;position();if(token.source?.recoveryOnly&&token.mode==='outbound')message('원본 RAW를 다시 연결한 뒤 재검수하세요.','Reconnect the original RAW before rechecking.');else message('','');draw();(document.fullscreenElement??document.body).append(dialog);dialog.showModal();check.focus();
     },
     close,busy:()=>busy,openFor:token=>active?.key===token.key
   };

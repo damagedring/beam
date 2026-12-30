@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { loadPortableInventory, validatePortableInventory } from '../src/inspection-archive/inventory.js';
 import { decodeInspectionEvents } from '../src/platform/inspection-completion-record.js';
 import { captureInventoryInspection } from '../src/platform/inspection-history.js';
+import { createInspectionFileCodec } from '../src/inspection-archive/protected-file.js';
 import { captureInventoryObservation } from '../src/platform/inventory-observation.js';
 
 const imported=Date.parse('2026-12-13T16:00:01.023Z');
@@ -71,4 +72,97 @@ test('valid whole and carton completions remain separate and old records do not 
  assert.equal(corrected.record.workId,carton.record.workId);
  assert.deepEqual(corrected.record.parentRevisionIds,[original.revision]);
  assert.equal(corrected.record.originalCompletedAt,original.completedAt);
+});
+
+function managedSource(carton=null){
+ const at=imported,known=(id,{unit='each',quantity=1,innerBox,source}={})=>({
+  id,value:common.barcode,at,unit,...(unit==='case'?{caseUnitsOverride:quantity}:{}),
+  ...(innerBox===undefined?{}:{innerBox}),observation:captureInventoryObservation({...common,key:'known',at,result:'accepted'},source),
+ });
+ const unknown={id:'separate-1',value:syntheticUnknown,at,unit:'each',innerBox:1,
+  observation:captureInventoryObservation({key:null,at,result:'unexpected'},'camera')};
+ const full=known('full-1',{unit:'case',quantity:4});
+ const one=known('piece-1',{innerBox:1,source:{pasteId:importId,pasteRow:2}});
+ const two=known('piece-2',{innerBox:1,source:{pasteId:importId,pasteRow:4}});
+ const canceled=known('cancel-1',{innerBox:1});
+ const audit=[
+  {kind:'scan',event:full},{kind:'box-open',innerBox:1,at},
+  {kind:'scan',event:one},{kind:'scan',event:two},{kind:'scan',event:unknown},
+  {kind:'reconcile',innerBox:1,kept:[one.id,two.id],separated:[unknown.id],at},
+  {kind:'scan',event:canceled},{kind:'undo',scanId:canceled.id,at},
+  {kind:'box-close',innerBox:1,at},
+ ];
+ return {snapshot:{version:4,external:'',items:[[common.sku,common.barcode,common.name,6,6,'']]},
+  revision:'managed-revision',outcome:'matched',completedAt,
+  events:[full,one,two],
+  managedInventory:{version:1,workId:'private-local-attempt',settings:{capacity:20,command:'PRIVATE_CUSTOM_COMMAND'},
+   innerOpen:0,innerNext:2,audit},
+  lineage:{root:['synthetic-workspace','inventory','private-reference','round-0001','로케이션-001',carton],
+   parent:null,originalCompletedAt:completedAt},
+ };
+}
+
+test('managed portable inventory preserves exact quantities, grouped original evidence, reconciliation and undo without raw unknowns',async()=>{
+ const ready=await loadPortableInventory({source:managedSource(),isCurrent:async()=>true});
+ assert.equal(ready.status,'ready');
+ const {record}=ready;
+ assert.equal(record.portableVersion,1);
+ assert.deepEqual(record.events.map(event=>[event.id,event.sequence,event.unit,event.quantity,event.innerBox]),[
+  ['full-1',1,'FULL',4,undefined],['piece-1',2,'EA',1,1],['piece-2',3,'EA',1,1],
+ ]);
+ assert.deepEqual(record.audit.map(action=>action.kind),['scan','box-open','scan','scan','scan','reconcile','scan','undo','box-close']);
+ assert.equal(record.audit[4].event.input,null);
+ assert.equal(record.audit[4].event.observation.method,'camera');
+ assert.deepEqual(record.audit[5].separated,['separate-1']);
+ assert.equal(record.audit[7].scanId,'cancel-1');
+ assert.ok(record.omissions.includes('unverifiedInput'));
+ assert.ok(record.omissions.includes('pastePhysicalTime'));
+ assert.ok(!record.omissions.includes('undoActions'));
+ const serialized=JSON.stringify(record);
+ for(const privateText of [syntheticUnknown,'private-local-attempt','PRIVATE_CUSTOM_COMMAND','private-reference'])assert.ok(!serialized.includes(privateText));
+ assert.equal(validatePortableInventory(record),true);
+ const legacy=await loadPortableInventory({source:source(),isCurrent:async()=>true});
+ assert.equal(record.workId,legacy.record.workId); // same lineage identity, not a second inspection
+});
+
+test('managed projection rejects forged effective observations, quantities, partitions, action order, privacy and downgrade',async()=>{
+ const {record}=await loadPortableInventory({source:managedSource(),isCurrent:async()=>true});
+ for(const change of [
+  value=>{value.events[0].quantity=3;},
+  value=>{value.events[1].innerBox=2;},
+  value=>{value.events[1].input='different barcode';},
+  value=>{value.events[1].observation.product.name='different product';},
+  value=>{value.audit[0].event.quantity=3;},
+  value=>{value.audit[0].event.innerBox=1;},
+  value=>{value.audit[4].event.input=syntheticUnknown;},
+  value=>{value.audit[5].kept.push('separate-1');value.audit[5].separated=[];},
+  value=>{value.audit[5].kept=['piece-1'];},
+  value=>{value.audit[7].scanId='piece-1';},
+  value=>{value.audit.pop();},
+  value=>{value.audit[2].event.observation.physicalAt=imported;},
+  value=>{value.audit[3].event.observation.importRow=2;},
+  value=>{value.items[0][4]=5;},
+  value=>{value.omissions=value.omissions.filter(item=>item!=='unverifiedInput');},
+  value=>{value.omissions.push('undoActions');},
+  value=>{delete value.portableVersion;},
+  value=>{value.settings={command:'secret'};},
+ ]){
+  const corrupted=structuredClone(record);change(corrupted);
+  assert.equal(validatePortableInventory(corrupted),false);
+ }
+ const downgraded=managedSource();downgraded.snapshot.version=3;
+ assert.equal((await loadPortableInventory({source:downgraded,isCurrent:async()=>true})).status,'unsupported');
+ const forged=managedSource();forged.events[0]={...forged.events[0],caseUnitsOverride:3};
+ assert.equal((await loadPortableInventory({source:forged,isCurrent:async()=>true})).status,'unsupported');
+ let reads=0;
+ assert.equal((await loadPortableInventory({source:managedSource(),isCurrent:async()=>++reads===1})).status,'changed');
+});
+
+test('managed Inventory portable evidence survives actual canonical frame and reopen',async()=>{
+ const {record}=await loadPortableInventory({source:managedSource('BOX-1'),isCurrent:async()=>true});
+ const codec=createInspectionFileCodec({validateProjection:validatePortableInventory});
+ const packed=await codec.seal(record,{mode:'plain',authorize:()=>true});
+ const opened=await codec.open(new Blob([packed.file]),{mode:'plain',authorize:()=>true});
+ assert.deepEqual(opened.record,record);
+ assert.equal(opened.record.audit[4].event.input,null);
 });

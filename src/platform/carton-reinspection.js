@@ -49,6 +49,7 @@ export function createCartonReinspectionDrafts({storage=createIndexedRecoverySto
      const key=head?resultKey(scope,head.attempt):originalKey;
      load(records,key,source=>{
       const decoded=decodeInspectionCompletion(source,scope.workflow);
+      if(decoded.status==='ready'&&decoded.completion.managedInventory)return finish({status:'missing-evidence'});
       if(!live(source,at)||source.key!==key||decoded.status!=='ready'||(head&&source.revision!==head.revision)){
        finish({status:'missing-source'});return;
       }

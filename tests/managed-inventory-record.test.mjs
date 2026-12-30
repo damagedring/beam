@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {decodeManagedInventoryState,decodeManagedInventoryEvent} from '../src/platform/managed-inventory-record.js';
+
+const observation=(at,product)=>({method:'field',recordedAt:at,physicalAt:null,importId:null,importRow:null,timeZone:'UTC',result:product?'accepted':'unexpected',product:product?{sku:product,barcode:product+'1',name:product}:null});
+const event=(id,unit,innerBox,sku,at=100)=>({id,value:sku?sku+'1':'UNKNOWN',at,unit,...(unit==='case'?{caseUnitsOverride:4}:{}),...(innerBox?{innerBox}:{}),observation:observation(at,sku)});
+const full=event('full','case',0,'A'),a=event('a','each',1,'A'),b=event('b','each',1,'B'),wrong=event('wrong','each',1,null);
+const scan=event=>({kind:'scan',event});
+const base={version:1,workId:'work',settings:{capacity:20,command:'NEXT BOX'},innerOpen:1,innerNext:2,audit:[scan(full),{kind:'box-open',innerBox:1,at:99},scan(a),scan(b),scan(wrong)]};
+const reconcile={kind:'reconcile',innerBox:1,kept:['a','b'],separated:['wrong'],at:101};
+test('managed inventory retains distinct FULL quantity, original observation and exact held group',()=>{
+ const decoded=decodeManagedInventoryState(base,[full,a,b,wrong]);
+ assert.ok(decoded.held);
+ assert.equal(decoded.events[0].caseUnitsOverride,4);
+ assert.deepEqual(decoded.events[3].observation,wrong.observation);
+ assert.equal(decodeManagedInventoryState(base,[full,a,b]),null);
+ assert.equal(decodeManagedInventoryState({...base,audit:[...base.audit,scan(event('extra','each',1,'A'))]},[full,a,b,wrong]),null);
+ assert.equal(decodeManagedInventoryState(base,[full,a,b,wrong],{completed:true}),null);
+});
+test('reconciliation is an exact partition and retains originals after separation',()=>{
+ const released={...base,audit:[...base.audit,reconcile]};
+ assert.equal(decodeManagedInventoryState(released,[full,a,b]).held,false);
+ assert.deepEqual(decodeManagedInventoryState(released,[full,a,b]).managedInventory.audit[4],scan(wrong));
+ assert.equal(decodeManagedInventoryState({...released,audit:[...base.audit,{...reconcile,kept:['a','b','wrong'],separated:[]}]},[full,a,b,wrong]),null);
+ assert.equal(decodeManagedInventoryState({...released,audit:[...base.audit,{...reconcile,kept:['a'],separated:['wrong']}]},[full,a,b]),null);
+ assert.equal(decodeManagedInventoryState({...released,audit:[...base.audit,{...reconcile,kept:['a','b'],separated:['full']}]},[a,b,wrong]),null);
+ const done={...released,innerOpen:0,audit:[...released.audit,{kind:'box-close',innerBox:1,at:102}]};
+ assert.ok(decodeManagedInventoryState(done,[full,a,b],{completed:true}));
+ const closedUndo={...done,audit:[...done.audit,{kind:'undo',scanId:'b',at:103}]};
+ assert.equal(decodeManagedInventoryState(closedUndo,[full,a]),null);
+});
+test('strict versioned decoder refuses malformed FULL, unknown FULL, and misattributed box',()=>{
+ assert.equal(decodeManagedInventoryEvent({...full,caseUnitsOverride:1}),null);
+ assert.equal(decodeManagedInventoryEvent({...wrong,unit:'case',caseUnitsOverride:4}),null);
+ assert.equal(decodeManagedInventoryEvent({...a,caseUnitsOverride:4}),null);
+ assert.equal(decodeManagedInventoryState({...base,innerOpen:2},[full,a,b,wrong]),null);
+ assert.equal(decodeManagedInventoryState({...base,version:2},[full,a,b,wrong]),null);
+});
+
+import {createCartonWork} from '../src/features/cartons/model.js';
+import {createCartonIndex} from '../src/domain/carton-verification.js';
+import {scanLooseBoxRecheck,confirmLooseBoxSeparation} from '../src/features/cartons/loose-box-recheck.js';
+import {decodeInspectionCompletion} from '../src/platform/inspection-completion-record.js';
+
+test('managed Inventory whole location FULL, hold, stage and checkpoint replay preserve physical evidence',()=>{
+ const index=createCartonIndex([{group:'L',box:'',external:'',sku:'A',barcode:'A1',name:'A',qty:7},{group:'L',box:'',external:'',sku:'B',barcode:'B1',name:'B',qty:1}]);
+ const group=index.groups.get('L');let i=0;
+ const work=createCartonWork(()=>100,()=>`id-${++i}`);
+ work.connect('inventory','RAW',index);
+ assert.ok(work.startInventoryManaged(group,null,{capacity:20,command:'NEXT BOX'}));
+ assert.equal(work.scan('inventory',group,null,'A1',100,'case',4),'accepted');
+ assert.ok(work.startInventoryLoose(group,null,{capacity:20,command:'NEXT BOX'}));
+ assert.equal(work.scan('inventory',group,null,'A1'),'accepted');
+ assert.equal(work.scan('inventory',group,null,'UNKNOWN'),'unexpected');
+ assert.ok(work.looseHeld('inventory',group,null));
+ assert.equal(work.scan('inventory',group,null,'B1'),null);
+ assert.equal(work.undo('inventory',group,null),false);
+ assert.equal(work.finish('inventory',group,null),false);
+ const checkpoint=work.inventoryCheckpoint(group,null)();
+ assert.ok(decodeManagedInventoryState(checkpoint.managedInventory,checkpoint.events)?.held);
+ const recovered=createCartonWork(()=>100);
+ recovered.connect('inventory','RAW',index);
+ assert.ok(recovered.restoreInventoryCheckpoint(group,null,checkpoint.events,checkpoint.managedInventory));
+ assert.ok(recovered.looseHeld('inventory',group,null));
+ const binding={workId:checkpoint.managedInventory.workId,cartonId:'L',revision:'r',referenceRevision:'ref',innerBox:1};
+ let plan=recovered.beginInventoryManagedRecheck(group,null,binding);
+ plan=scanLooseBoxRecheck(plan,binding,'A1').state;
+ plan=scanLooseBoxRecheck(plan,binding,'UNKNOWN').state;
+ plan=confirmLooseBoxSeparation(plan,binding,'id-3');
+ const staged=recovered.stageInventoryManagedRecheck(group,null,plan,binding);
+ assert.ok(staged);
+ assert.ok(recovered.looseHeld('inventory',group,null));
+ assert.ok(recovered.applyInventoryManagedRecheck(group,null,staged));
+ assert.equal(recovered.looseHeld('inventory',group,null),false);
+ assert.equal(recovered.rows('inventory',group,null).find(row=>row.sku==='A').actual,5);
+ const completion=recovered.inventoryCompletionState(group,null);
+ assert.ok(completion);
+ assert.equal(recovered.inventoryBoxCounts(group,null).open,1);
+ const events=recovered.completionSnapshot('inventory',group,null);
+ const raw={schemaVersion:3,status:'complete',id:'done',revision:'r2',completedAt:new Date(1000).toISOString(),outcome:'difference',events,managedInventory:completion,archive:{version:4,external:'',items:[['A','A1','A',7,5,''],['B','B1','B',1,0,'']]}};
+ assert.equal(decodeInspectionCompletion(raw,'inventory').status,'ready');
+ assert.equal(decodeInspectionCompletion({...raw,schemaVersion:2},'inventory').status,'unsupported');
+ const reopened=createCartonWork();
+ reopened.connect('inventory','RAW',index);
+ assert.ok(reopened.restoreCompletion('inventory',group,null,events,completion));
+ assert.ok(reopened.locked('inventory',group,null));
+});

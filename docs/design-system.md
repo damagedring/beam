@@ -121,7 +121,7 @@ actions on the mixed form use deliberate Ctrl+Enter or pointer activation
 without taking typing and navigation keys from the adjacent filters.
 
 
-**Managed Outbound loose-box hold (intermediate candidate).** The ordinary
+**Managed carton loose-box hold (intermediate candidate).** The ordinary
 shortage/excess/unverified status location anchors the single recheck island,
 using an inverse neutral panel and restrained red blurred backdrop. Both
 themes retain the same pale green lock-outline progress; the darker outline

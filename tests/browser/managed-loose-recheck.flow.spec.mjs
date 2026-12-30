@@ -8,7 +8,7 @@ async function prepare(page){
  if(!await settings.locator('#workPreferencesButton').isVisible())await settings.getByText('연결 프로필 관리',{exact:true}).click();
  await settings.locator('#workPreferencesButton').click();
  const prefs=page.getByRole('dialog',{name:'기본 작업 및 복구 화면'});
- await prefs.getByRole('checkbox',{name:'출고 낱개 박스 관리'}).check();
+ await prefs.getByRole('checkbox',{name:'출고·재고 낱개 박스 관리'}).check();
  await prefs.getByRole('button',{name:'저장',exact:true}).click();
  await settings.getByRole('button',{name:'닫기',exact:true}).click();
  await loadCartons(page,'Outbound',cartonEvidenceWorkbook({pack:6,quantity:7,count:1}));

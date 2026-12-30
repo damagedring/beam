@@ -169,7 +169,46 @@ export function createInspectionHistoryView({view,l,workspaceId,run,page,isOpen,
    el('small',date(action.at,action.timezone,true)));
   return item;
  }
+ function managedActionList(region,record){
+  const {audit}=record.managedInventory;
+  const originals=new Map(),disposition=new Map();
+  for(const action of audit){
+   if(action.kind==='scan'){originals.set(action.event.id,action.event);disposition.set(action.event.id,l('잔존','Retained'));}
+   else if(action.kind==='undo')disposition.set(action.scanId,l('되돌림','Undone'));
+   else if(action.kind==='reconcile')for(const id of action.separated)disposition.set(id,l('분리','Separated'));
+  }
+  const list=el('div','','work-folder-list');region.append(list);
+  const labels={scan:l('스캔','Scan'),undo:l('되돌림','Undo'),reconcile:l('박스 재검수','Box recheck'),
+   'box-open':l('작은 박스 열기','Inner box opened'),'box-close':l('작은 박스 닫기','Inner box closed')};
+  paged(region,(start,end)=>list.replaceChildren(...audit.slice(start,end).map((action,index)=>{
+   const source=action.kind==='scan'?action.event:action.kind==='undo'?originals.get(action.scanId):null;
+   const product=source?.observation.product;
+   const item=card('#'+(start+index+1)+' · '+labels[action.kind]+(source?' · '+(product?.name||source.value):''));
+   if(source){
+    const quantity=source.unit==='case'?'FULL · '+source.caseUnitsOverride+' EA':'1 EA';
+    const state=source.observation.result==='unexpected'?l('예정 외','Not planned'):source.observation.result==='excess'?l('초과','Excess'):'';
+    item.append(el('span',[...new Set([source.value,product?.sku,product?.barcode].filter(Boolean)),quantity,state,action.kind==='scan'?disposition.get(source.id):'',source.innerBox?l('작은 박스 ','Inner box ')+source.innerBox:''].filter(Boolean).join(' · ')));
+    const {method,recordedAt,timeZone,importId,importRow}=source.observation;
+    const sourceText=method==='paste'?l('붙여넣기','Paste')+' · '+importId+' · '+l('행 ','Row ')+importRow:method==='camera'?l('카메라','Camera'):l('입력란','Scan field');
+    item.append(el('small',[sourceText,date(recordedAt,timeZone,true)].join(' · ')));
+   }
+   if(action.innerBox)item.append(el('small',l('작은 박스 ','Inner box ')+action.innerBox));
+   if(action.kind==='reconcile'){
+    item.append(el('small',l('유지 ','Retained ')+action.kept.length+' · '+l('분리 ','Separated ')+action.separated.length));
+    // Original scans remain available at their exact audit positions; show
+    // the actual separated item identity in addition to the aggregate.
+    for(const scanId of action.separated.slice(0,20)){
+     const event=originals.get(scanId),name=event?.observation.product?.name;
+     item.append(el('span',[l('분리','Separated'),name,event?.observation.product?.sku,event?.value].filter(Boolean).join(' · ')));
+    }
+    if(action.separated.length>20)item.append(el('small',l('나머지 분리 항목은 원본 스캔 이력에서 확인하세요.','See original scan history for remaining separated items.')));
+   }
+   if(action.kind!=='scan')item.append(el('small',date(action.at)));
+   return item;
+  })),audit.length);
+ }
  function actionList(region,entry,record){
+  if(record.managedInventory){managedActionList(region,record);return;}
   const evidence=record.evidence;
   if(!isInspectionEvidence(evidence)||!evidence.count){
    region.append(el('p',evidence&&!isInspectionEvidence(evidence)?message('unsupported'):
@@ -212,7 +251,7 @@ export function createInspectionHistoryView({view,l,workspaceId,run,page,isOpen,
     archives.exportSelected(opener,options=>history.portableSelection(entry,options),()=>isOpen()&&opener.isConnected);
    },'work-folder-tertiary');
   };
-  if(entry.kind==='outbound'){
+  if(entry.kind==='outbound'||record.managedInventory){
    const actions=el('div','','work-folder-nav');
    const compare=button(l('당시 대조','Original comparison'),()=>draw(false),'work-folder-tertiary');
    const chronology=button(l('작업 이력','Action history'),()=>draw(true),'work-folder-tertiary');

@@ -148,6 +148,28 @@ Alternate RAW files may be parsed for **comparison only** in this intermediate
 candidate. They do not replace the original scope, mapping, demand or reference
 fingerprint. Applying a changed reference requires a separately designed
 scope-overlay identity with the candidate fingerprint and exact held revision;
-Inventory managed FULL/Each grouping and separation audit require a versioned
-checkpoint/completion model. Neither is currently enabled. Existing Inventory
-pack grouping and recovery remain unchanged.
+Inventory opt-in FULL/Each and loose-box grouping use a separate versioned
+checkpoint/completion model, described below. Changed reference application
+remains comparison-only; no global mapped sheet is silently replaced.
+
+
+### Managed Inventory evidence
+
+Inventory's opt-in managed path uses checkpoint and completion schema 3;
+legacy Inventory formats remain strict Each-only. `managed-inventory-record.js`
+replays the original scan evidence, explicit case quantity, box boundaries,
+undo and exact held-group reconciliation against the retained observations.
+A held group accepts no ordinary scan, undo, completion or boundary mutation.
+The checkpoint transaction stores the exact revision and evidence digest in
+its summary; managed copy restoration after loss of a body requires that
+digest and matching independently connected reference. Detached locally
+recovered work can recheck against its retained working reference. The
+recheck CAS and completion cleanup share the Inventory repository's exact
+reference/run/generation scope, unlike outbound's separate draft store.
+Managed completion retains the final staged boundary, local comparison
+snapshot v4, and portable managed Inventory version 1. The portable record
+redacts unknown original input and preserves original observation provenance,
+FULL quantity, grouping and separation audit. Managed corrections are refused
+until the correction contract can preserve this evidence; legacy corrections
+continue unchanged. Managed physical grouping does not infer box membership
+from bulk paste, so bulk paste remains available only in legacy Inventory.

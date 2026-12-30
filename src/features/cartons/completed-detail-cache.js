@@ -36,7 +36,7 @@ export function createCompletedDetailCache({ work, readHistorical, now = Date.no
   if(!current()||!record||record.revision!==entry.revision)return null;
   const id=key(entry.mode,entry.group,entry.box);
   if(evicted.get(id)!==entry)return null;
-  if(!work.restoreCompletion(entry.mode,entry.group,entry.box,record.events))return null;
+  if(!work.restoreCompletion(entry.mode,entry.group,entry.box,record.events,record.managedInventory))return null;
   evicted.delete(id);
   resident.set(id,entry);bytes+=entry.bytes;
   return record;

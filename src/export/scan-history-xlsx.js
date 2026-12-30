@@ -1,3 +1,4 @@
+import {decodeManagedInventoryState} from '../platform/managed-inventory-record.js';
 import { workbook } from './physical-returns-xlsx.js';
 import { eventCode, inspectEntry, units } from '../domain/reconcile.js';
 // Timestamps are original persisted values. Never use an export-time fallback.
@@ -33,14 +34,43 @@ export function returnScanHistory({data,events,allScans,audit}) {
  })));
  return {accepted,exceptions,audit:auditRows,coverage:'returns',workflow:'returns'};
 }
-export function cartonScanHistory({events,scope,actions,evidence,mode}) {
+function managedInventoryAudit(events,scope,state){
+ const effective=events.map(({id,value,at,unit,caseUnitsOverride,innerBox,observation})=>({id,value,at,unit,
+  ...(caseUnitsOverride!==undefined?{caseUnitsOverride}:{}),...(innerBox!==undefined?{innerBox}:{}),observation}));
+ const decoded=decodeManagedInventoryState(state,effective);
+ if(!decoded||events.some((event,index)=>event.qty!==(decoded.events[index].caseUnitsOverride??1)||
+  !Number.isSafeInteger(event.covered)||event.covered<0||event.covered>event.qty))throw Error('Invalid managed Inventory scan history');
+ const retained=new Set(effective.map(event=>event.id)),originals=new Map(),rows=[];
+ const asRow=(event,sequence,action,status,at=event.at)=>({
+  at,scope,input:event.value,barcode:event.observation.product?.barcode,sku:event.observation.product?.sku,
+  quantity:event.caseUnitsOverride??1,id:event.id,
+  source:event.observation.method==='paste'?['paste',event.observation.importId,event.observation.importRow].join(' · '):event.observation.method,
+  originalAt:event.observation.physicalAt,observed:event.observation.result,action,status,sequence,
+  note:[event.unit==='case'?'FULL':'',event.innerBox===undefined?'':'Inner carton: '+event.innerBox].filter(Boolean).join(' · ')
+ });
+ for(const [index,action] of decoded.managedInventory.audit.entries()){
+  const sequence=index+1;
+  if(action.kind==='scan'){
+   originals.set(action.event.id,action.event);
+   rows.push(asRow(action.event,sequence,'scan',retained.has(action.event.id)?'retained':'removed'));
+  }else if(action.kind==='undo'){
+   rows.push(asRow(originals.get(action.scanId),sequence,'undo','canceled',action.at));
+  }else if(action.kind==='reconcile'){
+   for(const id of action.kept)rows.push(asRow(originals.get(id),sequence,'reconcile','retained',action.at));
+   for(const id of action.separated)rows.push(asRow(originals.get(id),sequence,'reconcile','separated',action.at));
+  }else rows.push({at:action.at,scope,action:action.kind,note:'Inner carton: '+action.innerBox,sequence});
+ }
+ return rows;
+}
+export function cartonScanHistory({events,scope,actions,evidence,mode,managedInventory}) {
  const accepted=[],exceptions=[],finalIds=new Set(events.map(e=>e.id)), scans=new Map();
  for(const e of events){
   const b={...base(e,scope),observed:e.observation?.result??e.result,originalAt:e.observation?.physicalAt,name:e.coverageEligible?e.name:e.observation?.product?.name,brand:e.coverageEligible?e.brand:undefined,expectedQuantity:e.coverageEligible?e.expected:null,carton:e.box}, covered=e.covered??0;
+  if(managedInventory)b.note=[e.unit==='case'?'FULL':'',e.innerBox===undefined?'':'Inner carton: '+e.innerBox].filter(Boolean).join(' · ');
   if(covered)accepted.push({...b,quantity:covered,status:'accepted'});
   if(covered<e.qty)exceptions.push({...b,quantity:e.qty-covered,status:e.key===null?'unknown':e.coverageEligible?'excess':'unverified'});
  }
- const audit=(actions??[]).map(a=>{
+ const audit=mode==='inventory'&&managedInventory?managedInventoryAudit(events,scope,managedInventory):(actions??[]).map(a=>{
   if(a.kind==='scan')scans.set(a.scanId,a);
   const original=scans.get(a.scanId);
   return {at:a.at,scope,input:a.input??original?.input,barcode:a.product?.barcode??original?.product?.barcode,sku:a.product?.sku??original?.product?.sku,
@@ -48,7 +78,7 @@ export function cartonScanHistory({events,scope,actions,evidence,mode}) {
    action:a.kind,status:a.kind==='scan'?(finalIds.has(a.scanId)?'retained':'removed'):a.kind==='undo'?'canceled':'',
    observed:a.outcome,note:a.kind==='adjust'?'Before: '+a.before:a.innerBox===undefined?'':'Inner carton: '+a.innerBox,sequence:a.sequence};
  });
- return {accepted,exceptions,audit,coverage:mode==='inventory'?'inventory':evidence?.partial===false?'complete':actions?.length?'partial':'unavailable',workflow:mode};
+ return {accepted,exceptions,audit,coverage:mode==='inventory'?(managedInventory?'managedInventory':'inventory'):evidence?.partial===false?'complete':actions?.length?'partial':'unavailable',workflow:mode};
 }
 export function physicalScanHistory(record){
  const accepted=[],exceptions=[];
@@ -64,13 +94,14 @@ const labels={
  complete:['저장된 출고 작업 이력','Recorded outbound action history'],
  partial:['일부 작업 이력만 저장됨 · 누락된 기록은 복원하지 않음','Partial recorded action history; missing events are not reconstructed'],
  unavailable:['저장된 작업 이력이 없음 · 잔존 입력만 제공','No saved action history; surviving inputs only'],
+ managedInventory:['저장된 재고 박스 작업 이력 · 분리 및 되돌림 포함','Recorded managed inventory action history, including separated items and undo'],
  inventory:['재고 실사는 취소 이력을 저장하지 않음 · 잔존 입력만 제공','Inventory does not retain cancellation history; surviving inputs only'],
  physical:['실물 반품 검수는 취소 이력을 저장하지 않음 · 잔존 입력만 제공','Physical returns does not retain cancellation history; surviving inputs only'],
 };
 export function scanHistoryWorkbook(data,english=false){
  const header=english?['Recorded time (original)','Scope','Scanned input','Product barcode','SKU','Quantity','Final status','Scan ID','Grade','Input source / ID','Original scan time','Note','Recorded action','Recorded outcome','Recorded operator','Sequence / audit ID']:
  ['기록 시각 (원본)','검수 범위','입력값','상품 바코드','SKU','수량','최종 상태','스캔 ID','등급','입력 출처 / ID','원래 스캔 시각','비고','기록된 작업','기록된 결과','기록 작업자','순번 / 감사 ID'];
- const koStatus={accepted:'정상',excess:'초과',unknown:'미확인',held:'보류',conflict:'정보 충돌',unverified:'미검증',retained:'잔존',removed:'제거됨',canceled:'취소'};
+ const koStatus={accepted:'정상',excess:'초과',unknown:'미확인',held:'보류',conflict:'정보 충돌',unverified:'미검증',retained:'잔존',removed:'제거됨',canceled:'취소',separated:'분리'};
  const sheet=(name,events)=>({name,header,rows:order(events).map(e=>row({...e,status:english?e.status:koStatus[e.status]??e.status})),numeric:new Set([5])});
  return workbook([
   sheet(english?'Accepted scans':'정상 스캔',data.accepted.map(({observed,...e})=>e)),

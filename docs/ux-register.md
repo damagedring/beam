@@ -420,5 +420,12 @@ failure or stale evidence leaves the active hold. Reopen restores the held
 scope, and successful release returns to the normal scanner. Identical
 barcodes can confirm only the retained number of observations; they cannot
 prove distinct physical units. A different RAW may be compared but cannot
-replace the held baseline in this intermediate candidate. Inventory is not
-opted into this workflow.
+replace the held baseline in this intermediate candidate. Inventory's opted-in managed workflow shares the lock and grouping UI. FULL
+uses a verified case quantity from the product catalog, while legacy
+Inventory remains Each-only. The available-location pack lock remains
+authoritative and prevents an unfinished pack from being skipped. Managed
+physical groups do not accept bulk paste, because inferred box membership
+would not be physical evidence. Local managed checkpoint/copy recovery and
+portable archive retain original scans, FULL quantities and separated items.
+Completed managed Inventory corrections remain unavailable until
+audit-aware correction is supported.

@@ -6,6 +6,7 @@ import { isActionManifest, validateActionCoverage } from '../../platform/inspect
 
 const media = 'application/json';
 const format = 'beam-inventory-work';
+const managedFormat = 'beam-managed-inventory-work';
 const maxCopyBytes = 32 * 1024 * 1024;
 const digest = value => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value);
 const id = value => typeof value === 'string' && value.isWellFormed() && value.length > 0 && value.length <= 256;
@@ -29,12 +30,12 @@ export function inventoryRecoveryIndex(scope, reference) {
 }
 
 export function saveInventoryCopy(scope, checkpoint) {
-  const blob = new Blob([JSON.stringify({ format, version: 1, scope, checkpoint })], { type: media });
+  const blob = new Blob([JSON.stringify({ format: checkpoint.managedInventory ? managedFormat : format, version: 1, scope, checkpoint })], { type: media });
   if (blob.size > maxCopyBytes) throw Error('Work copy is too large');
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'beam-inventory-work.json';
+  link.download = (checkpoint.managedInventory ? managedFormat : format) + '.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -43,7 +44,8 @@ export async function readInventoryCopy(file, workspaceId) {
   if (!file || !file.size || file.size > maxCopyBytes) throw Error('Invalid work copy size');
   const value = JSON.parse(await file.text());
   const { scope: saved, checkpoint } = value || {};
-  if (value?.format !== format || value.version !== 1 || saved?.workflow !== 'inventory' ||
+  const managed=value?.format===managedFormat;
+  if ((!managed&&value?.format!==format) || value.version !== 1 || saved?.workflow !== 'inventory' ||
       saved.workspaceId !== workspaceId || !digest(saved.referenceId) || !digest(saved.workbookId) ||
       !id(saved.runId) || !id(saved.generation) || !id(saved.groupId) ||
       (saved.box !== null && !id(saved.box)) || typeof saved.legacy !== 'boolean' ||
@@ -52,8 +54,9 @@ export async function readInventoryCopy(file, workspaceId) {
   const { referenceId, workbookId, runId, generation, groupId, box, legacy } = saved;
   const scope = { workspaceId, workflow: 'inventory', referenceId, workbookId, runId, generation, groupId, box, legacy };
   const record = decodeInventoryCheckpoint(scope, {
-    ...checkpoint, key: inventoryCheckpointKey(scope), kind: inventoryCheckpointKind, schemaVersion: 2,
+    ...checkpoint, key: inventoryCheckpointKey(scope), kind: inventoryCheckpointKind, schemaVersion: managed?3:2,
   });
+  if(managed&&(!record.managedInventory||!record.reference||record.recoveryBinding!==undefined))throw Error('Invalid managed inventory work copy');
   return { scope, record };
 }
 

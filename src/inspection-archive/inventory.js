@@ -1,5 +1,6 @@
 import { archiveCanonicalBytes } from './canonical-json.js';
 import { validInventoryObservation } from '../platform/inventory-observation.js';
+import { decodeManagedInventoryState,maxManagedInventoryActions } from '../platform/managed-inventory-record.js';
 
 const known='contacts,providerState,referenceWorkbook,siblings,undoActions';
 const validOmissions=new Set([...known.split(','),'pastePhysicalTime','unverifiedInput']);
@@ -8,7 +9,7 @@ const amount=value=>Number.isSafeInteger(value)&&value>=0;
 const date=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)&&Number.isFinite(Date.parse(value));
 const sameShape=(value,expected)=>value&&typeof value==='object'&&Object.keys(value).sort().join(',')===expected;
 
-export function validatePortableInventory(value){
+function validateLegacyPortableInventory(value){
  if(!sameShape(value,'carton,completedAt,events,items,location,method,omissions,originalCompletedAt,outcome,parentRevisionIds,revisionId,runId,workId,workflow')||
     value.workflow!=='inventory'||!checked(value.workId,64)||!(/^[a-f0-9]{64}$/u.test(value.workId))||
     [value.runId,value.location,value.revisionId].some(token=>!checked(token))||
@@ -58,9 +59,156 @@ export function validatePortableInventory(value){
   hasPaste===value.omissions.includes('pastePhysicalTime')&&!!observedUnknown===value.omissions.includes('unverifiedInput');
 }
 
-export async function loadPortableInventory({source,isCurrent},{signal}={}){
+// Version 1 managed inventory is a distinct portable projection. The
+// original Each-only portable record above remains byte/shape compatible.
+const managedOmissions=known.split(',').filter(item=>item!=='undoActions');
+const managedAllowedOmissions=new Set([...managedOmissions,'pastePhysicalTime','unverifiedInput']);
+const hiddenInventoryInput='[unverified input omitted]';
+const time=value=>Number.isSafeInteger(value)&&Math.abs(value)<=8.64e15;
+const boundedPositive=value=>Number.isSafeInteger(value)&&value>=1&&value<=200000;
+
+function portableManagedEvent(event,sequence){
+ const {observation}=event;
+ return {id:event.id,...(sequence===undefined?{}:{sequence}),
+  input:observation.product?event.value:null,quantity:event.unit==='case'?event.caseUnitsOverride:1,
+  unit:event.unit==='case'?'FULL':'EA',...(event.innerBox===undefined?{}:{innerBox:event.innerBox}),
+  observation:{...observation,product:observation.product?{...observation.product}:null}};
+}
+
+// Only the explicitly declared sanitized event shape may enter replay.
+// Reconstituting unknown input uses a fixed marker, never original text.
+function localManagedEvent(event,sequence){
+ const fields=['id','input','observation','quantity','unit',
+  ...(sequence===undefined?[]:['sequence']),...(event?.innerBox===undefined?[]:['innerBox'])].sort().join(',');
+ if(!sameShape(event,fields)||!checked(event.id)||
+    (sequence!==undefined&&event.sequence!==sequence)||
+    !validInventoryObservation(event.observation,event.observation?.recordedAt))return null;
+ const {observation}=event,full=event.unit==='FULL';
+ if(!['EA','FULL'].includes(event.unit)||!boundedPositive(event.quantity)||
+    (full?(event.quantity<2||!observation.product||event.innerBox!==undefined||observation.method==='paste'):
+      (event.quantity!==1||event.innerBox!==undefined&&!boundedPositive(event.innerBox)))||
+    (observation.product? !checked(event.input):event.input!==null))return null;
+ return {id:event.id,value:observation.product?event.input:hiddenInventoryInput,at:observation.recordedAt,
+  unit:full?'case':'each',...(full?{caseUnitsOverride:event.quantity}:{}),
+  ...(event.innerBox===undefined?{}:{innerBox:event.innerBox}),observation};
+}
+
+function validateManagedPortableInventory(value){
+ if(!sameShape(value,'audit,carton,completedAt,events,items,location,method,omissions,originalCompletedAt,outcome,parentRevisionIds,portableVersion,revisionId,runId,workId,workflow')||
+    value.portableVersion!==1||value.workflow!=='inventory'||!checked(value.workId,64)||!(/^[a-f0-9]{64}$/u.test(value.workId))||
+    [value.runId,value.location,value.revisionId].some(token=>!checked(token))||
+    (value.method==='location'?value.carton!==null:value.method!=='carton'||!checked(value.carton))||
+    !date(value.originalCompletedAt)||!date(value.completedAt)||value.completedAt<value.originalCompletedAt||
+    !['matched','difference'].includes(value.outcome)||
+    !Array.isArray(value.parentRevisionIds)||value.parentRevisionIds.length>1||value.parentRevisionIds.some(token=>!checked(token)||token===value.revisionId)||
+    !Array.isArray(value.events)||!value.events.length||value.events.length>200000||
+    !Array.isArray(value.audit)||!value.audit.length||value.audit.length>maxManagedInventoryActions||
+    !Array.isArray(value.items)||!value.items.length||value.items.length>200000||
+    !Array.isArray(value.omissions)||new Set(value.omissions).size!==value.omissions.length||
+    value.omissions.some(item=>!managedAllowedOmissions.has(item))||!managedOmissions.every(item=>value.omissions.includes(item)))return false;
+ const localEvents=value.events.map((event,index)=>localManagedEvent(event,index+1));
+ if(localEvents.some(event=>!event))return false;
+ const audit=[],imports=new Map();
+ let next=1,scanPosition=0,hasPaste=false,hasUnknown=false,links=0;
+ const finishedAt=Date.parse(value.completedAt);
+ for(const action of value.audit){
+  if(action?.kind==='scan'){
+   if(!sameShape(action,'event,kind'))return false;
+   const event=localManagedEvent(action.event);
+   if(!event||event.at>finishedAt)return false;
+   const {observation}=event;
+   if(!observation.product)hasUnknown=true;
+   if(observation.method==='paste'){
+    const batch=imports.get(observation.importId);
+    if(batch&&(batch.position!==scanPosition-1||batch.recordedAt!==observation.recordedAt||batch.line>=observation.importRow))return false;
+    imports.set(observation.importId,{position:scanPosition,recordedAt:observation.recordedAt,line:observation.importRow});
+    hasPaste=true;
+   }
+   scanPosition++;audit.push({kind:'scan',event});
+  }else if(action?.kind==='box-open'||action?.kind==='box-close'){
+   if(!sameShape(action,'at,innerBox,kind')||!time(action.at)||action.at>finishedAt||!boundedPositive(action.innerBox))return false;
+   if(action.kind==='box-open')next++;
+   audit.push(action);
+  }else if(action?.kind==='undo'){
+   if(!sameShape(action,'at,kind,scanId')||!checked(action.scanId)||!time(action.at)||action.at>finishedAt)return false;
+   audit.push(action);
+  }else if(action?.kind==='reconcile'){
+   if(!sameShape(action,'at,innerBox,kept,kind,separated')||!time(action.at)||action.at>finishedAt||
+      !boundedPositive(action.innerBox)||!Array.isArray(action.kept)||!Array.isArray(action.separated)||
+      action.kept.length+action.separated.length>200000)return false;
+   links+=action.kept.length+action.separated.length;
+   if(links>2_000_000||action.kept.some(id=>!checked(id))||action.separated.some(id=>!checked(id)))return false;
+   audit.push(action);
+  }else return false;
+ }
+ // The validated original audit is authoritative, including undo and
+ // exact recheck partitions. The effective list cannot invent or change
+ // observations, units, quantities, grouping, order, IDs or retained rows.
+ if(!decodeManagedInventoryState({version:1,workId:value.workId,settings:{capacity:1,command:'NEXT BOX'},
+    innerOpen:0,innerNext:next,audit},localEvents,{completed:true}))return false;
+ const counted=new Map();
+ let unknown=0,comparisonUnknown=0,hasDifference=false;
+ for(const event of value.events){
+  const {observation,quantity}=event;
+  if(!observation.product){unknown+=quantity;if(!Number.isSafeInteger(unknown))return false;}
+  else{
+   const {sku,barcode}=observation.product,key=JSON.stringify([sku,barcode]),total=(counted.get(key)||0)+quantity;
+   if(!Number.isSafeInteger(total))return false;
+   counted.set(key,total);
+  }
+ }
+ for(const item of value.items){
+  if(!Array.isArray(item)||item.length!==6||
+     item.slice(0,3).some((code,index)=>typeof code!=='string'||!code.isWellFormed()||code.length>(index===2?1000:200))||
+     !amount(item[3])||!amount(item[4])||!['','conflict','unknown'].includes(item[5])||
+     item[5]==='unknown'&&(item[0]||item[1]||item[2]||item[3]!==0))return false;
+  if(item[5]==='unknown'){
+   comparisonUnknown+=item[4];if(!Number.isSafeInteger(comparisonUnknown))return false;
+  }else if(item[4]){
+   const identity=JSON.stringify(item.slice(0,2)),count=counted.get(identity)??0;
+   if(count<item[4])return false;
+   if(count===item[4])counted.delete(identity);else counted.set(identity,count-item[4]);
+  }
+  if(item[3]!==item[4]||item[5])hasDifference=true;
+ }
+ return !counted.size&&unknown===comparisonUnknown&&hasDifference===(value.outcome==='difference')&&
+  hasPaste===value.omissions.includes('pastePhysicalTime')&&hasUnknown===value.omissions.includes('unverifiedInput');
+}
+
+export function validatePortableInventory(value){
+ return value?.portableVersion===1?validateManagedPortableInventory(value):validateLegacyPortableInventory(value);
+}
+
+async function loadManagedPortableInventory({source,isCurrent},{signal}={}){
+ const decoded=decodeManagedInventoryState(source.managedInventory,source.events,{completed:true});
+ if(!decoded||!decoded.events.length||!Array.isArray(source.snapshot?.items))return {status:'unsupported'};
+ if(!await isCurrent())return {status:'changed'};
  signal?.throwIfAborted();
- if(source.snapshot?.version!==3||!source.events.length||
+ const {lineage}=source;
+ const [,workflow,,runId,location,carton]=lineage.root;
+ if(workflow!=='inventory')return {status:'invalid'};
+ const digest=await crypto.subtle.digest('SHA-256',archiveCanonicalBytes(['beam-inventory-round-v1',...lineage.root]));
+ signal?.throwIfAborted();
+ const workId=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+ const {audit}=decoded.managedInventory,omissions=[...managedOmissions];
+ if(audit.some(action=>action.kind==='scan'&&action.event.observation.method==='paste'))omissions.push('pastePhysicalTime');
+ if(audit.some(action=>action.kind==='scan'&&!action.event.observation.product))omissions.push('unverifiedInput');
+ const record={portableVersion:1,workflow:'inventory',workId,runId,revisionId:source.revision,
+  parentRevisionIds:lineage.parent?[lineage.parent]:[],originalCompletedAt:lineage.originalCompletedAt,
+  completedAt:source.completedAt,location,carton,method:carton===null?'location':'carton',outcome:source.outcome,omissions,
+  items:source.snapshot.items.map(item=>item[5]==='unknown'?['','','',...item.slice(3)]:item.slice()),
+  events:decoded.events.map((event,index)=>portableManagedEvent(event,index+1)),
+  audit:audit.map(action=>action.kind==='scan'?{kind:'scan',event:portableManagedEvent(action.event)}:{...action}),
+ };
+ if(!validatePortableInventory(record))return {status:'invalid'};
+ return await isCurrent()?{status:'ready',record,isCurrent}:{status:'changed'};
+}
+
+export async function loadPortableInventory({source,isCurrent},{signal}={}){
+
+ signal?.throwIfAborted();
+ if(source.snapshot?.version===4)return loadManagedPortableInventory({source,isCurrent},{signal});
+ if(source.managedInventory!==undefined||source.snapshot?.version!==3||!source.events.length||
     source.events.some(event=>!validInventoryObservation(event.observation,event.at)))return {status:'unsupported'};
  if(!await isCurrent())return {status:'changed'};
  const {lineage}=source;

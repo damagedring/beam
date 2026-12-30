@@ -241,13 +241,14 @@ export function createCartonRecovery({ completions, drafts, workspaceId, allowed
     const index = inventoryRecoveryIndex(scope, record.reference);
     const probe = createCartonWork();
     probe.connect('inventory', '', index);
-    if (!probe.restoreInventoryCheckpoint(index.groups.get(scope.groupId), scope.box, record.events)) return false;
+    if (!probe.restoreInventoryCheckpoint(index.groups.get(scope.groupId), scope.box, record.events, record.managedInventory)) return false;
     const ask = await askToConfirm(l('이 실사 작업 사본을 가져올까요?','Restore this inventory work copy?'));
     if (!ask || !ready() || !await canReplace() || !ready()) return false;
     const existing = await completions.currentInventoryCheckpoint(scope);
     if (existing) return existing.revision === record.revision &&
       JSON.stringify(existing.events) === JSON.stringify(record.events) &&
-      JSON.stringify(existing.reference) === JSON.stringify(record.reference);
+      JSON.stringify(existing.reference) === JSON.stringify(record.reference) &&
+      JSON.stringify(existing.managedInventory) === JSON.stringify(record.managedInventory);
     // A file is editable input. When replacing a missing body, require the
     // same independently connected interpretation before accepting its rows.
     const source = work.reference('inventory');
