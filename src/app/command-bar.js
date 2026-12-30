@@ -67,7 +67,7 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  const returnsFilters=$('beamCommandReturnFilters'),clue=$('beamCommandClue'),received=$('beamCommandReceived');
  const cartonHost=$('beamCommandCartons');
  let selected=null,trigger=null,returnMode='b2b',epoch=0,leaving=false,cartonResults=false;
- let inventoryLocation='',presentation=0,completionWaybill=null;
+ let inventoryLocation='',presentation=0,completionWaybill=null,backgroundPress=null;
  const reel=commandReturnReel(matches,{l,choose:item=>submit(item.id),paint:root=>paintReturns(root,returnMode)});
  const picker=createOutboundReceipts(cartonHost,{l,inline:true,
   onChoose:(group,box)=>{
@@ -205,7 +205,7 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   if(!source||document.querySelector('dialog:modal'))return false;
   if(inline()){choose.focus({preventScroll:true});return true;}
   if(dialog.open)return false;
-  epoch++;presentation++;leaving=false;inventoryLocation='';trigger=source;
+  epoch++;presentation++;leaving=false;inventoryLocation='';trigger=source;backgroundPress=null;
   const dock=trigger.closest('[data-launch-dock]'),context=active(dock);
   const mark=dock&&trigger.querySelector('svg')?.getBoundingClientRect();
   selected=modes.find(item=>item.kind===(finished?.kind??context.kind))??null;
@@ -237,7 +237,7 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
  close.onclick=resume.onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{
   if(dialog.open)return; // A newer launch may precede the native close event.
-  restoreHome();
+  backgroundPress=null;restoreHome();
   showFinished(null);
   epoch++;clearMatches();
   dialog.style.removeProperty('--command-height');dialog.style.removeProperty('--command-top');
@@ -246,7 +246,43 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
    if(source?.getClientRects().length)source.focus({preventScroll:true});
   }
  });
- dialog.addEventListener('click',e=>{if(e.target===dialog&&!inline())dialog.close();});
+ // The contextual launcher fills the viewport, including the Home layout.
+ // Only empty layout hits count as a dismissal, never a receipt/gesture area,
+ // a control, or a click that began on one. Closing does not change work.
+ const recent=$('beamHomeRecent'),backgrounds=new Set([hero,homeAnchor,panel,form,tools,recent,$('beamHomeRecentList'),recent.querySelector('.beam-home-recent-heading')]);
+ const backgroundTarget=target=>target===dialog||
+  ((trigger?.closest('[data-launch-dock]')||navigation.isInspection())&&backgrounds.has(target));
+ dialog.addEventListener('pointerdown',e=>{
+  backgroundPress=!inline()&&e.isPrimary&&e.button===0&&backgroundTarget(e.target)?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
+ });
+ dialog.addEventListener('pointermove',e=>{
+  if(backgroundPress?.id===e.pointerId&&Math.hypot(e.clientX-backgroundPress.x,e.clientY-backgroundPress.y)>12)backgroundPress=null;
+ });
+ dialog.addEventListener('pointercancel',()=>{backgroundPress=null;});
+ dialog.addEventListener('click',e=>{
+  const pressed=backgroundPress;backgroundPress=null;
+  if(!inline()&&pressed&&e.detail&&backgroundTarget(e.target)&&Math.hypot(e.clientX-pressed.x,e.clientY-pressed.y)<=12){
+   const source=scanOrigin()??trigger;
+   dialog.close();
+   if(source?.getClientRects().length)source.focus({preventScroll:true});
+  }
+ });
+ // Selecting a receipt transfers navigation focus, not text input ownership.
+ // Enter/arrows still activate or browse; printable keys start a fresh query.
+ dialog.addEventListener('keydown',e=>{
+  const target=e.target;
+  if(e.defaultPrevented||input.disabled||!target.matches?.('.launcher-return-card,.outbound-reel-card,.outbound-carton')||
+    (!matches.contains(target)&&!cartonHost.contains(target))||
+    ((e.ctrlKey||e.altKey||e.metaKey)&&!e.getModifierState('AltGraph')))return;
+  if(e.key==='Process'||e.key==='Dead'||(e.keyCode===229&&!['Enter','Escape'].includes(e.key))){
+   // Let the platform start its own IME/dead-key composition in the input.
+   input.focus({preventScroll:true});input.select();return;
+  }
+  if(e.isComposing||e.keyCode===229||Array.from(e.key).length!==1)return;
+  e.preventDefault();e.stopPropagation();
+  input.focus({preventScroll:true});input.setRangeText(e.key,0,input.value.length,'end');
+  input.dispatchEvent(new window.InputEvent('input',{bubbles:true,inputType:'insertText',data:e.key}));
+ },true);
  document.addEventListener('pointerdown',e=>{
   if(inline()&&!menu.hidden&&!dialog.contains(e.target))dropdown(false);
  });
