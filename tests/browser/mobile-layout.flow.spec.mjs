@@ -150,6 +150,7 @@ test('coarse-pointer Outbound can tap the scan well through the two-row breakpoi
   await page.locator('.outbound-carton').filter({hasText:'BOX-1'}).first().click();
   const scanner=page.locator('#cartonScan');
   const camera=page.locator('#cartonScanForm .beam-camera-toggle');
+  const entry=page.locator('#cartonScanForm .entry-toggle');
   await expect(camera).toBeVisible();
   const verifyWidths=async(language,widths)=>{
     for(const width of widths){
@@ -161,6 +162,12 @@ test('coarse-pointer Outbound can tap the scan well through the two-row breakpoi
         const target=await camera.boundingBox();
         expect(target.width).toBeGreaterThanOrEqual(44);
         expect(target.height).toBeGreaterThanOrEqual(44);
+        for(const control of [entry,camera]){
+          expect(await control.evaluate(button=>{
+            const b=button.getBoundingClientRect();
+            return button.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+          })).toBe(true);
+        }
         await scanner.tap({timeout:2000});
         await expect(scanner).toBeFocused();
         await expect(camera).toHaveAttribute('aria-expanded','false');

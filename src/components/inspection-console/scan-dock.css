@@ -398,10 +398,32 @@
  }
  @media(max-width:520px){
   #cartonWorkspace[data-mode=outbound] #cartonScanForm:not([data-entry]) .beam-scan-entry:has(.entry-toggle){
-   grid-column:1/-1;grid-row:1
+   grid-column:2/-1;grid-row:1;--scan-end-padding:var(--entry-end)
   }
-  #cartonWorkspace[data-mode=outbound] #cartonScanForm:not([data-entry]):has(.entry-toggle)
-   :is(.carton-scan-modes,#cartonAdd,#cartonUndo){grid-row:2}
+  #cartonWorkspace[data-mode=outbound] #cartonScanForm:not([data-entry]):has(.entry-toggle) :is(#cartonAdd,#cartonUndo){grid-row:2}
+  html[data-theme] body #cartonWorkspace[data-mode=outbound] #cartonInspection #cartonScanForm:not([data-entry]) .beam-scan-entry:has(.entry-toggle)>input{
+   padding-inline-end:calc(var(--beam-pill-inset) + var(--entry-end))
+  }
+  /* Keep the unit switch alongside the scanner and put Data Entry below it. */
+  html[data-theme] body #cartonWorkspace[data-mode=outbound] #cartonScanForm:not([data-entry]) .beam-scan-entry button.entry-toggle{
+   inset-inline-end:calc(100% + var(--scan-dock-gap));
+   inset-block-start:calc(100% + var(--scan-dock-gap) + var(--touch-target-size) / 2)
+  }
+ }
+ @media(max-width:360px){
+  html[data-theme] body #cartonWorkspace[data-mode=outbound] #cartonInspection #cartonScanForm:not([data-entry])
+   .beam-scan-entry:has(.entry-toggle):has(.beam-camera-toggle:not([hidden])){
+   --scan-end-padding:var(--beam-pill-inset)
+  }
+  html[data-theme] body #cartonWorkspace[data-mode=outbound] #cartonInspection #cartonScanForm:not([data-entry])
+   .beam-scan-entry:has(.entry-toggle) .beam-camera-toggle:not([hidden]){
+   inset-inline-end:calc(100% + var(--scan-dock-gap));
+   inset-block-start:calc(100% + var(--scan-dock-gap) + var(--touch-target-size) / 2)
+  }
+  html[data-theme] body #cartonWorkspace[data-mode=outbound] #cartonScanForm:not([data-entry])
+   .beam-scan-entry:has(.beam-camera-toggle:not([hidden])) button.entry-toggle{
+   inset-inline-end:calc(100% + var(--scan-dock-gap) + var(--touch-target-size))
+  }
  }
  @media(max-width:760px){
   [data-launch-dock][data-entry] .beam-scan-entry:has(.entry-toggle){padding-inline-end:0;--scan-end-padding:calc(44px + var(--entry-end))}

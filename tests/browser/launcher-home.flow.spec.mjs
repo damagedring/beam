@@ -54,20 +54,21 @@ test('launcher opens before recent history renders and closes back to the same s
  await enterScan(page.locator('#barcode'),'0012345678901');
  await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
  for(let opening=0;opening<2;opening++){
-  const initial=await page.evaluate(()=>{
+  const initial=await page.evaluate(reopen=>{
+   if(reopen)document.getElementById('beamCommand').close();
    document.querySelector('#scanform [data-launch-anchor]').click();
    const search=document.getElementById('beamCommandValue'),recent=document.getElementById('beamHomeRecentList');
    return {focus:document.activeElement===search,searchEnabled:!search.disabled,
     newWork:!!document.getElementById('beamCommandNewTask').getClientRects().length,
     pending:recent.getAttribute('aria-busy'),empty:!document.getElementById('beamHomeRecentEmpty').hidden};
-  });
+  },opening>0);
   expect(initial).toEqual({focus:true,searchEnabled:true,newWork:true,pending:'true',empty:false});
   await expect(page.locator('#beamHomeRecentList').getByRole('button',{name:/Fictional store.*1 EA/})).toBeVisible();
   await expect(page.locator('#beamHomeRecentList')).toHaveAttribute('aria-busy','false');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#barcode')).toBeFocused();
-  await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
  }
+ await page.keyboard.press('Escape');
+ await expect(page.locator('#barcode')).toBeFocused();
+ await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
 });
 
 test('capsule spacing separates contents, insets and siblings across desktop and phones',async({beam:page},info)=>{

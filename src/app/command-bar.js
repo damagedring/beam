@@ -206,6 +206,8 @@ export function attachCommandBar({$,document,window,l,resolve,navigation,showHom
   if(!source||document.querySelector('dialog:modal'))return false;
   if(inline()){choose.focus({preventScroll:true});return true;}
   if(dialog.open)return false;
+  // A native close event may still be queued when the dock opens again.
+  restoreHome();
   epoch++;presentation++;leaving=false;inventoryLocation='';trigger=source;backgroundPress=null;
   const dock=trigger.closest('[data-launch-dock]'),context=active(dock);
   const mark=dock&&trigger.querySelector('svg')?.getBoundingClientRect();
