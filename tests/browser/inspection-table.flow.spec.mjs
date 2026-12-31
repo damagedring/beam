@@ -178,7 +178,22 @@ test.describe('compact source table trigger',()=>{
    await page.keyboard.press('Escape');
    await expect(page.locator('#cartonScan')).toBeFocused();
    await page.setViewportSize({width:360,height:640});
-   await trigger(page).scrollIntoViewIfNeeded();
+   // User scrolling cancels the reading-position restore armed by scanner focus.
+   const overview=page.locator('#cartonInspection .carton-overview');
+   const readout=await overview.boundingBox(),card=await page.locator('#cartonLastItem').boundingBox();
+   const x=(readout.x+card.x)/2,y=card.y+card.height/2;
+   expect(await overview.evaluate((node,{x,y})=>document.elementFromPoint(x,y)===node,{x,y})).toBe(true);
+   // Keep the emulated mouse from the first tap off the Results hover target.
+   await page.mouse.move(x,y);
+   if(initialWidth===360){
+    const cdp=await page.context().newCDPSession(page);
+    await cdp.send('Input.synthesizeScrollGesture',{x,y,yDistance:-150,gestureSourceType:'touch',preventFling:true});
+    await cdp.detach();
+   }else{
+    await page.mouse.wheel(0,150);
+   }
+   await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(0);
+   expect(await page.locator('#outboundScopePopover').isVisible()).toBe(false);
    await activate();
    expect((await record('640-open-after-scroll')).scrollY).toBeGreaterThan(0);
    await page.evaluate(()=>window.scrollTo(0,0));
