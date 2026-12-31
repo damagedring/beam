@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { createOriginalOrderLookup } from '../src/domain/original-order-lookup.js';
-import { createOriginalOrderReturnSearch } from '../src/domain/original-order-return-candidates.js';
+import { bindOrderConflicts, createOriginalOrderReturnSearch } from '../src/domain/original-order-return-candidates.js';
 import { inferredReturnContacts, inferOriginalOrderMapping, looksLikeOriginalOrdersSheet } from '../src/import/original-order-inference.js';
 
 test('exact combined-workbook headings do not mutate or guess profile roles', () => {
@@ -62,4 +62,24 @@ test('explicit recorded original tracking outranks shared-contact fallback and K
  const ret=await core.build('returns',records),order=await core.build('orders',orders);
  const search=createOriginalOrderReturnSearch(ret,order,core.trackingRecords(ret),core.trackingRecords(order));
  for(const query of ['00007','000012345678'])assert.deepEqual([...search.candidates(query,new Set(['A','B']),()=>[{sku:'PRODUCT-A'}])],['A']);
+});
+
+test('unresolved shipment ownership follows the order index across return refreshes only',async()=>{
+ const core=createOriginalOrderLookup(String);
+ const rows=[{...core.contactRecord('ORDER',{customerName:'Demo',originalTracking:'000088887655'}),sku:'B'}];
+ const index=await core.build('orders',rows);
+ bindOrderConflicts(index,{unresolvedShipments:['A0000-8888-7655A'],disputedIds:new Set()});
+ const allowed=new Set(['A','B']),products=id=>[{sku:id}];
+ async function search(orders,direct){
+  const returns=[core.contactRecord('B',{customerName:'Demo'})];
+  if(direct)returns.push(core.contactRecord('A',{originalTracking:'0000-8888-7655'}));
+  return createOriginalOrderReturnSearch(await core.build('returns',returns),orders,returns,rows);
+ }
+ const first=await search(index,false);
+ assert.equal(first.candidates('000088887655',allowed,products).size,0);
+ const refreshed=await search(index,true);
+ assert.deepEqual([...refreshed.candidates('000088887655',allowed,products)],['A']);
+ assert.deepEqual([...refreshed.candidates('ORDER',allowed,products)],['B']);
+ const replaced=await search(await core.build('orders',rows),false);
+ assert.deepEqual([...replaced.candidates('000088887655',allowed,products)],['B']);
 });

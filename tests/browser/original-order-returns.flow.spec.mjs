@@ -305,3 +305,73 @@ test('missing receipt link and unrelated inferred layout cannot fill a configure
  const find=await splitLauncher(page,sheets,splitLinks);
  await find('000088887655','R-B');await find('00042',null);
 });
+
+async function expectMissing(page,find,query){
+ await find(query,null);
+ await expect(page.locator('#beamCommandFeedback')).toContainText('일치하는 대상을 찾지 못했어요.');
+ await expect(page.locator('#beamCommandValue')).toBeVisible();
+}
+
+for(const reversed of [false,true])test('secondary alias ownership survives row order, reversed='+reversed,async({beam:page})=>{
+ const sheets=structuredClone(splitSheets);
+ sheets[1].rows.push(['K1','12345678901234567890','000088887654']);
+ if(reversed)sheets[1].rows.reverse();
+ sheets[2].rows[0][1]='01000001234';
+ const find=await splitLauncher(page,sheets,splitLinks);
+ await expectMissing(page,find,'12345678901234567890');
+ await expectMissing(page,find,'00042');
+ await find('12345678901234567891','R-B');
+ await find('000088887656','R-B');
+});
+
+for(const reason of ['multiple shipments','conflicting contact','missing product']){
+ test('unresolved shared waybill with '+reason,async({beam:page})=>{
+  const sheets=structuredClone(splitSheets);
+  if(reason==='multiple shipments')sheets[1].rows.push(['K1','00042','000088887655']);
+  else sheets[1].rows[0][2]='A0000-8888-7655A';
+  if(reason==='conflicting contact')sheets[2].rows.push(['K1','01000004567']);
+  if(reason==='missing product')sheets[3].rows=sheets[3].rows.filter(([key])=>key!=='K1');
+  const find=await splitLauncher(page,sheets,splitLinks);
+  await expectMissing(page,find,'000088887655');
+  await expectMissing(page,find,'0000-8888-7655');
+  await find('12345678901234567890','R-B');
+ });
+}
+
+test('verified shared waybill offers both receipts and leaves B2B independent',async({beam:page})=>{
+ const sheets=structuredClone(splitSheets);
+ sheets[1].rows[0][2]='0000-8888-7655';
+ const find=await splitLauncher(page,sheets,splitLinks);
+ await find('00042','R-A');
+ const field=page.locator('#beamCommandValue');
+ await field.fill('000088887655');await field.press('Enter');
+ const choices=page.locator('#beamCommandMatches .launcher-return-card');
+ await expect(choices).toHaveCount(2);
+ for(const id of ['R-A','R-B'])await expect(page.locator('#beamCommandMatches [aria-label*="'+id+'"].launcher-return-card')).toHaveCount(1);
+ await page.locator('[data-launch-channel=b2b]').click();
+ await expect(choices).toHaveCount(0);
+ await find('ASN-C','R-C');
+});
+
+test('direct original tracking wins without assigning a disputed waybill to an exact order',async({beam:page})=>{
+ const sheets=structuredClone(splitSheets);
+ sheets[0].extraHeaders=['Original Tracking'];
+ sheets[0].rows[0].push('000088887655');
+ sheets[1].rows.push(['K1','00042','000088887655']);
+ const find=await splitLauncher(page,sheets,splitLinks);
+ await find('000088887655','R-A');
+ await find('12345678901234567890','R-B');
+});
+
+for(const alias of ['AB007','ａｂ００７'])test('legacy and linked claims block only their shared identifier '+alias,async({beam:page})=>{
+ const sheets=structuredClone(splitSheets);
+ sheets[1].rows[0][1]=alias;
+ sheets.push({kind:'phoneOrders',name:'Legacy',columns:{id:'Order',phone:'Phone',sku:'Item',originalTracking:'Parcel'},
+  rows:[['AB007','01000001234','B','000088889999'],['AB07','01000001234','A','000088889998']]});
+ const find=await splitLauncher(page,sheets,splitLinks);
+ await expectMissing(page,find,'AB007');
+ await expectMissing(page,find,alias);
+ await find('000088889999','R-B');
+ await find('AB07','R-A');
+ await find('12345678901234567890','R-B');
+});

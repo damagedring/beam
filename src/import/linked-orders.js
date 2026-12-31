@@ -1,3 +1,5 @@
+import { referenceKey } from '../domain/reference-search.js';
+
 // A link names one exact worksheet and its headers. The key role also
 // identifies the namespace: receipt for Returns, id for original orders.
 export const lookupFields=[
@@ -97,19 +99,29 @@ export function joinOrderLinks(result,parts){
   legacy.get(row.id).push(row);
   if(!hasAlias&&groups.has(row.id))add(row);
  }
- const aliases=new Map();
+ // A rejected key still claims every identifier and shipment it declared.
+ const owners=new Map(),unresolvedShipments=new Set();
  for(const [key,group] of groups){
-  const id=hasAlias?[...group.aliases][0]:key;
-  if(id)aliases.set(id,aliases.has(id)?null:key);
- }
- for(const [key,group] of groups){
-  const id=hasAlias?[...group.aliases][0]:key;
-  if(!id||aliases.get(id)!==key||group.aliases.size>1||group.phones.size>1||group.names.size>1||
-     group.shipments.size>1||!group.product||!group.phones.size&&!group.names.size){
-   incomplete=true;continue;
+  for(const id of hasAlias?group.aliases:[key]){
+   const name=referenceKey(id);
+   if(!owners.has(name))owners.set(name,key);
+   else if(owners.get(name)!==key)owners.set(name,null);
   }
-  if(hasAlias&&legacy.has(id)){
-   // Two identity namespaces cannot be combined merely by alias spelling.
+ }
+ // Complete legacy orders keep their independent contact and shipment paths.
+ // Only identical stable keys without an alias belong to the same namespace.
+ const disputedIds=new Set();
+ for(const id of legacy.keys()){
+  const name=referenceKey(id);
+  if(owners.has(name)&&(hasAlias||owners.get(name)!==id))disputedIds.add(name);
+ }
+ if(disputedIds.size)incomplete=true;
+ for(const [key,group] of groups){
+  const id=hasAlias?group.aliases.values().next().value:key;
+  const ambiguous=owners.get(referenceKey(id))!==key||hasAlias&&(group.aliases.size!==1||legacy.has(id));
+  if(ambiguous||group.phones.size>1||group.names.size>1||group.shipments.size>1||
+     !group.product||!group.phones.size&&!group.names.size){
+   for(const originalTracking of group.shipments)unresolvedShipments.add(originalTracking);
    incomplete=true;continue;
   }
   legacy.delete(id);
@@ -119,6 +131,7 @@ export function joinOrderLinks(result,parts){
  const combined=[...(result.reverseContacts??result.raw.phoneRecords??[]),...contacts];
  if(orders.length>200000||combined.length>200000)throw invalid();
  if(linkedOrders)result.linkedOrders=orders;
+ if(unresolvedShipments.size||disputedIds.size)result.orderConflicts={unresolvedShipments,disputedIds};
  if(contacts.length)result.reverseContacts=combined;
  return incomplete;
 }

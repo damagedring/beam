@@ -24,6 +24,18 @@ function waybillKey(value) {
  return /^[A-Z0-9\p{L}]{6,64}$/u.test(key) && /[0-9]/u.test(key) ? key : '';
 }
 
+// Bind only disputed keys to the in-memory index. A return-only refresh
+// can rebuild the search without losing claims or keeping discarded rows.
+const conflictsByIndex = new WeakMap();
+export function bindOrderConflicts(orders, {unresolvedShipments, disputedIds}) {
+ const keys = new Set();
+ for (const value of unresolvedShipments) {
+  const key = waybillKey(value);
+  if (key) keys.add(trackingNumericCore(value) || key);
+ }
+ conflictsByIndex.set(orders,{shipments:keys,disputedIds});
+}
+
 function contactKeys(rows) {
  const names = new Set(), phones = new Set();
  for (const row of rows) for (const [role, key] of row.keys) {
@@ -37,6 +49,8 @@ const intersects = (a,b) => [...a].some(value => b.has(value));
 
 export function createOriginalOrderReturnSearch(returns, orders, returnRecords = [], orderRecords = []) {
  const returnWaybills = byWaybill(returnRecords), orderWaybills = byWaybill(orderRecords);
+ const claims = conflictsByIndex.get(orders);
+ const unresolved = value => claims?.shipments.has(trackingNumericCore(value) || waybillKey(value));
  const receiptWaybills = new Map();
  for (const row of returnRecords) if (row.originalTracking) {
   const values = receiptWaybills.get(row.id) ?? new Set();
@@ -90,18 +104,23 @@ export function createOriginalOrderReturnSearch(returns, orders, returnRecords =
   }
  }
  function matchesOriginalIdentifier(query) {
-  return originalIds.has(referenceKey(query)) || orderWaybills(query).size > 0;
+  return originalIds.has(referenceKey(query)) || orderWaybills(query).size > 0 || !!unresolved(query);
  }
  function candidates(query, allowedIds, rawRows) {
   const out = new Set([...returnWaybills(query)].filter(id => allowedIds.has(id)));
-  const ids = originalIds.get(referenceKey(query)) ?? [];
+  const key = referenceKey(query);
+  const ids = claims?.disputedIds.has(key) ? [] : originalIds.get(key) ?? [];
   const selected = ids.length === 1 ? ids : ids.filter(id => id === String(query).trim());
-  const selectedOrders = new Set([...selected,...orderWaybills(query)]);
+  // Keep an independently matched ID even when shipment ownership is unresolved.
+  const selectedOrders = new Set(selected);
+  if (!unresolved(query)) for (const order of orderWaybills(query)) selectedOrders.add(order);
   // Actual return-side original tracking outranks a contact-based candidate.
-  for (const order of selectedOrders) {
+  for (const order of selected) {
    const waybills = originalWaybills.get(order);
-   if (waybills?.size === 1) for (const id of returnWaybills([...waybills][0]))
-    if (allowedIds.has(id)) out.add(id);
+   if (waybills?.size !== 1) continue;
+   const [waybill] = waybills;
+   if (unresolved(waybill) || orderWaybills(waybill).size !== 1) continue;
+   for (const id of returnWaybills(waybill)) if (allowedIds.has(id)) out.add(id);
   }
   if (!out.size) addOrderCandidates(selectedOrders, allowedIds, rawRows, out);
   return out;

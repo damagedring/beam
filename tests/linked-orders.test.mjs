@@ -37,3 +37,32 @@ test('supplemental contacts stay local and cannot populate the display sidecar o
  assert.ok(!core.displayDetails(index,'R1').phone);
  assert.equal(JSON.stringify([...index.byId]).includes('01000001234'),false);
 });
+
+test('every alias remains claimed even when its owner is rejected',()=>{
+ const shared='12345678901234567890',adjacent='12345678901234567891';
+ const rows=[['A','00042','ABC123'],['A',shared,'ABC123'],['B',shared,'ABC124'],['C',adjacent,'ABC125']];
+ const details={entry:{headerNames:{id:'Key',phone:'Contact',sku:'Product'}},
+  rows:linkedRecords(['A','B','C'].map(key=>[key,'01000001234','SKU-1']),{id:0,phone:1,sku:2},core)};
+ for(const ledger of [rows,[...rows].reverse()]){
+  const result=base();
+  assert.equal(joinOrderLinks(result,[{entry,rows:linkedRecords(ledger,{id:0,orderId:1,originalTracking:2},core)},details]),true);
+  assert.deepEqual(new Set(result.linkedOrders.map(row=>row.id)),new Set([adjacent]));
+  assert.deepEqual(result.orderConflicts.unresolvedShipments,new Set(['ABC123','ABC124']));
+ }
+});
+
+test('searchable alias collisions use launcher spelling while source keys and leading zeros stay exact',()=>{
+ const result=base();
+ const ids=[['K1','ab007'],['K1','ａｂ００７'],['K2','AB007'],['k2','AB07']];
+ const ledger=linkedRecords(ids,{id:0,orderId:1},core);
+ const lines=linkedRecords([['K2','01000001234','A'],['k2','01000002345','B']],{id:0,phone:1,sku:2},core);
+ assert.equal(joinOrderLinks(result,[{entry,rows:ledger},{entry:{headerNames:{id:'Key',phone:'Phone',sku:'SKU'}},rows:lines}]),true);
+ assert.deepEqual(new Set(result.linkedOrders.map(row=>row.id)),new Set(['AB07']));
+});
+
+test('fallback IDs count every searchable owner without merging distinct stable keys',()=>{
+ const result=base();
+ const rows=linkedRecords([['Key007','','A'],['KEY007','01000001234','B'],['key07','01000002345','B']],{id:0,phone:1,sku:2},core);
+ assert.equal(joinOrderLinks(result,[{entry:{headerNames:{id:'Key',phone:'Phone',sku:'SKU'}},rows}]),true);
+ assert.deepEqual(result.linkedOrders.map(row=>row.id),['key07']);
+});

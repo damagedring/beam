@@ -1,6 +1,6 @@
 import {createWorkbookEditor} from './workbook-editor.js';
 import {sourceFromRow} from '../domain/source-projection.js';
-import { createOriginalOrderReturnSearch } from '../domain/original-order-return-candidates.js';
+import { bindOrderConflicts, createOriginalOrderReturnSearch } from '../domain/original-order-return-candidates.js';
 import { referenceConnected } from './reference-panel.js';
 import { createWorkbookSource } from '../import/workbook.js';
 
@@ -108,7 +108,10 @@ async function prepareReferencePhones(parsed){
  const prepared={};
  if(parsed.raw?.phoneRecords?.length)prepared.returns=await PhoneOrderCore.build('returns',parsed.raw.phoneRecords,new Set(parsed.raw.map(r=>r.receipt)));
  const explicit=parsed.linkedOrders??parsed.phoneOrders;
- if(explicit)prepared.orders=await PhoneOrderCore.build('orders',explicit);
+ if(explicit){
+  prepared.orders=await PhoneOrderCore.build('orders',explicit);
+  if(parsed.orderConflicts)bindOrderConflicts(prepared.orders,parsed.orderConflicts);
+ }
  const contacts=parsed.reverseContacts?.length?parsed.reverseContacts:parsed.raw?.phoneRecords;
  const orderRecords=parsed.linkedOrders??parsed.phoneOrders??parsed.reverseOrders;
  if(contacts?.length){
