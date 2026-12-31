@@ -9,6 +9,9 @@ Beam uses shared tokens for color, typography and controls. Workflow views choos
 
 | Role | Source owner |
 | --- | --- |
+| Reference Data profile depth, RAW pencil and reconnect | `import/mapping/profile-shelf.js` and `ui.js` retain profile and file authority. |
+| RAW grid, sheet tabs, selection and anchored connection panel | `app/workbook-grid.js`, `styles/workbook-editor.css`. Selection bounds and safe copy use the inspection table model. Inspection tables stay read-only. |
+| Local workbook changes and linked order sources | `app/workbook-editor.js` prepares affected projections for the Returns and carton owners. `import/workbook-edits.js` overlays sparse literal changes at the workbook reader. `import/linked-orders.js` owns validated sheet descriptors and exact joins before session lookup indexing. |
 | Latin and Hangul type stacks, screen and print roles | `styles/tokens/typography.css` |
 | Touch dimensions and circular control geometry | `styles/tokens/controls.css`, `styles/control-geometry.css` |
 | Navigation, inspector hierarchy and overview regions | `styles/header-navigation.css`, `styles/command-bar.css`, `styles/inspection-rail.css`, `styles/inspection-layout.css` |

@@ -21,7 +21,7 @@ function checkLimit(key, count) {
   }
 }
 
-export function parseDelimited(source, delimiter = '\t') {
+export function parseDelimited(source, delimiter = '\t', keepBlankRows = false) {
   checkLimit('sourceUnits', source.length);
   const rows = [];
   let row = [], field = '', quoted = false, nonempty = false;
@@ -43,7 +43,7 @@ export function parseDelimited(source, delimiter = '\t') {
   function endRow() {
     checkLimit('rows', ++rowCount);
     endField();
-    if (nonempty) rows.push(row);
+    if (nonempty || keepBlankRows) rows.push(row);
     row = [];
     nonempty = false;
   }

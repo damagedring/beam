@@ -814,6 +814,7 @@ $('resultNext').onclick=()=>{inspectionView.nextPage();refreshResults();$('resul
 $('orderTabs').onclick=e=>{const tab=e.target.closest?.('[data-order-tab]');if(tab&&!tab.disabled&&tab.dataset.orderTab!==state.receipt)switchOrderTab(tab.dataset.orderTab);};
 $('orderTabs').onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const list=[...$('orderTabs').querySelectorAll('button[data-order-tab]:not(:disabled)')],at=list.indexOf(e.target);if(at<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?list.length-1:(at+(e.key==='ArrowRight'?1:-1)+list.length)%list.length;list[n].focus();};
 const referenceImport=attachReferenceImport({
+ currentReturnDecision,uiConfirm,
  $,document,isEnglish:()=>language==='en',getState:()=>state,isBusy:()=>dataImportBusy,setBusy:value=>{dataImportBusy=value;},
  closeSettings(){
   const settings=$('dataDialog');

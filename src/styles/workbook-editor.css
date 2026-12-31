@@ -1,0 +1,68 @@
+/* Reference Data keeps the same centered dialog at both depths. */
+#dataDialog:not(.profile-depth) #profileDepthBack,
+#dataDialog.profile-depth #dataPanel>:not(#dataProfileDetails),
+#dataDialog.raw-available:not(:has(#outboundReferenceFiles:not([hidden]))) #dataManualDetails{display:none}
+#dataDialog .reference-file-chip[role=button]{cursor:pointer}
+#dataDialog .reference-file-chip[role=button]::after{content:'›';font-size:22px;margin-left:auto}
+#dataDialog .reference-file-chip>span:nth-child(2){display:grid;gap:2px}
+#dataDialog #editRawWorkbook:not([hidden]),#profileDepthBack{display:grid;place-items:center;width:36px;min-height:36px;padding:0;flex:none;margin-left:auto}
+#dataDialog #profileDepthBack{margin:0 8px 0 0}
+#dataDialog.profile-depth h2{flex:1}
+#rawWorkbookEditor[open]{
+ --line:color-mix(in srgb,var(--ink) 20%,transparent);
+ --raw-sheet:var(--surface-panel);
+ --raw-head:color-mix(in srgb,var(--raw-sheet),var(--ink) 12%);
+ --raw-fill:color-mix(in srgb,var(--raw-sheet),var(--ink) 18%);
+ --beam-modal-scene-blur:blur(32px);
+ display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;
+ width:100vw;max-width:none;height:100dvh;max-height:none;
+ margin:0;padding:0 clamp(8px,2vw,28px);border:0;border-radius:0;
+ overflow:hidden;color:var(--ink);font-size:14px;text-align:left
+}
+#rawWorkbookEditor :is(header,footer,.raw-tools){display:flex;align-items:center;gap:12px;padding:12px 0;position:static;flex-wrap:nowrap;height:auto;background:transparent}
+#rawWorkbookEditor header{border-bottom:1px solid var(--line)}
+#rawWorkbookEditor header div{flex:1;min-width:0}
+#rawWorkbookEditor h2{margin:0;font-size:22px}
+#rawWorkbookEditor small{display:block;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rawWorkbookEditor button{
+ --satin-control-shadow:none;--satin-control-background:var(--raw-head);
+ display:flex;align-items:center;justify-content:center;flex:none;gap:6px;
+ width:auto;min-height:38px;padding:0 18px;border:0;border-radius:22px;
+ font-size:14px;font-weight:650;color:inherit;white-space:nowrap
+}
+#rawWorkbookEditor header button{width:40px;padding:0}
+#rawWorkbookEditor .raw-tools span{margin-left:auto;font-size:13px;overflow-wrap:anywhere;max-height:4.5em;overflow:auto}
+.raw-scroll{overflow:auto;overscroll-behavior:contain;background:var(--raw-sheet);border:1px solid var(--line);border-radius:10px 10px 0 0;user-select:none}
+.raw-canvas{position:relative;min-width:100%}
+.raw-canvas>div{position:absolute;height:40px;padding:0 10px;line-height:39px;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.raw-number{text-align:center;color:var(--muted);background:var(--surface-raised);z-index:1}
+.raw-heading{font-weight:700}
+.raw-cell{cursor:cell;background:var(--raw-sheet)}
+.raw-canvas>div:is(.raw-cell,.raw-letter,.raw-number){background-image:linear-gradient(to left,var(--line) 1px,transparent 1px),linear-gradient(to top,var(--line) 1px,transparent 1px)}
+.raw-cell[aria-selected=true]{background-color:var(--raw-fill)}
+.raw-cell[aria-selected=true]::after{content:'';position:absolute;inset:0;pointer-events:none;border:solid currentColor;border-width:var(--raw-edges)}
+#rawWorkbookEditor .raw-cell textarea{position:absolute;inset:0;width:100%;height:100%;min-height:0;resize:none;padding:7px;border:0;border-radius:0;--satin-body:var(--raw-sheet)}
+.raw-canvas .raw-letter{display:flex;align-items:center;padding:0 10px 0 0;z-index:2;background:var(--raw-head)}
+#rawWorkbookEditor .raw-letter button{--satin-control-background:transparent;justify-content:flex-start;min-height:34px;padding:0 10px;min-width:0}
+#rawWorkbookEditor .raw-letter .raw-select{flex:1;min-width:42px;height:100%}
+#rawWorkbookEditor .raw-letter .raw-chain{flex:0 1 auto;gap:4px;opacity:.68}
+#rawWorkbookEditor .raw-chain.linked{opacity:1}
+#rawWorkbookEditor .raw-chain span{overflow:hidden;text-overflow:ellipsis}
+#rawWorkbookEditor .raw-chain svg{width:22px;height:22px;flex:none}
+.raw-grip{position:absolute;right:0;top:0;bottom:0;width:10px;cursor:col-resize;touch-action:none}
+.raw-tabs{display:flex;overflow:auto;scrollbar-width:thin;gap:20px;background:var(--raw-head);padding:0 16px 2px;border:1px solid var(--line);border-top:0}
+#rawWorkbookEditor .raw-tabs button{--satin-control-background:transparent;--beam-button-radius:0 0 16px 16px;position:relative;font-weight:500;min-height:42px;border-radius:0 0 16px 16px}
+#rawWorkbookEditor .raw-tabs button[aria-pressed=true]{--satin-control-background:var(--raw-sheet);font-weight:750}
+.raw-tabs button[aria-pressed=true]::before,.raw-tabs button[aria-pressed=true]::after{content:'';position:absolute;width:16px;height:16px;top:0}
+.raw-tabs button[aria-pressed=true]::before{right:100%;background:radial-gradient(circle at 0 100%,transparent 15px,var(--raw-sheet) 16px)}
+.raw-tabs button[aria-pressed=true]::after{left:100%;background:radial-gradient(circle at 100% 100%,transparent 15px,var(--raw-sheet) 16px)}
+.raw-tabs .changed i{position:absolute;right:8px;top:7px;width:6px;height:6px;border-radius:50%;background:currentColor}
+#rawWorkbookEditor footer{justify-content:space-between;font-size:13px;margin-top:12px;border-top:1px solid var(--line)}
+#rawWorkbookEditor .raw-apply:not(:disabled),#rawWorkbookEditor .raw-save:not(:disabled){--satin-control-background:var(--ink);color:var(--raw-sheet)}
+#rawWorkbookEditor :is(.raw-apply,.raw-save):not(:disabled) span{color:var(--raw-sheet)}
+#rawWorkbookEditor .raw-options button{--beam-button-radius:10px}
+.raw-link-panel{position:fixed;z-index:6;width:min(360px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:16px;border-radius:18px;background:var(--surface-raised);box-shadow:0 10px 32px rgb(0 0 0 / .22);overflow-wrap:anywhere}
+.raw-options{margin:10px 0;max-height:34dvh;overflow:auto}
+#rawWorkbookEditor .raw-options button{--satin-control-background:transparent;width:100%;justify-content:space-between;border-radius:10px;padding:0 10px;white-space:normal;text-align:left}
+#rawWorkbookEditor .raw-options button[aria-pressed=true],#rawWorkbookEditor button:not(:disabled):is(.raw-chain,.raw-options button):hover{--satin-control-background:var(--raw-fill)}
+#rawWorkbookEditor .raw-save{margin-left:auto}

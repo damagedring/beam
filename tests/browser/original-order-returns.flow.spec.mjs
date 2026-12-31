@@ -3,7 +3,7 @@ import { test, enterScan } from './beam-fixture.mjs';
 import { zip } from '../fixtures/scan-workload.mjs';
 import { demoButtonName, openHelp } from './examples-fixture.mjs';
 
-function references(sheets) {
+function references(sheets,orderLinks) {
   const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
   const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const file = {};
@@ -19,7 +19,7 @@ function references(sheets) {
     ...Object.fromEntries(specs.map(s => [`xl/worksheets/sheet${s.id}.xml`, s.xml])),
   });
   return [
-    {name: 'catalog-fixture.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({version: 1, active: 'fixture', profiles: {fixture: {name: 'Original order fixture', file, paste: {}}}}))},
+    {name: 'catalog-fixture.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({version: 1, active: 'fixture', profiles: {fixture: {name: 'Original order fixture', file, paste: {},orderLinks}}}))},
     {name: 'catalog-fixture.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: workbook},
   ];
 }
@@ -245,4 +245,63 @@ test('launcher uses existing explicit mapped contact columns with arbitrary lite
  await expect(page.locator('#barcode')).toBeEnabled();
  await enterScan(page.locator('#barcode'),'SKU-A');
  await expect(page.locator('#returnInspectionCount')).toHaveText('1 / 2 EA');
+});
+
+const splitSheets=[
+ {kind:'raw',name:'Return Orders',columns:{receipt:'Receipt',external:'Reference',returnTracking:'Return tracking',returnChannel:'Channel',sku:'SKU',qty:'Units'},
+ rows:[['R-A','ASN-A','555500001111','B2C','A','2'],['R-B','ASN-B','555500001112','B2C','B','1'],['R-C','ASN-C','555500001113','B2B','A','2']]},
+ {name:'Dispatch ledger',columns:{id:'Source',orderId:'Number',originalTracking:'Parcel'},
+ rows:[['K1','00042','000088887654'],['K2','12345678901234567890','000088887655'],['K3','12345678901234567891','000088887656']]},
+ {name:'Buyers',columns:{id:'Ref',phone:'Contact'},rows:[['K3','01000002345'],['K2','01000001234'],['K1','+82 10 0000 1234']]},
+ {name:'Lines',columns:{id:'Link',sku:'Product'},rows:[['K2','B'],['K1','A'],['K3','B']]},
+ {name:'Receipt directory',columns:{receipt:'Ref',phone:'Contact'},rows:[['R-B','01000001234'],['R-C','01000001234'],['R-A','01000001234']]},
+];
+const splitLinks=splitSheets.slice(1).map(({name,columns})=>({sheetName:name,headerNames:columns}));
+async function splitLauncher(page,sheets,links){
+ await page.locator('#workbookFile').setInputFiles(references(sheets,links));
+ await page.getByRole('dialog',{name:'프로필 가져오기'}).getByRole('button',{name:'불러오기',exact:true}).click();
+ await expect(page.locator('#beamRawAnnounce')).not.toHaveText('');
+ await page.locator('#beamHomeBack').click();
+ await page.locator('#beamCommandChoose').click();
+ await page.locator('[data-command-mode=returns]').click();
+ await page.locator('[data-launch-channel=b2c]').click();
+ const field=page.locator('#beamCommandValue'),choices=page.locator('#beamCommandMatches .launcher-return-card');
+ return async(query,expected)=>{
+  await field.fill(query);await field.press('Enter');
+  if(expected){
+   await expect(choices).toHaveCount(1);
+   await expect(choices.first()).toHaveAttribute('aria-label',new RegExp(expected));
+   await expect(choices.first()).not.toContainText('0100000');
+  }else await expect(choices).toHaveCount(0);
+ };
+}
+
+test('B2C launcher joins shuffled order, product, phone and return receipt sheets by explicit exact keys',async({beam:page})=>{
+ const find=await splitLauncher(page,splitSheets,splitLinks);
+ await find('00042','R-A');await find('000088887654','R-A');
+ await find('12345678901234567890','R-B');
+ await find('12345678901234567891',null);
+ await find('000088887655','R-B');await find('K1',null);
+ await find('000088887654','R-A');
+ await page.locator('#beamCommandMatches .launcher-return-card').first().click();
+ await enterScan(page.locator('#barcode'),'A');
+ await expect(page.locator('#returnInspectionCount')).toHaveText('1 / 2 EA');
+});
+
+test('conflicting linked contacts do not displace a separate complete legacy original order',async({beam:page})=>{
+ const sheets=structuredClone(splitSheets);
+ sheets[2].rows.push(['K1','01000009999']);
+ sheets.push({kind:'phoneOrders',name:'Legacy',columns:{id:'Order',phone:'Phone',sku:'Item',originalTracking:'Parcel'},
+  rows:[['00099','01000001234','A','000088889999']]});
+ const find=await splitLauncher(page,sheets,splitLinks);
+ await find('00099','R-A');await find('00042',null);
+ await find('000088887655','R-B');await find('000088887654',null);
+});
+
+test('missing receipt link and unrelated inferred layout cannot fill a configured key gap',async({beam:page})=>{
+ const sheets=structuredClone(splitSheets);
+ sheets[4].rows=[['R-B','01000001234']];
+ sheets.push({...orders,rows:[['00042','','01000001234','B']]});
+ const find=await splitLauncher(page,sheets,splitLinks);
+ await find('000088887655','R-B');await find('00042',null);
 });

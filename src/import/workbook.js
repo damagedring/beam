@@ -1,3 +1,5 @@
+import { linkedHeader, linkedRecords, joinOrderLinks, validateOrderLinks } from './linked-orders.js';
+import { overlayRows } from './workbook-edits.js';
 import { orderIdentifierValue } from './cell-values.js';
 import { captureSourceRow,sourceCapture } from '../domain/source-projection.js';
 import { inferredReturnContacts, inferOriginalOrderMapping, looksLikeOriginalOrdersSheet } from "./original-order-inference.js";
@@ -129,6 +131,16 @@ export async function readWorkbook(
       }
       return previewsBySheet.get(sheetIndex);
     }
+    if(hooks.gridRow||reader.edits?.size){
+      const names=new Set(),parts=new Set();
+      for(const sheet of sheets){
+        const name=sheet.getAttribute("name")?.normalize("NFC").toLowerCase();
+        const id=[...relNamespaces].map(ns=>sheet.getAttributeNS(ns,"id")).find(Boolean);
+        const part=relationship.get(id)?.replace(/^\/xl\/|^\.\//,"");
+        if(!name||!part||names.has(name)||parts.has(part))throw Error("Ambiguous workbook sheets");
+        names.add(name);parts.add(part);
+      }
+    }
     const selection = await hooks.selectSheets({
       sheets: sheets.map((s, index) => ({
         index,
@@ -158,11 +170,31 @@ export async function readWorkbook(
       sheetIds.add(item.sheetIndex);
     }
     const infer = !wantedKind && !carton && !lookupAdapter && hooks.inferOriginalOrders && kinds.has("raw");
-    const possibleOrders = infer && !kinds.has("phoneOrders")
-      ? sheets.flatMap((s, i) => !sheetIds.has(i) && looksLikeOriginalOrdersSheet(s.getAttribute("name")) ? [i] : [])
+    const links=infer?validateOrderLinks(hooks.orderLinks?.()??[]):[];
+    const possibleOrders = infer && !kinds.has("phoneOrders") && !links.some(entry=>entry.headerNames.id)
+      ? sheets.flatMap((s, i) => !sheetIds.has(i) && !links.some(entry=>entry.sheetName===s.getAttribute("name")) && looksLikeOriginalOrdersSheet(s.getAttribute("name")) ? [i] : [])
       : [];
     strings = await reader.strings();
     for (const choice of selection) await readChoice(choice);
+    if(links.length){
+      const parts=[];
+      let total=0;
+      try{
+        for(const entry of links){
+          const matches=sheets.flatMap((s,i)=>s.getAttribute("name")===entry.sheetName?[i]:[]);
+          if(matches.length!==1||sheetIds.has(matches[0]))throw Error("Ambiguous linked worksheet");
+          const sheetIndex=matches[0];
+          const rows=await readChoice({kind:"phoneOrders",sheetIndex,link:entry});
+          if((total+=rows.length)>200000)throw RangeError();
+          parts.push({entry,rows,sheetIndex});
+        }
+        if(joinOrderLinks(result,parts))result.linkWarning="incomplete";
+        for(const {sheetIndex} of parts)sheetIds.add(sheetIndex);
+      }catch{
+        reader.ensureOpen();
+        result.linkWarning="unavailable";
+      }
+    }
     // An optional sheet must not make the primary reference import fail.
     // Keep the result only when exactly one sheet has a recognized layout.
     if (possibleOrders.length <= 6) {
@@ -177,11 +209,13 @@ export async function readWorkbook(
       }
       if (detected) {
         result.reverseOrders = detected.records;
+        hooks.onInferredSheet?.(sheets[detected.sheetIndex].getAttribute("name"));
         sheetIds.add(detected.sheetIndex);
       }
     }
     async function readChoice(choice,reading=reader) {
-      const visitXml=reading.visit;
+      const grid = hooks.gridRow;
+      const visitXml = overlayRows(reading.visit, reading.edits);
       const kind = choice.kind,
         sheet = sheets[choice.sheetIndex],
         name = sheet.getAttribute("name") || "";
@@ -217,13 +251,13 @@ export async function readWorkbook(
       let contactCols, originalSource, orderRisk;
       const reviewedOrderField = field => canReviewLongOrderIds &&
         (kind === "raw" && ["receipt", "external"].includes(field) ||
-          (kind === "phoneOrders" || kind === "phoneReturns") && field === "id");
+          (kind === "phoneOrders" || kind === "phoneReturns") && (field === "id" || choice.link && ["receipt","orderId"].includes(field)));
       function flushRows() {
         if (!rows.length) return;
         let converted;
         try {
           const local = { ...mapping, headerRow: 0 };
-          converted = choice.inferred
+          converted = choice.link ? linkedRecords(rows,local.columns,PhoneOrderCore) : choice.inferred
             ? PhoneOrderCore.table("orders", [headerRow, ...rows], local, { reverseOnly: true })
             : workbookTable(kind, [headerRow, ...rows], local);
         } catch (error) {
@@ -411,7 +445,7 @@ export async function readWorkbook(
           if (record && reverseContacts.length < 200000) reverseContacts.push(record);
         }
         dataRows++;
-        if ((kind === "cartonLines" || choice.inferred) && dataRows > 200000)
+        if ((kind === "cartonLines" || choice.inferred || choice.link) && dataRows > 200000)
           throw Error("Maximum 200,000 inspection lines.");
         if(originalSource){
           const literal=item.values.slice();
@@ -429,7 +463,7 @@ export async function readWorkbook(
       const columnRoles = new Map(), optionalContacts = new Set(),
         phoneFields = new Set(["customerPhone", "phone"]),
         codeFields = new Set([
-          "receipt",
+          "receipt", "orderId",
           "external",
           "returnTracking",
           "originalTracking",
@@ -449,12 +483,12 @@ export async function readWorkbook(
         return label;
       }
       async function resolvePreview(final) {
-        if (mapping || (!final && preview.length < 100)) return;
+        if (grid || mapping || (!final && preview.length < 100)) return;
         const shown = preview.slice(0, 100);
         const previews = shown.map((x) => x.values.slice());
         if(choice.previewOnly){inspectSummary=previews;throw inspectionDone;}
         if (!shown.length) throw Error("시트에 제목 행이 없습니다.");
-        const selected = choice.inferred ? inferOriginalOrderMapping(previews) : await hooks.selectColumns({
+        const selected = choice.link ? linkedHeader(choice.link,previews) : choice.inferred ? inferOriginalOrderMapping(previews) : await hooks.selectColumns({
           kind, sheetName: name, rows: previews, rowNumbers: shown.map((x) => x.number),
         });
         reader.ensureOpen();
@@ -487,7 +521,7 @@ export async function readWorkbook(
         }
         mapping = {
           headerRow: selected.headerRow,
-          columns: choice.inferred
+          columns: choice.link ? selected.columns : choice.inferred
             ? PhoneOrderCore.validate("orders", headerRow, selected.columns, { reverseOnly:true })
             : workbookValidate(kind, headerRow, selected.columns),
           returnChannelValues: selected.returnChannelValues,
@@ -500,7 +534,7 @@ export async function readWorkbook(
           const receiptStatus = optionalReturnReceiptStatusColumn(headerRow, mapping.columns);
           if (receiptStatus !== undefined) mapping.columns.returnReceiptStatus = receiptStatus;
         }
-        if (!choice.inferred) workbookTable(kind, [headerRow], { ...mapping, headerRow: 0 });
+        if (!choice.inferred && !choice.link) workbookTable(kind, [headerRow], { ...mapping, headerRow: 0 });
         if (infer && kind === "raw") {
           contactCols = inferredReturnContacts(headerRow, mapping.columns);
           for (const [field, col] of Object.entries(contactCols))
@@ -524,7 +558,11 @@ export async function readWorkbook(
                   ? cells.rowNumber
                   : index + 1,
               item = { index, number, cells, values: unpack(cells) };
-            if (mapping) consume(item);
+            if (grid) {
+              if(cells.rowNumber!==0&&cells.rowNumber!==number)throw RangeError();
+              grid(item);
+            }
+            else if (mapping) consume(item);
             else preview.push(item);
           },
           name,
@@ -533,11 +571,12 @@ export async function readWorkbook(
       } catch (error) {
         if (error !== inspectionDone) throw error;
       }
+      if(grid)return;
       if(choice.previewOnly)return inspectSummary??[];
       if (inspection)
         return { header: inspectSummary.header, codes: [...inspectionCodes] };
       flushRows();
-      if (!dataRows && !choice.inferred) headerOnlyKinds.push(kind);
+      if (!dataRows && !choice.inferred && !choice.link) headerOnlyKinds.push(kind);
       if (kind === "raw") {
         if (reverseContacts.length) result.reverseContacts = reverseContacts;
         Object.defineProperty(records, "returnOrderLayout", {
@@ -562,7 +601,7 @@ export async function readWorkbook(
           enumerable: false,
         });
       if (orderRisk) orderRisks.set(choice.sheetIndex, orderRisk);
-      if (!choice.inferred) result[kind] = records;
+      if (!choice.inferred && !choice.link) result[kind] = records;
       if (typeof onProgress === "function")
         onProgress({
           phase: "sheet-complete",

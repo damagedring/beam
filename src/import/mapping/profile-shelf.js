@@ -1,7 +1,7 @@
 export function attachProfileShelf({
  document, performance, getStore, storeForExport, displayProfileName=(id,p)=>p.name, isBusy, getLastWorkbook, isImportBusy,
  node, t, role, chooseProfile, fileMappingCount, savedConnections,
- editConnection, editName, archiveProfile, restoreProfile, editLocationRules, editReturnReportProfile, editPhysicalGrades,
+ getEditor=()=>null, editConnection, editName, archiveProfile, restoreProfile, editLocationRules, editReturnReportProfile, editPhysicalGrades,
  editDispatchProfile, editLabelPapers, editWorkPreferences, download, runCombinedWorkbook,
  setStorageNote, localizers, statusNodes, refresh, getProfileOrigin, getActiveWorkbook, organization=()=>null,
 }) {
@@ -85,7 +85,9 @@ export function attachProfileShelf({
    localizers.push(()=>{caption.textContent=t(ko,english);button.disabled=isBusy()||blocked();});
    return button;
   }
-  action(actions,'열 연결 편집','Edit column mapping',editConnection,'columns','',()=>!savedConnections().length);
+  action(actions,'열 연결 편집','Edit column mapping',()=>getEditor()?getEditor().open():editConnection(),'columns','',()=>!savedConnections().length);
+  const advanced=action(actions,'구분값·붙여넣기 설정','Category codes and paste settings',editConnection);
+  localizers.push(()=>{advanced.hidden=!getEditor();});
   action(actions,'이름 변경','Rename',editName,'rename');
   action(actions,'프로필 삭제','Delete profile',archiveProfile,null,'archiveProfileButton',()=>!!organization()||entries().length<2);
   const restore=action(actions,'삭제한 프로필 복원','Restore deleted profiles',restoreProfile,null,'restoreProfileButton',()=>!!organization()||entries().length>=50);
@@ -102,6 +104,46 @@ export function attachProfileShelf({
   },'out');
   group.append(named,mappings,actions,io);details.append(group);
   const fileOrigins=document.getElementById('referenceFileOrigins');
+  const profileChip=fileOrigins?.querySelector('[data-reference-kind=profile] .reference-file-chip');
+  const rawChip=fileOrigins?.querySelector('[data-reference-kind=raw] .reference-file-chip');
+  let depth=()=>{};
+  if(profileChip&&rawChip){
+   const pencil=node('button',undefined,{type:'button',id:'editRawWorkbook'});
+   pencil.append(icon('edit'));rawChip.append(pencil);
+   pencil.onclick=()=>getEditor()?.open();
+   const back=node('button',undefined,{type:'button',id:'profileDepthBack'});
+   back.append(icon('back'));dialog.querySelector('.dialog-heading').prepend(back);
+   const heading=document.getElementById('dataDialogTitle');
+   let parentTitle;
+   depth=child=>{
+    if(child===dialog.classList.contains('profile-depth'))return;
+    dialog.classList.toggle('profile-depth',child);
+    if(child){parentTitle=heading.textContent;details.open=true;}
+    heading.textContent=child?t('연결 프로필 관리','Manage connection profiles'):parentTitle;
+    if(!child)details.open=false;
+    (child?back:profileChip).focus();
+   };
+   profileChip.onclick=()=>{if(!organization())depth(true);};
+   profileChip.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();profileChip.click();}};
+   back.onclick=()=>depth(false);
+   dialog.addEventListener('close',()=>depth(false));
+   dialog.addEventListener('cancel',e=>{if(dialog.classList.contains('profile-depth')){e.preventDefault();depth(false);}});
+   document.getElementById('rawImportMode').addEventListener('change',refresh);
+   const unavailable=node('p','',{className:'small'});
+   fileOrigins.after(unavailable);
+   localizers.push(()=>{
+    const shared=organization(),workbook=getActiveWorkbook();
+    const editable=!!getEditor()&&document.getElementById('rawImportMode').value==='replace';
+    pencil.hidden=!editable;pencil.disabled=isImportBusy();
+    pencil.title=pencil.ariaLabel=t('RAW 수정','Edit RAW');
+    back.ariaLabel=t('뒤로','Back');
+    profileChip.tabIndex=shared?-1:0;
+    profileChip.setAttribute('role',shared?'group':'button');
+    unavailable.hidden=!!shared||editable||!workbook?.name;
+    unavailable.textContent=t('RAW를 수정하려면 연결한 프로필과 원본 파일을 다시 선택하세요.','To edit RAW, reselect the connected profile and original workbook.');
+    dialog.classList.toggle('raw-available',editable&&!getEditor().keepManual());
+   });
+  }
   function paintSource(kind,name,origin){
    const pair=fileOrigins?.querySelector('[data-reference-kind='+kind+']');if(!pair)return;
    const label=pair.querySelector('strong'),source=pair.querySelector('.reference-origin');
@@ -152,7 +194,7 @@ export function attachProfileShelf({
      glyph.setAttribute('aria-hidden','true');glyph.append(node('span','JSON',{className:'profile-file-type'}));
      button.append(glyph,node('span',name,{className:'profile-document-name'}));button.title=name;
      if(active)button.setAttribute('aria-current','true');
-     button.disabled=isBusy();button.onclick=()=>activate(index+offset,true);slot.append(button);
+     button.disabled=isBusy();button.onclick=()=>active?depth(true):activate(index+offset,true);slot.append(button);
     }
     rail.append(slot);
    }
@@ -166,7 +208,12 @@ export function attachProfileShelf({
    for(const {source,kind,profile:mapping} of saved){
     const line=node('li');line.append(node('span',role(kind)),node('small',source==='file'?(mapping.sheetName||'Excel'):t('붙여넣기','Paste')));mappings.append(line);
    }
-   if(!saved.length)mappings.append(node('li',t('아직 저장된 연결이 없어요.','No saved mappings yet.'),{className:'profile-empty-mapping'}));
+   for(const link of profile.orderLinks??[]){
+    const line=node('li');
+    line.append(node('span',link.headerNames.id?t('원주문 조회','Original order lookup'):t('반품 연락처','Return contacts')),node('small',link.sheetName));
+    mappings.append(line);
+   }
+   if(!saved.length&&!profile.orderLinks?.length)mappings.append(node('li',t('아직 저장된 연결이 없어요.','No saved mappings yet.'),{className:'profile-empty-mapping'}));
   });
   refresh();
 

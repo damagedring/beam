@@ -109,6 +109,7 @@ export async function readOutboundDemand(file, readWorkbook, env, standalone=fal
     const matches=sheets.filter(sheet=>demandSheets.includes(clean(sheet.name)));
     const sheet=matches.length===1?matches[0]:standalone&&!matches.length&&sheets.length===1?sheets[0]:null;
     if(!sheet)throw Error('No single outbound order demand sheet.');
+    env?.onDemandSheet?.(sheet.name);
     return [{kind:'cartonLines',sheetIndex:sheet.index}];
    },
    selectColumns:({rows})=>demandHeaders(rows),
@@ -140,8 +141,9 @@ export function applyOutboundDemand(index,lines){
 // Reuse the bounded XLSX reader and never guess between two possible sheets or headers.
 export async function prepareCartonReferences(file, mappings, readWorkbook, env) {
  const results = {},productCatalog=env?.productCatalog,packs=catalogCasePacks(productCatalog);
- const outboundDemand=await readOutboundDemand(file,readWorkbook,env);
- for (const mode of cartonModes) {
+ let demandSheet;
+ const outboundDemand=env?.editModes&&!env.editDemand?null:await readOutboundDemand(file,readWorkbook,{...env,onDemandSheet:name=>{demandSheet=name;}});
+ for (const mode of env?.editModes??cartonModes) {
   let chosen, savedMapping, reason = 'invalid';
   const cancel = status => { reason = status; throw Error('Carton link requires review.'); };
   try {
@@ -170,7 +172,7 @@ export async function prepareCartonReferences(file, mappings, readWorkbook, env)
    results[mode] = index.groups.size ? { status: 'ready', index, savedMapping } : { status: 'empty' };
   } catch { results[mode] = { status: reason }; }
  }
- return { file, results, packs, productCatalog, outboundDemand };
+ return { file, results, packs, productCatalog, outboundDemand, demandSheet };
 }
 
 

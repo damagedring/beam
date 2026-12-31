@@ -1,3 +1,4 @@
+import {createWorkbookEditor} from './workbook-editor.js';
 import {sourceFromRow} from '../domain/source-projection.js';
 import { createOriginalOrderReturnSearch } from '../domain/original-order-return-candidates.js';
 import { referenceConnected } from './reference-panel.js';
@@ -51,7 +52,7 @@ return async (selection,{origin}={})=>{
 }
 
 export function attachReferenceImport({
- $,document,isEnglish,getState,isBusy,setBusy,closeSettings,Engine,MappingUI,MappingCore,PhoneOrderCore,PhoneOrderUI,
+ $,document,isEnglish,getState,isBusy,setBusy,currentReturnDecision,uiConfirm,closeSettings,Engine,MappingUI,MappingCore,PhoneOrderCore,PhoneOrderUI,
  readWorkbook,readSpreadsheet,prepareCartonReferences,cartonWorkspace,noticeStrips,notice,showImportNotice,localizeError=(value)=>value,
  closeReceiptList,closeStoreList,changed,draw,replaceData,updateDataRows,updateDataApply,finishDataImport,dataImportError,
  beamResetSelection,beamView,beamRender,openUtilityDialog,navigation,focusBeamInput,dataDefinitions,showImportProgress,refreshPhysicalReference,onWorkbookSettled=()=>{},
@@ -106,9 +107,10 @@ async function applyLiveChannelProfile(source,profile){
 async function prepareReferencePhones(parsed){
  const prepared={};
  if(parsed.raw?.phoneRecords?.length)prepared.returns=await PhoneOrderCore.build('returns',parsed.raw.phoneRecords,new Set(parsed.raw.map(r=>r.receipt)));
- if(parsed.phoneOrders?.length)prepared.orders=await PhoneOrderCore.build('orders',parsed.phoneOrders);
+ const explicit=parsed.linkedOrders??parsed.phoneOrders;
+ if(explicit)prepared.orders=await PhoneOrderCore.build('orders',explicit);
  const contacts=parsed.reverseContacts?.length?parsed.reverseContacts:parsed.raw?.phoneRecords;
- const orderRecords=parsed.phoneOrders??parsed.reverseOrders;
+ const orderRecords=parsed.linkedOrders??parsed.phoneOrders??parsed.reverseOrders;
  if(contacts?.length){
   const returns=contacts===parsed.raw.phoneRecords?prepared.returns:
    await PhoneOrderCore.build('returns',contacts,new Set(parsed.raw.map(r=>r.receipt)));
@@ -144,7 +146,8 @@ async function applyMappedResult(parsed,source,headerOnlyKinds=[],tx){
  if(Object.keys(next).length&&navigation.isPhysical())refreshPhysicalReference();
  const applied=Object.keys(next).length>0||!!parsed.phoneOrders?.length;
  const precisionWarning=parsed.orderIdentifierRisk?l('긴 주문번호 확인 완료 · RAW 저장값 그대로 연결','Long order IDs verified · Stored RAW values connected'):'';
- const warning=[typeof result==='string'?result:'',precisionWarning].filter(Boolean).join(' · ');
+ const linkWarning=parsed.linkWarning?l('원주문 시트 연결을 확인하세요. 키가 없거나 값이 충돌하는 항목은 조회할 수 없습니다.','Check original order sheet links. Missing or conflicting keys cannot be matched.'):'';
+ const warning=[linkWarning,typeof result==='string'?result:'',precisionWarning].filter(Boolean).join(' · ');
  return {applied,warning};
 }
 const headersOnly=()=>l('열 연결 저장 완료 · 기존 데이터 유지','Column mappings saved · Existing data kept');
@@ -164,6 +167,12 @@ $('apply').onclick=async()=>{
   const result=await applyMappedResult({[kind]:records},isEnglish()?'Paste':'붙여넣기',headerOnly?[kind]:[],tx);tx.commit({text:sourceText,activeRaw:getState().data.raw===records?records:null});finishDataImport(kind);reportApplied(result);
  }catch(e){tx?.abort();dataImportError(e.message,true);}finally{mappingBusyUI(false);}
 };
+const editor=createWorkbookEditor({
+ $,document,l,getState,isBusy,currentReturnDecision,uiConfirm,MappingUI,MappingCore,PhoneOrderUI,
+ readWorkbook,readSpreadsheet,prepareCartonReferences,cartonWorkspace,Engine,prepareReferencePhones,
+ replaceData,updateDataRows,navigation,refreshPhysicalReference,beamRender,localizeError,showImportNotice,
+});
+MappingUI.bindWorkbookEditor(editor);
 let combinedWorkbookRequest=0;
 async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
  if(!file||isBusy())return;
@@ -189,9 +198,19 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
    if(waiting)beamRawStatus('review',kind==='profile'?l('RAW에 사용할 프로필 선택 대기 중','Waiting for the workbook profile'):kind==='sheet'?l('시트 연결 확인 대기 중','Waiting for worksheet mapping'):kind==='precision'?l('긴 주문번호 원본 확인 대기 중','Waiting for order ID verification'):l('열 연결 확인 대기 중','Waiting for column mapping'),false);
    else beamRawStatus('read',l('통합 RAW 읽는 중…','Reading combined workbook…'));
   }});
-  workbookSource=createWorkbookSource(file);
+  const reuseEdits=retry&&!tx.admission;
+  workbookSource=editor.source(file,reuseEdits);
+  const selected=new Map();
+  let inferred;
   const parsed=await readWorkbook(file,null,beamRawProgress,{
-   ...tx.hooks,inferOriginalOrders:!tx.admission&&reusable,
+   ...tx.hooks,
+   async selectSheets(info){
+    const choices=await tx.hooks.selectSheets(info);
+    for(const {kind,sheetIndex} of choices)selected.set(kind,info.sheets[sheetIndex].name);
+    return choices;
+   },
+   onInferredSheet:name=>{inferred=name;},
+   inferOriginalOrders:!tx.admission&&reusable,
   },workbookSource);
   assertCurrent(destination);
   phase='apply';
@@ -226,6 +245,8 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
   const detail=partial||warning;
   connected=applied||Object.entries(cartons.results).some(([kind,result])=>result.status==='ready'&&!retained.includes(kind));
   if(connected&&!rawChanged&&!retained.length&&!getState().data.raw.length)showAppliedWorkbook(file,false);
+  if(connected&&reusable&&!canonical&&currentWork(cartonDestination)&&rawChanged&&parsed.raw?.length)
+   editor.connect({file,selected,inferred,cartons,retained,retry:reuseEdits,parsed});
   if(connected&&!keepPhysicalCount){
    if($('beamFindFold'))beamResetSelection();
    beamView(true,false);
@@ -264,7 +285,15 @@ $('workbookFile').onchange=e=>{
 };
 $('file').onchange=async e=>{
  const file=e.target.files[0],kind=$('kind').value;if(!file||isBusy()||!dataDefinitions[kind])return;const destination=captureWork();let tx;mappingBusyUI(true);
- try{tx=await MappingUI.begin(kind,'file',{autoProfile:kind==='raw'});const parsed=await readWorkbook(file,kind,showImportProgress,tx.hooks);assertCurrent(destination);tx.prepareProfile(file,!!parsed.raw?.length);const result=await applyMappedResult(parsed,file.name,parsed.headerOnlyKinds||[],tx);tx.commit({file,activeRaw:getState().data.raw===parsed.raw?parsed.raw:null});if(kind==='raw'&&destination.data.raw!==getState().data.raw)showAppliedWorkbook(file,$('rawImportMode').value==='append'&&destination.data.raw.length>0);finishDataImport(kind,false);reportApplied(result);}
+ try{tx=await MappingUI.begin(kind,'file',{autoProfile:kind==='raw'});const parsed=await readWorkbook(file,kind,showImportProgress,tx.hooks);assertCurrent(destination);tx.prepareProfile(file,!!parsed.raw?.length);const result=await applyMappedResult(parsed,file.name,parsed.headerOnlyKinds||[],tx);tx.commit({file,activeRaw:getState().data.raw===parsed.raw?parsed.raw:null});if(kind==='raw'&&destination.data.raw!==getState().data.raw){
+   const replace=$('rawImportMode').value==='replace';
+   showAppliedWorkbook(file,!replace&&destination.data.raw.length>0);
+   if(replace&&!tx.admission&&parsed.raw.length){
+    MappingUI.rememberWorkbook(file,true);
+    editor.connect({file,parsed,standalone:true});
+   }
+  }
+  finishDataImport(kind,false);reportApplied(result);}
  catch(error){tx?.abort();dataImportError(error.message);}finally{e.target.value='';mappingBusyUI(false);}
 };
  return {applyLiveChannelProfile,prepareReferencePhones,runCombinedWorkbook,importReferenceFiles};

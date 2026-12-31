@@ -2,7 +2,7 @@ import { openWorkbookArchive } from "./workbook-archive.js";
 import { parseWorkbookMetadata, visitWorkbookXml } from "./workbook-xml.js";
 
 // A source belongs to one selected file and is disposed when that import ends.
-export function createWorkbookSource(file) {
+export function createWorkbookSource(file, edits = new Map()) {
   let disposed = false;
   let archive;
   let opening;
@@ -108,7 +108,7 @@ export function createWorkbookSource(file) {
       }
     }
 
-    return { has: currentArchive.has, xml, strings, visit, ensureOpen };
+    return { edits, has: currentArchive.has, xml, strings, visit, ensureOpen };
   }
 
   return {
@@ -117,6 +117,17 @@ export function createWorkbookSource(file) {
       return candidate === file;
     },
     openRead,
+    // A validation pass shares the same archive and metadata as the grid.
+    // Its sparse overlay and read budget do not mutate the active view.
+    withEdits(patch) {
+      ensureOpen();
+      return {
+        isFor: this.isFor,
+        async openRead(options) {
+          return { ...await openRead(options), edits: patch };
+        },
+      };
+    },
     dispose() {
       if (disposed) return;
       disposed = true;

@@ -1,3 +1,4 @@
+import { validateOrderLinks } from '../linked-orders.js';
 import { mergeLocalProfiles, legacyProfileUpdateCandidates, validProfileLineage, sameProfileContents, profileConnectionSignature, cartonConnectionSignature, visibleProfileCount, maxRetainedProfiles, validatePhysicalGrades, validateWorkPreferences } from './profiles.js';
 import { recognizedColumns, planColumnRecognition } from './column-recognition.js';
 import { createMappingPreferences } from './profile-preferences.js';
@@ -61,6 +62,46 @@ export function createMappingUI({
  function rememberFileOrigin(file,origin){if(file&&origin==='drive')fileOrigins.set(file,'drive');}
  function referenceFileOrigin(file){return fileOrigins.get(file)||'device';}
  function setActiveWorkbook(name,origin,isCurrent,file){activeWorkbook=name?{name,origin,isCurrent,file,profileId:db.active,profileName:db.profiles[db.active].name,connection:profileConnectionSignature(db.profiles[db.active])}:null;refresh();}
+ let workbookEditor,observedStorage;
+ function checkEditorStorage(){
+  let current;
+  try{current=storage().getItem(KEY);}
+  catch{return;} // Session-only storage remains supported.
+  if(observedStorage!==undefined&&current!==observedStorage)
+   throw Error(t('다른 창에서 프로필이 변경됐어요. 다시 불러오세요.','The profile changed in another window. Reload it before saving.'));
+ }
+ function bindWorkbookEditor(editor){workbookEditor=editor;refresh();}
+ function editorTarget(){
+  if(organizationMode||busy||!activeWorkbook?.file||!activeWorkbook.isCurrent()||
+     activeWorkbook.profileId!==db.active||activeWorkbook.file!==lastWorkbook?.file)return null;
+  const active=activeWorkbook;
+  let store=db;
+  return {
+   file:active.file,profile:db.profiles[db.active],role,
+   current:()=>!organizationMode&&!busy&&store===db&&active===activeWorkbook&&active.isCurrent()&&lastWorkbook?.file===active.file,
+   save(kind,mapping){
+    checkEditorStorage();
+    if(kind==='outbound'||kind==='inventory')saveCartonMapping(db.active,kind,mapping);
+    else{
+     const next=copy(db);
+     if(kind==='orderLinks')next.profiles[next.active].orderLinks=validateOrderLinks(mapping);
+     else next.profiles[next.active].file[kind]=validateProfile(mapping,kind);
+     persist(next);
+    }
+    store=db;
+    lastWorkbook.offer=activeProfileChanged()||cartonConnectionSignature(db.profiles[db.active])!==active.cartonSignature;
+    refresh();
+    return db.profiles[db.active];
+   },
+   rebind(isCurrent,raw){
+    active.isCurrent=isCurrent;
+    const source=sessionSources.get(sessionKey('file','raw'));
+    if(source?.file===active.file)source.activeRaw=raw;
+    refresh();
+   },
+   connected(){active.cartonSignature=cartonConnectionSignature(db.profiles[db.active]);}
+  };
+ }
  function activeProfileChanged(store=db){return !!(activeWorkbook?.isCurrent()&&(activeWorkbook.profileId!==store.active||activeWorkbook.connection!==profileConnectionSignature(store.profiles[store.active])));}
  function rememberWorkbook(file,reusable){lastWorkbook=reusable?{file,offer:false}:null;refresh();}
  function offerWorkbookRetry(){if(lastWorkbook)lastWorkbook.offer=true;}
@@ -90,6 +131,7 @@ export function createMappingUI({
   const lineages=new Set();const entries=Object.entries(input.profiles);if(!entries.length||entries.length>(local?maxRetainedProfiles:50)||visibleProfileCount(input.profiles)>50)throw Error(t('프로필은 1~50개까지 가능합니다.','Between 1 and 50 profiles are supported.'));const out={version:1,active:input.active,profiles:Object.create(null)},names=new Set();
   for(const [id,profile] of entries){if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id)||['__proto__','prototype','constructor'].includes(id)||!profile||typeof profile.name!=='string'||!profile.name.trim()||profile.name.length>100)throw Error('Invalid profile identity');if(names.has(profile.name))throw Error('Duplicate profile names');names.add(profile.name);if(profile.archived!==undefined&&(!local||profile.archived!==true))throw Error('Invalid archived profile');if(profile.lineage!==undefined){if(!validProfileLineage(profile.lineage)||lineages.has(profile.lineage))throw Error('Invalid profile lineage');lineages.add(profile.lineage);}const dest={name:profile.name,file:{},paste:{},...(profile.lineage?{lineage:profile.lineage}:{}),...(profile.archived?{archived:true}:{}),...(profile.workPreferences===undefined?{}:{workPreferences:validateWorkPreferences(profile.workPreferences)}),...(profile.locationRules===undefined?{}:{locationRules:validateLocationRules(profile.locationRules)}),...(profile.labelPapers===undefined?{}:{labelPapers:validateLabelPapers(profile.labelPapers)}),...(profile.returnReport===undefined?{}:{returnReport:validateReturnReportProfile(profile.returnReport)}),...(profile.dispatchProfile===undefined?{}:{dispatchProfile:validateDispatchProfile(profile.dispatchProfile)}),...(profile.cartonMappings===undefined?{}:{cartonMappings:validateCartonMappings(profile.cartonMappings)})};
    for(const source of ['file','paste']){const profiles=profile[source];if(!profiles||typeof profiles!=='object'||Array.isArray(profiles))throw Error('Invalid profile collection');for(const [kind,p] of Object.entries(profiles)){if(!kinds.includes(kind))throw Error('Invalid mapping role');dest[source][kind]=validateProfile(p,kind);}}
+   if(profile.orderLinks!==undefined)dest.orderLinks=validateOrderLinks(profile.orderLinks);
    if(profile.physicalGrades!==undefined)dest.physicalGrades=validatePhysicalGrades(profile.physicalGrades);
    out.profiles[id]=dest;
   }if(!Object.hasOwn(out.profiles,out.active)||out.profiles[out.active].archived)throw Error('Invalid active profile');return out;
@@ -124,7 +166,7 @@ export function createMappingUI({
  function persist(next,successNote){
   // Commit to the current window first. Browser storage is optional and never decides which mapping this window uses.
   db=copy(next);
-  try{const encoded=JSON.stringify(driveProfiles.size?{...db,driveProfiles:[...driveProfiles]}:db);storage().setItem(KEY,encoded);if(storage().getItem(KEY)!==encoded)throw Error('readback mismatch');storageAvailable=true;}
+  try{const encoded=JSON.stringify(driveProfiles.size?{...db,driveProfiles:[...driveProfiles]}:db);storage().setItem(KEY,encoded);if(storage().getItem(KEY)!==encoded)throw Error('readback mismatch');observedStorage=encoded;storageAvailable=true;}
   catch{storageAvailable=false;}
   storageNote=(successNote||'')+(storageAvailable?(successNote?'':t('이 브라우저에 저장됨 · 작업 JSON과 별도','Saved in this browser · separate from work JSON')):(successNote?' · ':'')+profileDiagnostic('PROFILE-SESSION','브라우저 저장 불가. 현재 창에서는 적용되고, 창을 다시 열면 JSON을 불러와야 해요.','Browser storage unavailable. This window can still use the profile. Import the JSON again after reopening.'));refresh();
  }
@@ -135,7 +177,7 @@ export function createMappingUI({
  }
  function load(){
   let encoded;
-  try{encoded=storage().getItem(KEY);}
+  try{encoded=storage().getItem(KEY);observedStorage=encoded;}
   catch{storageAvailable=false;storageNote=profileDiagnostic('PROFILE-SESSION','브라우저 저장 불가. 프로필 JSON을 불러오면 현재 창에서 바로 쓸 수 있어요.','Browser storage unavailable. Import a profile JSON to use it in this window.');return;}
   try{if(encoded){const parsed=JSON.parse(encoded);db=validateStore(parsed,{local:true});if(Array.isArray(parsed.driveProfiles))driveProfiles=new Set(parsed.driveProfiles.filter(id=>typeof id==='string'&&Object.hasOwn(db.profiles,id)));}}catch{storageNote=profileDiagnostic('PROFILE-RECOVER','브라우저에 저장된 프로필을 읽지 못했어요. 프로필 JSON을 불러오세요.','The browser-saved profile could not be read. Import the profile JSON.');}
  }
@@ -273,6 +315,7 @@ export function createMappingUI({
    profileNote=t('선택한 프로필로 연결 완료','Connected with the selected profile');
   }
   const hooks={
+   orderLinks:()=>canonical?[]:staged.profiles[mode].orderLinks,
    // Organization-mapped sources retain strict admission. A local operator
    // may deliberately confirm the exact stored order IDs for this import only.
    ...(!canonical&&sourceType==='file'?{async confirmLongNumericOrderIdentifiers({count,first}){
@@ -395,7 +438,8 @@ export function createMappingUI({
    const changedSchema=props.some(k=>previous.file[k]&&!sameConnection(previous.file[k],profiles[k]));
    if(changedSchema){
     const fileConnections=Object.fromEntries(props.map(k=>[k,profiles[k]]));
-    const match=Object.entries(sourceStore.profiles).find(([id,p])=>id!==mode&&!p.archived&&props.every(k=>sameConnection(p.file[k],fileConnections[k])));
+    const match=Object.entries(sourceStore.profiles).find(([id,p])=>id!==mode&&!p.archived&&
+     JSON.stringify(p.orderLinks??[])===JSON.stringify(previous.orderLinks??[])&&props.every(k=>sameConnection(p.file[k],fileConnections[k])));
     staged.profiles[mode]=previous;
     if(match){
      owner=match[0];
@@ -403,7 +447,7 @@ export function createMappingUI({
     }else{
      if(visibleProfileCount(staged.profiles)>=50||Object.keys(staged.profiles).length>=maxRetainedProfiles)throw Error(t('저장할 수 있는 프로필은 최대 50개예요. 기존 프로필과 같은 구조의 RAW를 선택해 주세요.','Up to 50 profiles can be saved. Choose a workbook that matches an existing profile.'));
      do{owner='p_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);}while(Object.hasOwn(staged.profiles,owner));
-     staged.profiles[owner]={name:workbookProfileName(staged,file),file:fileConnections,paste:{}};
+     staged.profiles[owner]={name:workbookProfileName(staged,file),file:fileConnections,paste:{},...(previous.orderLinks?{orderLinks:previous.orderLinks}:{})};
      profileNote=t('새 프로필 연결 완료','New profile connected');
     }
     staged.active=owner;
@@ -684,6 +728,7 @@ export function createMappingUI({
    node, t, role, chooseProfile, fileMappingCount, savedConnections,
    organization:()=>organizationMode?{name:organizationProfile?.name}:null,
    getProfileOrigin:()=>driveProfiles.has(db.active)?'drive':'device',getActiveWorkbook:()=>{if(activeWorkbook?.isCurrent())return {...activeWorkbook,needsReconnect:activeProfileChanged()};const name=readRawSource();return typeof name==='string'&&/\.xls[xm]$/iu.test(name)?{name,origin:'unknown'}:null;},
+   getEditor:()=>workbookEditor?.available()?workbookEditor:null,
    editConnection, editName, archiveProfile, restoreProfile, editLocationRules, editReturnReportProfile, editPhysicalGrades,
    editDispatchProfile, editLabelPapers, editWorkPreferences, download, runCombinedWorkbook,
    setStorageNote:value=>{storageNote=value;}, localizers, statusNodes, refresh,
@@ -695,6 +740,6 @@ export function createMappingUI({
    storageAvailable===false?profileDiagnostic('PROFILE-SESSION','브라우저 저장 불가. 현재 창에서는 적용되고, 창을 다시 열면 JSON을 불러와야 해요.','Browser storage unavailable. This window can still use the profile. Import the JSON again after reopening.'):'';
   refresh();
  }
- return {begin,init,refresh,refreshLanguage,protectedNames,importProfile,setOrganizationProfile,referenceAdmission,admitReference,organizationCartonProfile,
+ return {editorTarget,bindWorkbookEditor,begin,init,refresh,refreshLanguage,protectedNames,importProfile,setOrganizationProfile,referenceAdmission,admitReference,organizationCartonProfile,
   organizationMode:()=>organizationMode,activeWorkbookUsesOtherProfile:()=>activeProfileChanged(),exampleConnection,editConnection,forgetSources,physicalGrades,returnReferenceHeaders,locationRules,labelPapers,returnReportProfile,workPreferences:()=>organizationMode?validateWorkPreferences(activeInspectionProfile()?.workPreferences):workPreferences(),dispatchProfile,cartonProfile,saveCartonMapping,rememberWorkbook,rememberFileOrigin,referenceFileOrigin,setActiveWorkbook,offerWorkbookRetry,reportReferenceConflict,waitForProfileImport,isBusy:()=>busy};
 }

@@ -1281,6 +1281,13 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    return this.openQuickScope(row.kind,{group:target,box:row.box},show);
   },
   flushInventoryReference:()=>inventoryDrafts.flush(),
+  canEditDemand:previous=>outboundDemand===previous&&!work.hasManagedWork()&&!loadingDemand,
+  canEditReference(kind,previous){
+   const source=work.reference(kind);
+   return source&&source===previous&&!source.recoveryOnly&&!source.organizationAdmission&&
+    !work.hasManagedWork(kind)&&!work.hasScans(kind)&&!reinspection.hasEdits(kind)&&
+    (kind!=='inventory'||!inventoryDrafts.unsaved());
+  },
   connectionContext:()=>['outbound','inventory'].map(kind=>work.reference(kind)),
   applyCombined({file,results,packs,productCatalog,outboundDemand:demand,admission},previous){
    combinedReference={file,packs,productCatalog};

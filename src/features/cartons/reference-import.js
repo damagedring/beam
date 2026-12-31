@@ -2,6 +2,17 @@ import { aliases, cartonAdapter, cartonQuantityAliases, codeKey, createCartonInd
 import { createWorkbookSource } from '../../import/workbook.js';
 import { cartonSheetChoice, matchCartonHeaders, cartonMappingFor, readOutboundDemand } from './reference.js';
 
+export const cartonCaptions=(mode,l)=>({
+  receipt:mode==='inventory'?l('Location','Location'):l('주문 ID','Order ID'),
+  id:l('박스 라벨번호','Carton label ID'),external:l('외부 주문 ID','External order ID'),
+  store:l('도착 매장 (선택)','Destination store (optional)'),country:l('도착 국가 (선택)','Destination country (optional)'),
+  verificationUnit:l('검수 단위 (선택)','Verification unit (optional)'),unitsPerCase:l('박스 입수 (선택)','Units per case (optional)'),
+  caseBarcode:l('제품 박스 바코드 (선택)','Product case barcode (optional)'),
+  das:l('DAS 주문 식별자 (선택)','DAS order ID (optional)'),
+  shippingMethod:l('출고 방식 (선택)','Shipping method (optional)'),trackingNo:l('택배 송장번호 (선택)','Parcel tracking number (optional)'),
+  qty:mode==='inventory'?l('예정 수량','Expected quantity'):l('피킹 수량','Picked quantity'),name:l('제품명','Product name'),brand:l('브랜드 (선택)','Brand (optional)'),sku:'SKU',barcode:l('상품 바코드','Product barcode')
+ });
+
 export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine, isEnglish, localizeError=value=>value }) {
  function chooseSheet(title,build,signal){
   return new Promise((resolve,reject)=>{
@@ -22,16 +33,7 @@ export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine
    dialog.showModal();
   });
  }
- const captions=mode=>({
-  receipt:mode==='inventory'?l('Location','Location'):l('주문 ID','Order ID'),
-  id:l('박스 라벨번호','Carton label ID'),external:l('외부 주문 ID','External order ID'),
-  store:l('도착 매장 (선택)','Destination store (optional)'),country:l('도착 국가 (선택)','Destination country (optional)'),
-  verificationUnit:l('검수 단위 (선택)','Verification unit (optional)'),unitsPerCase:l('박스 입수 (선택)','Units per case (optional)'),
-  caseBarcode:l('제품 박스 바코드 (선택)','Product case barcode (optional)'),
-  das:l('DAS 주문 식별자 (선택)','DAS order ID (optional)'),
-  shippingMethod:l('출고 방식 (선택)','Shipping method (optional)'),trackingNo:l('택배 송장번호 (선택)','Parcel tracking number (optional)'),
-  qty:mode==='inventory'?l('예정 수량','Expected quantity'):l('피킹 수량','Picked quantity'),name:l('제품명','Product name'),brand:l('브랜드 (선택)','Brand (optional)'),sku:'SKU',barcode:l('상품 바코드','Product barcode')
- });
+ const captions=mode=>cartonCaptions(mode,l);
 
  async function read(file,{target,rememberedMapping,productCatalog,packs,includeDemand,onProgress,signal,canonical=false}){
   const workbookSource=createWorkbookSource(file);

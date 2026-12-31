@@ -23,6 +23,7 @@ const order=(key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?
  Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value;
 const contents=({name,lineage,archived,...rest})=>JSON.stringify(rest,order);
 export const profileConnectionSignature=p=>JSON.stringify({
+ ...(p.orderLinks?.length?{orderLinks:p.orderLinks}:{}),
  file:Object.fromEntries(Object.entries(p.file).map(([kind,{signature,...mapping}])=>[kind,mapping])),
 },order);
 export const cartonConnectionSignature=p=>JSON.stringify({...(p.dispatchProfile?.mapping?{outbound:p.dispatchProfile.mapping}:{}),...p.cartonMappings},order);
