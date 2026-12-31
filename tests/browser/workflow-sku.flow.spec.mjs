@@ -128,21 +128,32 @@ test('Workspace retains the unresolved inventory verdict while the same RAW gain
  await page.locator('#beamUnfinishedWork').click();
  const entries=page.locator('#beamUnfinishedDialog li').filter({hasText:'BOX'});
  await expect(entries).toHaveCount(2);
+ const pinned=page.getByRole('region',{name:'고정된 스캔',exact:true})
+  .getByRole('button',{name:'스캔 1 · 미확인',exact:true});
+ const accepted=page.locator('#cartonHistory .product-name-inline').filter({hasText:'Synthetic piece'});
  const restored=[];
  for(let i=0;i<2;i++){
   await entries.nth(i).getByRole('button',{name:'이어서 작업'}).click();
   await expect(page.locator('#cartonScan')).toBeEnabled();
   await expect(page.locator('#cartonUndo')).toBeEnabled();
-  const unresolved=await page.getByRole('region',{name:'고정된 스캔',exact:true}).isVisible();
-  restored.push(unresolved);
-  await expect(count).toContainText(unresolved?'0 / 2 EA':'1 / 2 EA');
+  await expect(pinned.or(accepted)).toBeVisible();
+  if(await pinned.isVisible()){
+   await expect(page.getByRole('region',{name:'고정된 스캔',exact:true})).toContainText(code);
+   await expect(count).toHaveText('0 / 2 EA · 0%');
+   restored.push('unresolved');
+  }else{
+   await expect(accepted).toBeVisible();
+   await expect(page.locator('#cartonHistory .inspection-scan-ordinal')).toHaveText(['1']);
+   await expect(count).toHaveText('1 / 2 EA · 50%');
+   restored.push('accepted');
+  }
   expect(await checkpoints(page)).toEqual(records);
   if(!i){
    await page.reload();
    await page.locator('#beamUnfinishedWork').click();
   }
  }
- expect(restored.sort()).toEqual([false,true]);
+ expect(restored.sort()).toEqual(['accepted','unresolved']);
 });
 
 test('ambiguous picking columns require review and cancellation saves nothing',async({beam:page})=>{

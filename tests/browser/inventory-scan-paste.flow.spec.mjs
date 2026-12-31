@@ -27,7 +27,7 @@ async function clipboard(page, text) {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.evaluate(value => navigator.clipboard.writeText(value), text);
   await input(page).fill('');
-  await input(page).press('Control+v');
+  await input(page).press('ControlOrMeta+v');
   await expect(input(page)).toHaveValue(text.replace(/\r\n?/g, '\n'));
 }
 
