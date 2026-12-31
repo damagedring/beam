@@ -63,11 +63,14 @@ export function createMappingUI({
  function referenceFileOrigin(file){return fileOrigins.get(file)||'device';}
  function setActiveWorkbook(name,origin,isCurrent,file){activeWorkbook=name?{name,origin,isCurrent,file,profileId:db.active,profileName:db.profiles[db.active].name,connection:profileConnectionSignature(db.profiles[db.active])}:null;refresh();}
  let workbookEditor,observedStorage;
- function checkEditorStorage(){
+ function changedStorage(){
   let current;
   try{current=storage().getItem(KEY);}
   catch{return;} // Session-only storage remains supported.
-  if(observedStorage!==undefined&&current!==observedStorage)
+  if(observedStorage!==undefined&&current!==observedStorage)return current;
+ }
+ function checkEditorStorage(){
+  if(changedStorage()!==undefined)
    throw Error(t('다른 창에서 프로필이 변경됐어요. 다시 불러오세요.','The profile changed in another window. Reload it before saving.'));
  }
  function bindWorkbookEditor(editor){workbookEditor=editor;refresh();}
@@ -198,7 +201,7 @@ export function createMappingUI({
  function option(select,value,label){select.append(node('option',label,{value:String(value)}));}
  const {validateLocationRules,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,
   editLocationRules,editLabelPapers,editReturnReportProfile,editDispatchProfile,workPreferences,editWorkPreferences}=createMappingPreferences({
-  getStore:()=>db,checkEditorStorage,isBusy:()=>busy,copy,modal,node,t,option,persist,refresh,draw,onError:message=>{storageNote=localizeError(message);refresh();},
+  getStore:()=>db,changedStorage,readLocalStore:raw=>validateStore(JSON.parse(raw),{local:true}),isBusy:()=>busy,copy,modal,node,t,option,persist,refresh,draw,onError:message=>{storageNote=localizeError(message);refresh();},
   defaultInspectionWorkspace,cartonProfiles,validateCartonMappings,returnReportFields,validateReturnReportProfile,
   dispatchFields,validateDispatchProfile,validateLabelPapers,locationTypeKey,readLocationRows,
  });

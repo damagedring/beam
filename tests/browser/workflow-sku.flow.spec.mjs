@@ -279,3 +279,61 @@ test('fresh competing barcode columns cannot hide a late value behind an empty a
  await enterScan(page.locator('#cartonScan'),'000777');
  await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 2');
 });
+
+for(const [workflow,plan] of [['Inventory',inventory],['Outbound',picking]]){
+ test(workflow+' uses an equivalent connection from another tab without writing the profile',async({beam:page,context})=>{
+  const other=await context.newPage();
+  await other.goto(page.url());
+  await openCartons(other,workflow);
+  await openCartons(page,workflow);
+  const file=references([plan])[1];
+  await page.locator('#cartonFile').setInputFiles(file);
+  await expect(page.locator('#cartonQuery')).toBeEnabled();
+  const key='logistics-local-mapping-v1';
+  const durable=await page.evaluate(key=>{
+   const db=JSON.parse(localStorage.getItem(key));
+   db.profiles.extra={name:'Unrelated',file:{},paste:{}};
+   db.profiles[db.active].workPreferences={primary:'outbound',recovery:'ask'};
+   const text=JSON.stringify(db);
+   localStorage.setItem(key,text);
+   return text;
+  },key);
+  await other.evaluate(key=>{
+   const write=Storage.prototype.setItem;
+   window.profileWrites=0;
+   Storage.prototype.setItem=function(name,value){
+    if(this===localStorage&&name===key)window.profileWrites++;
+    return write.call(this,name,value);
+   };
+  },key);
+  await other.locator('#cartonFile').setInputFiles(file);
+  await expect(other.locator('#cartonQuery')).toBeEnabled();
+  await expect(other.locator('#cartonMapButton')).toBeEnabled();
+  await expect(other.locator('#cartonImportDialog')).toBeHidden();
+  expect(await other.evaluate(key=>[window.profileWrites,localStorage.getItem(key)],key)).toEqual([0,durable]);
+ });
+}
+
+test('a different active profile refuses the same Outbound mapping and restores retry focus',async({beam:page},info)=>{
+ await page.setViewportSize({width:390,height:844});
+ await openCartons(page,'Outbound');
+ const dialog=await openReference(page);
+ await dialog.locator('#dataManualDetails > summary').click();
+ const button=dialog.locator('#outboundPickingButton');
+ const newer=await page.evaluate(()=>{
+  const outbound={sheet:'Picking Results',headers:{receipt:'Order ID',id:'Carton ID',sku:'SKU',name:'Product Name',qty:'Picked Units'}};
+  const raw=JSON.stringify({version:1,active:'newer',profiles:{newer:{name:'New',file:{},paste:{},cartonMappings:{outbound}}}});
+  localStorage.setItem('logistics-local-mapping-v1',raw);
+  return raw;
+ });
+ const chooser=page.waitForEvent('filechooser');
+ await button.click();
+ await (await chooser).setFiles(references([picking])[1]);
+ const error=dialog.locator('.beam-notice-strip[data-tone=error]');
+ await expect(error).toBeVisible();
+ await expect(error).toContainText('작업이 변경되었습니다');
+ await expect(button).toBeFocused();
+ await page.screenshot({path:info.outputPath('stale-profile.png')});
+ await expect(page.locator('#cartonQuery')).toBeDisabled();
+ expect(await page.evaluate(()=>localStorage.getItem('logistics-local-mapping-v1'))).toBe(newer);
+});

@@ -1,6 +1,6 @@
-import {cartonConnectionSignature,validateWorkPreferences,primaryWorkModes,recoveryLandingModes} from "./profiles.js";
+import {cartonConnectionSignature,profileConnectionSignature,validateWorkPreferences,primaryWorkModes,recoveryLandingModes} from "./profiles.js";
 
-export function createMappingPreferences({getStore,checkEditorStorage,isBusy,copy,modal,node,t,option,persist,refresh,draw,onError,
+export function createMappingPreferences({getStore,changedStorage,readLocalStore,isBusy,copy,modal,node,t,option,persist,refresh,draw,onError,
  defaultInspectionWorkspace,cartonProfiles,validateCartonMappings,
  returnReportFields,validateReturnReportProfile,dispatchFields,validateDispatchProfile,validateLabelPapers,locationTypeKey,readLocationRows}) {
  function validateLocationRules(r){
@@ -132,20 +132,43 @@ export function createMappingPreferences({getStore,checkEditorStorage,isBusy,cop
   const {active:id,profiles}=getStore();
   if(workspaceId!==defaultInspectionWorkspace){
    const mappings=cartonProfiles.mappings(workspaceId,id);
-   return {id,mappings,current:()=>getStore().active===id&&cartonConnectionSignature({cartonMappings:mappings})===
-    cartonConnectionSignature({cartonMappings:cartonProfiles.mappings(workspaceId,id)})};
+   const current=()=>getStore().active===id&&cartonConnectionSignature({cartonMappings:mappings})===
+    cartonConnectionSignature({cartonMappings:cartonProfiles.mappings(workspaceId,id)});
+   return {id,mappings,current,beginConnection:()=>()=>current()?'save':null};
   }
-  const current=profiles[id],legacy=dispatchProfile().mapping;
-  return {id,mappings:{...(legacy?{outbound:legacy}:{}),...current?.cartonMappings},
-   looseBox:workPreferences().looseBox,current(){
-    try{checkEditorStorage();}catch{return false;}
-    const latest=getStore();
-    return latest.active===id&&cartonConnectionSignature(current??{})===cartonConnectionSignature(latest.profiles[id]??{});
-   }};
+  const profile=profiles[id],legacy=dispatchProfile().mapping;
+  const mappings={...(legacy?{outbound:legacy}:{}),...profile?.cartonMappings};
+  function localCurrent(){
+   const latest=getStore();
+   return latest.active===id&&cartonConnectionSignature(profile)===cartonConnectionSignature(latest.profiles[id]);
+  }
+  function beginConnection(){
+   const before=changedStorage(),store=getStore();
+   return (mode,mapping)=>{
+    if(store!==getStore()||!localCurrent()||before!==changedStorage())return null;
+    if(before===undefined)return 'save';
+    // An earlier write by another tab may already contain this exact connection.
+    // It never authorizes a write from our older in-memory profile.
+    if(!before||!mapping)return null;
+    try{
+     const durable=readLocalStore(before),saved=durable.profiles[id];
+     if(durable.active!==id||saved.lineage!==profile.lineage||!saved.cartonMappings?.[mode]||
+        profileConnectionSignature(saved)!==profileConnectionSignature(profile)||
+        JSON.stringify(saved.workPreferences?.looseBox)!==JSON.stringify(profile.workPreferences?.looseBox))return null;
+     const expected=validateCartonMappings({...mappings,[mode]:mapping});
+     const signature=cartonConnectionSignature({cartonMappings:expected});
+     if(mappings[mode]&&signature!==cartonConnectionSignature(profile))return null;
+     return signature===cartonConnectionSignature(saved)?'reuse':null;
+    }catch{return null;}
+   };
+  }
+  return {id,mappings,looseBox:workPreferences().looseBox,beginConnection,
+   current:()=>localCurrent()&&changedStorage()===undefined};
  }
  function saveCartonMapping(active,mode,mapping,workspaceId=defaultInspectionWorkspace){
   if(getStore().active!==active||isBusy())return;
   if(workspaceId!==defaultInspectionWorkspace){cartonProfiles.save(workspaceId,active,mode,mapping);return;}
+  if(changedStorage()!==undefined)return;
   const next=copy(getStore()),profile=next.profiles[active];
   profile.cartonMappings=validateCartonMappings({...profile.cartonMappings,[mode]:mapping});
   if(mode==='outbound')profile.dispatchProfile=validateDispatchProfile({fields:dispatchProfile().fields,mapping:{sheet:mapping.sheet,headers:mapping.headers}});

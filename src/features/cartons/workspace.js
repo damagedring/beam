@@ -429,6 +429,8 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   if((mode==='outbound'&&work.hasManagedWork()&&!view()?.recoveryOnly)||(mode==='inventory'&&work.hasManagedWork('inventory'))){notice(l('낱개 박스 검수를 마친 뒤 RAW를 변경하세요.','Finish the loose box inspection before replacing the RAW file.'),'warning');return;}
   if(reinspection.hasEdits()){notice(l('열려 있는 재검수를 먼저 마쳐 주세요.','Finish the open reinspection before replacing this reference.'),'warning');return;}
   const target=mode,previous=view(),version=selectionVersion,prefs=cartonProfile(workspaceId);
+  const admit=prefs.beginConnection(),trigger=document.activeElement;
+  let retry=false;
   if(target!=='outbound'&&work.hasJobs(target)&&!await askToConfirm(l('이 업무의 기존 검수 기록이 바뀝니다. 새 자료를 연결할까요?','Loading a new reference replaces this mode’s inspection history. Continue?')))return;
   if(loading||target!==mode||previous!==view()||version!==selectionVersion||root.hidden)return;
   const canonical=organizationCartonProfile();
@@ -462,15 +464,23 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    if(!index.groups.size)throw Error(l('검수할 예정 수량이 없습니다.','There are no positive expected quantities.'));
    if(version!==selectionVersion||target!==mode||previous!==view()||root.hidden)return;
    if(canonical?.admission?.generation!==organizationCartonProfile()?.admission?.generation)return;
-   if(productCatalog!==getProductCatalog()||(references&&references!==combinedReference)||(!canonical&&!prefs.current()))
+   const permission=canonical?'canonical':admit(target,savedMapping);
+   if(productCatalog!==getProductCatalog()||(references&&references!==combinedReference)||!permission){
+    retry=true;
     throw Error(l('작업이 변경되었습니다. 다시 연결하세요.','Work changed. Connect the source again.'));
+   }
    if(demand.length)outboundDemand=demand;
    installReference(target,file,index,canonical?.admission);combinedStatus.set(target,'ready');render();
-   if(savedMapping)saveCartonMapping(prefs.id,target,savedMapping,workspaceId);
+   if(permission==='save'&&savedMapping)saveCartonMapping(prefs.id,target,savedMapping,workspaceId);
    notice(l('검수 기준 연결 완료','Inspection reference connected'));
   }catch(e){if(!controller.signal.aborted&&e.name!=='AbortError')notice(e.message,'error');}
   finally{
-   if(referenceRequest===controller){referenceRequest=null;loading=false;if(!root.hidden)localize();}
+   if(referenceRequest===controller){
+    referenceRequest=null;loading=false;
+    if(!root.hidden)localize();
+    if(retry&&document.activeElement===document.body&&trigger===$('outboundPickingButton')&&trigger.closest('dialog[open]'))
+     focusStage(trigger.id);
+   }
   }
  }
  const phoneLayout=matchMedia('(max-width: 760px)');

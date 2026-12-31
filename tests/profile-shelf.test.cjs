@@ -46,7 +46,7 @@ function boot(profiles,active,{storageBlocked=false}={}){
  });
  api.init();
  const c={api};
- return {document,c,retries,read:()=>JSON.parse(state),shelf:elements.get('profileShelf'),details:elements.get('dataProfileDetails')};
+ return {document,c,retries,replaceStorage:raw=>{state=raw;},read:()=>JSON.parse(state),shelf:elements.get('profileShelf'),details:elements.get('dataProfileDetails')};
 }
 
 const profile=(name,sheetName)=>({name,file:sheetName?{sku:{version:1,kind:'sku',sheetName,signature:['SKU'],headerNames:{sku:'SKU'}}}:{},paste:{}});
@@ -391,4 +391,44 @@ test('work preference is validated, defaults to original recovery, and does not 
  const result=mergeLocalProfiles(current,incoming).store;
  assert.deepEqual(Object.keys(result.profiles),['qa']);
  assert.deepEqual(result.profiles.qa.workPreferences,changed.workPreferences);
+});
+
+test('carton admission distinguishes a previously saved equivalent from review drift or unverified storage',()=>{
+ const {c,read,replaceStorage}=boot({a:profile('Alpha'),b:profile('Beta')},'a');
+ const mapping={sheet:'Inventory Cartons',headers:{receipt:'Location',id:'Carton ID',sku:'SKU',name:'Product Name',qty:'Expected Units'}};
+ const prefs=c.api.cartonProfile();
+ const original=read();
+ const changed=structuredClone(original);
+ changed.profiles.a.cartonMappings={inventory:mapping};
+ const admit=prefs.beginConnection();
+ assert.equal(admit('inventory',mapping),'save');
+ replaceStorage(JSON.stringify(changed));
+ assert.equal(admit('inventory',mapping),null);
+ assert.equal(prefs.current(),false);
+ const reuse=prefs.beginConnection();
+ assert.equal(reuse('inventory',mapping),'reuse');
+ assert.equal(reuse('inventory',null),null);
+ assert.equal(reuse('inventory',{...mapping,sheet:'Other'}),null);
+ assert.equal(reuse('inventory',{...mapping,headers:{...mapping.headers,barcode:'Barcode'}}),null);
+ assert.equal(reuse('outbound',mapping),null);
+ c.api.saveCartonMapping('a','inventory',{...mapping,sheet:'Other'});
+ assert.deepEqual(read(),changed);
+ for(const raw of [null,'{',JSON.stringify({...changed,active:'b'}),JSON.stringify({...changed,profiles:{a:{...changed.profiles.a,file:null}}})]){
+  replaceStorage(raw);
+  assert.equal(prefs.beginConnection()('inventory',mapping),null);
+ }
+ const catalogChanged=structuredClone(changed);
+ catalogChanged.profiles.a.file=profile('Alpha','New Master').file;
+ replaceStorage(JSON.stringify(catalogChanged));
+ assert.equal(prefs.beginConnection()('inventory',mapping),null);
+});
+
+test('a different remembered carton mapping cannot be replaced by a matching proposal from stale storage',()=>{
+ const mapping={sheet:'Inventory Cartons',headers:{receipt:'Location',sku:'SKU',name:'Product Name',qty:'Expected Units'}};
+ const {c,read,replaceStorage}=boot({a:{...profile('Alpha'),cartonMappings:{inventory:mapping}}},'a');
+ const updated=read();
+ const proposed={...mapping,headers:{...mapping.headers,barcode:'Product Barcode'}};
+ updated.profiles.a.cartonMappings.inventory=proposed;
+ replaceStorage(JSON.stringify(updated));
+ assert.equal(c.api.cartonProfile().beginConnection()('inventory',proposed),null);
 });
