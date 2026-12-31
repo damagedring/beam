@@ -1,4 +1,5 @@
 import {expect} from '@playwright/test';
+import {writeFile} from 'node:fs/promises';
 import {workbook} from '../../src/export/physical-returns-xlsx.js';
 import {chooseInventoryScope,chooseOutboundCarton,enterScan,loadCartons,test,returnsInspection,openReturnsFixtureOrder} from './beam-fixture.mjs';
 import {attachReference} from './intake-fixture.mjs';
@@ -29,32 +30,111 @@ async function columnsPicker(grid){await grid.getByRole('button',{name:/^열 \d+
 async function showAllColumns(grid){const picker=await columnsPicker(grid);await picker.getByRole('button',{name:'모든 열 표시'}).click();await picker.getByRole('button',{name:'적용',exact:true}).click();}
 
 test.describe('compact source table trigger',()=>{
- test.use({hasTouch:true,isMobile:true});
- for(const initialWidth of [390,1440]){
-  test(`Outbound Table clears the ledger and dock after starting at ${initialWidth}px`,async({beam:page},info)=>{
-   await page.setViewportSize({width:initialWidth,height:844});
-   await loadCartons(page,'Outbound');
-   await chooseOutboundCarton(page,'OUT-1','BOX-1');
-   const scan=page.locator('#cartonScan');
-   for(const code of ['0001234567890','0001234567890','0001234567890','0001234567890','0999900012345'])await enterScan(scan,code);
-   await page.setViewportSize({width:390,height:844});
-   await page.evaluate(()=>window.scrollTo(0,0));
-   const toggle=page.getByRole('button',{name:'원본 표 페이지 열기'});
-   const ledger=page.locator('#cartonInspection .inspection-ledger-deck');
-   const dock=page.locator('#cartonPrimaryActions');
-   await expect(toggle).toBeVisible();
-   const [button,rows,actions]=await Promise.all([toggle.boundingBox(),ledger.boundingBox(),dock.boundingBox()]);
-   expect.soft(button.y+button.height).toBeLessThanOrEqual(rows.y);
-   expect.soft(button.y+button.height).toBeLessThan(actions.y);
-   await page.screenshot({path:info.outputPath('outbound-compact-table.png')});
-   await toggle.tap();
+ const trigger=page=>page.locator('.inspection-table-toggle:visible');
+ const settle=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+
+ async function outboundWithExceptions(page,width){
+  await page.setViewportSize({width,height:844});
+  await loadCartons(page,'Outbound');
+  await chooseOutboundCarton(page,'OUT-1','BOX-1');
+  const scan=page.locator('#cartonScan');
+  for(const code of ['0001234567890','0001234567890','0001234567890','0001234567890','0999900012345'])await enterScan(scan,code);
+ }
+
+ for(const initialWidth of [360,1440])test.describe(`Outbound starting at ${initialWidth}px`,()=>{
+  test.use({hasTouch:initialWidth===360,isMobile:initialWidth===360});
+  test('compact source table toolbar stays hittable below the wrapped site header',async({beam:page},info)=>{
+   await page.evaluate(()=>{
+    localStorage.setItem('returns-app-language','en');
+    localStorage.setItem('returns-app-theme','dark');
+   });
+   await page.reload();
+   await outboundWithExceptions(page,initialWidth);
+   await page.setViewportSize({width:360,height:844});
+   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+   if(initialWidth===360)await trigger(page).tap();else await trigger(page).click();
    const table=panel(page,'cartonInspection');
-   await expect(table).toBeVisible();
-   await table.locator('[role=grid]').press('Escape');
-   await expect(table).toBeHidden();
+   const exceptions=table.getByRole('button',{name:/^Exceptions · Actions/});
+   const columns=table.getByRole('button',{name:/^Columns \d/});
+   await expect(columns).toBeVisible();
+   const geometry=[];
+   const widths=initialWidth===1440?[360,384,385,390]:[360,390];
+   for(const {width,height} of [...widths.map(width=>({width,height:844})),{width:360,height:640}]){
+    await page.setViewportSize({width,height});
+    for(const position of ['bottom','top']){
+     await page.evaluate(at=>window.scrollTo(0,at==='top'?0:document.documentElement.scrollHeight),position);
+     await settle(page);
+     const result=await table.evaluate(node=>{
+      const header=document.querySelector('body > header'),tools=header.querySelector('.toolbar');
+      const hit=button=>{
+       const r=button.getBoundingClientRect();return button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      };
+      const buttons=[...node.querySelectorAll('.inspection-table-tabs button:not([hidden])')];
+      const headerBottom=Math.max(header.getBoundingClientRect().bottom,tools.getBoundingClientRect().bottom);
+      const {top:panelTop,bottom:panelBottom}=node.getBoundingClientRect();
+      const dockTop=document.querySelector('#cartonPrimaryActions').getBoundingClientRect().top;
+      return {headerBottom,panelTop,panelBottom,dockTop,hits:buttons.map(hit),headerHit:hit(document.querySelector('#theme'))};
+     });
+     geometry.push({width,height,position,...result});
+     const state=`${width}×${height} scrolled to ${position}`;
+     expect.soft(result.panelTop-result.headerBottom,state).toBeGreaterThanOrEqual(0);
+     expect.soft(result.dockTop-result.panelBottom,state).toBeGreaterThanOrEqual(0);
+     expect.soft(result.hits,state).toEqual([true,true,true]);
+     expect.soft(result.headerHit,state).toBe(true);
+     if(width===360)await page.screenshot({path:info.outputPath(`outbound-open-table-${height}-${position}.png`)});
+    }
+   }
+   await writeFile(info.outputPath('table-geometry.json'),JSON.stringify(geometry,null,2));
+   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+   await settle(page);
+   const hit=await exceptions.boundingBox();
+   if(initialWidth===360)await page.touchscreen.tap(hit.x+hit.width/2,hit.y+hit.height/2);
+   else await page.mouse.click(hit.x+hit.width/2,hit.y+hit.height/2);
+   await expect.soft(page.locator('html')).toHaveAttribute('data-theme','dark');
+   await expect(exceptions).toHaveAttribute('aria-pressed','true');
+   const viewport=table.getByRole('grid');
+   await viewport.evaluate(node=>{node.scrollTop=node.scrollHeight;});
+   expect(await viewport.evaluate(node=>node.scrollTop)).toBeGreaterThan(0);
+   await columns.click();
+   await expect(columns).toHaveAttribute('aria-expanded','true');
+   await page.keyboard.press('Escape');
+   await expect(columns).toHaveAttribute('aria-expanded','false');
+   await page.keyboard.press('Escape');
+   await expect(page.locator('#cartonScan')).toBeFocused();
+  });
+ });
+
+ for(const workflow of ['Outbound','Inventory','Returns'])test.describe(workflow,()=>{
+  test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:840}});
+  test('pointer-open Escape returns to the scanner and keeps the inspection visible',async({beam:page},info)=>{
+   const returns=workflow==='Returns';
+   if(returns)await returnsInspection(page);
+   else{
+    await loadCartons(page,workflow);
+    if(workflow==='Outbound')await chooseOutboundCarton(page,'OUT-1','BOX-1');
+    else await chooseInventoryScope(page,'LOC-1','BOX-1');
+   }
+   const scan=page.locator(returns?'#barcode':'#cartonScan');
+   await enterScan(scan,returns?'0012345678901':'0001234567890');
+   const toggle=trigger(page),history=page.locator(returns?'#scanActivityViewport':'#cartonHistory');
+   await expect(toggle).toBeVisible();
+   const [entry,list]=await Promise.all([toggle.boundingBox(),history.boundingBox()]);
+   expect.soft(entry.y+entry.height).toBeLessThanOrEqual(list.y+1);
+   let dockTop=null;
+   if(!returns){
+    const actions=await page.locator('#cartonPrimaryActions').boundingBox();
+    dockTop=actions.y;
+    expect.soft(dockTop).toBeGreaterThanOrEqual(list.y+list.height-1);
+   }
+   await writeFile(info.outputPath('trigger-geometry.json'),JSON.stringify({entry,list,dockTop},null,2));
+   await page.screenshot({path:info.outputPath('compact-table-trigger.png')});
+   await toggle.tap();
+   await page.keyboard.press('Escape');
+   await expect(panel(page,returns?'beamTerminal':'cartonInspection')).toBeHidden();
+   await expect(scan).toBeVisible();
    await expect(scan).toBeFocused();
   });
- }
+ });
 });
 
 test('actual imported RAW columns and literals, duplicate ambiguity, filters, drag and keyboard selections',async({beam:page,context},info)=>{

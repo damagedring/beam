@@ -10,7 +10,7 @@
  .inspection-table-page{
   --source-table-top:100px;--source-table-bottom:110px;--source-grid-line:color-mix(in srgb,var(--beam-type) 17%,transparent);
   position:fixed;z-index:19;inset:var(--source-table-top,100px) 0 var(--source-table-bottom,110px);
-  display:flex;flex-direction:column;gap:8px;padding:8px max(16px,4vw) 0;min-block-size:140px;box-sizing:border-box;
+  display:flex;flex-direction:column;gap:8px;padding:8px max(16px,4vw) 0;min-block-size:0;overflow:auto;box-sizing:border-box;
   background:var(--beam-canvas);color:var(--beam-type);font:500 14px/1.25 var(--font-ui);animation:source-table-in 230ms cubic-bezier(.2,.8,.25,1);
  }
  .inspection-table-page[data-closing]{animation:source-table-out 180ms ease-in forwards;pointer-events:none}
@@ -96,9 +96,20 @@
  .inspection-table-column[data-insert-before]{box-shadow:inset 3px 0 var(--beam-type)}
  .inspection-table-column[data-insert-after]{box-shadow:inset -3px 0 var(--beam-type)}
  .inspection-table-column .inspection-table-filter-button{min-height:44px;min-width:44px}
-  .inspection-table-toggle{
-   position:static;display:block;inline-size:max-content;min-height:44px;padding:0 12px;transform:none;
-   margin-block:6px;margin-inline-start:auto;scroll-margin-block-end:var(--scan-dock-reserve,120px);
+  .inspection-ledger-deck:has(.inspection-table-toggle){--source-table-toggle-width:64px}
+  .inspection-ledger-deck .inspection-table-toggle{
+   position:static;inline-size:var(--source-table-toggle-width);min-block-size:var(--touch-target-size);padding:0;transform:none;
+   margin:0;flex:none;scroll-margin-block-end:var(--scan-dock-reserve,120px);
+  }
+  .inspection-recent-panel:has(>.inspection-table-toggle:not([hidden])){
+   --source-table-toggle-end:calc(2 * var(--touch-target-size) + 8px);
+  }
+  .inspection-recent-panel > .inspection-table-toggle{
+   position:absolute;z-index:2;inset:auto;inset-inline-end:var(--source-table-toggle-end);
+   inset-block-start:calc((var(--inspection-ledger-top-lane,var(--touch-target-size)) - var(--touch-target-size)) / 2);
+  }
+  .inspection-recent-panel:has(>.inspection-table-toggle:not([hidden])) > .inspection-ledger-scope{
+   inset-inline-end:calc(var(--source-table-toggle-end) + var(--source-table-toggle-width) + 4px);
   }
   .inspection-filter-values label{min-height:38px}
   .inspection-table-footer{flex-wrap:wrap;gap:4px}

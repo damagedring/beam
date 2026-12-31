@@ -29,8 +29,12 @@ test('Cry Later Centum keeps status glyphs bare, actions separate and the select
     ['::before','::after'].every(p=>['none','normal'].includes(getComputedStyle(n,p).content));
   }));
   expect(bare).toBe(true);
-  const boxes=await actions.evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length).map(n=>n.getBoundingClientRect().toJSON()));
-  expect(boxes.length).toBe(2);
+  const controls=await actions.evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length).map(n=>({
+   identity:n.id||n.getAttribute('aria-controls'),box:n.getBoundingClientRect().toJSON(),
+  })));
+  const original=['activityExpand','activityMinimize'];
+  expect(controls.map(control=>control.identity)).toEqual(width<=760?['beamTerminalSourceTable',...original]:original);
+  const boxes=controls.map(control=>control.box);
   expect(boxes.every((b,i)=>b.width>=43.9&&b.height>=43.9&&b.right<=width+.5&&(!i||b.left>=boxes[i-1].right-.5)),JSON.stringify({width,boxes})).toBe(true);
   const looks=await row.evaluate(n=>{
    const cellStyles=[...n.cells].map(c=>getComputedStyle(c).backgroundColor);
