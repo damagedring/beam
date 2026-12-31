@@ -229,7 +229,7 @@ function audit(action,events=[],receipt='',note=''){
  auditTimezone??=Intl.DateTimeFormat().resolvedOptions().timeZone;
  state.audit??=[];
  const snapshot=events.map(s=>Object.freeze({id:s.id||'',barcode:s.barcode||'',sku:s.sku||'',kind:s.kind||'barcode',
-  qty:Engine.units(s),inputSource:s.inputSource||'scanner',at:s.at}));
+  ...(s.entries?{entries:s.entries}:{}),...(s.grade?{grade:s.grade}:{}),qty:Engine.units(s),inputSource:s.inputSource||'scanner',at:s.at}));
  state.audit.push(Object.freeze({id:makeId(),at:now.toISOString(),timezone:auditTimezone,offsetMinutes:-now.getTimezoneOffset(),
   action,receipt,events:Object.freeze(snapshot),note}));
 }
@@ -482,7 +482,7 @@ const returnsScan = createReturnsScanCommands({
   stageOutside:stageOutsideScans,moveUnique:routeUniqueOrder,
  },
  effects:{
-  notice,audit,changed,draw,audio:scanAudio.play,scanFormat:active=>flashScanFormat($('barcode'),active),
+  accepted:event=>returnsTable?.accepted(event),notice,audit,changed,draw,audio:scanAudio.play,scanFormat:active=>flashScanFormat($('barcode'),active),
   lastEvent:event=>{lastBarcode=lastKey(event);},
   pendingFeedback:()=>setUI('feedback',state.autoPaused?'ASN을 선택해 주세요 · 입력 기록 유지':
    getCandidates().length?'상품을 더 스캔해 주세요 · 입력 기록 유지':'상품과 매장을 확인해 주세요 · 입력 기록 유지',false,true),
@@ -502,6 +502,7 @@ const returnsScan = createReturnsScanCommands({
  },
 });
 function registerReturnInput(barcode){
+ if(returnsTable?.entering())return false;
  if(returnBox.active()||confirmationOpen(document)||dataImportBusy)return false;
  return correctionEvents()?returnReinspection.scan(barcode):returnsScan.register({barcode,kind:'code',qty:1,inputSource:'unified'});
 }
@@ -587,7 +588,7 @@ const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingL
  $,document,getState:()=>state,getLocationRules:raw=>exampleWorkbook?.getLocationRules(raw)??MappingUI.locationRules(),
  getIndex:Engine.getIndex,masterInfo:Engine.masterInfo,isEnglish:()=>language==='en',tr,esc,
 });
-const cartonWorkspace=attachCartonWorkspace({draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,askToConfirm,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',localizeError:text=>uiData(text,MappingUI.protectedNames()),openLabels:printing.openLabels,
+const cartonWorkspace=attachCartonWorkspace({entryProfile:MappingUI.dataEntry,draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,askToConfirm,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',localizeError:text=>uiData(text,MappingUI.protectedNames()),openLabels:printing.openLabels,
  openReport:printing.openReport,openCompleted:(kind,source,details)=>openFinishedLauncher(kind,source,details),openDispatch:printing.openDispatch,delivery:completionDelivery.cartons,openScanHistory:activity.openExternalHistory,
  canReinspectLocal:()=>!isOrganizationInspection()&&completionDelivery.personal(),
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,organizationCartonProfile:MappingUI.organizationCartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,
@@ -893,7 +894,7 @@ const physicalReturns=attachPhysicalReturns({$,document,window,archives,l:beamL,
  },
  publicationQueued:completionDelivery.physicalQueued,
  prepareArchive:completionDelivery.prepareArchive,
- getPhysicalGrades:()=>MappingUI.physicalGrades(),getReferenceHeaders:()=>MappingUI.returnReferenceHeaders(),
+ entryProfile:MappingUI.dataEntry,getPhysicalGrades:()=>MappingUI.physicalGrades(),getReferenceHeaders:()=>MappingUI.returnReferenceHeaders(),
  openFiling:(record,options)=>workFolders.openBlindFiling(record,options),
  openFolders:(source,folderId)=>workFolders.openDirectory(source,folderId)});
 attachMobileCamera({field:$('returnIntakeScan'),l:beamL,unlockAudio:scanAudio.unlock,manageDock:false,
@@ -932,6 +933,20 @@ const {beamRender, beamResetSelection, beamAdvance, beamTicketFace, beamOpenWork
 function beamView(search,animate=false){return returnsView(search,animate);}
 const returnsView=createReturnsView({$, navigation, returnIntake, beamRender, window, matchMedia, focusBeamInput});
 returnsTable=attachInspectionTable({
+ entryProfile:MappingUI.dataEntry,
+ entrySession(){
+  if(!navigation.isInspection()||!state.receipt||correctionEvents()||returnReadOnly()||isReturnFinishing(state.currentBatch,state.receipt)||returnBox.active())return null;
+  const current=currentReturnDecision(),events=state.scans.filter(e=>e.receipt===state.receipt);
+  return {events,receipt:state.receipt,async commit(updates,profile){
+   const valid=()=>current()&&!returnReadOnly()&&navigation.isInspection()&&!correctionEvents()&&!returnBox.active()&&
+    MappingUI.dataEntry().profile===profile.profile;
+   if(!valid())return false;
+   const scans=state.scans.map(e=>e.receipt===state.receipt&&updates.has(e.id)?Object.freeze(updates.get(e.id)):e);
+   if(!await browserRecovery.saveEntries(scans,valid)||!valid())return false;
+   state.scans=scans;workMutation++;dirty=true;setUI('saved','저장 필요',false,false);draw();
+   return true;
+  }};
+ },
  root:$('beamTerminal'),identity:()=>$('beamTerminal').querySelector('.beam-inspect-identity'),
  docks:()=>[$('scanform'),$('returnPrimaryActions')],scanner:()=>$('barcode'),l:beamL,
  capture:()=>navigation.isInspection()&&state.receipt?{key:JSON.stringify([state.currentBatch,state.receipt,!!correctionEvents()]),token:workMutation+':'+(correctionEvents()?.length??''),source:state.data.raw,state}:null,

@@ -39,7 +39,7 @@ export function finishedCountParts(data, records, workspaceId=defaultInspectionW
     const grades=new Map(physicalGradeSheets(r).map(g=>[g.code,g.condition]));
     const barcodeBySku=r.fieldInspection||r.untracked?fieldProductBarcodes(r,index):null;
     const observations=r.events.map(e=>({
-      id:e.id, ...(e.source ? {sourceScanId:e.source} : {}),
+      id:e.id,...(e.entries?{entries:e.entries}:{}), ...(e.source ? {sourceScanId:e.source} : {}),
       batch, sku:e.sku, code:e.code, at:e.at, qty:e.qty, store:r.store,
       storeCode:unique(codes.get(r.store)??[]), physicalWaybill:r.waybill,
       barcode:barcodeBySku?(barcodeBySku.get(e.sku)??''):unique((index.skuBySku.get(e.sku)??[]).map(item=>item.barcode)),

@@ -78,7 +78,7 @@ const browserRecovery=createBrowserRecovery({
  scopedFor,
  reference:WorkDelta.recoveryReference,
  hasWork:hasBrowserRecoveryWork,shouldOffer:offerRecoveryDraft,
- prepare:()=>WorkDelta.prepareSave({compact:true}),
+ prepare:scans=>WorkDelta.prepareSave({compact:true,scans}),
  prepareRestore:WorkDelta.prepareRestore,
  confirmRestore:()=>!hasBrowserRecoveryWork()||uiConfirm(beamL('복구본으로 현재 검수 기록을 바꿀까요? 기준 자료는 유지됩니다.','Replace the current inspection records with this recovery? Reference data is kept.')),
  confirmDiscard:confirmBrowserRecoveryDiscard,

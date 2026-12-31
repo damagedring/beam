@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {entryChanges} from '../src/domain/scan-history.js';
 import assert from 'node:assert/strict';
 import {projectBlindFolder,exportBlindFolderXlsx} from '../src/features/returns/work-folder-blind-export.js';
 import {combineFolderReferences,selectFolderSubset,validateFolderReferences} from '../src/features/returns/work-folder-reference.js';
@@ -95,4 +96,12 @@ test('same-store worksheet grades remain distinct when SKU, barcode, physical gr
   assert.deepEqual(result.stores.map(r=>r.slice(9)),[['000099','A'],['000099','B']]);
   assert.deepEqual(result.sku,[['0008',9,9,1,1,0,'000099']]);
   assert.deepEqual(result.scans.map(r=>r.slice(9)),[['000099','A','정상'],['000099','B','정상']]);
+  const update=entryChanges(same.observations,[
+    {id:'grade',type:'enum',options:['C']},{id:'f-serial',name:'Serial',type:'code'}
+  ],[{id:'scan-a',values:[['grade','C'],['f-serial','000042']]}]).get('scan-a');
+  const edited={...same,observations:[{...update,physicalGrade:{code:update.grade}},same.observations[1]]};
+  const after=projectBlindFolder(edited,new Set(same.batches));
+  assert.deepEqual(after.stores,result.stores);
+  assert.deepEqual(after.sku,[['0008',9,9,1,1,0,'000099']]);
+  assert.deepEqual(after.scans.map(r=>r.slice(9)),[['000099','A','C','000042'],['000099','B','정상','']]);
 });

@@ -11,6 +11,9 @@ export function projectBlindFolder(selection, selected) {
   const checks=(selection.blindChecks??[]).filter(check=>selected.has(check.batch));
   const events=new Map(checks.map(check=>[check.batch,[]]));
   for(const event of selection.observations)events.get(event.batch)?.push(event);
+  const columns=new Map();
+  for(const list of events.values())for(const event of list)
+    for(const [id,cell] of Object.entries(event.entries??{}))columns.set(id,cell.name);
   const stores=[], skuTotals=new Map(), scans=[];
   for(const {batch,store,waybill:tracking,reference,untracked,productBarcodes} of checks){
     const waybill=untracked?'':tracking;
@@ -41,11 +44,11 @@ export function projectBlindFolder(selection, selected) {
       skuTotals.set(sku,total);
     }
     recorded.forEach((e,i)=>{
-      scans.push([store,waybill,i+1,e.at,e.code,e.sku??'',e.qty,e.id,e.sourceScanId??'',barcodeFor(e.sku),reference?.order?.grade??'',e.physicalGrade?.code??'']);
+      scans.push([store,waybill,i+1,e.at,e.code,e.sku??'',e.qty,e.id,e.sourceScanId??'',barcodeFor(e.sku),reference?.order?.grade??'',e.physicalGrade?.code??'',...Array.from(columns.keys(),id=>e.entries?.[id]?.value??'')]);
       if(!e.sku)stores.push([store,waybill,'',null,e.qty,null,null,reference?.file??'','','',reference?.order?.grade??'']);
     });
   }
-  return {stores,sku:[...skuTotals].map(([sku,t])=>[sku,t.unknown?null:t.planned,t.actual,t.short,t.excess,t.uncompared,t.barcodes.size===1?[...t.barcodes][0]:'']),scans};
+  return {...(columns.size?{fields:[...columns.values()]}:{}),stores,sku:[...skuTotals].map(([sku,t])=>[sku,t.unknown?null:t.planned,t.actual,t.short,t.excess,t.uncompared,t.barcodes.size===1?[...t.barcodes][0]:'']),scans};
 }
 
 export function exportBlindFolderXlsx(selection, selected, english=false) {
@@ -60,8 +63,8 @@ export function exportBlindFolderXlsx(selection, selected, english=false) {
         ['SKU','예정수량','실물수량','부족','초과','미대조 수량','상품바코드'],
       rows:data.sku,numeric:new Set([1,2,3,4,5])},
     {name:english?'Scans':'개별 스캔 기록',
-      header:english?['Store','Waybill','Sequence','Scanned At','Scanned Code','SKU','Actual Qty','Scan ID','Source Scan ID','Product barcode','Source Grade', 'Physical Grade']:
-        ['매장','반송장','스캔 순서','스캔 시간','스캔 코드','SKU','실물수량','스캔 ID','원본 스캔 ID','상품바코드','기준 등급', '실물 등급'],
+      header:[...(english?['Store','Waybill','Sequence','Scanned At','Scanned Code','SKU','Actual Qty','Scan ID','Source Scan ID','Product barcode','Source Grade', 'Physical Grade']:
+        ['매장','반송장','스캔 순서','스캔 시간','스캔 코드','SKU','실물수량','스캔 ID','원본 스캔 ID','상품바코드','기준 등급', '실물 등급']),...data.fields??[]],
       rows:data.scans,numeric:new Set([2,6])},
   ]);
 }

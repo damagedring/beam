@@ -92,5 +92,15 @@ export function exportWorkFolderScans(source, decisions, scope, cartons, {layout
   }
   const workRows=scope.works.flatMap(({number,ids,workName,workWaybill})=>
     (ids.size?[...ids].sort():['']).map(id=>[number,id,workName,workWaybill]));
-  return workFolderScanWorkbook({lines,layout,workRows,evidence,mix,english});
+  const fields=new Map(),byId=new Map();
+  for(const scan of source.observations){
+    byId.set(scan.id,scan);
+    if(scan.grade)fields.set('grade',english?'Physical Grade':'실물 등급');
+    for(const [id,cell] of Object.entries(scan.entries??{}))fields.set(id,cell.name);
+  }
+  for(const row of evidence){
+    const scan=byId.get(row[6]);
+    for(const id of fields.keys())row.push(id==='grade'?scan?.grade??'':scan?.entries?.[id]?.value??'');
+  }
+  return workFolderScanWorkbook({lines,layout,workRows,evidence,mix,english,fields:[...fields.values()]});
 }

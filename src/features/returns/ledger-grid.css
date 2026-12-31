@@ -277,7 +277,7 @@
   display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;gap:6px;align-items:center;
  }
  html[data-theme] #sheetWorkspace #scanform #barcode{
-  background:var(--beam-scan-idle)!important;min-height:44px;height:44px;padding-inline:36px 10px!important;
+  background:var(--beam-scan-idle)!important;min-height:44px;height:44px;padding-inline:var(--scan-start-padding,36px) var(--scan-end-padding,10px)!important;
   line-height:1.2;font-size:14px;
  }
  html[data-theme] #sheetWorkspace #scanform #barcode::placeholder{color:var(--beam-muted);opacity:1}

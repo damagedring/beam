@@ -4,6 +4,7 @@ import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
 import { innerCartonMixRows, pinInnerCartonReferences, validateInnerCartons } from './inner-carton-mix.js';
 import { planReturnWorkMove } from './work-folder-move.js';
 import { referenceForParts, validateFolderReferences, workOrderFields } from './work-folder-reference.js';
+import {validEntryValues} from '../../domain/legacy-return-limits.js';
 import { returnOrderWorkbook } from '../../export/physical-returns-xlsx.js';
 
 const text = (v,limit=160) => {
@@ -122,7 +123,7 @@ function validateReturnFolder({selection,decisions,innerCartons}) {
   valid(validateFolderReferences(selection));
   let total=0;
   for(const event of selection.observations) {
-    valid(isObject(event)&&workIdentity(event.id)&&!ids.has(event.id)&&batches.has(event.batch)&&isDate(event.at)&&
+    valid(isObject(event)&&validEntryValues(event.entries)&&workIdentity(event.id)&&!ids.has(event.id)&&batches.has(event.batch)&&isDate(event.at)&&
       isPositive(event.qty)&&!!text(event.code,1024)&&scanTextFields.every(key=>optionalText(event[key]))&&workOrderFields.every(key=>optionalText(event[key]))&&
       ['pending','packaging'].every(key=>event[key]===undefined||typeof event[key]==='boolean')&&
       (event.sourceScanId===undefined||workIdentity(event.sourceScanId)&&event.sourceScanId!==event.id&&!!event.physicalWaybill)&&

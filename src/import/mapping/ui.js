@@ -1,5 +1,5 @@
 import { validateOrderLinks } from '../linked-orders.js';
-import { mergeLocalProfiles, legacyProfileUpdateCandidates, validProfileLineage, sameProfileContents, profileConnectionSignature, cartonConnectionSignature, visibleProfileCount, maxRetainedProfiles, validatePhysicalGrades, validateWorkPreferences } from './profiles.js';
+import { mergeLocalProfiles, legacyProfileUpdateCandidates, validProfileLineage, sameProfileContents, profileConnectionSignature, cartonConnectionSignature, visibleProfileCount, maxRetainedProfiles, validatePhysicalGrades, validateDataEntry, validateWorkPreferences } from './profiles.js';
 import { recognizedColumns, planColumnRecognition } from './column-recognition.js';
 import { createMappingPreferences } from './profile-preferences.js';
 import { createMappingDialog } from './dialog.js';
@@ -135,6 +135,7 @@ export function createMappingUI({
   for(const [id,profile] of entries){if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id)||['__proto__','prototype','constructor'].includes(id)||!profile||typeof profile.name!=='string'||!profile.name.trim()||profile.name.length>100)throw Error('Invalid profile identity');if(names.has(profile.name))throw Error('Duplicate profile names');names.add(profile.name);if(profile.archived!==undefined&&(!local||profile.archived!==true))throw Error('Invalid archived profile');if(profile.lineage!==undefined){if(!validProfileLineage(profile.lineage)||lineages.has(profile.lineage))throw Error('Invalid profile lineage');lineages.add(profile.lineage);}const dest={name:profile.name,file:{},paste:{},...(profile.lineage?{lineage:profile.lineage}:{}),...(profile.archived?{archived:true}:{}),...(profile.workPreferences===undefined?{}:{workPreferences:validateWorkPreferences(profile.workPreferences)}),...(profile.locationRules===undefined?{}:{locationRules:validateLocationRules(profile.locationRules)}),...(profile.labelPapers===undefined?{}:{labelPapers:validateLabelPapers(profile.labelPapers)}),...(profile.returnReport===undefined?{}:{returnReport:validateReturnReportProfile(profile.returnReport)}),...(profile.dispatchProfile===undefined?{}:{dispatchProfile:validateDispatchProfile(profile.dispatchProfile)}),...(profile.cartonMappings===undefined?{}:{cartonMappings:validateCartonMappings(profile.cartonMappings)})};
    for(const source of ['file','paste']){const profiles=profile[source];if(!profiles||typeof profiles!=='object'||Array.isArray(profiles))throw Error('Invalid profile collection');for(const [kind,p] of Object.entries(profiles)){if(!kinds.includes(kind))throw Error('Invalid mapping role');dest[source][kind]=validateProfile(p,kind);}}
    if(profile.orderLinks!==undefined)dest.orderLinks=validateOrderLinks(profile.orderLinks);
+   if(profile.dataEntry!==undefined)dest.dataEntry=validateDataEntry(profile.dataEntry);
    if(profile.physicalGrades!==undefined)dest.physicalGrades=validatePhysicalGrades(profile.physicalGrades);
    out.profiles[id]=dest;
   }if(!Object.hasOwn(out.profiles,out.active)||out.profiles[out.active].archived)throw Error('Invalid active profile');return out;
@@ -216,11 +217,17 @@ export function createMappingUI({
   const profile=activeInspectionProfile();
   return profile?.file?.raw?.headerNames??profile?.paste?.raw?.headerNames;
  }
+ function dataEntry(){
+  const profile=activeInspectionProfile(),grades=physicalGrades(),config=validateDataEntry(profile?.dataEntry);
+  if(grades.length)config.fields.unshift({id:'grade',name:t('실물 등급','Physical Grade'),type:'enum',required:config.gradeRequired,options:grades.map(g=>g.code)});
+  return {...config,grades,profile,edit:organizationMode?null:editPhysicalGrades};
+ }
  async function editPhysicalGrades(){
   if(busy||organizationMode)return;
   const active=db.active,profile=db.profiles[active],previous=physicalGrades();
   try {
-   const value=await modal(t('실물 등급','Physical grades'),body=>{
+   const {value,config}=await modal(t('데이터 입력','Data Entry'),body=>{
+    body.className='entry-settings';
     body.append(node('p',t('현장 등급 코드를 한 줄에 하나씩 입력하세요. 같은 코드를 두 상태에 쓸 수 없어요.',
      'Enter one site grade code per line. A code cannot be used for both conditions.'),{className:'small'}));
     const controls=[['SELLABLE',t('가용 등급','Sellable grades')],['NON_SELLABLE',t('불용 등급','Non-sellable grades')]].map(([condition,caption])=>{
@@ -228,14 +235,49 @@ export function createMappingUI({
       value:previous.filter(grade=>grade.condition===condition).map(grade=>grade.code).join('\n')});
      label.append(node('span',caption),field);body.append(label);return {condition,field};
     });
+    const saved=validateDataEntry(profile.dataEntry),rows=new Set();
+    function check(label,checked,parent=body){
+     const box=node('input',undefined,{type:'checkbox',checked}),wrap=node('label',undefined,{className:'entry-check'});
+     wrap.append(box,node('span',label));parent.append(wrap);return box;
+    }
+    const grade=check(t('실물 등급 필수','Require Physical Grade'),saved.gradeRequired);
+    const confirm=check(t('입력 완료 확인','Confirm entry'),saved.confirm);
+    const list=node('div'),add=node('button',t('+ 필드','+ Field'),{type:'button'});
+    body.append(list,add);
+    function append(field){
+     const row=node('div',undefined,{className:'entry-definition'});
+     const name=node('input',undefined,{value:field.name,placeholder:t('필드 이름','Field name'),maxLength:80});
+     const type=node('select'),options=node('textarea',undefined,{rows:2,placeholder:t('선택값을 한 줄에 하나씩 입력','One option per line'),value:field.options.join('\n')});
+     for(const [value,label] of [['text',t('텍스트','Text')],['code',t('코드','Code')],['number',t('숫자','Number')],['date',t('날짜','Date')],['enum',t('목록','List')]])type.append(node('option',label,{value}));
+     name.setAttribute('aria-label',t('필드 이름','Field name'));
+     type.setAttribute('aria-label',t('입력 형식','Field type'));
+     options.setAttribute('aria-label',t('목록 값','List options'));
+     type.value=field.type;
+     type.onchange=()=>options.hidden=type.value!=='enum';type.onchange();
+     row.append(name,type);
+     const required=check(t('필수','Required'),field.required,row);
+     const remove=node('button',t('삭제','Remove'),{type:'button'});
+     const read=()=>({id:field.id,name:name.value.trim(),type:type.value,required:required.checked,
+      options:type.value==='enum'?options.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean):[]});
+     remove.onclick=()=>{rows.delete(read);row.remove();};
+     rows.add(read);row.append(remove,options);list.append(row);
+     return name;
+    }
+    saved.fields.forEach(append);
+    add.onclick=()=>append({id:'f-'+crypto.randomUUID(),type:'text',name:'',options:[],required:false}).focus();
     return ()=>{
-     try{return validatePhysicalGrades(controls.flatMap(({condition,field})=>
-       field.value.split(/\r?\n/u).map(code=>code.trim()).filter(Boolean).map(code=>({code,condition}))));}
+     let config;
+     try{config=validateDataEntry({confirm:confirm.checked,gradeRequired:grade.checked,fields:[...rows].map(read=>read())});}
+     catch{throw Error(t('필드 이름과 목록 값을 확인하세요. 중복 없이 최대 128개까지 추가할 수 있어요.','Check field names and options. Use up to 128 unique fields.'));}
+     try{return {config,value:validatePhysicalGrades(controls.flatMap(({condition,field})=>
+       field.value.split(/\r?\n/u).map(code=>code.trim()).filter(Boolean).map(code=>({code,condition}))))};}
      catch{throw Error(t('중복 등급과 코드 길이를 확인하세요. 최대 500개, 코드당 40자예요.','Check duplicate grades and code lengths. Use up to 500 codes, 40 characters each.'));}
     };
    },t('저장','Save'));
    if(organizationMode||db.active!==active||db.profiles[active]!==profile)return;
    const next=copy(db);
+   if(config.fields.length||config.confirm||config.gradeRequired)next.profiles[active].dataEntry=config;
+   else delete next.profiles[active].dataEntry;
    if(value.length)next.profiles[active].physicalGrades=value;
    else delete next.profiles[active].physicalGrades;
    persist(next);
@@ -745,5 +787,5 @@ export function createMappingUI({
   refresh();
  }
  return {editorTarget,bindWorkbookEditor,begin,init,refresh,refreshLanguage,protectedNames,importProfile,setOrganizationProfile,referenceAdmission,admitReference,organizationCartonProfile,
-  organizationMode:()=>organizationMode,activeWorkbookUsesOtherProfile:()=>activeProfileChanged(),exampleConnection,editConnection,forgetSources,physicalGrades,returnReferenceHeaders,locationRules,labelPapers,returnReportProfile,workPreferences:()=>organizationMode?validateWorkPreferences(activeInspectionProfile()?.workPreferences):workPreferences(),dispatchProfile,cartonProfile,saveCartonMapping,rememberWorkbook,rememberFileOrigin,referenceFileOrigin,setActiveWorkbook,offerWorkbookRetry,reportReferenceConflict,waitForProfileImport,isBusy:()=>busy};
+  organizationMode:()=>organizationMode,activeWorkbookUsesOtherProfile:()=>activeProfileChanged(),exampleConnection,editConnection,forgetSources,dataEntry,physicalGrades,returnReferenceHeaders,locationRules,labelPapers,returnReportProfile,workPreferences:()=>organizationMode?validateWorkPreferences(activeInspectionProfile()?.workPreferences):workPreferences(),dispatchProfile,cartonProfile,saveCartonMapping,rememberWorkbook,rememberFileOrigin,referenceFileOrigin,setActiveWorkbook,offerWorkbookRetry,reportReferenceConflict,waitForProfileImport,isBusy:()=>busy};
 }

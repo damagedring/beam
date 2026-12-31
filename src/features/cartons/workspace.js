@@ -41,7 +41,7 @@ import { catalogCasePacks, codeKey, exactInventoryScope, inventoryCandidates, ma
 import {activeExceptionKeys,createExceptionIndex,createInspectionExceptionShelf} from '../../components/inspection-console/exception-shelf.js';
 import { showInspectionCompletion } from '../../components/inspection-console/completion-feedback.js';
 
-export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,engine,isEnglish,localizeError=value=>value,openLabels,openReport,openCompleted=()=>false,openDispatch,openScanHistory,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,drawCartonPickingLocation,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery,canReinspectLocal=()=>false}){
+export function attachCartonWorkspace({entryProfile,clearScanner,askToConfirm,readWorkbook,engine,isEnglish,localizeError=value=>value,openLabels,openReport,openCompleted=()=>false,openDispatch,openScanHistory,dispatchProfile,cartonProfile,organizationCartonProfile=()=>null,saveCartonMapping,showHome,notice,renderActivity,quantityLabel,audio,unlockAudio,locationFor,drawCartonPickingLocation,syncLocation,progressIcon,completions,referenceIdentity,workspaceId,getProductCatalog,draftRepository,delivery,canReinspectLocal=()=>false}){
  const $=id=>document.getElementById(id), root=$('cartonWorkspace'), l=(ko,en)=>isEnglish()?en:ko;
  let sourceTable;
  const history=$('cartonHistory'),wideRecent=window.matchMedia(desktopRecentQuery);
@@ -86,19 +86,28 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   l('다른 창 또는 다른 실사 방식의 기록이 있어요. 이 창의 스캔은 아직 저장되지 않았어요.','Another tab or counting method has saved work. Scans in this tab are not yet saved.'):
   l('미완료 실사를 이 브라우저에 저장하지 못했어요. 이 탭을 닫지 마세요.','Could not save the unfinished count. Keep this tab open.'),'warning'),
   archiveRecoveryBinding);
- function checkpoint(g=group,b=box){
+ function checkpoint(g=group,b=box,updates){
+  const stage=snapshot=>!updates||!snapshot?snapshot:()=>{
+   const state=snapshot(),events=Array.isArray(state)?state:state.events;
+   for(const event of events){
+    const next=updates.get(event.id);
+    if(!next)continue;
+    if(next.entries)event.entries=next.entries;
+    if(next.grade!==undefined)event.grade=next.grade;
+   }
+   return state;
+  };
   const selected=selection();
   if(g&&reinspection.queue(selected))return;
   if (mode==='inventory'&&g) {
-   inventoryDrafts.queue(selected,persistence.checkpointScope(selected),work.inventoryCheckpoint(g,b),
+   return inventoryDrafts.queue(selected,persistence.checkpointScope(selected),stage(work.inventoryCheckpoint(g,b)),
     localRecovery()&&!view()?.organizationAdmission?()=>work.effectiveInventoryReference(g,b)??captureInventoryWorkingReference(g,b):undefined,
     view()?.organizationAdmission?archiveRecoveryBinding(view().organizationAdmission):undefined);
-   return;
   }
   if(mode!=='outbound'||!g||!b)return;
   const run=hasLiveCarton(g,b)?persistence.run(view()):null;
   const admission=view()?.organizationAdmission;
-  drafts.queue(g,b,work.draftCheckpoint(g,b),
+  return drafts.queue(g,b,stage(work.draftCheckpoint(g,b)),
    run?{referenceId:run.referenceId,runId:run.runId}:undefined,
    {localRecovery:localRecovery()&&!admission,scanUnit,...(admission?{recoveryBinding:archiveRecoveryBinding(admission,'outbound')}:{})});
 
@@ -850,6 +859,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   scanner.setAttribute('aria-label',scanner.placeholder);
  }
  function add(value, inputSource){
+  if(sourceTable?.entering())return false;
   const field=$('cartonScan');
   if(!inspectionActive()||field.disabled||confirmationOpen(document)||nextCarton.active())return;
   const shape=inspectScanShape(value,200),code=codeKey(value);
@@ -933,6 +943,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   flashScanFormat(field,shape==='symbols'&&result==='unexpected');
   audio(result==='unexpected'?'unknown':result);
   checkpoint();$('cartonScan').value='';render({liveScan:wideRecent.matches&&!pendingCase});
+  if(result==='accepted')sourceTable?.accepted(work.latest(mode,group,box));
   warn(result==='unexpected'?l('이 범위에 예정되지 않은 상품이에요.','Not expected in this scope.'):result==='excess'&&mode!=='outbound'?l('예정 수량 초과','Over expected quantity'):'');
   return true;
  }
@@ -1114,13 +1125,35 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   return {actions,evidence,managedInventory};
  }
  sourceTable=attachInspectionTable({
+  entryProfile,
+  entrySession(){
+   const s=selection(),allowed=()=>matchesSelection(s)&&!locked()&&!persistence.checking()&&!persistence.saving()&&
+    !reinspection.active()&&!completionConflict()&&!looseHold()&&!pendingCase&&!$('cartonScan').disabled;
+   if(!allowed())return null;
+   const events=work.activityEvents(mode,group,box),length=events.length,last=events.at(-1);
+   return {events,async commit(updates,profile){
+    const valid=()=>allowed()&&events===work.activityEvents(mode,group,box)&&events.length===length&&events.at(-1)===last&&
+     entryProfile().profile===profile.profile;
+    const store=s.mode==='inventory'?inventoryDrafts:drafts;
+    await store.flush();
+    if(!valid()||store.unsaved())return false;
+    const commit=checkpoint(s.group,s.box,updates);
+    if(!commit||!await commit()||!valid())return false;
+    for(const event of events)if(updates.has(event.id)){
+     const {entries,grade}=updates.get(event.id);
+     if(entries)event.entries=entries;
+     if(grade!==undefined)event.grade=grade;
+    }
+    return true;
+   }};
+  },
   root:$('cartonInspection'),identity:()=>$('cartonInspection').querySelector('.inspection-party-head'),
   docks:()=>[$('cartonScanForm'),$('cartonPrimaryActions')],scanner:()=>$('cartonScan'),l,
   capture(){
    if(!inspectionActive()||persistence.checking()||persistence.detailEvicted(selection())||completionConflict())return null;
    const target=snapshotReport();
    if(reinspection.active())target.revision=undefined;
-   return {key:scopeKey(),source:target.s.source,token:JSON.stringify([target.last?.id,target.last?.qty,target.scanCount,target.revision,!!(work.effectiveInventoryReference(group,box)||work.effectiveOutboundReference(group,box)),work.scopeProgress(mode,group,box)]),target};
+   return {key:scopeKey(),draftKey:JSON.stringify([workspaceId,mode,group.id,box]),source:target.s.source,token:JSON.stringify([target.last?.id,target.last?.qty,target.scanCount,target.revision,!!(work.effectiveInventoryReference(group,box)||work.effectiveOutboundReference(group,box)),work.scopeProgress(mode,group,box)]),target};
   },
   async project({target},stillCurrent){
    const {s,last,scanCount,revision}=target;

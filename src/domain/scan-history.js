@@ -1,3 +1,4 @@
+import {validEntryValues} from './legacy-return-limits.js';
 // Preserve the two existing orders: undo by sequence then time, history by time
 // then original position. Valid session timestamps avoid the compatibility fallback.
 const legacyLatest=events=>events.slice().sort((a,b)=>(a.sequence||0)-(b.sequence||0)||Date.parse(a.at)-Date.parse(b.at)).at(-1);
@@ -69,4 +70,38 @@ export function createAppendOnlyRecent(limit) {
    {latest:state.latest,recent:state.top.map(item=>item.event)};
  }
  return {get};
+}
+
+export function validEntryValue(field,value){
+ if(typeof value!=='string'||value.length>2048||!value.isWellFormed()||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/u.test(value))return false;
+ if(!value.trim())return !field.required;
+ switch(field.type){
+  case 'enum':return field.options.includes(value);
+  case 'number':return /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(value)&&Number.isFinite(Number(value));
+  case 'date':return /^\d{4}-\d\d-\d\d$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+  case 'code':return !/[\r\n\t]/.test(value);
+  default:return field.type==='text';
+ }
+}
+export function unitEditable(event){
+ return !!event?.id&&typeof event.id==='string'&&!event.id.startsWith('legacy:')&&event.qty===1&&event.unit!=='case'&&!event.source;
+}
+export function entryChanges(events,fields,patches){
+ const byId=new Map(),updates=new Map();
+ for(const event of events)byId.set(event.id,byId.has(event.id)?null:event);
+ for(const {id,values} of patches){
+  const event=byId.get(id);
+  if(!unitEditable(event)||updates.has(id)||!values.length)return null;
+  const next={...event},entries={...event.entries};
+  for(const [key,value] of values){
+   const field=fields.find(f=>f.id===key);
+   if(!field||!validEntryValue(field,value))return null;
+   if(key==='grade')next.grade=value;
+   else entries[key]={name:field.name,value};
+  }
+  if(!validEntryValues(entries))return null;
+  if(Object.keys(entries).length)next.entries=entries;
+  updates.set(id,next);
+ }
+ return updates;
 }

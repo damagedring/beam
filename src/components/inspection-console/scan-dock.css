@@ -280,3 +280,111 @@
   inline-size:min(100%,calc(100vw - var(--inspection-returns-compact-width) - var(--inspection-returns-compact-edge) - 44px));
  }
 }
+
+@media screen{
+ .beam-scan-entry:has(.entry-toggle){--entry-end:0px;--scan-end-padding:calc(44px + var(--entry-end))}
+ [data-launch-dock][data-entry] .beam-scan-entry:has(.entry-toggle){
+  --scan-end-padding:4px;--scan-start-padding:14px;--scan-well:transparent;--scan-well-shadow:none;--beam-scan-idle:transparent
+ }
+ .beam-scan-entry:has(.entry-toggle):has(.beam-camera-toggle:not([hidden])){--entry-end:44px}
+ html[data-theme] body [data-launch-dock] .beam-scan-entry button.entry-toggle{
+  position:absolute;z-index:3;inset-inline-end:var(--entry-end);inset-block-start:50%;transform:translateY(-50%);
+  display:grid;place-items:center;inline-size:44px;min-inline-size:44px;block-size:44px;padding:0;
+  border:0;background:transparent;box-shadow:none;color:var(--beam-muted)
+ }
+ .entry-toggle svg{box-sizing:border-box;width:40px;height:34px;padding:5px 6px;border-radius:24px}
+ .entry-toggle[aria-pressed=true] svg{background:var(--beam-type);color:var(--beam-canvas)}
+ html[data-theme] body :is(#sheetWorkspace #beamTerminal #scanform,#cartonWorkspace #cartonInspection #cartonScanForm,#physicalActive #physicalScanForm) .beam-scan-entry:has(.entry-toggle)>input{
+  padding-inline-end:calc(44px + var(--entry-end))
+ }
+ .entry-strip[hidden]{display:none}
+ .entry-strip{
+  display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none;
+  padding:3px;scroll-padding-inline:4px;min-inline-size:0
+ }
+ [data-launch-dock] .entry-strip label{margin:0;min-height:0;gap:0}
+ .entry-strip label{
+  position:relative;display:flex;flex:1 0 102px;flex-direction:column;justify-content:center;
+  border-radius:24px;background:var(--beam-canvas);color:var(--beam-type);height:40px;
+  padding:0 14px;min-width:0;box-sizing:border-box
+ }
+ .entry-strip label:has(input:disabled){opacity:.64}
+ .entry-strip label:focus-within{outline:2px solid currentColor}
+ .entry-strip label:has(input:user-invalid){outline:2px solid var(--beam-type)}
+ .entry-strip span{margin:0;display:block;flex:none;height:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:600 12px/14px var(--font-ui)}
+ html[data-theme] body :is(#sheetWorkspace #beamTerminal #scanform,#cartonWorkspace #cartonInspection #cartonScanForm,#physicalActive #physicalScanForm) .entry-strip label input{
+  display:block;width:100%;min-width:0;min-height:0;height:18px;padding:0;margin:0;
+  font:650 13px/18px var(--font-ui);background:none;color:inherit;
+  outline:none;border:0;box-shadow:none
+ }
+ .entry-strip label[data-valid]::after{content:'✓';position:absolute;right:9px;top:11px;font-size:14px}
+ .entry-strip label[data-valid]{padding-right:26px}
+ .entry-strip .entry-answer{flex:1 0 165px}
+ [data-entry] .entry-strip:has(.entry-answer,.entry-discard) label{display:none}
+ [data-entry] .entry-strip .entry-discard{flex:1 0 auto;font:600 13px var(--font-ui)}
+ [data-launch-dock][data-entry] .beam-scan-entry{
+  display:flex;align-items:center;min-width:0;
+  border-radius:28px;background:color-mix(in srgb,var(--beam-type) 16%,var(--beam-canvas));
+  padding-inline-end:calc(44px + var(--entry-end))
+ }
+ html[data-theme] body :is(#sheetWorkspace #beamTerminal #scanform,#cartonWorkspace #cartonInspection #cartonScanForm,#physicalActive #physicalScanForm)[data-entry] .beam-scan-entry:has(.entry-toggle)>input{
+  flex:1 0 156px;width:156px;min-width:0;padding-inline:14px 4px;box-shadow:none;background:transparent
+ }
+ [data-entry] .beam-scan-prompt{visibility:hidden}
+ html[data-theme] body #sheetWorkspace #beamTerminal #scanform[data-entry] .beam-scan-entry>input{
+  height:44px;min-height:0;padding-block:0
+ }
+ [data-entry] .entry-strip{flex:4 1 410px}
+ @media(min-width:1061px){
+  html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#physicalActive .physical-dock-zone):is([data-entry],:has([data-entry])){
+   width:min(1060px,calc(100vw - 416px));max-width:none
+  }
+  html[data-theme] #sheetWorkspace #beamTerminal:has(form[data-entry]) [data-returns-action-dock],
+  html[data-theme] .inspection-console:has(form[data-entry]) :is(#returnLedgerFooter,#cartonPrimaryActions,#physicalPrimaryActions,[data-returns-action-dock]){
+   inline-size:184px;inset-inline-end:12px;right:12px
+  }
+  html[data-theme] .inspection-console:has(form[data-entry]) :is(#returnPrimaryActions,#cartonPrimaryActions,#physicalPrimaryActions) :is(#confirmInspection,#physicalFinish,#cartonFinish,.inspection-action-primary):not([hidden]){
+   min-inline-size:44px;inline-size:44px;padding:0;font-size:0;white-space:nowrap
+  }
+  .inspection-console:has(form[data-entry]) :is(#returnPrimaryActions,#physicalPrimaryActions,#cartonPrimaryActions) :is(#confirmInspection,#physicalFinish,#cartonFinish,.inspection-action-primary)::after{
+   display:block;content:'✓';font:700 18px var(--font-ui);color:inherit
+  }
+  html[data-theme] .inspection-console:has(form[data-entry]) .inspection-identity-widget{
+   max-inline-size:182px;inset-inline-start:12px
+  }
+ }
+ @media(min-width:1061px) and (max-width:1200px){
+  html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#physicalActive .physical-dock-zone):is([data-entry],:has([data-entry])){
+   width:min(960px,95vw)
+  }
+ }
+ @media(max-width:1060px){
+  [data-launch-dock][data-entry] .beam-scan-entry{flex-wrap:wrap}
+  [data-launch-dock][data-entry] .entry-strip{flex:1 0 100%;max-width:100%}
+  [data-launch-dock][data-entry] .entry-strip label{flex-basis:100%;max-width:100%}
+ }
+ @media(max-width:760px){
+  [data-launch-dock][data-entry] .beam-scan-entry:has(.entry-toggle){padding-inline-end:0;--scan-end-padding:calc(44px + var(--entry-end))}
+  html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#physicalActive #physicalScanForm)[data-entry]{
+   display:grid;grid-template-columns:1fr auto auto;grid-template-rows:auto auto
+  }
+  html[data-theme] body :is(#beamTerminal #scanform,#cartonWorkspace #cartonInspection #cartonScanForm,#physicalActive #physicalScanForm)[data-entry] .beam-scan-entry{
+   grid-column:1/-1;grid-row:1
+  }
+  html[data-theme] body :is(#beamTerminal #scanform,#cartonWorkspace #cartonInspection #cartonScanForm,#physicalActive #physicalScanForm)[data-entry] :is(#cartonScanModes,#scanbutton,#cartonAdd,#physicalScanSubmit,#undo,#cartonUndo,#physicalUndo){
+   grid-row:2;grid-column:auto
+  }
+  [data-launch-dock][data-entry] .entry-strip{order:2}
+  html[data-theme] body [data-launch-dock][data-entry] .beam-scan-entry button.entry-toggle{inset-block-start:22px}
+  html[data-theme] body :is(#sheetWorkspace #beamTerminal #scanform,#cartonWorkspace #cartonInspection #cartonScanForm,#physicalActive #physicalScanForm)[data-entry] .beam-scan-entry:has(.entry-toggle)>input{
+   flex-basis:100%;padding-inline-end:calc(44px + var(--entry-end))
+  }
+  [data-launch-dock][data-entry] .beam-scan-entry{--camera-toggle-top:22px}
+ }
+ @media(prefers-reduced-motion:no-preference){
+  html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#physicalActive .physical-dock-zone).inspection-scan-dock{
+   transition:width 300ms cubic-bezier(.22,.75,.22,1),padding-inline-start 240ms ease
+  }
+  .inspection-identity-widget,.inspection-action-widget{transition:inline-size 300ms ease,inset-inline-end 300ms ease,max-inline-size 300ms ease}
+ }
+}

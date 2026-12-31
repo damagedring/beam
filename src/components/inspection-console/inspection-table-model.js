@@ -69,7 +69,7 @@ export function inspectionTableProjection(history,records,recordScope,eventScope
   const saved=mappedRecoveryLabels(records)??{},workflow=history.workflow??history.coverage;
   const fields=[['sku',saved.sku||l('상품 코드','SKU')],['barcode',saved.barcode||l('상품 바코드','Product barcode')],['name',saved.name||l('상품명','Product name')],['brand',saved.brand||l('브랜드','Brand')],
    ['quantity',l('기록 수량','Recorded quantity')],['expectedQuantity',saved.qty?`${saved.qty} · ${l('예정','Expected')}`:l('예정 수량','Expected quantity')],
-   ['scope',workflow==='inventory'?l('로케이션','Location'):workflow==='physical'?l('반송장번호','Return waybill'):workflow==='outbound'?l('출고 주문','Outbound order'):l('ASN','ASN')],['carton',l('박스','Carton')],['tracking',l('반송장번호','Return tracking')],['grade',l('등급','Grade')],['input',l('입력값','Scanned input')],['status',l('기록 상태','Recorded status')],['action',l('기록 동작','Recorded action')],['at',l('기록 시각','Recorded time')]];
+   ['scope',workflow==='inventory'?l('로케이션','Location'):workflow==='physical'?l('반송장번호','Return waybill'):workflow==='outbound'?l('출고 주문','Outbound order'):l('ASN','ASN')],['carton',l('박스','Carton')],['tracking',l('반송장번호','Return tracking')],['sourceGrade',l('기준 등급','Source Grade')],['grade',l('등급','Grade')],['input',l('입력값','Scanned input')],['status',l('기록 상태','Recorded status')],['action',l('기록 동작','Recorded action')],['at',l('기록 시각','Recorded time')]];
   const present=value=>typeof value==='string'&&value.length>0||Number.isSafeInteger(value)&&value>=0;
   const shared=(rows,field)=>{const values=new Set(rows.map(row=>row[field]??null));return values.size===1?[...values][0]:null;};
   const recoveredDetails=new Map();
@@ -88,17 +88,17 @@ export function inspectionTableProjection(history,records,recordScope,eventScope
   const a=captured(accepted),b=captured(exceptions),all=[...a,...b];
   const available=fields.filter(([field])=>all.some(row=>present(row.values[field])));
   headers=available.map(([,label])=>label);
-  defaultColumns=available.flatMap(([field],i)=>['sku','barcode','name','brand','quantity','expectedQuantity','scope','carton','tracking','grade','status'].includes(field)?[i]:[]);
+  defaultColumns=available.flatMap(([field],i)=>['sku','barcode','name','brand','quantity','expectedQuantity','scope','carton','tracking','sourceGrade','grade','status'].includes(field)?[i]:[]);
   if(!defaultColumns.length)defaultColumns=headers.map((_,i)=>i);
   const fill=items=>items.map(({values,...event})=>({...event,cells:available.map(([field])=>present(values[field])?canonical(values[field]):null),join:'recorded'}));
-  return {headers,defaultColumns,state,recorded:true,omitted:false,hasRecords,coverage:history.coverage,accepted:fill(a),exceptions:fill(b)};
+  return {exportData:history,recordedGrade:available.findIndex(([key])=>key==='grade'),headers,defaultColumns,state,recorded:true,omitted:false,hasRecords,coverage:history.coverage,accepted:fill(a),exceptions:fill(b)};
  }
- return {headers,defaultColumns,state,recorded:false,omitted,hasRecords,coverage:history.coverage,accepted:project(accepted),exceptions:project(exceptions)};
+ return {exportData:history,headers,defaultColumns,state,recorded:false,omitted,hasRecords,coverage:history.coverage,accepted:project(accepted),exceptions:project(exceptions)};
 }
 const numeric=value=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)&&Number.isFinite(Number(value))&&!/^[+-]?0\d/.test(value);
 const date=value=>/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(Date.UTC(+value.slice(0,4),+value.slice(5,7)-1,+value.slice(8,10))).toISOString().slice(0,10)===value.slice(0,10);
 const type=(values)=>{const nonempty=values.filter(Boolean);return nonempty.length&&nonempty.every(numeric)?'number':nonempty.length&&nonempty.every(date)?'date':'text';};
-export const cellAvailable=(row,col)=>(row.join==='matched'||row.join==='recorded')&&row.cells[col]!==null;
+export const cellAvailable=(row,col)=>row.entryStart!==undefined&&col>=row.entryStart||(row.join==='matched'||row.join==='recorded')&&row.cells[col]!==null;
 export const columnValue=(row,col)=>canonical(row.cells[col]);
 export function columnType(rows,col){return type(rows.flatMap(row=>cellAvailable(row,col)?[columnValue(row,col)]:[]));}
 function compareValue(a,b,kind){
@@ -184,4 +184,35 @@ export function tableRowAtOffset(offsets,position){
  let lo=0,hi=offsets.length-1;
  while(lo+1<hi){const mid=(lo+hi)>>1;if(offsets[mid]<=position)lo=mid;else hi=mid;}
  return lo;
+}
+
+export function projectEntryFields(model,fields,editable,receipt){
+ // Replace only the fallback physical column. Never remove a workbook column.
+ const grade=model.recordedGrade;
+ if(grade>=0&&fields.some(field=>field.id==='grade')){
+  model.headers.splice(grade,1);
+  model.defaultColumns=model.defaultColumns.filter(i=>i!==grade).map(i=>i>grade?i-1:i);
+  for(const rows of [model.accepted,model.exceptions])for(const row of rows)row.cells.splice(grade,1);
+ }
+ const start=model.headers.length;
+ model.entryStart=start;
+ model.fields=fields;
+ model.missingRequired=0;
+ for(const field of fields){
+  model.defaultColumns.push(model.headers.length);
+  model.headers.push(field.name);
+ }
+ for(const rows of [model.accepted,model.exceptions])for(const row of rows){
+  row.entryStart=start;
+  row.editable=!row.action&&editable.has(row.id)&&(receipt===undefined||row.scope===receipt);
+  const cells=Array(start).fill(null);
+  row.cells.forEach((value,i)=>cells[i]=value);
+  for(const field of fields){
+   const value=field.id==='grade'?row.grade??'':row.entries?.[field.id]?.value??'';
+   if(row.editable&&field.required&&!value.trim())model.missingRequired++;
+   cells.push(value);
+  }
+  row.cells=cells;
+ }
+ return model;
 }

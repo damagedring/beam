@@ -44,7 +44,7 @@ export function workbook(sheets) {
   sheets.forEach(({name,header,rows,numeric},index)=>{
     if (rows.length>1_048_575 || header.length>16_384) throw Error('Worksheet size limit exceeded');
     const id=index+1, path='worksheets/sheet'+id+'.xml';
-    slots.push('<sheet name="'+name+'" sheetId="'+id+'" r:id="rId'+id+'"/>');
+    slots.push('<sheet name="'+xml(name).replaceAll('"','&quot;')+'" sheetId="'+id+'" r:id="rId'+id+'"/>');
     links.push('<Relationship Id="rId'+id+'" Type="'+office+'/worksheet" Target="'+path+'"/>');
     overrides.push('<Override PartName="/xl/'+path+'" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>');
     const letters=header.map((_,i)=>columnLetter(i));
@@ -110,7 +110,7 @@ export function returnOrderWorkbook(lines, layout, trace, english=false, mix=[])
 }
 
 
-export function workFolderScanWorkbook({lines,layout,workRows,evidence,mix,english}) {
+export function workFolderScanWorkbook({lines,layout,workRows,evidence,mix,english,fields=[]}) {
   const name='Scan Totals - Draft';
   const fallback={header:['Store','Store Code','Return Waybill','SKU','Barcode','Return Reason Code','Grading Status','Actual Quantity',english?'Scanned Code (unknown SKU)':'입력값 (SKU 미확인)'],
     columns:{seller:0,storeCode:1,returnTracking:2,sku:3,barcode:4,returnReasonCode:5,expectedInventoryStatus:6,qty:7,scannedCode:8}};
@@ -119,10 +119,10 @@ export function workFolderScanWorkbook({lines,layout,workRows,evidence,mix,engli
   if(hasDetails)workHeader.push(...(english?['Work name','Work physical return waybill']:['작업 이름','작업 실물 반송장번호']));
   const sheets=[returnOrderSheet(lines,layout??fallback,english,name,true),
     {name:'Work Orders',header:workHeader,rows:hasDetails?workRows:workRows.map(row=>row.slice(0,2)),numeric:new Set([0])},
-    {name:'Scan Evidence',header:english?['Work','Observed External Order ID','Assigned External Order ID','Physical Return Waybill',
+    {name:'Scan Evidence',header:[...(english?['Work','Observed External Order ID','Assigned External Order ID','Physical Return Waybill',
       'Outer Box','Scan Time','Scan ID','Source Scan ID','Scanned Code','SKU','Actual Units','Review State','Original ASN','Assigned ASN','Original ASN Waybill','Recorded SKU']:
       ['작업','당시 외부 오더 식별자','배정 외부 오더 식별자','실물 반송장번호','겉박스번호','스캔 시각','스캔 ID','원본 스캔 ID','입력값','SKU',
-        '실물 수량','확인 상태','당시 ASN','배정 ASN','기존 ASN 반송장번호','기록 당시 SKU'],rows:evidence,numeric:new Set([0,10])}];
+        '실물 수량','확인 상태','당시 ASN','배정 ASN','기존 ASN 반송장번호','기록 당시 SKU']),...fields],rows:evidence,numeric:new Set([0,10])}];
   if(mix.length)sheets.push({name:english?'Inner Carton Evidence':'소박스 기록',
     header:english?['Work','Physical Return Waybill','Outer Box','Inner Carton','Marked SKU','Marked Quantity','Scan ID','Scanned Code','SKU','Actual Units','Record Status']:
       ['작업','실물 반송장번호','겉박스번호','소박스 표기','표기 SKU','표기 수량','스캔 ID','입력값','SKU','실물 수량','기록 상태'],

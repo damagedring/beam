@@ -1,4 +1,5 @@
 // @ts-check
+import {validEntryValues} from '../domain/legacy-return-limits.js';
 import {decodeManagedInventoryState,managedInventoryComparisonMatches} from './managed-inventory-record.js';
 import {decodeInventoryWorkingReference,managedInventoryReferenceMatchesArchive} from './inventory-working-reference.js';
 import {decodeOutboundScopedReference} from './outbound-working-reference.js';
@@ -16,7 +17,7 @@ import { validInventoryObservation } from './inventory-observation.js';
 /** @typedef {{key: string, scope: InspectionScope, revision?: string, savedAt?: number, progress?: number, expired?: boolean, workingReference?: boolean, recoveryBinding?: string}} InventoryCheckpointSummary */
 /** @typedef {{sku: string, barcode: string, name: string, brand?: string, known: boolean}} CapturedProduct */
 /** @typedef {{method:'field'|'camera'|'paste',recordedAt:number,physicalAt:number|null,importId:string|null,importRow:number|null,timeZone:string,result:'accepted'|'excess'|'unexpected',product:{sku:string,barcode:string,name:string}|null}} InventoryObservation */
-/** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case', caseUnitsOverride?: number, recordedCaseQuantity?: number, innerBox?: number, product?: CapturedProduct, observation?: InventoryObservation}} InspectionEvent */
+/** @typedef {{id: string, value: string, at: number, unit: 'each' | 'case', grade?: string, entries?: Record<string,{name:string,value:string}>, caseUnitsOverride?: number, recordedCaseQuantity?: number, innerBox?: number, product?: CapturedProduct, observation?: InventoryObservation}} InspectionEvent */
 /** @typedef {{covered: number, excess: number, unverified: number}} InspectionProgress */
 /** @typedef {{key: string, revision: string}} DraftRevision */
 /** @typedef {DraftRevision & {run?: {referenceId: string, runId: string, generation?: string}}} ScopedDraftRevision */
@@ -216,6 +217,7 @@ export function decodeInspectionEvents(entries, workflow, legacyPrefix) {
     }
     const unit = legacy && entry.unit === undefined ? 'each' : entry.unit;
     if ((unit !== 'case' && unit !== 'each') || (unit === 'case' && workflow !== 'outbound')) return null;
+    if(!validEntryValues(entry.entries)||entry.grade!==undefined&&(typeof entry.grade!=="string"||entry.grade.length>40))return null;
     const id = legacy ? legacyPrefix + ':' + events.length : entry.id;
     if (!nonempty(id) || ids.has(id)) return null;
     ids.add(id);
@@ -231,7 +233,7 @@ export function decodeInspectionEvents(entries, workflow, legacyPrefix) {
     // Display evidence is optional and must never change replay interpretation.
     const captured=entry.recordedCaseQuantity;
     const recorded=!legacy && unit==='case' && units===undefined && validCaseQuantity(captured) ? {recordedCaseQuantity:captured} : {};
-    events.push({ id, value: entry.value, at: entry.at, unit, ...recorded, ...(units === undefined ? {} : {caseUnitsOverride:units}), ...(innerBox === undefined ? {} : {innerBox}), ...(product === undefined ? {} : {product}), ...(observation===undefined?{}:{observation:/** @type {InventoryObservation} */ (observation)}) });
+    events.push({ id, ...(entry.entries?{entries:entry.entries}:{}), ...(entry.grade?{grade:entry.grade}:{}), value: entry.value, at: entry.at, unit, ...recorded, ...(units === undefined ? {} : {caseUnitsOverride:units}), ...(innerBox === undefined ? {} : {innerBox}), ...(product === undefined ? {} : {product}), ...(observation===undefined?{}:{observation:/** @type {InventoryObservation} */ (observation)}) });
   }
   return events;
 }

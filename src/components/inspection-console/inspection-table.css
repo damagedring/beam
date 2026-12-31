@@ -121,3 +121,23 @@
  @media(prefers-reduced-motion:reduce){.inspection-table-page{animation:none}}
 }
 @media print{.inspection-table-page,.inspection-table-toggle{display:none}}
+
+.entry-definition{display:grid;grid-template-columns:minmax(110px,1fr) auto auto auto;gap:8px;align-items:center;margin:8px 0}
+.entry-definition textarea{grid-column:1/-1}
+.entry-definition input,.entry-definition select{min-width:0}
+.entry-cell-input{width:100%;box-sizing:border-box;min-width:0}
+.entry-split{max-width:140px;border-radius:24px;padding:6px 10px;font:600 13px var(--font-ui)}
+@media(max-width:600px){.entry-definition{grid-template-columns:minmax(110px,1fr) auto}}
+
+.mapping-dialog:has(.entry-settings){width:min(720px,calc(100vw - 24px))}
+.mapping-dialog .entry-settings{display:grid;gap:10px}
+.mapping-dialog .entry-settings textarea{min-height:72px;height:90px}
+.mapping-dialog .entry-settings .entry-check{display:flex;gap:8px;align-items:center;margin:0;min-height:36px}
+.mapping-dialog .entry-settings .entry-check input{width:18px;height:18px;min-height:0;margin:0}
+.mapping-dialog .entry-settings>button{justify-self:start}
+.inspection-table-cell:has(.entry-cell-input){padding:0}
+.inspection-table-cell .entry-cell-input{height:100%;min-height:0;padding:0 8px;font-size:14px}
+.inspection-table-page .entry-split{min-width:0;max-width:135px;width:auto}
+
+.entry-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:760px){.inspection-table-toolbar .entry-tools{flex-basis:100%}}

@@ -192,3 +192,18 @@ export function validatePhysicalGrades(value) {
   return {code,condition};
  });
 }
+
+export function validateDataEntry(config={}){
+ const {fields=[],confirm=false,gradeRequired=false}=config;
+ if(!Array.isArray(fields)||fields.length>128||typeof confirm!=='boolean'||typeof gradeRequired!=='boolean')throw Error('Invalid data entry settings');
+ const names=new Set(['physical grade','실물 등급']),ids=new Set();
+ const label=v=>typeof v==='string'&&v.trim()&&v===v.trim()&&v.length<=80&&v.isWellFormed()&&!/[\u0000-\u001f\ufffe\uffff]/u.test(v);
+ return {confirm,gradeRequired,fields:fields.map(({id,name,type,options=[],required=false})=>{
+  if(typeof id!=='string'||!/^f-[a-z0-9-]{1,64}$/i.test(id)||!label(name)||names.has(name.toLowerCase())||
+     ids.has(id)||!['text','code','number','date','enum'].includes(type)||typeof required!=='boolean'||
+     !Array.isArray(options)||options.length>500||!options.every(label)||new Set(options).size!==options.length||
+     (type==='enum')!==!!options.length)throw Error('Invalid or duplicate data field');
+  names.add(name.toLowerCase());ids.add(id);
+  return {id,name,type,options,required};
+ })};
+}

@@ -29,7 +29,7 @@ import {physicalAdmission, physicalRevision, physicalWorkspaceFor} from './physi
 import {createInspectionExceptionShelf} from '../../components/inspection-console/exception-shelf.js';
 import { showInspectionCompletion } from '../../components/inspection-console/completion-feedback.js';
 
-export function attachPhysicalReturns({ $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, archives, capturePublication, publicationQueued, prepareArchive,openCompleted=()=>false, getPhysicalGrades=()=>[], getReferenceHeaders=()=>undefined, openFiling=()=>{}, openFolders=()=>{} }) {
+export function attachPhysicalReturns({ entryProfile, $, document, window, l, getState, Engine, trackingMatches, openUtilityDialog, askToConfirm, navigation, audio, openScanHistory, drawPhysicalPickingLocation, workspaceId, archives, capturePublication, publicationQueued, prepareArchive,openCompleted=()=>false, getPhysicalGrades=()=>[], getReferenceHeaders=()=>undefined, openFiling=()=>{}, openFolders=()=>{} }) {
   const dialog = $('physicalReturns'), launch = $('physicalReturnsLaunch'), waybill = $('physicalWaybill'), storeField = $('physicalStore');
   if (!dialog || !launch) return { update: () => {}, readiness: () => ({ mayReload: true }) };
   const screen = $('physicalActive'), wideRecent=window.matchMedia(desktopRecentQuery);
@@ -736,6 +736,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
         const events = ready.map(item => item.event).filter(event => !currentProjection.has(event.id));
         if (events.length && !await save({...active, events: [...active.events, ...events]}, active.revision, [], events)) break;
         queue.release(ready);
+        for(const event of events)if(event.sku)sourceTable?.accepted(event);
         if (!refusal) notice('');
         for (const item of ready) audio.play(item.event.sku ? 'accepted' : 'review');
       }
@@ -751,6 +752,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
   }
   $('physicalRetry').onclick = () => { void drain(); };
   function submitProduct(value,focusField) {
+    if(sourceTable?.entering())return false;
     if (!active || active.finishedAt) return false;
     const code=value.trim();
     if(!code || code.length>input.maxLength) return false;
@@ -992,6 +994,25 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     }),
   });
   sourceTable=attachInspectionTable({
+   entryProfile,
+   entrySession(){
+    const record=active;
+    const allowed=()=>record&&record===active&&navigation.isPhysical()&&!historical&&!record.finishedAt&&!busy&&!draining&&!queue.length;
+    if(!allowed())return null;
+    return {events:record.events,async commit(updates,profile){
+     if(!allowed())return false;
+     const gradeSheets=[...(record.gradeSheets??[])];
+     for(const event of updates.values()){
+      if(!event.grade)continue;
+      const existing=gradeSheets.find(g=>g.code===event.grade),grade=profile.grades.find(g=>g.code===event.grade);
+      if(existing&&grade&&existing.condition!==grade.condition)return false;
+      if(!existing&&grade)gradeSheets.push(grade);
+     }
+     busy=true;
+     try{return await save({...record,gradeSheets,events:record.events.map(e=>updates.get(e.id)??e)},record.revision);}
+     finally{busy=false;render();}
+    }};
+   },
    root:screen,identity:()=>$('physicalCountSheet').querySelector('.physical-scope-context'),
    docks:()=>[screen.querySelector('.physical-dock-zone'),$('physicalPrimaryActions')],scanner:()=>input,l,
    capture:()=>active&&navigation.isPhysical()&&!screen.hidden?{key:JSON.stringify([active.key,historical]),token:active.revision,source:getState().data.raw,record:active}:null,
@@ -1000,7 +1021,8 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     // known waybill matching one ASN can provide an actual source row.
     const ids=record.fieldInspection?[]:trackingMatches(record.waybill,()=>true,true);
     const rows=ids.length===1?getState().data.raw.filter(row=>row.receipt===ids[0]):[];
-    return inspectionTableProjection(physicalScanHistory(record),rows,()=>record.waybill,()=>record.waybill,{l});
+    const history=physicalScanHistory(record);
+    return inspectionTableProjection(history,rows,()=>record.waybill,()=>record.waybill,{l});
    }
   });
   function exportScanHistory(target){
@@ -1065,7 +1087,7 @@ export function attachPhysicalReturns({ $, document, window, l, getState, Engine
     return {key:record.key,version:2,workspaceId,kind:'physical-return-count',revision:record.revision,
       waybill:record.waybill,store:record.store,finishedAt:null,
       ...(record.fieldInspection?{fieldInspection:true}:{}),...(record.untracked?{untracked:true}:{}),
-      events:record.events.map(({id,sku,code,grade,qty,at,source})=>({id,sku,code,grade,qty,at,...(source?{source}:{})})),
+      events:record.events.map(({id,sku,code,grade,qty,at,source,entries})=>({id,sku,code,grade,qty,at,...(entries?{entries}:{}),...(source?{source}:{})})),
       gradeSheets:(record.gradeSheets??[]).map(({code,condition})=>({code,condition}))};
   }
   async function restoreWorkCopy(copy,still) {

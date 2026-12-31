@@ -83,14 +83,15 @@ export function createBrowserRecovery(api){
   else if(still(context))tell('hidden');
   return current;
  }
- async function save(active,allowReplace=false){
+ async function save(active,allowReplace=false,edit){
   if(active.draft?.correction||active.draft&&!allowReplace)return;
-  if(!api.hasWork()||savedVersion===version)return;
+  if(!api.hasWork()||!edit&&savedVersion===version)return;
   const started=version;
   const scoped=getScope(active.context);
-  const prepared=await (active.key===scoped?.key?scoped.prepare():api.prepare());
+  const prepared=await (active.key===scoped?.key?scoped.prepare(edit?.scans):api.prepare(edit?.scans));
   if(!still(active.context)||current!==active)return;
   prepared.assertCurrent();
+  if(edit&&!edit.current())return false;
   const entry={key:active.key,revision:api.id(),savedAt:api.now(),text:prepared.text,hasRecords:true,
    ...(Object.hasOwn(prepared,'summary')?{summary:prepared.summary}:{})};
   const committed=await api.store.write(entry,active.revision);
@@ -102,6 +103,7 @@ export function createBrowserRecovery(api){
   }
   active.revision=entry.revision;active.draft=null;savedVersion=started;
   if(version===started)tell('saved');
+  return true;
  }
  async function run(){
   if(!enabled()){current=null;tell('hidden');return;}
@@ -285,7 +287,19 @@ export function createBrowserRecovery(api){
   if(!scoped||entry?.key!==scoped.key||current?.revision!==previousRevision||current.draft||!still(current.context))return;
   current.revision=entry.revision;
  }
- return {schedule,flush,async flushSaved(){
+ // Stage only the edited scan array in the checkpoint. A rejected write
+ // leaves ordinary autosave and the live work entirely untouched.
+ async function saveEntries(scans,isCurrent){
+  await flush();
+  if(inflight||acting||stopped||!current||current.draft||!still(current.context)||!isCurrent())return false;
+  const active=current;
+  inflight=save(active,false,{scans,current:isCurrent}).catch(()=>false).finally(()=>{
+   inflight=null;
+   if(rerun){rerun=false;void flush();}
+  });
+  return await inflight;
+ }
+ return {schedule,flush,saveEntries,async flushSaved(){
   const requested=version, context=api.context();
   if(!enabled()||!context)return false;
   await flush();
@@ -405,7 +419,7 @@ export function createReturnsRecoveryScope({
   acceptsLegacy,
   accepts:storedKey=>storedKey===key||acceptsLegacy&&typeof storedKey==='string'&&storedKey.startsWith('v1:'),
   hasReference:()=>!!state().data.raw.length,
-  async prepare(){
+  async prepare(scans){
    let summary;
    const prepared=await preparePayload(envelope=>{
     summary=unfinishedReturnSummary(envelope.work);
@@ -419,7 +433,7 @@ export function createReturnsRecoveryScope({
     const text=JSON.stringify({format:'beam-return-recovery',version:2,workspaceId,source:'asn-baseline',envelope:checkpoint,rows,...(tableHeaders?{tableHeaders}:{})});
     if(text.length>50e6||utf8ByteLength(text)>50e6)throw Error('Return recovery exceeds local limit');
     return text;
-   },{compact:true,includePortableArchive:true});
+   },{compact:true,includePortableArchive:true,scans});
    return {...prepared,summary};
   },
   prepareRestore(snapshot){

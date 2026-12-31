@@ -56,6 +56,7 @@ export function createReturnsScanCommands({ current, identity, routing, effects 
     }
     effects.scanFormat?.(shape==='symbols'&&(outcome==='unknown'||outcome==='held'));
     effects.audio(outcome);
+    if(outcome==='accepted')effects.accepted?.(routing.event(event.id)??event);
     effects.notice('');
     return true;
   }

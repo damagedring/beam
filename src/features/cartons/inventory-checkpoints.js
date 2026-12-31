@@ -28,8 +28,14 @@ export function createInventoryCheckpoints(repository, onError, recoveryBinding 
     }
     unavailable.delete(selectionKey);
     const key = inventoryCheckpointKey(scope);
-    pending.set(key, { scope, snapshot, reference, binding });
+    const queued={scope,snapshot,reference,binding};
+    pending.set(key,queued);
     if (!timer) timer = setTimeout(() => void flush(), 350);
+    return async()=>{
+      await flush();
+      if(pending.get(key)===queued)pending.delete(key);
+      return queued.saved===true;
+    };
   }
 
   async function saveBatch() {
@@ -43,6 +49,7 @@ export function createInventoryCheckpoints(repository, onError, recoveryBinding 
           reference: entry.reference?.() } : null;
         const saved = await repository.saveInventoryCheckpoint(entry.scope, revisions.get(key) ?? null, checkpoint, entry.binding);
         if (!saved) { entry.conflict = true; onError('conflict'); continue; }
+        entry.saved=true;
         revisions.set(key, checkpoint?.revision ?? null);
         if (pending.get(key) === entry) pending.delete(key);
       } catch { entry.conflict = false; onError('unavailable'); }

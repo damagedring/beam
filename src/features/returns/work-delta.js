@@ -1,3 +1,4 @@
+import {validEntryValues} from '../../domain/legacy-return-limits.js';
 import { returnArchiveMatchesConfirmation } from '../../inspection-archive/returns.js';
 import {validReturnBoxCollections} from './box-collection-record.js';
 import {MAX_RETURN_WORK_SHEETS} from './work-session.js';
@@ -26,7 +27,7 @@ export function createWorkDelta({getState, isEnglish, workFields, Engine, Mappin
 
 
  const eventStrings=new Set(['scanOutcome','id','barcode','sku','kind','inputSource','at','batch','receipt','workStoreKey','holdForStore','holdOrigin']);
- const eventFields=new Set([...eventStrings,'qty','sequence','allocationConfirmed']);
+ const eventFields=new Set([...eventStrings,'entries','grade','qty','sequence','allocationConfirmed']);
  const auditFields=new Set(['id','at','timezone','offsetMinutes','action','receipt','events','note']);
  const validatedEvents=new WeakSet(),validatedAudits=new WeakSet();
  // Live observations and audit snapshots are immutable. A parsed backup is
@@ -37,6 +38,7 @@ export function createWorkDelta({getState, isEnglish, workFields, Engine, Mappin
    if(validatedEvents.has(event))continue;
    if(!event||typeof event!=='object'||Array.isArray(event)||
     Object.entries(event).some(([k,v])=>!eventFields.has(k)||eventStrings.has(k)&&typeof v!=='string')||
+    !validEntryValues(event.entries)||(event.grade!==undefined&&(typeof event.grade!=='string'||event.grade.length>40))||
     !validTimestamp(event.at)||(event.scanOutcome!==undefined&&!['accepted','excess','unknown','conflict','held'].includes(event.scanOutcome))||
     (event.qty!==undefined&&(!Number.isSafeInteger(event.qty)||event.qty<=0))||
     (event.sequence!==undefined&&(!Number.isSafeInteger(event.sequence)||event.sequence<0))||
@@ -126,7 +128,7 @@ export function createWorkDelta({getState, isEnglish, workFields, Engine, Mappin
   const root=await digest([legacyScheme,signature.length,65536,chunks]);assertCurrent(c);return {scheme:legacyScheme,root,utf16Length:signature.length};
  }
  function cleanConfirmation(record,includePortableArchive){return {receipt:record.receipt,batch:record.batch,signature:record.signature,at:record.at,...(record.originalBatch?{originalBatch:record.originalBatch}:{}),...(record.outcome?{outcome:record.outcome}:{}),...(includePortableArchive&&record.archive?{archive:record.archive}:{})};}
- async function preparePayload(serialize,{compact=false,includePortableArchive=false}={}){
+ async function preparePayload(serialize,{compact=false,includePortableArchive=false,scans}={}){
   checkedWorkShape(getState(),true);if(!compact)Engine.validateSession(getState(),{preserveIndex:true});
   const c=capture(),reference=await verifiedReferences(c),cache=new Map(),safeCache=new Map();
   const isSafe=signature=>{if(!safeCache.has(signature))safeCache.set(signature,safeV2(signature));return safeCache.get(signature);};
@@ -144,14 +146,15 @@ export function createWorkDelta({getState, isEnglish, workFields, Engine, Mappin
     return dst;
    }
    cleanSheet(work,getState());if(work.workSheets)work.workSheets=work.workSheets.map(w=>cleanSheet({...w},w));
+   if(scans){checkedEvents(scans);work.scans=scans;}
    const envelope={format:'logistics-work-delta',version:1,reference,work};
    checkedWorkJSONSize(envelope);
    assertCurrent(c);const text=serialize(envelope);
    assertCurrent(c);return Object.freeze({text,assertCurrent:()=>assertCurrent(c)});
   }
  }
- function prepareSave({compact=false}={}){
-  return preparePayload(envelope=>JSON.stringify(envelope,null,compact?0:2),{compact});
+ function prepareSave({compact=false,scans}={}){
+  return preparePayload(envelope=>JSON.stringify(envelope,null,compact?0:2),{compact,scans});
  }
  function validateEnvelope(delta){
   const keys=(o,wanted)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===wanted.length&&wanted.every(k=>Object.hasOwn(o,k));

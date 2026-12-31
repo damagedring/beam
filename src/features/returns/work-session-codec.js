@@ -1,3 +1,4 @@
+import {validEntryValues} from '../../domain/legacy-return-limits.js';
 import {validReturnBoxCollections} from './box-collection-record.js';
 import { eventCode, getIndex, invalidate, reconcile, units } from '../../domain/reconcile.js';
 import { MappingCore } from '../../import/mapping/profiles.js';
@@ -8,7 +9,8 @@ const outcomes = new Set(['accepted', 'excess', 'unknown', 'conflict', 'held']);
 const dataKinds = ['raw', 'sku', 'loc'];
 
 function validEvent(event) {
-  if (!event || (event.scanOutcome !== undefined && !outcomes.has(event.scanOutcome))) return false;
+  if (!event || !validEntryValues(event.entries) ||
+      (event.grade!==undefined&&(typeof event.grade!=='string'||event.grade.length>40)) || (event.scanOutcome !== undefined && !outcomes.has(event.scanOutcome))) return false;
   const code = eventCode(event), quantity = units(event);
   return typeof code === 'string' && !!code.trim() && Number.isFinite(Date.parse(event.at)) &&
     Number.isSafeInteger(quantity) && quantity > 0;

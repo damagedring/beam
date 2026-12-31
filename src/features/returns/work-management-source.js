@@ -35,7 +35,7 @@ function extractPart(sheet, data, ix, savedAt, external) {
     const packaging = types.size === 1 && types.has('packaging') && unique(catalog.map(r => r.sku)).length <= 1;
     const order = ix.rawByReceipt.get(observed || assigned) ?? [];
     observations.push({
-      id:e.id, at:e.at, batch, code, sku, barcode:one(catalog.map(r=>r.barcode)), qty:units(e), pending,
+      id:e.id,...(e.entries?{entries:e.entries}:{}),...(e.grade?{grade:e.grade}:{}), at:e.at, batch, code, sku, barcode:one(catalog.map(r=>r.barcode)), qty:units(e), pending,
       packaging, observedAsn:observed, assignedAsn:assigned, box:text(e.boxLabel),
       ...(external(observed)?{observedExternalId:external(observed)}:{}),
       ...(external(assigned)?{assignedExternalId:external(assigned)}:{}),

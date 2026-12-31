@@ -126,6 +126,13 @@ export function createOutboundDrafts(workspace, {store=createOutboundDraftReposi
     }:null);
     dirty.add(key);
     if(!timer)timer=setTimeout(()=>void flush(),350);
+    const queued=pending.get(key);
+    return async()=>{
+      await flush();
+      if(known.get(key)?.revision===queued?.revision)return true;
+      if(pending.get(key)===queued){pending.delete(key);dirty.delete(key);}
+      return false;
+    };
   }
   function list(){
     const all=new Map(known);

@@ -9,7 +9,7 @@ const qty=value=>Number.isSafeInteger(value)&&value>=0?value:null;
 const row=({at,scope,input,barcode,sku,quantity,status,id,grade,source,originalAt,note,action,observed,actor,sequence})=>
  [time(at),scope,input,barcode,sku,qty(quantity),status,id,grade,source,time(originalAt),note,action,observed,actor,sequence];
 const base=(e,scope)=>({at:e.at,scope,input:e.value??e.code??eventCode(e),barcode:e.barcode,sku:e.sku,quantity:e.qty??1,
- id:e.id,grade:e.grade,source:e.inputSource??e.source??e.observation?.method,actor:e.operator??e.actor,sequence:e.sequence});
+ id:e.id,grade:e.grade,...(e.entries?{entries:e.entries}:{}),source:e.inputSource??e.source??e.observation?.method,actor:e.operator??e.actor,sequence:e.sequence});
 const empty=Object.freeze([]);
 export function returnScanHistory({data,events,allScans,audit}) {
  const included=new Set(events),retained=new Set(allScans),counts=new Map(),accepted=[],exceptions=[];
@@ -94,7 +94,8 @@ export function cartonScanHistory({events,scope,actions,evidence,mode,managedInv
 export function physicalScanHistory(record){
  const accepted=[],exceptions=[];
  for(const e of record.events){
-  const b={...base(e,record.waybill),scope:record.waybill,note:record.store};
+  const b={...base(e,record.waybill),scope:record.waybill,note:record.store,
+   ...(record.legacyReference?.order?.grade?{sourceGrade:record.legacyReference.order.grade}:{})};
   if(e.sku&&e.grade)accepted.push({...b,status:'accepted'});
   else exceptions.push({...b,status:'unverified'});
  }
@@ -109,23 +110,64 @@ const labels={
  inventory:['재고 실사는 취소 이력을 저장하지 않음 · 잔존 입력만 제공','Inventory does not retain cancellation history; surviving inputs only'],
  physical:['실물 반품 검수는 취소 이력을 저장하지 않음 · 잔존 입력만 제공','Physical returns does not retain cancellation history; surviving inputs only'],
 };
-export function scanHistoryWorkbook(data,english=false){
+export function entryColumns(data){
+ const columns=new Map();
+ for(const events of [data.accepted,data.exceptions,data.audit])for(const e of events)
+  for(const [id,cell] of Object.entries(e.entries??{}))columns.set(id,cell.name);
+ return columns;
+}
+export function splitEntrySheets(events,key,sheet,reserved){
+ const groups=new Map(),names=new Set(reserved.map(s=>s.toLowerCase()));
+ for(const event of events){
+  const value=key==='grade'?event.grade:event.entries?.[key]?.value;
+  if(!value)continue;
+  if(!groups.has(value))groups.set(value,[]);
+  groups.get(value).push(event);
+  if(groups.size>500)throw Error('Too many worksheets');
+ }
+ return Array.from(groups,([value,rows])=>{
+  const base=value.replace(/[\\/?*:\[\]\u0000-\u001f']/gu,'_').trim()||'_';
+  let name,i=0;
+  do{
+   const suffix=i?' ('+(i+1)+')':'';
+   name=base.slice(0,31-suffix.length).replace(/[\ud800-\udbff]$/,'')+suffix;i++;
+  }while(names.has(name.toLowerCase())||name.toLowerCase()==='history');
+  names.add(name.toLowerCase());
+  return sheet(name,rows);
+ });
+}
+export function scanHistoryWorkbook(data,english=false,split){
  const header=english?['Recorded time (original)','Scope','Scanned input','Product barcode','SKU','Quantity','Final status','Scan ID','Grade','Input source / ID','Original scan time','Note','Recorded action','Recorded outcome','Recorded operator','Sequence / audit ID']:
  ['기록 시각 (원본)','검수 범위','입력값','상품 바코드','SKU','수량','최종 상태','스캔 ID','등급','입력 출처 / ID','원래 스캔 시각','비고','기록된 작업','기록된 결과','기록 작업자','순번 / 감사 ID'];
  const koStatus={accepted:'정상',excess:'초과',unknown:'미확인',held:'보류',conflict:'정보 충돌',unverified:'미검증',retained:'잔존',removed:'제거됨',canceled:'취소',separated:'분리',reclassified:'분류 변경'};
- const sheet=(name,events)=>({name,header,rows:order(events).map(e=>row({...e,status:english?e.status:koStatus[e.status]??e.status})),numeric:new Set([5])});
- return workbook([
+ const columns=entryColumns(data);
+ if(data.workflow==='physical'&&[...data.accepted,...data.exceptions].some(e=>e.sourceGrade)){
+  header[8]=english?'Physical Grade':'실물 등급';
+  columns.set('sourceGrade',english?'Source Grade':'기준 등급');
+ }
+ for(const name of columns.values()){
+  let label=name,n=1;
+  while(header.includes(label))label=name+' ('+(++n)+')';
+  header.push(label);
+ }
+ const sheet=(name,events)=>({name,header,rows:order(events).map(e=>[
+  ...row({...e,status:english?e.status:koStatus[e.status]??e.status}),
+  ...Array.from(columns.keys(),id=>id==='sourceGrade'?e.sourceGrade??'':e.entries?.[id]?.value??'')
+ ]),numeric:new Set([5])});
+ const sheets=[
   sheet(english?'Accepted scans':'정상 스캔',data.accepted.map(({observed,...e})=>e)),
   sheet(english?'Exceptions':'예외 스캔',data.exceptions),
   sheet(english?'Action history':'작업 이력',data.audit),
   {name:english?'Evidence scope':'기록 범위',header:[english?'History availability':'이력 보존 범위'],rows:[[labels[data.coverage][english?1:0]]],numeric:new Set()},
- ]);
+ ];
+ if(split)sheets.push(...splitEntrySheets(data.accepted,split,sheet,sheets.map(s=>s.name)));
+ return workbook(sheets);
 }
-export async function downloadScanHistory({host,project,english,isCurrent,scope}){
+export async function downloadScanHistory({host,project,english,isCurrent,scope,split}){
  if(!isCurrent())return false;
  const data=await project();
  if(!data||!isCurrent())return false;
- const blob=scanHistoryWorkbook(data,english);
+ const blob=scanHistoryWorkbook(data,english,split);
  if(!isCurrent())return false;
  const document=host.ownerDocument,window=document.defaultView,url=window.URL.createObjectURL(blob),link=document.createElement('a');
  link.href=url;link.download='beam-scan-history-'+String(scope??'').replace(/[^\p{L}\p{N}_.-]/gu,'-').slice(0,80)+'.xlsx';

@@ -59,6 +59,7 @@ function inventoryMatch(group,box,value,unit,quantity){
   if(!match.coverageEligible||!match.key||!validCaseQuantity(quantity)||quantity<2||quantity>maxCompletionEvents)return {status:'wrong-unit'};
   return {...match,qty:quantity};
 }
+const entryMetadata=({entries,grade})=>({...entries&&{entries},...grade&&{grade}});
 function recordScan(current, active, mode, group, box, value, at, unit, identify, caseUnitsOverride, innerBox, product) {
   const match = mode==='inventory'?inventoryMatch(group,box,value,unit,caseUnitsOverride):product?matchCapturedCartonProduct(group,box,product,value,unit==='case'?caseUnitsOverride:1):
     matchCartonScan(group, box, value, 0, unit, caseUnitsOverride);
@@ -118,6 +119,7 @@ function replayCompletion(mode, group, box, events, draft = false, managedInvent
     ids.add(id);
     const result = recordScan(replay, active, mode, group, box, event.value, event.at, event.unit || 'each', () => id, event.caseUnitsOverride, event.innerBox, event.product);
     if (!result || result === 'conflict' || result === 'wrong-unit' || result === 'case-size') return null;
+    Object.assign(active.events.at(-1),entryMetadata(event));
     if(event.observation){
       const projected=active.events.at(-1), product=event.observation.product;
       if(managedInventory&&((projected.key===null)!==(product===null)||
@@ -292,7 +294,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     return true;
   }
   function completionSnapshot(mode, group, box, captureQuantity = false) {
-    return scope(mode, group, box)?.events.map(({ id, value, at, unit, qty, caseUnitsOverride, innerBox, product, observation }) => ({ id, value, at, unit,
+    return scope(mode, group, box)?.events.map(({ id, value, at, unit, qty, caseUnitsOverride, innerBox, product, observation,entries,grade }) => ({ id, value, at, unit,...entryMetadata({entries,grade}),
       ...(captureQuantity && unit === 'case' && caseUnitsOverride === undefined ? { recordedCaseQuantity: qty } : {}),
       ...(caseUnitsOverride === undefined ? {} : {caseUnitsOverride}), ...(innerBox === undefined ? {} : {innerBox}), ...(product ? {product} : {}), ...(observation ? {observation} : {}) })) || [];
   }
@@ -302,7 +304,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   function inventoryCheckpoint(group, box) {
     const active=scope('inventory',group,box);
     if(active?.inventoryAudit?.length)return ()=>({events:completionSnapshot('inventory',group,box),managedInventory:inventoryManagedState(active)});
-    return active?.events.length ? () => active.events.map(({ id, value, at, unit, observation }) => ({ id, value, at, unit, ...(observation?{observation}:{}) })) : null;
+    return active?.events.length ? () => active.events.map(({ id, value, at, unit, observation,entries,grade }) => ({ id, value, at, unit,...entryMetadata({entries,grade}), ...(observation?{observation}:{}) })) : null;
   }
   function restoreInventoryCheckpoint(group,box,events,managedInventory,managedReference){
     if(scope('inventory',group,box)?.inventoryAudit?.length||scope('inventory', group, box)?.events.length ||
@@ -347,7 +349,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
   }
   function snapshotDraft(active) {
     return {innerOpen:active.innerOpen,innerNext:active.innerNext, ...(active.managedLoose?{managedLoose:true,looseBoxSettings:active.looseBoxSettings}:{}), ...(active.scopedReference?{scopedReference:active.scopedReference}:{}), actionCapture:ledger.checkpoint(actionsFor(active)), events:active.events.map(e=>({
-      id:e.id,value:e.value,at:e.at,unit:e.unit,...(e.unit==='case'?{caseUnitsOverride:e.qty}:{}),
+      id:e.id,value:e.value,at:e.at,unit:e.unit,...entryMetadata(e),...(e.unit==='case'?{caseUnitsOverride:e.qty}:{}),
       ...(e.innerBox===undefined?{}:{innerBox:e.innerBox}),
       product:e.product??{known:e.key!==null,sku:e.sku||'',barcode:e.barcode||'',name:e.name||'',...(e.brand?{brand:e.brand}:{})},
     }))};
@@ -423,7 +425,7 @@ export function createCartonWork(now = Date.now, newEventId = () => crypto.rando
     if (!persisted) return false;
     return local.every((event, i) => {
       const saved = persisted[i];
-      return event.id === saved.id && event.value === saved.value && event.at === saved.at &&
+      return JSON.stringify(entryMetadata(event))===JSON.stringify(entryMetadata(saved)) && event.id === saved.id && event.value === saved.value && event.at === saved.at &&
         event.unit === saved.unit && event.qty === saved.qty && event.innerBox === saved.innerBox &&
         event.key === saved.key && event.sku === saved.sku && event.barcode === saved.barcode &&
         event.name === saved.name && event.brand === saved.brand && event.coverageEligible === saved.coverageEligible &&

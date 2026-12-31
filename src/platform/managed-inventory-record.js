@@ -1,3 +1,4 @@
+import {validEntryValues} from '../domain/legacy-return-limits.js';
 // Versioned local evidence for opt-in Inventory box management. Legacy
 // Inventory events/archives retain their existing Each-only formats.
 import {validInventoryObservation} from './inventory-observation.js';
@@ -94,9 +95,11 @@ export function decodeManagedInventoryState(value,effective,{completed=false}={}
  if((value.version===2)!==hasOverlay||reclassified||open!==value.innerOpen||next!==value.innerNext||(completed&&(held||open))||retained.size!==effective.length)return null;
  const events=[];
  for(const [i,event] of [...retained.values()].entries()){
-  const saved=decodeManagedInventoryEvent(effective[i]);
+  const {entries,grade,...scan}=effective[i]??{};
+  if(!validEntryValues(entries)||grade!==undefined&&(typeof grade!=='string'||grade.length>40))return null;
+  const saved=decodeManagedInventoryEvent(scan);
   if(!saved||JSON.stringify(saved)!==JSON.stringify(event))return null;
-  events.push(saved);
+  events.push({...saved,...(entries?{entries}:{}),...(grade?{grade}:{})});
  }
  return {events,managedInventory:{version:value.version,workId:value.workId,settings:{...value.settings},innerOpen:open,innerNext:next,audit},held,bytes};
 }

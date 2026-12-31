@@ -1,3 +1,4 @@
+import {validEntryValues} from '../../domain/legacy-return-limits.js';
 import {validLegacyReference} from './physical-legacy-comparison.js';
 import { createScopedHistoryDirectory } from './scoped-history-directory.js';
 import { createIndexedRecoveryStore } from '../../platform/indexed-recovery.js';
@@ -61,6 +62,7 @@ export function validPhysicalCount(record, workspaceId = defaultInspectionWorksp
   const ids = new Set();
   let total = 0;
   for (const e of record.events) {
+    if(!validEntryValues(e?.entries))return false;
     if (!bounded(e?.id, 256) || ids.has(e.id) || !bounded(e.code, 160) ||
         typeof e.sku !== 'string' || e.sku.length > 160 || typeof e.grade !== 'string' || e.grade !== physicalGrade(e.grade) ||
         !Number.isSafeInteger(e.qty) || e.qty < 1 || !date(e.at) ||
