@@ -9,6 +9,7 @@ Beam uses shared tokens for color, typography and controls. Workflow views choos
 
 | Role | Source owner |
 | --- | --- |
+| Direct and combined carton connections | `features/cartons/reference.js` resolves supported sheets, headers and live product identities. `reference-import.js` owns explicit review. |
 | Reference Data profile depth, RAW pencil and reconnect | `import/mapping/profile-shelf.js` and `ui.js` retain profile and file authority. |
 | RAW grid, sheet tabs, selection and anchored connection panel | `app/workbook-grid.js`, `styles/workbook-editor.css`. Selection bounds and safe copy use the inspection table model. Inspection tables stay read-only. |
 | Local workbook changes and linked order sources | `app/workbook-editor.js` prepares affected projections for the Returns and carton owners. `import/workbook-edits.js` overlays sparse literal changes at the workbook reader. `import/linked-orders.js` owns validated sheet descriptors and exact joins before session lookup indexing. |

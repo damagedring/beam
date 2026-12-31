@@ -1,6 +1,6 @@
-import { aliases, cartonAdapter, cartonQuantityAliases, codeKey, createCartonIndex, fields, outboundOnlyFields } from '../../domain/carton-verification.js';
+import { aliases, cartonAdapter, cartonQuantityAliases, codeKey, fields, outboundOnlyFields } from '../../domain/carton-verification.js';
 import { createWorkbookSource } from '../../import/workbook.js';
-import { cartonSheetChoice, matchCartonHeaders, cartonMappingFor, readOutboundDemand } from './reference.js';
+import { cartonSheetChoice, resolveCartonColumns, liveCartonIndex, cartonMappingFor, readOutboundDemand } from './reference.js';
 
 export const cartonCaptions=(mode,l)=>({
   receipt:mode==='inventory'?l('Location','Location'):l('주문 ID','Order ID'),
@@ -35,33 +35,23 @@ export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine
  }
  const captions=mode=>cartonCaptions(mode,l);
 
- async function read(file,{target,rememberedMapping,productCatalog,packs,includeDemand,onProgress,signal,canonical=false}){
+ async function read(file,{target,rememberedMapping,productCatalog,packs,includeDemand,onProgress,signal,canonical=false,review=false}){
   const workbookSource=createWorkbookSource(file);
   const dispose=()=>workbookSource.dispose();
   signal.addEventListener('abort',dispose,{once:true});
-  let separator='',savedMapping=null,chosenSaved=null;
+  let separator='',savedMapping=null,chosen=null;
   try {
    const adapter=cartonAdapter(target);
    const incompatible=()=>Error(l('조직 프로필과 자료 열이 일치하지 않아요.','The workbook columns do not match the organization profile.'));
-   function canonicalSheet(sheets){
-    const selected=cartonSheetChoice(target,sheets,rememberedMapping,true);
-    if(!selected.sheet)throw incompatible();
-    return [{kind:'cartonLines',sheetIndex:selected.sheet.index}];
-   }
-   function canonicalColumns(rows){
-    const mapping=matchCartonHeaders(target,rows,rememberedMapping,true);
-    if(!mapping)throw incompatible();
-    separator=rememberedMapping.separator??'';
-    if(target==='inventory'&&!separator&&mapping.columns.id===undefined&&
-       rows.slice(mapping.headerRow+1).some(row=>/\s\|\s/u.test(codeKey(row[mapping.columns.receipt]))))throw incompatible();
-    return mapping;
-   }
    const {cartonLines}=await readWorkbook(file,'cartonLines',onProgress,{
     cartonAdapter:{validateColumns:adapter.validateColumns,table:(...args)=>cartonAdapter(target,separator,packs).table(...args)},
     selectSheets:({sheets})=>{
-     if(canonical)return canonicalSheet(sheets);
-     const resolved=rememberedMapping&&cartonSheetChoice(target,sheets,rememberedMapping);
-     if(resolved?.saved&&resolved.sheet){chosenSaved=resolved.saved;return [{kind:'cartonLines',sheetIndex:resolved.sheet.index}];}
+     const resolved=cartonSheetChoice(target,sheets,rememberedMapping,canonical);
+     if(resolved.sheet&&(resolved.saved||(!review&&!rememberedMapping))){
+      chosen=resolved;
+      return [{kind:'cartonLines',sheetIndex:chosen.sheet.index}];
+     }
+     if(canonical)throw incompatible();
      return chooseSheet(target==='outbound'?l('피킹 결과 시트 연결','Connect picking results sheet'):l('검수 대상 시트 연결','Connect inspection sheet'),body=>{
      const sel=make('select',null);
      sel.replaceChildren(...sheets.map(x=>new Option(x.name,String(x.index))));
@@ -72,13 +62,14 @@ export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine
     },signal);
     },
     selectColumns:({rows,rowNumbers,sheetName})=>{
-     if(canonical)return canonicalColumns(rows);
-     const prior=chosenSaved??(rememberedMapping?.sheet===sheetName?rememberedMapping:null);
-     const matched=prior&&matchCartonHeaders(target,rows,prior);
-     if(matched&&!(target==='inventory'&&!prior.separator&&matched.columns.id===undefined&&
-       rows.slice(matched.headerRow+1).some(row=>/\s\|\s/u.test(codeKey(row[matched.columns.receipt]))))){
-      separator=prior.separator??'';savedMapping=cartonMappingFor(sheetName,rows,matched,separator);return matched;
+     const prior=chosen?.saved??(rememberedMapping?.sheet===sheetName?rememberedMapping:null);
+     const resolved=chosen&&resolveCartonColumns(target,rows,chosen,canonical);
+     if(resolved){
+      separator=resolved.separator;
+      if(!canonical)savedMapping=cartonMappingFor(sheetName,rows,resolved.mapping,separator);
+      return resolved.mapping;
      }
+     if(canonical)throw incompatible();
      return chooseSheet(sheetName,body=>{
      const map=make('div',null,{className:'mapping-fields'}),header=make('select',null),readHeader=()=>Number(header.value);
      const headLabel=make('label',l('제목 행','Header row'));headLabel.append(header);body.append(headLabel,map);
@@ -115,15 +106,16 @@ export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine
       adapter.validateColumns('cartonLines',rows[readHeader()],columns);
       {
        const head=rows[readHeader()],headers=Object.fromEntries(Object.entries(columns).filter(([,i])=>byHeader(head,codeKey(head[i])).length===1).map(([key,i])=>[key,codeKey(head[i])]));
-       // Missing optional fields also stay unmapped instead of auto-mapping again.
-       savedMapping={sheet:sheetName,headers,...(separator?{separator}:{})};
+       // A duplicate label cannot reproduce the operator's choice by name on reconnect.
+       if(Object.keys(headers).length===Object.keys(columns).length)
+        savedMapping={sheet:sheetName,headers,...(separator?{separator}:{})};
       }
       return {headerRow:readHeader(),columns};
      };
     },signal);
     }
    },{Engine:engine,language:isEnglish()?'en':'ko',workbookSource});
-   const index=createCartonIndex(cartonLines,{productCatalog,inferBarcode:target==='outbound'});
+   const index=liveCartonIndex(target,cartonLines,productCatalog);
    const demand=target==='outbound'&&includeDemand?await readOutboundDemand(file,readWorkbook,{Engine:engine,language:isEnglish()?'en':'ko',workbookSource}):[];
 
    signal.throwIfAborted();

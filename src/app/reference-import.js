@@ -231,24 +231,26 @@ async function runCombinedWorkbook(file,{retry=false,pairedProfile=null}={}){
   const canonical=tx.admission;
   const cartonProfile=MappingUI.cartonProfile();
   const cartons=await prepareCartonReferences(file,canonical?tx.cartonMappings:cartonProfile.mappings,readSpreadsheet,{
-   Engine,language:isEnglish()?'en':'ko',productCatalog:cartonDestination.data.sku,workbookSource,canonical:!!canonical,
+   Engine,language:isEnglish()?'en':'ko',productCatalog:cartonDestination.data.sku,assignedSheets:new Set([...selected.values(),inferred]),workbookSource,canonical:!!canonical,
   });
   if(cartons.results.inventory?.status==='ready')await cartonWorkspace.flushInventoryReference();
   tx.assertAuthority();
-  const retained=currentWork(cartonDestination)?cartonWorkspace.applyCombined({...cartons,admission:canonical},cartonContext):Object.keys(cartons.results);
-  if(!canonical&&currentWork(cartonDestination)){
+  const profileChanged=!canonical&&!cartonProfile.current();
+  const current=!profileChanged&&currentWork(cartonDestination);
+  const retained=current?cartonWorkspace.applyCombined({...cartons,admission:canonical},cartonContext):Object.keys(cartons.results);
+  if(!canonical&&current){
    for(const [kind,result] of Object.entries(cartons.results)){
     if(result.status==='ready'&&!retained.includes(kind)&&result.savedMapping)
      MappingUI.saveCartonMapping(cartonProfile.id,kind,result.savedMapping);
    }
   }
-  if(retained.includes('outbound')&&cartons.results.outbound?.status==='ready'){MappingUI.offerWorkbookRetry();MappingUI.refresh();}
+  if(profileChanged||retained.includes('outbound')&&cartons.results.outbound?.status==='ready'){MappingUI.offerWorkbookRetry();MappingUI.refresh();}
   const retainedNames=retained.map(kind=>kind==='outbound'?l('출고','Outbound'):l('재고','Inventory')).join(' / ');
   const partial=retainedNames?l(retainedNames+'는 이전 기준 데이터를 사용해요.',retainedNames+' still uses its previous reference data.'):'';
-  const detail=partial||warning;
+  const detail=profileChanged?l('출고·재고 연결이 변경됐어요. RAW를 다시 연결하세요.','Carton mappings changed. Reconnect the workbook.'):partial||warning;
   connected=applied||Object.entries(cartons.results).some(([kind,result])=>result.status==='ready'&&!retained.includes(kind));
   if(connected&&!rawChanged&&!retained.length&&!getState().data.raw.length)showAppliedWorkbook(file,false);
-  if(connected&&reusable&&!canonical&&currentWork(cartonDestination)&&rawChanged&&parsed.raw?.length)
+  if(connected&&reusable&&!canonical&&current&&rawChanged&&parsed.raw?.length)
    editor.connect({file,selected,inferred,cartons,retained,retry:reuseEdits,parsed});
   if(connected&&!keepPhysicalCount){
    if($('beamFindFold'))beamResetSelection();

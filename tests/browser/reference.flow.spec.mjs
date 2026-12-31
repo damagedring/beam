@@ -91,11 +91,7 @@ test('UX-19 Outbound file controls live in Reference Data and still connect pick
   await settings.getByRole('button',{name:'피킹 결과 연결'}).click();
   await (await chooser).setFiles(fileURLToPath(new URL('../fixtures/cartons.xlsx',import.meta.url)));
   const mapping=page.locator('#cartonImportDialog');
-  await expect(mapping).toBeVisible();
-  await mapping.locator('select').selectOption({label:'Outbound Carton'});
-  await page.locator('#cartonImportApply').click();
-  await expect(mapping.locator('.mapping-fields')).toBeVisible();
-  await page.locator('#cartonImportApply').click();
+  await expect(page.locator('#cartonQuery')).toBeEnabled();
   await expect(mapping).toBeHidden();
   await settings.getByRole('button',{name:'닫기',exact:true}).click();
   await expect(page.locator('#cartonQuery')).toBeEnabled();

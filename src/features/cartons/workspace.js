@@ -443,7 +443,7 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
   try{
    const {index,demand,savedMapping}=await referenceImporter.read(file,{
     target,productCatalog,packs:references?.packs??catalogCasePacks(productCatalog),rememberedMapping:canonical?canonical.mappings[target]:prefs.mappings[target],canonical:!!canonical,
-    includeDemand:!references,signal:controller.signal,onProgress:p=>{
+    review:!!references,includeDemand:!references,signal:controller.signal,onProgress:p=>{
      if(p.phase==='sheet'&&version===selectionVersion)$('cartonSource').textContent=l('읽는 중 · ','Reading · ')+p.rowsProcessed.toLocaleString();
     },
    });
@@ -461,8 +461,10 @@ export function attachCartonWorkspace({clearScanner,askToConfirm,readWorkbook,en
    }
    if(!index.groups.size)throw Error(l('검수할 예정 수량이 없습니다.','There are no positive expected quantities.'));
    if(version!==selectionVersion||target!==mode||previous!==view()||root.hidden)return;
+   if(canonical?.admission?.generation!==organizationCartonProfile()?.admission?.generation)return;
+   if(productCatalog!==getProductCatalog()||(references&&references!==combinedReference)||(!canonical&&!prefs.current()))
+    throw Error(l('작업이 변경되었습니다. 다시 연결하세요.','Work changed. Connect the source again.'));
    if(demand.length)outboundDemand=demand;
-   if(canonical&&canonical.admission.generation!==organizationCartonProfile()?.admission?.generation)return;
    installReference(target,file,index,canonical?.admission);combinedStatus.set(target,'ready');render();
    if(savedMapping)saveCartonMapping(prefs.id,target,savedMapping,workspaceId);
    notice(l('검수 기준 연결 완료','Inspection reference connected'));

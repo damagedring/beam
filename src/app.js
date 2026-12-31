@@ -240,7 +240,7 @@ for(const [id,options] of Object.entries({
  feedback:{transient:true,scope:'inspection',tone:node=>/ · (?:초과|Excess)(?:[ ·]|$)/i.test(node.textContent)?'overage':inspectionNoticeTone(node),accept:text=>!text.includes('개 등록')||/ASN 변경/.test(text)},
  cartonFeedback:{transient:true,scope:'inspection',tone:inspectionNoticeTone},
  beamDriveExportStatus:{container:'beamDriveNotice'},beamOneDriveExportStatus:{container:'beamOneDriveNotice'},
- cartonSearchNote:{container:'cartonFind',tone:'warning',accept:()=>$('cartonWorkspace').dataset.mode==='outbound'},cartonSource:{accept:text=>actionable.test(text)},
+ cartonSearchNote:{container:'cartonFind',tone:'warning',accept:()=>$('cartonWorkspace').dataset.mode==='outbound'},cartonSource:{key:'reference-import',accept:text=>actionable.test(text)},
  beamSearchStatus:{accept:text=>!/^검색 결과|^\d+[\s,]+(orders?|results?|matches)/i.test(text)&&actionable.test(text)},
  cartonImportError:{transient:true,tone:'error'},allocationError:{scope:'inspection',tone:'error'},
  demoStatus:{},reportNotice:{},productLabelStatus:{},

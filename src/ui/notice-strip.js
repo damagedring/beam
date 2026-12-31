@@ -108,7 +108,7 @@ export function createNoticeStrips(doc,globalStrip) {
   if(set.last===text)return;
   set.last=text;
   if(!text||set.accept&&!set.accept(text,node))return;
-  show(text,{origin:node,scope:set.scope,tone:typeof set.tone==='function'?set.tone(node):set.tone});
+  show(text,{origin:node,key:set.key,scope:set.scope,tone:typeof set.tone==='function'?set.tone(node):set.tone});
  };
  function bind(id,options={}){
   const node=doc.getElementById(id);if(!node)return;

@@ -198,7 +198,7 @@ export function createMappingUI({
  function option(select,value,label){select.append(node('option',label,{value:String(value)}));}
  const {validateLocationRules,locationRules,labelPapers,returnReportProfile,dispatchProfile,cartonProfile,saveCartonMapping,
   editLocationRules,editLabelPapers,editReturnReportProfile,editDispatchProfile,workPreferences,editWorkPreferences}=createMappingPreferences({
-  getStore:()=>db,isBusy:()=>busy,copy,modal,node,t,option,persist,refresh,draw,onError:message=>{storageNote=localizeError(message);refresh();},
+  getStore:()=>db,checkEditorStorage,isBusy:()=>busy,copy,modal,node,t,option,persist,refresh,draw,onError:message=>{storageNote=localizeError(message);refresh();},
   defaultInspectionWorkspace,cartonProfiles,validateCartonMappings,returnReportFields,validateReturnReportProfile,
   dispatchFields,validateDispatchProfile,validateLabelPapers,locationTypeKey,readLocationRows,
  });
@@ -429,6 +429,7 @@ export function createMappingUI({
    }
   };
   return {hooks,admission:canonical?.admission,get cartonMappings(){return staged.profiles[owner].cartonMappings;},profileName:()=>staged.profiles[owner].name,assertAuthority(){
+   if(!finished&&!canonical&&autoProfile&&sourceType==='file')checkEditorStorage();
    if(canonical&&(!organizationProfile||canonical.admission.generation!==organizationProfile.admission.generation||
       canonical.admission.identity.fileId!==organizationProfile.admission.identity.fileId))throw compatibility();
   },prepareProfile(file,hasRaw){

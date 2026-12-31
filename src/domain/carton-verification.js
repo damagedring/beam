@@ -120,10 +120,10 @@ export function cartonAdapter(mode,separator='',packs=new Map()){
  return {validateColumns,table};
 }
 
-export function createCartonIndex(lines,{productCatalog=[],inferBarcode=true}={}){
+export function createCartonIndex(lines,{productCatalog=[],inferBarcode=true,includeCatalogPacks=inferBarcode}={}){
  if(lines.length>LIMIT)throw Error('Use at most 200,000 inspection rows.');
- const groups=new Map(), boxes=new Map(), catalogPacks=catalogCasePacks(inferBarcode?productCatalog:[]);
- // Inspect explicit SKU/barcode pairs across the entire picking export before filling blanks.
+ const groups=new Map(), boxes=new Map(), catalogPacks=catalogCasePacks(includeCatalogPacks?productCatalog:[]);
+ // Inspect explicit SKU/barcode pairs across the entire reference before filling blanks.
  const barcodes=catalogProductBarcodes(productCatalog,lines),withBrand=catalogBrandResolver(productCatalog,lines,barcodes);
  for(const input of lines){
   const inferred=inferBarcode&&!input.barcode&&barcodes.get(input.sku);

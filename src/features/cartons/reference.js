@@ -3,7 +3,7 @@ import { aliases, catalogCasePacks, cartonAdapter, cartonQuantityAliases, codeKe
 export const cartonModes = ['outbound', 'inventory'];
 const clean = value => codeKey(value).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const names = {
- outbound: ['shipmentcartons', 'outboundcartons', '출고박스', '출고박스자료', '출고검수'],
+ outbound: ['shipmentcartons', 'outboundcarton', 'outboundcartons', '출고박스', '출고박스자료', '출고검수'],
  inventory: ['inventorycarton', 'inventorycartons', 'locationcarton', 'locationcartons', 'stockcarton', 'stockcartons', '재고박스', '재고박스자료', '재고실사'],
 };
 const pickingSheets=['pickingresults','pickingexport','outboundpicks','pickedcartons','피킹결과','피킹실적','피킹내역'];
@@ -34,9 +34,8 @@ export function cartonSheetChoice(mode, sheets, saved, strict=false) {
   if(cosmetic.length>1)return {status:'mapping'};
  }
  if (strict) return {status: saved ? 'mapping' : 'missing'};
- const picking=mode==='outbound'?sheets.filter(x=>pickingSheets.includes(clean(x.name))):[];
- if(picking.length)return picking.length===1?{sheet:picking[0]}:{status:'mapping'};
- const options = sheets.filter(x => names[mode].includes(clean(x.name)));
+ const options = sheets.filter(x => names[mode].includes(clean(x.name)) ||
+  (mode === 'outbound' && pickingSheets.includes(clean(x.name))));
  return options.length === 1 ? { sheet: options[0], ...(mode==='inventory'&&saved?{ fallbackSaved:saved }:{}) } : { status: options.length || saved ? 'mapping' : 'missing' };
 }
 
@@ -48,7 +47,6 @@ export function matchCartonHeaders(mode, rows, saved, strict=false) {
   let ambiguous = false;
   for (const field of fields) {
    if ((mode === 'inventory' && !inventoryOnly(field)) || (saved && !Object.hasOwn(saved.headers, field))) continue;
-   const required = ['receipt', 'qty', 'name', 'id', 'sku', 'barcode'].includes(field);
    let indices = head.flatMap((value, i) => (saved ? codeKey(value) === saved.headers[field] :
     field==='receipt'&&mode==='inventory'?['location','로케이션'].includes(clean(value)):
     field==='receipt'?aliases.receipt.filter(x=>x!=='location'&&x!=='로케이션').includes(clean(value)):
@@ -58,13 +56,29 @@ export function matchCartonHeaders(mode, rows, saved, strict=false) {
     indices=head.flatMap((value,i)=>codeKey(value).normalize('NFC').toLowerCase()===spelling?[i]:[]);
    }
    if (indices.length === 1) columns[field] = indices[0];
-   else if (saved || required && indices.length > 1) ambiguous = true;
+   else if (saved || indices.length > 1) ambiguous = true;
   }
   if (!ambiguous) {
    try { adapter.validateColumns('cartonLines', head, columns); hits.push({ headerRow, columns }); } catch {}
   }
  }
  return hits.length === 1 ? hits[0] : null;
+}
+
+// Both live connectors require a unique interpretation before bypassing review.
+export function resolveCartonColumns(mode, rows, chosen, strict=false) {
+ const prior=chosen.saved??chosen.fallbackSaved;
+ const matched=prior&&matchCartonHeaders(mode,rows,prior,strict);
+ const mapping=matched??(!chosen.saved&&!strict?matchCartonHeaders(mode,rows):null);
+ if(!mapping)return null;
+ const separator=matched?prior.separator??'':'';
+ if(mode==='inventory'&&!separator&&mapping.columns.id===undefined&&
+    rows.slice(mapping.headerRow+1).some(row=>/\s\|\s/u.test(codeKey(row[mapping.columns.receipt]))))return null;
+ return {mapping,separator};
+}
+
+export function liveCartonIndex(mode, lines, productCatalog) {
+ return createCartonIndex(lines,{productCatalog,includeCatalogPacks:mode==='outbound'});
 }
 
 export function cartonMappingFor(sheet,rows,mapping,separator=''){
@@ -149,26 +163,22 @@ export async function prepareCartonReferences(file, mappings, readWorkbook, env)
   try {
    const adapter = cartonAdapter(mode);
    const { cartonLines } = await readWorkbook(file, 'cartonLines', null, {
-    cartonAdapter: { validateColumns: adapter.validateColumns, table: (...args) => cartonAdapter(mode, chosen.saved?.separator,packs).table(...args) },
+    cartonAdapter: { validateColumns: adapter.validateColumns, table: (...args) => cartonAdapter(mode, savedMapping?.separator,packs).table(...args) },
     selectSheets: ({ sheets }) => {
      chosen = cartonSheetChoice(mode, sheets, mappings?.[mode], env?.canonical);
      if (!chosen.sheet) cancel(chosen.status);
+     if(!chosen.saved&&env?.assignedSheets?.has(chosen.sheet.name))cancel('mapping');
      return [{ kind: 'cartonLines', sheetIndex: chosen.sheet.index }];
     },
     selectColumns: ({ rows }) => {
-     const saved=chosen.saved??chosen.fallbackSaved;
-     const savedMatch=saved&&matchCartonHeaders(mode,rows,saved,!!env?.canonical);
-     const mapping=savedMatch??(!chosen.saved?matchCartonHeaders(mode,rows):null);
-     if(savedMatch)chosen.saved=saved;
-     if (!mapping) cancel('mapping');
-     // A composite Location needs an explicit separator rather than silently counting by the whole field.
-     if (mode === 'inventory' && !chosen.saved?.separator && mapping.columns.id === undefined &&
-         rows.slice(mapping.headerRow + 1).some(r => /\s\|\s/u.test(codeKey(r[mapping.columns.receipt])))) cancel('mapping');
-     savedMapping=cartonMappingFor(chosen.sheet.name,rows,mapping,chosen.saved?.separator);
+     const resolved=resolveCartonColumns(mode,rows,chosen,!!env?.canonical);
+     if(!resolved)cancel('mapping');
+     const {mapping,separator}=resolved;
+     savedMapping=cartonMappingFor(chosen.sheet.name,rows,mapping,separator);
      return mapping;
     },
    }, env);
-   const index = createCartonIndex(cartonLines,{productCatalog,inferBarcode:mode==='outbound'});
+   const index = liveCartonIndex(mode,cartonLines,productCatalog);
    results[mode] = index.groups.size ? { status: 'ready', index, savedMapping } : { status: 'empty' };
   } catch { results[mode] = { status: reason }; }
  }

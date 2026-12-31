@@ -1,6 +1,6 @@
-import {validateWorkPreferences,primaryWorkModes,recoveryLandingModes} from "./profiles.js";
+import {cartonConnectionSignature,validateWorkPreferences,primaryWorkModes,recoveryLandingModes} from "./profiles.js";
 
-export function createMappingPreferences({getStore,isBusy,copy,modal,node,t,option,persist,refresh,draw,onError,
+export function createMappingPreferences({getStore,checkEditorStorage,isBusy,copy,modal,node,t,option,persist,refresh,draw,onError,
  defaultInspectionWorkspace,cartonProfiles,validateCartonMappings,
  returnReportFields,validateReturnReportProfile,dispatchFields,validateDispatchProfile,validateLabelPapers,locationTypeKey,readLocationRows}) {
  function validateLocationRules(r){
@@ -129,10 +129,19 @@ export function createMappingPreferences({getStore,isBusy,copy,modal,node,t,opti
  }
  function dispatchProfile(){return {id:getStore().active,...validateDispatchProfile(getStore().profiles[getStore().active]?.dispatchProfile)};}
  function cartonProfile(workspaceId=defaultInspectionWorkspace){
-  if(workspaceId!==defaultInspectionWorkspace)return {id:getStore().active,mappings:cartonProfiles.mappings(workspaceId,getStore().active)};
-  const current=getStore().profiles[getStore().active];
-  const legacy=dispatchProfile().mapping;
-  return {id:getStore().active,mappings:{...(legacy?{outbound:legacy}:{}),...current?.cartonMappings},looseBox:workPreferences().looseBox};
+  const {active:id,profiles}=getStore();
+  if(workspaceId!==defaultInspectionWorkspace){
+   const mappings=cartonProfiles.mappings(workspaceId,id);
+   return {id,mappings,current:()=>getStore().active===id&&cartonConnectionSignature({cartonMappings:mappings})===
+    cartonConnectionSignature({cartonMappings:cartonProfiles.mappings(workspaceId,id)})};
+  }
+  const current=profiles[id],legacy=dispatchProfile().mapping;
+  return {id,mappings:{...(legacy?{outbound:legacy}:{}),...current?.cartonMappings},
+   looseBox:workPreferences().looseBox,current(){
+    try{checkEditorStorage();}catch{return false;}
+    const latest=getStore();
+    return latest.active===id&&cartonConnectionSignature(current??{})===cartonConnectionSignature(latest.profiles[id]??{});
+   }};
  }
  function saveCartonMapping(active,mode,mapping,workspaceId=defaultInspectionWorkspace){
   if(getStore().active!==active||isBusy())return;
