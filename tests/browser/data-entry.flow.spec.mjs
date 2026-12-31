@@ -1,5 +1,6 @@
+import {fileURLToPath} from 'node:url';
 import {expect} from '@playwright/test';
-import {test,enterScan,loadCartons,chooseOutboundCarton,chooseInventoryScope,returnsInspection} from './beam-fixture.mjs';
+import {test,loadReturnsFixture,enterScan,loadCartons,chooseOutboundCarton,chooseInventoryScope,returnsInspection} from './beam-fixture.mjs';
 
 async function configure(page,confirm=false){
  await page.evaluate(confirm=>{
@@ -266,3 +267,95 @@ for(const workflow of ['Returns','B2C'])test('Data Entry dock clearance '+workfl
   }
  }
 });
+
+async function openReferenceInspection(page,language){
+ await page.evaluate(lang=>localStorage.setItem('returns-app-language',lang),language);
+ await configure(page);
+ await loadReturnsFixture(page);
+ await page.locator('#physicalReturnsLaunch').click();
+ await page.locator('#physicalReturnsChoose').click();
+ await page.locator('#physicalStore').fill('가상 거래처');
+ await page.getByRole('button',{name:'가상 거래처',exact:true}).click();
+ await page.locator('#physicalWaybill').fill('00001234567890');
+ await page.locator('#physicalWaybillForm button[type=submit]').click();
+ await page.locator('#physicalResultsTrigger').click();
+ await page.locator('#physicalLegacyReference summary').click();
+ await page.locator('#physicalLegacyFile').setInputFiles(fileURLToPath(new URL('../fixtures/blind-legacy-checked.xlsx',import.meta.url)));
+ await page.locator('#physicalLegacySheet').selectOption('가상 거래처 상세');
+ for(const [key,value] of Object.entries({First:'4',Last:'7',Sku:'B',Qty:'E'}))await page.locator('#physicalLegacy'+key).fill(value);
+ await page.locator('#physicalLegacyForm button[type=submit]').click();
+ await expect(page.locator('#physicalLegacyPreview tbody tr')).toHaveCount(4);
+ await page.locator('#physicalLegacyApply').click();
+ await expect(page.locator('#physicalActive')).toHaveAttribute('data-reference-returns','');
+ await page.locator('#physicalResultsClose').click();
+ await expect(page.locator('#physicalPause')).toHaveText(language==='en'?'Another waybill':'다른 반송장');
+}
+
+// Sample the actual rendered buttons, including the disabled controls that become
+// active on acceptance. A clear center alone misses partial interception.
+async function physicalGeometry(dock,watchMotion){
+ const actions=document.querySelector('#physicalPrimaryActions');
+ const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+ const problems=new Set();
+ const selectors=['#physicalPause','#physicalExportCurrent','#physicalFinish','#physicalUndo','#physicalScanSubmit','#physicalScanForm .entry-toggle'];
+ const buttons=selectors.map(selector=>document.querySelector(selector));
+ function measure(){
+  const r=dock.getBoundingClientRect(),boxes=buttons.map(button=>button.getBoundingClientRect());
+  if(Math.abs(r.x+r.width/2-innerWidth/2)>1)problems.add('off center');
+  boxes.forEach((b,i)=>{
+   const hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);
+   if(!b.width||!b.height||b.left<0||b.top<0||b.bottom>innerHeight||b.right>innerWidth||!buttons[i].contains(hit))problems.add(selectors[i]+' hit '+hit?.id);
+   const intersects=a=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+   if(i<3&&intersects(r))problems.add(selectors[i]+' under dock');
+   if(boxes.slice(0,i).some(intersects))problems.add(selectors[i]+' overlaps button');
+  });
+ }
+ let frames=0;
+ do{
+  await frame();
+  if(watchMotion)measure();
+  frames++;
+ }while(frames<2||[dock,actions].some(el=>el.getAnimations().some(a=>a.playState==='running')));
+ measure();
+ const strip=dock.querySelector('.entry-strip');
+ if(innerWidth<=1060&&!strip.hidden&&strip.firstElementChild.offsetWidth<strip.clientWidth-10)problems.add('compressed entry');
+ if(buttons[0].scrollWidth>buttons[0].clientWidth)problems.add('clipped waybill');
+ return {frames,problems:[...problems]};
+}
+
+for(const language of ['ko','en'])for(const motion of ['reduce','no-preference']){
+ test('Reference physical dock '+language+' '+motion,async({beam:page})=>{
+  await page.emulateMedia({reducedMotion:motion});
+  await page.setViewportSize({width:1440,height:840});
+  await openReferenceInspection(page,language);
+  const dock=page.locator('#physicalActive .physical-dock-zone'),scan=page.locator('#physicalScan');
+  const fields=dock.locator('.entry-strip label input'),toggle=dock.locator('.entry-toggle');
+  for(const state of ['off','armed','editing','collapsed']){
+   if(state==='armed')await toggle.click();
+   if(state==='editing')await enterScan(scan,'0012345678901');
+   if(state==='collapsed'){
+    await enterScan(fields.first(),'A');
+    await enterScan(fields.nth(1),'000013');
+    await fields.last().press('Enter');
+   }
+   const focus=state==='off'?page.locator('#physicalResultsTrigger'):state==='editing'?fields.first():scan;
+   await expect(focus).toBeFocused();
+   const count=state==='off'||state==='armed'?0:1;
+   await expect(page.locator('#physicalTotal')).toContainText((language==='en'?'Counted ':'실물 ')+count);
+   await expect(toggle).toHaveAttribute('aria-pressed',String(state!=='off'));
+   await page.mouse.move(0,0);
+   for(const [width,height] of [[1440,840],[1366,840],[1536,840],[1201,840],[1200,840],[1061,840],[1060,840],[1100,640],[1366,640],[390,840],[1440,840]]){
+    const label=[language,motion,state,width,height].join('-');
+    const resize=page.viewportSize().width!==width||page.viewportSize().height!==height;
+    if(resize)await page.setViewportSize({width,height});
+    const result=await dock.evaluate(physicalGeometry,!resize);
+    expect.soft(result.problems,label).toEqual([]);
+    await expect(focus,label).toBeFocused();
+    if(process.env.ENTRY_SHOTS){
+     console.log(label,result);
+     if(!resize||width!==1440)await page.screenshot({path:process.env.ENTRY_SHOTS+'/'+label+'.png',clip:{x:0,y:height-320,width,height:320}});
+    }
+   }
+  }
+ });
+}

@@ -339,9 +339,13 @@
   html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#physicalActive .physical-dock-zone):is([data-entry],:has([data-entry])){
    width:min(1060px,calc(100vw - 416px));max-width:none
   }
-  html[data-theme] #sheetWorkspace #beamTerminal:has(form[data-entry]) [data-returns-action-dock],
+  /* Match the fixed Returns owner for both ASN and checked-workbook actions. */
+  html[data-theme] :is(#sheetWorkspace #beamTerminal,#physicalActive[data-reference-returns]):has(form[data-entry]) [data-returns-action-dock],
   html[data-theme] .inspection-console:has(form[data-entry]) :is(#returnLedgerFooter,#cartonPrimaryActions,#physicalPrimaryActions,[data-returns-action-dock]){
    inline-size:184px;inset-inline-end:12px;right:12px
+  }
+  #physicalActive[data-reference-returns]:has(form[data-entry]) #physicalPrimaryActions .inspection-sheet-actions{
+   max-inline-size:100%
   }
   html[data-theme] .inspection-console:has(form[data-entry]) :is(#returnPrimaryActions,#cartonPrimaryActions,#physicalPrimaryActions) :is(#confirmInspection,#physicalFinish,#cartonFinish,.inspection-action-primary):not([hidden]){
    min-inline-size:44px;inline-size:44px;padding:0;font-size:0;white-space:nowrap
@@ -362,6 +366,9 @@
   :is(#beamTerminal,#physicalActive[data-reference-returns]) [data-entry] .entry-strip label{
    flex-basis:80px;padding-inline-start:6px
   }
+  html:lang(en) #physicalActive[data-reference-returns] [data-entry] .entry-strip label:first-child{
+   min-inline-size:106px
+  }
   :is(#beamTerminal,#physicalActive[data-reference-returns]) [data-entry] .entry-strip label:not([data-valid]){
    padding-inline-end:4px
   }
@@ -369,7 +376,8 @@
  @media(max-width:1060px){
   [data-launch-dock][data-entry] .beam-scan-entry{flex-wrap:wrap}
   [data-launch-dock][data-entry] .entry-strip{flex:1 0 100%;max-width:100%}
-  [data-launch-dock][data-entry] .entry-strip label{flex-basis:100%;max-width:100%}
+  #physicalScanForm[data-entry] .entry-strip label,
+  [data-launch-dock][data-entry] .entry-strip label{flex:1 0 100%;max-width:100%}
  }
  @media(max-width:760px){
   [data-launch-dock][data-entry] .beam-scan-entry:has(.entry-toggle){padding-inline-end:0;--scan-end-padding:calc(44px + var(--entry-end))}
@@ -392,6 +400,10 @@
  @media(prefers-reduced-motion:no-preference){
   html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#physicalActive .physical-dock-zone).inspection-scan-dock{
    transition:width 300ms cubic-bezier(.22,.75,.22,1),padding-inline-start 240ms ease
+  }
+  /* The fixed actions must retreat at the same rate as the scan dock expands. */
+  #physicalActive[data-reference-returns] #physicalPrimaryActions{
+   transition:inline-size 300ms cubic-bezier(.22,.75,.22,1),inset-inline-end 300ms cubic-bezier(.22,.75,.22,1)
   }
   .inspection-identity-widget,.inspection-action-widget{transition:inline-size 300ms ease,inset-inline-end 300ms ease,max-inline-size 300ms ease}
  }
