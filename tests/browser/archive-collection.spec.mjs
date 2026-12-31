@@ -198,15 +198,21 @@ for(const mode of ['plain','encrypted'])test(mode+' configured archive catches u
       fingerprints:{reader:reading.fingerprint,recovery:recovery.fingerprint}}:null;
     const {kty,crv,x}=await crypto.subtle.exportKey('jwk',keys.publicKey);
     const rosterPath=info.outputPath('roster.json');
-    await writeFile(rosterPath,JSON.stringify(archiveHostRoster(profileText,{scope,mode,keyId,recipients,
-      verificationKey:{kty,crv,x}})));
+    const roster=archiveHostRoster(profileText,{scope,mode,keyId,recipients,verificationKey:{kty,crv,x}});
+    roster.members.find(member=>member.account===workerA.account).manages=[];
+    await writeFile(rosterPath,JSON.stringify(roster));
     server=await createOrganizationDriveHost({...config,rosterPath,archiveDbPath,getArchiveWriterToken:fixture.writerToken,
       request:fixture.request,now:()=>time});
     server.listen(0,'127.0.0.1');
     await once(server,'listening');
     router=req=>forwardArchiveHost(server,req);
     const before=[],during=[];
+    let dualRoleObserved=false;
     const a=await syntheticBrowser(browser,workerA.account,router,async(url,response)=>{
+      if(url.pathname.endsWith("/session")&&response.ok){
+        const session=await response.clone().json();
+        dualRoleObserved=session.manager===true&&!!session.destination;
+      }
       if(url.pathname.endsWith('archive-submit')&&response.ok&&!lostWorkerReply){
         pendingBytes=await pendingArchiveBytes(a.page);
         lostWorkerReply=true;
@@ -218,6 +224,7 @@ for(const mode of ['plain','encrypted'])test(mode+' configured archive catches u
     const b=await syntheticBrowser(browser,workerB.account,router);
     contexts.push(b.context);
     await prepareInventory(a.page);await prepareInventory(b.page);
+    expect(dualRoleObserved).toBe(true);
     await a.page.locator('#cartonFile').setInputFiles(workbook(true));
     await expect(a.page.locator('#beamNoticeStrip')).toContainText('조직 프로필과 자료 열이 일치하지 않아요');
     await expect(a.page.locator('#cartonQuery')).toBeEnabled();
@@ -235,6 +242,7 @@ for(const mode of ['plain','encrypted'])test(mode+' configured archive catches u
     expect(lostWorkerReply).toBe(true);
     expect(fixture.faults.loseUpload).toBe(false);
     expect(fixture.attempts).toHaveLength(2);
+    await expect(a.page.locator("#organizationArchiveManager")).toBeHidden();
     await b.page.reload();
     await expect(b.page.locator('#dataDialog')).toBeVisible();
     expect(store.list(scope,workerB.account,0,25).latest).toBe(1);

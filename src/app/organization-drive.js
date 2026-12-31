@@ -81,7 +81,8 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       archiveClient=createArchiveCollectionClient({organization,generation:active.generation,fetch:window.fetch.bind(window),signal:sessionLifetime.signal});
     }
     const client=archiveClient;
-    if(active.manager){archiveManager.connect(client);return;}
+    if(active.manager)void archiveManager.connect(client);
+    if(!active.destination)return;
     try{
       const binding=await client.binding();
       const route=await verifiedArchiveRoute(organization,binding,identity);
@@ -452,7 +453,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     void refresh();
   }
   return {inOrganization, authority, flush, archiveRoute:(workflow,profile)=>linked?archiveDelivery.route(workflow,profile):null,
-    archivePausedNotice:()=>session?.archiveCollection===true&&!session.manager?()=>notice(
+    archivePausedNotice:()=>session?.archiveCollection===true&&session.destination?()=>notice(
       l('검수는 저장됐어요. 인박스 전송을 예약하지 못했어요. 조직 인박스 승인을 확인하세요.',
         'Inspection saved. Inbox delivery was not scheduled. Check organization inbox approval.'),'warning'):null,
     flushArchive:route=>{if(linked&&!document.hidden)void archiveDelivery.flush(route);},pausedNotice: () => () => notice(
