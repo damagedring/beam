@@ -189,3 +189,93 @@ test('same profile newer mapping from another window survives direct review',asy
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('logistics-local-mapping-v1')))).toEqual(changed);
  await expect(page.locator('#cartonQuery')).toBeDisabled();
 });
+
+for(const workflow of ['Inventory','Outbound'])for(const route of ['combined','direct']){
+ test(workflow+' '+route+' requires mapping a newly populated product barcode',async({beam:page})=>{
+  const outbound=workflow==='Outbound',plan=outbound?picking:inventory;
+  const updated={...plan,columns:{...plan.columns,barcode:'Product Barcode'},
+   rows:[['NEXT',...plan.rows[0].slice(1),'000777']]};
+  await connect(page,[returns,master,plan]);
+  if(route==='combined'){
+   await page.reload();
+   await page.locator('#beamCommandBrowse').click();
+   await chooseReference(page,await openReference(page),references([returns,master,updated])[1]);
+   await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+  }
+  await goBeamHome(page);
+  await openCartons(page,workflow);
+  const review=async()=>{
+   await expect(page.locator('#cartonMapButton')).toBeEnabled();
+   if(route==='direct')await page.locator('#cartonFile').setInputFiles({...references([updated])[1],name:'next.xlsx'});
+   else await page.locator('#cartonMapButton').click();
+   await expect(page.locator('#cartonImportDialog .mapping-fields')).toBeVisible();
+  };
+  const barcode=page.getByRole('combobox',{name:'상품 바코드',exact:true});
+  await review();
+  await expect(barcode).toHaveValue('5');
+  await barcode.selectOption('');
+  await page.locator('#cartonImportApply').click();
+  await expect(page.locator('#cartonImportError')).toContainText('상품 바코드');
+  await page.locator('#cartonImportCancel').click();
+  await expect(page.locator('#cartonImportDialog')).toBeHidden();
+  await review();
+  await expect(barcode).toHaveValue('5');
+  await page.locator('#cartonImportApply').click();
+  if(outbound)await chooseOutboundCarton(page,'NEXT','BOX');
+  else await chooseInventoryScope(page,'NEXT','BOX');
+  const scan=page.locator('#cartonScan'),count=page.locator('#cartonCount');
+  await enterScan(scan,code);
+  await expect(page.getByRole('region',{name:'고정된 스캔',exact:true})).toContainText(code);
+  await expect(count).toContainText(outbound?'정상 0 + 확인 필요 1 / 전체 예정 2':'0 / 2 EA');
+  await enterScan(scan,'000777');
+  await expect(count).toContainText(outbound?'정상 1 + 확인 필요 1 / 전체 예정 2':'1 / 2 EA');
+ });
+}
+
+test('saved Inventory mapping checks beyond the preview and requires a choice for competing barcodes',async({beam:page})=>{
+ await connect(page,[returns,master,inventory]);
+ await goBeamHome(page);
+ await openCartons(page,'Inventory');
+ const rows=Array.from({length:150},(_,i)=>['LOC'+i,...inventory.rows[0].slice(1),'','']);
+ const sheet={...inventory,columns:{...inventory.columns,barcode:'Product Barcode',other:'Scan Code'},rows};
+ const upload=()=>page.locator('#cartonFile').setInputFiles(references([sheet])[1]);
+ await upload();
+ await chooseInventoryScope(page,'LOC149','BOX');
+ await enterScan(page.locator('#cartonScan'),code);
+ await expect(page.locator('#cartonCount')).toContainText('1 / 2 EA');
+ await page.locator('#cartonUndo').click();
+ await page.locator('#cartonBack').click();
+ rows[149].splice(5,2,'000777','000888');
+ await upload();
+ const barcode=page.getByRole('combobox',{name:'상품 바코드',exact:true});
+ await expect(barcode).toHaveValue('');
+ await page.locator('#cartonImportApply').click();
+ await expect(page.locator('#cartonImportError')).toContainText('상품 바코드');
+ await barcode.selectOption('5');
+ await page.locator('#cartonImportApply').click();
+ await chooseInventoryScope(page,'LOC149','BOX');
+ await enterScan(page.locator('#cartonScan'),'000777');
+ await expect(page.locator('#cartonCount')).toContainText('1 / 2 EA');
+});
+
+test('fresh competing barcode columns cannot hide a late value behind an empty alternative',async({beam:page})=>{
+ await connect(page,[returns,master]);
+ await goBeamHome(page);
+ await openCartons(page,'Outbound');
+ const rows=Array.from({length:150},(_,i)=>['ORDER'+i,...picking.rows[0].slice(1),i===149?'000777':'','']);
+ const sheet={...picking,columns:{...picking.columns,barcode:'Product Barcode',other:'Scan Code'},rows};
+ await page.locator('#cartonFile').setInputFiles(references([sheet])[1]);
+ const barcode=page.getByRole('combobox',{name:'상품 바코드',exact:true});
+ await expect(barcode).toHaveValue('');
+ for(const choice of ['','6']){
+  await barcode.selectOption(choice);
+  await page.locator('#cartonImportApply').click();
+  await expect(page.locator('#cartonImportError')).toContainText('상품 바코드');
+  await expect(barcode).toBeVisible();
+ }
+ await barcode.selectOption('5');
+ await page.locator('#cartonImportApply').click();
+ await chooseOutboundCarton(page,'ORDER149','BOX');
+ await enterScan(page.locator('#cartonScan'),'000777');
+ await expect(page.locator('#cartonCount')).toContainText('정상 1 / 전체 예정 2');
+});

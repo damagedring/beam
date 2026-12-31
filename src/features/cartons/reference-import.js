@@ -1,6 +1,6 @@
-import { aliases, cartonAdapter, cartonQuantityAliases, codeKey, fields, outboundOnlyFields } from '../../domain/carton-verification.js';
+import { aliases, cartonAdapter, cartonHeaderKey as clean, cartonQuantityAliases, codeKey, fields, outboundOnlyFields } from '../../domain/carton-verification.js';
 import { createWorkbookSource } from '../../import/workbook.js';
-import { cartonSheetChoice, resolveCartonColumns, liveCartonIndex, cartonMappingFor, readOutboundDemand } from './reference.js';
+import { cartonSheetChoice, inspectCartonColumns, populatedBarcodes, liveCartonIndex, cartonMappingFor, readOutboundDemand } from './reference.js';
 
 export const cartonCaptions=(mode,l)=>({
   receipt:mode==='inventory'?l('Location','Location'):l('주문 ID','Order ID'),
@@ -61,9 +61,10 @@ export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine
      return ()=>[{kind:'cartonLines',sheetIndex:Number(sel.value)}];
     },signal);
     },
-    selectColumns:({rows,rowNumbers,sheetName})=>{
+    selectColumns:async info=>{
+     const {rows,rowNumbers,sheetName}=info;
+     const {resolved,later}=await inspectCartonColumns(target,info,chosen,canonical);
      const prior=chosen?.saved??(rememberedMapping?.sheet===sheetName?rememberedMapping:null);
-     const resolved=chosen&&resolveCartonColumns(target,rows,chosen,canonical);
      if(resolved){
       separator=resolved.separator;
       if(!canonical)savedMapping=cartonMappingFor(sheetName,rows,resolved.mapping,separator);
@@ -73,7 +74,6 @@ export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine
      return chooseSheet(sheetName,body=>{
      const map=make('div',null,{className:'mapping-fields'}),header=make('select',null),readHeader=()=>Number(header.value);
      const headLabel=make('label',l('제목 행','Header row'));headLabel.append(header);body.append(headLabel,map);
-     const clean=v=>codeKey(v).normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
      rows.forEach((r,i)=>header.append(new Option(l('행 ','Row ')+rowNumbers[i]+' · '+r.filter(Boolean).slice(0,3).join(' / '),String(i))));
      const saved=prior;
      const remembered=saved?.headers??null;
@@ -91,7 +91,8 @@ export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine
        select.append(new Option(l('연결 안 함','Not mapped'),''));
        head.forEach((c,i)=>{if(codeKey(c))select.append(new Option(codeKey(c),String(i)));});
        const matches=remembered&&Object.hasOwn(remembered,field)?byHeader(head,remembered[field]):
-        previous>=0&&!['brand','das','verificationUnit','unitsPerCase','caseBarcode','shippingMethod','trackingNo'].includes(field)?[]:
+        field==='barcode'&&previous>=0&&!populatedBarcodes(rows,readHeader(),later).length?[]:
+        previous>=0&&!['barcode','brand','das','verificationUnit','unitsPerCase','caseBarcode','shippingMethod','trackingNo'].includes(field)?[]:
         head.flatMap((c,i)=>(field==='qty'?quantityAliases:aliases[field]).includes(clean(c))?[i]:[]);
        if(matches.length===1)select.value=String(matches[0]);
        label.append(select);map.append(label);controls.set(field,select);
@@ -104,6 +105,11 @@ export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine
       const columns=Object.fromEntries([...controls].filter(([,el])=>el.value!=='').map(([k,el])=>[k,Number(el.value)]));
       separator=target==='inventory'&&columns.id===undefined?sep.value.trim():'';
       adapter.validateColumns('cartonLines',rows[readHeader()],columns);
+      const populated=populatedBarcodes(rows,readHeader(),later);
+      const priorBarcode=remembered?.barcode?byHeader(rows[readHeader()],remembered.barcode):[];
+      const existing=priorBarcode.length===1&&priorBarcode[0]===columns.barcode;
+      if(populated.length&&!existing&&!populated.includes(columns.barcode))
+       throw Error(l('값이 있는 상품 바코드 열을 연결하세요.','Map the populated product barcode column.'));
       {
        const head=rows[readHeader()],headers=Object.fromEntries(Object.entries(columns).filter(([,i])=>byHeader(head,codeKey(head[i])).length===1).map(([key,i])=>[key,codeKey(head[i])]));
        // A duplicate label cannot reproduce the operator's choice by name on reconnect.

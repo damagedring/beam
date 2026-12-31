@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {matchCartonScan} from '../src/domain/carton-verification.js';
-import {cartonSheetChoice,liveCartonIndex,resolveCartonColumns} from '../src/features/cartons/reference.js';
+import {cartonSheetChoice,inspectCartonColumns,liveCartonIndex,populatedBarcodes,resolveCartonColumns} from '../src/features/cartons/reference.js';
 import {captureInventoryWorkingReference,inventoryRecoveryIndex} from '../src/features/cartons/recovery-copy.js';
 
 const sku='000017',barcode='00012345678901234567';
@@ -52,6 +52,13 @@ test('unique picking sheets, saved choices, strict mappings and competing carton
  assert.equal(choose([picking],saved,true).status,'mapping');
  const resolve=(rows,chosen={},strict=false)=>resolveCartonColumns('outbound',rows,chosen,strict);
  assert.equal(resolve([headers]).mapping.columns.sku,2);
+ const updated=[[...headers,'Product Barcode'],['NEXT','BOX',sku,'Piece','2','000777']];
+ for(const strict of [false,true]){
+  assert.equal(resolve(updated,{saved},strict),null);
+  assert.equal(resolve([updated[0],updated[1].slice(0,5)],{saved},strict).mapping.columns.barcode,undefined);
+  const explicit={...saved,headers:{...saved.headers,barcode:'Product Barcode'}};
+  assert.equal(resolve(updated,{saved:explicit},strict).mapping.columns.barcode,5);
+ }
  assert.equal(resolve([headers,headers]),null);
  assert.equal(resolve([headers.slice(1)]),null);
  assert.equal(resolve([[...headers,'Units per Case','Units per Case']]),null);
@@ -67,4 +74,17 @@ test('ordinary Location punctuation stays literal and composite Location needs a
  assert.equal(resolve('A | BOX'),null);
  const saved={separator:'|',headers:{receipt:'Location',sku:'SKU',name:'Product Name',qty:'Expected Units'}};
  assert.equal(resolve('A | BOX',saved).separator,'|');
+});
+
+test('late evidence is checked against the selected header and remains available for manual header changes',async()=>{
+ const saved={headers:{receipt:'Order ID',id:'Carton ID',sku:'SKU',name:'Product Name',qty:'Picked Units'}};
+ const rows=[['Order ID','Carton ID','SKU','Product Name','Picked Units','Barcode'],['','','','','','','Scan Code']];
+ const inspect=values=>inspectCartonColumns('outbound',{rows,populatedAfterPreview:async columns=>{
+  assert.deepEqual([...columns],[5,6]);
+  return new Set(values);
+ }},{saved});
+ assert.equal((await inspect([6])).resolved.mapping.headerRow,0);
+ const {resolved,later}=await inspect([5,6]);
+ assert.equal(resolved,null);
+ assert.deepEqual(populatedBarcodes(rows,1,later),[6]);
 });

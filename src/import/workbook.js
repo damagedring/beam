@@ -301,7 +301,7 @@ export async function readWorkbook(
         rows.length = 0;
         rowIds.length = 0;
       }
-      function unpack(cells) {
+      function unpack(cells, only) {
         const values = [];
         let nextCol = 0;
         for (const c of cells) {
@@ -314,6 +314,7 @@ export async function readWorkbook(
           }
           if (col > 16383) throw Error("Excel 열 범위를 벗어났습니다.");
           nextCol = col + 1;
+          if (only && !only.has(col)) continue;
           c.col = col;
           if (mapping && !columnRoles.has(col) && !optionalContacts.has(col) && !originalSource?.valid) continue;
           const v = c.v?.value || "";
@@ -488,8 +489,24 @@ export async function readWorkbook(
         const previews = shown.map((x) => x.values.slice());
         if(choice.previewOnly){inspectSummary=previews;throw inspectionDone;}
         if (!shown.length) throw Error("시트에 제목 행이 없습니다.");
+        // A blank preview cannot prove that an omitted column is empty. Keep
+        // only column positions from a separately bounded read of the same sheet.
+        async function populatedAfterPreview(columns) {
+          const populated = new Set();
+          if (final && preview.length <= shown.length) return populated;
+          const extra = await source.openRead({ language, MetadataParser, onProgress: null });
+          let index = 0;
+          await overlayRows(extra.visit, extra.edits)(path, "row", cells => {
+            if (index++ < shown.length) return;
+            unpack(cells, columns);
+            for (const cell of cells)
+              if (cell.value?.trim()) populated.add(cell.col);
+          }, name, () => {});
+          return populated;
+        }
         const selected = choice.link ? linkedHeader(choice.link,previews) : choice.inferred ? inferOriginalOrderMapping(previews) : await hooks.selectColumns({
           kind, sheetName: name, rows: previews, rowNumbers: shown.map((x) => x.number),
+          ...(kind === "cartonLines" ? { populatedAfterPreview } : {}),
         });
         reader.ensureOpen();
         if (

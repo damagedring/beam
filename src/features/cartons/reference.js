@@ -1,7 +1,6 @@
-import { aliases, catalogCasePacks, cartonAdapter, cartonQuantityAliases, codeKey, createCartonIndex, fields, outboundOnlyFields } from '../../domain/carton-verification.js';
+import { aliases, catalogCasePacks, cartonAdapter, cartonHeaderKey as clean, cartonQuantityAliases, codeKey, createCartonIndex, fields, outboundOnlyFields } from '../../domain/carton-verification.js';
 
 export const cartonModes = ['outbound', 'inventory'];
-const clean = value => codeKey(value).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const names = {
  outbound: ['shipmentcartons', 'outboundcarton', 'outboundcartons', '출고박스', '출고박스자료', '출고검수'],
  inventory: ['inventorycarton', 'inventorycartons', 'locationcarton', 'locationcartons', 'stockcarton', 'stockcartons', '재고박스', '재고박스자료', '재고실사'],
@@ -65,12 +64,33 @@ export function matchCartonHeaders(mode, rows, saved, strict=false) {
  return hits.length === 1 ? hits[0] : null;
 }
 
+const barcodeHeader=value=>aliases.barcode.includes(clean(value));
+
+export function populatedBarcodes(rows,headerRow,later) {
+ return rows[headerRow].flatMap((value,i)=>barcodeHeader(value)&&
+  (later?.has(i)||rows.some((row,n)=>n>headerRow&&codeKey(row[i])))?[i]:[]);
+}
+
+export async function inspectCartonColumns(mode,{rows,populatedAfterPreview},chosen,strict) {
+ const resolved=chosen&&resolveCartonColumns(mode,rows,chosen,strict);
+ if(resolved?.mapping.columns.barcode!==undefined)return {resolved};
+ // A manual review can switch header rows within the same bounded preview.
+ const head=resolved&&rows[resolved.mapping.headerRow];
+ if(head&&!head.some(barcodeHeader))return {resolved};
+ const candidates=new Set(rows.flatMap(head=>head.flatMap((value,i)=>barcodeHeader(value)?[i]:[])));
+ if(!candidates.size)return {resolved};
+ const later=await populatedAfterPreview?.(candidates);
+ const conflict=head?.some((value,i)=>barcodeHeader(value)&&later?.has(i));
+ return {resolved:conflict?null:resolved,later};
+}
+
 // Both live connectors require a unique interpretation before bypassing review.
 export function resolveCartonColumns(mode, rows, chosen, strict=false) {
  const prior=chosen.saved??chosen.fallbackSaved;
  const matched=prior&&matchCartonHeaders(mode,rows,prior,strict);
  const mapping=matched??(!chosen.saved&&!strict?matchCartonHeaders(mode,rows):null);
  if(!mapping)return null;
+ if(mapping.columns.barcode===undefined&&populatedBarcodes(rows,mapping.headerRow).length)return null;
  const separator=matched?prior.separator??'':'';
  if(mode==='inventory'&&!separator&&mapping.columns.id===undefined&&
     rows.slice(mapping.headerRow+1).some(row=>/\s\|\s/u.test(codeKey(row[mapping.columns.receipt]))))return null;
@@ -170,8 +190,9 @@ export async function prepareCartonReferences(file, mappings, readWorkbook, env)
      if(!chosen.saved&&env?.assignedSheets?.has(chosen.sheet.name))cancel('mapping');
      return [{ kind: 'cartonLines', sheetIndex: chosen.sheet.index }];
     },
-    selectColumns: ({ rows }) => {
-     const resolved=resolveCartonColumns(mode,rows,chosen,!!env?.canonical);
+    selectColumns: async info => {
+     const {rows}=info;
+     const {resolved}=await inspectCartonColumns(mode,info,chosen,!!env?.canonical);
      if(!resolved)cancel('mapping');
      const {mapping,separator}=resolved;
      savedMapping=cartonMappingFor(chosen.sheet.name,rows,mapping,separator);
