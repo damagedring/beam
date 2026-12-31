@@ -95,9 +95,13 @@ export function joinOrderLinks(result,parts){
  // With no alias column its IDs can also supply the explicit join.
  const legacy=new Map();
  for(const row of base){
+  // An exact merge is one identity, including when validation rejects it.
+  if(!hasAlias&&groups.has(row.id)){
+   add(row);
+   continue;
+  }
   if(!legacy.has(row.id))legacy.set(row.id,[]);
   legacy.get(row.id).push(row);
-  if(!hasAlias&&groups.has(row.id))add(row);
  }
  // A rejected key still claims every identifier and shipment it declared.
  const owners=new Map(),unresolvedShipments=new Set();
@@ -124,7 +128,6 @@ export function joinOrderLinks(result,parts){
    for(const originalTracking of group.shipments)unresolvedShipments.add(originalTracking);
    incomplete=true;continue;
   }
-  legacy.delete(id);
   for(const row of group.rows)orders.push({...row,id});
  }
  if(linkedOrders)for(const rows of legacy.values())for(const row of rows)orders.push(row);

@@ -375,3 +375,48 @@ for(const alias of ['AB007','ａｂ００７'])test('legacy and linked claims bl
  await find('AB07','R-A');
  await find('12345678901234567890','R-B');
 });
+
+for(const owner of ['valid','conflicting phone','multiple shipments','missing product','multiple aliases','unknown','absent']){
+ test('receipt shipment limits contact inference with owner '+owner,async({beam:page})=>{
+  const sheets=structuredClone(splitSheets);
+  const tracking=owner==='unknown'?'0000-8888-9999':'0000-8888-7654';
+  if(owner!=='absent'){
+   sheets[0].extraHeaders=['Original Tracking'];
+   sheets[0].rows[0].push(tracking);
+  }
+  // K2 shares the phone and product of R-A, whose recorded shipment belongs to K1.
+  sheets[3].rows[0][1]='A';
+  if(owner==='conflicting phone')sheets[2].rows.push(['K1','01000004567']);
+  if(owner==='multiple shipments')sheets[1].rows.push(['K1','00042','000088881234']);
+  if(owner==='missing product')sheets[3].rows=sheets[3].rows.filter(([key])=>key!=='K1');
+  if(owner==='multiple aliases')sheets[1].rows.push(['K1','00043','000088887654']);
+  const find=await splitLauncher(page,sheets,splitLinks);
+  if(owner!=='absent')await find(tracking,'R-A');
+  const queries=['12345678901234567890','000088887655'];
+  if(owner==='multiple shipments')queries.reverse();
+  for(const query of queries){
+   if(owner==='unknown'||owner==='absent')await find(query,'R-A');
+   else await expectMissing(page,find,query);
+  }
+ });
+}
+
+for(const merge of ['agreeing','conflicting phone','conflicting shipment']){
+ test('exact fallback key merge stays authoritative when '+merge,async({beam:page})=>{
+  const sheets=structuredClone(splitSheets);
+  delete sheets[1].columns.orderId;
+  sheets[1].rows=sheets[1].rows.map(([key,,waybill])=>[key,waybill]);
+  const links=sheets.slice(1).map(({name,columns})=>({sheetName:name,headerNames:columns}));
+  if(merge==='conflicting phone')sheets[2].rows[2][1]='01000004567';
+  if(merge==='conflicting shipment')sheets[1].rows[0][1]='000088881234';
+  sheets.push({kind:'phoneOrders',name:'Legacy',columns:{id:'Order',phone:'Phone',sku:'Item',originalTracking:'Parcel'},
+   rows:[['K1','01000001234','A','000088887654'],['GoodOrder','01000001234','B','000088889998']]});
+  const find=await splitLauncher(page,sheets,links);
+  await find('GoodOrder','R-B');
+  await find('000088889998','R-B');
+  for(const query of ['K1','ｋ１','000088887654']){
+   if(merge==='agreeing')await find(query,'R-A');
+   else await expectMissing(page,find,query);
+  }
+ });
+}

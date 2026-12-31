@@ -83,3 +83,16 @@ test('unresolved shipment ownership follows the order index across return refres
  const replaced=await search(await core.build('orders',rows),false);
  assert.deepEqual([...replaced.candidates('000088887655',allowed,products)],['B']);
 });
+
+test('an unresolved receipt waybill blocks inference but leaves direct phone and tracking evidence intact',async()=>{
+ const core=createOriginalOrderLookup(String),phone='01000001234';
+ const receipts=[core.contactRecord('A',{phone,originalTracking:'0000-8888-7654'}),core.contactRecord('B',{phone})];
+ const rows=[{...core.contactRecord('ORDER',{phone,originalTracking:'000088887655'}),sku:'ITEM'}];
+ const index=await core.build('orders',rows);
+ bindOrderConflicts(index,{unresolvedShipments:['A000088887654A'],disputedIds:new Set()});
+ const search=createOriginalOrderReturnSearch(await core.build('returns',receipts),index,receipts,rows);
+ const allowed=new Set(['A','B']),products=()=>[{sku:'ITEM'}];
+ assert.deepEqual([...search.candidates('000088887654',allowed,products)],['A']);
+ assert.deepEqual(search.phoneCandidates(await core.phoneSearchToken(phone),allowed,products),allowed);
+ for(const query of ['ORDER','000088887655'])assert.deepEqual([...search.candidates(query,allowed,products)],['B']);
+});

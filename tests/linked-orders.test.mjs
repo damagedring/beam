@@ -66,3 +66,13 @@ test('fallback IDs count every searchable owner without merging distinct stable 
  assert.equal(joinOrderLinks(result,[{entry:{headerNames:{id:'Key',phone:'Phone',sku:'SKU'}},rows}]),true);
  assert.deepEqual(result.linkedOrders.map(row=>row.id),['key07']);
 });
+
+test('a rejected exact merge consumes its legacy rows and retains both shipment claims',()=>{
+ const legacy={id:'K1',originalTracking:'000088887654',sku:'A',phoneKey:'same'};
+ const result={...base(),phoneOrders:[legacy,{...legacy,id:'GoodOrder',originalTracking:'000088889998'}]};
+ const rows=[{id:'K1',originalTracking:'000088881234',phoneKey:'same'}];
+ assert.equal(joinOrderLinks(result,[{entry:{headerNames:{id:'Key',originalTracking:'Parcel'}},rows}]),true);
+ assert.deepEqual(result.linkedOrders.map(row=>row.id),['GoodOrder']);
+ assert.deepEqual(result.orderConflicts.unresolvedShipments,new Set(['000088887654','000088881234']));
+ assert.equal(result.phoneOrders.length,2);
+});

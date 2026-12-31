@@ -88,9 +88,11 @@ export function createOriginalOrderReturnSearch(returns, orders, returnRecords =
    }
    for (const receipt of hits) {
     if (out.has(receipt) || !allowedIds.has(receipt)) continue;
-    // A return explicitly belonging to a different known shipment is not a
-    // contact fallback, even when the phone and product are shared.
-    const linkedOrders = new Set([...(receiptWaybills.get(receipt) ?? [])].flatMap(value => [...orderWaybills(value)]));
+    // An excluded owner still restricts this receipt. An unclaimed waybill
+    // leaves the ordinary contact and product checks available.
+    const recorded = [...(receiptWaybills.get(receipt) ?? [])];
+    if (recorded.some(unresolved)) continue;
+    const linkedOrders = new Set(recorded.flatMap(value => [...orderWaybills(value)]));
     if (linkedOrders.size && !linkedOrders.has(order)) continue;
     const contact = contactKeys(returns.byId.get(receipt) ?? []);
     if (contact.names.size > 1 || contact.phones.size > 1 ||
