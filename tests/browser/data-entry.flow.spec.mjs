@@ -12,7 +12,7 @@ async function configure(page,confirm=false){
 const shot=async(page,name)=>{
  if(process.env.ENTRY_SHOTS)await page.screenshot({path:process.env.ENTRY_SHOTS+'/'+name+'.png'});
 };
-for(const workflow of ['Outbound','Inventory','Returns','B2C','Direct'])test('Data Entry '+workflow,async({beam:page})=>{
+async function startInspection(page,workflow){
  const confirm=workflow==='Inventory';
  await configure(page,confirm);
  if(workflow==='B2C'||workflow==='Direct'){
@@ -38,6 +38,10 @@ for(const workflow of ['Outbound','Inventory','Returns','B2C','Direct'])test('Da
   if(confirm)await chooseInventoryScope(page,'LOC-1','BOX-1');
   else await chooseOutboundCarton(page,'OUT-1','BOX-1');
  }
+}
+for(const workflow of ['Outbound','Inventory','Returns','B2C','Direct'])test('Data Entry '+workflow,async({beam:page})=>{
+ const confirm=workflow==='Inventory';
+ await startInspection(page,workflow);
  const carton=['Outbound','Inventory'].includes(workflow);
  const scan=page.locator(carton?'#cartonScan':workflow==='Direct'?'#physicalScan':'#barcode'),toggle=page.locator('.entry-toggle:visible');
  const code=!carton?'0012345678901':'0001234567890';
@@ -214,4 +218,51 @@ test('English profile fields are configurable with automatic entry off',async({b
  await enterScan(page.locator('#barcode'),'0012345678901');
  await enterScan(page.locator('.entry-strip:visible input'),'000012');
  await expect(page.locator('#barcode')).toBeFocused();
+});
+
+for(const workflow of ['Returns','B2C'])test('Data Entry dock clearance '+workflow,async({beam:page})=>{
+ await startInspection(page,workflow);
+ const scan=page.locator('#barcode'),fields=page.locator('#scanform .entry-strip label input');
+ const toggle=page.locator('#scanform .entry-toggle');
+ for(const state of ['off','armed','editing','collapsed']){
+  if(state==='armed')await toggle.click();
+  if(state==='editing')await enterScan(scan,'0012345678901');
+  if(state==='collapsed'){
+   await enterScan(fields.first(),'A');
+   await enterScan(fields.nth(1),'000017');
+   await fields.last().press('Enter');
+  }
+  const focus=state==='editing'?fields.first():scan;
+  await expect(focus).toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-pressed',String(state!=='off'));
+  await expect(fields).toHaveCount(state==='editing'||state==='armed'?3:0);
+  await expect(page.locator('#actual')).toHaveText(state==='editing'||state==='collapsed'?'1':'0');
+  // Keep the pointer clear of the hover-expanding launcher during resize.
+  await page.mouse.move(0,0);
+  for(const width of [1440,1201,1200,1100,1061,1060,390]){
+   await page.setViewportSize({width,height:840});
+   const geometry=await page.locator('#scanform').evaluate(async form=>{
+    // Let the shared ResizeObserver update both fixed docks before hit testing.
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const rect=form.getBoundingClientRect(),obstructed=[];
+    for(const selector of ['#receiptBarcode','#asnShare','#confirmInspection','#scanbutton','#undo','#scanform .entry-toggle']){
+     const button=document.querySelector(selector),b=button.getBoundingClientRect();
+     const hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);
+     if(!button.contains(hit))obstructed.push([selector,hit?.id||hit?.className]);
+    }
+    const strip=form.querySelector('.entry-strip');
+    const overflow=strip.scrollWidth-strip.clientWidth;
+    return {offset:Math.abs(rect.x+rect.width/2-innerWidth/2),obstructed,overflow};
+   });
+   const label=workflow+' '+state+' '+width;
+   expect.soft(geometry.offset,label).toBeLessThanOrEqual(1);
+   expect.soft(geometry.obstructed,label).toEqual([]);
+   if(width>=1061)expect.soft(geometry.overflow,label).toBe(0);
+   await expect(focus,label).toBeFocused();
+   if(process.env.ENTRY_SHOTS){
+    console.log(label,geometry);
+    await page.screenshot({path:process.env.ENTRY_SHOTS+'/'+workflow+'-'+state+'-'+width+'.png',clip:{x:0,y:560,width,height:280}});
+   }
+  }
+ }
 });

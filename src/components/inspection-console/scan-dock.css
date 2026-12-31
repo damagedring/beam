@@ -354,8 +354,16 @@
   }
  }
  @media(min-width:1061px) and (max-width:1200px){
-  html[data-theme] body :is(#beamTerminal #scanform,#cartonInspection #cartonScanForm,#physicalActive .physical-dock-zone):is([data-entry],:has([data-entry])){
+  /* Only in-flow actions leave the full row free. Fixed Returns actions
+     still need the symmetric clearance reserved by the wide dock above. */
+  html[data-theme] body :is(#cartonInspection #cartonScanForm,#physicalActive:not([data-reference-returns]) .physical-dock-zone):is([data-entry],:has([data-entry])){
    width:min(960px,95vw)
+  }
+  :is(#beamTerminal,#physicalActive[data-reference-returns]) [data-entry] .entry-strip label{
+   flex-basis:80px;padding-inline-start:6px
+  }
+  :is(#beamTerminal,#physicalActive[data-reference-returns]) [data-entry] .entry-strip label:not([data-valid]){
+   padding-inline-end:4px
   }
  }
  @media(max-width:1060px){
