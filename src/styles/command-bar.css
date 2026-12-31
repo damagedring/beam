@@ -160,7 +160,7 @@
   background:var(--command-surface);color:var(--command-ink)
  }
  #beamCommandClue{box-sizing:border-box;min-width:0;width:min(34vw,170px);height:44px;border:0;color:inherit;font:inherit}
- #beamCommandReturnFilters label{display:flex;align-items:center;min-height:var(--beam-pill-action-size);gap:var(--beam-pill-gap);white-space:nowrap}
+ #beamCommandReturnFilters label{display:flex;align-items:center;min-height:var(--beam-pill-action-size);gap:var(--beam-pill-gap);margin-block:10px;white-space:nowrap}
  html[data-theme] body #beamCommand #beamCommandFeedback{
   color:var(--command-ink);background:var(--command-surface);
   border-radius:var(--beam-radius-pill);width:fit-content;max-width:100%;margin:0 auto 4px;

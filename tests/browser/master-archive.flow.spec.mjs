@@ -11,6 +11,30 @@ test.setTimeout(90000);
 const scopeLabel='보관 작업공간 코드';
 const archivePage=baseURL=>new URL('archive-reader/',baseURL.replace('127.0.0.1','localhost')).href;
 const inspect=page=>page.locator('dialog[aria-labelledby=beamMasterArchiveTitle]');
+
+for(const [locale,width,label] of [['en-US',320,'Close'],['ko-KR',390,'닫기']]){
+ test(`the master archive close glyph stays inside its hit target in ${locale}`,async({browser,baseURL},info)=>{
+  const page=await browser.newPage({locale,viewport:{width,height:740},hasTouch:true});
+  try{
+   await page.goto(archivePage(baseURL));
+   const opener=page.locator('#portableReaderMaster');
+   await opener.tap();
+   const close=inspect(page).getByRole('button',{name:label,exact:true});
+   const ink=await close.evaluate(button=>{
+    const range=document.createRange();range.selectNodeContents(button);
+    const bounds=range.getBoundingClientRect(),target=button.getBoundingClientRect();
+    return {start:bounds.left-target.left,end:target.right-bounds.right,width:target.width};
+   });
+   expect(ink.width).toBeGreaterThanOrEqual(44);
+   expect.soft(ink.start).toBeGreaterThanOrEqual(0);
+   expect.soft(ink.end).toBeGreaterThanOrEqual(0);
+   await page.screenshot({path:info.outputPath('archive-close.png')});
+   await close.tap();
+   await expect(inspect(page)).toBeHidden();
+   await expect(opener).toBeFocused();
+  }finally{await page.close();}
+ });
+}
 const file=(value,name)=>({name,mimeType:'application/octet-stream',buffer:Buffer.from(value)});
 const selectFiles=(d,values)=>d.getByLabel('추가할 제출 파일 (.beam)',{exact:true}).setInputFiles(values);
 const dstatus=d=>d.locator('.beam-portable-status');

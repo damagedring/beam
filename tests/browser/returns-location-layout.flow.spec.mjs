@@ -13,32 +13,46 @@ test('Returns leaves width for the Location code without side navigation',async(
  await expect(page.locator('#overviewStatus .overview-arrow')).toHaveCount(0);
  await enterScan(page.locator('#barcode'),'CLB00602');
  await page.locator('#availabilityToggle').click();
- const rack=page.locator('#overviewPutaway .picking-zone-single'),folder=page.locator('#lastScanned');
+ const guide=page.locator('#overviewPutaway');
+ const rack=guide.locator('.picking-zone-single'),folder=page.locator('#lastScanned');
  await expect(rack).toBeVisible();
  await expect(page.locator('#lastScannedProgress')).toHaveText(/1\s*\/\s*6/);
- for(const width of [1440,1280,1201,1100,390]){
-  await page.setViewportSize({width,height:900});
-  const [a,b]=await Promise.all([folder.boundingBox(),rack.boundingBox()]);
-  expect(await rack.locator('strong').evaluate(node=>{
-   const range=document.createRange();range.selectNodeContents(node);return range.getClientRects().length;
-  })).toBe(1);
-  if(width>760){
-   expect(b.width).toBeGreaterThanOrEqual(112);
-   expect(b.x).toBeGreaterThanOrEqual(a.x+a.width);
-  }else {
-   expect(b.y).toBeGreaterThanOrEqual(a.y+a.height);
-   expect(b.width).toBeGreaterThan(b.height*2);
+ const lightWidths=[1440,1280,1201,1100,761,760,700,641,640,390];
+ for(const theme of ['light','dark']){
+  if(theme==='dark') await page.locator('#theme').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+  for(const width of theme==='light'?lightWidths:[761,760,390]){
+   await test.step(`${theme} at ${width}px`,async()=>{
+    await page.setViewportSize({width,height:900});
+    const [card,tile,aside]=await Promise.all([folder.boundingBox(),rack.boundingBox(),guide.boundingBox()]);
+    expect(await rack.locator('strong').evaluate(node=>{
+     const range=document.createRange();range.selectNodeContents(node);return range.getClientRects().length;
+    })).toBe(1);
+    if(width>760){
+     expect(tile.width).toBeGreaterThanOrEqual(112);
+     expect(tile.x).toBeGreaterThanOrEqual(card.x+card.width);
+     const paintedShoulder=await folder.evaluate(el=>parseFloat(getComputedStyle(el,'::before').top));
+     const band=await folder.locator('#lastScannedProgressGroup').boundingBox();
+     expect(tile.y).toBeCloseTo(card.y+paintedShoulder,1);
+     expect(tile.y+tile.height).toBeCloseTo(band.y+band.height,1);
+    }else {
+     expect(tile.y,'Location tile should be below Last Scanned').toBeGreaterThanOrEqual(card.y+card.height);
+     expect(aside.x,'Location aside should start at the Last Scanned edge').toBeCloseTo(card.x,1);
+     expect(aside.width,'Location aside should fill the Last Scanned track').toBeCloseTo(card.width,1);
+     expect(tile.width).toBeGreaterThan(tile.height*2);
+    }
+    expect(tile.x+tile.width).toBeLessThanOrEqual(width);
+    if(width>760){
+     const result=page.locator('#beamTerminal .inspection-results-card');
+     await expect(result).toBeHidden();
+     await openScopeReceipt(page);
+     expect(await rack.boundingBox()).toEqual(tile);
+     expect(await result.locator('.inspection-results-scroll').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
+     await closeScopeReceipt(page);
+    }
+    await page.screenshot({path:info.outputPath(`returns-location-${theme}-${width}.png`)});
+   });
   }
-  expect(b.x+b.width).toBeLessThanOrEqual(width);
-  if(width>760){
-   const result=page.locator('#beamTerminal .inspection-results-card');
-   await expect(result).toBeHidden();
-   await openScopeReceipt(page);
-   expect(await rack.boundingBox()).toEqual(b);
-   expect(await result.locator('.inspection-results-scroll').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
-   await closeScopeReceipt(page);
-  }
-  await page.screenshot({path:info.outputPath('returns-location-'+width+'.png')});
  }
  await page.locator('#availabilityToggle').click();
  await expect(rack).toBeHidden();

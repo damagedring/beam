@@ -8,6 +8,31 @@ const raw = url('cry-later-demo.xlsx').pathname;
 const profilePath = url('cry-later-profile.json').pathname;
 const pairingTitle = 'RAW에 사용할 프로필';
 
+test('English RAW mapping actions fit the short phone dialog',async({beam:page},info)=>{
+ await page.setViewportSize({width:320,height:740});
+ await page.locator('#fileMenuButton').click();
+ await page.locator('#language').click();
+ await expect(page.locator('html')).toHaveAttribute('lang','en');
+ await page.locator('#dataLauncher').click();
+ const reference=page.getByRole('dialog',{name:/^Reference Data$/i});
+ const chooser=page.waitForEvent('filechooser');
+ await reference.getByRole('button',{name:'Import workbook or profile'}).click();
+ await (await chooser).setFiles(raw);
+ const mapping=page.getByRole('dialog',{name:'Connect sheets'});
+ const alternate=mapping.getByRole('button',{name:'Use a different profile'});
+ await expect(alternate).toBeVisible();
+ const actions=mapping.locator('.mapping-actions');
+ const rail=await actions.boundingBox();
+ for(const button of await actions.getByRole('button').all()){
+  const box=await button.boundingBox();
+  expect.soft(box.x).toBeGreaterThanOrEqual(rail.x);
+  expect.soft(box.x+box.width).toBeLessThanOrEqual(rail.x+rail.width);
+ }
+ await page.screenshot({path:info.outputPath('raw-mapping-actions.png')});
+ await mapping.getByRole('button',{name:'Cancel',exact:true}).click();
+ await expect(mapping).toBeHidden();
+});
+
 async function installProfiles(page, sameSheetNames = false, incompatibleColumns = sameSheetNames) {
  const profiles = JSON.parse(await readFile(profilePath, 'utf8'));
  const correct = profiles.profiles[profiles.active];

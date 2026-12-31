@@ -235,6 +235,43 @@ for(const width of [320,390,1440])test('the live dock becomes the contextual lau
  await expect(page.locator('#returnScanSequence [aria-current=true]')).toHaveText('1');
 });
 
+test.describe('compact contextual launcher',()=>{
+ test.use({hasTouch:true,viewport:{width:390,height:740}});
+ test('keeps Go, Close and Workspace independently hittable',async({beam:page},info)=>{
+  await returnsInspection(page);
+  await page.locator('#scanform [data-launch-anchor]').tap();
+  const dialog=page.locator('#beamCommand'),go=dialog.locator('#beamCommandGo'),close=dialog.locator('#beamCommandClose');
+  const workspace=dialog.locator('#beamWorkFolder'),create=dialog.locator('#beamCommandNewTask');
+  const filters=dialog.locator('#beamCommandReturnFilters');
+  await expect(go).toBeEnabled();
+  await expect(dialog.locator('#beamCommandMatches [data-center=true]')).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  const hitAcross=button=>button.evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   return [r.left+2,r.left+r.width/2,r.right-2].every(x=>el.contains(document.elementFromPoint(x,r.top+r.height/2)));
+  });
+  for(const width of [390,320,600,601]){
+   await page.setViewportSize({width,height:width<500?740:900});
+   await test.step(`Close and Go at ${width}px`,async()=>{
+    const [a,b]=await Promise.all([go.boundingBox(),close.boundingBox()]);
+    expect.soft(a.y>=b.y+b.height||b.y>=a.y+a.height||a.x>=b.x+b.width||b.x>=a.x+a.width).toBe(true);
+    expect.soft(await hitAcross(go)).toBe(true);
+    expect.soft(await hitAcross(close)).toBe(true);
+   });
+  }
+  await page.setViewportSize({width:390,height:740});
+  const [channel,label]=await Promise.all([filters.locator('[data-launch-channel=b2b]').boundingBox(),filters.locator('label').boundingBox()]);
+  expect.soft(label.y+label.height/2).toBeCloseTo(channel.y+channel.height/2,0);
+  await workspace.scrollIntoViewIfNeeded();
+  expect.soft(await hitAcross(workspace)).toBe(true);
+  await create.scrollIntoViewIfNeeded();
+  expect.soft(await hitAcross(create)).toBe(true);
+  await page.screenshot({path:info.outputPath('compact-contextual-launcher.png')});
+  await close.tap();
+  await expect(page.locator('#barcode')).toBeFocused();
+ });
+});
+
 test('the dock reuses the outbound paper selection and tears it downward',async({beam:page},info)=>{
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.setViewportSize({width:1440,height:800});

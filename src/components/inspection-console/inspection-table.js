@@ -19,7 +19,18 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  head.setAttribute('role','row');body.setAttribute('role','rowgroup');table.append(head,body);viewport.append(table);
  const footer=make('div','inspection-table-footer'),count=make('span'),detail=make('span','inspection-table-detail'),copy=button('', 'inspection-table-copy');footer.append(count,detail,copy);
  const picker=make('div','inspection-table-filter');picker.hidden=true;picker.setAttribute('role','dialog');picker.setAttribute('aria-modal','false');picker.tabIndex=-1;
- panel.append(toolbar,sourceNote,viewport,footer,picker);document.body.append(toggle,panel);
+ panel.append(toolbar,sourceNote,viewport,footer,picker);
+ document.body.append(toggle,panel);
+ const phone=window.matchMedia('(max-width:760px)'),ledger=root.querySelector(':scope > .inspection-ledger-deck');
+ function placeToggle(){
+  const target=phone.matches?root:document.body;
+  if(toggle.parentElement===target)return;
+  const focused=document.activeElement===toggle;
+  target.insertBefore(toggle,phone.matches?ledger:panel);
+  if(focused)toggle.focus({preventScroll:true});
+ }
+ placeToggle();
+ phone.addEventListener('change',placeToggle);
  let target=null,model=null,visible=[],mode='accepted',filters=new Map(),sort=null,selection=null,drag=null,frame=0,generation=0,pending=false,pickerCol=null,lastWindow='';
  let rememberedView=null,restoreView=null,gestureReadyAt=0;
  let lastSelection='',visibleUnits=0,widthCache=null;

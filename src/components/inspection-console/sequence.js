@@ -214,7 +214,7 @@ export function bindScanSequence(container, ledger){
 export function scanSequencePreview(container){
  const state=sessions.get(container),i=state?.index;
  if(!state?.records||i<0||i>=state.records.length||!state.previewLast&&i===state.records.length-1)return null;
- return {entry:state.records[i],number:state.ordinals?.[i]??state.total-state.records.length+i+1};
+ return {entry:state.records[i],number:state.ordinals?.[i]??state.total-state.records.length+i+1,pinned:!!state.ordinals};
 }
 
 export function scanSequenceOrdinal(container){
@@ -235,4 +235,5 @@ export function paintSequenceHeading(card, preview, english, number=preview?.num
   setAttribute(ordinal,'aria-label',english?'Scan '+number:'스캔 '+number);
  }else ordinal?.remove();
  card.toggleAttribute('data-scan-preview',!!preview);
+ card.toggleAttribute('data-pinned-preview',preview?.pinned===true);
 }

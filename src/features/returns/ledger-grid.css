@@ -93,7 +93,9 @@
 @media screen{
  /* Last item and putaway travel together; the order counter has its own row. */
  #overviewStatus #scanReadout{grid-column:3 / 5;grid-row:1;display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:14px;min-width:0}
- #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(136px,36%)}
+ @media(min-width:761px){
+  #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(136px,36%)}
+ }
  #overviewStatus #scanReadout #lastScanned{grid-area:auto;min-width:0;margin:0}
  #overviewStatus #scanReadout #overviewPutaway{grid-area:auto}
  #scanReadout .last-scanned-label{line-height:16px}
@@ -104,7 +106,6 @@
   #overviewStatus #asnPosition{grid-column:2;grid-row:3}
  }
  @media(max-width:640px){
-  #overviewStatus #scanReadout:has(#lastScanned:not([hidden]) + #overviewPutaway:not([hidden])){grid-template-columns:minmax(0,1fr)}
   #scanform{gap:6px}
  }
  /* Recent entries inherit the current-order pane's terminal rhythm. */
@@ -333,7 +334,7 @@
   --ledger-cell-padding:var(--return-ledger-block-padding) var(--inspection-u);
   --return-ledger-cell-padding:var(--ledger-cell-padding);
  }
- html[data-theme] #beamTerminal #scanActivity tr[data-sequence-row]{min-block-size:38px}
+ html[data-theme] #beamTerminal #scanActivity tr[data-sequence-row]{min-block-size:max(38px,var(--sequence-row-min,0px))}
  html[data-theme] #beamTerminal #scanActivity tr[data-sequence-row] .inspection-product-identity{gap:1px}
  @media(pointer:fine){
   html[data-theme] #beamTerminal #returnScanSequence .inspection-scan-ordinal{min-block-size:36px}

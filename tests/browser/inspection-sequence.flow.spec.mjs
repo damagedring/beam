@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { enterScan, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
+import { chooseInventoryScope, enterScan, loadCartons, openReturnsFixtureOrder, test } from './beam-fixture.mjs';
 
 test('Returns scan rail aligns with recent rows, reviews by event on phone and desktop, and preserves Results',async({beam:page},info)=>{
  await page.getByRole('button',{name:'Settings'}).click();
@@ -49,6 +49,11 @@ test('Returns scan rail aligns with recent rows, reviews by event on phone and d
   const time=row.locator('.sheet-time time');
   expect((await time.boundingBox()).x).toBeGreaterThan((await row.locator('.sheet-name').boundingBox()).x);
   await expect(time).toHaveAttribute('datetime',/^\d{4}-\d{2}-\d{2}/);
+  const verdictOffset=await row.locator('.sheet-status').evaluate(cell=>{
+   const mark=cell.querySelector('.status-symbol').getBoundingClientRect(),slot=cell.getBoundingClientRect();
+   return Math.abs(mark.x+mark.width/2-slot.x-slot.width/2);
+  });
+  expect.soft(verdictOffset,'unverified verdict shares the status track center').toBeLessThanOrEqual(1);
   const line=await latest.evaluate(b=>{const row=document.getElementById(b.getAttribute('aria-controls')).getBoundingClientRect(),n=b.getBoundingClientRect();return {delta:Math.abs(row.top+row.height/2-n.top-n.height/2),lane:n.right<=row.left};});
   expect(line.lane).toBe(true);
   expect(line.delta).toBeLessThan(2);
@@ -64,6 +69,17 @@ test('Returns scan rail aligns with recent rows, reviews by event on phone and d
  await expect(current).toHaveText('6');
  await current.press('End');
  await expect(current).toHaveText('7');
+ const markers=page.locator('#beamTerminal .inspection-ordinal-marker:visible');
+ await expect.soft(markers).toHaveCount(1);
+ await pinnedPrev.click();
+ const pinnedReview=pinned.locator('[data-scan-ordinal="14"]');
+ await pinnedReview.click();
+ await expect(heading).toHaveText('Last Scanned#14');
+ await expect.soft(markers).toHaveCount(1);
+ await pinnedReview.press('End');
+ await expect(heading).toHaveText('Last Scanned#15');
+ await expect.soft(markers).toHaveCount(1);
+ await expect(current).toHaveText('7');
  await page.locator('#activityMinimize').click();
  await expect(list).toBeHidden();
  await page.locator('#activityMinimize').click();
@@ -71,6 +87,35 @@ test('Returns scan rail aligns with recent rows, reviews by event on phone and d
  await enterScan(input,'CLB01502');
  await expect(current).toHaveText('17');
  await expect(heading).toHaveText('Last Scanned#17');
+});
+
+test.describe('touch inspection rail',()=>{
+ test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+ test('Inventory keeps ordinal hit targets separate and centers the excess mark',async({beam:page},info)=>{
+  await loadCartons(page,'Inventory');
+  await chooseInventoryScope(page,'LOC-1','BOX-1');
+  const input=page.locator('#cartonScan');
+  for(const code of ['0001234567890','0001234567890','0001234567890','0001234567890','0999900012345'])await enterScan(input,code);
+  const ordinals=page.locator('#cartonInspection .inspection-scan-ordinal:visible');
+  await expect(ordinals).toHaveCount(5);
+  const rects=await ordinals.evaluateAll(nodes=>nodes.map(el=>{
+   const box=el.getBoundingClientRect();return {top:box.top,bottom:box.bottom,height:box.height};
+  }).sort((a,b)=>a.top-b.top));
+  for(const [i,box] of rects.entries()){
+   expect.soft(box.height).toBeGreaterThanOrEqual(44);
+   if(i>0)expect.soft(box.top-rects[i-1].bottom).toBeGreaterThanOrEqual(-0.1);
+  }
+  const excess=page.locator('#cartonInspection tr[data-sequence-row] .sheet-status[data-cell-state=excess]').first();
+  const offset=await excess.evaluate(cell=>{
+   const icon=cell.querySelector('svg').getBoundingClientRect(),slot=cell.getBoundingClientRect();
+   return {x:Math.abs(icon.x+icon.width/2-slot.x-slot.width/2),y:Math.abs(icon.y+icon.height/2-slot.y-slot.height/2)};
+  });
+  expect.soft(offset.x).toBeLessThanOrEqual(1);
+  expect.soft(offset.y).toBeLessThanOrEqual(1);
+  await ordinals.filter({hasText:/^4$/}).tap();
+  await expect(page.locator('#cartonLastItem .last-scanned-ordinal')).toHaveText('#4');
+  await page.screenshot({path:info.outputPath('inventory-touch-rail.png')});
+ });
 });
 
 test('desktop Returns shows 18 distinct recent scans and scrolls inside the ledger while the phone stays compact',async({beam:page},info)=>{

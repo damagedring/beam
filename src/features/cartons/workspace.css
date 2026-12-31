@@ -294,7 +294,7 @@ html[data-theme=dark] .managed-loose-product.needs-separation {color:var(--inspe
 .managed-loose-status {font-size:.92rem;margin:8px 0;color:inherit}
 .managed-loose-options:not([hidden]),.managed-loose-form:not([hidden]) {display:flex;gap:8px;margin-top:14px}
 html[data-theme] body .managed-loose-island button,.managed-loose-file {flex:1;min-height:44px;border-radius:999px;padding:8px 14px;border:0;background:color-mix(in srgb,currentColor 16%,transparent);color:inherit;font:inherit;cursor:pointer}
-.managed-loose-file {display:grid;position:relative;place-items:center;font-size:.9rem}
+.managed-loose-file {display:grid;position:relative;place-items:center;margin:0;font-size:.9rem}
 .managed-loose-file input {position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 html[data-theme] body .managed-loose-island .managed-loose-form input {min-width:0;width:100%;background:color-mix(in srgb,currentColor 12%,transparent);color:inherit;border:1px solid color-mix(in srgb,currentColor 34%,transparent);border-radius:18px;padding:10px;font:inherit}
 .managed-loose-separate:not([hidden]),.managed-loose-apply:not([hidden]) {display:block;width:100%;margin:10px 0}

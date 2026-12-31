@@ -37,10 +37,13 @@
  html[data-theme] body #beamCommand:is([data-home],[data-launcher-home]) #beamCommandChoose:is(:hover,:focus-visible){background:var(--command-hover)}
  #beamCommand:is([data-home],[data-launcher-home]) .beam-command-input{border-radius:999px}
  /* Independent new-work action; workflow selection belongs only to the launcher. */
+ :is(#beamHome,#beamCommand[data-launcher-home]){
+  --new-work-size:52px;--new-work-bottom:max(16px,env(safe-area-inset-bottom));
+ }
  html[data-theme] body :is(#beamHome,#beamCommand[data-launcher-home]) #beamCommandNewTask{
-  position:fixed;inset:auto max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) auto;z-index:4;
+  position:fixed;inset:auto max(16px,env(safe-area-inset-right)) var(--new-work-bottom) auto;z-index:4;
   display:flex;align-items:center;justify-content:center;white-space:nowrap;gap:8px;
-  min-inline-size:52px;min-block-size:52px;padding:0 18px;border-radius:999px;
+  min-inline-size:var(--new-work-size);min-block-size:var(--new-work-size);padding:0 18px;border-radius:999px;
   color:var(--beam-canvas);background:var(--beam-type);font:700 14px/1 var(--font-ui);
   border:0;box-shadow:0 8px 24px rgb(0 0 0/.2);
  }
@@ -107,7 +110,7 @@
   color:color-mix(in srgb,var(--beam-type) 45%,var(--beam-canvas));fill:currentColor;pointer-events:none
  }
  html[data-theme] body #beamCommand[data-launcher-home] > #beamCommandClose{
-  position:absolute;inset:12px max(12px,env(safe-area-inset-right)) auto auto;
+  position:absolute;grid-area:auto;inset:12px max(12px,env(safe-area-inset-right)) auto auto;
   background:var(--surface-raised);color:var(--beam-type);border-radius:var(--beam-radius-pill);
  }
  @media(max-width:600px){
@@ -123,7 +126,10 @@
   #beamCommand:is([data-home],[data-launcher-home]) #beamCommandValue::placeholder{font-size:13px}
   #beamCommand:is([data-home],[data-launcher-home]) .beam-command-bar:has(.beam-command-box:not([hidden])){border-radius:25px}
   #beamCommand:is([data-home],[data-launcher-home]) .beam-command-bar:has(.beam-command-box:not([hidden])) .beam-command-input{grid-area:2/1/3/-1}
-  html[data-theme] body :is(#beamHome,#beamCommand[data-launcher-home]) #beamCommandNewTask{min-block-size:52px}
+  html[data-theme] body #beamCommand[data-launcher-home][open]:has(#beamCommandResults > :not([hidden])){
+   max-block-size:calc(var(--command-height,100dvh) - var(--new-work-bottom) - var(--new-work-size) - 10px);
+   padding-block-end:10px;
+  }
 
  }
  @media(forced-colors:active){

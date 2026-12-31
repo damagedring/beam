@@ -88,6 +88,9 @@ test('Hannam keeps Results and the task actions reachable at desktop and mobile 
    if(width>=1201)expect(center(qty)).toBeLessThan(center(icon));
    else{
     const scan=await page.locator('#scanform').boundingBox();
+    const receipt=await page.locator('#receiptBarcode').boundingBox();
+    expect(center(receipt)).toBeCloseTo(center(icon),0);
+    expect(receipt.x+receipt.width).toBeLessThanOrEqual(icon.x);
     expect(qty.x+qty.width).toBeLessThanOrEqual(icon.x);
     expect(Math.max(qty.y+qty.height,done.y+done.height,icon.y+icon.height)).toBeLessThan(scan.y);
     expect(await finish.evaluate(button=>{

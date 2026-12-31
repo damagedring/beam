@@ -18,6 +18,14 @@ async function prepare(page){
  return normal;
 }
 
+const lockStrokeFits=art=>art.evaluate(svg=>{
+ const frame=svg.viewBox.baseVal;
+ return [...svg.querySelectorAll('path')].every(path=>{
+  const ink=path.getBBox(),radius=parseFloat(getComputedStyle(path).strokeWidth)/2;
+  return ink.y-radius>=frame.y&&ink.y+ink.height+radius<=frame.y+frame.height;
+ });
+});
+
 test('managed loose outbound holds normal scanning and commits the actual recheck',async({beam:page})=>{
  const normal=await prepare(page);
  await enterScan(normal,'0001234567890');
@@ -28,6 +36,17 @@ test('managed loose outbound holds normal scanning and commits the actual rechec
  await expect(island).toBeVisible();
  await expect(island).toHaveCSS('background-color','rgb(24, 24, 24)');
  expect(await island.evaluate(e=>getComputedStyle(e,'::backdrop').backgroundColor)).toBe('rgba(147, 24, 30, 0.3)');
+ const art=island.locator('.managed-loose-glyph svg');
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:900});
+  const [currentRaw,otherRaw]=await Promise.all([
+   island.getByRole('button',{name:'현재 RAW 확인'}).boundingBox(),island.locator('.managed-loose-file').boundingBox()
+  ]);
+  expect.soft(otherRaw.y+otherRaw.height/2).toBeCloseTo(currentRaw.y+currentRaw.height/2,0);
+  expect.soft(await lockStrokeFits(art),'lock shackle and base stroke fit inside the SVG').toBe(true);
+  await page.screenshot({path:test.info().outputPath(`managed-lock-${width}.png`)});
+ }
+ await page.setViewportSize({width:1440,height:900});
  await expect(normal).toBeDisabled();
  await expect(page.locator('#cartonUndo')).toBeDisabled();
  await expect(page.locator('#cartonFinish')).toBeDisabled();
@@ -72,6 +91,9 @@ test('managed loose outbound holds normal scanning and commits the actual rechec
  await expect(progress).toHaveText('1 / 2');
  await separation.click();
  await expect(island.getByRole('button',{name:'검수 계속'})).toHaveCount(0);
+ const released=island.locator('.managed-loose-glyph.released svg');
+ await expect(released).toBeVisible();
+ expect.soft(await lockStrokeFits(released),'released lock remains inside the SVG').toBe(true);
  await expect(island).toBeHidden();
  await expect(normal).toBeEnabled();
  await expect(page.locator('#inventoryUnknownCount')).toHaveText('0');

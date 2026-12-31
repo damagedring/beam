@@ -1,5 +1,5 @@
 @media screen{
- body:has(dialog[open],.scope-receipt-popover:not([hidden]),.inspection-discrepancy-pane:not([hidden]))>.inspection-table-toggle{visibility:hidden}
+ body:has(dialog[open],.scope-receipt-popover:not([hidden]),.inspection-discrepancy-pane:not([hidden])) .inspection-table-toggle{visibility:hidden}
  .inspection-table-toggle[hidden],.inspection-table-page[hidden],.inspection-table-filter[hidden],.inspection-table-source-note[hidden],.inspection-table-page button[hidden]{display:none}
  .inspection-table-toggle{
   --source-toggle-top:70vh;
@@ -96,7 +96,10 @@
  .inspection-table-column[data-insert-before]{box-shadow:inset 3px 0 var(--beam-type)}
  .inspection-table-column[data-insert-after]{box-shadow:inset -3px 0 var(--beam-type)}
  .inspection-table-column .inspection-table-filter-button{min-height:44px;min-width:44px}
-  .inspection-table-toggle{min-height:44px;padding:0 12px}
+  .inspection-table-toggle{
+   position:static;display:block;inline-size:max-content;min-height:44px;padding:0 12px;transform:none;
+   margin-block:6px;margin-inline-start:auto;scroll-margin-block-end:var(--scan-dock-reserve,120px);
+  }
   .inspection-filter-values label{min-height:38px}
   .inspection-table-footer{flex-wrap:wrap;gap:4px}
   .inspection-table-detail{order:3;width:100%;text-align:start;flex:1 0 100%;min-height:15px}

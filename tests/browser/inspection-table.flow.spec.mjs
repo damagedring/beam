@@ -28,6 +28,34 @@ async function openFilter(grid,col){await grid.locator('[data-filter-col="'+col+
 async function columnsPicker(grid){await grid.getByRole('button',{name:/^열 \d+\/\d+$/}).click();const picker=grid.locator('.inspection-table-filter');await expect(picker).toBeVisible();return picker;}
 async function showAllColumns(grid){const picker=await columnsPicker(grid);await picker.getByRole('button',{name:'모든 열 표시'}).click();await picker.getByRole('button',{name:'적용',exact:true}).click();}
 
+test.describe('compact source table trigger',()=>{
+ test.use({hasTouch:true,isMobile:true});
+ for(const initialWidth of [390,1440]){
+  test(`Outbound Table clears the ledger and dock after starting at ${initialWidth}px`,async({beam:page},info)=>{
+   await page.setViewportSize({width:initialWidth,height:844});
+   await loadCartons(page,'Outbound');
+   await chooseOutboundCarton(page,'OUT-1','BOX-1');
+   const scan=page.locator('#cartonScan');
+   for(const code of ['0001234567890','0001234567890','0001234567890','0001234567890','0999900012345'])await enterScan(scan,code);
+   await page.setViewportSize({width:390,height:844});
+   await page.evaluate(()=>window.scrollTo(0,0));
+   const toggle=page.getByRole('button',{name:'원본 표 페이지 열기'});
+   const ledger=page.locator('#cartonInspection .inspection-ledger-deck');
+   const dock=page.locator('#cartonPrimaryActions');
+   await expect(toggle).toBeVisible();
+   const [button,rows,actions]=await Promise.all([toggle.boundingBox(),ledger.boundingBox(),dock.boundingBox()]);
+   expect.soft(button.y+button.height).toBeLessThanOrEqual(rows.y);
+   expect.soft(button.y+button.height).toBeLessThan(actions.y);
+   await page.screenshot({path:info.outputPath('outbound-compact-table.png')});
+   await toggle.tap();
+   const table=panel(page,'cartonInspection');
+   await expect(table).toBeVisible();
+   await table.locator('[role=grid]').press('Escape');
+   await expect(table).toBeHidden();
+   await expect(scan).toBeFocused();
+  });
+ }
+});
 
 test('actual imported RAW columns and literals, duplicate ambiguity, filters, drag and keyboard selections',async({beam:page,context},info)=>{
  await page.setViewportSize({width:1440,height:900});

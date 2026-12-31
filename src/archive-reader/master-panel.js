@@ -31,7 +31,8 @@ export function attachMasterPanel({document,window,exchange,l,download,opener}){
  let lifetime=null,busy=false,refreshCurrent=null;
  const manager=createMasterManager({exchange,canUse:()=>dialog.open&&!!lifetime&&!lifetime.signal.aborted});
  const dismiss=()=>{lifetime?.abort();body.inert=false;refreshCurrent=null;manager.lock();if(dialog.open)dialog.close();};
- const close=button(l('닫기','Close'),dismiss);
+ const close=button('×',dismiss);
+ close.setAttribute('aria-label',l('닫기','Close'));
  heading.append(title,close);dialog.append(heading,body,status);
  dialog.addEventListener('cancel',event=>{event.preventDefault();dismiss();});
  dialog.addEventListener('close',()=>{if(!dialog.open){body.replaceChildren();status.textContent='';dialog.remove();opener.focus();}});

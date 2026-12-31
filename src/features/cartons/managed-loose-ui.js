@@ -10,7 +10,7 @@ export function createManagedLooseUI({document,l,anchor,audio,begin,compare,comm
   dialog.setAttribute('aria-labelledby','managedLooseTitle');
   const title=make('h2');title.id='managedLooseTitle';
   const glyph=make('div','managed-loose-glyph');
-  glyph.innerHTML='<svg viewBox="0 0 120 130" aria-hidden="true"><path class="lock-base" d="M29 53V34a31 31 0 0 1 62 0v19 M26 53H94Q102 53 102 61V113Q102 121 94 121H26Q18 121 18 113V61Q18 53 26 53Z"/><path class="lock-progress" pathLength="100" d="M29 53V34a31 31 0 0 1 62 0v19 M26 53H94Q102 53 102 61V113Q102 121 94 121H26Q18 121 18 113V61Q18 53 26 53Z"/></svg>';
+  glyph.innerHTML='<svg viewBox="0 -5 120 135" aria-hidden="true"><path class="lock-base" d="M29 53V34a31 31 0 0 1 62 0v19 M26 53H94Q102 53 102 61V113Q102 121 94 121H26Q18 121 18 113V61Q18 53 26 53Z"/><path class="lock-progress" pathLength="100" d="M29 53V34a31 31 0 0 1 62 0v19 M26 53H94Q102 53 102 61V113Q102 121 94 121H26Q18 121 18 113V61Q18 53 26 53Z"/></svg>';
   const count=make('strong','managed-loose-count'),item=make('div','managed-loose-product'),status=make('p','managed-loose-status');
   status.setAttribute('role','status');count.setAttribute('aria-live','polite');
   const options=make('div','managed-loose-options'),check=make('button'),file=make('input'),back=make('button'),useCandidate=make('button');
