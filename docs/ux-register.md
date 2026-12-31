@@ -33,10 +33,16 @@ the input needed to resume is unavailable, the row offers reconnection. A source
 read error is visible separately from its available rows.
 
 **Archive delivery.** A configured organization inbox reports pending work, the
-oldest pending time and the last verified inbox receipt. The manager's controls
-distinguish the collection view from a read-back verified publication. Inventory
-reinspection retains the previous accepted result until the new revision is
-reviewed. Local work continues through the existing workflow controls.
+oldest pending time and the last verified Drive receipt. Finish uses the approved
+worker folder without a per-inspection file dialog. The manager's controls
+distinguish collected records, records awaiting review and read-back verified
+publication. The manager resumes collection on return with previously imported
+public trust settings. Protected archives still require the reading key.
+Inventory reinspection retains the previous accepted result until the new
+revision is reviewed. A host can hold publication while collection and review
+remain available. When a saved carton or Location uses the workbook's SKU
+Master, reconnecting the exact approved workbook restores that mapping before
+resuming the draft. Local work continues through the existing workflow controls.
 
 | ID | Observable behavior |
 | --- | --- |

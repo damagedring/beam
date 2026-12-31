@@ -1,4 +1,5 @@
 import {createLocalArchiveExchange} from '../inspection-archive/local-exchange.js';
+import {archiveRecipientFingerprint} from '../inspection-archive/audience.js';
 import {createArchiveCollection} from '../master-archive/collection.js';
 import {createArchiveCollectionJournal} from '../master-archive/collection-journal.js';
 import {validArchiveCheckpointReference} from '../master-archive/publication.js';
@@ -9,6 +10,28 @@ async function configuration(file,limit=16*1024){
   return JSON.parse(await file.text());
 }
 
+async function verifySettings(value,grant){
+  if(!value||value.scope!==grant.scope||value.keyId!==grant.keyId||!value.verificationKey||
+    value.verificationKey.d!==undefined||value.checkpoint!=null&&!validArchiveCheckpointReference(value.checkpoint))throw Error();
+  const {kty,crv,x}=value.verificationKey;
+  const verificationKey={kty,crv,x};
+  const approved=await crypto.subtle.importKey('jwk',verificationKey,'Ed25519',false,['verify']);
+  let recipients=null;
+  if(grant.mode==='encrypted'&&value.recipients){
+    const {reader,recovery,generation,fingerprints}=value.recipients;
+    if(reader===recovery||!fingerprints)throw Error();
+    const audience={scope:grant.scope,generation};
+    const confirmed={
+      reader:await archiveRecipientFingerprint(reader,{...audience,role:'reader'}),
+      recovery:await archiveRecipientFingerprint(recovery,{...audience,role:'recovery'}),
+    };
+    if(confirmed.reader!==fingerprints.reader||confirmed.recovery!==fingerprints.recovery)throw Error();
+    recipients={reader,recovery,generation,fingerprints:confirmed};
+  }
+  const settings={scope:grant.scope,keyId:grant.keyId,verificationKey,checkpoint:value.checkpoint??null,recipients};
+  return {approved,settings};
+}
+
 export function attachArchiveCollectionManager({$,window,l}){
   const panel=$('organizationArchiveManager'),status=$('organizationArchiveManagerStatus');
   const results=$('organizationArchiveResults'),query=$('organizationArchiveQuery');
@@ -17,7 +40,7 @@ export function attachArchiveCollectionManager({$,window,l}){
   const exportFile=$('organizationArchiveExport'),proof=$('organizationArchiveProof');
   const signer=$('organizationArchiveSigningKey'),reader=$('organizationArchiveReaderKey');
   const {document}=window;
-  let client=null,grant=null,collection=null,exchange=null,publicKey=null,signingKey=null,key=null;
+  let client=null,grant=null,journal=null,collection=null,exchange=null,publicKey=null,signingKey=null,key=null;
   let paintVersion=0;
   let stop=null,recipients=null,checkpointReference=null,opening=null,version=0,busy=false,cursor=0,next=null,problem=null;
 
@@ -25,6 +48,9 @@ export function attachArchiveCollectionManager({$,window,l}){
     const element=document.createElement(tag);
     element.textContent=text;
     return element;
+  }
+  function useSettings({approved,settings}){
+    publicKey=approved;recipients=settings.recipients;checkpointReference=settings.checkpoint;
   }
   function protect(button){
     guardFocusedAction(button);
@@ -47,6 +73,7 @@ export function attachArchiveCollectionManager({$,window,l}){
     }
     if(result?.lastSync)out.push(l('마지막 확인 ','Last checked ')+new Date(result.lastSync).toLocaleString());
     if(result?.publication)out.push(l('검증된 발행 ','Verified publication ')+result.publication.generation);
+    if(grant?.publication===false)out.push(l('보관함 발행 보류','Archive publication on hold'));
     if(result?.freshness==='unknown'&&result.publication)out.push(l('최신 발행 여부 미확인','Publication freshness unknown'));
     if(grantChanged(result))out.push(l('보관 권한이 바뀌었어요. 보관함을 다시 연결하세요.','Archive access changed. Reconnect the archive.'));
     else if(result?.lastIssue&&!result.master)out.push(l('수집 권한과 연결을 확인하세요.','Check collection access and the connection.'));
@@ -225,7 +252,7 @@ export function attachArchiveCollectionManager({$,window,l}){
     if(!canUse()){nextExchange.clearAudience();return;}
     exchange=nextExchange;
     const approved=publicKey;
-    collection=createArchiveCollection({client:selected,journal:createArchiveCollectionJournal(profile),
+    collection=createArchiveCollection({client:selected,journal,
       exchange,canUse,grant:profile,key,checkpointReference,trustedKey:({scope,keyId})=>scope===profile.scope&&keyId===profile.keyId?approved:null});
     stop=collection.activate(window,paint);
     paint(collection.snapshot());
@@ -243,7 +270,16 @@ export function attachArchiveCollectionManager({$,window,l}){
           if(reconnect)throw Error('archive-unavailable');
           return;
         }
-        grant=nextGrant;panel.hidden=false;
+        grant=nextGrant;journal=createArchiveCollectionJournal(nextGrant);
+        try{
+          const saved=await journal.trustedSettings(nextGrant.mode);
+          const verified=saved?await verifySettings(saved,nextGrant):null;
+          if(selected!==client||grant!==nextGrant)return;
+          if(verified)useSettings(verified);
+        }catch{
+          if(selected!==client||grant!==nextGrant)return;
+        }
+        panel.hidden=false;
         $('organizationArchiveReaderField').hidden=grant.mode!=='encrypted';
         await start();
       }catch{
@@ -259,19 +295,22 @@ export function attachArchiveCollectionManager({$,window,l}){
   }
   function disconnect(){
     ++version;++paintVersion;stop?.();exchange?.clearAudience();
-    stop=exchange=client=grant=collection=publicKey=signingKey=key=recipients=checkpointReference=opening=null;
+    stop=exchange=client=grant=journal=collection=publicKey=signingKey=key=recipients=checkpointReference=opening=null;
     trust.value=signer.value=reader.value=query.value='';cursor=0;busy=false;problem=null;
     panel.hidden=true;results.replaceChildren();status.textContent='';
   }
   trust.onchange=async()=>{
-    const active=client,profile=grant,chosen=trust.files[0];
+    const active=client,profile=grant,selectedJournal=journal,chosen=trust.files[0];
     try{
-      const value=await configuration(chosen);
-      if(!profile||value.scope!==profile.scope||value.keyId!==profile.keyId||value.verificationKey?.d!==undefined||
-        value.checkpoint!=null&&!validArchiveCheckpointReference(value.checkpoint))throw Error();
-      const approved=await crypto.subtle.importKey('jwk',value.verificationKey,'Ed25519',false,['verify']);
-      if(active!==client)return;
-      publicKey=approved;recipients=value.recipients??null;checkpointReference=value.checkpoint??null;problem=null;cursor=0;
+      if(!profile||!selectedJournal)throw Error();
+      const verified=await verifySettings(await configuration(chosen),profile);
+      if(active!==client||profile!==grant||chosen!==trust.files[0])return;
+      const current=await active.manager();
+      if(active!==client||profile!==grant||chosen!==trust.files[0])return;
+      if(JSON.stringify(current)!==JSON.stringify(profile))throw Error();
+      useSettings(verified);problem=null;cursor=0;
+      await selectedJournal.rememberTrustedSettings(profile.mode,verified.settings).catch(()=>{});
+      if(active!==client||profile!==grant)return;
       await start();
     }catch{
       if(active===client){problem=l('신뢰 설정 파일을 확인하세요.','Check the trusted configuration file.');paint(collection?.snapshot());}

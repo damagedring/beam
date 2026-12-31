@@ -145,6 +145,15 @@ product identity, separation confirmation, failed-scan feedback and automatic
 verified release apply. Comparison-only candidates do not expose an apply
 control.
 
+### Organization archive ownership
+
+`app/organization-drive.js` displays worker delivery state from the scoped
+outbox. `app/archive-collection-manager.js` shows received work, review and
+publication status on the manager surface. The collection journal owns the
+imported public trust settings. The collection service owns provider
+admission and the master verification result. The offline reader keeps its
+separate local session.
+
 ### Data Entry ownership
 
 The inspection table attaches the scan dock editor in `platform/scan-dock.js`. The dock owns armed, editing, confirming and saving state and scoped drafts. `components/inspection-console/scan-dock.css` owns the outline toggle, centered widening, compact actions and narrow layout. The inspection table model appends editable fields to the read-only projection and the existing grid owns selection, paste, filtering, resizing and keyboard edits. The active profile supplies the grade enum from its original physical grade list and named fields from `import/mapping/profiles.js`. The shared unit patch validator in `domain/scan-history.js` resolves event IDs against a captured scope. Returns work recovery, carton checkpoints and physical record revisions own durable commits. The local scan history workbook owns split sheets. Comparison and archive owners retain their existing evidence contracts.

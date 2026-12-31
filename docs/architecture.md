@@ -49,11 +49,17 @@ Configured Intake uses a scoped workspace in the completion database so the
 last accepted scan and its obligation can commit together. The existing local
 Intake database remains the source for local work.
 
-The manager keeps per-inbox receipts and cursors in its collection journal.
-Verified publication uses the existing master container, an independently
-configured verification key, staged readback and a conditional head switch.
-The isolated provider implements the storage condition and retains previous
-generations. Provider support for unattended publication requires separate
+The configured host binds the archive service to the private roster in
+`server/organization-drive-archive.mjs`. The Drive transport verifies the
+reserved ID, parent, storage authority and downloaded media. The Drive
+journal retains immutable delivery identities and pending bytes, then records
+validated receipts. The publication journal checks the active writer
+generation and predecessor inside one SQLite write transaction. Signed
+checkpoints reference master files in the approved Drive folder. Manager
+clients read the master and committed reference back with their independently
+configured verification key. They retain collection cursors and public trust
+locally. The isolated provider shares the transactional head contract.
+Actual Drive permissions and the host's storage authority require provider
 qualification.
 
 `app/completion-delivery.js` captures the authorized destination and projects an inspection to a provider log or an organization summary. `platform/completion-deliveries.js` owns the versioned local outbox. Carton Finish and delivery enrollment commit in the same IndexedDB transaction. Returns records an exact completion journal and its pending delivery together, then reconciles the journal against matching work evidence when restoring the inspection. The queue is bounded by entry count and bytes. Enrollment failure keeps the local result and surfaces a warning.

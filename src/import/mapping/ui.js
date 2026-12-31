@@ -47,16 +47,40 @@ export function createMappingUI({
   const saved=value&&validateStore(JSON.parse(value.text));
   if(saved&&Object.keys(saved.profiles).length!==1)throw compatibility();
   organizationMode=enabled;
-  organizationProfile=saved?{saved,name:saved.profiles[saved.active].name,
+  const profile=saved?.profiles[saved.active];
+  organizationProfile=profile?{saved,name:profile.name,readRecoveryCatalog:profile.file.sku?approvedRecoveryCatalog(profile.file.sku):null,
    admission:Object.freeze({identity:Object.freeze({...value.identity}),destination:value.destination,generation:value.generation})}:null;
   refresh();
  }
  function admitReference(raw,admission){if(raw&&admission)admissions.set(raw,admission);}
  function referenceAdmission(raw){return admissions.get(raw);}
- const organizationCartonProfile=()=>organizationMode?{
-  admission:organizationProfile?.admission,
-  mappings:organizationProfile?.saved.profiles[organizationProfile.saved.active].cartonMappings??{},
- }:null;
+ function organizationCartonProfile(){
+  if(!organizationMode)return null;
+  const profile=organizationProfile?.saved.profiles[organizationProfile.saved.active];
+  return {admission:organizationProfile?.admission,mappings:profile?.cartonMappings??{},
+   readRecoveryCatalog:organizationProfile?.readRecoveryCatalog??null};
+ }
+ function approvedRecoveryCatalog(saved){
+  return async (read,fallback)=>{
+   let absent=false;
+   const parsed=await read({
+    selectSheets({sheets}){
+     const exact=sheets.filter(sheet=>sheet.name===saved.sheetName);
+     const comparable=MappingCore.comparableHeader(saved.sheetName);
+     const matches=exact.length?exact:sheets.filter(sheet=>MappingCore.comparableHeader(sheet.name)===comparable);
+     if(matches.length>1)throw compatibility();
+     if(!matches.length){absent=true;throw compatibility();}
+     return [{kind:'sku',sheetIndex:matches[0].index}];
+    },
+    selectColumns({rows}){
+     const result=MappingCore.reconnectRows(saved,rows);
+     if(!result.ok)throw compatibility();
+     return result.mapping;
+    },
+   },MappingCore).catch(error=>{if(!absent)throw error;return null;});
+   return parsed?.sku?.length?parsed.sku:fallback;
+  };
+ }
  let driveProfiles=new Set(),activeWorkbook=null;const pairedOrigins=new WeakMap(),fileOrigins=new WeakMap();
  let db=blank(),storageNote='',busy=false,statusNodes=[],localizers=[],storageAvailable=null,profileImport=null,lastWorkbook=null,notifyProfile=null,lastProfileNotice='';
  function rememberFileOrigin(file,origin){if(file&&origin==='drive')fileOrigins.set(file,'drive');}

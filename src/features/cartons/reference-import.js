@@ -1,4 +1,4 @@
-import { aliases, cartonAdapter, cartonHeaderKey as clean, cartonQuantityAliases, codeKey, fields, outboundOnlyFields } from '../../domain/carton-verification.js';
+import { aliases, cartonAdapter, cartonHeaderKey as clean, cartonQuantityAliases, catalogCasePacks, codeKey, fields, outboundOnlyFields } from '../../domain/carton-verification.js';
 import { createWorkbookSource } from '../../import/workbook.js';
 import { cartonSheetChoice, inspectCartonColumns, populatedBarcodes, liveCartonIndex, cartonMappingFor, readOutboundDemand } from './reference.js';
 
@@ -35,12 +35,18 @@ export function createCartonReferenceImporter({ $, l, make, readWorkbook, engine
  }
  const captions=mode=>cartonCaptions(mode,l);
 
- async function read(file,{target,rememberedMapping,productCatalog,packs,includeDemand,onProgress,signal,canonical=false,review=false}){
+ async function read(file,{target,rememberedMapping,productCatalog,packs,includeDemand,onProgress,signal,canonical=false,review=false,readRecoveryCatalog}){
   const workbookSource=createWorkbookSource(file);
   const dispose=()=>workbookSource.dispose();
   signal.addEventListener('abort',dispose,{once:true});
   let separator='',savedMapping=null,chosen=null;
   try {
+   if(readRecoveryCatalog){
+    productCatalog=await readRecoveryCatalog((hooks,MappingCore)=>readWorkbook(file,'sku',null,hooks,
+     {Engine:engine,MappingCore,language:isEnglish()?'en':'ko',workbookSource}),productCatalog);
+    signal.throwIfAborted();
+    packs=catalogCasePacks(productCatalog);
+   }
    const adapter=cartonAdapter(target);
    const incompatible=()=>Error(l('조직 프로필과 자료 열이 일치하지 않아요.','The workbook columns do not match the organization profile.'));
    const {cartonLines}=await readWorkbook(file,'cartonLines',onProgress,{

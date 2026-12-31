@@ -1,5 +1,6 @@
 import {archiveCanonicalBytes} from '../inspection-archive/canonical-json.js';
 import {checkedMasterScope,digestPattern,fail,hashBlob,hashBytes,modes,safeText,shape} from './master-frame.js';
+import {readMasterContainer} from './container.js';
 
 const hex=value=>typeof value==='string'&&digestPattern.test(value);
 const id=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(value);
@@ -48,6 +49,14 @@ export async function verifyArchiveCheckpoint(checkpoint, trustedKey){
 export const publicationHead=(record,commitment)=>({id:record.id,commitment,generation:record.generation});
 export const validArchiveCheckpointReference=value=>shape(value,'commitment,generation,id')&&id(value.id)&&
   hex(value.commitment)&&positive(value.generation);
+
+export async function inspectPublishedArchive({file,scope,key,exchange,authorize,signal}){
+  const result=await readMasterContainer({file,scope,key,exchange,authorize,signal});
+  if(result.indexRebuilt||result.damage.size)fail('publication-body');
+  for(const hash of result.entries.keys())await result.member(hash,{authorize,signal});
+  return {scope:result.manifest.scope,mode:result.manifest.mode,generation:result.generation,
+    catalog:result.manifest.catalogHash,history:result.manifest.journalHash,entries:new Set(result.entries.keys())};
+}
 
 export async function boundArchiveCheckpoint({file,record,receiptRows,inspect}){
   if(await hashBlob(file)!==record.master)fail('publication-body');

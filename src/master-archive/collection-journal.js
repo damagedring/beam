@@ -15,6 +15,8 @@ export function createArchiveCollectionJournal({scope,inboxes,keyId,getIndexedDB
     };
   });
   return Object.freeze({
+    async trustedSettings(mode){return (await storage.read(root+'trust:'+mode))?.value??null;},
+    rememberTrustedSettings(mode,value){return update(root+'trust:'+mode,()=>({value}));},
     async cursor(inbox){return (await storage.read(stateKey(inbox)))?.value??0;},
     page(inbox,expected,next,records,{inventory=false}={}){
       return storage.transact('readwrite',(store,finish)=>{

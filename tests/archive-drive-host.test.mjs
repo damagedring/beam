@@ -1,0 +1,214 @@
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {mkdir, mkdtemp, realpath, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {test} from 'node:test';
+import {archiveDriveDigest} from '../server/archive-drive-transport.mjs';
+import {createArchiveDriveJournal} from '../server/archive-drive-journal.mjs';
+import {createOrganizationDriveHost} from '../server/organization-drive-host.mjs';
+import {createArchiveCollectionClient} from '../src/master-archive/collection-client.js';
+import {archiveCanonicalBytes} from '../src/inspection-archive/canonical-json.js';
+import {createMasterManager} from '../src/master-archive/manager.js';
+import {inspectPublishedArchive,signArchiveCheckpoint,verifyArchiveCheckpoint} from '../src/master-archive/publication.js';
+import {archiveHostRoster,masterFolder,syntheticArchiveDrive} from './fixtures/archive-drive.mjs';
+import {exchange,fixtureBlobs,records,saveRecord,scope} from './fixtures/master-archive.mjs';
+import {config,organization,origin,workerA,workerB} from './fixtures/organization-drive.mjs';
+
+const prefix='/integrations/organization-drive/';
+const query='?organization='+organization;
+const cookies = response => response.headers.getSetCookie().at(-1).split(';')[0];
+
+async function setup(t, options = {}) {
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'beam-drive-archive-'));
+  const plainProfile = '{"synthetic":"archive test"}';
+  const fixture = syntheticArchiveDrive(plainProfile, options);
+  const keys = await crypto.subtle.generateKey('Ed25519', true, ['sign','verify']);
+  const {kty,crv,x} = await crypto.subtle.exportKey('jwk', keys.publicKey);
+  const rosterPath = join(root,'roster.json'), distDirectory = join(root,'dist'), filename = join(root,'archive.sqlite');
+  await mkdir(distDirectory);
+  await writeFile(join(distDirectory,'index.html'),'<form id="organizationDriveConnect"></form>');
+  await writeFile(rosterPath, JSON.stringify(archiveHostRoster(plainProfile, {
+    ...options, scope, mode:'plain', keyId:'archive-test-key', verificationKey:{kty,crv,x},
+  })));
+  let clock = Date.now(), server;
+  const advance = ms => { clock += ms; };
+  const now = () => clock;
+  const journal = createArchiveDriveJournal(filename,{now});
+  const stop = () => server?.listening ? new Promise(resolve=>server.close(resolve)) : Promise.resolve();
+  t.after(async () => {await stop();journal.close();await rm(root,{recursive:true,force:true});});
+  async function start() {
+    server = await createOrganizationDriveHost({...config,rosterPath,distDirectory,now,archiveDbPath:filename,
+      request:fixture.request,getArchiveWriterToken:fixture.writerToken});
+    server.listen(0,'127.0.0.1');
+    await once(server,'listening');
+  }
+  await start();
+  async function connect(actor) {
+    const base = 'http://127.0.0.1:'+server.address().port;
+    const begin = await fetch(base+prefix+'start'+query,{method:'POST',headers:{Origin:origin}});
+    assert.equal(begin.status,200);
+    const state = new URL((await begin.json()).authorizeUrl).searchParams.get('state');
+    const reply = await fetch(base+prefix+'callback?'+new URLSearchParams({state,code:actor}),{
+      redirect:'manual',headers:{Cookie:cookies(begin)},
+    });
+    assert.match(reply.headers.get('location'),/drive=connected$/);
+    const cookie = cookies(reply);
+    const session = await (await fetch(base+prefix+'session'+query,{headers:{Cookie:cookie}})).json();
+    assert.equal(session.archiveCollection,true);
+    return createArchiveCollectionClient({organization,generation:session.generation,
+      fetch:(path,request)=>fetch(base+path,{...request,headers:{...request.headers,Cookie:cookie,Origin:origin}}),
+    });
+  }
+  return {keys,fixture,journal,start,stop,connect,advance};
+}
+
+const packet = async (worker,id) => {
+  const body = fixtureBlobs()[1], record = (await records())[1];
+  const binding = await worker.binding();
+  return {binding,id,workflow:record.workflow,revision:record.revisionId,digest:archiveDriveDigest(await body.bytes()),body};
+};
+
+test('the configured host waits for Drive and reuses reserved exact bytes after quota, revocation and an uncertain create', async t => {
+  const {fixture,journal,start,stop,connect} = await setup(t);
+  let worker = await connect(workerA.account);
+  const job = await packet(worker,'finished-location');
+  fixture.faults.quota = true;
+  await assert.rejects(worker.submit(job),{status:507,code:'archive-storage-full'});
+  const pending = journal.object(scope,workerA.account,job.id);
+  assert.deepEqual(Buffer.from(pending.body),Buffer.from(await job.body.bytes()));
+  assert.equal(pending.receipt,null);
+  assert.equal(fixture.files.size,0);
+  const replacement = await saveRecord((await records())[1]);
+  await assert.rejects(worker.submit({...job,body:replacement,digest:archiveDriveDigest(await replacement.bytes())}),
+    {status:409,code:'archive-delivery-conflict'});
+  fixture.faults.quota = false;
+  fixture.folders.get(workerA.folderId).delete(workerA.account);
+  await assert.rejects(worker.submit(job),{status:403,code:'archive-drive-parent'});
+  assert.equal(fixture.attempts.length,1);
+  fixture.folders.get(workerA.folderId).add(workerA.account);
+
+  const reached = Promise.withResolvers(), release = Promise.withResolvers();
+  fixture.faults.beforePut = async () => {reached.resolve();await release.promise;};
+  fixture.faults.loseUpload = fixture.faults.hideReadback = true;
+  let finished = false;
+  const submitting = worker.submit(job).finally(()=>{finished=true;});
+  const unconfirmed = assert.rejects(submitting,{status:503});
+  try {
+    await reached.promise;
+    assert.equal(finished,false);
+    assert.equal(journal.list(scope,workerA.account,0,25).latest,0);
+    assert.equal(fixture.attempts.at(-1).id,pending.fileId);
+    assert.deepEqual(fixture.attempts.at(-1).bytes,fixture.attempts[0].bytes);
+  } finally { release.resolve(); }
+  await unconfirmed;
+  assert.equal(journal.list(scope,workerA.account,0,25).latest,0);
+  await stop();
+  await start();
+  worker = await connect(workerA.account);
+  const peer = await connect(workerB.account);
+  const manager = await connect('manager');
+  fixture.faults.hideReadback = false;
+  assert.equal(await peer.lookup(job.id),null);
+  await assert.rejects(peer.child(workerA.account,job.id),{status:403});
+  const uploaded = fixture.files.get(pending.fileId);
+  uploaded.metadata.parents = [workerB.folderId];
+  await assert.rejects(worker.lookup(job.id),{status:409,code:'archive-drive-object'});
+  uploaded.metadata.parents = [workerA.folderId];
+  const originalTag = uploaded.metadata.appProperties.beamArchiveObject;
+  uploaded.metadata.appProperties.beamArchiveObject = '0'.repeat(64);
+  await assert.rejects(worker.lookup(job.id),{status:409,code:'archive-drive-object'});
+  uploaded.metadata.appProperties.beamArchiveObject = originalTag;
+  uploaded.bytes[0] ^= 1;
+  await assert.rejects(worker.lookup(job.id),{status:409,code:'archive-drive-bytes'});
+  uploaded.bytes[0] ^= 1;
+  assert.equal(journal.list(scope,workerA.account,0,25).latest,0);
+  const receipt = await worker.lookup(job.id);
+  assert.equal(receipt.sequence,1);
+  assert.equal(receipt.digest,job.digest);
+  assert.equal(fixture.attempts.length,2);
+  assert.equal(fixture.downloads.at(-1),pending.fileId);
+  assert.deepEqual(await (await manager.child(workerA.account,job.id)).bytes(),await job.body.bytes());
+  fixture.folders.get(workerA.folderId).delete('manager');
+  await assert.rejects(manager.changes(workerA.account,0),{status:423,code:'archive-inbox-held'});
+  assert.deepEqual((await manager.changes(workerB.account,0)).rows,[]);
+});
+
+test('a verified Drive candidate waits for staging and a single durable writer before the signed switch', async t => {
+  const {fixture,keys,journal,connect,start,stop,advance} = await setup(t);
+  const first = await connect('manager'), second = await connect('manager');
+  const writer = await first.lease();
+  await assert.rejects(second.lease(),{status:409,code:'archive-writer-active'});
+  const archive = createMasterManager({exchange:exchange(),canUse:()=>true});
+  archive.newArchive({scope,mode:'plain'});
+  await archive.importFiles({files:[fixtureBlobs()[1]],assignPlain:true});
+  const {file} = await archive.save();
+  const proof = await inspectPublishedArchive({file,scope,authorize:()=>true});
+  const hash = archiveDriveDigest(await file.bytes());
+  const record = {kind:'beam-archive-publication',version:1,id:'initial',scope,mode:'plain',generation:1,
+    previous:null,catalog:proof.catalog,history:proof.history,master:hash,
+    members:archiveDriveDigest(archiveCanonicalBytes([...proof.entries].sort())),cutoff:[[workerA.account,0],[workerB.account,0]],
+    keyId:'archive-test-key'};
+  const signed = await signArchiveCheckpoint(record,keys.privateKey);
+  const reached = Promise.withResolvers(), release = Promise.withResolvers();
+  fixture.faults.beforePut = async () => { reached.resolve(); await release.promise; };
+  let settled = false;
+  const staged = first.stage(record.id,file).finally(()=>{settled=true;});
+  try {
+    await reached.promise;
+    assert.equal(settled,false);
+    assert.equal(await second.head(),null);
+    await assert.rejects(first.switchHead(signed,writer.generation),{status:422,code:'archive-candidate-digest'});
+  } finally { release.resolve(); }
+  assert.deepEqual(await staged,{id:record.id,digest:hash});
+  assert.equal(fixture.attempts.at(-1).parent,masterFolder);
+  assert.deepEqual(await (await first.staged(record.id)).bytes(),await file.bytes());
+  advance(61_000);
+  const replacement = await second.lease();
+  await assert.rejects(first.switchHead(signed,writer.generation),{status:409,code:'archive-writer-expired'});
+  const wrong = await signArchiveCheckpoint({...record,catalog:hash},keys.privateKey);
+  await assert.rejects(second.switchHead(wrong,replacement.generation),{status:422,code:'archive-candidate-format'});
+  assert.equal(await second.head(),null);
+  await second.switchHead(signed,replacement.generation);
+  await assert.rejects(second.switchHead(signed,replacement.generation),{status:409,code:'archive-head-conflict'});
+  await stop();await start();
+  const independent = await connect('manager');
+  const committed = await independent.head();
+  assert.equal(committed.checkpoint.record.generation,1);
+  assert.equal(await verifyArchiveCheckpoint(committed.checkpoint,()=>keys.publicKey),committed.commitment);
+  assert.deepEqual(await (await independent.master(record.id)).bytes(),await file.bytes());
+  assert.equal(fixture.downloads.at(-1),journal.object(scope,'',record.id).fileId);
+});
+
+test('an explicit My Drive owner can receive while publication is held, and moved files fail readback',async t=>{
+  const {fixture,journal,connect}=await setup(t,{ownerId:'synthetic-personal-owner',publication:false});
+  const worker=await connect(workerA.account), manager=await connect('manager');
+  const job=await packet(worker,'my-drive');
+  fixture.faults.editWorker=true;
+  await assert.rejects(worker.submit(job),{status:403,code:'archive-drive-parent'});
+  fixture.faults.editWorker=false;
+  assert.equal((await worker.submit(job)).sequence,1);
+  assert.equal((await manager.changes(workerA.account,0)).rows.length,1);
+  assert.equal((await manager.manager()).publication,false);
+  await assert.rejects(manager.lease(),{status:423,code:'archive-publication-held'});
+  const id=journal.object(scope,workerA.account,job.id).fileId;
+  fixture.files.get(id).metadata.owners=[{permissionId:'different-owner'}];
+  await assert.rejects(manager.child(workerA.account,job.id),{status:409,code:'archive-drive-object'});
+});
+
+test('all five completed projections use the pinned inbox and keep their original file bytes',async t=>{
+  const {fixture,connect}=await setup(t);
+  const worker=await connect(workerA.account), manager=await connect('manager');
+  const binding=await worker.binding();
+  const originals=fixtureBlobs();
+  for(const [index,record] of (await records()).entries()){
+    const id='completion-'+index, body=originals[index], bytes=await body.bytes();
+    const receipt=await worker.submit({binding,id,workflow:record.workflow,revision:record.revisionId,
+      body,digest:archiveDriveDigest(bytes)});
+    assert.equal(receipt.sequence,index+1);
+    assert.equal(receipt.workflow,record.workflow);
+    assert.deepEqual(await (await manager.child(workerA.account,id)).bytes(),bytes);
+    assert.equal(fixture.attempts[index].parent,workerA.folderId);
+  }
+  assert.equal(fixture.attempts.length,5);
+});

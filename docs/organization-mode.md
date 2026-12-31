@@ -129,6 +129,55 @@ personal/local Returns follow-up is separately recorded against a saved
 physical count; it doesn't confer organization approval, send to customers,
 or adjust inventory.
 
+### Opt-in inspection archive
+
+The same organization host can deliver completed `.beam` inspection files to
+the approved per-worker Drive folders. Existing summary streams use their
+own settings and format. Without an `archive` roster section, the host leaves
+archive delivery disabled.
+
+Add an `archive` section to the private roster. These fields bind the archive
+to this roster and its approved assignments.
+
+| Field | Value |
+| --- | --- |
+| `scope` | Stable archive workspace UUID for the approved access scope. |
+| `mode`, `consent` | `plain` or `encrypted`, and the current positive consent generation. Enrolled worker assignments authorize the selected mode. |
+| `profileRevision` | SHA-256 of the exact approved UTF-8 profile file at the pinned Drive location. |
+| `workers` | Array of `{ "account": "worker-permission-id", "workflows": ["inventory"] }` entries. Workflow names are `inventory`, `outbound`, `returns`, `blind-returns`, and `b2c-intake`. Each enrolled worker's existing roster folder must be distinct and readable without edit or upload capability. |
+| `manager`, `writer` | The designated manager's permission ID and the separate Drive writer's permission ID. The manager's roster assignments must cover the enrolled workers. The writer has a server credential and no Beam roster membership. |
+| `masterFolderId` | Distinct folder for master generations in the same approved Shared Drive or explicitly selected My Drive owner binding. The manager needs live read access to this folder and to each authorized inbox. |
+| `keyId`, `verificationKey` | Approved signing key ID and its public Ed25519 JWK fields `kty`, `crv`, and `x`. Provide the manager's verification configuration through an independent trusted handoff. |
+| `recipients` | `null` in plain mode. In encrypted mode, use `generation`, `reader`, `recovery`, and the two verified `fingerprints` from the approved public recipient configuration. |
+| `publication` | Set `false` to collect and review with publication held. Enable publication only on a qualified host with one authoritative archive database for the scope. |
+
+Set `BEAM_ORG_DRIVE_ARCHIVE_DB` to a dedicated absolute SQLite path on the
+host's persistent private local volume, outside the served directory.
+Retain this database and its SQLite recovery files with the Drive data in the
+host recovery plan. All clients in the scope use this authority. A database
+copy, independent replica or another host must never act as a second
+publication authority for the same scope.
+Use `BEAM_ORG_DRIVE_ARCHIVE_WRITER_REFRESH_TOKEN` for the approved writer
+grant to the configured OAuth application. A managed host can supply
+`getArchiveWriterToken`. The grant must cover the exact inbox and master
+folders. Keep the credential in private server configuration and test actual
+folder and inherited account permissions before enabling delivery.
+
+Beam reserves a Drive ID and journals the exact bytes before creating the
+file. A retry uses the same ID and bytes. A verified Drive parent, storage
+identity, metadata tag and media digest are required for an inbox receipt.
+Provider quota or a lost grant keeps unacknowledged work waiting. Drive
+holds the child and master files. The private database holds the signed head
+and atomically compares the predecessor and current writer generation.
+The manager reads back the committed reference and bytes.
+
+Configure future eligible completions only. RAW files, unfinished drafts,
+and past completions remain in their existing storage. Pending work keeps
+its original consent, profile, destination and protection binding. The local
+build and standalone archive reader continue to work offline.
+
+### Organization router contract
+
 The router takes the organization's confidential OAuth configuration and
 `resolveAssignment(locator, permissionId, {signal} = {})`. Resolve the permission ID from the
 actor's own Drive grant and return the approved organization and workspace IDs,

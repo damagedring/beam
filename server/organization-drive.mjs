@@ -196,7 +196,7 @@ export function createOrganizationDriveRouter({
           profileScope: admittedProfile,...(archiveCollection?{archiveCollection:true}:{})});
       }
       if(archiveMethod){
-        return await archiveCollection(archiveRoute,req,{account,generation,signal,assignment,revalidate,
+        return await archiveCollection(archiveRoute,req,{account,generation,signal,assignment,revalidate,accessToken,
           readProfile:()=>provider.profile(accessToken,assignment,signal)});
       }
       if (route === 'profile') {

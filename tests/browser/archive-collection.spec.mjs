@@ -1,35 +1,37 @@
 import {expect,test} from '@playwright/test';
-import {mkdir,readFile} from 'node:fs/promises';
+import {once} from 'node:events';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createOrganizationDriveRouter} from '../../server/organization-drive.mjs';
+import {createOrganizationDriveHost} from '../../server/organization-drive-host.mjs';
 import {createArchiveCollectionService} from '../../server/archive-collection.mjs';
 import {createArchiveCollectionStore} from '../../server/archive-collection-store.mjs';
+import {createArchiveDriveJournal} from '../../server/archive-drive-journal.mjs';
+import {publicationHead} from '../../src/master-archive/publication.js';
 import {digest} from '../../server/organization-drive-provider.mjs';
+import {archiveHostRoster,forwardArchiveHost,syntheticArchiveDrive} from '../fixtures/archive-drive.mjs';
 import {organization,origin,config,profile,workerA,workerB,syntheticProvider} from '../fixtures/organization-drive.mjs';
 import {scope} from '../fixtures/master-archive.mjs';
-import {zip} from '../fixtures/scan-workload.mjs';
-import {chooseInventoryScope,chooseOutboundCarton,clickReceiptAction,enterScan,openCartons,closeScopeReceipt,leaveFinishedLauncher} from './beam-fixture.mjs';
+import {references} from '../fixtures/editor-workbook.mjs';
+import {chooseInventoryScope,chooseOutboundCarton,clickReceiptAction,enterScan,goBeamHome,openCartons,closeScopeReceipt,leaveFinishedLauncher} from './beam-fixture.mjs';
 import {combinedWorkbook} from './reference-fixture.mjs';
 
 const enabled=process.env.BEAM_ORGANIZATION_DRIVE==='1';
 const prefix='/integrations/organization-drive/';
 const entry=origin+'/beam/?organization='+organization;
 const keyId='synthetic-warehouse-publisher';
-const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-const relationships='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const barcode='0001234567890';
-const columns={receipt:'Location',id:'Carton ID',barcode:'Barcode',sku:'SKU',name:'Product Name',brand:'Brand',qty:'Quantity'};
-const workbook=()=>{
-  const cells=values=>values.map((row,index)=>'<row r="'+(index+1)+'">'+row.map((value,column)=>
-    '<c r="'+String.fromCharCode(65+column)+(index+1)+'" t="inlineStr"><is><t>'+value+'</t></is></c>').join('')+'</row>').join('');
-  return {name:'synthetic-shift.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:zip({
-    'xl/workbook.xml':'<workbook xmlns="'+ns+'" xmlns:r="'+relationships+'"><sheets><sheet name="Inventory Carton" sheetId="1" r:id="rId1"/></sheets></workbook>',
-    'xl/_rels/workbook.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+relationships+'/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
-    'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'"><sheetData>'+cells([Object.values(columns),...[
-      ['LOC-A',12],['LOC-B',3],['LOC-C',4],
-    ].map(([location,qty])=>[location,'BOX-1',barcode,'SKU-1','Synthetic garment','Fixture',qty])])+'</sheetData></worksheet>',
-  })};
-};
-const profileText=JSON.stringify({version:1,active:'warehouse',profiles:{warehouse:{name:'Synthetic archive profile',paste:{},file:{},
+const columns={receipt:'Location',id:'Carton ID',sku:'SKU',name:'Product Name',brand:'Brand',qty:'Quantity'};
+const catalog={kind:'sku',name:'SKU Master',columns:{sku:'SKU',barcode:'Product Barcode',name:'Product Name'},
+  rows:[['SKU-1',barcode,'Synthetic garment']]};
+const planned=[['LOC-A',12],['LOC-B',3],['LOC-C',4]];
+const workbook=(explicit=false)=>({...references([catalog,{
+  name:'Inventory Carton',columns:explicit?{...columns,barcode:'Barcode'}:columns,
+  rows:planned.map(([location,qty])=>[location,'BOX-1','SKU-1','Synthetic garment','Fixture',qty,
+    ...(explicit?['000777']:[])]),
+}])[1],name:explicit?'synthetic-barcode-change.xlsx':'synthetic-sku-shift.xlsx'});
+const profileText=JSON.stringify({version:1,active:'warehouse',profiles:{warehouse:{name:'Synthetic archive profile',paste:{},file:{
+  sku:{version:1,kind:'sku',sheetName:catalog.name,signature:Object.values(catalog.columns),headerNames:catalog.columns},
+},
   cartonMappings:{inventory:{sheet:'Inventory Carton',headers:columns}},
 }}});
 const grant=(worker,mode,recipients)=>({
@@ -76,9 +78,12 @@ async function syntheticBrowser(browser,actor,router,onResponse=(_url,response)=
   return {context,page,outside,connect};
 }
 async function prepareInventory(page){
-  await page.locator('#dataClose').click();
+  const chooser=page.waitForEvent('filechooser');
+  await page.locator('#dataDialog').getByRole('button',{name:'RAW 불러오기',exact:true}).click();
+  await (await chooser).setFiles(workbook());
+  await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+  if(!await page.locator('#beamHome').isVisible())await goBeamHome(page);
   await openCartons(page,'Inventory');
-  await page.locator('#cartonFile').setInputFiles(workbook());
   await expect(page.locator('#cartonQuery')).toBeEnabled();
   await expect(page.locator('#cartonImportDialog')).toBeHidden();
 }
@@ -150,10 +155,10 @@ async function provisionReadingKey({context,page},role){
   return result;
 }
 
-async function trustManager(page,keys,{recipients=null,reading=null}={}){
+async function trustManager(page,keys,{recipients=null,reading=null,checkpoint=null}={}){
   const json=(name,value)=>({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
   await page.locator('#organizationArchiveTrust').setInputFiles(json('trusted-archive.json',{
-    scope,keyId,recipients,verificationKey:await crypto.subtle.exportKey('jwk',keys.publicKey),
+    scope,keyId,recipients,checkpoint,verificationKey:await crypto.subtle.exportKey('jwk',keys.publicKey),
   }));
   if(reading)await page.locator('#organizationArchiveReaderKey').setInputFiles({
     name:'synthetic-reading.beam-key',mimeType:'application/octet-stream',buffer:Buffer.from(reading.bytes),
@@ -166,15 +171,15 @@ for(const mode of ['plain','encrypted'])test(mode+' configured archive catches u
   test.skip(!enabled,'Configured organization build required');
   test.setTimeout(120_000);
   const keys=await crypto.subtle.generateKey('Ed25519',true,['sign','verify']);
-  const fixture=syntheticProvider(profileText);
-  fixture.allowWrites();
+  const fixture=syntheticArchiveDrive(profileText);
   let time=Date.parse('2026-12-28T00:00:00Z'),lostWorkerReply=false,lostSwitchReply=false,pendingBytes=0;
   await mkdir(info.outputDir,{recursive:true});
-  const store=createArchiveCollectionStore(info.outputPath('provider.sqlite'),{now:()=>time});
+  const archiveDbPath=info.outputPath('provider.sqlite');
+  const store=createArchiveDriveJournal(archiveDbPath,{now:()=>time});
   const manager={actor:'manager',scope,mode,keyId,inboxes:[workerA.account,workerB.account]};
   const contexts=[];
   let router=()=>Response.json({reason:'expired'},{status:401});
-  let overlapping=null;
+  let overlapping=null,server;
   const respondAsManager=async(url,response)=>{
     if(url.pathname.endsWith('archive-switch')&&response.ok&&!lostSwitchReply){lostSwitchReply=true;return null;}
     if(url.pathname.endsWith('archive-child')&&overlapping&&!overlapping.seen){
@@ -191,12 +196,15 @@ for(const mode of ['plain','encrypted'])test(mode+' configured archive catches u
       [await provisionReadingKey(m,'reader'),await provisionReadingKey(clean,'recovery')]:[null,null];
     const recipients=reading?{generation:1,reader:reading.recipient,recovery:recovery.recipient,
       fingerprints:{reader:reading.fingerprint,recovery:recovery.fingerprint}}:null;
-    const approved=new Map([[manager.actor,manager],[workerA.account,grant(workerA,mode,recipients)],[workerB.account,grant(workerB,mode,recipients)]]);
-    const archiveCollection=createArchiveCollectionService({
-      store,grantFor:({account})=>approved.get(account),
-      trustedKey:request=>request.scope===scope&&request.keyId===keyId?keys.publicKey:null,
-    });
-    router=createOrganizationDriveRouter({...config,...fixture,now:()=>time,archiveCollection});
+    const {kty,crv,x}=await crypto.subtle.exportKey('jwk',keys.publicKey);
+    const rosterPath=info.outputPath('roster.json');
+    await writeFile(rosterPath,JSON.stringify(archiveHostRoster(profileText,{scope,mode,keyId,recipients,
+      verificationKey:{kty,crv,x}})));
+    server=await createOrganizationDriveHost({...config,rosterPath,archiveDbPath,getArchiveWriterToken:fixture.writerToken,
+      request:fixture.request,now:()=>time});
+    server.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    router=req=>forwardArchiveHost(server,req);
     const before=[],during=[];
     const a=await syntheticBrowser(browser,workerA.account,router,async(url,response)=>{
       if(url.pathname.endsWith('archive-submit')&&response.ok&&!lostWorkerReply){
@@ -210,6 +218,11 @@ for(const mode of ['plain','encrypted'])test(mode+' configured archive catches u
     const b=await syntheticBrowser(browser,workerB.account,router);
     contexts.push(b.context);
     await prepareInventory(a.page);await prepareInventory(b.page);
+    await a.page.locator('#cartonFile').setInputFiles(workbook(true));
+    await expect(a.page.locator('#beamNoticeStrip')).toContainText('조직 프로필과 자료 열이 일치하지 않아요');
+    await expect(a.page.locator('#cartonQuery')).toBeEnabled();
+    expect(fixture.attempts).toHaveLength(0);
+    fixture.faults.loseUpload=true;
     await finish(a.page,'LOC-A',12);
     await finish(b.page,'LOC-B',3);
     await leaveFinishedLauncher(b.page,{receipt:'LOC-B'});
@@ -220,6 +233,8 @@ for(const mode of ['plain','encrypted'])test(mode+' configured archive catches u
     await expect.poll(()=>store.list(scope,workerA.account,0,25).latest).toBe(1);
     await expect.poll(()=>store.list(scope,workerB.account,0,25).latest).toBe(1);
     expect(lostWorkerReply).toBe(true);
+    expect(fixture.faults.loseUpload).toBe(false);
+    expect(fixture.attempts).toHaveLength(2);
     await b.page.reload();
     await expect(b.page.locator('#dataDialog')).toBeVisible();
     expect(store.list(scope,workerB.account,0,25).latest).toBe(1);
@@ -286,10 +301,19 @@ for(const mode of ['plain','encrypted'])test(mode+' configured archive catches u
     await expect(status).toContainText('inventory 13');
     await m.page.locator('#organizationArchivePublish').click();
     await expect(status).toContainText('검증된 발행 2');
+    await m.page.reload();
+    if(reading)await m.page.locator('#organizationArchiveReaderKey').setInputFiles({
+      name:'synthetic-reading.beam-key',mimeType:'application/octet-stream',buffer:Buffer.from(reading.bytes),
+    });
+    await expect(status).toContainText('inventory 13');
+    await expect(status).toContainText('검증된 발행 2');
     await clean.connect();
-    await trustManager(clean.page,keys,{recipients,reading:recovery});
+    const handoff=store.head(scope);
+    await trustManager(clean.page,keys,{recipients,reading:recovery,
+      checkpoint:publicationHead(handoff.checkpoint.record,handoff.commitment)});
     await expect(clean.page.locator('#organizationArchiveManagerStatus')).toContainText('inventory 13');
     await expect(clean.page.locator('#organizationArchiveManagerStatus')).toContainText('검증된 발행 2');
+    await expect(clean.page.locator('#organizationArchiveManagerStatus')).not.toContainText('최신 발행 여부 미확인');
     await clean.page.locator('#organizationArchiveResults').getByText(/LOC-A/).first().click();
     const originals=clean.page.locator('#organizationArchiveResults details[open] button').filter({hasText:'원본 저장'});
     await expect(originals).toHaveCount(2);
@@ -313,16 +337,21 @@ for(const mode of ['plain','encrypted'])test(mode+' configured archive catches u
     await expect(s2.locator('article')).toContainText('12 / 12 EA');
     const head=store.head(scope);
     expect(head.checkpoint.record.previous.commitment).toBe(old.commitment);
+    const initialObject=store.object(scope,'',old.checkpoint.record.id);
+    const currentObject=store.object(scope,'',head.checkpoint.record.id);
+    expect(fixture.downloads).toContain(currentObject.fileId);
+    expect(fixture.attempts).toHaveLength(6);
     await info.attach('synthetic-shift-measurements',{
       contentType:'application/json',body:JSON.stringify({mode,beforeScanCommandMs:before,duringCollectionScanCommandMs:during,
         catchupMs,pendingBytesAtLostReceipt:pendingBytes,managerHeapBefore:heapBefore,managerHeapDuring:heapDuring,
-        currentMasterBytes:store.master(scope,head.checkpoint.record.id).length,
-        firstMasterBytes:store.master(scope,old.checkpoint.record.id).length,
+        currentMasterBytes:fixture.files.get(currentObject.fileId).bytes.length,
+        firstMasterBytes:fixture.files.get(initialObject.fileId).bytes.length,
         receivedChildBytes:[...workerAReceipts,...store.list(scope,workerB.account,0,25).rows].map(row=>row.size)}),
     });
     expect([a,b,m,clean].flatMap(client=>client.outside)).toEqual([]);
   }finally{
     await Promise.all(contexts.map(context=>context.close()));
+    if(server)await new Promise(resolve=>server.close(resolve));
     store.close();
   }
 });

@@ -1232,6 +1232,7 @@ export function attachCartonWorkspace({entryProfile,clearScanner,askToConfirm,re
    const productCatalog=getProductCatalog(),canonical=organizationCartonProfile();
    return referenceImporter.read(file,{target:kind,productCatalog,packs:catalogCasePacks(productCatalog),
     rememberedMapping:canonical?.mappings[kind]??cartonProfile(workspaceId).mappings[kind],canonical:!!canonical,
+    readRecoveryCatalog:canonical?.readRecoveryCatalog,
     includeDemand:false,signal:new AbortController().signal}).then(result=>({...result,admission:canonical?.admission}));
   },
   applyInventory(target,scope,revision,candidate,index){

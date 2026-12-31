@@ -1,5 +1,6 @@
 import { assignmentFor } from './organization-drive.mjs';
 import { isDriveId } from '../src/platform/organization-history.js';
+import { organizationArchivePolicy } from './organization-drive-archive.mjs';
 
 const maxAccounts = 500;
 const invalid = () => Error('Invalid organization Drive roster');
@@ -7,7 +8,7 @@ const object = value => value !== null && typeof value === 'object' && !Array.is
 const only = (value, keys) => object(value) && Object.keys(value).every(key => keys.includes(key));
 
 export function createOrganizationDriveRoster(roster) {
-  if (!only(roster, ['organization', 'workspace', 'name', 'profile', 'members']) ||
+  if (!only(roster, ['organization', 'workspace', 'name', 'profile', 'members', 'archive']) ||
       !isDriveId(roster.organization) || !isDriveId(roster.workspace) ||
       !only(roster.profile, ['driveId', 'ownerId', 'folderId', 'fileId']) ||
       !Array.isArray(roster.members) || !roster.members.length || roster.members.length > maxAccounts) throw invalid();
@@ -46,7 +47,8 @@ export function createOrganizationDriveRoster(roster) {
     }
   }
 
-  return {organization, resolveAssignment(locator, account, {signal} = {}) {
+  const archive = roster.archive === undefined ? null : organizationArchivePolicy(roster.archive, assignments);
+  return {organization, archive, resolveAssignment(locator, account, {signal} = {}) {
     signal?.throwIfAborted();
     const assignment = locator === organization ? assignments.get(account) : null;
     return assignment ? structuredClone(assignment) : null;

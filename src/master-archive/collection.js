@@ -1,13 +1,13 @@
 import {readInspectionFrame} from '../inspection-archive/frame.js';
 import {archiveCanonicalBytes} from '../inspection-archive/canonical-json.js';
-import {readMasterContainer} from './container.js';
 import {createMasterManager} from './manager.js';
 import {digestPattern,fail,guard,hashBlob,hashBytes,maxMasterMembers} from './master-frame.js';
-import {boundArchiveCheckpoint,publicationHead,signArchiveCheckpoint,verifyArchiveCheckpoint} from './publication.js';
+import {boundArchiveCheckpoint,inspectPublishedArchive,publicationHead,signArchiveCheckpoint,verifyArchiveCheckpoint} from './publication.js';
 
 const intervalMs=60_000, reconciliationMs=5*intervalMs;
 const code=error=>error?.code??'collection-unavailable';
-const unauthorized=error=>[401,403,409].includes(error?.status)&&code(error)!=='archive-cursor';
+const recoverableStorageIssues=new Set(['archive-cursor','archive-drive-object','archive-drive-bytes','archive-drive-missing']);
+const unauthorized=error=>[401,403,409].includes(error?.status)&&!recoverableStorageIssues.has(code(error));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const sameHead=(a,b)=>a?.id===b?.id&&a?.commitment===b?.commitment&&a?.generation===b?.generation;
 const sorted=values=>[...values].sort();
@@ -42,13 +42,6 @@ async function reconcileInbox({client,journal,inbox,scope,inventory,authorize}){
   return latest===cursor?null:{code:'receipt-window-limit',pending:latest-cursor};
 }
 
-async function inspectMaster({file,scope,key,exchange,authorize}){
-  const result=await readMasterContainer({file,scope,key,exchange,authorize});
-  if(result.indexRebuilt||result.damage.size)fail('publication-body');
-  for(const hash of result.entries.keys())await result.member(hash,{authorize});
-  return {scope:result.manifest.scope,mode:result.manifest.mode,generation:result.generation,
-    catalog:result.manifest.catalogHash,history:result.manifest.journalHash,entries:new Set(result.entries.keys())};
-}
 
 const withCounts=({manager,cutoff,issues,changes,pendingDecisions})=>({
   master:manager.summary(),cutoff,issues,changes,
@@ -68,7 +61,8 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
       await guard(canUse);
       const next=await client.manager();
       await guard(canUse);
-      if(!next||next.scope!==scope||next.mode!==mode||next.keyId!==keyId||!same(sorted(next.inboxes),inboxes))fail('archive-binding-changed');
+      if(!next||next.scope!==scope||next.mode!==mode||next.keyId!==keyId||
+        next.publication!==grant.publication||!same(sorted(next.inboxes),inboxes))fail('archive-binding-changed');
     }catch(error){
       if(epoch===authorityEpoch){lastIssue=code(error);revoke();}
       throw error;
@@ -138,7 +132,7 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
     fail('publication-continuity');
   }
 
-  const inspect=file=>inspectMaster({file,scope,key,exchange,authorize:canUse});
+  const inspect=file=>inspectPublishedArchive({file,scope,key,exchange,authorize:canUse});
   async function readHead(rows){
     const cached=await journal.checkpoint(),committed=await journal.anchor();
     const anchors=[checkpointReference,committed].filter(Boolean);
@@ -271,7 +265,7 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
     return task;
   }
   const refresh=()=>operation(refreshOne);
-  const publicationReady=()=>headChecked&&(!lastVerified||freshness==='verified');
+  const publicationReady=()=>grant.publication!==false&&headChecked&&(!lastVerified||freshness==='verified');
   function snapshot(){
     if(!canUse())return null;
     if(!authorized)return {freshness:'unknown',lastIssue};

@@ -26,12 +26,15 @@ async function readBytes(request,limit,signal){
   if(size!==null&&(!/^\d+$/.test(size)||Number(size)>limit))invalid();
   const reader=request.body?.getReader();
   if(!reader)invalid();
+  const cancel=()=>{void reader.cancel().catch(()=>{});};
+  signal.addEventListener('abort',cancel,{once:true});
   const chunks=[];
   let received=0;
   try{
     while(true){
       signal.throwIfAborted();
       const {done,value}=await reader.read();
+      signal.throwIfAborted();
       if(done)break;
       received+=value.byteLength;
       if(received>limit)invalid();
@@ -39,7 +42,7 @@ async function readBytes(request,limit,signal){
     }
     if(!received)invalid();
     return Buffer.concat(chunks,received);
-  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  }finally{signal.removeEventListener('abort',cancel);await reader.cancel().catch(()=>{});reader.releaseLock();}
 }
 
 function validDestination(destination,target){
@@ -78,9 +81,9 @@ function verifyManager(grant,{account,assignment:{streams}}){
   return grant;
 }
 
-export function createArchiveCollectionService({store,grantFor,trustedKey}){
+export function createArchiveCollectionService({store,grantFor,trustedKey,publication}){
   return async function handle(route,req,context){
-    const {account,generation,signal,assignment,revalidate,readProfile}=context;
+    const {account,generation,signal,assignment,revalidate,readProfile,accessToken}=context;
     const params=new URL(req.url).searchParams, lookup=key=>params.get(key);
     const grant=await grantFor({account,assignment,signal});
     const workerRoute=['binding','lookup','submit'].includes(route);
@@ -95,15 +98,26 @@ export function createArchiveCollectionService({store,grantFor,trustedKey}){
       if(!exact(fresh,binding))fail(409,'archive-binding-changed');
       return current;
     };
-    const checkedId=key=>{const value=lookup(key);if(!id(value))invalid();return value;};
-    if(workerRoute){
+    const verifyProfile=async()=>{
       const live=await readProfile();
       if(live.fileId!==binding.profile.fileId||live.revision!==binding.profile.revision)denied();
+      return verifyCurrent();
+    };
+    const authority={binding,generation,signal,accessToken,authorize:workerRoute?verifyProfile:verifyCurrent};
+    const exposed=async value=>{
+      const result=await value;
       await verifyCurrent();
-      if(route==='binding')return json(binding);
+      return result;
+    };
+    const folder=target=>store.checkAccess?.(target,authority);
+    const checkedId=key=>{const value=lookup(key);if(!id(value))invalid();return value;};
+    if(workerRoute){
+      await verifyProfile();
+      await folder(inbox);
+      if(route==='binding')return json(await exposed(binding));
       const deliveryId=checkedId('id');
       if(route==='lookup'){
-        const receipt=store.receipt(scope,inbox,deliveryId);
+        const receipt=await exposed(store.receipt(scope,inbox,deliveryId,authority));
         if(!receipt)return missing();
         if(receipt.binding.actor!==account||!exact(receipt.binding,binding))denied();
         return json(receipt);
@@ -114,30 +128,33 @@ export function createArchiveCollectionService({store,grantFor,trustedKey}){
       const body=await readBytes(req,maxArchiveBodyBytes+32,signal);
       const frame=await readInspectionFrame(new Blob([body])).catch(invalid);
       if(frame.mode!==binding.mode)invalid();
-      const after=await readProfile();
-      if(after.fileId!==binding.profile.fileId||after.revision!==binding.profile.revision)denied();
-      await verifyCurrent();
-      return json(store.submit({binding,id:deliveryId,workflow,revision,digest:sha,body},exact));
+      await verifyProfile();
+      return json(await exposed(store.submit({binding,id:deliveryId,workflow,revision,digest:sha,body},exact,authority)));
     }
     await verifyCurrent();
-    if(route==='manager')return json({scope,mode:binding.mode,keyId:binding.keyId,inboxes:binding.inboxes});
+    if(route==='manager')return json({scope,mode:binding.mode,keyId:binding.keyId,inboxes:binding.inboxes,
+      ...(publication===false?{publication:false}:{}),
+    });
     if(route==='changes'||route==='inventory'||route==='child'){
       const requested=checkedId('inbox');
       if(!binding.inboxes.includes(requested))denied();
-      if(route==='child')return file(store.child(scope,requested,checkedId('id')));
+      await folder(requested);
+      if(route==='child')return file(await exposed(store.child(scope,requested,checkedId('id'),authority)));
       const value=lookup('cursor');
       if(!/^(0|[1-9]\d{0,14})$/.test(value??''))invalid();
-      return json(store.list(scope,requested,Number(value),route==='inventory'?50:25));
+      return json(await exposed(store.list(scope,requested,Number(value),route==='inventory'?50:25)));
     }
-    if(route==='head')return json(store.head(scope));
-    if(route==='checkpoint')return json(store.checkpoint(scope,checkedId('id'))??missing());
-    if(route==='master')return file(store.master(scope,checkedId('id')));
-    if(route==='staged')return file(store.staged(scope,checkedId('id')));
-    if(route==='lease')return json(store.lease(scope,generation));
+    await folder(null);
+    await verifyCurrent();
+    if(route==='head')return json(await exposed(store.head(scope)));
+    if(route==='checkpoint')return json(await exposed(store.checkpoint(scope,checkedId('id')))??missing());
+    if(route==='master')return file(await exposed(store.master(scope,checkedId('id'),authority)));
+    if(route==='staged')return file(await exposed(store.staged(scope,checkedId('id'),authority)));
+    if(route==='lease')return json(await exposed(store.lease(scope,generation)));
     if(route==='stage'){
       const candidate=checkedId('id'),bytes=await readBytes(req,maxMasterFileBytes,signal);
       await verifyCurrent();
-      return json(store.stage(scope,candidate,bytes));
+      return json(await exposed(store.stage(scope,candidate,bytes,authority)));
     }
     const packet=await readBytes(req,32*1024,signal).then(bytes=>{
       try{return JSON.parse(bytes);}catch{return invalid();}
@@ -149,6 +166,6 @@ export function createArchiveCollectionService({store,grantFor,trustedKey}){
       packet.checkpoint.record.cutoff.some(row=>!binding.inboxes.includes(row?.[0])))invalid();
     const commitment=await verifyArchiveCheckpoint(packet.checkpoint,trustedKey).catch(invalid);
     await verifyCurrent();
-    return json(store.switchHead(scope,generation,packet.writer,packet.checkpoint,commitment));
+    return json(await exposed(store.switchHead(scope,generation,packet.writer,packet.checkpoint,commitment,authority)));
   };
 }

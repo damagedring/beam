@@ -1,13 +1,14 @@
 import { createReadStream } from 'node:fs';
-import { open, readFile, realpath, stat } from 'node:fs/promises';
+import { lstat, open, readFile, realpath, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, isAbsolute, resolve, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { beamResponseHeaders } from './http-response-policy.mjs';
 import { createLoginAdmission, createLoginClientResolver } from './login-admission.mjs';
 import { createOrganizationDriveRouter } from './organization-drive.mjs';
 import { createOrganizationDriveRoster } from './organization-drive-roster.mjs';
+import { archiveWriterRefresh, connectOrganizationArchive } from './organization-drive-archive.mjs';
 
 const entry = '/beam/';
 const prefix = '/integrations/organization-drive/';
@@ -57,20 +58,41 @@ export async function loadOrganizationDriveRoster(filepath, dist) {
 export async function createOrganizationDriveHost({
   origin, rosterPath, clientId, clientSecret, stateSecret, trustedProxy, distDirectory = distPath,
   request, getDocsWriterToken, docsWriterAccount, authorizeDocsPublication, admitLogin = createOrganizationLoginAdmission(),
+  archiveDbPath, getArchiveWriterToken, archiveStoreOptions, now,
 }) {
   const dist = await realpath(distDirectory);
   const index = await realpath(resolve(dist, 'index.html'));
   if (!under(dist, index) || !(await readFile(index, 'utf8')).includes('id="organizationDriveConnect"')) {
     throw Error('Build Beam with BEAM_ORGANIZATION_DRIVE=1 first');
   }
-  const roster = await loadOrganizationDriveRoster(rosterPath, dist);
+  const {archive, ...roster} = await loadOrganizationDriveRoster(rosterPath, dist);
   const resolveClient = createLoginClientResolver(trustedProxy);
-  const route = createOrganizationDriveRouter({
-    origin, entryPath: entry, ...roster, clientId, clientSecret, stateSecret,
-    request, admitLogin, protectedHistory: true, getDocsWriterToken, docsWriterAccount, authorizeDocsPublication,
-  });
+  let collection;
+  if (archive) {
+    if (!archiveDbPath || !isAbsolute(archiveDbPath) || typeof getArchiveWriterToken !== 'function') {
+      throw Error('Set the private archive database path and separate Drive writer');
+    }
+    const directory = await realpath(dirname(archiveDbPath));
+    const filename = resolve(directory, basename(archiveDbPath));
+    if (under(dist, filename) || filename === await realpath(rosterPath)) throw Error('Use a separate private archive database');
+    const existing = await lstat(filename).catch(error => { if (error.code !== 'ENOENT') throw error; });
+    if (existing && (!existing.isFile() || existing.nlink !== 1)) throw Error('Use a dedicated archive database file');
+    collection = await connectOrganizationArchive({policy: archive, filename, request, getWriterToken: getArchiveWriterToken,
+      storeOptions: {now, ...archiveStoreOptions}});
+  }
+  let route;
+  try {
+    route = createOrganizationDriveRouter({
+      origin, entryPath: entry, ...roster, clientId, clientSecret, stateSecret,
+      request, now, admitLogin, protectedHistory: true, getDocsWriterToken, docsWriterAccount, authorizeDocsPublication,
+      archiveCollection: collection?.service,
+    });
+  } catch (error) {
+    collection?.close();
+    throw error;
+  }
 
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     const stop = new AbortController();
     res.once('close', () => stop.abort());
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -121,6 +143,8 @@ export async function createOrganizationDriveHost({
       else res.writeHead(error instanceof URIError ? 400 : 500, {[cacheControl]: 'no-store'}).end();
     }
   }, {requestTimeout: 30_000, headersTimeout: 15_000});
+  if (collection) server.once('close', collection.close);
+  return server;
 }
 
 export async function serveOrganizationDrive(env = process.env) {
@@ -130,6 +154,11 @@ export async function serveOrganizationDrive(env = process.env) {
     origin: env.BEAM_ORG_DRIVE_ORIGIN, rosterPath: env.BEAM_ORG_DRIVE_ROSTER,
     clientId: env.BEAM_ORG_DRIVE_CLIENT_ID, clientSecret: env.BEAM_ORG_DRIVE_CLIENT_SECRET,
     stateSecret: env.BEAM_ORG_DRIVE_STATE_SECRET, trustedProxy: env.BEAM_ORG_TRUSTED_PROXY,
+    archiveDbPath: env.BEAM_ORG_DRIVE_ARCHIVE_DB,
+    getArchiveWriterToken: env.BEAM_ORG_DRIVE_ARCHIVE_WRITER_REFRESH_TOKEN ? archiveWriterRefresh({
+      clientId: env.BEAM_ORG_DRIVE_CLIENT_ID, clientSecret: env.BEAM_ORG_DRIVE_CLIENT_SECRET,
+      refreshToken: env.BEAM_ORG_DRIVE_ARCHIVE_WRITER_REFRESH_TOKEN,
+    }) : undefined,
   });
   return server.listen(port, '127.0.0.1', () => process.stdout.write('Beam organization Drive host ready on port ' + port + '\n'));
 }
