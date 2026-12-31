@@ -18,6 +18,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  const table=make('div','inspection-table-grid'),head=make('div','inspection-table-head'),body=make('div','inspection-table-body');
  head.setAttribute('role','row');body.setAttribute('role','rowgroup');table.append(head,body);viewport.append(table);
  const footer=make('div','inspection-table-footer'),count=make('span'),detail=make('span','inspection-table-detail'),copy=button('', 'inspection-table-copy');footer.append(count,detail,copy);
+ const panelChrome=[toolbar,sourceNote,footer];
  const picker=make('div','inspection-table-filter');picker.hidden=true;picker.setAttribute('role','dialog');picker.setAttribute('aria-modal','false');picker.tabIndex=-1;
  panel.append(toolbar,sourceNote,viewport,footer,picker);
  document.body.append(toggle,panel);
@@ -43,6 +44,16 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   const value=Math.round(pixels)+'px';
   if(node.style.getPropertyValue(name)!==value)node.style.setProperty(name,value);
  }
+ function minimumPanelHeight(){
+  const chrome=panelChrome.map(rect).filter(Boolean);
+  const panelStyle=window.getComputedStyle(panel),gridStyle=window.getComputedStyle(viewport);
+  const gridHeight=HEAD+ROW+parseFloat(gridStyle.borderBlockStartWidth)+parseFloat(gridStyle.borderBlockEndWidth);
+  setOffset(viewport,'min-block-size',Math.ceil(gridHeight));
+  const padding=parseFloat(panelStyle.paddingBlockStart)+parseFloat(panelStyle.paddingBlockEnd);
+  const borders=parseFloat(panelStyle.borderBlockStartWidth)+parseFloat(panelStyle.borderBlockEndWidth);
+  const gaps=chrome.length*parseFloat(panelStyle.rowGap);
+  return Math.ceil(chrome.reduce((height,part)=>height+part.height,gridHeight+padding+borders+gaps));
+ }
  function geometry(){
   const subject=rect(root),id=rect(identity());
   if(!subject)return;
@@ -50,9 +61,11 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   const bottom=lower.length?Math.min(...lower.map(r=>r.top))-8:window.innerHeight-14;
   const headerEdge=Math.max(0,...headerParts.map(node=>rect(node)?.bottom??0));
   const topFloor=Math.max(56,Math.ceil(headerEdge)+8);
-  const top=clamp((id?.bottom??subject.top)+12,topFloor,Math.max(topFloor,bottom-150));
+  const minimumHeight=opened?minimumPanelHeight():150;
+  const top=clamp((id?.bottom??subject.top)+12,topFloor,Math.max(topFloor,bottom-minimumHeight));
   setOffset(panel,'--source-table-top',top);
   setOffset(panel,'--source-table-bottom',Math.max(0,window.innerHeight-bottom));
+  panel.toggleAttribute('data-table-overflow',opened&&bottom-topFloor<minimumHeight);
   const toggleTop=Math.max(top,Math.min(window.innerHeight-58,bottom-48));
   setOffset(toggle,'--source-toggle-top',toggleTop);
  }
@@ -61,7 +74,7 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
   if(!opened||geometryFrame)return;
   geometryFrame=window.requestAnimationFrame(()=>{
    geometryFrame=0;
-   if(opened)geometry();
+   if(opened){geometry();drawWindow();}
   });
  }
  window.addEventListener('scroll',queueGeometry,{passive:true});
@@ -149,7 +162,8 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  function open({keyboard=false,fromToggle=false}={}){
   if(opened)return;const selected=eligible();if(!selected)return;
   clearTimeout(closeTimer);currentScope=selected.key;restoreView=rememberedView;rememberedView=null;gestureReadyAt=performance.now()+220;reverseWheel=0;reverseAt=0;innerWheelAt=0;returnTouch=null;opened=true;panel.hidden=false;panel.removeAttribute('data-closing');toggle.hidden=true;toggle.setAttribute('aria-expanded','true');
-  for(const node of [...headerParts,...docks()])if(node)boundsObserver.observe(node);
+  panel.scrollTop=0;
+  for(const node of [...headerParts,...docks(),...panelChrome])if(node)boundsObserver.observe(node);
   updateLabels();geometry();muteUnderlying();void load(true);
   if(keyboard)viewport.focus({preventScroll:true});
   else if(fromToggle)panel.focus({preventScroll:true});
@@ -398,10 +412,10 @@ export function attachInspectionTable({root,identity,docks,scanner,l,capture,pro
  // A fresh down-pull at the table's top returns to the scan screen. Scrolling
  // within the table, filtering, horizontal gestures or selecting never closes it.
  let reverseWheel=0,reverseAt=0,innerWheelAt=0,returnTouch=null;
- const canReturn=target=>opened&&performance.now()>=gestureReadyAt&&picker.hidden&&!drag&&!headerSelect&&!columnDrag&&!resizeDrag&&panel.contains(target)&&!isEditable(target)&&viewport.scrollTop<=1;
+ const canReturn=target=>opened&&performance.now()>=gestureReadyAt&&picker.hidden&&!drag&&!headerSelect&&!columnDrag&&!resizeDrag&&panel.contains(target)&&!isEditable(target)&&viewport.scrollTop<=1&&panel.scrollTop<=1;
  panel.addEventListener('wheel',event=>{
   const now=performance.now();
-  if(event.ctrlKey||event.shiftKey||Math.abs(event.deltaX)>Math.abs(event.deltaY)||event.deltaY>=0||viewport.scrollTop>1){reverseWheel=0;innerWheelAt=now;return;}
+  if(event.ctrlKey||event.shiftKey||Math.abs(event.deltaX)>Math.abs(event.deltaY)||event.deltaY>=0||viewport.scrollTop>1||panel.scrollTop>1){reverseWheel=0;innerWheelAt=now;return;}
   if(!canReturn(event.target)||now-innerWheelAt<180)return;
   const delta=-event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?viewport.clientHeight:1);
   reverseWheel=now-reverseAt>350?delta:reverseWheel+delta;reverseAt=now;

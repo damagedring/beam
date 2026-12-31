@@ -33,8 +33,8 @@ test.describe('compact source table trigger',()=>{
  const trigger=page=>page.locator('.inspection-table-toggle:visible');
  const settle=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 
- async function outboundWithExceptions(page,width){
-  await page.setViewportSize({width,height:844});
+ async function outboundWithExceptions(page,width,height=844){
+  await page.setViewportSize({width,height});
   await loadCartons(page,'Outbound');
   await chooseOutboundCarton(page,'OUT-1','BOX-1');
   const scan=page.locator('#cartonScan');
@@ -99,6 +99,91 @@ test.describe('compact source table trigger',()=>{
    await expect(columns).toHaveAttribute('aria-expanded','true');
    await page.keyboard.press('Escape');
    await expect(columns).toHaveAttribute('aria-expanded','false');
+   await page.keyboard.press('Escape');
+   await expect(page.locator('#cartonScan')).toBeFocused();
+  });
+
+  test('short phone Table shows a complete record at page top and through scroll transitions',async({beam:page},info)=>{
+   await page.evaluate(()=>{
+    localStorage.setItem('returns-app-language','en');
+    localStorage.setItem('returns-app-theme','dark');
+   });
+   await page.reload();
+   await outboundWithExceptions(page,initialWidth,initialWidth===360?740:844);
+   await page.setViewportSize({width:360,height:740});
+   await page.evaluate(()=>window.scrollTo(0,0));
+   const table=panel(page,'cartonInspection'),viewport=table.getByRole('grid');
+   async function activate(){
+    await settle(page);
+    const entry=await trigger(page).boundingBox();
+    const x=entry.x+entry.width/2,y=entry.y+entry.height/2;
+    expect(await trigger(page).evaluate((button,{x,y})=>button.contains(document.elementFromPoint(x,y)),{x,y})).toBe(true);
+    if(initialWidth===360)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
+    await expect(table.getByRole('button',{name:'Accepted 3'})).toBeVisible();
+   }
+   await activate();
+   const geometry=[];
+   async function record(label,{fullRecord=true}={}){
+    await settle(page);
+    const state=await table.evaluate(node=>{
+     const grid=node.querySelector('[role=grid]'),view=grid.getBoundingClientRect(),panel=node.getBoundingClientRect();
+     const head=grid.querySelector('.inspection-table-head').getBoundingClientRect();
+     const dockTop=document.querySelector('#cartonPrimaryActions').getBoundingClientRect().top;
+     const headerBottom=Math.max(...[...document.querySelectorAll('body > header, body > header > .toolbar, body > header .beam-header-nav')].map(el=>el.getBoundingClientRect().bottom));
+     const gridTop=Math.max(panel.top,view.top+grid.clientTop),bottom=Math.min(panel.bottom,view.top+grid.clientTop+grid.clientHeight);
+     const top=Math.max(gridTop,head.bottom),headVisible=Math.max(0,Math.min(bottom,head.bottom)-Math.max(gridTop,head.top));
+     const rows=[...grid.querySelectorAll('[data-table-row]')].map(row=>{
+      const box=row.getBoundingClientRect(),center=row.querySelector('.inspection-table-cell').getBoundingClientRect();
+      const visible=Math.max(0,Math.min(box.bottom,bottom)-Math.max(box.top,top));
+      return {height:box.height,visible,hit:row.contains(document.elementFromPoint(center.x+center.width/2,box.y+box.height/2))};
+     });
+     return {height:innerHeight,scrollY,headerBottom,dockTop,panelTop:panel.top,panelBottom:panel.bottom,
+      panelScrollTop:node.scrollTop,gridHeight:grid.clientHeight,gridScrollTop:grid.scrollTop,
+      headHeight:head.height,headVisible,rows};
+    });
+    geometry.push({label,...state});
+    expect.soft(state.panelTop-state.headerBottom,label).toBeGreaterThanOrEqual(0);
+    expect.soft(state.dockTop-state.panelBottom,label).toBeGreaterThanOrEqual(0);
+    expect.soft(state.headVisible,label).toBeGreaterThanOrEqual(state.headHeight-.5);
+    expect.soft(state.gridHeight,label).toBeGreaterThanOrEqual(state.headHeight+34);
+    if(fullRecord)expect.soft(state.rows.some(row=>row.visible>=row.height-.5&&row.hit),label).toBe(true);
+    await page.screenshot({path:info.outputPath(`${label}.png`)});
+    return state;
+   }
+   expect((await record('740-direct-open')).scrollY).toBe(0);
+   for(const height of [740,640]){
+    await page.setViewportSize({width:360,height});
+    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+    expect((await record(`${height}-page-bottom`)).scrollY).toBeGreaterThan(0);
+    const partialScroll=height===640?await viewport.evaluate(node=>{
+     node.scrollTop=1;return node.scrollTop;
+    }):null;
+    await page.evaluate(()=>window.scrollTo(0,0));
+    const top=await record(`${height}-back-top`,{fullRecord:height!==640});
+    expect(top.scrollY).toBe(0);
+    if(partialScroll!==null){
+     expect(partialScroll).toBe(1);
+     expect(top.gridScrollTop).toBe(partialScroll);
+    }
+    await viewport.evaluate(node=>{node.scrollTop=node.scrollHeight-node.clientHeight;});
+    await record(`${height}-grid-bottom`);
+   }
+   await page.setViewportSize({width:360,height:570});
+   await settle(page);
+   await table.evaluate(node=>{
+    const grid=node.querySelector('[role=grid]');grid.scrollTop=0;
+    node.scrollTop+=grid.getBoundingClientRect().top-node.getBoundingClientRect().top;
+   });
+   expect.soft((await record('570-panel-scroll')).panelScrollTop).toBeGreaterThan(0);
+   await page.keyboard.press('Escape');
+   await expect(page.locator('#cartonScan')).toBeFocused();
+   await page.setViewportSize({width:360,height:640});
+   await trigger(page).scrollIntoViewIfNeeded();
+   await activate();
+   expect((await record('640-open-after-scroll')).scrollY).toBeGreaterThan(0);
+   await page.evaluate(()=>window.scrollTo(0,0));
+   expect((await record('640-reopened-back-top')).scrollY).toBe(0);
+   await writeFile(info.outputPath('short-table-geometry.json'),JSON.stringify(geometry,null,2));
    await page.keyboard.press('Escape');
    await expect(page.locator('#cartonScan')).toBeFocused();
   });
