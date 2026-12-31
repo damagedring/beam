@@ -167,12 +167,12 @@ test('coarse-pointer Outbound can tap the scan well through the two-row breakpoi
       });
     }
   };
-  await verifyWidths('ko',[320,361,375,380,388,390,397,398,420,421]);
+  await verifyWidths('ko',[320,361,375,380,388,390,397,398,420,421,480,481,500,520,521,550]);
   await page.locator('#fileMenuButton').click();
   await page.locator('#language').click();
   await page.locator('#fileMenuButton').click();
   await expect(page.locator('html')).toHaveAttribute('lang','en');
-  await verifyWidths('en',[375,389,390,397,398,420,421]);
+  await verifyWidths('en',[375,389,390,397,398,420,421,480,481,500,520,521,550]);
   await enterScan(scanner,'0001234567890');
   await expect(page.locator('#cartonInspectionCount')).toHaveText('1 / 3 EA');
 });

@@ -161,7 +161,8 @@ export function attachEntryDock({field,l,profile,prepare,valid,canEdit,capture})
  toggle.type='button';toggle.className='entry-toggle';
  toggle.innerHTML='<svg viewBox="0 0 32 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 10h8M6 6v8"/><rect x="13" y="3" width="17" height="14" rx="3"/><path d="M19 7v6m-1-6h2m-2 6h2"/></svg>';
  strip.className='entry-strip';strip.hidden=true;
- host.append(strip,toggle);
+ host.prepend(toggle);
+ host.append(strip);
  let armed=false,draft=null,saving=false;
  const suspended=new Map();
  const draftKey=scope=>scope.draftKey??scope.key;

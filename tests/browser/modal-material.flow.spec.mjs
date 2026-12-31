@@ -123,6 +123,12 @@ for(const workflow of ['Returns','Outbound','Inventory']) test(workflow+' keeps 
  expect(await contrast(scan)).toBeGreaterThanOrEqual(4.5);
  const submit=page.locator(returns?'#scanbutton':'#cartonAdd');
  if(workflow!=='Inventory'){
+  const toggle=stack.locator('.entry-toggle');
+  await scan.press('Shift+Tab');
+  await expect(toggle).toBeFocused();
+  await expect(toggle.locator('svg')).toHaveCSS('outline-style','solid');
+  await toggle.press('Tab');
+  await expect(scan).toBeFocused();
   await scan.press('Tab');
   await expect(submit).toBeFocused();
   await expect(submit).toHaveCSS('outline-style',/^(solid|auto)$/);
