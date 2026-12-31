@@ -341,20 +341,36 @@
   }
   /* Match the fixed Returns owner for both ASN and checked-workbook actions. */
   html[data-theme] :is(#sheetWorkspace #beamTerminal,#physicalActive[data-reference-returns]):has(form[data-entry]) [data-returns-action-dock],
-  html[data-theme] .inspection-console:has(form[data-entry]) :is(#returnLedgerFooter,#cartonPrimaryActions,#physicalPrimaryActions,[data-returns-action-dock]){
+  html[data-theme] .inspection-console:has(form[data-entry]) #cartonPrimaryActions{
    inline-size:184px;inset-inline-end:12px;right:12px
   }
   #physicalActive[data-reference-returns]:has(form[data-entry]) #physicalPrimaryActions .inspection-sheet-actions{
    max-inline-size:100%
   }
-  html[data-theme] .inspection-console:has(form[data-entry]) :is(#returnPrimaryActions,#cartonPrimaryActions,#physicalPrimaryActions) :is(#confirmInspection,#physicalFinish,#cartonFinish,.inspection-action-primary):not([hidden]){
+  html[data-theme] .inspection-console:has(form[data-entry]) :is(#returnPrimaryActions,#cartonPrimaryActions,#physicalActive[data-reference-returns] #physicalPrimaryActions) :is(#confirmInspection,#physicalFinish,#cartonFinish,.inspection-action-primary):not([hidden]){
    min-inline-size:44px;inline-size:44px;padding:0;font-size:0;white-space:nowrap
   }
-  .inspection-console:has(form[data-entry]) :is(#returnPrimaryActions,#physicalPrimaryActions,#cartonPrimaryActions) :is(#confirmInspection,#physicalFinish,#cartonFinish,.inspection-action-primary)::after{
+  .inspection-console:has(form[data-entry]) :is(#returnPrimaryActions,#cartonPrimaryActions,#physicalActive[data-reference-returns] #physicalPrimaryActions) :is(#confirmInspection,#physicalFinish,#cartonFinish,.inspection-action-primary)::after{
    display:block;content:'✓';font:700 18px var(--font-ui);color:inherit
   }
   html[data-theme] .inspection-console:has(form[data-entry]) .inspection-identity-widget{
    max-inline-size:182px;inset-inline-start:12px
+  }
+ }
+ /* Without a workbook, the waybill actions share the grid until the
+    workstation breakpoint. Keep the full row available for longer labels. */
+ @media(min-width:1061px) and (width < 1201px), (min-width:1061px) and (height < 760px){
+  #physicalActive:not([data-reference-returns]) #physicalPrimaryActions .inspection-sheet-actions{max-inline-size:100%}
+ }
+ @media(min-width:1201px) and (min-height:760px){
+  #physicalActive:not([data-reference-returns]):has(form[data-entry]) #physicalPrimaryActions{
+   inline-size:184px;inset-inline-end:12px
+  }
+  #physicalActive:not([data-reference-returns]):has(form[data-entry]) #physicalPrimaryActions .inspection-action-primary:not([hidden]){
+   min-inline-size:44px;inline-size:44px;padding:0;font-size:0;white-space:nowrap
+  }
+  #physicalActive:not([data-reference-returns]):has(form[data-entry]) #physicalPrimaryActions .inspection-action-primary::after{
+   display:block;content:'✓';font:700 18px var(--font-ui);color:inherit
   }
  }
  @media(min-width:1061px) and (max-width:1200px){
@@ -366,8 +382,8 @@
   :is(#beamTerminal,#physicalActive[data-reference-returns]) [data-entry] .entry-strip label{
    flex-basis:80px;padding-inline-start:6px
   }
-  html:lang(en) #physicalActive[data-reference-returns] [data-entry] .entry-strip label:first-child{
-   min-inline-size:106px
+  html:lang(en) #physicalActive[data-reference-returns] [data-entry] .entry-strip label{
+   flex:1 0 100%;max-width:100%
   }
   :is(#beamTerminal,#physicalActive[data-reference-returns]) [data-entry] .entry-strip label:not([data-valid]){
    padding-inline-end:4px

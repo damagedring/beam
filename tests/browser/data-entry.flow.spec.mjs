@@ -31,7 +31,7 @@ async function startInspection(page,workflow){
    await page.locator('#physicalReturnsChoose').click();
    await page.locator('#physicalStore').fill('Fictional store');
    await page.getByRole('button',{name:'Fictional store',exact:true}).click();
-   await page.locator('#physicalWaybillForm').getByRole('button',{name:'검수 시작',exact:true}).click();
+   await page.locator('#physicalWaybillForm button[type=submit]').click();
   }
  }else if(workflow==='Returns')await returnsInspection(page,{singleOrder:true});
  else{
@@ -298,6 +298,7 @@ async function physicalGeometry(dock,watchMotion){
  const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
  const problems=new Set();
  const selectors=['#physicalPause','#physicalExportCurrent','#physicalFinish','#physicalUndo','#physicalScanSubmit','#physicalScanForm .entry-toggle'];
+ if(!dock.closest('[data-reference-returns]'))selectors.push('#physicalResultsTrigger','#physicalActivityExpand','#physicalRecentTitle');
  const buttons=selectors.map(selector=>document.querySelector(selector));
  function measure(){
   const r=dock.getBoundingClientRect(),boxes=buttons.map(button=>button.getBoundingClientRect());
@@ -323,11 +324,17 @@ async function physicalGeometry(dock,watchMotion){
  return {frames,problems:[...problems]};
 }
 
-for(const language of ['ko','en'])for(const motion of ['reduce','no-preference']){
- test('Reference physical dock '+language+' '+motion,async({beam:page})=>{
+for(const workflow of ['Reference','Direct'])for(const language of ['ko','en'])for(const motion of ['reduce','no-preference']){
+ test(workflow+' physical dock '+language+' '+motion,async({beam:page})=>{
   await page.emulateMedia({reducedMotion:motion});
   await page.setViewportSize({width:1440,height:840});
-  await openReferenceInspection(page,language);
+  const direct=workflow==='Direct';
+  if(direct){
+   await page.evaluate(lang=>localStorage.setItem('returns-app-language',lang),language);
+   await startInspection(page,'Direct');
+   await expect(page.locator('#physicalActive')).not.toHaveAttribute('data-reference-returns','');
+   await expect(page.locator('#physicalRecentScopeName')).toContainText('00012345678901234567');
+  }else await openReferenceInspection(page,language);
   const dock=page.locator('#physicalActive .physical-dock-zone'),scan=page.locator('#physicalScan');
   const fields=dock.locator('.entry-strip label input'),toggle=dock.locator('.entry-toggle');
   for(const state of ['off','armed','editing','collapsed']){
@@ -336,16 +343,37 @@ for(const language of ['ko','en'])for(const motion of ['reduce','no-preference']
    if(state==='collapsed'){
     await enterScan(fields.first(),'A');
     await enterScan(fields.nth(1),'000013');
+    if(language==='en'){
+     await page.setViewportSize({width:1061,height:840});
+     await dock.evaluate(physicalGeometry,false);
+     await fields.last().press('Shift+Tab');
+     const serial=fields.nth(1);
+     await expect(serial).toBeFocused();
+     await expect(serial).toHaveValue('000013');
+     await expect.poll(()=>serial.evaluate(input=>{
+      const rail=input.closest('.entry-strip').getBoundingClientRect(),box=input.getBoundingClientRect();
+      const title=input.previousElementSibling;
+      return box.left>=rail.left&&box.right<=rail.right&&input.scrollWidth<=input.clientWidth&&title.scrollWidth<=title.clientWidth;
+     })).toBe(true);
+     await shot(page,workflow+'-'+motion+'-review-1061');
+     await serial.press('Enter');
+     await expect(fields.last()).toBeFocused();
+     await page.setViewportSize({width:1440,height:840});
+     await dock.evaluate(physicalGeometry,false);
+    }
     await fields.last().press('Enter');
    }
-   const focus=state==='off'?page.locator('#physicalResultsTrigger'):state==='editing'?fields.first():scan;
+   const focus=state==='off'&&!direct?page.locator('#physicalResultsTrigger'):state==='editing'?fields.first():scan;
    await expect(focus).toBeFocused();
    const count=state==='off'||state==='armed'?0:1;
    await expect(page.locator('#physicalTotal')).toContainText((language==='en'?'Counted ':'실물 ')+count);
    await expect(toggle).toHaveAttribute('aria-pressed',String(state!=='off'));
    await page.mouse.move(0,0);
-   for(const [width,height] of [[1440,840],[1366,840],[1536,840],[1201,840],[1200,840],[1061,840],[1060,840],[1100,640],[1366,640],[390,840],[1440,840]]){
-    const label=[language,motion,state,width,height].join('-');
+   if(direct)await expect(page.locator('#physicalFinish')).toBeEnabled({enabled:!!count});
+   const sizes=[[1440,840],[1366,840],[1536,840],[1201,840],[1200,840],[1061,840],[1060,840],[1100,640],[1366,640],[390,840],[1440,840]];
+   if(direct)sizes.splice(5,0,[1100,840],[1201,759],[1201,760]);
+   for(const [width,height] of sizes){
+    const label=[workflow,language,motion,state,width,height].join('-');
     const resize=page.viewportSize().width!==width||page.viewportSize().height!==height;
     if(resize)await page.setViewportSize({width,height});
     const result=await dock.evaluate(physicalGeometry,!resize);
@@ -353,7 +381,7 @@ for(const language of ['ko','en'])for(const motion of ['reduce','no-preference']
     await expect(focus,label).toBeFocused();
     if(process.env.ENTRY_SHOTS){
      console.log(label,result);
-     if(!resize||width!==1440)await page.screenshot({path:process.env.ENTRY_SHOTS+'/'+label+'.png',clip:{x:0,y:height-320,width,height:320}});
+     if(!resize||width!==1440)await page.screenshot({path:process.env.ENTRY_SHOTS+'/'+label+'.png',clip:direct?{x:0,y:0,width,height}:{x:0,y:height-320,width,height:320}});
     }
    }
   }
