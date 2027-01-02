@@ -332,7 +332,7 @@ Reopening the same inspection scope resumes an existing verified correction dire
 
 ### Selected read-only inspection files
 
-A finished inspection optionally exports only its selected revision as a `.beam` file. Only plain files are available. Anyone with a copy can read them without a key. Keep earlier encrypted files locked and preserve their settings. A held export requires an explicit new plain file choice for that selection. Close or cancel without changing RAW, scan scope, draft, quantities, history or delivery. View the original comparison and ordered captured evidence with explicit omissions; never imply a planned quantity for a blind count. See [selected inspection archives](inspection-archive.md).
+A finished inspection optionally exports only its selected revision as a `.beam` file. Only plain files are available. Anyone with a copy can read them without a key. Keep earlier encrypted files locked and preserve their settings. A confirmed missing setting allows plain export. A readable encrypted setting requires explicit permission for one new plain file and stays unchanged. If the setting cannot be read or is invalid, both Save and one-file permission are unavailable. Close and reopen Export to retry. A failed check or setting change during preparation cancels that download and any prior permission. Close or cancel without changing RAW, scan scope, draft, quantities, history or delivery. View the original comparison and ordered captured evidence with explicit omissions; never imply a planned quantity for a blind count. See [selected inspection archives](inspection-archive.md).
 
 ### Inspection dock launcher
 

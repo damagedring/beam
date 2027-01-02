@@ -107,7 +107,31 @@ if(protectedArchives)test('displayed Encryption On never silently saves Off, and
 
 if(!protectedArchives)test('an upgraded encrypted preference holds the export until a separate new plain choice',async({beam:page})=>{
  const saved=JSON.stringify({mode:'encrypted',revision:'previous-installation'});
- await page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,saved]);
+ await page.addInitScript(({key,saved})=>{
+  localStorage.setItem(key,saved);
+  const {getItem,setItem}=Storage.prototype;
+  const probe=window.preferenceProbe={blocked:true,writes:0,reads:0};
+  Storage.prototype.getItem=function(name){
+   if(this===localStorage&&name===key){
+    probe.reads++;
+    if(probe.blocked||probe.failAt===probe.reads)throw new DOMException('Unavailable','SecurityError');
+   }
+   return getItem.call(this,name);
+  };
+  Storage.prototype.setItem=function(name,value){
+   if(this===localStorage&&name===key)probe.writes++;
+   return setItem.call(this,name,value);
+  };
+  probe.replace=value=>{
+   if(value===null)localStorage.removeItem(key);
+   else setItem.call(localStorage,key,value);
+   window.dispatchEvent(new StorageEvent('storage',{key}));
+  };
+ },{key,saved});
+ await page.reload();
+ await expect(page.locator('#beamHome')).toBeVisible();
+ const downloads=[];
+ page.on('download',file=>downloads.push(file));
  await loadCartons(page,'Outbound',cartonEvidenceWorkbook());
  await chooseOutboundCarton(page,'EVIDENCE-ORDER','CARTON-1');
  await page.locator('#cartonScanCase').click();
@@ -119,12 +143,67 @@ if(!protectedArchives)test('an upgraded encrypted preference holds the export un
  await goBeamHome(page);
  await page.locator('#beamWorkFolder').press('Enter');
  const folders=page.locator('#workFolderDialog'),archive=page.locator('.beam-portable-dialog');
+ const reads=await page.evaluate(()=>window.preferenceProbe.reads);
+ await folders.getByRole('button',{name:'검수 보관 파일 설정'}).click();
+ await expect(archive).toContainText('저장된 암호화 설정을 확인할 수 없어요. 이 창을 닫고 다시 열어 주세요.');
+ await expect(archive.locator('select')).toHaveCount(0);
+ expect(await page.evaluate(()=>window.preferenceProbe.reads)).toBe(reads+1);
+ await archive.getByRole('button',{name:'닫기',exact:true}).click();
  await folders.getByRole('button',{name:/출고 · 재고 완료 기록/}).click();
  await folders.getByRole('button',{name:/EVIDENCE-ORDER · CARTON-1/}).click();
  const open=folders.getByRole('button',{name:'이 검수만 내보내기'});
  await open.click();
  const save=archive.getByRole('button',{name:'.beam 파일 저장',exact:true});
  const allow=archive.getByRole('button',{name:'새 파일만 암호화 없이 저장 허용'});
+ const blocked=async()=>{
+  await expect(save).toBeDisabled();
+  await expect(allow).toBeHidden();
+  await expect(archive).toContainText('암호화 설정을 확인할 수 없어요');
+ };
+ const replace=value=>page.evaluate(value=>window.preferenceProbe.replace(value),value);
+ await blocked();
+ await archive.locator('button').filter({hasText:'새 파일만'}).evaluate(button=>button.click());
+ await save.evaluate(button=>button.onclick());
+ await blocked();
+ await page.evaluate(()=>{window.preferenceProbe.blocked=false;});
+ expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBe(saved);
+ for(const invalid of ['{','null','{"mode":"plain"}','{"mode":"other","revision":"x"}']){
+  await replace(invalid);
+  await blocked();
+ }
+ await replace(null);
+ await expect(save).toBeEnabled();
+ await expect(allow).toBeHidden();
+ await page.evaluate(()=>{window.preferenceProbe.blocked=true;});
+ await save.click();
+ await blocked();
+ await page.evaluate(()=>{window.preferenceProbe.blocked=false;});
+ await replace('{"mode":"encrypted"}');
+ await expect(allow).toBeVisible();
+ await page.evaluate(()=>{window.preferenceProbe.blocked=true;});
+ await allow.click();
+ await blocked();
+ await page.evaluate(()=>{window.preferenceProbe.blocked=false;});
+ await replace(saved);
+ await allow.click();
+ await save.evaluate((button,saved)=>{
+  button.click();
+  window.preferenceProbe.replace(JSON.stringify({mode:'encrypted',revision:'different'}));
+  window.preferenceProbe.replace(saved);
+ },saved);
+ await expect(archive.getByRole('status')).toContainText('암호화 설정이 바뀌었어요');
+ await expect(save).toBeDisabled();
+ await allow.click();
+ // The click reads successfully. Only the next check during packaging fails.
+ await page.evaluate(()=>{const probe=window.preferenceProbe;probe.failAt=probe.reads+2;});
+ await save.click();
+ await blocked();
+ await expect(archive.getByRole('status')).toContainText('설정을 확인하지 못해 저장을 중단했어요');
+ await expect(archive.locator('.beam-portable-body')).toHaveJSProperty('inert',false);
+ expect(downloads).toHaveLength(0);
+ expect(await page.evaluate(()=>window.preferenceProbe.writes)).toBe(0);
+ await page.keyboard.press('Escape');
+ await open.click();
  await expect(save).toBeDisabled();
  await expect(archive).toContainText('누구나 읽을 수 있어요');
  await expect(archive.locator('select,input')).toHaveCount(0);
@@ -135,6 +214,7 @@ if(!protectedArchives)test('an upgraded encrypted preference holds the export un
  await save.click();
  const file=await event;
  expect((await readFile(await file.path()))[11]).toBe(0);
+ expect(downloads).toHaveLength(1);
  await page.keyboard.press('Escape');
  await open.click();
  await expect(save).toBeDisabled();

@@ -65,6 +65,7 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
    case 'not-beam':return l('빔 검수 기록(.beam) 파일을 선택해 주세요.','Choose a Beam inspection file (.beam).');
    case 'missing-page':case 'missing-lineage':case 'missing-plan':case 'expired':
     return l('검수 근거의 일부가 없거나 보관 기간이 지났어요. 파일을 만들지 않았어요.','Some evidence is missing or expired. No file was prepared.');
+   case 'mode-unavailable':return l('설정을 확인하지 못해 저장을 중단했어요.','Save stopped because the setting could not be verified.');
    case 'mode-changed':return l('암호화 설정이 바뀌었어요. 현재 설정으로 다시 저장해 주세요.','Encryption changed. Retry with the current setting.');
    case 'changed':return l('기록이 변경됐어요. 목록에서 다시 열어 주세요.','The record changed. Reopen it from the list.');
    case 'locked':return protectedArchives?l('보관 키 또는 현재 권한을 확인해 주세요.','Check the archive key or current permissions.'):lockedMessage();
@@ -83,21 +84,27 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
 
  const readPreference=()=>{
   try{
-   const value=JSON.parse(window.localStorage.getItem(storedProtection)??'null');
-   if(value?.mode==='encrypted'&&!protectedArchives)return {mode:value.mode,revision:value.revision??null};
-   return knownMode(value?.mode)&&typeof value.revision==='string'?value:null;
+   const raw=window.localStorage.getItem(storedProtection);
+   if(raw===null)return null;
+   const value=JSON.parse(raw);
+   if(protectedArchives)return knownMode(value?.mode)&&typeof value.revision==='string'?value:null;
+   // Older encrypted preferences may predate revision IDs.
+   if(value?.mode==='encrypted'&&value.revision==null)return {mode:'encrypted',revision:null};
+   if(!knownMode(value?.mode)||typeof value.revision!=='string'||!value.revision.trim())return undefined;
+   return value;
   }catch{return undefined;}
  };
- let remembered=exportPreference?readPreference()??null:null;
+ let remembered=protectedArchives&&exportPreference?readPreference()??null:null;
  let localPreference=false;
  const preference=()=>{
   if(!exportPreference||localPreference)return remembered;
-  const saved=readPreference();return saved===undefined?remembered:saved;
+  const saved=readPreference();
+  return protectedArchives&&saved===undefined?remembered:saved;
  };
  let refreshPreference=null;
  if(exportPreference)window.addEventListener('storage',event=>{
   if(event.key!==storedProtection&&event.key!==null)return;
-  if(!localPreference)remembered=readPreference()??null;
+  if(protectedArchives&&!localPreference)remembered=readPreference()??null;
   refreshPreference?.();
  });
  function chooseProtection(mode){
@@ -106,31 +113,32 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
   if(exportPreference)try{window.localStorage.setItem(storedProtection,JSON.stringify(remembered));localPreference=false;}
   catch{localPreference=true;}
  }
- function modePicker(change){
+ function modePicker(change,mode=preference()?.mode??'plain'){
   const wrap=el('label',undefined,'work-folder-review-field'),input=el('select');
   const labelText=el('span',l('암호화','Encryption'));labelText.id='beamPortableModeLabel';
   input.setAttribute('aria-labelledby',labelText.id);wrap.append(labelText,input);
   for(const [value,label] of protectedArchives?[['plain',l('꺼짐','Off')],['encrypted',l('켜짐','On')]]:[['plain',l('꺼짐','Off')]]){
    const option=el('option',label);option.value=value;input.append(option);
   }
-  input.value=preference()?.mode??'plain';
+  input.value=mode;
   input.disabled=!protectedArchives;
   input.onchange=()=>{if(!protectedArchives)return;chooseProtection(input.value);change?.();};
   return {wrap,input};
  }
  const snapshot=()=>{
   const current=preference();
+  if(current===undefined)return {mode:null,revision:null};
   return {mode:current?.mode??'plain',revision:current?.revision??null};
  };
- const sameMode=shown=>{
-  const current=snapshot();
+ const sameMode=(shown,current=snapshot())=>{
   return current.mode===shown.mode&&current.revision===shown.revision;
  };
- const modeChanged=()=>Object.assign(Error('Archive protection changed'),{code:'mode-changed'});
  const modeLabel=mode=>mode==='plain'?l('암호화 꺼짐','Encryption off'):l('암호화 켜짐','Encryption on');
  const audienceText=audience=>l('열람 키 ','Reader ')+audience.reader.slice(0,12)+' · '+
   l('복구 키 ','Recovery ')+audience.recovery.slice(0,12)+' · '+l('키 세대 ','Key generation ')+audience.generation;
  const plainWarning=()=>l('이 파일을 가진 사람은 누구나 읽을 수 있어요.','Anyone with this file can read it.');
+ const unavailableMessage=()=>l('저장된 암호화 설정을 확인할 수 없어요. 이 창을 닫고 다시 열어 주세요.',
+  'Cannot verify the saved encryption setting. Close and reopen this dialog to retry.');
  const heldMessage=()=>l('암호화 설정을 유지했어요. 새 파일을 만들려면 암호화 없이 저장할지 선택하세요.',
   'Your encryption preference is unchanged. Choose whether to save a new file without encryption.');
  const lockedMessage=()=>l('잠긴 파일이에요. 기존 리더에서 열어 주세요.','Locked file. Use the previous compatible reader.');
@@ -138,10 +146,12 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
  function settings(source){
   return stage(l('검수 보관 파일 설정','Inspection archive settings'),{source,content:signal=>{
    if(!protectedArchives){
-    const choice=modePicker();
-    body.append(el('p',plainWarning()));
-    if(preference()?.mode==='encrypted')body.append(el('p',heldMessage()));
-    else body.append(choice.wrap);
+    refreshPreference=()=>{
+     const {mode}=snapshot();
+     const state=mode==='plain'?modePicker(null,mode).wrap:el('p',mode?heldMessage():unavailableMessage());
+     body.replaceChildren(el('p',plainWarning()),state);
+    };
+    refreshPreference();
     return;
    }
    const help=el('p',l('암호화가 켜진 보관 파일은 지정한 열람 키나 별도 복구 키로만 열 수 있어요. 복구 키는 다른 보안 키에 따로 준비해 주세요.',
@@ -295,33 +305,52 @@ export function attachPortableInspections({document,window,l,download,canUse,exp
     'Only the selected completion is saved. Contacts, reference workbooks and other work are not included.'));
    const detail=el('p',undefined,'beam-portable-protection');
    let shown,plainOnce=false,held=false;
+   const modeChanged=()=>Object.assign(Error('Archive protection changed'),{
+    code:shown.mode?'mode-changed':'mode-unavailable',
+   });
+   // A new snapshot invalidates the decision even if the original revision returns.
+   const currentDecision=chosen=>{
+    if(signal.aborted||!dialog.open||chosen!==shown||!chosen.mode)return false;
+    const current=snapshot();
+    if(sameMode(chosen,current))return true;
+    refresh(current);
+    return false;
+   };
    const save=button(l('.beam 파일 저장','Save .beam file'),()=>void action(signal,async()=>{
     const chosen=shown;
-    if(held&&!plainOnce)return;
+    if(!chosen.mode||(held&&!plainOnce)){flash('');return;}
     const mode=protectedArchives?chosen.mode:'plain';
-    if(!sameMode(chosen)){refresh();throw modeChanged();}
-    if(plainOnce)refresh();
-    const isModeCurrent=()=>dialog.open&&sameMode(chosen);
+    const isModeCurrent=()=>currentDecision(chosen);
+    if(!isModeCurrent())throw modeChanged();
+    if(plainOnce)refresh(chosen);
     let result;
     try{result=await exchange.save({prepare,stillSelected,mode,isModeCurrent,signal});}
-    catch(error){if(sameMode(chosen)||signal.aborted)throw error;}
-    if(!sameMode(chosen))throw modeChanged();
+    catch(error){
+     if(signal.aborted||isModeCurrent())throw error;
+     throw modeChanged();
+    }
+    if(!isModeCurrent())throw modeChanged();
     if(!dialog.open||signal.aborted||!canUse()||stillSelected()!==true)return;
     download(result.filename,result.file,'application/octet-stream');
     flash(l('검수 파일 다운로드를 요청했어요.','Inspection file download requested.'));
    }),true);
    const allow=button(l('새 파일만 암호화 없이 저장 허용','Allow a new unencrypted file'),()=>{
-    if(!sameMode(shown)){refresh();return;}
+    if(!held||plainOnce||busy||!currentDecision(shown))return;
     plainOnce=true;allow.hidden=true;save.disabled=false;save.focus();
    });
    guardFocusedAction(allow);
    guardFocusedAction(save);
    const setup=button(l('보관 파일 설정','Archive settings'),()=>settings(source));
-   const refresh=()=>{
-    shown=snapshot();
+   const refresh=(current=snapshot())=>{
+    shown=current;
     if(!protectedArchives){
      plainOnce=false;
-     held=held||shown.mode!=='plain';
+     if(!shown.mode){
+      save.disabled=true;allow.hidden=true;
+      detail.textContent=unavailableMessage();
+      return;
+     }
+     held=held||shown.mode==='encrypted';
      save.disabled=held;
      allow.hidden=!save.disabled;
      detail.textContent=(save.disabled?heldMessage():modeLabel('plain'))+' · '+plainWarning();
