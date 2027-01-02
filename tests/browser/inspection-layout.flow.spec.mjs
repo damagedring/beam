@@ -2,7 +2,8 @@ import { expect } from '@playwright/test';
 import { openLegacyReturnsSearch, openScopeReceipt, closeScopeReceipt, test, returnsInspection, openReturnsFixtureOrder, enterScan, loadCartons, chooseOutboundCarton } from './beam-fixture.mjs';
 
 for(const workflow of ['Returns','Outbound']){
- test(workflow+' keeps one inspection layout in both themes and fits the camera inside the phone field',async({beam:page})=>{
+ const mobileCamera=workflow==='Returns'?'keeps the phone camera below the scanner':'fits the camera inside the phone field';
+ test(workflow+' keeps one inspection layout in both themes and '+mobileCamera,async({beam:page})=>{
   await page.setViewportSize({width:1440,height:1096});
   const returns=workflow==='Returns';
   if(returns)await returnsInspection(page);
@@ -76,8 +77,23 @@ for(const workflow of ['Returns','Outbound']){
   await expect(camera).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   const [f,c]=await Promise.all([field,camera].map(x=>x.boundingBox()));
   expect(c.width).toBe(44);expect(c.height).toBe(44);
-  expect(c.x).toBeGreaterThan(f.x);expect(c.x+c.width).toBeCloseTo(f.x+f.width,0);
-  expect(c.y).toBeCloseTo(f.y,0);
+  if(returns){
+   const [entry,scan,actions]=await Promise.all(['#scanform .entry-toggle','#scanbutton','#returnPrimaryActions'].map(selector=>page.locator(selector).boundingBox()));
+   expect(c.y).toBeGreaterThanOrEqual(f.y+f.height);
+   expect(c.y).toBeCloseTo(scan.y,0);
+   expect(c.x).toBeGreaterThanOrEqual(entry.x+entry.width);
+   expect(c.x+c.width).toBeLessThan(scan.x);
+   expect(actions.y+actions.height).toBeLessThanOrEqual(f.y);
+   await expect(camera).toBeInViewport({ratio:1});
+   await expect(camera).toBeEnabled();
+   expect(await camera.evaluate(button=>{
+    const {x,y,width,height}=button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(x+width/2,y+height/2));
+   })).toBe(true);
+  }else{
+   expect(c.x).toBeGreaterThan(f.x);expect(c.x+c.width).toBeCloseTo(f.x+f.width,0);
+   expect(c.y).toBeCloseTo(f.y,0);
+  }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
   if(process.env.BEAM_LAYOUT_CAPTURE)await page.screenshot({path:process.env.BEAM_LAYOUT_CAPTURE+'-'+workflow+'-phone.png',fullPage:true});
  });
