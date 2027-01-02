@@ -456,8 +456,10 @@ async function verifyReturnsCorrection(browser,info,ownerId){
     grantFor:({account})=>account===workerA.account?workerGrant:account==='manager'?manager:null,
     trustedKey:value=>value.scope===scope&&value.keyId===keyId?keys.publicKey:null});
   const router=createOrganizationDriveRouter({...config,...fixture,archiveCollection});
-  let lose=false;
-  const worker=await syntheticBrowser(browser,workerA.account,router,(url,response)=>{
+  let lose=false,offline=false;
+  const serve=req=>offline&&/\/(publish|archive-lookup|archive-submit)$/.test(new URL(req.url).pathname)
+    ?Response.json({reason:'offline'},{status:503}):router(req);
+  const worker=await syntheticBrowser(browser,workerA.account,serve,(url,response)=>{
     if(lose&&url.pathname.endsWith('archive-submit')&&response.ok){lose=false;return null;}
     return response;
   });
@@ -489,15 +491,42 @@ async function verifyReturnsCorrection(browser,info,ownerId){
     await expect.poll(()=>rows().length).toBe(1);
     const original=rows()[0];
     if(ownerId){
+      const second=await worker.context.newPage();
+      await second.goto(entry);
+      await expect(second.locator('[data-reference-kind=profile] strong')).toHaveText('Synthetic archive profile');
+      await second.locator('#dataClose').click();
+      await second.locator('#beamRecoverDraft').click();
+      await clickReceiptAction(second,'#returnRecheck');
+      await expect(second.locator('#returnRecheckStart')).toBeVisible();
+      await page.bringToFront();
       await clickReceiptAction(page,'#returnRecheck');
       await page.locator('#returnRecheckStart').click();
       await expect(page.locator('#returnCorrectionTotal')).toHaveText('3 EA');
       await page.locator('#undo').click();
       await expect(page.locator('#returnCorrectionTotal')).toHaveText('2 EA');
+      await second.bringToFront();
+      await second.locator('#returnRecheckStart').click();
+      await expect(second.locator('#returnCorrectionNotice')).toContainText('저장된 검수');
+      await second.close();
+      await page.bringToFront();
+      offline=true;
       await page.screenshot({path:info.outputPath('asn-desktop.png')});
       await page.locator('#returnCorrectionFinish').click();
       await leaveFinishedLauncher(page);
+      await expect(page.locator('#organizationArchiveStatus')).toContainText('인박스 전송 대기 1건');
+      await expect(page.locator('#organizationDriveStatus')).toContainText('대기');
+      expect(rows()).toHaveLength(1);
+      expect(published()).toHaveLength(1);
+      await clickReceiptAction(page,'#returnRecheck');
+      await expect(page.locator('#returnCorrectionNotice')).toContainText('전송 영수증');
+      await page.locator('#returnRecheckClose').click();
+      const queued=(await inspect()).filter(row=>row.kind==='completion-delivery');
+      expect(queued).toHaveLength(2);
+      const digest=queued.find(row=>row.archivePackage).archivePackage.digest;
+      offline=false;
+      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
       await expect.poll(()=>rows().length).toBe(2);
+      expect(rows()[1].digest).toBe(digest);
       await expect.poll(()=>published().length).toBe(2);
       expect(published()[1].previousRevision).toBe(published()[0].id);
       await page.locator('#fileMenuButton').click();
