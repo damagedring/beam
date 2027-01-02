@@ -410,6 +410,21 @@
    inset-block-start:calc(100% + var(--scan-dock-gap) + var(--touch-target-size) / 2)
   }
  }
+ @media(max-width:420px){
+  /* Give the idle Returns prompt a full row and keep both touch targets below it. */
+  #beamTerminal #scanform:not([data-entry]) .beam-scan-entry:has(.entry-toggle){
+   grid-column:1/-1;--scan-end-padding:var(--beam-pill-inset)
+  }
+  #beamTerminal #scanform:not([data-entry]):has(.entry-toggle) #scanbutton{grid-area:2/2}
+  #beamTerminal #scanform:not([data-entry]):has(.entry-toggle) #undo{grid-area:2/3}
+  html[data-theme] body #sheetWorkspace #beamTerminal #scanform:not([data-entry]) .beam-scan-entry:has(.entry-toggle)
+   :is(button.entry-toggle,.beam-camera-toggle:not([hidden])){
+   inset-inline:auto;inset-inline-start:0;
+   inset-block-start:calc(100% + var(--scan-dock-gap) + var(--touch-target-size) / 2)
+  }
+  html[data-theme] body #sheetWorkspace #beamTerminal #scanform:not([data-entry]) .beam-scan-entry:has(.entry-toggle)
+   .beam-camera-toggle:not([hidden]){inset-inline-start:var(--touch-target-size)}
+ }
  @media(max-width:360px){
   html[data-theme] body #cartonWorkspace[data-mode=outbound] #cartonInspection #cartonScanForm:not([data-entry])
    .beam-scan-entry:has(.entry-toggle):has(.beam-camera-toggle:not([hidden])){

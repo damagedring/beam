@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { goBeamHome, openScopeReceipt, chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openCartons, test } from './beam-fixture.mjs';
+import { goBeamHome, openScopeReceipt, chooseOutboundCarton, enterScan, loadCartons, loadReturnsFixture, openCartons, returnsInspection, test } from './beam-fixture.mjs';
 
 async function checkLayout(page, info, name) {
   const size = await page.evaluate(() => ({viewport: innerWidth, document: document.documentElement.scrollWidth}));
@@ -96,6 +96,70 @@ test('coarse-pointer global controls stay reachable in home, search and Returns 
   await expect(page.locator('#beamRecoverDraft')).toBeVisible();
   await checkLayout(page, info, 'home-recovery');
 });
+
+for (const theme of ['light', 'dark']) {
+  test.describe('ASN Returns dock in ' + theme, () => {
+    test.use({colorScheme: theme});
+
+    test('the full scanner hint and touch controls stay reachable around quantities', async ({beam: page}) => {
+      await returnsInspection(page, {singleOrder: true});
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const scanner = page.locator('#barcode');
+      const entry = page.locator('#scanform .entry-toggle');
+      const camera = page.locator('#scanform .beam-camera-toggle');
+      const quantities = page.locator('#activeOrderInfo');
+      const close = page.locator('#orderInfoClose');
+      await expect(scanner).toHaveAttribute('placeholder', '바코드 또는 SKU 입력');
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [320, 390]) {
+        await test.step(width + 'px', async () => {
+          await page.setViewportSize({width, height: 844});
+          await expect(entry).toHaveAttribute('aria-pressed', 'false');
+          await expect(page.locator('#scanform .beam-scan-prompt')).toBeVisible();
+          const fit = await scanner.evaluate(input => {
+            const style = getComputedStyle(input);
+            const hint = getComputedStyle(input, '::placeholder');
+            const context = document.createElement('canvas').getContext('2d');
+            context.font = [hint.fontStyle, hint.fontWeight, hint.fontSize, hint.fontFamily].join(' ');
+            if (hint.letterSpacing !== 'normal') context.letterSpacing = hint.letterSpacing;
+            const {x, y, width, height, bottom} = input.getBoundingClientRect();
+            return {
+              bottom,
+              centerHitsScanner: document.elementFromPoint(x + width / 2, y + height / 2) === input,
+              available: input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+              needed: context.measureText(input.placeholder).width,
+            };
+          });
+          expect(fit.available).toBeGreaterThanOrEqual(Math.ceil(fit.needed));
+          expect(fit.centerHitsScanner).toBe(true);
+          for (const control of [entry, camera]) {
+            await expect(control).toBeInViewport({ratio: 1});
+            const box = await control.boundingBox();
+            expect(box.y).toBeGreaterThanOrEqual(fit.bottom);
+            expect(box.width).toBeGreaterThanOrEqual(44);
+            expect(box.height).toBeGreaterThanOrEqual(44);
+            expect(await control.evaluate(button => {
+              const {x, y, width, height} = button.getBoundingClientRect();
+              return [[.5, .5], [.25, .5], [.75, .5], [.5, .25], [.5, .75]].every(([a, b]) =>
+                button.contains(document.elementFromPoint(x + width * a, y + height * b)));
+            })).toBe(true);
+          }
+          await quantities.tap();
+          await expect(close).toBeFocused();
+          await expect(page.locator('#orderInfoPopover .comparison-ledger')).toContainText('SKU-A');
+          await close.tap();
+          await expect(quantities).toBeFocused();
+          await expect(page.locator('#orderInfoPopover')).toBeHidden();
+          await scanner.tap({timeout: 2000});
+          await expect(scanner).toBeFocused();
+          await expect(camera).toHaveAttribute('aria-expanded', 'false');
+        });
+      }
+      await enterScan(scanner, '0012345678901');
+      await expect(page.locator('#actual')).toHaveText('1');
+    });
+  });
+}
 
 test('coarse-pointer Outbound keeps its scoped actions and scanner reachable', async ({beam: page}, info) => {
   await loadCartons(page, 'Outbound');
