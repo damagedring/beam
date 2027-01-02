@@ -1,3 +1,4 @@
+import {protectedArchives} from '../src/inspection-archive/frame.js';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {test} from 'node:test';
@@ -58,7 +59,7 @@ test('late privacy choice, source and authority checks deny plain byte release',
  await assert.rejects(()=>service.save({...base,mode:'plain',prepare:async()=>{use=false;return selected();}}),{code:'locked'});
 });
 
-test('explicit plain-to-encrypted copy binds exact opened bytes, not a supplied object',async()=>{
+if(protectedArchives)test('explicit plain-to-encrypted copy binds exact opened bytes, not a supplied object',async()=>{
  const service=createLocalArchiveExchange({origin,canUse:()=>true});
  const output=await service.save({...base,mode:'plain'});
  const original=asBlob(output.file),before=hash(output.file);

@@ -37,7 +37,7 @@ oldest pending time and the last verified Drive receipt. Finish uses the approve
 worker folder without a per-inspection file dialog. The manager's controls
 distinguish collected records, records awaiting review and read-back verified
 publication. The manager resumes collection on return with previously imported
-public trust settings. Protected archives still require the reading key.
+public trust settings. Encrypted archives remain locked. A summary receipt never confirms archive inclusion.
 Inventory reinspection retains the previous accepted result until the new
 revision is reviewed. A host can hold publication while collection and review
 remain available. When a saved carton or Location uses the workbook's SKU
@@ -330,7 +330,7 @@ Reopening the same inspection scope resumes an existing verified correction dire
 
 ### Selected read-only inspection files
 
-A finished inspection optionally exports only its selected revision as a `.beam` file. Encryption Off is the initial local preference. The prepared offline reader follows the file mode: Off requires no key and does not certify origin; On requires an authorized credential and a separate protected key file. On never falls back to Off. Close or cancel without changing RAW, scan scope, draft, quantities, history or delivery. View the original comparison and ordered captured evidence with explicit omissions; never imply a planned quantity for a blind count. See [selected inspection archives](inspection-archive.md).
+A finished inspection optionally exports only its selected revision as a `.beam` file. Only plain files are available. Anyone with a copy can read them without a key. Keep earlier encrypted files locked and preserve their settings. A held export requires an explicit new plain file choice for that selection. Close or cancel without changing RAW, scan scope, draft, quantities, history or delivery. View the original comparison and ordered captured evidence with explicit omissions; never imply a planned quantity for a blind count. See [selected inspection archives](inspection-archive.md).
 
 ### Inspection dock launcher
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {mkdir, mkdtemp, realpath, rm, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, realpath, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
@@ -29,7 +29,7 @@ async function setup(t, options = {}) {
   await mkdir(distDirectory);
   await writeFile(join(distDirectory,'index.html'),'<form id="organizationDriveConnect"></form>');
   await writeFile(rosterPath, JSON.stringify(archiveHostRoster(plainProfile, {
-    ...options, scope, mode:'plain', keyId:'archive-test-key', verificationKey:{kty,crv,x},
+    scope, mode:'plain', ...options, keyId:'archive-test-key', verificationKey:{kty,crv,x},
   })));
   let clock = Date.now(), server;
   const advance = ms => { clock += ms; };
@@ -211,4 +211,38 @@ test('all five completed projections use the pinned inbox and keep their origina
     assert.equal(fixture.attempts[index].parent,workerA.folderId);
   }
   assert.equal(fixture.attempts.length,5);
+});
+
+test('stale client requests cannot submit protected bytes or stage an encrypted or mixed master on a plain host',async t=>{
+  const {wrapMasterFrame}=await import('../src/master-archive/master-frame.js');
+  const {fixture,connect,journal}=await setup(t);
+  const worker=await connect(workerA.account),manager=await connect('manager');
+  const job=await packet(worker,'held-child');
+  const legacy=JSON.parse(await readFile(new URL('fixtures/inspection-archive-reference.v1.json',import.meta.url)));
+  const bytes=Buffer.from(legacy.examples[1].wireBase64,'base64');
+  const disguised=Buffer.from(bytes);disguised[11]=0;
+  await assert.rejects(worker.submit({...job,binding:{...job.binding,mode:'encrypted',assignPlain:false}}),{status:403});
+  for(const value of [bytes,disguised]){
+    await assert.rejects(worker.submit({...job,body:new Blob([value]),digest:archiveDriveDigest(value)}),{status:422});
+  }
+  assert.equal(await worker.lookup(job.id),null);
+  await manager.lease();
+  const locked=wrapMasterFrame(new Blob([bytes]),'encrypted');
+  await assert.rejects(manager.stage('protected',locked),{status:422});
+  const archive=createMasterManager({exchange:exchange(),canUse:()=>true});
+  archive.newArchive({scope});
+  await archive.importFiles({files:[job.body,new Blob([bytes])],assignPlain:true});
+  const mixed=await archive.save();
+  await assert.rejects(manager.stage('mixed',mixed.file),{status:422});
+  assert.equal(journal.head(scope),null);
+  assert.equal(fixture.attempts.length,0);
+});
+
+test('an incompatible encrypted roster holds worker and manager API requests without a new destination',async t=>{
+  const {fixture,connect}=await setup(t,{mode:'encrypted',recipients:{generation:1}});
+  const worker=await connect(workerA.account),manager=await connect('manager');
+  for(const operation of [worker.binding,manager.manager,manager.lease]){
+    await assert.rejects(operation(),{status:423,code:'archive-locked'});
+  }
+  assert.equal(fixture.attempts.length,0);
 });

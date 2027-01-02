@@ -142,13 +142,13 @@ to this roster and its approved assignments.
 | Field | Value |
 | --- | --- |
 | `scope` | Stable archive workspace UUID for the approved access scope. |
-| `mode`, `consent` | `plain` or `encrypted`, and the current positive consent generation. Enrolled worker assignments authorize the selected mode. |
+| `mode`, `consent` | Only `plain` with a current positive consent generation. An encrypted assignment stays on hold. Never change its destination or replay it as plain. |
 | `profileRevision` | SHA-256 of the exact approved UTF-8 profile file at the pinned Drive location. |
 | `workers` | Array of `{ "account": "worker-permission-id", "workflows": ["inventory"] }` entries. Workflow names are `inventory`, `outbound`, `returns`, `blind-returns`, and `b2c-intake`. Each enrolled worker's existing roster folder must be distinct and readable without edit or upload capability. |
 | `manager`, `writer` | The designated manager's permission ID and the separate Drive writer's permission ID. The manager's roster assignments must cover the enrolled workers. The writer has a server credential and no Beam roster membership. |
 | `masterFolderId` | Distinct folder for master generations in the same approved Shared Drive or explicitly selected My Drive owner binding. The manager needs live read access to this folder and to each authorized inbox. |
 | `keyId`, `verificationKey` | Approved signing key ID and its public Ed25519 JWK fields `kty`, `crv`, and `x`. Provide the manager's verification configuration through an independent trusted handoff. |
-| `recipients` | `null` in plain mode. In encrypted mode, use `generation`, `reader`, `recovery`, and the two verified `fingerprints` from the approved public recipient configuration. |
+| `recipients` | Must be `null`. Anyone with a copy can read plain inspections. Manager signing and verification remain mandatory for publication. |
 | `publication` | Set `false` to collect and review with publication held. Enable publication only on a qualified host with one authoritative archive database for the scope. |
 
 Set `BEAM_ORG_DRIVE_ARCHIVE_DB` to a dedicated absolute SQLite path on the

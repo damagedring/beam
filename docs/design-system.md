@@ -154,7 +154,9 @@ outbox. `app/archive-collection-manager.js` shows received work, review and
 publication status on the manager surface. The collection journal owns the
 imported public trust settings. The collection service owns provider
 admission and the master verification result. The offline reader keeps its
-separate local session.
+separate local session. The inspection frame module fixes the supported modes
+for the release. Local exchange, delivery and host admission enforce that policy
+independently of the controls. Signing remains a manager operation.
 
 ### Data Entry ownership
 

@@ -40,8 +40,10 @@ export function createArchiveCollectionClient({organization,generation,fetch,sig
   return Object.freeze({
     binding:()=>request('binding',{missing:true}),
     lookup:id=>request('lookup',{params:{id},missing:true}),
-    async submit({binding,id,workflow,revision,digest,body}){
-      return request('submit',{params:{id,workflow,revision,digest,binding:await archiveBindingDigest(binding)},body});
+    async submit({binding,id,workflow,revision,digest,body,authorize}){
+      const generation=await archiveBindingDigest(binding);
+      if(authorize&&authorize()!==true)throw Error('archive-binding-changed');
+      return request('submit',{params:{id,workflow,revision,digest,binding:generation},body});
     },
     manager:()=>request('manager',{missing:true}),
     changes:(inbox,cursor)=>request('changes',{params:{inbox,cursor}}),

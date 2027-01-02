@@ -1,4 +1,4 @@
-import {readInspectionFrame} from '../inspection-archive/frame.js';
+import {protectedArchives,readInspectionFrame} from '../inspection-archive/frame.js';
 import {archiveCanonicalBytes} from '../inspection-archive/canonical-json.js';
 import {createMasterManager} from './manager.js';
 import {digestPattern,fail,guard,hashBlob,hashBytes,maxMasterMembers} from './master-frame.js';
@@ -49,6 +49,7 @@ const withCounts=({manager,cutoff,issues,changes,pendingDecisions})=>({
 });
 
 export function createArchiveCollection({client,journal,exchange,canUse,trustedKey,checkpointReference,grant,key,now=Date.now}){
+  if(!protectedArchives&&grant.mode!=='plain')fail('locked');
   const {scope,mode,keyId}=grant, inboxes=sorted(grant.inboxes);
   let running=null, view=null, lastSync=null,lastInventory=-Infinity,freshness='unknown',lastIssue=null,lastVerified=null,authorized=false,headChecked=false,authorityEpoch=0;
 
@@ -107,6 +108,7 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
 
   async function verifyEnvelope(envelope){
     if(!envelope)fail('publication-missing');
+    if(!protectedArchives&&envelope.checkpoint?.record?.mode==='encrypted')fail('locked');
     const commitment=await verifyArchiveCheckpoint(envelope.checkpoint,trustedKey);
     const {record}=envelope.checkpoint;
     if(commitment!==envelope.commitment||record.scope!==scope||record.mode!==mode)fail('publication-scope');
@@ -135,6 +137,7 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
   const inspect=file=>inspectPublishedArchive({file,scope,key,exchange,authorize:canUse});
   async function readHead(rows){
     const cached=await journal.checkpoint(),committed=await journal.anchor();
+    if(!protectedArchives&&cached&&cached.checkpoint.record.mode!=='plain')fail('locked');
     const anchors=[checkpointReference,committed].filter(Boolean);
     const pointer=await client.head();
     if(!pointer){if(cached||anchors.length)fail('publication-rollback');return {published:null,anchored:false};}
@@ -159,6 +162,7 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
   }
 
   async function offer(manager,row){
+    if(!protectedArchives&&(row.binding.mode!=='plain'||row.binding.recipients!==null))fail('locked');
     const file=await client.child(row.binding.inbox,row.id);
     if(file.size!==row.size||await hashBlob(file)!==row.digest)fail('archive-digest');
     if((await readInspectionFrame(file)).mode!==row.binding.mode)fail('archive-mode');
@@ -213,6 +217,13 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
     let published=null;
     headChecked=false;
     try{
+      if(!protectedArchives){
+        const pending=await journal.pending();
+        if(pending){
+          if(pending.checkpoint.record.mode!=='plain')fail('locked');
+          await inspect(pending.file);
+        }
+      }
       const observed=await readHead(receipts.rows);
       published=observed.published;
       const staged=await journal.pending();
@@ -311,6 +322,8 @@ export function createArchiveCollection({client,journal,exchange,canUse,trustedK
       if(!pendingCandidate&&!withCounts(view).canPublish)return snapshot();
       const staged=pendingCandidate??await stageCandidate(signingKey);
       const {record}=staged.checkpoint,commitment=await verifyArchiveCheckpoint(staged.checkpoint,trustedKey);
+      if(record.mode!==mode)fail('locked');
+      await boundArchiveCheckpoint({file:staged.file,record,receiptRows:view.rows,inspect});
       if((lastVerified?.head.commitment??null)!==(record.previous?.commitment??null)){
         await journal.pendingPublication(null,record.id);
         fail('publication-conflict');

@@ -179,7 +179,7 @@ test('the app entry links to the separately packaged About Beam landing', async 
  assert.match(landing,/href="\.\.\/"/);
 });
 
-test('the inspected age suite is bundled without module imports and retains its dependency notices',async()=>{
+test('the archive library boundary has no module imports and retains its dependency notices',async()=>{
   const bundle=await read('inspection-archive/age-library.js');
   assert.deepEqual(moduleReferences(bundle,'inspection-archive/age-library.js'),[]);
   const license=await read('assets/LICENSE-inspection-archive.txt');

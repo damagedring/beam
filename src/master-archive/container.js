@@ -1,3 +1,4 @@
+import {protectedArchives} from '../inspection-archive/frame.js';
 import {masterFormat,readMasterFrame,wrapMasterFrame,checkedMasterScope,fail,digestPattern,guard,hashBlob,hashBytes,maxMasterMetadata,shape} from './master-frame.js';
 import {keyForMember,metadataBlob,readJournal,readMetadata,snapshotJournal} from './journal.js';
 import {archiveCanonicalBytes} from '../inspection-archive/canonical-json.js';
@@ -28,6 +29,7 @@ async function checkedMeta(zip,name,expected){
 export async function readMasterContainer({file,key,exchange,scope,authorize,signal,observe}){
  const frame=await readMasterFrame(file);
  await guard(authorize,signal);
+ if(!protectedArchives&&frame.mode!=='plain')fail('locked');
  const opened=frame.mode==='encrypted'?await exchange.openMaster({body:frame.body,key,authorize,signal}):frame;
  const zip=await readStoredZip(opened.body,{signal,observe});
  const manifest=await checkedMeta(zip,'master.json');
@@ -118,6 +120,7 @@ async function createZip(state,{scope,mode,signal,authorize,exchange}){
 
 export async function saveMasterContainer(state,options){
  const {scope,mode,authorize,signal,exchange}=options;
+ if(!protectedArchives&&mode!=='plain')fail('locked');
  checkedMasterScope(scope);
  const {zip,generation}=await createZip(state,options);
  const body=mode==='encrypted'?await exchange.sealMaster({body:zip,scope,generation,authorize,signal}):zip;

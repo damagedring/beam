@@ -1,3 +1,4 @@
+import {protectedArchives} from '../../src/inspection-archive/frame.js';
 import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import {expect} from '@playwright/test';
 import {createHash} from 'node:crypto';
@@ -16,7 +17,7 @@ const key='beam-inspection-archive-protection-v1';
 const example=role=>bech32.encodeFromBytes('AGE-SECRET-KEY-PQ-',
  createHash('sha256').update('Beam public wire conformance v1 / '+role).digest()).toUpperCase();
 
-test('displayed Encryption On never silently saves Off, and conversion preserves the original',async({beam:page},info)=>{
+if(protectedArchives)test('displayed Encryption On never silently saves Off, and conversion preserves the original',async({beam:page},info)=>{
  const [reader,recovery]=await Promise.all([identityToRecipient(example('reader')),identityToRecipient(example('recovery'))]);
  const [first,second]=await Promise.all([
   archiveRecipientFingerprint(reader,{scope,role:'reader',generation:1}),
@@ -102,4 +103,40 @@ test('displayed Encryption On never silently saves Off, and conversion preserves
  expect(await readFile(await plainDownload.path())).toEqual(plain);
  await page.keyboard.press('Escape');
  await expect(menu).toBeFocused();
+});
+
+if(!protectedArchives)test('an upgraded encrypted preference holds the export until a separate new plain choice',async({beam:page})=>{
+ const saved=JSON.stringify({mode:'encrypted',revision:'previous-installation'});
+ await page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,saved]);
+ await loadCartons(page,'Outbound',cartonEvidenceWorkbook());
+ await chooseOutboundCarton(page,'EVIDENCE-ORDER','CARTON-1');
+ await page.locator('#cartonScanCase').click();
+ for(let i=0;i<2;i++)await enterScan(page.locator('#cartonScan'),'CASE-0006');
+ await clickReceiptAction(page,'#cartonFinish');
+ await expect(page.locator('#cartonFeedback')).toHaveText('검수를 완료했어요.');
+ await leaveFinishedLauncher(page,{next:true});
+ await page.locator('#outboundNextSearch').click();
+ await goBeamHome(page);
+ await page.locator('#beamWorkFolder').press('Enter');
+ const folders=page.locator('#workFolderDialog'),archive=page.locator('.beam-portable-dialog');
+ await folders.getByRole('button',{name:/출고 · 재고 완료 기록/}).click();
+ await folders.getByRole('button',{name:/EVIDENCE-ORDER · CARTON-1/}).click();
+ const open=folders.getByRole('button',{name:'이 검수만 내보내기'});
+ await open.click();
+ const save=archive.getByRole('button',{name:'.beam 파일 저장',exact:true});
+ const allow=archive.getByRole('button',{name:'새 파일만 암호화 없이 저장 허용'});
+ await expect(save).toBeDisabled();
+ await expect(archive).toContainText('누구나 읽을 수 있어요');
+ await expect(archive.locator('select,input')).toHaveCount(0);
+ await allow.press('Enter');
+ await expect(save).toBeDisabled();
+ await allow.click();
+ const event=page.waitForEvent('download');
+ await save.click();
+ const file=await event;
+ expect((await readFile(await file.path()))[11]).toBe(0);
+ await page.keyboard.press('Escape');
+ await open.click();
+ await expect(save).toBeDisabled();
+ expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBe(saved);
 });

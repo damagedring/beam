@@ -35,12 +35,20 @@ if (!process.env.BEAM_RELEASE_SCAN_CUES_DIR&&!process.env.BEAM_PRIVATE_SCAN_CUES
     'recorded rapid mixed outcomes render with protected peak and nonoverlapping warning priority',
   ]);
 }
+const collectionCases = [
+  'plain configured archive catches up two workers and publishes verified Inventory corrections after restart',
+  'plain-owner configured archive catches up two workers and publishes verified Inventory corrections after restart',
+  'configured Outbound exposes a saved carton only under its verified binding and reconnects the exact workbook',
+  'connected ASN retains its open predecessor and drains independent summaries on inbox 403',
+  'connected ASN retains its open predecessor and drains independent summaries on inbox 404',
+  'connected ASN requires exact explicit retry after session replacement and a late ACK',
+];
 const stages = {
   visual: ['appearance.visual.spec.mjs', 6],
   returns: ['returns-longevity.perf.mjs', 1],
   outbound: ['outbound-evidence.perf.mjs', 1],
   configured: [drive, skips.get(drive).length],
-  's4-shift': ['archive-collection.spec.mjs', 3],
+  's4-shift': ['archive-collection.spec.mjs', collectionCases.length],
 };
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -98,6 +106,7 @@ export function rows(report, { shard, shardTotal = 2, list = false, stage } = {}
     const { expected, unexpected, flaky, skipped: reported } = report.stats;
     assert.deepEqual([expected, unexpected, flaky, reported], [cases.length - skipped, 0, 0, skipped]);
   }
+  if (stage === 's4-shift') assert.deepEqual(cases.map(row => row[2]).sort(), collectionCases.toSorted());
   if (stage === 'configured') assert.deepEqual(cases.map(row => row[2]).sort(), skips.get(drive).toSorted());
   return cases;
 }

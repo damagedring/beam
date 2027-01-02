@@ -1,6 +1,7 @@
+import {protectedArchives} from '../../src/inspection-archive/frame.js';
 import { expect,test } from '@playwright/test';
 
-test('offline replacement keys protect future inspections without revoking historical copies',async({browser,baseURL})=>{
+if(protectedArchives)test('offline replacement keys protect future inspections without revoking historical copies',async({browser,baseURL})=>{
  test.setTimeout(80_000); // Two independently prepared key pairs plus one writer.
  const target=new URL(baseURL);target.hostname='localhost';
  const scope='2d9c8e79-8952-4dbf-945d-c80ef6e882b3';

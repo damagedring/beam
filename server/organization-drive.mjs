@@ -193,7 +193,8 @@ export function createOrganizationDriveRouter({
         session.generation ??= secret();
         return json({organization, workspace, name, profileFileId: profile.fileId, generation: session.generation, destination,
           workerFileId: worker?.fileId ?? null, manager: streams !== null, historyScope: approvedHistory,
-          profileScope: admittedProfile,...(archiveCollection?{archiveCollection:true}:{})});
+          profileScope: admittedProfile,...(archiveCollection?{archiveCollection:true}:{}),
+          ...(archiveCollection?.heldFor?.(account)?{archiveHeld:true}:{})});
       }
       if(archiveMethod){
         return await archiveCollection(archiveRoute,req,{account,generation,signal,assignment,revalidate,accessToken,
@@ -213,6 +214,7 @@ export function createOrganizationDriveRouter({
       }
       if (route === 'publish') {
         if (!worker) throw fail(403, 'denied');
+        if(archiveCollection?.heldFor?.(account))throw fail(423,'archive-locked');
         let packet;
         try { packet = JSON.parse(await readBoundedText(req, 4096, undefined, signal)); }
         catch {

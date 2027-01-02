@@ -179,3 +179,65 @@ test('held IDs stay pending for successors and expire only from the drain select
   await queue.acknowledge(parent, Date.now());
   assert.deepEqual(await queue.next(route), child);
 });
+
+test('plain inbox preserves old queued evidence and ciphertext, including relabeled packages, while draining independent work',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const {archiveBindingDigest}=await import('../src/master-archive/collection-client.js');
+  const {createArchiveDelivery,verifiedArchiveRoute}=await import('../src/app/archive-delivery.js');
+  const {scope,fixtureBlobs,records}=await import('./fixtures/master-archive.mjs');
+  const {hashBlob}=await import('../src/master-archive/master-frame.js');
+  const binding={mode:'plain',assignPlain:true,recipients:null,scope,actor:'worker',inbox:'worker',
+    destination:{driveId:'drive',folderId:'original',writer:'writer'},profile:route.profile,
+    projection:'beam-inspection-v1',workflows:['inventory'],consent:1};
+  const old={...binding,mode:'encrypted',assignPlain:false,recipients:{generation:1}};
+  const active=await verifiedArchiveRoute('org',binding,route.profile);
+  const prior={...active,generation:await archiveBindingDigest(old)};
+  assert.equal(await verifiedArchiveRoute('org',old,route.profile),null);
+  assert.equal(await verifiedArchiveRoute('org',{...binding,recipients:{}},route.profile),null);
+  const record=(await records())[1],body=fixtureBlobs()[1];
+  const legacy=JSON.parse(await readFile(new URL('fixtures/inspection-archive-reference.v1.json',import.meta.url)));
+  const cipher=new Blob([Buffer.from(legacy.examples[1].wireBase64,'base64')]);
+  const forged=await cipher.bytes();forged[11]=0;
+  async function entry(number,authority,file){
+    const value=completionDelivery(authority,{workflow:'inventory',revision:revision(number),workspaceId:'workspace',runId:'run'},
+      later,file?'':JSON.stringify({version:1,record}));
+    if(file){
+      value.bytes=file.size;
+      value.archivePackage={body:file,workflow:'inventory',revision:record.revisionId,digest:await hashBlob(file)};
+    }
+    return value;
+  }
+  const evidence=await entry(1,prior),packed=await entry(2,prior,cipher);
+  const wrong=await entry(3,active,cipher),forgedEntry=await entry(4,active,new Blob([forged]));
+  const plain=await entry(5,active,body);
+  const storage=database([evidence,packed,wrong,forgedEntry,plain]);
+  const store=createCompletionDeliveryStore(storage),effects=[];
+  let status;
+  const delivery=createArchiveDelivery({store,changed:value=>status=value});
+  const client={
+    lookup:async id=>{effects.push(['lookup',id]);return null;},
+    submit:async ({id,revision,workflow,digest,body})=>{
+      effects.push(['submit',id]);
+      return {binding,id,revision,workflow,digest,size:body.size,receivedAt:later};
+    },
+  };
+  delivery.configure({route:prior,binding:old,client});
+  await delivery.flush();
+  assert.equal(status.cause,'locked');
+  assert.deepEqual(effects,[]);
+  delivery.configure({route:active,binding,client});
+  await delivery.flush();
+  assert.equal(status.cause,'locked');
+  assert.equal(status.pending,4);
+  assert.deepEqual(effects,[['lookup',revision(5)],['submit',revision(5)]]);
+  const reopened=createCompletionDeliveryStore(storage);
+  for(const [authority,expected] of [[prior,[evidence,packed]],[active,[wrong,forgedEntry]]]){
+    const held=new Set();
+    for(const item of expected){
+      const retained=await reopened.next(authority,false,held);
+      assert.deepEqual(retained,item);
+      if(item.archivePackage)assert.deepEqual(await retained.archivePackage.body.bytes(),await item.archivePackage.body.bytes());
+      held.add(item.owner.revision);
+    }
+  }
+});

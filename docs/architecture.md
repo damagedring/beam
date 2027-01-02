@@ -61,6 +61,10 @@ checkpoints reference master files in the approved Drive folder. Manager
 clients read the master and committed reference back with their independently
 configured verification key. They retain collection cursors and public trust
 locally. The isolated provider shares the transactional head contract.
+The release admits plain files only. The local exchange and manager reject
+protected operations before reading a key. Delivery validates the bound
+generation and packed bytes before sending. An incompatible assignment
+retains pending evidence and cannot authorize a summary fallback.
 Actual Drive permissions and the host's storage authority require provider
 qualification.
 

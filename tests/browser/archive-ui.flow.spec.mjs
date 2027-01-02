@@ -1,3 +1,4 @@
+import {protectedArchives} from '../../src/inspection-archive/frame.js';
 import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import { expect,test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
@@ -28,7 +29,7 @@ const save=async(page,dialog,label,info)=>{
  return {name:download.suggestedFilename(),path};
 };
 
-for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files open in independently prepared offline browser profiles',async({browser,baseURL},info)=>{
+for(const mode of protectedArchives?['encrypted','plain']:['plain'])test('all five '+mode+' inspection files open in independently prepared offline browser profiles',async({browser,baseURL},info)=>{
  test.setTimeout(120_000); // Seven isolated profiles, two WebAuthn ceremonies and five real app inputs.
  const plain=mode==='plain';
  const launch=new URL(baseURL);launch.hostname='localhost';
@@ -365,7 +366,8 @@ for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files
   }
   // Read by the file's mode even when future exports have the opposite preference.
   const readerSettings=await settings(reader.page);
-  await readerSettings.getByLabel('암호화',{exact:true}).selectOption(plain?'encrypted':'plain');
+  if(!protectedArchives)await reader.page.evaluate(()=>localStorage.setItem('beam-inspection-archive-protection-v1',JSON.stringify({mode:'encrypted',revision:'legacy'})));
+  else await readerSettings.getByLabel('암호화',{exact:true}).selectOption(plain?'encrypted':'plain');
   await readerSettings.getByRole('button',{name:'닫기',exact:true}).click();
   await reader.page.locator('#workFolderClose').click();
   for(const [selected,visible,excluded] of [
@@ -438,7 +440,7 @@ for(const mode of ['encrypted','plain'])test('all five '+mode+' inspection files
   await archiveDialog.getByLabel('검수 파일 (.beam)',{exact:true}).setInputFiles({name:'modified-fixture.beam',mimeType:'application/octet-stream',buffer:tampered});
   if(!plain)await archiveDialog.getByLabel('보호된 키 파일 (.beam-key)',{exact:true}).setInputFiles(a.file.path);
   await archiveDialog.getByRole('button',{name:plain?'검증하고 보기':'잠금 해제하고 보기'}).click();
-  await expect(archiveDialog.getByRole('status')).toHaveText('파일을 확인할 수 없어요. 파일과 키를 다시 확인해 주세요.');
+  await expect(archiveDialog.getByRole('status')).toHaveText(protectedArchives?'파일을 확인할 수 없어요. 파일과 키를 다시 확인해 주세요.':'파일을 확인할 수 없어요. 원본 파일을 다시 선택해 주세요.');
   await expect(archiveDialog.getByRole('heading',{name:'완료 당시 검수 기록'})).toHaveCount(0);
   await expect(archiveDialog.locator('.beam-portable-body')).not.toContainText('Original jacket');
   await reader.page.keyboard.press('Escape');

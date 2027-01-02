@@ -1,9 +1,10 @@
+import {protectedArchives} from '../../src/inspection-archive/frame.js';
 import { expect,test } from '@playwright/test';
 import {readFileSync} from 'node:fs';
 
 const {beamReleaseLabel}=JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),'utf8'));
 
-test('built offline archive transport unlocks with independently prepared browser PRF credentials',async({browser,baseURL})=>{
+if(protectedArchives)test('built offline archive transport unlocks with independently prepared browser PRF credentials',async({browser,baseURL})=>{
  const launch=new URL(baseURL);
  // localhost is the prepared secure-context origin used on both peers.
  launch.hostname='localhost';

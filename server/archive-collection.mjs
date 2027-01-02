@@ -1,8 +1,9 @@
+import {createInspectionFileCodec} from '../src/inspection-archive/protected-file.js';
 import {archiveCanonicalBytes} from '../src/inspection-archive/canonical-json.js';
-import {maxArchiveBodyBytes,readInspectionFrame} from '../src/inspection-archive/frame.js';
+import {protectedArchives,maxArchiveBodyBytes,readInspectionFrame} from '../src/inspection-archive/frame.js';
 import {archiveBindingDigest} from '../src/master-archive/collection-client.js';
 import {checkedMasterScope,digestPattern,maxMasterFileBytes,modes,safeText,shape,workflows} from '../src/master-archive/master-frame.js';
-import {verifyArchiveCheckpoint} from '../src/master-archive/publication.js';
+import {inspectPublishedArchive,verifyArchiveCheckpoint} from '../src/master-archive/publication.js';
 
 const id=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(value);
 const digest=value=>typeof value==='string'&&digestPattern.test(value);
@@ -61,7 +62,8 @@ function validRecipients(grant){
 }
 function verifyWorker(grant,{account,assignment:{worker,profile}}){
   if(!grant)missing();
-  if(!worker||!shape(grant,'actor,assignPlain,consent,destination,inbox,mode,profile,projection,recipients,scope,workflows')||
+  if(!protectedArchives&&grant.mode!=='plain')fail(423,'archive-locked');
+  if(!worker||grant.mode==='plain'&&grant.assignPlain!==true||!shape(grant,'actor,assignPlain,consent,destination,inbox,mode,profile,projection,recipients,scope,workflows')||
     grant.actor!==account||grant.inbox!==account||!id(grant.inbox)||!modes.has(grant.mode)||typeof grant.assignPlain!=='boolean'||
     !Number.isSafeInteger(grant.consent)||grant.consent<1||grant.projection!=='beam-inspection-v1'||
     !shape(grant.profile,'fileId,revision')||grant.profile.fileId!==profile.fileId||!digest(grant.profile.revision)||
@@ -73,6 +75,7 @@ function verifyWorker(grant,{account,assignment:{worker,profile}}){
 }
 function verifyManager(grant,{account,assignment:{streams}}){
   if(!grant)missing();
+  if(!protectedArchives&&grant.mode!=='plain')fail(423,'archive-locked');
   if(!streams||!shape(grant,'actor,inboxes,keyId,mode,scope')||grant.actor!==account||!id(grant.keyId)||
     !modes.has(grant.mode)||!Array.isArray(grant.inboxes)||grant.inboxes.length>100||
     !grant.inboxes.every(inbox=>id(inbox)&&streams.some(stream=>stream.account===inbox))||
@@ -128,6 +131,10 @@ export function createArchiveCollectionService({store,grantFor,trustedKey,public
       const body=await readBytes(req,maxArchiveBodyBytes+32,signal);
       const frame=await readInspectionFrame(new Blob([body])).catch(invalid);
       if(frame.mode!==binding.mode)invalid();
+      if(frame.mode==='plain'){
+        const codec=createInspectionFileCodec({validateProjection:value=>value?.workflow===workflow&&value.revisionId===revision});
+        await codec.open(new Blob([body]),{mode:'plain',authorize:()=>!signal.aborted,signal}).catch(invalid);
+      }
       await verifyProfile();
       return json(await exposed(store.submit({binding,id:deliveryId,workflow,revision,digest:sha,body},exact,authority)));
     }
@@ -150,9 +157,20 @@ export function createArchiveCollectionService({store,grantFor,trustedKey,public
     if(route==='checkpoint')return json(await exposed(store.checkpoint(scope,checkedId('id')))??missing());
     if(route==='master')return file(await exposed(store.master(scope,checkedId('id'),authority)));
     if(route==='staged')return file(await exposed(store.staged(scope,checkedId('id'),authority)));
+    const inspect=bytes=>inspectPublishedArchive({file:new Blob([bytes]),scope,signal,authorize:()=>!signal.aborted}).catch(invalid);
+    if(!protectedArchives){
+      const prior=await exposed(store.head(scope));
+      if(prior&&prior.checkpoint.record.mode!=='plain')fail(423,'archive-locked');
+      if(prior&&route==='switch'){
+        const previous=await exposed(store.master(scope,prior.checkpoint.record.id,authority));
+        await inspect(previous);
+      }
+    }
     if(route==='lease')return json(await exposed(store.lease(scope,generation)));
     if(route==='stage'){
       const candidate=checkedId('id'),bytes=await readBytes(req,maxMasterFileBytes,signal);
+      await verifyCurrent();
+      if(!protectedArchives)await inspect(bytes);
       await verifyCurrent();
       return json(await exposed(store.stage(scope,candidate,bytes,authority)));
     }
@@ -165,6 +183,12 @@ export function createArchiveCollectionService({store,grantFor,trustedKey,public
       packet.checkpoint.record.cutoff.length!==binding.inboxes.length||
       packet.checkpoint.record.cutoff.some(row=>!binding.inboxes.includes(row?.[0])))invalid();
     const commitment=await verifyArchiveCheckpoint(packet.checkpoint,trustedKey).catch(invalid);
+    await verifyCurrent();
+    if(!protectedArchives){
+      const candidate=await exposed(store.staged(scope,packet.checkpoint.record.id,authority));
+      if(!candidate)fail(422,'archive-candidate-digest');
+      await inspect(candidate);
+    }
     await verifyCurrent();
     return json(await exposed(store.switchHead(scope,generation,packet.writer,packet.checkpoint,commitment,authority)));
   };

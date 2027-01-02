@@ -1,3 +1,4 @@
+import {protectedArchives,readInspectionFrame} from '../inspection-archive/frame.js';
 import {archiveCanonicalBytes} from '../inspection-archive/canonical-json.js';
 import {checkedMasterScope,digestPattern,fail,hashBlob,hashBytes,modes,safeText,shape} from './master-frame.js';
 import {readMasterContainer} from './container.js';
@@ -53,7 +54,10 @@ export const validArchiveCheckpointReference=value=>shape(value,'commitment,gene
 export async function inspectPublishedArchive({file,scope,key,exchange,authorize,signal}){
   const result=await readMasterContainer({file,scope,key,exchange,authorize,signal});
   if(result.indexRebuilt||result.damage.size)fail('publication-body');
-  for(const hash of result.entries.keys())await result.member(hash,{authorize,signal});
+  for(const [hash,entry] of result.entries){
+    const original=await result.member(hash,{authorize,signal});
+    if(!protectedArchives&&(entry.mode!=='plain'||(await readInspectionFrame(original)).mode!=='plain'))fail('locked');
+  }
   return {scope:result.manifest.scope,mode:result.manifest.mode,generation:result.generation,
     catalog:result.manifest.catalogHash,history:result.manifest.journalHash,entries:new Set(result.entries.keys())};
 }

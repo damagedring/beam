@@ -1,7 +1,7 @@
 import { checkHybridEnvelope, createHybridAgeSuite } from './age-suite.js';
 import { archiveRecipientFingerprint, createArchiveAudienceAuthority } from './audience.js';
 import { archiveCanonicalBytes, readArchiveCanonical } from './canonical-json.js';
-import { readInspectionFrame } from './frame.js';
+import { protectedArchives, readInspectionFrame } from './frame.js';
 import { validatePortableBlind } from './blind-returns.js';
 import { validatePortableReturns } from './returns.js';
 import { validatePortableInventory } from './inventory.js';
@@ -57,6 +57,7 @@ export function createLocalArchiveExchange({origin,canUse,credentials,now=Date.n
   function newScope(){checkLocal();return crypto.randomUUID();}
 
   async function provision({scope,role,generation,signal}){
+    if(!protectedArchives)fail();
     return perform(signal,async authorize=>{
       if(!validScope(scope)||!validGeneration(generation)||!['reader','recovery'].includes(role))fail('invalid');
       const wrapped=await getVault().provision({scope,generation,role,authorize,signal});
@@ -68,6 +69,7 @@ export function createLocalArchiveExchange({origin,canUse,credentials,now=Date.n
   }
 
   async function enroll({scope,reader,recovery,generation,fingerprints,signal}){
+    if(!protectedArchives)fail();
     return perform(signal,async authorize=>{
       if(!validScope(scope)||!validGeneration(generation))fail('invalid');
       const previous=issued.get(scope);
@@ -97,6 +99,7 @@ export function createLocalArchiveExchange({origin,canUse,credentials,now=Date.n
   // approval is never routed to the explicitly chosen Off branch.
   function writer(mode,authorize){
     if(mode==='plain')return {codec:createInspectionFileCodec({validateProjection}),options:{mode,authorize}};
+    if(!protectedArchives)fail();
     if(mode!=='encrypted')fail('unsupported');
     if(!authority||!audience||audience.validUntil<=now())fail();
     const lease=authority.exportLease(authorize);
@@ -143,6 +146,7 @@ export function createLocalArchiveExchange({origin,canUse,credentials,now=Date.n
         const codec=createInspectionFileCodec({validateProjection});
         result=await codec.open(file,{mode:'plain',authorize:approve,representation:true,signal});
       }else{
+        if(!protectedArchives)fail();
         await checkHybridEnvelope(frame.body,signal);
         result=await withProtectedFile({key,approve,signal},async unlocked=>{
           ({scope,generation,role}=unlocked);
@@ -167,6 +171,7 @@ export function createLocalArchiveExchange({origin,canUse,credentials,now=Date.n
   }
 
   async function convert({mode,source,isCurrent,signal}){
+    if(!protectedArchives)fail();
     return perform(signal,async approve=>{
       const read=opened;
       if(!validMode(mode)||!read||!source||source!==read.representation||mode===source.mode)fail('invalid');
@@ -178,6 +183,7 @@ export function createLocalArchiveExchange({origin,canUse,credentials,now=Date.n
   }
 
   async function sealMaster({body,scope,generation,authorize,signal}){
+    if(!protectedArchives)fail();
     return perform(signal,async approve=>{
       if(!(body instanceof Blob)||!body.size||body.size>maxMasterBytes)fail('size');
       if(!authority||audience?.scope!==scope||audience.generation!==generation)fail();
@@ -196,6 +202,7 @@ export function createLocalArchiveExchange({origin,canUse,credentials,now=Date.n
   }
 
   async function openMaster({body,key,authorize,signal}){
+    if(!protectedArchives)fail();
     return perform(signal,async approve=>{
       const current=()=>approve()&&authorize?.()===true;
       if(!current())fail();

@@ -1,3 +1,4 @@
+import {protectedArchives,readInspectionFrame} from '../inspection-archive/frame.js';
 import {decodeManagedInventoryState} from '../platform/managed-inventory-record.js';
 import { completionDelivery } from '../platform/completion-deliveries.js';
 import { actionsPerPage } from '../platform/inspection-action-history.js';
@@ -26,8 +27,26 @@ const sameProfile = (left,right) => !!left && !!right &&
 const sameRoute = (left,right) => !!left && !!right &&
   left.destination===right.destination && left.generation===right.generation;
 
+function permitted(binding){
+  return binding?.mode==='plain'?binding.recipients===null&&binding.assignPlain===true:
+    protectedArchives&&binding?.mode==='encrypted';
+}
+
+async function checkedPackage(packed,binding){
+  try{
+    const {body,workflow,revision}=packed;
+    if(!permitted(binding)||!binding.workflows.includes(workflow)||
+      (packed.mode!==undefined&&packed.mode!==binding.mode)||
+      (await readInspectionFrame(body)).mode!==binding.mode||await digest(await body.arrayBuffer())!==packed.digest)return false;
+    if(binding.mode==='encrypted')return true;
+    const codec=createInspectionFileCodec({validateProjection:schemas[workflow]});
+    const {record}=await codec.open(body,{mode:'plain',authorize:()=>true});
+    return record.workflow===workflow&&record.revisionId===revision;
+  }catch{return false;}
+}
+
 export async function verifiedArchiveRoute(organization, binding, profile) {
-  if(binding?.projection!=='beam-inspection-v1'||!sameProfile(binding.profile,profile)||
+  if(!permitted(binding)||binding?.projection!=='beam-inspection-v1'||!sameProfile(binding.profile,profile)||
     !Array.isArray(binding.workflows)||!binding.workflows.length||
     binding.workflows.some(workflow=>!Object.hasOwn(schemas,workflow)))return null;
   if(binding.mode==='encrypted'){
@@ -78,6 +97,7 @@ async function project(evidence) {
 }
 
 async function seal(entry,binding,authorize) {
+  if(!permitted(binding))throw Error('Archive held');
   const record=await project(JSON.parse(entry.text));
   const encrypted=binding.mode==='encrypted';
   const suite=encrypted?createHybridAgeSuite({readAudience:()=>binding.recipients}):undefined;
@@ -98,8 +118,8 @@ async function exactReceipt(receipt, id, packed, generation) {
 
 export async function verifiedReturnReceipt(proof){
   const {archiveAck,revision,packed,binding}=proof;
-  return packed.workflow==='returns'&&await exactReceipt(archiveAck,revision,packed,binding.generation)&&
-    await digest(await packed.body.arrayBuffer())===packed.digest;
+  return packed.workflow==='returns'&&await checkedPackage(packed,archiveAck?.binding)&&
+    await exactReceipt(archiveAck,revision,packed,binding.generation);
 }
 
 export function createArchiveDelivery({store, changed}) {
@@ -109,6 +129,7 @@ export function createArchiveDelivery({store, changed}) {
     changed(null);
   }
   function configure({route,binding,client,workerDestination}) {
+    if(!permitted(binding)){clear();changed({cause:'locked'});return;}
     if(sameRoute(route,active?.route)&&client===active?.client&&workerDestination===active?.workerDestination)return;
     clear();
     active={route,binding,client,workerDestination};
@@ -131,28 +152,38 @@ export function createArchiveDelivery({store, changed}) {
   async function drain(selected) {
     const {route,binding,client,workerDestination}=selected;
     const current=()=>active===selected;
+    const held=new Set();
+    const approved=async()=>permitted(binding)&&await digest(archiveCanonicalBytes(binding))===route.generation&&current();
     let cause=null;
     try {
       for(let count=0;current()&&count<150;count++){
-        let entry=await store.next(route);
+        let entry=await store.next(route,false,held);
         if(!entry||!current())break;
+        if(!sameRoute(entry.route,route)||!binding.workflows.includes(entry.owner.workflow)||!await approved()){cause='locked';break;}
         if(entry.binding&&entry.binding.destination!==workerDestination){cause='access';break;}
         if(!entry.archivePackage){
           let packed;
           try{packed=await seal(entry,binding,current);}
           catch{cause='evidence';break;}
-          if(!current())break;
+          if(!await approved()){cause='locked';break;}
           entry=await store.packArchive(entry,packed);
           if(!entry){cause='capacity';break;}
         }
         if(!current())break;
         const packed=entry.archivePackage,id=entry.owner.revision;
+        if(!sameRoute(entry.route,route)||entry.owner.workflow!==packed.workflow||!await checkedPackage(packed,binding)||!await approved()){
+          cause='locked';held.add(id);continue;
+        }
         const receipt=await client.lookup(id);
         if(!current())break;
-        const verified=receipt??await client.submit({binding,id,...packed});
+        if(packed!==entry.archivePackage||!await checkedPackage(packed,binding)||!await approved()){
+          cause='locked';held.add(id);continue;
+        }
+        const verified=receipt??await client.submit({...packed,binding,id,authorize:current});
         if(!current())break;
         if(!await exactReceipt(verified,id,packed,route.generation)){cause='receipt';break;}
         if(!current())break;
+        if(!await approved()){cause='locked';break;}
         await store.acknowledgeArchive(entry,verified.receivedAt,verified);
       }
     }catch(error){

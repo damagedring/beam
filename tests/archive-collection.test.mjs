@@ -1,3 +1,4 @@
+import {protectedArchives} from '../src/inspection-archive/frame.js';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {mkdtemp,rm} from 'node:fs/promises';
@@ -89,7 +90,7 @@ function clientFor({handle,context,before=()=>{},tap=(_route,response)=>response
     }});
 }
 
-for(const mode of ['plain','encrypted'])test(mode+' collection reconciles missed pages, unavailable key, and a lost conditional-switch reply',async t=>{
+for(const mode of protectedArchives?['plain','encrypted']:['plain'])test(mode+' collection reconciles missed pages, unavailable key, and a lost conditional-switch reply',async t=>{
   const path=await database(t),store=createArchiveCollectionStore(path);
   t.after(()=>store.close());
   const keys=await crypto.subtle.generateKey('Ed25519',false,['sign','verify']),keyId='local-publisher';
@@ -290,7 +291,7 @@ test('manager preserves a bounded receipt prefix and exposes unread provider rec
   const retained=maxMasterMembers+1, latest=retained+3, journal=testJournal();
   const grant={scope,mode:'plain',inboxes:['worker'],keyId:'writer'};
   const body=fixtureBlobs()[1], sha=await hashBlob(body), revision=(await records())[1].revisionId;
-  const binding={scope,inbox:'worker',actor:'worker',mode:'plain',assignPlain:true,
+  const binding={scope,inbox:'worker',actor:'worker',mode:'plain',assignPlain:true,recipients:null,
     projection:'beam-inspection-v1',workflows:['inventory']};
   const page=(cursor,limit)=>{
     const next=Math.min(cursor+limit,latest);
@@ -315,4 +316,34 @@ test('manager preserves a bounded receipt prefix and exposes unread provider rec
   assert.equal(await journal.cursor('worker'),retained);
   assert.equal((await journal.receipts('worker')).length,retained);
   assert.deepEqual(result.issues,[{inbox:'worker',code:'receipt-window-limit',pending:3}]);
+});
+
+if(!protectedArchives)test('a new plain grant preserves a protected pending candidate or cached master without reopening it',async()=>{
+  const grant={scope,mode:'plain',inboxes:[],keyId:'writer'};
+  for(const slot of ['pendingPublication','checkpointVerified']){
+    const journal=testJournal(),effects=[];
+    const old={checkpoint:{record:{mode:'encrypted',id:'protected'}},file:new Blob(['retained']),head:{commitment:'retained'}};
+    await journal[slot](old);
+    const collection=createArchiveCollection({grant,journal,canUse,exchange:{lock(){},openMaster(){effects.push('open');}},
+      client:{manager:async()=>grant,head:async()=>null,stage(){effects.push('stage');},lease(){effects.push('lease');}}});
+    await assert.rejects(collection.refresh(),{code:'locked'});
+    await assert.rejects(collection.publish(),{code:'locked'});
+    assert.equal(await (slot==='pendingPublication'?journal.pending():journal.checkpoint()),old);
+    assert.deepEqual(effects,[]);
+  }
+});
+
+test('a plain successor cannot displace a protected last-good signed head even with the current lease',async t=>{
+  const store=createArchiveCollectionStore(await database(t));
+  t.after(()=>store.close());
+  const bytes=Buffer.from('historical master'),master=createHash('sha256').update(bytes).digest('hex');
+  const writer=store.lease(scope,'manager');
+  const publish=(id,mode,generation,previous)=>{
+    store.stage(scope,id,bytes);
+    return store.switchHead(scope,'manager',writer.generation,{record:{scope,id,master,mode,generation,previous}},id);
+  };
+  const old=publish('old','encrypted',1,null);
+  assert.throws(()=>publish('new','plain',2,{id:'old',commitment:'old'}),{message:'archive-head-conflict'});
+  assert.deepEqual(store.head(scope),old);
+  assert.deepEqual(Buffer.from(store.master(scope,'old')),bytes);
 });

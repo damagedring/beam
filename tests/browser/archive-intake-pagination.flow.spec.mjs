@@ -1,3 +1,4 @@
+import {protectedArchives} from '../../src/inspection-archive/frame.js';
 import {leaveFinishedLauncher} from './beam-fixture.mjs';
 import { expect,test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
@@ -26,7 +27,7 @@ const save=async(page,dialog,label,info)=>{
 };
 
 
-for(const mode of ['encrypted','plain'])test('selected '+mode+' Intake archive retains 101 equal-time scans across source and cold reader pages',async({browser,baseURL},info)=>{
+for(const mode of protectedArchives?['encrypted','plain']:['plain'])test('selected '+mode+' Intake archive retains 101 equal-time scans across source and cold reader pages',async({browser,baseURL},info)=>{
  test.setTimeout(120_000); // Separate from the existing five-workflow budget; 101 native UI submissions.
  const launch=new URL(baseURL);launch.hostname='localhost';
  const offlineUrl=new URL('archive-reader/',launch).href;

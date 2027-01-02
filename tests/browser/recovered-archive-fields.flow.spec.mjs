@@ -1,3 +1,4 @@
+import {protectedArchives} from '../../src/inspection-archive/frame.js';
 import { expect,test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -22,7 +23,7 @@ for(const [index,item] of plain.examples.entries())test('frozen legacy plain '+i
  }finally{await context.close();}
 });
 
-test('all five frozen encrypted public fixtures authenticate before recovered field rendering',async({page,baseURL})=>{
+if(protectedArchives)test('all five frozen encrypted public fixtures authenticate before recovered field rendering',async({page,baseURL})=>{
  const launch=new URL(baseURL);launch.hostname='localhost';await page.goto(launch.href);
  // Public protocol example identity, used only by this isolated synthetic test.
  const identity=bech32.encodeFromBytes('AGE-SECRET-KEY-PQ-',createHash('sha256').update('Beam public wire conformance v1 / reader').digest()).toUpperCase();
@@ -85,4 +86,31 @@ test('managed Inventory portable reader shows original FULL quantities and separ
   await expect(grid).not.toContainText('PRIVATE_SYNTHETIC_UNKNOWN');
   await expect(grid).not.toContainText(/undefined|\[object Object\]/);
  }finally{await context.close();}
+});
+
+if(!protectedArchives)test('offline release locks every prior encrypted example and never asks for a credential',async({page,baseURL})=>{
+ const url=new URL('archive-reader/?encryption=on',baseURL);
+ await page.emulateMedia({colorScheme:'dark'});
+ await page.goto(url.href);
+ await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+ await expect(page.locator('#portableReaderSettings')).toHaveCount(0);
+ await page.locator('#portableReaderOpen').click();
+ const dialog=page.locator('.beam-portable-dialog');
+ for(const item of encrypted.examples){
+  await dialog.getByLabel('검수 파일 (.beam)',{exact:true}).setInputFiles({
+   name:item.workflow+'.beam',mimeType:'application/octet-stream',buffer:Buffer.from(item.wireBase64,'base64')});
+  await expect(dialog.getByRole('status')).toContainText('잠긴 파일');
+  await expect(dialog.getByRole('button',{name:'검증하고 보기'})).toBeDisabled();
+  await expect(dialog.locator('[accept=".beam-key"],table')).toHaveCount(0);
+ }
+ const result=await page.evaluate(async()=>{
+  const {createLocalArchiveExchange}=await import(new URL('../inspection-archive/local-exchange.js',document.baseURI));
+  const {createArchivePasskeyVault}=await import(new URL('../inspection-archive/passkey-vault.js',document.baseURI));
+  const {Encrypter}=await import(new URL('../inspection-archive/age-library.js',document.baseURI));
+  const service=createLocalArchiveExchange({origin:location.origin,canUse:()=>true});
+  return Promise.all([()=>service.enroll({}),()=>service.provision({}),()=>service.convert({mode:'plain'}),
+    ()=>service.save({mode:'encrypted'}),()=>createArchivePasskeyVault({origin:location.origin}),()=>new Encrypter()]
+   .map(async run=>{try{await run();return 'unexpected';}catch(error){return error.code;}}));
+ });
+ expect(result).toEqual(Array(6).fill('locked'));
 });

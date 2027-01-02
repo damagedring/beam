@@ -1,3 +1,4 @@
+import {protectedArchives} from '../inspection-archive/frame.js';
 import {createLocalArchiveExchange} from '../inspection-archive/local-exchange.js';
 import {archiveRecipientFingerprint} from '../inspection-archive/audience.js';
 import {createArchiveCollection} from '../master-archive/collection.js';
@@ -11,6 +12,7 @@ async function configuration(file,limit=16*1024){
 }
 
 async function verifySettings(value,grant){
+  if(!protectedArchives&&value?.recipients!=null)throw Error('Archive locked');
   if(!value||value.scope!==grant.scope||value.keyId!==grant.keyId||!value.verificationKey||
     value.verificationKey.d!==undefined||value.checkpoint!=null&&!validArchiveCheckpointReference(value.checkpoint))throw Error();
   const {kty,crv,x}=value.verificationKey;
@@ -63,6 +65,7 @@ export function attachArchiveCollectionManager({$,window,l}){
 
   function announce(result){
     const out=[];
+    if(grant?.mode==='plain')out.push(l('파일을 가진 사람은 누구나 읽을 수 있어요.','Anyone with a copy can read it.'));
     if(result?.master){
       out.push(l('검수 '+result.master.accepted+'건','Accepted inspections: '+result.master.accepted));
       for(const [workflow,quantity] of Object.entries(result.master.units))out.push(workflow+' '+quantity);
@@ -78,7 +81,7 @@ export function attachArchiveCollectionManager({$,window,l}){
     if(grantChanged(result))out.push(l('보관 권한이 바뀌었어요. 보관함을 다시 연결하세요.','Archive access changed. Reconnect the archive.'));
     else if(result?.lastIssue&&!result.master)out.push(l('수집 권한과 연결을 확인하세요.','Check collection access and the connection.'));
     if(['publication-signature','invalid-key','locked','locked-or-damaged'].includes(result?.lastIssue)||grant?.mode==='encrypted'&&!key){
-      out.push(l('신뢰 설정과 열람 키를 확인하세요.','Check the trusted configuration and reading key.'));
+      out.push(l('잠긴 보관함 또는 서명 설정을 확인하세요.','Check for a locked archive or invalid signing settings.'));
     }
     if(result?.issues?.length||result?.changes?.some(row=>!['admitted','duplicate'].includes(row.status))){
       out.push(l('인박스에 확인이 필요한 기록이 있어요.','Some inbox records need attention.'));
@@ -233,7 +236,7 @@ export function attachArchiveCollectionManager({$,window,l}){
     const stalls=result.changes.filter(row=>!['admitted','duplicate'].includes(row.status)).slice(0,25);
     for(const row of stalls){
       const explanation=row.status==='bounds'?l('보관함 한도','Archive limit'):
-        row.status==='locked'?l('열람 키 필요','Reading key required'):l('확인 후 다시 시도','Check and retry');
+        row.status==='locked'?l('잠김','Locked'):l('확인 후 다시 시도','Check and retry');
       rows.push(make('p',row.inbox+' · '+row.id.slice(0,12)+' · '+explanation));
     }
     results.replaceChildren(...rows);
@@ -270,6 +273,9 @@ export function attachArchiveCollectionManager({$,window,l}){
           if(reconnect)throw Error('archive-unavailable');
           return;
         }
+        if(!protectedArchives&&nextGrant.mode!=='plain'){
+          panel.hidden=false;problem=l('암호화된 보관함은 잠겨 있어요.','Encrypted archive locked.');return;
+        }
         grant=nextGrant;journal=createArchiveCollectionJournal(nextGrant);
         try{
           const saved=await journal.trustedSettings(nextGrant.mode);
@@ -280,7 +286,7 @@ export function attachArchiveCollectionManager({$,window,l}){
           if(selected!==client||grant!==nextGrant)return;
         }
         panel.hidden=false;
-        $('organizationArchiveReaderField').hidden=grant.mode!=='encrypted';
+        if(protectedArchives)$('organizationArchiveReaderField').hidden=grant.mode!=='encrypted';
         await start();
       }catch{
         if(selected===client&&reconnect){
@@ -325,7 +331,8 @@ export function attachArchiveCollectionManager({$,window,l}){
       if(active===client){signingKey=null;problem=l('서명 키 파일을 확인하세요.','Check the signing key file.');paint(collection?.snapshot());}
     }finally{if(active===client&&chosen===signer.files[0])signer.value='';}
   };
-  reader.onchange=()=>{key=reader.files[0];void start();};
+  if(!protectedArchives)$('organizationArchiveReaderField')?.remove();
+  else reader.onchange=()=>{key=reader.files[0];void start();};
   let queryTimer;
   query.oninput=()=>{
     cursor=0;window.clearTimeout(queryTimer);

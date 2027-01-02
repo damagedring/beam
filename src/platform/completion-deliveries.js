@@ -146,7 +146,7 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
         read(records.openCursor(range),function collect(cursor){
           if(!cursor){finish(oldest);return;}
           const entry=cursor.value;
-          if(authorized(entry,authority,false)&&(!oldest||enqueueOrder(entry)<enqueueOrder(oldest)))oldest=entry;
+          if(!held.has(entry.owner.revision)&&authorized(entry,authority,false)&&(!oldest||enqueueOrder(entry)<enqueueOrder(oldest)))oldest=entry;
           cursor.continue();
         });
         return;

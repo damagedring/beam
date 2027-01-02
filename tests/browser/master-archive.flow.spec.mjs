@@ -1,3 +1,4 @@
+import {protectedArchives} from '../../src/inspection-archive/frame.js';
 import {expect,test} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {archiveRecipientFingerprint} from '../../src/inspection-archive/audience.js';
@@ -50,7 +51,8 @@ async function prepared(page){
 }
 async function create(d,mode='plain'){
  await d.getByLabel(scopeLabel,{exact:true}).fill(scope);
- await d.getByRole('combobox',{name:'통합 파일 암호화',exact:true}).selectOption(mode);
+ if(protectedArchives)await d.getByRole('combobox',{name:'통합 파일 암호화',exact:true}).selectOption(mode);
+ else await expect(d.getByRole('combobox',{name:'통합 파일 암호화'})).toHaveCount(0);
  await d.getByRole('button',{name:'새 통합 보관함'}).click();
 }
 async function openExisting(d,value,key){
@@ -158,7 +160,7 @@ async function makeKey(page,role){
  const bytes=await download(page,()=>s2.getByRole('button',{name:'보호된 키 파일 저장'}).click());
  return {scope,recipient,fingerprint,key:file(bytes,role+'.beam-key')};
 }
-test('built master encrypts plain and protected originals, fails closed and permits a different virtual reader offline',async({browser,baseURL})=>{
+if(protectedArchives)test('built master encrypts plain and protected originals, fails closed and permits a different virtual reader offline',async({browser,baseURL})=>{
  const url=archivePage(baseURL);
  const writer=await browser.newContext({locale:'ko-KR'}),clean=await browser.newContext({locale:'ko-KR'});
  try{
@@ -219,4 +221,16 @@ test('built master encrypts plain and protected originals, fails closed and perm
   const recovered=await download(q,()=>region.getByRole('button',{name:'제출 원본 저장'}).click());
   expect(recovered.equals(Buffer.from(encrypted.file))).toBe(true);
  }finally{await writer.close();await clean.close();}
+});
+
+if(!protectedArchives)test('an old protected master stays locked without key controls or a replacement download',async({page,baseURL})=>{
+ const {wrapMasterFrame}=await import('../../src/master-archive/master-frame.js');
+ const previous=wrapMasterFrame(new Blob([fixtureBytes(examples[0])]),'encrypted');
+ await page.goto(archivePage(baseURL));
+ const dialog=await openView(page);
+ await expect(dialog.locator('[accept=".beam-key"]')).toHaveCount(0);
+ await dialog.getByLabel('기존 통합 파일 (.beam)',{exact:true}).setInputFiles(file(await previous.bytes(),'prior.beam'));
+ await dialog.getByRole('button',{name:'통합 파일 열기'}).click();
+ await expect(dstatus(dialog)).toHaveText('잠김');
+ await expect(dialog.getByRole('button',{name:'새 통합 파일 저장'})).toHaveCount(0);
 });

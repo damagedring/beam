@@ -1,3 +1,4 @@
+import {protectedArchives} from '../inspection-archive/frame.js';
 import {createMasterManager} from '../master-archive/manager.js';
 import {guardFocusedAction} from '../ui/action-confirmation.js';
 import {makeMasterCatalog,masterWords} from './master-catalog.js';
@@ -60,11 +61,11 @@ export function attachMasterPanel({document,window,exchange,l,download,opener}){
   const createCode=button(l('새 작업공간 코드','New workspace code'),()=>{code.input.value=exchange.newScope();code.input.focus();});
   const note=el('p');
   const update=()=>{note.textContent=mode.input.value==='plain'?
-   l('꺼짐: 이 파일을 가진 사람은 목록을 읽을 수 있어요. 암호화된 제출 원본은 잠긴 채로 보관해요.','Off: anyone with this file can read its catalog. Encrypted originals stay locked.'):
+   l('꺼짐: 파일을 가진 사람은 누구나 검수 기록을 읽을 수 있어요. 암호화된 제출 원본은 잠긴 채로 보관해요.','Off: anyone with this file can read the inspections. Encrypted originals stay locked.'):
    l('켜짐: 목록과 모든 원본을 보호해요. 같은 작업공간의 키를 설정하고 준비하세요.','On: protect the catalog and all originals. Approve recipients and prepare a key for this workspace.');};
   mode.input.onchange=update;update();
   const create=button(l('새 통합 보관함','New master archive'),()=>perform(async()=>{
-   manager.newArchive({scope:code.input.value.trim(),mode:mode.input.value});workspace();
+   manager.newArchive({scope:code.input.value.trim(),mode:protectedArchives?mode.input.value:'plain'});workspace();
   }),true);
   const previous=field(l('기존 통합 파일 (.beam)','Existing master file (.beam)'),{type:'file'});
   const previousKey=keyField(l('통합 파일 열람 키','Master reading key'));
@@ -73,7 +74,7 @@ export function attachMasterPanel({document,window,exchange,l,download,opener}){
   }),true);
   body.replaceChildren(el('p',l('한 작업공간의 제출 파일을 모아 원본 그대로 보관하고 찾아요.',
    'Collect and find exact submitted originals within one workspace.')),
-  code.wrap,createCode,mode.wrap,note,create,el('hr'),previous.wrap,previousKey.wrap,reopen);
+  code.wrap,createCode,...(protectedArchives?[mode.wrap]:[]),note,create,el('hr'),previous.wrap,...(protectedArchives?[previousKey.wrap]:[]),reopen);
  }
  function workspace(){
   const counts=el('p',undefined,'beam-portable-protection');
@@ -115,10 +116,9 @@ export function attachMasterPanel({document,window,exchange,l,download,opener}){
    const heading=el('h3',l('잠긴 제출 파일','Locked submissions'));
    const statuses=el('ul',undefined,'beam-portable-list');
    const rows=page.hashes.map(hash=>{
-    const li=el('li');li.append(el('span',hash.slice(0,10)),
-     button(l('잠긴 원본 저장','Save locked original'),()=>perform(async signal=>{
+    const li=el('li');li.append(el('span',hash.slice(0,10)));
+    if(protectedArchives)li.append(button(l('잠긴 원본 저장','Save locked original'),()=>perform(async signal=>{
       const result=await manager.extract({hash,key:child.input.files[0],signal});
-      if(signal.aborted)return;
       if(signal.aborted)return;
       download(result.filename,result.file,'application/octet-stream');
       return l('암호화된 제출 원본 다운로드를 요청했어요.','Encrypted original download requested.');
@@ -161,7 +161,7 @@ export function attachMasterPanel({document,window,exchange,l,download,opener}){
    directory.render();showLocked();
   }
   refreshCurrent=refresh;
-  body.replaceChildren(hint,counts,quantities,file.wrap,assign.wrap,child.wrap,key.wrap,onAdd,importLog,
+  body.replaceChildren(hint,counts,quantities,file.wrap,assign.wrap,...(protectedArchives?[child.wrap,key.wrap]:[]),onAdd,importLog,
    el('hr'),...directory.nodes,locked,verify,save,el('p',summary.mode==='plain'?
     l('집계는 지금 선택한 범위에 한해요. 잠긴 파일은 집계하지 않아요.','Counts apply only to this scope. Locked files are not counted.'):
     l('기존 열람 키가 필요한 개별 제출 파일은 해당 키로 열어요.','Protected submissions still require their own reading keys.')));

@@ -71,7 +71,7 @@ export function archivePublicationJournal(db, {now, leaseMs, verifiedDigest, che
         requireWriter(scope, session, generation);
         const current = head(scope);
         const previous = current?.checkpoint.record;
-        if (record.scope !== scope || (record.previous?.id ?? null) !== (previous?.id ?? null) ||
+        if (previous && previous.mode !== record.mode || record.scope !== scope || (record.previous?.id ?? null) !== (previous?.id ?? null) ||
             (record.previous?.commitment ?? null) !== (current?.commitment ?? null) ||
             record.generation !== (previous?.generation ?? 0) + 1) fail(409, 'archive-head-conflict');
         if (verifiedDigest(scope, record.id) !== record.master) fail(422, 'archive-candidate-digest');

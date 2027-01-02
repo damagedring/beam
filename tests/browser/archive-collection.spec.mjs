@@ -1,3 +1,4 @@
+import {protectedArchives} from '../../src/inspection-archive/frame.js';
 import {expect,test} from '@playwright/test';
 import {once} from 'node:events';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
@@ -167,14 +168,16 @@ async function trustManager(page,keys,{recipients=null,reading=null,checkpoint=n
     await crypto.subtle.exportKey('jwk',keys.privateKey)));
 }
 
-for(const mode of ['plain','encrypted'])test(mode+' configured archive catches up two workers and publishes verified Inventory corrections after restart',async({browser},info)=>{
+for(const scheme of protectedArchives?['plain','encrypted']:['plain','plain-owner'])test(scheme+' configured archive catches up two workers and publishes verified Inventory corrections after restart',async({browser},info)=>{
   test.skip(!enabled,'Configured organization build required');
+  const mode=scheme==='plain-owner'?'plain':scheme;
   test.setTimeout(120_000);
   const keys=await crypto.subtle.generateKey('Ed25519',true,['sign','verify']);
   await mkdir(info.outputDir,{recursive:true});
-  await test.step('Returns correction on an assigned '+(mode==='plain'?'Shared Drive':'My Drive')+' folder',
-    ()=>verifyReturnsCorrection(browser,info,mode==='plain'?undefined:'assigned-owner'));
-  const fixture=syntheticArchiveDrive(profileText);
+  await test.step('Returns correction on an assigned '+(scheme==='plain'?'Shared Drive':'My Drive')+' folder',
+    ()=>verifyReturnsCorrection(browser,info,scheme==='plain'?undefined:'assigned-owner'));
+  const ownerId=scheme==='plain-owner'?'assigned-owner':undefined;
+  const fixture=syntheticArchiveDrive(profileText,{ownerId});
   let time=Date.parse('2026-12-28T00:00:00Z'),lostWorkerReply=false,lostSwitchReply=false,pendingBytes=0;
   const archiveDbPath=info.outputPath('provider.sqlite');
   const store=createArchiveDriveJournal(archiveDbPath,{now:()=>time});
@@ -200,7 +203,7 @@ for(const mode of ['plain','encrypted'])test(mode+' configured archive catches u
       fingerprints:{reader:reading.fingerprint,recovery:recovery.fingerprint}}:null;
     const {kty,crv,x}=await crypto.subtle.exportKey('jwk',keys.publicKey);
     const rosterPath=info.outputPath('roster.json');
-    const roster=archiveHostRoster(profileText,{scope,mode,keyId,recipients,verificationKey:{kty,crv,x}});
+    const roster=archiveHostRoster(profileText,{scope,mode,keyId,ownerId,recipients,verificationKey:{kty,crv,x}});
     roster.members.find(member=>member.account===workerA.account).manages=[];
     await writeFile(rosterPath,JSON.stringify(roster));
     server=await createOrganizationDriveHost({...config,rosterPath,archiveDbPath,getArchiveWriterToken:fixture.writerToken,

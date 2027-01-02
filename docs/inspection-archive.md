@@ -1,21 +1,21 @@
 # Selected inspection archives
 
-A `.beam` file is a read-only copy of one selected completed inspection. It is unencrypted by default: anyone with a plain file can read it. Encrypted files require the approved reader or recovery credential. It is not a backup, a delivery receipt, or permission to restore, finish, or change work. The live console, JSON and XLSX reports, and provider destinations keep their existing rules.
+A .beam file contains one selected completed inspection or a master archive. Anyone with a copy can read the plain records. Keep files in approved locations. A local copy does not confirm delivery or publication.
 
-## Prepare keys only for encrypted files
+## Prepare the reader
 
 From **Settings → Prepare offline reader**, open the separate reader on the reader’s browser. Prepare it while connected and bookmark its address. The reader can start afterward without network access. Preparation installs only verified static code and display assets for that route. It does not install a worker on the live inspection page, store a workbook, or cache a key or an inspection.
 
-Under **Reader and recovery keys**, create one reader key on the receiving device and a separate recovery key with a PRF-capable roaming security key. Save each protected `.beam-key` separately from the inspection and retain its corresponding credential. Use the same workspace code and key generation. Confirm the public recipient details and each fingerprint from an independent trusted exchange, not from a file or the message carrying its public recipient. Routine approval stays in the current writer tab. If the browser, prepared origin or authenticator cannot supply a verified PRF result, remain locked.
+Keep older encrypted files, keys and their compatible reader together under the original access rules. This reader leaves those files locked. It cannot unlock them or change their protection.
 
-A replacement creates and independently verifies both fresh recipients at a higher generation. The new generation protects future files; old distributed bytes may still open with their original keys. There is no offline claim that past copies were revoked, no network key directory and no compatible plaintext fallback. An encrypted verification digest is not a signature or author certification.
+If a previous export setting requires encryption, saving stays on hold. Choose **Allow a new unencrypted file** for a new export of the selected local completion only. The saved preference and outstanding deliveries remain unchanged.
 
 ## Use the record
 
 - From an eligible completed history detail, choose **Export this inspection**. Outbound/Inventory and B2C Intake use their own histories; the two Returns inspection modes also offer the action in the selected completed count’s Share menu.
 - The file reader shows the comparison as originally recorded and the usable scan evidence, not today’s RAW. An ordinary blind count has no planned quantity. A new launcher-based legacy comparison requires the updated reader and carries only the selected store’s normalized checked quantities and source-cell labels; it does not include the XLSX file, other stores, or operator names. A missing value stays unknown. At present, export from a work folder is limited to one selected inspection per .beam file. A pasted Inventory row retains its source row and import time without inventing a physical scan time. A missing required body, scope, plan, page or revision prevents export; legitimately absent evidence is labeled in the view.
-- Open according to the file’s mode, not the current export setting. Unencrypted files require no key. Encrypted files require an authorized credential and separate protected key file. Closing the reader does not create or recover work. Opening from a live console pauses input only in that modal and returns to the same scope.
-- To change protection, explicitly save a new copy. It preserves evidence and source representation identity, not authorship or trust. A missing key must not cause an encrypted save to fall back to plain.
+- Plain files open offline without a key. Their checksums do not verify the author or source.
+- A summary receipt confirms only a summary. Wait for a separate inbox receipt and verified inclusion in the signed master.
 
 ## Ownership
 
@@ -28,9 +28,7 @@ archive for an explicit local workspace code or open a previous master. Add one
 batch at a time. An unencrypted inspection has no authenticated workspace; its
 assignment takes a deliberate confirmation. Locked or ambiguous files never
 supply quantities. An unencrypted master stores encrypted originals as opaque,
-locked objects with no searchable protected details. A protected master can
-index a protected child only after an authorized child key authenticates the
-same scope. The original child keeps its own protection and key requirement.
+locked objects with no searchable protected details. Keep the original master and all submitted files.
 
 Search by recorded completion date, workflow or available operational identifiers.
 In a work detail, inspect the current count, revisions, exact submitted originals,
@@ -62,10 +60,9 @@ representations and decisions to 4,096 each, and result pages to 50. A dense
 group of more than 64 comparable scopes is held rather than attempting every
 comparison. Some batches will meet a metadata or byte boundary before reaching
 the count limit. Cold unencrypted open reads bounded metadata; search does not
-read the bodies. Protected open authenticates the complete bounded outer file
-in memory before returning any metadata. It uses the same established,
-recipient-confirmed age implementation as the single-inspection reader. An
-encrypted save emits no unencrypted fallback. It requires a successful local
-readback with the matching key before asking the browser to download. No claim
-is made about remote range requests, automatic retention, or a completed disk
-write from a download request.
+read the bodies. A protected master stays locked. A download request alone
+does not confirm that a file was written to disk.
+
+For isolated development checks, run `node tests/fixtures/protected-regression.mjs`
+with the repository dependencies installed. The temporary fixture exercises
+protected workflows with synthetic keys. It does not change the release build.

@@ -1,3 +1,4 @@
+import {protectedArchives} from '../../src/inspection-archive/frame.js';
 import {expect} from '@playwright/test';
 import {createHash} from 'node:crypto';
 import {bech32} from '@scure/base';
@@ -43,16 +44,18 @@ test('selected portable Outbound stays revision-consistent after a second-tab co
     createLocalArchiveExchange,archiveRecipientFingerprint,createInspectionFileCodec,createHybridAgeSuite,validatePortableOutbound};
   },{order,carton});
   const publicKeys=await testKeys();
-  const setup=await page.evaluate(async({reader,recovery,scope})=>{
+  const setup=await page.evaluate(async({reader,recovery,scope,protectedArchives})=>{
    const f=window.archiveFixture;
    f.exchange=f.createLocalArchiveExchange({origin:location.origin,canUse:()=>true});
+   f.protectedArchives=protectedArchives;
+   if(!protectedArchives)return null;
    f.scope=scope;
    f.reader=reader;
    return f.exchange.enroll({scope,generation:1,reader:reader.recipient,recovery:recovery.recipient,
     fingerprints:{reader:await f.archiveRecipientFingerprint(reader.recipient,{scope,generation:1,role:'reader'}),
      recovery:await f.archiveRecipientFingerprint(recovery.recipient,{scope,generation:1,role:'recovery'})}});
-  },publicKeys);
-  expect(setup.generation).toBe(1);
+  },{...publicKeys,protectedArchives});
+  if(protectedArchives)expect(setup.generation).toBe(1);
 
   const save=run=>page.evaluate(async run=>{
    const f=window.archiveFixture;
@@ -73,8 +76,12 @@ test('selected portable Outbound stays revision-consistent after a second-tab co
    }};
    const selected=f.createInspectionHistory(f.defaultInspectionWorkspace,{store:gated});
    try {
-    const {file}=await f.exchange.save({prepare:options=>selected.portableOutboundSelection(f.original,options),
+    const {file}=await f.exchange.save({mode:f.protectedArchives?'encrypted':'plain',prepare:options=>selected.portableOutboundSelection(f.original,options),
      stillSelected:()=>true,signal:f.cancel.signal});
+    if(!f.protectedArchives){
+     const {record}=await f.exchange.open({file:new Blob([file])});
+     return {status:'opened',pages:f.readBarrier.observedPages,record};
+    }
     const suite=f.createHybridAgeSuite({recipient:f.reader.recipient,withIdentity:use=>use(f.reader.identity)});
     const codec=f.createInspectionFileCodec({suite,validateProjection:f.validatePortableOutbound});
     const {record}=await codec.open(new Blob([file]),{scope:f.scope,generation:1,authorize:()=>true});

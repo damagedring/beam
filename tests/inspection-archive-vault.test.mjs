@@ -1,3 +1,4 @@
+import {protectedArchives} from '../src/inspection-archive/frame.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Encrypter,identityToRecipient} from 'age-encryption';
@@ -82,7 +83,7 @@ test('lock during an in-flight read prevents the unlocked result from leaving th
   assert.deepEqual(returned,new Uint8Array(3));
 });
 
-test('the exchange checks the hybrid envelope before reading the protected key or asking for verification',async t=>{
+if(protectedArchives)test('the exchange checks the hybrid envelope before reading the protected key or asking for verification',async t=>{
   const hardware=authenticator();
   const exchange=createLocalArchiveExchange({origin,credentials:hardware,canUse:okay});
   const setup={scope:exchange.newScope(),generation:1};

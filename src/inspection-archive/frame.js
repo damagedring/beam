@@ -1,6 +1,8 @@
 // The fixed public prefix has no business identifiers, names, or key strings.
 // A later authenticated manifest must repeat the format, kind, suite and package
 // ID before any projection is rendered. This file does not authenticate data.
+// Source policy. Only the isolated protected regression fixture replaces this module.
+export const protectedArchives = false;
 const magic = Uint8Array.of(0x42,0x45,0x41,0x4d,0x0d,0x0a,0x1a,0x0a);
 const frameBytes = 32;
 export const archiveFormat = Object.freeze({framing:1, schema:1, kind:1, suite:1});

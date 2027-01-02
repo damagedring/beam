@@ -1,3 +1,4 @@
+import {protectedArchives} from '../inspection-archive/frame.js';
 import {isDigest, isDriveId, profileBytes, validProfileIdentity, validStreamBinding} from '../platform/organization-history.js';
 import {attachOrganizationHistory, readHistoryWindow} from './organization-history-view.js';
 import {createArchiveCollectionClient} from '../master-archive/collection-client.js';
@@ -51,6 +52,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     const {pending,oldest,lastReceipt,cause}=archiveProgress??{};
     const time=at=>new Date(at).toLocaleString(l('ko-KR','en-US'));
     const problem={
+      locked:l('암호화된 보관 작업은 전송하지 않고 보류해요.','Encrypted archive work is on hold. Nothing was sent for it.'),
       access:l('조직 권한과 인박스 설정을 확인하세요.','Check organization access and inbox settings.'),
       capacity:l('전송 공간이 부족해요. 대기 기록을 확인하세요.','Delivery storage is full. Check pending inspections.'),
       receipt:l('인박스 영수증을 확인할 수 없어요.','The inbox receipt could not be verified.'),
@@ -61,7 +63,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       pending?l('인박스 전송 대기 '+pending+'건','Awaiting inbox delivery: '+pending):'',
       oldest?l('가장 오래된 대기 ','Oldest pending since ')+time(oldest):'',
       lastReceipt?l('마지막 인박스 수신 ','Last received by inbox ')+time(lastReceipt):'',
-      problem[cause],
+      problem[cause==='policy'?'locked':cause],
     ].filter(Boolean).join(' · ');
     archiveStatus.hidden=!archiveStatus.textContent;
   }
@@ -73,6 +75,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
   }
 
   async function connectArchive(active,identity,explicitRetry){
+    if(active.archiveHeld){clearArchive();archiveProgress={cause:'locked'};paintArchive();return;}
     if(active.archiveCollection!==true){clearArchive();return;}
     if(archiveSession!==active||archiveProfile!==identity.revision){
       clearArchive();
@@ -87,7 +90,11 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       const binding=await client.binding();
       const route=await verifiedArchiveRoute(organization,binding,identity);
       if(client!==archiveClient||session!==active)return;
-      if(!route){archiveDelivery.clear();archiveProgress={cause:'access'};paintArchive();return;}
+      if(!route){
+        archiveDelivery.clear();
+        archiveProgress={cause:!protectedArchives&&binding?.mode==='encrypted'?'policy':'access'};
+        paintArchive();return;
+      }
       archiveDelivery.configure({route,binding,client,workerDestination:active.destination});
       flush(explicitRetry ? {client,route} : null);
     }catch{
@@ -98,7 +105,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     }
   }
 
-  const authority = () => session?.destination && linked ? {
+  const authority = () => session?.destination && !session.archiveHeld && archiveProgress?.cause!=='policy' && linked ? {
     provider: 'organization-drive', destination: session.destination, generation: session.generation,
   } : null;
   const inOrganization = () => !!organization;
@@ -174,7 +181,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
   }
 
   function attachSession(next) {
-    const nextScope = JSON.stringify([next.generation, next.profileScope, next.historyScope]);
+    const nextScope = JSON.stringify([next.generation, next.profileScope, next.historyScope, next.archiveCollection, next.archiveHeld]);
     if (nextScope !== scope || session?.manager !== next.manager) detach();
     scope = nextScope;
     if (!session) {
@@ -354,7 +361,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     if (draining) return;
     clearTimeout(timer);
     const active = session, route = authority(), signal = sessionLifetime.signal;
-    const sameSession = () => session === active && linked && !signal.aborted;
+    const sameSession = () => session === active && !!authority() && !signal.aborted;
     const held = new Set();
     draining = (async () => {
       // A refresh during a drain requests a new pass with fresh exclusions.

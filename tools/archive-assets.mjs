@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import {protectedArchives} from '../src/inspection-archive/frame.js';
 import { build } from 'esbuild';
 
 export const archiveLibrary = 'inspection-archive/age-library.js';
@@ -41,7 +42,11 @@ export async function archiveBuildAssets(root){
       return name+' '+version+'\n\n'+license.trim()+'\n';
     }));
   return {
-    module:Buffer.from(bundle.outputFiles[0].contents),
+    vault:protectedArchives?null:Buffer.from("export function createArchivePasskeyVault(){throw Object.assign(Error('Archive locked'),{code:'locked'});}"),
+    module:Buffer.from(protectedArchives?bundle.outputFiles[0].contents:`
+      function locked(){throw Object.assign(Error('Archive locked'),{code:'locked'});}
+      export {locked as Decrypter,locked as Encrypter,locked as generateHybridIdentity,locked as identityToRecipient};
+    `),
     license:Buffer.from('Beam archive cryptography dependencies\n\n'+notices.join('\n')),
   };
 }

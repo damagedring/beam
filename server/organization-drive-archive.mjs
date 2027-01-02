@@ -1,3 +1,4 @@
+import {protectedArchives} from '../src/inspection-archive/frame.js';
 import {archiveRecipientFingerprint} from '../src/inspection-archive/audience.js';
 import {checkedMasterScope, digestPattern, modes, shape, workflows} from '../src/master-archive/master-frame.js';
 import {archiveStorageError} from './archive-publication-journal.mjs';
@@ -64,6 +65,11 @@ async function verifyRecipients(policy) {
 }
 
 export async function connectOrganizationArchive({policy, filename, request, getWriterToken, storeOptions}) {
+  if(!protectedArchives&&policy.mode!=='plain'){
+    const service=async()=>{throw archiveStorageError(423,'archive-locked');};
+    service.heldFor=account=>Boolean(policy.grantFor({account}));
+    return {service,close(){}};
+  }
   await verifyRecipients(policy);
   const approved = await crypto.subtle.importKey('jwk', policy.verificationKey, 'Ed25519', false, ['verify']);
   const trustedKey = ({scope, keyId}) => scope === policy.scope && keyId === policy.keyId ? approved : null;

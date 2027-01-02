@@ -1,3 +1,4 @@
+import {protectedArchives} from '../src/inspection-archive/frame.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createMasterManager} from '../src/master-archive/manager.js';
@@ -246,7 +247,7 @@ test('a plain mixed catalog hides all protected identifiers and stores only the 
  assert.equal(wire.includes(protectedBytes.packageId),false);
  assert.ok(wire.includes(Buffer.from(protectedBytes.file)));
  assert.equal(m.search({query:record.receipt}).total,0);
- await assert.rejects(()=>m.extract({hash:batch.results[1].hash}),{code:'invalid-key'});
+ await assert.rejects(()=>m.extract({hash:batch.results[1].hash}),{code:protectedArchives?'invalid-key':'locked'});
 });
 
 test('bounded cold screen contents and directory lookup do not read child payload',async()=>{

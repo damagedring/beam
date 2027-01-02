@@ -128,7 +128,8 @@ if(!scanAudioSource.startsWith(scanImport))throw Error('Missing scan audio build
 const scanAudioBytes=Buffer.from((await transform(scanAudioSource.replace(scanImport, 'const cues='+JSON.stringify(scanCues)+';'),{minify:true,format:'esm',target:'es2022',sourcemap:false})).code);
 const archiveAssets=await archiveBuildAssets(root);
 const jsSources=new Map(await Promise.all(files.filter(name=>name.endsWith('.js')).map(async name=>[
-  name, name===archiveLibrary ? archiveAssets.module : name===scanAudioModule ? scanAudioBytes : name===exampleModule ? exampleBytes : name===organizationModule&&!organizationEnabled ?
+  name, name==='inspection-archive/passkey-vault.js'&&archiveAssets.vault ? archiveAssets.vault :
+    name===archiveLibrary ? archiveAssets.module : name===scanAudioModule ? scanAudioBytes : name===exampleModule ? exampleBytes : name===organizationModule&&!organizationEnabled ?
     Buffer.from('export const attachOrganization = () => ({ inOrganization: () => false, authority: () => null, flush() {}, pausedNotice: () => () => {} });\n') : name===organizationDriveModule&&!organizationDriveEnabled ?
     Buffer.from('export const organizationDriveAvailable = false; export const attachOrganizationDrive = () => null;\n') : name===driveSessionModule&&!driveSessionEnabled ?
     Buffer.from('export const driveSessionAvailable = false; export const beginServerSync = () => {};\n') : await readSource(name),

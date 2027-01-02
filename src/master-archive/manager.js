@@ -1,3 +1,4 @@
+import {protectedArchives} from '../inspection-archive/frame.js';
 import {hasDistinctSplit,reconcileMaster,verifyDecision} from './reconcile.js';
 import {checkMasterCapacity,checkOriginals,compareOriginalFacts,readMasterContainer,saveMasterContainer} from './container.js';
 import {checkedMasterScope,fail,guard,hashBlob,maxMasterMembers,maxMasterPage,modes,safeText,workflows} from './master-frame.js';
@@ -103,6 +104,7 @@ export function createMasterManager({exchange,canUse,requirePublishable=false}){
  function newArchive({scope,mode='plain'}){
   if(canUse()!==true||busy)fail('locked');
   checkedMasterScope(scope);
+  if(!protectedArchives&&mode!=='plain')fail('locked');
   if(!modes.has(mode))fail('invalid-master');
   state=blank(scope,mode);catalogCache=null;epoch++;
   return summary();
@@ -158,6 +160,7 @@ export function createMasterManager({exchange,canUse,requirePublishable=false}){
   return exclusive(signal,async authorize=>{
    const s=get(),entry=s.entries.get(hash);
    if(!entry)fail('not-found');
+   if(!protectedArchives&&entry.mode!=='plain')fail('locked');
    let bytes;
    try{bytes=await bytesFor(s,hash,{authorize,signal});}
    catch(error){

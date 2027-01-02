@@ -1,3 +1,4 @@
+import {protectedArchives} from '../inspection-archive/frame.js';
 import { attachPortableInspections } from '../app/portable-inspections.js';
 import { createLocalArchiveExchange } from '../inspection-archive/local-exchange.js';
 import { attachMasterPanel } from './master-panel.js';
@@ -9,6 +10,9 @@ const open=byId('portableReaderOpen'),settings=byId('portableReaderSettings'),pr
 const version=document.querySelector('meta[name=beam-offline-build]').content;
 const scheme=matchMedia('(prefers-color-scheme: dark)');
 const theme=()=>{document.documentElement.dataset.theme=scheme.matches?'dark':'light';};
+const disclosure=document.createElement('p');
+disclosure.textContent=l('암호화하지 않은 파일은 누구나 사본만 있으면 읽을 수 있어요.','Anyone with a copy of an unencrypted file can read it.');
+document.querySelector('.portable-reader-actions').before(disclosure);
 theme();scheme.addEventListener('change',theme);
 const master=byId('portableReaderMaster');
 master.textContent=l('통합 .beam 보관함','Master .beam archive');
@@ -33,7 +37,9 @@ const exchange=createLocalArchiveExchange({origin:window.location.origin,credent
 const archive=attachPortableInspections({document,window,l,download,canUse,sharedExchange:exchange});
 attachMasterPanel({document,window,exchange,l,download,opener:master});
 open.onclick=()=>archive.open(open);
-settings.onclick=()=>archive.settings(settings);
+settings.hidden=!protectedArchives;
+if(protectedArchives)settings.onclick=()=>archive.settings(settings);
+else settings.remove();
 
 async function check(controller){
  if(controller?.scriptURL!==worker.href)return false;
