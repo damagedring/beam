@@ -46,11 +46,17 @@ test('UX-22/28 Outbound receipt, identity and label preview', async ({ beam: pag
   await enterScan(page.locator('#cartonScan'), '0001234567890');
   await expect.soft(page).toHaveScreenshot('outbound-inspection.png');
   await clickReceiptAction(page,'#cartonLabelTrigger');
-  await expect(page.locator('#productLabelPaper')).toBeFocused();
+  const paper = page.locator('#productLabelPaper');
+  const rotate = page.locator('#productLabelRotate');
+  await expect(paper).toBeFocused();
+  await expect(paper).toHaveCSS('height', '44px');
+  await expect(rotate).toHaveCSS('height', '44px');
+  await paper.click({ trial: true });
+  await rotate.click({ trial: true });
   // Capture the opened dialog without the launch pointer hovering a control.
   await page.mouse.move(0,0);
   await page.evaluate(() => document.fonts.ready);
-  await expect.soft(page).toHaveScreenshot('outbound-labels.png');
+  await expectDesktopAppearance(page, 'outbound-labels.png');
   await page.locator('#productLabelClose').click();
   await closeScopeReceipt(page,'outbound');
   // The close handler clears the preview and returns focus before scanning resumes.
