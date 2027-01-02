@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {createDriveSessionRouter} from '../../server/drive-session.mjs';
-import { clickReceiptAction, enterScan, returnsInspection } from './beam-fixture.mjs';
+import { clickReceiptAction, enterScan, leaveFinishedLauncher, returnsInspection } from './beam-fixture.mjs';
 const enabled=process.env.BEAM_DRIVE_SESSION==='1';
 const origin='https://beam-session.example.test',prefix='/integrations/google-drive/';
 
@@ -58,6 +58,13 @@ for(const language of ['ko','en'])test(`closing Google sign-in keeps the hosted 
  await clickReceiptAction(page,'#confirmInspection');
  await page.locator('#confirmDifferenceAccept').click();
  await expect.poll(()=>saved.length).toBe(1);
+ await leaveFinishedLauncher(page);
+ await clickReceiptAction(page,'#returnRecheck');
+ await expect(page.locator('#returnCorrectionNotice')).toContainText(english?'Drive-connected work':'Drive에 연결된 작업');
+ await expect(page.locator('#returnRecheckStart')).toBeHidden();
+ await expect(page.locator('#returnRecountStart')).toBeHidden();
+ await page.locator('#returnRecheckClose').click();
+ expect(saved).toHaveLength(1);
  await settings();
  const stamp=page.locator('#beamCloudGoogleSync');await expect(stamp).toBeVisible();
  const last=await stamp.getAttribute('datetime');

@@ -5,7 +5,7 @@ import {savedReturnConfirmation} from './work-session.js';
 export function createReturnsCompletion({getState, setState, getLanguage, getReadCache, selectedWorkStoreKey, readScanIndex,
  rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport, MappingUI,
  ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
- confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, completionFeedback, delivery}) {
+ confirmationFingerprintGuard, audit, changed, draw, focusBeamInput, completionFeedback, delivery, connectedFinish}) {
 const finishing = new Set();
 let recoveryProbe = null;
 function inspectionReportState(summaryOnly=false){
@@ -148,8 +148,13 @@ function completeLocalInspection(outcome){
   let enrolled=false;
   try{
    const archive=routes.some(route=>route.provider==='archive-inbox')?captureConfirmationArchive(active,record,reference):undefined;
-   const saved=await delivery.persist(routes,record,events,reference,archive);
-   enrolled=saved.enrolled;record.at=saved.at;
+   if(requiresAdmission&&routes.some(route=>route.provider==='archive-inbox')){
+    enrolled=await connectedFinish(routes,record,events,reference,archive,()=>isCurrentConfirmation(record));
+    if(enrolled)attachReturnArchive(record,archive);
+   }else{
+    const saved=await delivery.persist(routes,record,events,reference,archive);
+    enrolled=saved.enrolled;record.at=saved.at;
+   }
   }catch{/* Local work remains usable when the delivery store is unavailable. */}
   finally{finishing.delete(key);}
   if(requiresAdmission&&!enrolled){delivery.queued(false,routes);return;}

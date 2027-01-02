@@ -1,3 +1,4 @@
+import {guardFocusedAction} from '../../ui/action-confirmation.js';
 import { capturePortableReturns,returnArchiveMatchesConfirmation } from '../../inspection-archive/returns.js';
 import { reconcile } from '../../domain/reconcile.js';
 import { frozenReturnReference, matchesFrozenReturnScope } from './recovery.js';
@@ -7,7 +8,7 @@ import { createReturnReinspectionStorage } from './reinspection-storage.js';
 
 export function attachReturnReinspection(api) {
   const {$, l, document, store, getState, getReference, authorized, validate, makeId} = api;
-  const repo = createReturnReinspectionStorage(store);
+
   const panel = $('returnRecheckPanel');
   const status = $('returnCorrectionNotice');
   const buttons = ['returnRecheckClose', 'returnRecheckStart', 'returnRecountStart', 'returnCorrectionFinish'];
@@ -30,12 +31,12 @@ export function attachReturnReinspection(api) {
   function currentScope(frozen=active?.frozen) {
     const state = getState(), reference = frozen ? frozenReturnReference(state.data)?.root : getReference();
     const {receipt,currentBatch:batch}=state;
-    return authorized() && reference && receipt && batch ? { workspace: api.workspace, reference, batch, receipt } : null;
+    return authorized() && reference && receipt && batch ? { workspace: api.workspace(), reference, batch, receipt } : null;
   }
 
   const owner = state => [state, ...(state?.workSheets || [])].find(sheet => sheet?.currentBatch === active.scope.batch);
   const value = checkpoint => JSON.parse(checkpoint.text);
-  const bound = () => active && scopeKey(active.scope) === scopeKey(currentScope()) && api.unchanged(active.state);
+  const bound = () => active && (!active.access||active.access.current()) && scopeKey(active.scope) === scopeKey(currentScope()) && api.unchanged(active.state);
   const events = () => !panel.hidden && bound() ? active.lineage?.draft?.events ?? null : null;
   function hide() {
     active = null;panel.hidden = true;$('returnCorrectionFinish').hidden=true;status.textContent = '';
@@ -94,6 +95,12 @@ export function attachReturnReinspection(api) {
     $('returnCorrectionHistory').hidden = true;
     $('returnCorrectionScope').textContent = '';
     $('returnCorrectionFrozen').hidden=true;
+    if (api.organization()&&!authorized()) {
+      panel.hidden=false;
+      status.textContent=l('원래 작업자 계정과 반품 인박스 연결을 확인하세요. 기존 완료 기록은 그대로예요.',
+        'Check the original worker account and Returns inbox connection. The completion is unchanged.');
+      return;
+    }
     if (!authorized()) {
       status.textContent = l('Drive에 연결된 작업은 아직 여기서 재검수할 수 없어요. 기존 완료 기록은 그대로예요.',
         'Reinspection is not available for Drive-connected work yet. The completed record is unchanged.');
@@ -103,12 +110,15 @@ export function attachReturnReinspection(api) {
     const scope = currentScope(frozen);
     if (!scope) return originalReferenceNeeded();
     if (recovered && recovered.correction?.key !== returnLineageKey(scope)) return;
-    const requesting = { scope, frozen, state: api.capture() };
+    const access=api.organization()?api.connected.lease():null;
+    if(api.organization()&&!access)return failure();
+    const storage=store(), repo=createReturnReinspectionStorage(storage);
+    const requesting = { scope, frozen, state: api.capture(), access, storage, repo };
     active = requesting;
     $('returnCorrectionScope').textContent = api.label(scope.receipt);
     status.textContent = '';
     if(!recovered)await api.flush();
-    const checkpoint = await store.read(api.recoveryKey);
+    const checkpoint = await storage.read(access?.key??api.recoveryKey);
     const saved = await repo.read(scope);
     if (active !== requesting || !recovered&&panel.hidden) return;
     if (recovered && (checkpoint?.revision!==recovered.revision || !saved?.lineage?.draft)) {
@@ -132,6 +142,16 @@ export function attachReturnReinspection(api) {
     if (frozen && (!matchesFrozenReturnScope(live.data,snapshot,scope) ||
       !splitCompletionMatches({...completion,originalBatch:completion.originalBatch||scope.batch},scope.reference,events,[]) ||
       api.outcome(scope,events)!==completion.outcome)) return originalReferenceNeeded();
+    if(access){
+      const parent=await api.connected.predecessor(access,scope,checkpoint,saved,completion);
+      if(active!==requesting||!bound())return;
+      if(!parent){
+        status.textContent=l('원래 완료본과 두 전송 영수증을 확인할 수 없어요. 전송 상태와 기준 자료를 확인하세요.',
+          'Could not verify the original completion and both receipts. Check delivery status and reference data.');
+        return;
+      }
+      active.parent=parent;
+    }
     Object.assign(active, { checkpoint, snapshot: { id: completion.at, completion: completion.archive?{...completion,archive:completion.archive}:completion, events }, lineage: saved?.lineage });
     $('returnCorrectionFrozen').hidden=!frozenReturnReference(live.data);
     const location=readLocation(active.lineage?.draft?.id);
@@ -162,10 +182,25 @@ export function attachReturnReinspection(api) {
     try {
       const spec = request();
       if (!build(spec)) return failure();
-      const result = await repo[action](spec);
+      if(attempt.access){
+        spec.previousText=attempt.checkpoint.text;
+        spec.access=attempt.access;
+        spec.parent=attempt.parent;
+        if(action==='finish'){
+          spec.enroll=await api.connected.prepare(spec.scope,spec.checkpoint,spec.completion,
+            attempt.lineage.draft.events,spec.access,spec.parent);
+          if(active!==attempt||!bound())return failure();
+        }
+      }
+      const result = await attempt.repo[action](spec);
+      if(result.status==='capacity'){
+        status.textContent=l('전송 공간이 부족해요. 재검수 초안은 유지돼요.','Delivery storage is full. The draft is kept.');
+        return;
+      }
+      if(attempt.access&&result.status==='finished')api.queued(true,attempt.access.routes);
       if (attempt !== active || !bound() || !result.lineage) return failure();
       active.lineage = result.lineage;
-      const checkpoint = await store.read(api.recoveryKey);
+      const checkpoint = await attempt.storage.read(spec.checkpoint.key);
       if (attempt !== active || !bound() || checkpoint?.revision !== spec.checkpoint.revision) return failure();
       active.checkpoint=checkpoint;
       if (action !== 'finish') api.adopt(active.checkpoint, spec.checkpointOwnerRevision);
@@ -190,6 +225,7 @@ export function attachReturnReinspection(api) {
     return change('open', spec => { spec.options = { mode, id: makeId() }; return true; });
   }
 
+  for(const id of buttons)guardFocusedAction($(id));
   $('returnRecheckClose').onclick = pause;
   $('returnRecheckStart').onclick = async () => { if(await open('seed')) api.focusScan(); };
   $('returnRecountStart').onclick = async () => { if(await open('recount')) api.focusScan(); };
@@ -220,6 +256,11 @@ export function attachReturnReinspection(api) {
       status.textContent=l('입력란에 남은 제품부터 기록해 주세요.', 'Record the product still in the input first.');
       api.focusScan();return;
     }
+    if(active?.access&&active.lineage?.draft?.mode==='seed'&&
+      JSON.stringify(events())===JSON.stringify(active.lineage.history.at(-1).events)){
+      status.textContent=l('스캔이 이전 완료본과 같아요. 변경한 뒤 완료하세요.','Scans are unchanged. Edit the draft before finishing.');
+      return;
+    }
     return change('finish', finish);
   };
   function finish(spec) {
@@ -240,6 +281,8 @@ export function attachReturnReinspection(api) {
         store:prior.store,waybills:{physical:prior.physicalWaybill,asn:prior.asnWaybill},revisionId:makeId()});
       if(returnArchiveMatchesConfirmation(spec.completion,archived))spec.completion.archive=archived;
     }
+    if(active.access&&(!spec.completion.archive||!prior||
+      JSON.stringify(prior)!==JSON.stringify(lineage.history.at(-1).completion.archive)))return false;
     const {availabilityEnabled}=getState();
     if(typeof availabilityEnabled==='boolean')record.envelope.work.availabilityEnabled=availabilityEnabled;
     const projected = { ...lineage, history: [...lineage.history, {

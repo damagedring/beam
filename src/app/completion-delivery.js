@@ -3,13 +3,13 @@ import { completionDelivery, createCompletionDeliveryStore } from '../platform/c
 import { defaultInspectionWorkspace } from '../platform/inspection-completion-record.js';
 import { validOrganizationEvent } from '../platform/organization-history.js';
 import { cartonDriveLog, returnDriveLog } from './drive-completion-log.js';
-import { archiveProjectionEntry, cartonArchiveEntry } from './archive-delivery.js';
+import { archiveProjectionEntry, cartonArchiveEntry, verifiedReturnReceipt } from './archive-delivery.js';
 
 /** @typedef {import('../platform/completion-deliveries.js').DeliveryAuthority} DeliveryAuthority */
 /** @typedef {import('../platform/completion-deliveries.js').DeliveryOwner} DeliveryOwner */
 /** @typedef {import('../platform/completion-deliveries.js').ReturnConfirmation} ReturnConfirmation */
 /** @typedef {import('../platform/completion-deliveries.js').OrganizationAdmission} OrganizationAdmission */
-/** @typedef {{work:string, carton:string | null, reference:string}} OrganizationWork */
+/** @typedef {{work:string, carton:string | null, reference:string, previousRevision?:string|null}} OrganizationWork */
 /** @typedef {{authority(): DeliveryAuthority | null, flush(): void}} Transport */
 /** @typedef {Transport & {inOrganization(): boolean, pausedNotice(): () => void, archivePausedNotice?(): (()=>void)|null, flushArchive?(route:DeliveryAuthority):void, archiveRoute?(workflow:string,profile:import('../platform/completion-deliveries.js').OrganizationProfileIdentity): DeliveryAuthority|null}} OrganizationTransport */
 /** @typedef {{eventCode(event: unknown): string, units(event: unknown): number}} ScanProjection */
@@ -43,7 +43,7 @@ export function createCompletionDeliveryCoordinator({connections,localWarning}) 
       if(route.provider==='organization-drive'){
         const {work,carton,reference}=organizationWork;
         const event={version:1,id:owner.revision,workflow:owner.workflow,runId:owner.runId,work,carton,reference,
-          method:owner.workflow==='inventory'?(carton===null?'location':'carton'):null,previousRevision:null,
+          method:owner.workflow==='inventory'?(carton===null?'location':'carton'):null,previousRevision:organizationWork.previousRevision??null,
           profile:route.profile,at,outcome,scanCount:events.length};
         if(!validOrganizationEvent(event,route.profile?.fileId))throw Error('Invalid organization completion');
         return completionDelivery(route,owner,at,JSON.stringify(event));
@@ -70,6 +70,25 @@ export function createCompletionDeliveryCoordinator({connections,localWarning}) 
   function returnLocation(completion){
     return {workspaceId:defaultInspectionWorkspace,runId:completion.batch,receipt:completion.receipt};
   }
+  /** @param {ScanProjection} engine */
+  function returns(engine){
+    /** @param {DeliveryAuthority[]} routes @param {ReturnConfirmation} record @param {unknown[]} events @param {string} reference @param {unknown} [archive] @param {string} [workspaceId] @param {string|null} [previousRevision] */
+    function prepare(routes,record,events,reference,archive,workspaceId=defaultInspectionWorkspace,previousRevision=null){
+      /** @type {DeliveryOwner} */
+      const owner={workspaceId,workflow:'return',runId:record.batch,revision:crypto.randomUUID()};
+      return routes.flatMap(route=>route.provider==='archive-inbox'?[archiveProjectionEntry(route,owner,record.at,archive)]:
+        queue([route],owner,record.at,record.outcome,events,()=>returnDriveLog(record,events,engine),
+          {work:record.receipt,carton:null,reference,previousRevision}));
+    }
+    return {capture,queued,prepare,verifiedReturnReceipt,
+      /** @param {DeliveryAuthority[]} routes @param {ReturnConfirmation} record @param {unknown[]} events @param {string} reference @param {unknown} [archive] */
+      persist(routes,record,events,reference,archive){
+        return store.saveReturn(returnLocation(record),record,prepare(routes,record,events,reference,archive));
+      },
+      /** @param {Pick<ReturnConfirmation, 'batch' | 'receipt'> & {signature: () => string}} record */
+      recover:record=>store.recoverReturn(returnLocation(record),record.signature),
+    };
+  }
   return {
     store,
     /** @param {OrganizationAdmission | undefined} admission @param {{root?: string}} reference */
@@ -86,19 +105,6 @@ export function createCompletionDeliveryCoordinator({connections,localWarning}) 
       return routes.flatMap(route=>route.provider==='archive-inbox'?[cartonArchiveEntry(route,scope,record,capture)]:
         queue([route],owner,record.completedAt,record.outcome,record.events,()=>cartonDriveLog(scope,record),{work:scope.groupId,carton:scope.box,reference:scope.referenceId}));
     }},
-    /** @param {ScanProjection} engine */
-    returns:engine=>({capture,queued,
-      /** @param {DeliveryAuthority[]} routes @param {ReturnConfirmation} record @param {unknown[]} events @param {string} reference @param {unknown} [archive] */
-      persist(routes,record,events,reference,archive){
-        const location=returnLocation(record);
-        /** @type {DeliveryOwner} */
-        const owner={workspaceId:location.workspaceId,workflow:'return',runId:location.runId,revision:crypto.randomUUID()};
-        const entries=routes.flatMap(route=>route.provider==='archive-inbox'?[archiveProjectionEntry(route,owner,record.at,archive)]:
-          queue([route],owner,record.at,record.outcome,events,()=>returnDriveLog(record,events,engine),{work:record.receipt,carton:null,reference}));
-        return store.saveReturn(location,record,entries);
-      },
-      /** @param {Pick<ReturnConfirmation, 'batch' | 'receipt'> & {signature: () => string}} record */
-      recover:record=>store.recoverReturn(returnLocation(record),record.signature),
-    }),
+    returns,
   };
 }

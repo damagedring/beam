@@ -23,7 +23,7 @@ export function attachDiscrepancyReview({$,document,beamL,getState,isOrganizatio
  }
  $('returnRecheck').onclick=()=>{
   const scope=sameReturnRecheckScope();
-  if(!scope||isOrganizationInspection())return;
+  if(!scope)return;
   loadReinspection();
  };
  function paintDiscrepancyReview(){

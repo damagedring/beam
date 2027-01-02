@@ -10,10 +10,22 @@ import { validOrganizationEvent } from './organization-history.js';
 /** @typedef {{provider: DeliveryProvider, destination: string, generation: string, profile?: OrganizationProfileIdentity}} DeliveryAuthority */
 /** @typedef {{workspaceId: string, workflow: DeliveryWorkflow, runId: string, revision: string}} DeliveryOwner */
 /** @typedef {{body: Blob, digest: string, revision: string, workflow: string}} ArchiveDeliveryPackage */
-/** @typedef {{kind: 'completion-delivery', version: 1, key: string, route: DeliveryAuthority, owner: DeliveryOwner, at: string, text: string, bytes: number, enqueueOrder?: number, archivePackage?: ArchiveDeliveryPackage}} DeliveryEntry */
+/** @typedef {{kind: 'completion-delivery', version: 1, key: string, route: DeliveryAuthority, owner: DeliveryOwner, at: string, text: string, bytes: number, binding?: {inbox:string,generation:string}, proofKey?:string, enqueueOrder?: number, archivePackage?: ArchiveDeliveryPackage}} DeliveryEntry */
 /** @typedef {{workspaceId: string, runId: string, receipt: string}} ReturnLocation */
 /** @typedef {{receipt: string, batch: string, signature: string, at: string, outcome: string}} ReturnConfirmation */
 /** @typedef {{transact: <Result>(mode: 'readonly' | 'readwrite', run: (store: IDBObjectStore, finish: (value: Result) => void) => void) => Promise<Result>}} DeliveryStorage */
+
+// A queued ASN revision owns its immutable packed bytes and both independent
+// receipts. Fail the same transaction if its proof has disappeared.
+/** @param {IDBObjectStore} records @param {DeliveryEntry} current @param {object} patch */
+function retainProof(records,current,patch){
+  if(!current.proofKey)return;
+  read(records.get(current.proofKey),proof=>{
+    if(!proof&&Date.parse(current.at)<=Date.now()-returnRetention)return;
+    if(!proof||proof.revision!==current.owner.revision){records.transaction.abort();return;}
+    records.put({...proof,...patch});
+  });
+}
 
 export const completionDatabase = 'beam-inspection-completions';
 const budgetKey=JSON.stringify(['completion-delivery-budget']);
@@ -79,7 +91,7 @@ export function writeCompletionDeliveries(records, entries, finish) {
 }
 
 /** @param {ReturnLocation} location */
-const returnKey = location => JSON.stringify(['return-completion-journal',location.workspaceId,location.runId,location.receipt]);
+export const returnKey = location => JSON.stringify(['return-completion-journal',location.workspaceId,location.runId,location.receipt]);
 
 /** @param {string} signature */
 export async function returnSignatureHash(signature) {
@@ -159,6 +171,7 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
         const bytes=budget.bytes-current.bytes+packed.body.size;
         if(bytes>byteLimit){finish(null);return;}
         const next={...current,text:'',bytes:packed.body.size,archivePackage:packed};
+        retainProof(records,current,{packed});
         records.put(next);
         records.put({...budget,bytes});
         finish(next);
@@ -166,12 +179,14 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
     }));
   }
 
-  /** @param {DeliveryEntry} entry @param {string} receivedAt @returns {Promise<boolean>} */
-  function acknowledgeArchive(entry, receivedAt) {
+  /** @param {DeliveryEntry} entry @param {string} receivedAt @param {object} [receipt] @returns {Promise<boolean>} */
+  function acknowledgeArchive(entry, receivedAt, receipt) {
     return store.transact('readwrite',(records,finish)=>read(records.get(entry.key),current=>{
       if(entry.route.provider!=='archive-inbox'||!authorized(current,entry.route,false)||!entry.archivePackage||
+         (current.proofKey&&!receipt)||
          current.archivePackage?.digest!==entry.archivePackage.digest){finish(false);return;}
       read(records.get(budgetKey),budget=>read(records.get(archiveReceiptKey(entry.route.destination)),previous=>{
+        retainProof(records,current,{archiveAck:receipt});
         records.delete(entry.key);
         records.put({...budget,count:budget.count-1,bytes:budget.bytes-current.bytes});
         records.put({key:archiveReceiptKey(entry.route.destination),kind:'archive-inbox-last-receipt',
@@ -209,8 +224,8 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
       read(records.get(acknowledgementKey(destination)), record => finish(acknowledgementTime(record))));
   }
 
-  /** @param {DeliveryEntry} entry @param {number} [confirmedAt] @param {AbortSignal} [signal] @returns {Promise<number | null>} */
-  function acknowledge(entry, confirmedAt, signal) {
+  /** @param {DeliveryEntry} entry @param {number} [confirmedAt] @param {AbortSignal} [signal] @param {{id:string,fileId:string}} [receipt] @returns {Promise<number | null>} */
+  function acknowledge(entry, confirmedAt, signal, receipt) {
     const key = entry.route.provider === 'organization-drive' && validAcknowledgementTime(confirmedAt)
       ? acknowledgementKey(entry.route.destination) : null;
     return store.transact('readwrite',(records,finish)=>{
@@ -231,8 +246,11 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
           else finish(null);
           return;
         }
+        if(current.proofKey&&(!key||receipt?.id!==current.owner.revision||
+          receipt?.fileId!==JSON.parse(current.route.destination)[5])){finish(null);return;}
         if(key&&(!authorized(current,entry.route,false)||current.text!==entry.text)){finish(null);return;}
         read(records.get(budgetKey),budget=>{
+          if(key&&current.proofKey)retainProof(records,current,{summaryAck:{...receipt,confirmedAt}});
           records.delete(entry.key);
           records.put({key:budgetKey,kind:'completion-delivery-budget',
             count:Math.max(0,(budget?.count??0)-1),bytes:Math.max(0,(budget?.bytes??0)-current.bytes),
@@ -290,7 +308,7 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
 
 /** @param {Record<string, unknown>} entry */
 export function isDeliveryState(entry) {
-  return ['completion-delivery','completion-delivery-budget','return-completion-journal','organization-drive-last-ack','archive-inbox-last-receipt','physical-return-count'].includes(String(entry.kind));
+  return ['returns-recovery','returns-migration','return-reinspection-lineage','completion-delivery','completion-delivery-budget','return-completion-journal','organization-drive-last-ack','archive-inbox-last-receipt','physical-return-count'].includes(String(entry.kind));
 }
 
 /** @param {Record<string, unknown>} entry @param {number} now */

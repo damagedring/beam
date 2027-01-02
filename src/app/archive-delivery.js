@@ -96,16 +96,22 @@ async function exactReceipt(receipt, id, packed, generation) {
     await digest(archiveCanonicalBytes(receipt.binding))===generation;
 }
 
+export async function verifiedReturnReceipt(proof){
+  const {archiveAck,revision,packed,binding}=proof;
+  return packed.workflow==='returns'&&await exactReceipt(archiveAck,revision,packed,binding.generation)&&
+    await digest(await packed.body.arrayBuffer())===packed.digest;
+}
+
 export function createArchiveDelivery({store, changed}) {
   let active=null, inFlight=null, requested=false;
   function clear() {
     active=null;
     changed(null);
   }
-  function configure({route,binding,client}) {
-    if(sameRoute(route,active?.route)&&client===active?.client)return;
+  function configure({route,binding,client,workerDestination}) {
+    if(sameRoute(route,active?.route)&&client===active?.client&&workerDestination===active?.workerDestination)return;
     clear();
-    active={route,binding,client};
+    active={route,binding,client,workerDestination};
   }
   function route(workflow,profile) {
     return active?.binding.workflows.includes(workflow)&&sameProfile(active.route.profile,profile)?active.route:null;
@@ -122,13 +128,15 @@ export function createArchiveDelivery({store, changed}) {
     });
     return inFlight;
   }
-  async function drain({route,binding,client}) {
-    const current=()=>sameRoute(active?.route,route)&&active?.client===client;
+  async function drain(selected) {
+    const {route,binding,client,workerDestination}=selected;
+    const current=()=>active===selected;
     let cause=null;
     try {
       for(let count=0;current()&&count<150;count++){
         let entry=await store.next(route);
         if(!entry||!current())break;
+        if(entry.binding&&entry.binding.destination!==workerDestination){cause='access';break;}
         if(!entry.archivePackage){
           let packed;
           try{packed=await seal(entry,binding,current);}
@@ -145,7 +153,7 @@ export function createArchiveDelivery({store, changed}) {
         if(!current())break;
         if(!await exactReceipt(verified,id,packed,route.generation)){cause='receipt';break;}
         if(!current())break;
-        await store.acknowledgeArchive(entry,verified.receivedAt);
+        await store.acknowledgeArchive(entry,verified.receivedAt,verified);
       }
     }catch(error){
       cause=error?.status===507?'capacity':[401,403,409].includes(error?.status)?'access':'retry';

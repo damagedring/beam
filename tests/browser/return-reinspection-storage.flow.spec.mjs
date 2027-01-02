@@ -131,3 +131,47 @@ test('Returns reinspection writes one durable lineage and checkpoint across comp
   expect(second.checkpoint.revision).toBe('finished');
 
 });
+
+test('organization recovery fences old writers and imports only the selected checkpoint once',async({page})=>{
+  await page.goto('./platform/indexed-recovery.js');
+  const result=await page.evaluate(async()=>{
+    const {createIndexedRecoveryStore}=await import('./indexed-recovery.js');
+    const {connectedRecoveryStore}=await import('../features/returns/connected-completion.js');
+    const legacy='beam-work-recovery',delivery='beam-inspection-completions';
+    const open=(name,version)=>new Promise((resolve,reject)=>{
+      const request=indexedDB.open(name,version);
+      request.onupgradeneeded=()=>request.result.createObjectStore('drafts',{keyPath:'key'});
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error);
+    });
+    const workspace='assigned-worker',key=JSON.stringify(['returns-recovery',workspace]);
+    const original={key,revision:'prior',text:'unchanged historic bytes'};
+    const old=await open(legacy,2),queue=await open(delivery,3);
+    await new Promise((resolve,reject)=>{
+      const tx=old.transaction('drafts','readwrite');
+      tx.objectStore('drafts').add(original);
+      tx.objectStore('drafts').add({...original,key:'v2:returns'});
+      tx.oncomplete=resolve;
+      tx.onabort=reject;
+    });
+    old.onversionchange=()=>old.close();
+    queue.onversionchange=()=>queue.close();
+    const previous=createIndexedRecoveryStore();
+    const first=connectedRecoveryStore(previous,workspace);
+    const second=connectedRecoveryStore(previous,workspace);
+    const copies=await Promise.all([first.read(key),second.read(key)]);
+    const refused=await Promise.all([[legacy,2],[delivery,3]].map(([name,version])=>
+      open(name,version).then(()=>false,error=>error.name==='VersionError')));
+    const discarded=await first.discard(key,'prior');
+    // Simulate an interrupted source cleanup after the import decision.
+    await previous.write(original,null);
+    const after=await connectedRecoveryStore(previous,workspace).read(key);
+    return {copies,refused,discarded,after,local:await previous.read('v2:returns'),old:await previous.read(key)};
+  });
+  expect(result.copies.map(row=>row.text)).toEqual(Array(2).fill('unchanged historic bytes'));
+  expect(result.refused).toEqual([true,true]);
+  expect(result.discarded).toBe(true);
+  expect(result.after).toBeNull();
+  expect(result.old).toBeNull();
+  expect(result.local.revision).toBe('prior');
+});
