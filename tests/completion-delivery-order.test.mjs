@@ -140,10 +140,10 @@ test('a competing package and consent change cannot replace in-flight bytes',asy
   assert.equal(await selected.archivePackage.body.text(),'first bytes');
   assert.equal(await reopened.next({...binding,generation:'new-consent'}),null);
   assert.equal(await reopened.next({...binding,destination:'new-account'}),null);
-  assert.deepEqual(await reopened.archiveStatus(binding),{pending:1,bytes:first.body.size,oldest:later,lastReceipt:null});
+  assert.deepEqual(await reopened.archiveStatus(binding),{priorGrant:0,pending:1,bytes:first.body.size,oldest:later,lastReceipt:null});
   assert.equal(await reopened.acknowledgeArchive({...selected,archivePackage:second},later),false);
   assert.equal(await reopened.acknowledgeArchive(selected,later),true);
-  assert.deepEqual(await reopened.archiveStatus(binding),{pending:0,bytes:0,oldest:null,lastReceipt:later});
+  assert.deepEqual(await reopened.archiveStatus(binding),{priorGrant:0,pending:0,bytes:0,oldest:null,lastReceipt:later});
 });
 
 test('enqueue order, not wall clock or revision ID, selects unrelated organization work', async () => {
@@ -229,6 +229,7 @@ test('plain inbox preserves old queued evidence and ciphertext, including relabe
   await delivery.flush();
   assert.equal(status.cause,'locked');
   assert.equal(status.pending,4);
+  assert.equal(status.priorGrant,2);
   assert.deepEqual(effects,[['lookup',revision(5)],['submit',revision(5)]]);
   const reopened=createCompletionDeliveryStore(storage);
   for(const [authority,expected] of [[prior,[evidence,packed]],[active,[wrong,forgedEntry]]]){

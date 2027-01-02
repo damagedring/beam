@@ -49,7 +49,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
   const archiveDelivery=createArchiveDelivery({store:delivery,changed:value=>{archiveProgress=value;paintArchive();}});
 
   function paintArchive(){
-    const {pending,oldest,lastReceipt,cause}=archiveProgress??{};
+    const {pending,oldest,lastReceipt,cause,priorGrant}=archiveProgress??{};
     const time=at=>new Date(at).toLocaleString(l('ko-KR','en-US'));
     const problem={
       locked:l('암호화된 보관 작업은 전송하지 않고 보류해요.','Encrypted archive work is on hold. Nothing was sent for it.'),
@@ -61,6 +61,8 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     };
     archiveStatus.textContent=[
       pending?l('인박스 전송 대기 '+pending+'건','Awaiting inbox delivery: '+pending):'',
+      priorGrant?l('이전 권한 또는 보호 설정으로 전송 보류 '+priorGrant+'건',
+        'On hold under earlier access or protection settings: '+priorGrant):'',
       oldest?l('가장 오래된 대기 ','Oldest pending since ')+time(oldest):'',
       lastReceipt?l('마지막 인박스 수신 ','Last received by inbox ')+time(lastReceipt):'',
       problem[cause==='policy'?'locked':cause],

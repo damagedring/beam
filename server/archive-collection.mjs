@@ -11,6 +11,7 @@ const canonical=value=>Buffer.from(archiveCanonicalBytes(value)).toString('utf8'
 const exact=(a,b)=>canonical(a)===canonical(b);
 const fail=(status,reason)=>{throw Object.assign(Error(reason),{status});};
 const denied=()=>fail(403,'archive-assignment');
+const locked=()=>fail(423,'archive-locked');
 const missing=()=>fail(404,'archive-unavailable');
 const invalid=()=>fail(422,'archive-input');
 const json=value=>Response.json(value,{headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -146,7 +147,18 @@ export function createArchiveCollectionService({store,grantFor,trustedKey,public
       const requested=checkedId('inbox');
       if(!binding.inboxes.includes(requested))denied();
       await folder(requested);
-      if(route==='child')return file(await exposed(store.child(scope,requested,checkedId('id'),authority)));
+      if(route==='child'){
+        const id=checkedId('id');
+        const original=await exposed(store.childBinding(scope,requested,id));
+        if(!protectedArchives&&original&&original.mode!=='plain')locked();
+        const bytes=await exposed(store.child(scope,requested,id,authority));
+        if(!protectedArchives&&bytes){
+          const frame=await readInspectionFrame(new Blob([bytes])).catch(invalid);
+          if(frame.mode!=='plain')locked();
+        }
+        await verifyCurrent();
+        return file(bytes);
+      }
       const value=lookup('cursor');
       if(!/^(0|[1-9]\d{0,14})$/.test(value??''))invalid();
       return json(await exposed(store.list(scope,requested,Number(value),route==='inventory'?50:25)));
@@ -155,9 +167,16 @@ export function createArchiveCollectionService({store,grantFor,trustedKey,public
     await verifyCurrent();
     if(route==='head')return json(await exposed(store.head(scope)));
     if(route==='checkpoint')return json(await exposed(store.checkpoint(scope,checkedId('id')))??missing());
-    if(route==='master')return file(await exposed(store.master(scope,checkedId('id'),authority)));
-    if(route==='staged')return file(await exposed(store.staged(scope,checkedId('id'),authority)));
-    const inspect=bytes=>inspectPublishedArchive({file:new Blob([bytes]),scope,signal,authorize:()=>!signal.aborted}).catch(invalid);
+    const inspect=bytes=>inspectPublishedArchive({file:new Blob([bytes]),scope,signal,authorize:()=>!signal.aborted})
+      .catch(error=>error.code==='locked'?locked():invalid());
+    if(route==='master'||route==='staged'){
+      const id=checkedId('id'),prior=await exposed(store.checkpoint(scope,id));
+      if(!protectedArchives&&prior&&prior.checkpoint.record.mode!=='plain')locked();
+      const bytes=await exposed(store[route](scope,id,authority));
+      if(!protectedArchives&&bytes)await inspect(bytes);
+      await verifyCurrent();
+      return file(bytes);
+    }
     if(!protectedArchives){
       const prior=await exposed(store.head(scope));
       if(prior&&prior.checkpoint.record.mode!=='plain')fail(423,'archive-locked');

@@ -8,7 +8,7 @@ import { beamResponseHeaders } from './http-response-policy.mjs';
 import { createLoginAdmission, createLoginClientResolver } from './login-admission.mjs';
 import { createOrganizationDriveRouter } from './organization-drive.mjs';
 import { createOrganizationDriveRoster } from './organization-drive-roster.mjs';
-import { archiveWriterRefresh, connectOrganizationArchive } from './organization-drive-archive.mjs';
+import { archiveWriterRefresh, connectOrganizationArchive, heldOrganizationArchive } from './organization-drive-archive.mjs';
 
 const entry = '/beam/';
 const prefix = '/integrations/organization-drive/';
@@ -67,8 +67,8 @@ export async function createOrganizationDriveHost({
   }
   const {archive, ...roster} = await loadOrganizationDriveRoster(rosterPath, dist);
   const resolveClient = createLoginClientResolver(trustedProxy);
-  let collection;
-  if (archive) {
+  let collection = archive && heldOrganizationArchive(archive);
+  if (archive && !collection) {
     if (!archiveDbPath || !isAbsolute(archiveDbPath) || typeof getArchiveWriterToken !== 'function') {
       throw Error('Set the private archive database path and separate Drive writer');
     }

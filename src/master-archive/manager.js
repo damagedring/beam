@@ -131,6 +131,7 @@ export function createMasterManager({exchange,canUse,requirePublishable=false}){
   return exclusive(signal,async authorize=>{
    const s=get();
    if(!s.entries.size)fail('no-files');
+   if(!protectedArchives&&[...s.entries.values()].some(entry=>entry.mode!=='plain'))fail('locked');
    if(s.unverified.size){
     const known=s.damage.size;
     await checkOriginals(s,{exchange,member:hash=>bytesFor(s,hash,{authorize,signal}),authorize,signal});

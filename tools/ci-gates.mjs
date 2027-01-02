@@ -36,6 +36,7 @@ if (!process.env.BEAM_RELEASE_SCAN_CUES_DIR&&!process.env.BEAM_PRIVATE_SCAN_CUES
   ]);
 }
 const collectionCases = [
+  'previous grants and mandatory encrypted assignments stay visibly held without writer access',
   'plain configured archive catches up two workers and publishes verified Inventory corrections after restart',
   'plain-owner configured archive catches up two workers and publishes verified Inventory corrections after restart',
   'configured Outbound exposes a saved carton only under its verified binding and reconnects the exact workbook',

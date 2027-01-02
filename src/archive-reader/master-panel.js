@@ -158,6 +158,9 @@ export function attachMasterPanel({document,window,exchange,l,download,opener}){
     l('원본 확인 후 표시','Available after verifying originals'));
    hint.textContent=[s.scope,s.mode==='plain'?l('암호화 꺼짐 · 작성자/출처 미확인','Unencrypted · author and origin unverified'):
     l('암호화 켜짐','Encrypted'),s.indexRebuilt?l('판정 기록으로 목록을 다시 만들었어요.','Catalog rebuilt from the decision journal.'):''].filter(Boolean).join(' · ');
+   save.disabled=!protectedArchives&&s.locked>0;
+   if(save.disabled)hint.textContent+=' · '+l('잠긴 원본이 있어 새 통합 파일을 저장할 수 없어요. 기존 파일을 보관하세요.',
+    'Save on hold because this archive contains locked originals. Keep the existing files.');
    directory.render();showLocked();
   }
   refreshCurrent=refresh;

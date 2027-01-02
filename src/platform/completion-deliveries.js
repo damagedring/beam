@@ -196,20 +196,21 @@ export function createCompletionDeliveryStore(store = createIndexedRecoveryStore
     }));
   }
 
-  /** @param {DeliveryAuthority} authority @returns {Promise<{pending:number,bytes:number,oldest:string|null,lastReceipt:string|null}>} */
+  /** @param {DeliveryAuthority} authority @returns {Promise<{pending:number,bytes:number,oldest:string|null,lastReceipt:string|null,priorGrant:number}>} */
   function archiveStatus(authority) {
     const prefix=deliveryPrefix(authority);
     return store.transact('readonly',(records,finish)=>{
-      let pending=0, bytes=0;
+      let pending=0, bytes=0, priorGrant=0;
       /** @type {string | null} */
       let oldest=null;
       read(records.openCursor(IDBKeyRange.bound(prefix,prefix+'\uffff')),function scan(cursor){
         if(!cursor){
-          read(records.get(archiveReceiptKey(authority.destination)),last=>finish({pending,bytes,oldest,lastReceipt:last?.at??null}));
+          read(records.get(archiveReceiptKey(authority.destination)),last=>finish({pending,bytes,oldest,priorGrant,lastReceipt:last?.at??null}));
           return;
         }
         if(authorized(cursor.value,authority,true)){
           pending++;
+          if(cursor.value.route.generation!==authority.generation)priorGrant++;
           bytes+=cursor.value.bytes;
           if(oldest===null||cursor.value.at<oldest)oldest=cursor.value.at;
         }

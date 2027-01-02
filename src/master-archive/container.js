@@ -1,4 +1,4 @@
-import {protectedArchives} from '../inspection-archive/frame.js';
+import {protectedArchives,readInspectionFrame} from '../inspection-archive/frame.js';
 import {masterFormat,readMasterFrame,wrapMasterFrame,checkedMasterScope,fail,digestPattern,guard,hashBlob,hashBytes,maxMasterMetadata,shape} from './master-frame.js';
 import {keyForMember,metadataBlob,readJournal,readMetadata,snapshotJournal} from './journal.js';
 import {archiveCanonicalBytes} from '../inspection-archive/canonical-json.js';
@@ -104,6 +104,7 @@ async function createZip(state,{scope,mode,signal,authorize,exchange}){
   if(state.damage.has(hash))continue;
   const bytes=await state.member(hash);
   if(await hashBlob(bytes)!==entry.hash)fail('damaged-member');
+  if(!protectedArchives&&(await readInspectionFrame(bytes)).mode!=='plain')fail('locked');
   files.set(keyForMember(hash),bytes);
  }
  const zip=await writeStoredZip(files,{signal});
@@ -120,7 +121,12 @@ async function createZip(state,{scope,mode,signal,authorize,exchange}){
 
 export async function saveMasterContainer(state,options){
  const {scope,mode,authorize,signal,exchange}=options;
- if(!protectedArchives&&mode!=='plain')fail('locked');
+ if(!protectedArchives){
+  if(mode!=='plain')fail('locked');
+  for(const entry of state.entries.values()){
+   if(entry.mode!=='plain'||entry.admission==='locked')fail('locked');
+  }
+ }
  checkedMasterScope(scope);
  const {zip,generation}=await createZip(state,options);
  const body=mode==='encrypted'?await exchange.sealMaster({body:zip,scope,generation,authorize,signal}):zip;

@@ -64,12 +64,18 @@ async function verifyRecipients(policy) {
   }
 }
 
-export async function connectOrganizationArchive({policy, filename, request, getWriterToken, storeOptions}) {
+export function heldOrganizationArchive(policy) {
   if(!protectedArchives&&policy.mode!=='plain'){
     const service=async()=>{throw archiveStorageError(423,'archive-locked');};
     service.heldFor=account=>Boolean(policy.grantFor({account}));
     return {service,close(){}};
   }
+  return null;
+}
+
+export async function connectOrganizationArchive({policy, filename, request, getWriterToken, storeOptions}) {
+  const held=heldOrganizationArchive(policy);
+  if(held)return held;
   await verifyRecipients(policy);
   const approved = await crypto.subtle.importKey('jwk', policy.verificationKey, 'Ed25519', false, ['verify']);
   const trustedKey = ({scope, keyId}) => scope === policy.scope && keyId === policy.keyId ? approved : null;

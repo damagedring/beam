@@ -32,6 +32,7 @@ export function createArchiveCollectionStore(filename,{now=Date.now,capacity=192
   });
   return Object.freeze({
     receipt,
+    childBinding:(scope,inbox,id)=>receipt(scope,inbox,id)?.binding,
     submit({binding,id,workflow,revision,digest:expected,body},sameBinding){
       if(digest(body)!==expected)fail(422,'archive-digest');
       const {scope,inbox}=binding;

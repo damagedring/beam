@@ -234,3 +234,18 @@ if(!protectedArchives)test('an old protected master stays locked without key con
  await expect(dstatus(dialog)).toHaveText('잠김');
  await expect(dialog.getByRole('button',{name:'새 통합 파일 저장'})).toHaveCount(0);
 });
+
+if(!protectedArchives)test('a legacy mixed master cannot be resaved or used to extract a locked child',async({page,baseURL})=>{
+ // Frozen previous-reader output containing the public plain and encrypted Inventory examples.
+ const bytes=Buffer.from(await readFile(new URL('../fixtures/master-archive-mixed.v1.b64',import.meta.url),'utf8'),'base64');
+ await page.goto(archivePage(baseURL));
+ const dialog=await openView(page);
+ await openExisting(dialog,bytes);
+ await expect(dialog).toContainText('잠긴 원본이 있어');
+ await expect(dialog.getByRole('button',{name:'새 통합 파일 저장'})).toBeDisabled();
+ await expect(dialog.getByRole('button',{name:'잠긴 원본 저장'})).toHaveCount(0);
+ await dialog.getByRole('button',{name:'원본 무결성 확인'}).click();
+ await expect(clearCounts(dialog)).toContainText('집계 1');
+ await expect(clearCounts(dialog)).toContainText('잠김 1');
+ await expect(dialog.getByRole('button',{name:'새 통합 파일 저장'})).toBeDisabled();
+});

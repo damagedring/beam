@@ -37,7 +37,9 @@ oldest pending time and the last verified Drive receipt. Finish uses the approve
 worker folder without a per-inspection file dialog. The manager's controls
 distinguish collected records, records awaiting review and read-back verified
 publication. The manager resumes collection on return with previously imported
-public trust settings. Encrypted archives remain locked. A summary receipt never confirms archive inclusion.
+public trust settings. Encrypted archives remain locked. A locked child blocks a new master save.
+Earlier grants are shown as held without guessing their protection mode.
+A summary receipt never confirms archive inclusion.
 Inventory reinspection retains the previous accepted result until the new
 revision is reviewed. A host can hold publication while collection and review
 remain available. When a saved carton or Location uses the workbook's SKU

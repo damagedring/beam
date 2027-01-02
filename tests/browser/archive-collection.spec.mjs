@@ -870,3 +870,75 @@ async function verifyReturnsCorrection(browser,info,ownerId,scenario='standard')
     store.close();
   }
 }
+
+if(!protectedArchives)test('previous grants and mandatory encrypted assignments stay visibly held without writer access',async({browser},info)=>{
+  test.skip(!enabled,'Configured organization build required');
+  const {publicKey}=await crypto.subtle.generateKey('Ed25519',true,['sign','verify']);
+  const {kty,crv,x}=await crypto.subtle.exportKey('jwk',publicKey);
+  const legacy=JSON.parse(await readFile(new URL('../fixtures/inspection-archive-reference.v1.json',import.meta.url)));
+  await mkdir(info.outputDir,{recursive:true});
+  for(const mode of ['encrypted','plain']){
+    const fixture=syntheticArchiveDrive(profileText),rosterPath=info.outputPath(mode+'.json');
+    const roster=archiveHostRoster(profileText,{scope,mode,keyId,verificationKey:{kty,crv,x},
+      recipients:mode==='plain'?null:{generation:1}});
+    await writeFile(rosterPath,JSON.stringify(roster));
+    const server=await createOrganizationDriveHost({...config,rosterPath,request:fixture.request,
+      ...(mode==='plain'?{archiveDbPath:info.outputPath('plain.sqlite'),getArchiveWriterToken:fixture.writerToken}:{})});
+    server.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    let worker,binding;
+    const transfers=[];
+    try{
+      worker=await syntheticBrowser(browser,workerA.account,req=>forwardArchiveHost(server,req),async(url,response)=>{
+        if(url.pathname.endsWith('archive-binding')&&response.ok)binding=await response.clone().json();
+        if(/\/(archive-submit|archive-lookup|publish)$/.test(url.pathname))transfers.push(url.pathname);
+        return response;
+      });
+      const {page}=worker,status=page.locator('#organizationArchiveStatus');
+      if(mode==='encrypted'){
+        await expect(status).toContainText('암호화된 보관 작업은 전송하지 않고 보류');
+      }else{
+        await expect.poll(()=>binding?.mode).toBe('plain');
+        const retained=await page.evaluate(async({binding,organization,example})=>{
+          const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+          const {completionDelivery,writeCompletionDeliveries}=await import('./platform/completion-deliveries.js');
+          const {verifiedArchiveRoute}=await import('./app/archive-delivery.js');
+          const {archiveBindingDigest}=await import('./master-archive/collection-client.js');
+          const {hashBlob}=await import('./master-archive/master-frame.js');
+          const active=await verifiedArchiveRoute(organization,binding,binding.profile);
+          const generation=await archiveBindingDigest({...binding,mode:'encrypted',assignPlain:false,recipients:{generation:1}});
+          const route={...active,generation},body=new Blob([Uint8Array.from(atob(example.wireBase64),v=>v.charCodeAt(0))]);
+          const digest=await hashBlob(body);
+          const entries=[false,true].map(packed=>{
+            const owner={workflow:'inventory',workspaceId:'workspace',revision:crypto.randomUUID(),runId:'run'};
+            const row=completionDelivery(route,owner,new Date().toISOString(),packed?'':'original evidence');
+            if(packed){
+              row.archivePackage={body,digest,workflow:'inventory',revision:example.expected.revisionId};
+              row.bytes=body.size;
+            }
+            return row;
+          });
+          const db=createIndexedRecoveryStore(undefined,'beam-inspection-completions');
+          await db.transact('readwrite',(store,finish)=>writeCompletionDeliveries(store,entries,finish));
+          return {generation,digest,keys:entries.map(row=>row.key)};
+        },{binding,organization,example:legacy.examples[1]});
+        await page.reload();
+        await expect(status).toContainText('이전 권한 또는 보호 설정으로 전송 보류 2건');
+        await expect(status).not.toContainText('암호화된');
+        const observed=await page.evaluate(async keys=>{
+          const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+          const {hashBlob}=await import('./master-archive/master-frame.js');
+          const db=createIndexedRecoveryStore(undefined,'beam-inspection-completions');
+          const [pre,post]=await Promise.all(keys.map(key=>db.read(key)));
+          return [pre.text,pre.route.generation,post.route.generation,post.archivePackage.digest,await hashBlob(post.archivePackage.body)];
+        },retained.keys);
+        expect(observed).toEqual(['original evidence',retained.generation,retained.generation,retained.digest,retained.digest]);
+      }
+      expect(transfers).toEqual([]);
+      expect(fixture.attempts).toEqual([]);
+    }finally{
+      await worker?.context.close();
+      await new Promise(resolve=>server.close(resolve));
+    }
+  }
+});

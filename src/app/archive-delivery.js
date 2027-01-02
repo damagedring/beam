@@ -200,7 +200,7 @@ export function createArchiveDelivery({store, changed}) {
     if(current()){
       try{
         const status=await store.archiveStatus(route);
-        if(current())changed({...status,cause:cause??(status.pending?'access':null)});
+        if(current())changed({...status,cause:cause??(status.pending>status.priorGrant?'access':null)});
       }catch{if(current())changed({cause:'retry'});}
     }
   }

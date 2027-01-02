@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
 import {archiveDriveDigest} from '../server/archive-drive-transport.mjs';
-import {createArchiveDriveJournal} from '../server/archive-drive-journal.mjs';
+import {archiveDriveObject,createArchiveDriveJournal} from '../server/archive-drive-journal.mjs';
 import {createOrganizationDriveHost} from '../server/organization-drive-host.mjs';
 import {createArchiveCollectionClient} from '../src/master-archive/collection-client.js';
 import {archiveCanonicalBytes} from '../src/inspection-archive/canonical-json.js';
@@ -13,7 +13,7 @@ import {createMasterManager} from '../src/master-archive/manager.js';
 import {inspectPublishedArchive,signArchiveCheckpoint,verifyArchiveCheckpoint} from '../src/master-archive/publication.js';
 import {archiveHostRoster,masterFolder,syntheticArchiveDrive} from './fixtures/archive-drive.mjs';
 import {exchange,fixtureBlobs,records,saveRecord,scope} from './fixtures/master-archive.mjs';
-import {config,organization,origin,workerA,workerB} from './fixtures/organization-drive.mjs';
+import {config,organization,origin,profile,workerA,workerB} from './fixtures/organization-drive.mjs';
 
 const prefix='/integrations/organization-drive/';
 const query='?organization='+organization;
@@ -38,8 +38,8 @@ async function setup(t, options = {}) {
   const stop = () => server?.listening ? new Promise(resolve=>server.close(resolve)) : Promise.resolve();
   t.after(async () => {await stop();journal.close();await rm(root,{recursive:true,force:true});});
   async function start() {
-    server = await createOrganizationDriveHost({...config,rosterPath,distDirectory,now,archiveDbPath:filename,
-      request:fixture.request,getArchiveWriterToken:fixture.writerToken});
+    server = await createOrganizationDriveHost({...config,rosterPath,distDirectory,now,request:fixture.request,
+      ...(options.mode==='encrypted'?{}:{archiveDbPath:filename,getArchiveWriterToken:fixture.writerToken})});
     server.listen(0,'127.0.0.1');
     await once(server,'listening');
   }
@@ -56,6 +56,7 @@ async function setup(t, options = {}) {
     const cookie = cookies(reply);
     const session = await (await fetch(base+prefix+'session'+query,{headers:{Cookie:cookie}})).json();
     assert.equal(session.archiveCollection,true);
+    if(options.mode==='encrypted')assert.equal(session.archiveHeld,true);
     return createArchiveCollectionClient({organization,generation:session.generation,
       fetch:(path,request)=>fetch(base+path,{...request,headers:{...request.headers,Cookie:cookie,Origin:origin}}),
     });
@@ -228,12 +229,10 @@ test('stale client requests cannot submit protected bytes or stage an encrypted 
   assert.equal(await worker.lookup(job.id),null);
   await manager.lease();
   const locked=wrapMasterFrame(new Blob([bytes]),'encrypted');
-  await assert.rejects(manager.stage('protected',locked),{status:422});
-  const archive=createMasterManager({exchange:exchange(),canUse:()=>true});
-  archive.newArchive({scope});
-  await archive.importFiles({files:[job.body,new Blob([bytes])],assignPlain:true});
-  const mixed=await archive.save();
-  await assert.rejects(manager.stage('mixed',mixed.file),{status:422});
+  const held={status:423,code:'archive-locked'};
+  await assert.rejects(manager.stage('protected',locked),held);
+  const mixed=Buffer.from(await readFile(new URL('fixtures/master-archive-mixed.v1.b64',import.meta.url),'utf8'),'base64');
+  await assert.rejects(manager.stage('mixed',new Blob([mixed])),held);
   assert.equal(journal.head(scope),null);
   assert.equal(fixture.attempts.length,0);
 });
@@ -245,4 +244,42 @@ test('an incompatible encrypted roster holds worker and manager API requests wit
     await assert.rejects(operation(),{status:423,code:'archive-locked'});
   }
   assert.equal(fixture.attempts.length,0);
+});
+
+test('a stale manager gets locked responses for prior protected child, committed master and staged bytes under a plain grant',async t=>{
+  const {wrapMasterFrame}=await import('../src/master-archive/master-frame.js');
+  const {fixture,connect,journal}=await setup(t);
+  const worker=await connect(workerA.account),manager=await connect('manager');
+  const current=await worker.binding();
+  const prior={...current,mode:'encrypted',assignPlain:false,recipients:{generation:1}};
+  const legacy=JSON.parse(await readFile(new URL('fixtures/inspection-archive-reference.v1.json',import.meta.url)));
+  const cipher=Buffer.from(legacy.examples[1].wireBase64,'base64');
+  const master=Buffer.from(await wrapMasterFrame(new Blob([cipher]),'encrypted').bytes());
+  function retain(id,bytes,inbox=''){
+    const target={driveId:profile.driveId,folderId:inbox?workerA.folderId:masterFolder};
+    const object=archiveDriveObject({scope,id,inbox,target,digest:archiveDriveDigest(bytes),size:bytes.length,
+      ...(inbox?{binding:prior,revision:'prior-revision',workflow:'inventory'}:{})});
+    const fileId='archive-object-'+id;
+    const row=journal.reserve(object,fileId,bytes);
+    fixture.files.set(fileId,{bytes,metadata:{id:fileId,driveId:target.driveId,parents:[target.folderId],
+      appProperties:{beamArchiveObject:object.tag},version:'1',size:String(bytes.length),trashed:false,mimeType:'application/octet-stream'}});
+    journal.acknowledge(row);
+    return row;
+  }
+  const original=retain('child',cipher,workerA.account),committed=retain('committed',master),staged=retain('staged',master);
+  const lease=journal.lease(scope,'previous');
+  journal.switchHead(scope,'previous',lease.generation,{record:{scope,id:committed.id,mode:'encrypted',
+    generation:1,previous:null,master:committed.digest,cutoff:[[workerA.account,1]]}},'previous-commitment');
+  const held={status:423,code:'archive-locked'};
+  assert.equal((await manager.changes(workerA.account,0)).rows[0].binding.mode,'encrypted');
+  assert.equal((await manager.head()).checkpoint.record.mode,'encrypted');
+  await assert.rejects(manager.child(workerA.account,original.id),held);
+  await assert.rejects(manager.master(committed.id),held);
+  await assert.rejects(manager.staged(staged.id),held);
+  await assert.rejects(manager.lease(),held);
+  assert.deepEqual(fixture.downloads,[staged.fileId]);
+  for(const row of [original,committed,staged]){
+    assert.equal(archiveDriveDigest(fixture.files.get(row.fileId).bytes),row.digest);
+    assert.equal(journal.object(scope,row.inbox,row.id).tag,row.tag);
+  }
 });

@@ -80,7 +80,7 @@ export function attachArchiveCollectionManager({$,window,l}){
     if(result?.freshness==='unknown'&&result.publication)out.push(l('최신 발행 여부 미확인','Publication freshness unknown'));
     if(grantChanged(result))out.push(l('보관 권한이 바뀌었어요. 보관함을 다시 연결하세요.','Archive access changed. Reconnect the archive.'));
     else if(result?.lastIssue&&!result.master)out.push(l('수집 권한과 연결을 확인하세요.','Check collection access and the connection.'));
-    if(['publication-signature','invalid-key','locked','locked-or-damaged'].includes(result?.lastIssue)||grant?.mode==='encrypted'&&!key){
+    if(['publication-signature','invalid-key','locked','locked-or-damaged','archive-locked'].includes(result?.lastIssue)||grant?.mode==='encrypted'&&!key){
       out.push(l('잠긴 보관함 또는 서명 설정을 확인하세요.','Check for a locked archive or invalid signing settings.'));
     }
     if(result?.issues?.length||result?.changes?.some(row=>!['admitted','duplicate'].includes(row.status))){
@@ -236,7 +236,7 @@ export function attachArchiveCollectionManager({$,window,l}){
     const stalls=result.changes.filter(row=>!['admitted','duplicate'].includes(row.status)).slice(0,25);
     for(const row of stalls){
       const explanation=row.status==='bounds'?l('보관함 한도','Archive limit'):
-        row.status==='locked'?l('잠김','Locked'):l('확인 후 다시 시도','Check and retry');
+        ['locked','archive-locked'].includes(row.status)?l('잠김','Locked'):l('확인 후 다시 시도','Check and retry');
       rows.push(make('p',row.inbox+' · '+row.id.slice(0,12)+' · '+explanation));
     }
     results.replaceChildren(...rows);

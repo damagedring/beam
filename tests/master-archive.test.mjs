@@ -241,13 +241,20 @@ test('a plain mixed catalog hides all protected identifiers and stores only the 
  const m=master();start(m);
  const batch=await add(m,[plain,new Blob([protectedBytes.file])]);
  assert.equal(batch.summary.locked,1);assert.equal(batch.summary.accepted,1);
+ if(!protectedArchives){
+  await assert.rejects(()=>m.save(),{code:'locked'});
+  await assert.rejects(()=>m.extract({hash:batch.results[1].hash}),{code:'locked'});
+  assert.equal(m.summary().locked,1);
+  assert.equal(m.search({query:record.receipt}).total,0);
+  return;
+ }
  const saved=await m.save(),wire=Buffer.from(await saved.file.arrayBuffer());
  assert.equal(wire.includes(record.receipt),false);
  assert.equal(wire.includes(record.workId),false);
  assert.equal(wire.includes(protectedBytes.packageId),false);
  assert.ok(wire.includes(Buffer.from(protectedBytes.file)));
  assert.equal(m.search({query:record.receipt}).total,0);
- await assert.rejects(()=>m.extract({hash:batch.results[1].hash}),{code:protectedArchives?'invalid-key':'locked'});
+ await assert.rejects(()=>m.extract({hash:batch.results[1].hash}),{code:'invalid-key'});
 });
 
 test('bounded cold screen contents and directory lookup do not read child payload',async()=>{

@@ -27,8 +27,9 @@ In the prepared offline reader, choose **Master .beam archive**. Start one
 archive for an explicit local workspace code or open a previous master. Add one
 batch at a time. An unencrypted inspection has no authenticated workspace; its
 assignment takes a deliberate confirmation. Locked or ambiguous files never
-supply quantities. An unencrypted master stores encrypted originals as opaque,
-locked objects with no searchable protected details. Keep the original master and all submitted files.
+supply quantities. Older mixed masters can contain locked objects with no searchable protected
+details. A locked member prevents saving a new master. Keep the original
+master and all submitted files.
 
 Search by recorded completion date, workflow or available operational identifiers.
 In a work detail, inspect the current count, revisions, exact submitted originals,

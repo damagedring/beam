@@ -136,6 +136,7 @@ export function createArchiveDriveStore({filename, transport, targetFor, ...opti
       if (binding.mode === 'plain') await verifyPlain(body, workflow, revision, authority.signal);
       return store({scope: binding.scope, inbox: binding.inbox, id, workflow, revision, digest, binding}, body, authority);
     },
+    childBinding: (scope, inbox, id) => journal.object(scope, inbox, id)?.binding,
     child: media,
     staged: (scope, id, authority) => media(scope, masterInbox, id, authority),
     master: (scope, id, authority) => journal.checkpoint(scope, id) ? media(scope, masterInbox, id, authority) : null,
