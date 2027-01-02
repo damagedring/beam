@@ -161,3 +161,21 @@ test('enqueue order, not wall clock or revision ID, selects unrelated organizati
   const third = await store.next(route);
   assert.deepEqual([second.enqueueOrder, third.enqueueOrder], [2, 3]);
 });
+
+test('held IDs stay pending for successors and expire only from the drain selection', async () => {
+  const previous = {...route, generation: 'previous'};
+  const parent = queued(1, later, null, previous);
+  const child = queued(2, earlier, revision(1));
+  const other = queued(3, later, null, route, {...location, runId: 'independent'});
+  const queue = createCompletionDeliveryStore(database([child, parent, other]));
+  const held = new Set([revision(1)]);
+  assert.deepEqual(await queue.next(route), other);
+  assert.deepEqual(await queue.next(route, true), parent);
+  assert.deepEqual(await queue.next(route, true, held), other);
+  await queue.acknowledge(other, Date.now());
+  assert.equal(await queue.next(route, true, held), null);
+  assert.equal(await queue.next(route), null);
+  assert.deepEqual(await queue.next(previous), parent);
+  await queue.acknowledge(parent, Date.now());
+  assert.deepEqual(await queue.next(route), child);
+});

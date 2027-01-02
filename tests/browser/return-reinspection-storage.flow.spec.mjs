@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
-const platform = ['platform/indexed-recovery.js'];
+const platform = ['platform/indexed-recovery.js', 'platform/completion-deliveries.js', 'platform/organization-history.js'];
 const returns = ['reinspection-storage.js', 'reinspection-lineage.js', 'split-completion.js','discrepancy-steps.js']
   .map(name => 'features/returns/' + name);
 const modules = new Set([...platform, ...returns, 'inspection-archive/returns.js','inspection-archive/canonical-json.js']);

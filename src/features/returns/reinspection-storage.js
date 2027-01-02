@@ -1,7 +1,8 @@
 import {
   createReturnLineage, finishReturnCorrection, openReturnCorrection,
-  returnLineageKey, saveReturnCorrection,
+  returnLineageKey, saveReturnCorrection, validLineage,
 } from './reinspection-lineage.js';
+import {expiredReturnJournal, returnKey} from '../../platform/completion-deliveries.js';
 
 const kind = 'return-reinspection-lineage';
 const validCheckpoint = entry => entry && typeof entry.key === 'string' && !!entry.key &&
@@ -10,7 +11,7 @@ const validCheckpoint = entry => entry && typeof entry.key === 'string' && !!ent
 // The linked checkpoint is always the *published* projection. A draft's
 // editable events live only in the companion record so generic readers never
 // see their quantities as completed work.
-function matchesEffectiveCheckpoint(entry, lineage) {
+function effectiveCheckpoint(entry, lineage) {
   try {
     const body = JSON.parse(entry.text);
     const envelope = body?.envelope;
@@ -28,8 +29,91 @@ function matchesEffectiveCheckpoint(entry, lineage) {
     const pending = sheet.pending?.filter(event => event.batch === batch);
     return confirmations?.length === 1 && pending?.length === 0 &&
       ['signature', 'at', 'outcome', 'originalBatch'].every(key => confirmations[0][key] === committed.completion[key]) &&
-      JSON.stringify(fromCheckpoint) === JSON.stringify(committed.events);
+      JSON.stringify(fromCheckpoint) === JSON.stringify(committed.events) && {body,sheet,saved:confirmations[0]};
   } catch { return false; }
+}
+
+const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+const journal = 'return-completion-journal';
+const headKey = scope => returnKey({workspaceId:scope.workspace,runId:scope.batch,receipt:scope.receipt});
+const receiptIdentity = ({summaryAck,archiveAck,binding,hash}) => ({summaryAck,archiveAck,binding,hash});
+
+// All inputs are from the same transaction during pruning and mutation. The
+// async blob and signature checks happen on load, before entering IndexedDB.
+export function linkedParent(owner, entry, head, proof) {
+  try {
+    const {lineage,proofKey} = entry;
+    const {scope,draft,revision,history} = lineage;
+    const {workspace,batch,receipt,reference} = scope;
+    const pointer = owner.correction;
+    if (!validCheckpoint(owner) || owner.kind !== 'returns-recovery' ||
+      owner.key !== JSON.stringify(['returns-recovery',workspace]) ||
+      entry.kind !== kind || entry.key !== returnLineageKey(scope) || !validLineage(lineage) ||
+      (draft ? pointer?.key !== entry.key || pointer.revision !== revision || revision < 1 :
+        pointer || expiredReturnJournal(proof,Date.now()))) return false;
+    const effective = effectiveCheckpoint(owner,lineage);
+    if (!effective) return false;
+    const {completion} = history.at(-1);
+    const {binding,packed,summaryAck,archiveAck} = proof;
+    const event = JSON.parse(proof.summary);
+    const [organization] = JSON.parse(binding.destination);
+    const grant = archiveAck.binding;
+    const {body,sheet,saved} = effective;
+    const baseline = {assignment:sheet.assignment??'',rows:body.rows.filter(row=>row.receipt===receipt)};
+    return head.kind===journal && head.key===headKey(scope) && head.at===completion.at &&
+      head.proofKey===proofKey && proof.kind===journal && proof.key===proofKey &&
+      proofKey===JSON.stringify(['return-proof',proof.revision]) && proof.at===completion.at &&
+      binding.workspace===workspace && same(proof.baseline,baseline) && baseline.rows.length>0 &&
+      same(saved.archive,completion.archive) && completion.archive.reference===reference &&
+      proof.archive===JSON.stringify({version:1,record:completion.archive}) &&
+      event.id===proof.revision && event.runId===batch && event.work===receipt &&
+      event.workflow==='return' && event.reference===reference && event.at===completion.at &&
+      event.outcome===completion.outcome && same(event.profile,binding.profile) &&
+      summaryAck.id===proof.revision && summaryAck.fileId===JSON.parse(binding.destination)[5] &&
+      packed.workflow==='returns' && packed.revision===completion.archive.revisionId &&
+      binding.inbox===JSON.stringify([organization,grant.scope,grant.actor,grant.inbox,grant.destination]) &&
+      same(grant.profile,binding.profile) && grant.workflows.includes('returns') &&
+      archiveAck.id===proof.revision && archiveAck.workflow===packed.workflow &&
+      archiveAck.revision===packed.revision && archiveAck.digest===packed.digest &&
+      archiveAck.size===packed.body.size && Number.isFinite(Date.parse(archiveAck.receivedAt)) &&
+      // Drafts opened before receipt snapshots already carry the proof key.
+      (!Object.hasOwn(entry,'receipts') || same(entry.receipts,receiptIdentity(proof)));
+  } catch { return false; }
+}
+
+function readParent(records, scope, entry, accept) {
+  const head = records.get(headKey(scope));
+  head.onsuccess = () => {
+    const proof = records.get(entry.proofKey);
+    proof.onsuccess = () => accept(head.result,proof.result);
+  };
+}
+
+// Resolve pointers before sweeping either journal key. The write transaction
+// serializes this decision with opening, saving and finishing a correction.
+export function activeReturnJournals(records, done) {
+  const live = new Set();
+  const prefix = '["returns-recovery",';
+  const scan = records.openCursor(IDBKeyRange.bound(prefix,prefix+'\uffff'));
+  scan.onsuccess = () => {
+    const cursor = scan.result;
+    if (!cursor) { done(live); return; }
+    const owner = cursor.value, key = owner.correction?.key;
+    if (owner.kind!=='returns-recovery' || typeof key!=='string') { cursor.continue(); return; }
+    const source = records.get(key);
+    source.onsuccess = () => {
+      const entry = source.result;
+      if (!entry?.lineage?.draft || typeof entry.proofKey!=='string' ||
+        returnLineageKey(entry.lineage.scope)!==key) { cursor.continue(); return; }
+      readParent(records,entry.lineage.scope,entry,(head,proof)=>{
+        if (linkedParent(owner,entry,head,proof)) {
+          live.add(head.key);
+          live.add(proof.key);
+        }
+        cursor.continue();
+      });
+    };
+  };
 }
 
 // The caller supplies the same Returns recovery store and an independently
@@ -69,39 +153,38 @@ export function createReturnReinspectionStorage(store) {
             lineage = initial.lineage;
             decision = { scope, revision: 0, predecessor: snapshot.id };
           }
-          if ((request.access&&owner.result.text!==request.previousText)||!matchesEffectiveCheckpoint(owner.result, lineage)) {
+          if ((request.access&&owner.result.text!==request.previousText)||!effectiveCheckpoint(owner.result, lineage)) {
             finish({ status: 'invalid-effective-baseline' }); return;
           }
           const result = action === 'open' ? openReturnCorrection(lineage, decision, options)
             : action === 'save' ? saveReturnCorrection(lineage, decision, events)
               : finishReturnCorrection(lineage, decision, completion);
           if (['opened', 'saved', 'finished'].includes(result.status)) {
-            if (!matchesEffectiveCheckpoint(checkpoint, result.lineage)) {
+            if (!effectiveCheckpoint(checkpoint, result.lineage)) {
               finish({ status: 'invalid-effective-checkpoint' }); return;
             }
             const publish=(ok,proofKey=entry?.proofKey)=>{
               if(!ok){finish({status:'capacity'});return;}
-              records.put({key,kind,lineage:result.lineage,...(proofKey?{proofKey}:{})});
+              const receipts = request.access && result.lineage.draft ? receiptIdentity(request.parent) : null;
+              records.put({key,kind,lineage:result.lineage,...(proofKey?{proofKey}:{}),...(receipts?{receipts}:{})});
               const { correction: _prior, ...clean } = checkpoint;
               records.put(result.status === 'finished' ? clean : { ...clean, correction: { key, revision: result.lineage.revision } });
               finish(result);
             };
             if(request.access||entry?.proofKey){
-              if(!request.access?.current()||!entry?.proofKey||entry.proofKey!==request.parent?.key){
+              if(!request.access?.current()||!entry?.proofKey||entry.proofKey!==request.parent?.key||
+                checkpoint.key!==request.access.key||checkpoint.kind!=='returns-recovery'){
                 finish({status:'stale'});return;
               }
-              const proof=records.get(entry.proofKey);
-              proof.onsuccess=()=>{
-                if(!request.access.current()||!proof.result||proof.result.archive!==request.parent.archive||
-                  proof.result.summary!==request.parent.summary||proof.result.hash!==request.parent.hash||
-                  proof.result.packed?.digest!==request.parent.packed.digest||
-                  JSON.stringify(proof.result.binding)!==JSON.stringify(request.access.binding)||
-                  !proof.result.summaryAck||!proof.result.archiveAck){
+              readParent(records,scope,entry,(head,proof)=>{
+                if(!request.access.current() || !linkedParent(owner.result,entry,head,proof) ||
+                  !same(proof.binding,request.access.binding) || proof.summary!==request.parent.summary ||
+                  proof.archive!==request.parent.archive || !same(receiptIdentity(proof),receiptIdentity(request.parent))){
                   finish({status:'stale'});return;
                 }
                 if(action==='finish')request.enroll(records,publish);
                 else publish(true);
-              };
+              });
               return;
             }
             publish(true);return;
@@ -127,7 +210,7 @@ export function createReturnReinspectionStorage(store) {
         source.onsuccess = () => {
           const saved = source.result;
           if (saved?.kind !== kind || saved.lineage?.revision !== pointer.revision ||
-            !matchesEffectiveCheckpoint(checkpoint, saved.lineage)) { finish(false); return; }
+            !effectiveCheckpoint(checkpoint, saved.lineage)) { finish(false); return; }
           records.put({ ...checkpoint, ...(current.kind?{kind:current.kind}:{}), correction: pointer });
           finish(true);
         };

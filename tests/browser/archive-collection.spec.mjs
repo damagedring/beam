@@ -432,7 +432,111 @@ test('configured Outbound exposes a saved carton only under its verified binding
   }
 });
 
-async function verifyReturnsCorrection(browser,info,ownerId){
+test('connected ASN retains only its open predecessor and drains independent summaries while the inbox is held',async({browser},info)=>{
+  test.skip(!enabled,'Configured organization build required');
+  await verifyReturnsCorrection(browser,info,undefined,'boundary');
+});
+
+test('connected ASN keeps a late summary ACK pending after session replacement',async({browser},info)=>{
+  test.skip(!enabled,'Configured organization build required');
+  await verifyReturnsCorrection(browser,info,undefined,'replace');
+});
+
+async function checkActiveJournal(page,inspect,originalAt){
+  const expiry=Date.parse(originalAt)+30*86400000;
+  await page.clock.setFixedTime(expiry-86400000);
+  await page.evaluate(async expiry=>{
+    const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+    const {createInspectionCompletionStore}=await import('./platform/inspection-completions.js');
+    const {activeReturnJournals}=await import('./features/returns/reinspection-storage.js');
+    const db=createIndexedRecoveryStore(undefined,'beam-inspection-completions');
+    window.sweep=now=>createInspectionCompletionStore({store:db,now:()=>now,activeReturnJournals}).prune();
+    await db.transact('readwrite',(records,done)=>{
+      const all=records.getAll();
+      all.onsuccess=()=>{
+        const proof=all.result.find(row=>row.archiveAck);
+        records.add({...proof,key:JSON.stringify(['return-proof','inactive']),revision:'inactive'});
+        done(true);
+      };
+    });
+    await window.sweep(expiry-86400000);
+    // Queue a competing sweep while the transaction opening the draft owns the store.
+    const put=IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put=function(value,...args){
+      if(value.kind==='returns-recovery'&&value.correction){
+        IDBObjectStore.prototype.put=put;
+        window.swept=window.sweep(expiry);
+      }
+      return put.call(this,value,...args);
+    };
+  },expiry);
+  expect((await inspect()).filter(row=>row.packed)).toHaveLength(2);
+  await clickReceiptAction(page,'#returnRecheck');
+  await page.locator('#returnRecheckStart').click();
+  await expect(page.locator('#returnCorrectionTotal')).toHaveText('3 EA');
+  expect(await page.evaluate(async()=>{await window.swept;return !!window.swept;})).toBe(true);
+  await page.locator('#undo').click();
+  await expect(page.locator('#returnCorrectionTotal')).toHaveText('2 EA');
+  await page.clock.setFixedTime(expiry);
+  await page.evaluate(now=>window.sweep(now),expiry);
+  const checks=await page.evaluate(async()=>{
+    const {linkedParent}=await import('./features/returns/reinspection-storage.js');
+    const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+    const db=createIndexedRecoveryStore(undefined,'beam-inspection-completions');
+    const rows=await db.transact('readonly',(records,done)=>{
+      const request=records.getAll();
+      request.onsuccess=()=>done(request.result);
+    });
+    const owner=rows.find(row=>row.correction), entry=rows.find(row=>row.lineage);
+    const proof=rows.find(row=>row.packed), head=rows.find(row=>row.kind==='return-completion-journal'&&row.proofKey);
+    const inactive={...entry,lineage:{...entry.lineage,draft:null}};
+    return {
+      live:linkedParent(owner,entry,head,proof),
+      expiredOpen:linkedParent({...owner,correction:null},inactive,head,proof),
+      stale:linkedParent({...owner,correction:{...owner.correction,revision:0}},entry,head,proof),
+      wrongKey:linkedParent({...owner,key:'other'},entry,head,proof),
+      wrongKind:linkedParent(owner,entry,head,{...proof,kind:'other'}),
+      changedAck:linkedParent(owner,entry,head,{...proof,summaryAck:{...proof.summaryAck,confirmedAt:1}}),
+      changedReceipt:linkedParent(owner,entry,head,{...proof,archiveAck:{...proof.archiveAck,receivedAt:'2025-01-01T00:00:00.000Z'}}),
+    };
+  });
+  expect(checks).toEqual({live:true,expiredOpen:false,stale:false,wrongKey:false,wrongKind:false,changedAck:false,changedReceipt:false});
+  const live=await inspect();
+  expect(live.filter(row=>row.packed)).toHaveLength(1);
+  expect(live.find(row=>row.packed).key).toBe(live.find(row=>row.lineage).proofKey);
+  await page.reload();
+  await expect(page.locator('[data-reference-kind=profile] strong')).toHaveText('Synthetic archive profile');
+  await page.locator('#dataClose').click();
+  await page.locator('#beamRecoverDraft').click();
+  await expect(page.locator('#returnCorrectionTotal')).toHaveText('2 EA');
+}
+
+async function queueBehindParent(page,originalAt){
+  return page.evaluate(async originalAt=>{
+    const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+    const {createInspectionCompletionStore}=await import('./platform/inspection-completions.js');
+    const {activeReturnJournals}=await import('./features/returns/reinspection-storage.js');
+    const {completionDelivery,writeCompletionDeliveries}=await import('./platform/completion-deliveries.js');
+    const db=createIndexedRecoveryStore(undefined,'beam-inspection-completions');
+    await createInspectionCompletionStore({store:db,now:()=>Date.parse(originalAt)+30*86400000,activeReturnJournals}).prune();
+    return db.transact('readwrite',(records,done)=>{
+      const all=records.getAll();
+      all.onsuccess=()=>{
+        const parent=all.result.find(row=>row.route?.provider==='organization-drive');
+        const event=JSON.parse(parent.text);
+        const enqueue=(runId,previousRevision)=>{
+          const id=crypto.randomUUID();
+          return completionDelivery(parent.route,{...parent.owner,revision:id,runId},event.at,
+            JSON.stringify({...event,id,runId,previousRevision}));
+        };
+        const child=enqueue(event.runId,event.id),independent=enqueue('independent',null);
+        writeCompletionDeliveries(records,[child,independent],ok=>done(ok&&{parent,child,independent}));
+      };
+    });
+  },originalAt);
+}
+
+async function verifyReturnsCorrection(browser,info,ownerId,scenario='standard'){
   const columns={receipt:'Intake ID',external:'Public Ref',returnChannel:'Segment',returnTracking:'Waybill',
     barcode:'Item barcode',sku:'Item code',name:'Item title',qty:'Units planned',seller:'Shop'};
   const codes=['0012345678901','0012345678902'];
@@ -452,14 +556,21 @@ async function verifyReturnsCorrection(browser,info,ownerId){
     workerGrant.destination.ownerId=ownerId;
   }
   const manager={actor:'manager',scope,mode:'plain',keyId,inboxes:[workerA.account]};
+  let withheld=false;
   const archiveCollection=createArchiveCollectionService({store,
-    grantFor:({account})=>account===workerA.account?workerGrant:account==='manager'?manager:null,
+    grantFor:({account})=>account===workerA.account?(withheld?null:workerGrant):account==='manager'?manager:null,
     trustedKey:value=>value.scope===scope&&value.keyId===keyId?keys.publicKey:null});
   const router=createOrganizationDriveRouter({...config,...fixture,archiveCollection});
   let lose=false,offline=false;
   const serve=req=>offline&&/\/(publish|archive-lookup|archive-submit)$/.test(new URL(req.url).pathname)
     ?Response.json({reason:'offline'},{status:503}):router(req);
-  const worker=await syntheticBrowser(browser,workerA.account,serve,(url,response)=>{
+  const late=Promise.withResolvers();
+  const attempts=[];
+  const worker=await syntheticBrowser(browser,workerA.account,serve,async(url,response)=>{
+    if(url.pathname.endsWith('/publish')&&response.ok){
+      attempts.push((await response.clone().json()).id);
+      if(scenario==='replace')await late.promise;
+    }
     if(lose&&url.pathname.endsWith('archive-submit')&&response.ok){lose=false;return null;}
     return response;
   });
@@ -488,8 +599,53 @@ async function verifyReturnsCorrection(browser,info,ownerId){
     };
     await finish();
     await expect.poll(()=>published().length).toBe(1);
+    if(scenario==='replace'){
+      const pending=async()=>(await inspect()).find(row=>row.route?.provider==='organization-drive');
+      const sent=await pending();
+      await worker.context.clearCookies();
+      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      await expect(page.locator('#organizationDriveStatus')).toContainText('Google 계정으로 연결');
+      late.resolve();
+      await worker.connect();
+      await expect(page.locator('#organizationDriveStatus')).toContainText('대기 이력');
+      expect(await pending()).toEqual(sent);
+      expect(attempts).toEqual([sent.owner.revision]);
+      expect((await inspect()).some(row=>row.summaryAck)).toBe(false);
+      expect(published()).toHaveLength(1);
+      expect(worker.outside).toEqual([]);
+      return;
+    }
     await expect.poll(()=>rows().length).toBe(1);
     const original=rows()[0];
+    if(scenario==='boundary'){
+      await expect.poll(async()=>(await inspect()).filter(row=>row.summaryAck&&row.archiveAck).length).toBe(1);
+      const at=published()[0].at;
+      await checkActiveJournal(page,inspect,at);
+      offline=true;
+      await page.locator('#returnCorrectionFinish').click();
+      await leaveFinishedLauncher(page);
+      await expect(page.locator('#organizationArchiveStatus')).toContainText('인박스 전송 대기 1건');
+      const {parent,child,independent}=await queueBehindParent(page,at);
+      expect((await inspect()).some(row=>row.at===at&&row.packed)).toBe(false);
+      withheld=true;
+      offline=false;
+      const refresh=()=>page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      await refresh();
+      await expect.poll(()=>published().map(row=>row.id)).toEqual([original.id,independent.owner.revision]);
+      await expect(page.locator('#organizationDriveStatus')).toContainText('대기 이력');
+      const held=(await inspect()).find(row=>row.key===parent.key);
+      expect(held).toEqual(parent);
+      withheld=false;
+      await refresh();
+      await expect.poll(()=>published().map(row=>row.id)).toEqual([
+        original.id,independent.owner.revision,parent.owner.revision,child.owner.revision]);
+      await expect.poll(()=>rows().length).toBe(2);
+      await expect.poll(async()=>(await inspect()).filter(row=>row.summaryAck&&row.archiveAck).length).toBe(1);
+      expect(rows()[1].id).toBe(parent.owner.revision);
+      expect(attempts).toEqual(published().map(row=>row.id));
+      expect(worker.outside).toEqual([]);
+      return;
+    }
     if(ownerId){
       const second=await worker.context.newPage();
       await second.goto(entry);
@@ -680,6 +836,7 @@ async function verifyReturnsCorrection(browser,info,ownerId){
     expect(published()[2]).toMatchObject({previousRevision:published()[1].id,scanCount:2});
     expect([...worker.outside,...m.outside]).toEqual([]);
   }finally{
+    late.resolve();
     await worker.context.close();
     await m?.context.close();
     store.close();

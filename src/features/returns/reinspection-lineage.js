@@ -38,7 +38,7 @@ function validAttempt(attempt, scope) {
     validEvents(attempt.events, scope);
 }
 
-function validLineage(lineage) {
+export function validLineage(lineage) {
   if (lineage?.version !== version || !validRevision(lineage.revision) || !validScope(lineage.scope) ||
     !Array.isArray(lineage.history) || !lineage.history.length) return false;
   const ids = new Set();

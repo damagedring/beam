@@ -88,6 +88,7 @@ import { encodeReceiptCode128 } from "./domain/code128.js";
 import { dispatchFields, validateDispatchProfile } from './domain/carton-verification.js';
 import { looksLikeTracking, beamInitialKey } from "./domain/search-keys.js";
 import { createLocalization } from "./ui/localization.js";
+import { activeReturnJournals } from './features/returns/reinspection-storage.js';
 import { createInspectionCompletionStore } from './platform/inspection-completions.js';
 import { defaultInspectionWorkspace } from './platform/inspection-completion-record.js';
 const ReferenceFingerprint = createReferenceFingerprint({
@@ -590,7 +591,7 @@ const { pickingLocationData, outboundLocation, pickingLocationLine, drawPickingL
  $,document,getState:()=>state,getLocationRules:raw=>exampleWorkbook?.getLocationRules(raw)??MappingUI.locationRules(),
  getIndex:Engine.getIndex,masterInfo:Engine.masterInfo,isEnglish:()=>language==='en',tr,esc,
 });
-const cartonWorkspace=attachCartonWorkspace({entryProfile:MappingUI.dataEntry,draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore(),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,askToConfirm,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',localizeError:text=>uiData(text,MappingUI.protectedNames()),openLabels:printing.openLabels,
+const cartonWorkspace=attachCartonWorkspace({entryProfile:MappingUI.dataEntry,draftRepository:createOutboundDraftRepository(),completions:createInspectionCompletionStore({activeReturnJournals}),referenceIdentity:createCartonReferenceIdentity(),workspaceId:defaultInspectionWorkspace,clearScanner:inspectionInput.clearCartons,askToConfirm,readWorkbook:readSpreadsheet,engine:Engine,isEnglish:()=>language==='en',localizeError:text=>uiData(text,MappingUI.protectedNames()),openLabels:printing.openLabels,
  openReport:printing.openReport,openCompleted:(kind,source,details)=>openFinishedLauncher(kind,source,details),openDispatch:printing.openDispatch,delivery:completionDelivery.cartons,openScanHistory:activity.openExternalHistory,
  canReinspectLocal:()=>!isOrganizationInspection()&&completionDelivery.personal(),
  dispatchProfile:MappingUI.dispatchProfile,cartonProfile:MappingUI.cartonProfile,organizationCartonProfile:MappingUI.organizationCartonProfile,saveCartonMapping:MappingUI.saveCartonMapping,

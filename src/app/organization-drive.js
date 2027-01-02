@@ -339,23 +339,34 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     clearTimeout(timer);
     const active = session, route = authority(), signal = sessionLifetime.signal;
     const sameSession = () => session === active && linked && !signal.aborted;
+    const held = new Set();
     draining = (async () => {
-      while (dirty && sameSession() && !document.hidden) {
-        dirty = false;
-        const entry = await delivery.next(route, true);
+      // A refresh during a drain requests a new pass with fresh exclusions.
+      dirty = false;
+      while (sameSession() && !document.hidden) {
+        const entry = await delivery.next(route, true, held);
         if (!sameSession()) return;
-        pending = !!entry;
-        if (!entry) { publication = ''; break; }
+        pending = !!entry || held.size > 0;
+        if (!entry) { publication = held.size ? 'access' : ''; break; }
         publication = 'pending'; paint();
         const event = JSON.parse(entry.text);
-        if(entry.binding){
+        if(entry.binding || entry.proofKey){
           const client=archiveClient;
-          const fresh=client&&await verifiedArchiveRoute(organization,await client.binding(),entry.route.profile);
+          const fresh=client&&entry.route.generation===route.generation&&
+            await verifiedArchiveRoute(organization,await client.binding(),entry.route.profile);
           if(!sameSession())return;
           const inbox=archiveDelivery.route('returns',entry.route.profile);
-          if(client!==archiveClient||fresh?.generation!==entry.binding.generation||
+          if(!entry.binding||entry.proofKey!==JSON.stringify(['return-proof',entry.owner.revision])||
+             client!==archiveClient||!fresh||fresh.destination!==entry.binding.inbox||
+             event.id!==entry.owner.revision||event.profile?.fileId!==entry.route.profile?.fileId||
+             event.profile?.revision!==entry.route.profile?.revision||
+             entry.binding.destination!==route.destination||entry.binding.workspace!==entry.owner.workspaceId||
+             entry.binding.profile?.fileId!==entry.route.profile?.fileId||
+             entry.binding.profile?.revision!==entry.route.profile?.revision||fresh.generation!==entry.binding.generation||
              inbox?.destination!==entry.binding.inbox||inbox.generation!==entry.binding.generation){
-            publication='access';paint();return;
+            // Keep the parent in the queue so its successors remain blocked.
+            held.add(entry.owner.revision);
+            continue;
           }
         }
         const result = await ask('publish', {session: active, signal, body: {destination: route.destination, event}});
@@ -365,7 +376,8 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
         const confirmedAt = await delivery.acknowledge(entry, Date.now(), signal, result);
         if (!sameSession()) return;
         lastSuccess = Math.max(lastSuccess ?? 0, confirmedAt ?? 0) || null;
-        attempts = 0; dirty = true;
+        if (!confirmedAt) throw Error('changed');
+        attempts = 0;
       }
     })().catch(error => {
       if (!sameSession()) return;

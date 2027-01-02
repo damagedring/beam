@@ -20,6 +20,8 @@ async function overlayProof(state,reference){
 import { actionsPerPage, decodeInspectionActionPage, inspectionActionPageKey, isInspectionEvidence, validateActionCoverage, writeInspectionActionPages } from './inspection-action-history.js';
 import { decodeInventoryCheckpoint, deleteInventoryCheckpoint, inventoryCheckpointExpired, inventoryCheckpointKey, inventoryCheckpointKind, inventoryCheckpointRetirementKey, inventoryCheckpointRetirementKind, inventoryCheckpointScope, inventoryCheckpointSummaryKey, inventoryCheckpointSummaryKind, readOppositeInventoryCheckpoint } from './inventory-checkpoint-record.js';
 
+/** @typedef {(records: IDBObjectStore, done: (keys: Set<string>) => void) => void} ResolveLiveJournals */
+
 export { completionRetentionMs };
 
 /** @typedef {import('./inspection-completion-record.js').InspectionCompletionRepository} InspectionCompletionRepository */
@@ -65,7 +67,7 @@ function isIntakeState(entry) {
  * @typedef {{
  *   transact: <Result>(mode: 'readonly' | 'readwrite', run: (store: IDBObjectStore, finish: (result: Result) => void) => void) => Promise<Result>,
  *   readCurrent(key: string, expired: ExpirationCheck): Promise<unknown>,
- *   prune(expired: ExpirationCheck): Promise<void>,
+ *   prune(expired: ExpirationCheck, resolveLive?: ResolveLiveJournals): Promise<void>,
  *   clear(): Promise<void>,
  * }} CompletionStorage
  */
@@ -84,11 +86,12 @@ const draftReceiptKey = (workspaceId, draft) => JSON.stringify(['outbound-draft-
 const apply = (request, accept) => { request.onsuccess = () => accept(request.result); };
 
 /**
- * @param {{store?: CompletionStorage, now?: () => number, newId?: () => string, keyRange?: (lower: string, upper: string) => IDBKeyRange}} [options]
+ * @param {{store?: CompletionStorage, activeReturnJournals?: ResolveLiveJournals, now?: () => number, newId?: () => string, keyRange?: (lower: string, upper: string) => IDBKeyRange}} [options]
  * @returns {InspectionCompletionRepository & {read(key: string): Promise<unknown>}}
  */
 export function createInspectionCompletionStore({
   store = /** @type {CompletionStorage} */ (createIndexedRecoveryStore(undefined, completionDatabase)),
+  activeReturnJournals,
   now = Date.now,
   newId = () => crypto.randomUUID(),
   keyRange = (lower, upper) => IDBKeyRange.bound(lower, upper),
@@ -765,7 +768,7 @@ export function createInspectionCompletionStore({
       const expired=expirationCheck(),at=now();
       return store.prune(entry=>expiredReturnJournal(entry,at)||inventoryCheckpointExpired(entry,at)||
         ([correctionDraftKind,correctionDraftSummaryKind].includes(String(entry.kind))&&
-          typeof entry.savedAt==='number'&&entry.savedAt<=at-completionRetentionMs)||expired(entry));
+          typeof entry.savedAt==='number'&&entry.savedAt<=at-completionRetentionMs)||expired(entry),activeReturnJournals);
     },
     clear,
   };

@@ -60,12 +60,16 @@ export function createIndexedRecoveryStore(getIndexedDB=()=>globalThis.indexedDB
     else finish(entry??null);
    };
   }),
-  prune:expired=>operate('readwrite',s=>{
-   const req=s.openCursor();req.onsuccess=()=>{
-    const cursor=req.result;if(!cursor)return;
-    if(expired(cursor.value))cursor.delete();
-    cursor.continue();
+  prune:(expired,resolveLive)=>operate('readwrite',s=>{
+   const sweep=live=>{
+    const req=s.openCursor();req.onsuccess=()=>{
+     const cursor=req.result;if(!cursor)return;
+     if(!live?.has(cursor.primaryKey)&&expired(cursor.value))cursor.delete();
+     cursor.continue();
+    };
    };
+   if(resolveLive)resolveLive(s,sweep);
+   else sweep();
   }),
   clear:()=>operate('readwrite',s=>s.clear()),
   hasDraft:(offer=()=>true)=>operate('readonly',(s,finish)=>{

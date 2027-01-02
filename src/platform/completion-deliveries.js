@@ -103,11 +103,11 @@ export async function returnSignatureHash(signature) {
 const enqueueOrder = (/** @type {DeliveryEntry} */ entry) => Number.isSafeInteger(entry.enqueueOrder)&&
   Number(entry.enqueueOrder)>0?Number(entry.enqueueOrder):0;
 
-/** @param {DeliveryEntry[]} entries @param {DeliveryAuthority} authority @param {boolean} previous */
-function nextOrganizationDelivery(entries, authority, previous) {
+/** @param {DeliveryEntry[]} entries @param {DeliveryAuthority} authority @param {boolean} previous @param {ReadonlySet<string>} held */
+function nextOrganizationDelivery(entries, authority, previous, held) {
   const pending=new Set(entries.map(entry=>entry.owner.revision));
   return entries.sort((a,b)=>enqueueOrder(a)-enqueueOrder(b)).find(entry=>{
-    if(!authorized(entry,authority,previous))return false;
+    if(held.has(entry.owner.revision)||!authorized(entry,authority,previous))return false;
     try{
       const event=JSON.parse(entry.text);
       return !pending.has(event?.previousRevision);
@@ -116,14 +116,14 @@ function nextOrganizationDelivery(entries, authority, previous) {
 }
 
 /** @param {IDBObjectStore} records @param {IDBKeyRange} range @param {DeliveryAuthority} authority
- * @param {boolean} previous @param {(value: DeliveryEntry | null) => void} finish */
-function readOrganizationQueue(records, range, authority, previous, finish) {
+ * @param {boolean} previous @param {ReadonlySet<string>} held @param {(value: DeliveryEntry | null) => void} finish */
+function readOrganizationQueue(records, range, authority, previous, held, finish) {
   // Enrollment bounds the cursor to 150 total pending records. A predecessor under
   // a different generation still blocks its dependent until it has a verified ack.
   /** @type {DeliveryEntry[]} */
   const pending=[];
   read(records.openCursor(range),function collect(cursor){
-    if(!cursor){finish(nextOrganizationDelivery(pending,authority,previous));return;}
+    if(!cursor){finish(nextOrganizationDelivery(pending,authority,previous,held));return;}
     if(authorized(cursor.value,authority,true))pending.push(cursor.value);
     cursor.continue();
   });
@@ -131,13 +131,13 @@ function readOrganizationQueue(records, range, authority, previous, finish) {
 
 /** @param {DeliveryStorage} [store] */
 export function createCompletionDeliveryStore(store = createIndexedRecoveryStore(undefined,completionDatabase)) {
-  /** @param {DeliveryAuthority} authority @param {boolean} [previous] @returns {Promise<DeliveryEntry | null>} */
-  function next(authority, previous=false) {
+  /** @param {DeliveryAuthority} authority @param {boolean} [previous] @param {ReadonlySet<string>} [held] @returns {Promise<DeliveryEntry | null>} */
+  function next(authority, previous=false, held=new Set()) {
     const start=deliveryPrefix(authority);
     return store.transact('readonly',(records,finish)=>{
       const range=IDBKeyRange.bound(start,start+'\uffff');
       if(authority.provider==='organization-drive'){
-        readOrganizationQueue(records,range,authority,previous,finish);
+        readOrganizationQueue(records,range,authority,previous,held,finish);
         return;
       }
       if(authority.provider==='archive-inbox'){

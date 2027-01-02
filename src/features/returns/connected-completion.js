@@ -1,3 +1,4 @@
+import {linkedParent} from './reinspection-storage.js';
 import {createIndexedRecoveryStore} from '../../platform/indexed-recovery.js';
 import {completionDatabase, returnKey, returnSignatureHash, writeCompletionDeliveries} from '../../platform/completion-deliveries.js';
 import {defaultInspectionWorkspace} from '../../platform/inspection-completion-record.js';
@@ -143,22 +144,11 @@ export function connectedReturns({delivery,grant,store,recovery,makeId}){
     const head=await db.read(returnKey({workspaceId:scope.workspace,runId:scope.batch,receipt:scope.receipt}));
     if(head?.proofKey!==saved.proofKey)return null;
     const proof=await db.read(saved.proofKey);
-    const {baseline,sheet}=facts(checkpoint,scope);
-    const selected=sheet.confirmations.filter(item=>item.batch===scope.batch&&item.receipt===scope.receipt);
-    if(selected.length!==1||!same(selected[0].archive,completion.archive))return null;
-    const latest=saved.lineage.history.at(-1);
-    if(!proof?.summaryAck||!proof.archiveAck||!proof.packed||proof.kind!=='return-completion-journal'||
-      proof.key!==JSON.stringify(['return-proof',proof.revision])||
-      !await delivery.verifiedReturnReceipt(proof)||
-      proof.summaryAck.id!==proof.revision||proof.summaryAck.fileId!==JSON.parse(access.binding.destination)[5]||
-      !same(proof.binding,access.binding)||!same(proof.baseline,baseline)||
-      !same(latest.completion.archive,completion.archive)||proof.archive!==JSON.stringify({version:1,record:completion.archive})||
-      proof.packed.revision!==completion.archive.revisionId||proof.at!==completion.at||
+    if(saved.key!==returnLineageKey(scope)||!linkedParent(checkpoint,saved,head,proof)||
+      !same(saved.lineage.history.at(-1).completion.archive,completion.archive)||
+      !same(proof.binding,access.binding)||!await delivery.verifiedReturnReceipt(proof)||
       proof.hash!==await returnSignatureHash(completion.signature)||!access.current())return null;
-    const event=JSON.parse(proof.summary);
-    return event.id===proof.revision&&event.runId===scope.batch&&event.work===scope.receipt&&
-      event.workflow==='return'&&event.reference===scope.reference&&event.at===completion.at&&
-      event.outcome===completion.outcome&&same(event.profile,access.binding.profile)?proof:null;
+    return proof;
   }
   return {lease,original,predecessor,prepare};
 }
