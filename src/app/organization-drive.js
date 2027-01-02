@@ -72,7 +72,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     archiveManager.disconnect();
   }
 
-  async function connectArchive(active,identity){
+  async function connectArchive(active,identity,explicitRetry){
     if(active.archiveCollection!==true){clearArchive();return;}
     if(archiveSession!==active||archiveProfile!==identity.revision){
       clearArchive();
@@ -89,7 +89,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       if(client!==archiveClient||session!==active)return;
       if(!route){archiveDelivery.clear();archiveProgress={cause:'access'};paintArchive();return;}
       archiveDelivery.configure({route,binding,client,workerDestination:active.destination});
-      flush();
+      flush(explicitRetry ? {client,route} : null);
     }catch{
       if(client!==archiveClient||session!==active)return;
       archiveDelivery.clear();
@@ -246,7 +246,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     cursor => goToHistoryPage(cursor, historyTrail.slice(0, -1)),
   );
 
-  async function refresh() {
+  async function refresh(retrySession) {
     if (!organization || request || starting || disconnecting) return;
     const controller = new AbortController();
     request = controller;
@@ -289,7 +289,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
         phase = 'linked';
         paint();
         flush();
-        void connectArchive(active,identity);
+        void connectArchive(active,identity,retrySession===active);
       } catch (error) {
         if (signal.aborted || session !== active) return;
         profileError = error;
@@ -331,8 +331,24 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     }
   }
 
-  function flush() {
+  async function currentInbox(client,profile){
+    try {
+      return await verifiedArchiveRoute(organization,await client.binding(),profile);
+    } catch(error) {
+      // Only this inbox-specific refusal leaves the summary assignment intact.
+      if(error.status===403 && error.code==='archive-assignment')return null;
+      throw error;
+    }
+  }
+
+  function flush(retryGrant=null) {
     if (!authority() || document.hidden || starting || disconnecting) return;
+    if (retryGrant && retryGrant.client !== archiveClient) return;
+    if (draining && retryGrant) {
+      // Never lend this explicit grant to an automatic pass already in flight.
+      void draining.then(() => flush(retryGrant));
+      return;
+    }
     void archiveDelivery.flush();
     dirty = true;
     if (draining) return;
@@ -352,8 +368,10 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
         const event = JSON.parse(entry.text);
         if(entry.binding || entry.proofKey){
           const client=archiveClient;
-          const fresh=client&&entry.route.generation===route.generation&&
-            await verifiedArchiveRoute(organization,await client.binding(),entry.route.profile);
+          const reauthorized=retryGrant && retryGrant.client===client &&
+            retryGrant.route.destination===entry.binding?.inbox && retryGrant.route.generation===entry.binding?.generation;
+          const fresh=client&&(entry.route.generation===route.generation||reauthorized)&&
+            await currentInbox(client,entry.route.profile);
           if(!sameSession())return;
           const inbox=archiveDelivery.route('returns',entry.route.profile);
           if(!entry.binding||entry.proofKey!==JSON.stringify(['return-proof',entry.owner.revision])||
@@ -433,7 +451,7 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
     reloadReference();
   };
   $('dataDialog').addEventListener('toggle', () => {if ($('dataDialog').open) paint();});
-  retry.onclick = () => { attempts = 0; void refresh(); };
+  retry.onclick = () => { attempts = 0; void refresh(session); };
   disconnect.onclick = async () => {
     if (!canDetach()) {
       notice(l('현재 검수를 마치거나 저장한 뒤 연결을 해제해 주세요.', 'Leave the current inspection before disconnecting.'),'warning');

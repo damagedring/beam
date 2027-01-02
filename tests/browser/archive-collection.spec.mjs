@@ -432,12 +432,12 @@ test('configured Outbound exposes a saved carton only under its verified binding
   }
 });
 
-test('connected ASN retains only its open predecessor and drains independent summaries while the inbox is held',async({browser},info)=>{
+for(const denial of [403,404])test('connected ASN retains its open predecessor and drains independent summaries on inbox '+denial,async({browser},info)=>{
   test.skip(!enabled,'Configured organization build required');
-  await verifyReturnsCorrection(browser,info,undefined,'boundary');
+  await verifyReturnsCorrection(browser,info,undefined,denial);
 });
 
-test('connected ASN keeps a late summary ACK pending after session replacement',async({browser},info)=>{
+test('connected ASN requires exact explicit retry after session replacement and a late ACK',async({browser},info)=>{
   test.skip(!enabled,'Configured organization build required');
   await verifyReturnsCorrection(browser,info,undefined,'replace');
 });
@@ -557,8 +557,10 @@ async function verifyReturnsCorrection(browser,info,ownerId,scenario='standard')
   }
   const manager={actor:'manager',scope,mode:'plain',keyId,inboxes:[workerA.account]};
   let withheld=false;
+  const inboxDenials=[];
+  const grantForWorker=()=>withheld?(scenario===403?{...workerGrant,inbox:'wrong-inbox'}:null):workerGrant;
   const archiveCollection=createArchiveCollectionService({store,
-    grantFor:({account})=>account===workerA.account?(withheld?null:workerGrant):account==='manager'?manager:null,
+    grantFor:({account})=>account===workerA.account?grantForWorker():account==='manager'?manager:null,
     trustedKey:value=>value.scope===scope&&value.keyId===keyId?keys.publicKey:null});
   const router=createOrganizationDriveRouter({...config,...fixture,archiveCollection});
   let lose=false,offline=false;
@@ -567,6 +569,7 @@ async function verifyReturnsCorrection(browser,info,ownerId,scenario='standard')
   const late=Promise.withResolvers();
   const attempts=[];
   const worker=await syntheticBrowser(browser,workerA.account,serve,async(url,response)=>{
+    if(url.pathname.endsWith('/archive-binding')&&!response.ok)inboxDenials.push(response.status);
     if(url.pathname.endsWith('/publish')&&response.ok){
       attempts.push((await response.clone().json()).id);
       if(scenario==='replace')await late.promise;
@@ -611,13 +614,34 @@ async function verifyReturnsCorrection(browser,info,ownerId,scenario='standard')
       expect(await pending()).toEqual(sent);
       expect(attempts).toEqual([sent.owner.revision]);
       expect((await inspect()).some(row=>row.summaryAck)).toBe(false);
+      await expect.poll(async()=>(await inspect()).some(row=>row.archiveAck)).toBe(true);
+      const before=(await inspect()).find(row=>row.archiveAck);
+      const retry=page.locator('#organizationDriveRetry');
+      const binding=page.waitForResponse(response=>response.url().includes('/archive-binding?')&&response.ok());
+      workerGrant.consent++;
+      await retry.click();
+      const changed=await binding;
+      expect((await changed.json()).consent).toBe(workerGrant.consent);
+      await expect(page.locator('#organizationDriveStatus')).toContainText('대기 이력');
+      expect(await pending()).toEqual(sent);
+      expect(attempts).toEqual([sent.owner.revision]);
+      workerGrant.consent--;
+      await retry.click();
+      await expect.poll(pending).toBeUndefined();
+      expect(attempts).toEqual([sent.owner.revision,sent.owner.revision]);
+      const after=(await inspect()).find(row=>row.archiveAck);
+      expect(after.summaryAck.id).toBe(sent.owner.revision);
+      expect(after.summary).toBe(sent.text);
+      expect(after.archiveAck).toEqual(before.archiveAck);
+      expect(after.packed.digest).toBe(before.packed.digest);
+      expect(rows()).toHaveLength(1);
       expect(published()).toHaveLength(1);
       expect(worker.outside).toEqual([]);
       return;
     }
     await expect.poll(()=>rows().length).toBe(1);
     const original=rows()[0];
-    if(scenario==='boundary'){
+    if([403,404].includes(scenario)){
       await expect.poll(async()=>(await inspect()).filter(row=>row.summaryAck&&row.archiveAck).length).toBe(1);
       const at=published()[0].at;
       await checkActiveJournal(page,inspect,at);
@@ -635,6 +659,7 @@ async function verifyReturnsCorrection(browser,info,ownerId,scenario='standard')
       await expect(page.locator('#organizationDriveStatus')).toContainText('대기 이력');
       const held=(await inspect()).find(row=>row.key===parent.key);
       expect(held).toEqual(parent);
+      expect(inboxDenials).toContain(scenario);
       withheld=false;
       await refresh();
       await expect.poll(()=>published().map(row=>row.id)).toEqual([
