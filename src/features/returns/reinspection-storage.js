@@ -69,7 +69,7 @@ export function createReturnReinspectionStorage(store) {
             lineage = initial.lineage;
             decision = { scope, revision: 0, predecessor: snapshot.id };
           }
-          if (!matchesEffectiveCheckpoint(owner.result, lineage)) {
+          if ((request.access&&owner.result.text!==request.previousText)||!matchesEffectiveCheckpoint(owner.result, lineage)) {
             finish({ status: 'invalid-effective-baseline' }); return;
           }
           const result = action === 'open' ? openReturnCorrection(lineage, decision, options)
@@ -79,9 +79,32 @@ export function createReturnReinspectionStorage(store) {
             if (!matchesEffectiveCheckpoint(checkpoint, result.lineage)) {
               finish({ status: 'invalid-effective-checkpoint' }); return;
             }
-            records.put({ key, kind, lineage: result.lineage });
-            const { correction: _prior, ...clean } = checkpoint;
-            records.put(result.status === 'finished' ? clean : { ...clean, correction: { key, revision: result.lineage.revision } });
+            const publish=(ok,proofKey=entry?.proofKey)=>{
+              if(!ok){finish({status:'capacity'});return;}
+              records.put({key,kind,lineage:result.lineage,...(proofKey?{proofKey}:{})});
+              const { correction: _prior, ...clean } = checkpoint;
+              records.put(result.status === 'finished' ? clean : { ...clean, correction: { key, revision: result.lineage.revision } });
+              finish(result);
+            };
+            if(request.access||entry?.proofKey){
+              if(!request.access?.current()||!entry?.proofKey||entry.proofKey!==request.parent?.key){
+                finish({status:'stale'});return;
+              }
+              const proof=records.get(entry.proofKey);
+              proof.onsuccess=()=>{
+                if(!request.access.current()||!proof.result||proof.result.archive!==request.parent.archive||
+                  proof.result.summary!==request.parent.summary||proof.result.hash!==request.parent.hash||
+                  proof.result.packed?.digest!==request.parent.packed.digest||
+                  JSON.stringify(proof.result.binding)!==JSON.stringify(request.access.binding)||
+                  !proof.result.summaryAck||!proof.result.archiveAck){
+                  finish({status:'stale'});return;
+                }
+                if(action==='finish')request.enroll(records,publish);
+                else publish(true);
+              };
+              return;
+            }
+            publish(true);return;
           }
           finish(result);
         };
@@ -105,7 +128,7 @@ export function createReturnReinspectionStorage(store) {
           const saved = source.result;
           if (saved?.kind !== kind || saved.lineage?.revision !== pointer.revision ||
             !matchesEffectiveCheckpoint(checkpoint, saved.lineage)) { finish(false); return; }
-          records.put({ ...checkpoint, correction: pointer });
+          records.put({ ...checkpoint, ...(current.kind?{kind:current.kind}:{}), correction: pointer });
           finish(true);
         };
       };

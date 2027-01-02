@@ -57,8 +57,8 @@ function confirmBrowserRecoveryDiscard(){
   catch{dialog.removeEventListener('close',settle);resolve(false);}
  });
 }
-const reinspection=createReturnReinspectionStorage(store);
-let selectedScope;
+
+let selectedScope,selectedStore;
 function scopedFor(context){
  const owner=context?.owner??recoveryWorkspace();
  if(!owner)return null;
@@ -69,7 +69,13 @@ function scopedFor(context){
  return selectedScope.api;
 }
 const browserRecovery=createBrowserRecovery({
- store:{...store,write:reinspection.writePublishedCheckpoint},
+ get store(){
+  const selected=store();
+  if(selectedStore?.source!==selected){
+   selectedStore={source:selected,api:{...selected,write:createReturnReinspectionStorage(selected).writePublishedCheckpoint}};
+  }
+  return selectedStore.api;
+ },
  enabled:()=>!!recoveryWorkspace(),
  context:()=>{
   const {data,customerNames}=getState();

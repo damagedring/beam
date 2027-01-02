@@ -74,6 +74,7 @@ import { createOutboundDraftRepository } from "./features/cartons/drafts.js";
 import { validateCartonMappings, prepareCartonReferences, createCartonReferenceIdentity, createCartonProfileNamespaces } from "./features/cartons/reference.js";
 import { validateLabelPapers } from "./domain/product-labels.js";
 import { latestScanEvent, recentScanEvents, scanHistoryPage } from "./domain/scan-history.js";
+import { connectedRecoveryStore,connectedReturns } from './features/returns/connected-completion.js';
 import { createIndexedRecoveryStore } from "./platform/indexed-recovery.js";
 import { completionDatabase } from './platform/completion-deliveries.js';
 import { readWorkCopy } from './platform/work-copy-file.js';
@@ -299,7 +300,7 @@ const {closeReceiptList, closeStoreList, receiptDisplay, receiptIdentityLabel, r
  workHasEntries:()=>workHasEntries(), workReceiptGate:()=>workReceiptGate(),
 });
 const {splitWork, saveWorkDetails, workHasEntries, workReceiptGate, workAllowsReceipt, workContextWarning, workSnapshot,
- workLabel, normalizedActiveWork, drawWorkTabs, switchWorkTab, startNewWork, activeWorkAudit}=createWorkSession({
+ workLabel, normalizedActiveWork, drawWorkTabs, switchWorkTab, startNewWork, activeWorkAudit, requestedWork, consumeRequest}=createWorkSession({
  $, document, requestAnimationFrame, getState:()=>state, setState:value=>{state=value;},
  getLanguage:()=>language, isImportBusy:()=>dataImportBusy, isB2C, selectedWorkStoreKey, modeAllowsReceipt,
  asnStoreKey, notice, receiptDisplay, rawRows, makeId, closeStoreList, closeReceiptList, resolvedStoreName,
@@ -312,6 +313,7 @@ const {splitWork, saveWorkDetails, workHasEntries, workReceiptGate, workAllowsRe
 const completionDelivery=createCompletionDeliveryCoordinator({connections:()=>({drive:driveExport,oneDrive:oneDriveExport,organization}),
  localWarning:blocked=>notice(blocked?beamL('동기화 공간을 확보한 후 다시 완료해 주세요. 스캔은 유지돼요.','Free sync capacity and finish again. Your scans are kept.'):beamL('검수를 완료했지만 동기화 대기열에 추가할 수 없어요.','Inspection finished, but could not be added to the sync queue.'),'warning'),
 });
+const returnDelivery=completionDelivery.returns(Engine);
 const {inspectionReportState, referenceFingerprintState, awaitReferenceFingerprint, confirmationContext,
  confirmationSignature, invalidateConfirmations, inspectionCompletion, isInspectionConfirmed, completionLabel,
  completionMark, completionState, completeLocalInspection, confirmMatchedInspection, recoverDelivery, returnReadOnly, isReturnFinishing}=createReturnsCompletion({
@@ -319,7 +321,7 @@ const {inspectionReportState, referenceFingerprintState, awaitReferenceFingerpri
  selectedWorkStoreKey, readScanIndex, rawRows, reconcileView, tr, Engine, receiptDisplay, formatReturnReport,
  MappingUI, ReferenceFingerprint, exactLegacyConfirmation, asnStoreKey, esc, beamIcon,
  confirmationFingerprintGuard, audit, changed, draw, focusBeamInput,
- completionFeedback:openReturnsCompletion,delivery:completionDelivery.returns(Engine),
+ completionFeedback:openReturnsCompletion,delivery:returnDelivery,connectedFinish:(...args)=>connected.original(...args),
 });
 
 const inspectionView=createInspectionView({
@@ -622,11 +624,19 @@ function closeOrderInfo(restore){peeks.closeOrderInfo(restore);}
 function endQuestPeek(){peeks.endQuestPeek();}
 function drawSkuQuest(rows){peeks.drawSkuQuest(rows);}
 const returnsRecoveryStore=createIndexedRecoveryStore();
+let scopedRecovery;
+function returnStore(){
+ const owner=asnRecoveryWorkspace();
+ if(!owner||owner===defaultInspectionWorkspace)return returnsRecoveryStore;
+ if(scopedRecovery?.owner!==owner)scopedRecovery={owner,store:connectedRecoveryStore(returnsRecoveryStore,owner)};
+ return scopedRecovery.store;
+}
+const connected=connectedReturns({delivery:returnDelivery,grant:()=>activeASNRecovery(),store:returnStore,recovery:()=>browserRecovery,makeId});
 returnReinspection=attachReturnReinspection({
- $,document,l:beamL,store:returnsRecoveryStore,workspace:defaultInspectionWorkspace,
+ $,document,l:beamL,store:returnStore,workspace:()=>asnRecoveryWorkspace(),connected,organization:isOrganizationInspection,queued:returnDelivery.queued,
  recoveryKey:localReturnsRecoveryKey,getState:()=>state,
  getReference:()=>referenceFingerprintState().status==='ready'?referenceFingerprintState().root:null,readyReference:awaitReferenceFingerprint,
- authorized:()=>!isOrganizationInspection()&&!driveExport?.authority()&&!oneDriveExport?.authority(),
+ authorized:()=>isOrganizationInspection()?!!connected.lease():completionDelivery.personal()&&!driveExport?.authority()&&!oneDriveExport?.authority(),
  capture:currentReturnDecision,unchanged:still=>still(),flush:()=>browserRecovery.flush(),
  restore:entry=>browserRecovery.restoreCorrection(entry),
  adopt:(entry,previous)=>browserRecovery.adoptCorrection(entry,previous),
@@ -965,7 +975,7 @@ const {beamKnownJobs,beamKnownAsns,beamNewSearch,beamInspectionEscape,enterInspe
  $, document, navigation, beam, beamL, beamResetSelection, beamView, getState:()=>state,
  isImportBusy:()=>dataImportBusy, rawRows, uiIndex, returnProgressMarkers, closeFileMenu, endQuestPeek,
  closeOrderInfo, closeDiscrepancyPreview, closeReceiptList, closeStoreList, workHasEntries, pauseReinspection:returnReinspection.pause, openLauncher:()=>commandBar.openFrom($('beamBack')),
- switchWorkTab, switchOrderTab, selectedWorkStoreKey, setSearchMode, assignReceipt, notice, focusBeamInput,
+ switchWorkTab, switchOrderTab, requestedWork, consumeRequest, selectedWorkStoreKey, setSearchMode, assignReceipt, notice, focusBeamInput,
 });
 function beamEnter(){return enterInspection();}
 const beamHome=attachHome({$, window, navigation,
@@ -1113,7 +1123,7 @@ function finishBrowserRecovery(next,clearLookup=true){
 let activeASNRecovery=()=>null;
 const asnRecoveryWorkspace=()=>isOrganizationInspection()?activeASNRecovery()?.workspace??null:defaultInspectionWorkspace;
 browserRecovery=attachReturnsRecovery({
- $,document,window,beamL,isEnglish:()=>language==='en',getState:()=>state,noticeStrips,store:returnsRecoveryStore,
+ $,document,window,beamL,isEnglish:()=>language==='en',getState:()=>state,noticeStrips,store:returnStore,
  workspaceId:defaultInspectionWorkspace,recoveryWorkspace:asnRecoveryWorkspace,WorkDelta,validateSession:Engine.validateSession,index:data=>Engine.getIndex(data).rawByReceipt,
  finishBrowserRecovery(next,clearLookup){
   const granted=activeASNRecovery();

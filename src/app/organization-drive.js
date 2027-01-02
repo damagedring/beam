@@ -88,8 +88,8 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
       const route=await verifiedArchiveRoute(organization,binding,identity);
       if(client!==archiveClient||session!==active)return;
       if(!route){archiveDelivery.clear();archiveProgress={cause:'access'};paintArchive();return;}
-      archiveDelivery.configure({route,binding,client});
-      void archiveDelivery.flush();
+      archiveDelivery.configure({route,binding,client,workerDestination:active.destination});
+      flush();
     }catch{
       if(client!==archiveClient||session!==active)return;
       archiveDelivery.clear();
@@ -348,11 +348,21 @@ export function attachOrganizationDrive({$, document, window, l, closeFileMenu, 
         if (!entry) { publication = ''; break; }
         publication = 'pending'; paint();
         const event = JSON.parse(entry.text);
+        if(entry.binding){
+          const client=archiveClient;
+          const fresh=client&&await verifiedArchiveRoute(organization,await client.binding(),entry.route.profile);
+          if(!sameSession())return;
+          const inbox=archiveDelivery.route('returns',entry.route.profile);
+          if(client!==archiveClient||fresh?.generation!==entry.binding.generation||
+             inbox?.destination!==entry.binding.inbox||inbox.generation!==entry.binding.generation){
+            publication='access';paint();return;
+          }
+        }
         const result = await ask('publish', {session: active, signal, body: {destination: route.destination, event}});
         if (!sameSession()) return;
         if (result.id !== event.id || result.fileId !== active.workerFileId) throw Error('unverified-acknowledgment');
         nearingCapacity = ['near-full','full'].includes(result.capacity?.state);
-        const confirmedAt = await delivery.acknowledge(entry, Date.now(), signal);
+        const confirmedAt = await delivery.acknowledge(entry, Date.now(), signal, result);
         if (!sameSession()) return;
         lastSuccess = Math.max(lastSuccess ?? 0, confirmedAt ?? 0) || null;
         attempts = 0; dirty = true;

@@ -28,7 +28,7 @@ export function paintReturnCompletion({$,state,completionState,savedReturnConfir
  $('reset').disabled=readOnly||!state.receipt;
  const review=discrepancyReview(saved,state.audit);
  $('returnReview').hidden=!review||isOrganizationInspection();
- $('returnRecheck').hidden=!saved||isOrganizationInspection();
+ $('returnRecheck').hidden=!saved;
  $('returnRecheck').textContent=beamL('재검수 시작','Start reinspection');
  $('currentAsnActions').hidden=$('returnPrimaryActions').hidden=!state.receipt;
  $('activeAsnMark').innerHTML=record?completionMark(state.receipt):'';

@@ -12,7 +12,7 @@ import {archiveHostRoster,forwardArchiveHost,syntheticArchiveDrive} from '../fix
 import {organization,origin,config,profile,workerA,workerB,syntheticProvider} from '../fixtures/organization-drive.mjs';
 import {scope} from '../fixtures/master-archive.mjs';
 import {references} from '../fixtures/editor-workbook.mjs';
-import {chooseInventoryScope,chooseOutboundCarton,clickReceiptAction,enterScan,goBeamHome,openCartons,closeScopeReceipt,leaveFinishedLauncher} from './beam-fixture.mjs';
+import {chooseInventoryScope,chooseOutboundCarton,clickReceiptAction,enterScan,goBeamHome,openCartons,closeScopeReceipt,leaveFinishedLauncher,openLegacyReturnsSearch} from './beam-fixture.mjs';
 import {combinedWorkbook} from './reference-fixture.mjs';
 
 const enabled=process.env.BEAM_ORGANIZATION_DRIVE==='1';
@@ -171,9 +171,11 @@ for(const mode of ['plain','encrypted'])test(mode+' configured archive catches u
   test.skip(!enabled,'Configured organization build required');
   test.setTimeout(120_000);
   const keys=await crypto.subtle.generateKey('Ed25519',true,['sign','verify']);
+  await mkdir(info.outputDir,{recursive:true});
+  await test.step('Returns correction on an assigned '+(mode==='plain'?'Shared Drive':'My Drive')+' folder',
+    ()=>verifyReturnsCorrection(browser,info,mode==='plain'?undefined:'assigned-owner'));
   const fixture=syntheticArchiveDrive(profileText);
   let time=Date.parse('2026-12-28T00:00:00Z'),lostWorkerReply=false,lostSwitchReply=false,pendingBytes=0;
-  await mkdir(info.outputDir,{recursive:true});
   const archiveDbPath=info.outputPath('provider.sqlite');
   const store=createArchiveDriveJournal(archiveDbPath,{now:()=>time});
   const manager={actor:'manager',scope,mode,keyId,inboxes:[workerA.account,workerB.account]};
@@ -429,3 +431,257 @@ test('configured Outbound exposes a saved carton only under its verified binding
     store.close();
   }
 });
+
+async function verifyReturnsCorrection(browser,info,ownerId){
+  const columns={receipt:'Intake ID',external:'Public Ref',returnChannel:'Segment',returnTracking:'Waybill',
+    barcode:'Item barcode',sku:'Item code',name:'Item title',qty:'Units planned',seller:'Shop'};
+  const codes=['0012345678901','0012345678902'];
+  const [profileFile,raw]=references([{kind:'raw',name:'Fictional Returns',columns,
+    rows:codes.map((code,i)=>['ASN-1','REF-1','WHOLE','0011-2233-4455',code,'SKU-'+i,'Item '+i,i+1,'Fixture'])}]);
+  const document=JSON.parse(profileFile.buffer);
+  document.profiles.fixture.name='Synthetic archive profile';
+  document.profiles.fixture.file.raw.returnChannelValues={b2b:['WHOLE'],b2c:['HOME'],exact:true};
+  const text=JSON.stringify(document);
+  const fixture=syntheticProvider(text,[workerA],{ownerId});
+  fixture.allowWrites();
+  const keys=await crypto.subtle.generateKey('Ed25519',true,['sign','verify']);
+  const store=createArchiveCollectionStore(info.outputPath('asn-'+(ownerId??'shared')+'.sqlite'));
+  const workerGrant={...grant(workerA,'plain',null),workflows:['returns'],profile:{fileId:profile.fileId,revision:digest(text)}};
+  if(ownerId){
+    delete workerGrant.destination.driveId;
+    workerGrant.destination.ownerId=ownerId;
+  }
+  const manager={actor:'manager',scope,mode:'plain',keyId,inboxes:[workerA.account]};
+  const archiveCollection=createArchiveCollectionService({store,
+    grantFor:({account})=>account===workerA.account?workerGrant:account==='manager'?manager:null,
+    trustedKey:value=>value.scope===scope&&value.keyId===keyId?keys.publicKey:null});
+  const router=createOrganizationDriveRouter({...config,...fixture,archiveCollection});
+  let lose=false,offline=false;
+  const serve=req=>offline&&/\/(publish|archive-lookup|archive-submit)$/.test(new URL(req.url).pathname)
+    ?Response.json({reason:'offline'},{status:503}):router(req);
+  const worker=await syntheticBrowser(browser,workerA.account,serve,(url,response)=>{
+    if(lose&&url.pathname.endsWith('archive-submit')&&response.ok){lose=false;return null;}
+    return response;
+  });
+  const {page}=worker;
+  const rows=()=>store.list(scope,workerA.account,0,25).rows;
+  const published=()=>fixture.rows(workerA);
+  const inspect=()=>page.evaluate(async()=>{
+    const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+    return createIndexedRecoveryStore(undefined,'beam-inspection-completions').transact('readonly',(records,finish)=>{
+      const request=records.getAll();
+      request.onsuccess=()=>finish(request.result.filter(row=>row.lineage||row.proofKey||row.packed));
+    });
+  });
+  let m;
+  try{
+    await page.setViewportSize(ownerId?{width:1440,height:900}:{width:390,height:844});
+    if(ownerId)await page.emulateMedia({colorScheme:'dark'});
+    await page.locator('#workbookFile').setInputFiles(raw);
+    await expect(page.locator('#beamRawAnnounce')).toHaveText('기준 데이터 연결 완료');
+    await enterScan(page.locator('#beamQuery'),'0011-2233-4455');
+    const finish=async()=>{
+      for(const code of [codes[0],codes[1],codes[1]])await enterScan(page.locator('#barcode'),code);
+      await clickReceiptAction(page,'#confirmInspection');
+      await page.locator('#confirmDifferenceAccept').click();
+      await leaveFinishedLauncher(page);
+    };
+    await finish();
+    await expect.poll(()=>published().length).toBe(1);
+    await expect.poll(()=>rows().length).toBe(1);
+    const original=rows()[0];
+    if(ownerId){
+      const second=await worker.context.newPage();
+      await second.goto(entry);
+      await expect(second.locator('[data-reference-kind=profile] strong')).toHaveText('Synthetic archive profile');
+      await second.locator('#dataClose').click();
+      await second.locator('#beamRecoverDraft').click();
+      await clickReceiptAction(second,'#returnRecheck');
+      await expect(second.locator('#returnRecheckStart')).toBeVisible();
+      await page.bringToFront();
+      await clickReceiptAction(page,'#returnRecheck');
+      await page.locator('#returnRecheckStart').click();
+      await expect(page.locator('#returnCorrectionTotal')).toHaveText('3 EA');
+      await page.locator('#undo').click();
+      await expect(page.locator('#returnCorrectionTotal')).toHaveText('2 EA');
+      await second.bringToFront();
+      await second.locator('#returnRecheckStart').click();
+      await expect(second.locator('#returnCorrectionNotice')).toContainText('저장된 검수');
+      await second.close();
+      await page.bringToFront();
+      offline=true;
+      await page.screenshot({path:info.outputPath('asn-desktop.png')});
+      await page.locator('#returnCorrectionFinish').click();
+      await leaveFinishedLauncher(page);
+      await expect(page.locator('#organizationArchiveStatus')).toContainText('인박스 전송 대기 1건');
+      await expect(page.locator('#organizationDriveStatus')).toContainText('대기');
+      expect(rows()).toHaveLength(1);
+      expect(published()).toHaveLength(1);
+      await clickReceiptAction(page,'#returnRecheck');
+      await expect(page.locator('#returnCorrectionNotice')).toContainText('전송 영수증');
+      await page.locator('#returnRecheckClose').click();
+      const queued=(await inspect()).filter(row=>row.kind==='completion-delivery');
+      expect(queued).toHaveLength(2);
+      const digest=queued.find(row=>row.archivePackage).archivePackage.digest;
+      offline=false;
+      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      await expect.poll(()=>rows().length).toBe(2);
+      expect(rows()[1].digest).toBe(digest);
+      await expect.poll(()=>published().length).toBe(2);
+      expect(published()[1].previousRevision).toBe(published()[0].id);
+      await page.locator('#fileMenuButton').click();
+      await page.locator('#newWork').click();
+      await page.locator('#startNewWork').click();
+      if(!await page.locator('#beamQuery').isVisible())await openLegacyReturnsSearch(page);
+      await enterScan(page.locator('#beamQuery'),'0011-2233-4455');
+      await expect(page.locator('#barcode')).toBeVisible();
+      await finish();
+      await expect.poll(()=>published().length).toBe(3);
+      expect(published()[2].runId).not.toBe(published()[0].runId);
+      expect(published()[2].previousRevision).toBeNull();
+      await expect.poll(()=>rows().length).toBe(3);
+      expect(worker.outside).toEqual([]);
+      return;
+    }
+    m=await syntheticBrowser(browser,'manager',router);
+    const status=m.page.locator('#organizationArchiveManagerStatus');
+    await trustManager(m.page,keys);
+    await expect(status).toContainText('returns 3');
+    await m.page.locator('#organizationArchivePublish').click();
+    await expect(status).toContainText('검증된 발행 1');
+    const first=store.head(scope);
+    await expect.poll(async()=>(await inspect()).filter(row=>row.archiveAck&&row.summaryAck).length).toBe(1);
+    const damage=async kind=>page.evaluate(async kind=>{
+      const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+      const db=createIndexedRecoveryStore(undefined,'beam-inspection-completions');
+      await db.transact('readwrite',(records,finish)=>{
+        const request=records.getAll();
+        request.onsuccess=()=>{
+          const proof=request.result.find(row=>row.archiveAck);
+          if(kind==='restore')records.put(window.originalProof);
+          else{
+            window.originalProof=structuredClone(proof);
+            if(kind==='file')proof.summaryAck.fileId='another-stream';
+            if(kind==='receipt')delete proof.archiveAck;
+            if(kind==='profile')proof.binding.profile.revision='0'.repeat(64);
+            if(kind==='plan')proof.baseline.rows[0].qty++;
+            if(kind==='inbox')proof.archiveAck.binding.inbox='another-inbox';
+            records.put(proof);
+          }
+          finish(true);
+        };
+      });
+    },kind);
+    for(const kind of ['file','receipt','profile','plan','inbox']){
+      await damage(kind);
+      await clickReceiptAction(page,'#returnRecheck');
+      await expect(page.locator('#returnCorrectionNotice')).toContainText('전송 영수증');
+      await expect(page.locator('#returnRecheckStart')).toBeHidden();
+      await page.locator('#returnRecheckClose').click();
+      await damage('restore');
+    }
+    await clickReceiptAction(page,'#returnRecheck');
+    await expect(page.locator('#returnRecheckStart')).toBeVisible();
+    await page.locator('#returnRecheckClose').click();
+    expect((await inspect()).find(row=>row.lineage).lineage.draft).toBeNull();
+    await clickReceiptAction(page,'#returnRecheck');
+    await page.locator('#returnRecheckStart').press('Enter');
+    await expect(page.locator('#returnCorrectionDraft')).toBeHidden();
+    await page.locator('#returnRecheckStart').click();
+    await expect(page.locator('#returnCorrectionTotal')).toHaveText('3 EA');
+    await page.locator('#returnCorrectionFinish').click();
+    await expect(page.locator('#returnCorrectionNotice')).toContainText('이전 완료본과 같아요');
+    await page.locator('#undo').click();
+    await expect(page.locator('#returnCorrectionTotal')).toHaveText('2 EA');
+    await page.locator('#returnRecheckClose').click();
+    await clickReceiptAction(page,'#returnRecheck');
+    await expect(page.locator('#returnCorrectionTotal')).toHaveText('2 EA');
+    await page.screenshot({path:info.outputPath('asn-mobile.png')});
+    const budget=async count=>page.evaluate(async count=>{
+      const {createIndexedRecoveryStore}=await import('./platform/indexed-recovery.js');
+      const db=createIndexedRecoveryStore(undefined,'beam-inspection-completions');
+      await db.transact('readwrite',(records,finish)=>{
+        const request=records.get(JSON.stringify(['completion-delivery-budget']));
+        request.onsuccess=()=>{records.put({...request.result,count});finish(true);};
+      });
+    },count);
+    await budget(149);
+    await page.locator('#returnCorrectionFinish').click();
+    await expect(page.locator('#returnCorrectionNotice')).toContainText('전송 공간');
+    expect((await inspect()).find(row=>row.lineage).lineage.history).toHaveLength(1);
+    expect(rows()).toHaveLength(1);
+    await budget(0);
+    await page.evaluate(()=>{
+      const put=IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put=function(value,...args){
+        if(value.kind==='returns-recovery'){
+          IDBObjectStore.prototype.put=put;
+          this.transaction.abort();
+          return;
+        }
+        return put.call(this,value,...args);
+      };
+    });
+    await page.locator('#returnCorrectionFinish').click();
+    await expect(page.locator('#returnCorrectionNotice')).toContainText('저장된 검수');
+    expect((await inspect()).find(row=>row.lineage).lineage.history).toHaveLength(1);
+    expect(published()).toHaveLength(1);
+    expect(rows()).toHaveLength(1);
+    lose=true;
+    await page.locator('#returnCorrectionFinish').click();
+    await leaveFinishedLauncher(page);
+    await expect.poll(()=>rows().length).toBe(2);
+    await expect.poll(()=>published().length).toBe(2);
+    expect(published()[1]).toMatchObject({runId:published()[0].runId,previousRevision:published()[0].id,scanCount:2});
+    expect(rows()[0]).toEqual(original);
+    expect(rows().map(item=>item.id)).toEqual(published().map(item=>item.id));
+    const records=await inspect();
+    const [prior,child]=records.find(row=>row.lineage).lineage.history;
+    expect(child.events).toEqual(prior.events.slice(0,2));
+    expect(child.completion.archive.parentRevisionIds).toEqual([prior.completion.archive.revisionId]);
+    expect(child.completion.archive.workId).toBe(prior.completion.archive.workId);
+    expect(lose).toBe(false);
+    await page.reload();
+    await expect.poll(async()=>(await inspect()).filter(row=>row.archiveAck).length).toBe(2);
+    expect(rows()).toHaveLength(2);
+    const committed=await inspect();
+    const proofs=committed.filter(row=>row.packed);
+    expect(proofs.map(item=>item.packed.digest).sort()).toEqual(rows().map(item=>item.digest).sort());
+    await m.page.locator('#organizationArchiveCollect').click();
+    await expect(status).toContainText('검토 대기 1건');
+    await expect(status).toContainText('returns 3');
+    await m.page.locator('#organizationArchiveResults summary').first().click();
+    const review=m.page.locator('#organizationArchiveResults details[open]');
+    await review.getByLabel('검토 사유').fill('Synthetic correction');
+    await review.getByRole('button',{name:'이 결과 채택 2'}).click();
+    await expect(status).toContainText('returns 2');
+    await m.page.locator('#organizationArchivePublish').click();
+    await expect(status).toContainText('검증된 발행 2');
+    await m.page.reload();
+    await expect(status).toContainText('returns 2');
+    expect(store.head(scope).checkpoint.record.previous.commitment).toBe(first.commitment);
+    const restore=async()=>{
+      await expect(page.locator('[data-reference-kind=profile] strong')).toHaveText('Synthetic archive profile');
+      await page.locator('#dataClose').click();
+      await page.locator('#beamRecoverDraft').click();
+    };
+    await restore();
+    await clickReceiptAction(page,'#returnRecheck');
+    await page.locator('#returnRecountStart').click();
+    await expect(page.locator('#returnCorrectionTotal')).toHaveText('0 EA');
+    await page.reload();
+    await restore();
+    await expect(page.locator('#returnCorrectionTotal')).toHaveText('0 EA');
+    for(const code of codes)await enterScan(page.locator('#barcode'),code);
+    await page.locator('#returnCorrectionFinish').click();
+    await leaveFinishedLauncher(page);
+    await expect.poll(()=>published().length).toBe(3);
+    await expect.poll(()=>rows().length).toBe(3);
+    expect(published()[2]).toMatchObject({previousRevision:published()[1].id,scanCount:2});
+    expect([...worker.outside,...m.outside]).toEqual([]);
+  }finally{
+    await worker.context.close();
+    await m?.context.close();
+    store.close();
+  }
+}

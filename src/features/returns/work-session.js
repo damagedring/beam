@@ -149,6 +149,7 @@ function drawWorkTabs(){
  }
  $('workScopeBar').setAttribute('aria-label',shown);
 }
+let requestedBatch;
 function switchWorkTab(id,create=false){
  if(isImportBusy())return false;
  const current=workSnapshot(getState()),sheets=getState().workSheets||[];
@@ -159,6 +160,7 @@ function switchWorkTab(id,create=false){
  }
  const other=create?{currentBatch:makeId(),workNumber:1+Math.max(getState().workNumber||1,...sheets.map(s=>s.workNumber)),searchMode:getState().searchMode||'b2b',receipt:'',store:'',assignment:'',autoPaused:false,receiptLocked:false,scans:[],pending:[],audit:[],orderTabs:[],confirmations:[]}:sheets.find(w=>w.currentBatch===id);
  if(!other)return false;
+ requestedBatch=create?other.currentBatch:null;
  closeStoreList();closeReceiptList();
  for(const field of workFields)delete getState()[field];
  setState({...getState(),...other,workSheets:[...sheets.filter(w=>w!==other),current]});
@@ -180,5 +182,6 @@ function activeWorkAudit(){
 }
 
  return {splitWork,saveWorkDetails,workHasEntries, workReceiptGate, workAllowsReceipt, workContextWarning, workSnapshot,
-  workLabel, normalizedActiveWork, drawWorkTabs, switchWorkTab, startNewWork, activeWorkAudit};
+  workLabel, normalizedActiveWork, drawWorkTabs, switchWorkTab, startNewWork, activeWorkAudit,
+  requestedWork:batch=>!!batch&&batch===requestedBatch,consumeRequest:()=>{requestedBatch=null;}};
 }

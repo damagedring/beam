@@ -299,7 +299,28 @@ export function createBrowserRecovery(api){
   });
   return await inflight;
  }
- return {schedule,flush,saveEntries,async flushSaved(){
+ async function commitCompletion(key,commit){
+  await flush();
+  if(inflight)await inflight;
+  const active=current;
+  if(inflight||acting||stopped||active?.key!==key||active.draft||!still(active.context)||savedVersion!==version)return false;
+  acting=true;
+  try{
+   const previous=await api.store.read(key);
+   if(!previous||previous.revision!==active.revision||!still(active.context))return false;
+   const saved=await commit(previous);
+   if(!saved)return false;
+   active.revision=saved.revision;
+   return true;
+  }finally{
+   acting=false;
+   if(rerun){rerun=false;void flush();}
+  }
+ }
+ function ownsCheckpoint(entry){
+  return !!current&&!current.draft&&still(current.context)&&current.key===entry.key&&current.revision===entry.revision;
+ }
+ return {schedule,flush,saveEntries,commitCompletion,ownsCheckpoint,async flushSaved(){
   const requested=version, context=api.context();
   if(!enabled()||!context)return false;
   await flush();

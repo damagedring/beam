@@ -132,6 +132,11 @@ for(const shared of [false,true])test('inspection sync retains pending work and 
  await expect(page.locator('#beamDriveLastSaved')).toBeHidden();
  await page.locator('#dataClose').click();
  await finishReturns();
+ await clickReceiptAction(page,'#returnRecheck');
+ await expect(page.locator('#returnCorrectionNotice')).toContainText('Drive에 연결된 작업');
+ await expect(page.locator('#returnRecheckStart')).toBeHidden();
+ await expect(page.locator('#returnRecountStart')).toBeHidden();
+ await page.locator('#returnRecheckClose').click();
  await expect(page.locator('#beamDriveExportStatus')).toContainText('안전하게 만들 수 있는지 확인할 때까지');
  await expect(page.locator('#orderTabs .asn-tab-mark')).toHaveCount(1);
  expect(uploads).toHaveLength(0);

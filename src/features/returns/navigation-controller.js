@@ -3,7 +3,7 @@ import {MAX_RETURN_WORK_SHEETS,returnWorkCapacityMessage,returnsSheetScope,saved
 export function createReturnsNavigation({ $, document, navigation, beam, beamL, beamResetSelection, beamView, getState, isImportBusy,
  rawRows, uiIndex, returnProgressMarkers, closeFileMenu, endQuestPeek, closeOrderInfo,
  closeDiscrepancyPreview, closeReceiptList, closeStoreList, workHasEntries, pauseReinspection=()=>false, openLauncher, switchWorkTab,
- switchOrderTab, selectedWorkStoreKey, setSearchMode, assignReceipt, notice, focusBeamInput }) {
+ switchOrderTab, requestedWork=()=>false, consumeRequest=()=>{}, selectedWorkStoreKey, setSearchMode, assignReceipt, notice, focusBeamInput }) {
 function beamKnownJobs(){return [...(getState().workSheets||[]),getState()].sort((a,b)=>a.workNumber-b.workNumber);}
 function beamKnownAsns(work){
  const {allowsOrder,allowsHeldView}=returnsSheetScope(work,id=>uiIndex().core.receiptStoreKey.get(id)||'');
@@ -55,8 +55,9 @@ function openReturnScope(id,mode){
  const containsWork=w=>savedReturnConfirmation(w,id)||w.scans?.some(event=>event.receipt===id)||
   w.pending?.some(event=>event.holdOrigin===id);
  const recordedWork=matching.filter(containsWork).at(-1);
- const job=recordedWork||(inActiveStore?current:matching.find(w=>w===current))||matching.at(-1);
- const blank=!workHasEntries()&&!getState().receipt&&!getState().receiptLocked&&!(getState().orderTabs||[]).length;
+ const blank=!workHasEntries()&&!current.receipt&&!current.receiptLocked&&!(current.orderTabs||[]).length;
+ const job=blank&&requestedWork(current.currentBatch)?null:
+  recordedWork||(inActiveStore?current:matching.find(w=>w===current))||matching.at(-1);
  if(!job&&!blank&&(getState().workSheets||[]).length+1>=MAX_RETURN_WORK_SHEETS){$('beamSearchStatus').textContent=beamL(returnWorkCapacityMessage(MAX_RETURN_WORK_SHEETS,false),returnWorkCapacityMessage(MAX_RETURN_WORK_SHEETS,true));
   notice($('beamSearchStatus').textContent,'warning');return false;
  }
@@ -73,6 +74,7 @@ function openReturnScope(id,mode){
   }
   if(!assignReceipt(id)){beamView(true);return false;}
  }
+ consumeRequest();
  focusBeamInput('barcode','overviewStatus');
  return true;
 }

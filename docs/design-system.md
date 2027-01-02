@@ -91,6 +91,8 @@ The 0.15a starting inventory counted 65 literal `font-size:10px`, 111 at `11px`,
 2. Next audit action tokens by actual state (normal, disabled, selected, forced colors). Consolidate an override only when its replacement preserves the computed pair on all consuming screens. Keep the exact scope of intentionally different inputs.
 3. Then migrate reused spacing, corners, elevations and stacking in one component family at a time. Record before/after and retire superseded selectors when safe. A raw number is not a defect by itself, and print keeps its own dimensions.
 
+Results uses the existing Returns reinspection panel for verified organization work. The controller owns the read-only reason and draft controls. `features/returns/connected-completion.js` owns eligibility and the connected save, while the organization settings view shows history and inbox delivery separately.
+
 Returns completion presentation belongs to `features/returns/completion-view.js`; the app and existing controllers still own sign-off, review actions and persistence. Fresh completion feedback belongs to the shared inspection console, and the Returns reinspection controller projects only its draft into the existing console while the saved result remains authoritative.
 Recent Input has no number column. A separate vertical scan rail aligns its number controls to the same product rows on desktop and phone.
 The five visible entries run oldest to newest, with the latest at the bottom.
