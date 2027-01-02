@@ -27,6 +27,13 @@ const sameProfile = (left,right) => !!left && !!right &&
 const sameRoute = (left,right) => !!left && !!right &&
   left.destination===right.destination && left.generation===right.generation;
 
+// Completion owners use the singular history names. Portable evidence has its own schema names.
+function archiveWorkflow(owner){
+  if(owner.workflow==='return')return 'returns';
+  if(owner.workflow==='blind-return')return 'blind-returns';
+  return owner.workflow;
+}
+
 function permitted(binding){
   return binding?.mode==='plain'?binding.recipients===null&&binding.assignPlain===true:
     protectedArchives&&binding?.mode==='encrypted';
@@ -99,6 +106,7 @@ async function project(evidence) {
 async function seal(entry,binding,authorize) {
   if(!permitted(binding))throw Error('Archive held');
   const record=await project(JSON.parse(entry.text));
+  if(record.workflow!==archiveWorkflow(entry.owner))throw Error('Archive workflow changed');
   const encrypted=binding.mode==='encrypted';
   const suite=encrypted?createHybridAgeSuite({readAudience:()=>binding.recipients}):undefined;
   const codec=createInspectionFileCodec({suite,validateProjection:schemas[record.workflow]});
@@ -159,7 +167,7 @@ export function createArchiveDelivery({store, changed}) {
       for(let count=0;current()&&count<150;count++){
         let entry=await store.next(route,false,held);
         if(!entry||!current())break;
-        if(!sameRoute(entry.route,route)||!binding.workflows.includes(entry.owner.workflow)||!await approved()){cause='locked';break;}
+        if(!sameRoute(entry.route,route)||!binding.workflows.includes(archiveWorkflow(entry.owner))||!await approved()){cause='locked';break;}
         if(entry.binding&&entry.binding.destination!==workerDestination){cause='access';break;}
         if(!entry.archivePackage){
           let packed;
@@ -171,7 +179,7 @@ export function createArchiveDelivery({store, changed}) {
         }
         if(!current())break;
         const packed=entry.archivePackage,id=entry.owner.revision;
-        if(!sameRoute(entry.route,route)||entry.owner.workflow!==packed.workflow||!await checkedPackage(packed,binding)||!await approved()){
+        if(!sameRoute(entry.route,route)||archiveWorkflow(entry.owner)!==packed.workflow||!await checkedPackage(packed,binding)||!await approved()){
           cause='locked';held.add(id);continue;
         }
         const receipt=await client.lookup(id);

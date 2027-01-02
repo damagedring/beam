@@ -241,3 +241,27 @@ test('plain inbox preserves old queued evidence and ciphertext, including relabe
     }
   }
 });
+
+test('the five completion owner names assemble and submit only their authorized portable workflow',async()=>{
+  const {createArchiveDelivery,verifiedArchiveRoute,archiveProjectionEntry}=await import('../src/app/archive-delivery.js');
+  const {scope,records}=await import('./fixtures/master-archive.mjs');
+  const projections=await records();
+  const binding={mode:'plain',assignPlain:true,recipients:null,scope,actor:'worker',inbox:'worker',
+    destination:{driveId:'drive',folderId:'approved',writer:'writer'},profile:route.profile,
+    projection:'beam-inspection-v1',workflows:projections.map(record=>record.workflow),consent:1};
+  const active=await verifiedArchiveRoute('org',binding,route.profile);
+  const ownerNames=['outbound','inventory','return','blind-return','b2c-intake'];
+  const entries=projections.map((record,index)=>archiveProjectionEntry(active,{
+    workspaceId:'worker',runId:record.runId,workflow:ownerNames[index],revision:revision(index+1),
+  },later,record));
+  const store=createCompletionDeliveryStore(database(entries)),sent=[];
+  const client={lookup:async()=>null,submit:async({id,revision,workflow,digest,body})=>{
+    sent.push(workflow);
+    return {binding,id,revision,workflow,digest,size:body.size,receivedAt:later};
+  }};
+  const delivery=createArchiveDelivery({store,changed(){}});
+  delivery.configure({route:active,binding,client});
+  await delivery.flush();
+  assert.deepEqual(sent,binding.workflows);
+  assert.equal((await store.archiveStatus(active)).pending,0);
+});
